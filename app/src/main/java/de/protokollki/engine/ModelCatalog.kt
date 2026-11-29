@@ -136,16 +136,16 @@ object ModelCatalog {
             id = "standard",
             label = "Standard",
             fitsFor = "z. B. Galaxy A54, A55, Pixel 6a · 6 GB RAM",
-            description = "Gute Qualität. Parakeet-Spracherkennung und Qwen3 4B (kompakter gespeichert).",
+            description = "Gute Qualität. Parakeet-Spracherkennung und Qwen3 4B (kürzerer Kontext).",
             minRamGb = 5.0,
             whisperPrefix = "parakeet",
             whisper = parakeet,
+            // Gleiche Datei wie Premium (Q4_0, 29.11.): A54 lange Besprechung 834 statt 1087 s mit Q3_K_M,
+            // freier RAM min. 1,9 GB; Qualität von Q4_0 mindestens wie Q3_K_M. Nur kleinerer Kontext.
             llm = ModelFile(
-                // Qwen3 4B Instruct 2507 (Apache-2.0) in Q3_K_M: gleiche Größe wie früher Qwen2.5 3B,
-                // das unter der Qwen Research License steht und nicht kommerziell genutzt werden darf.
-                url = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q3_K_M.gguf",
-                target = "Qwen3-4B-Instruct-2507-Q3_K_M.gguf",
-                bytes = 2_075_618_400,
+                url = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf",
+                target = "Qwen3-4B-Instruct-2507-Q4_0.gguf",
+                bytes = 2_375_000_000,
             ),
             llmContext = 8192,
         ),
