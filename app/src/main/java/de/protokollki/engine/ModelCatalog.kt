@@ -49,6 +49,10 @@ object ModelCatalog {
     const val EMBEDDING = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
     /** Clustering-Schwelle für [EMBEDDING] (stabil zwischen 0,45 und 0,75). */
     const val CLUSTER_THRESHOLD = 0.6f
+
+    /** Versatz der 10-s-Segmentierungsfenster (sherpa-Standard 0,1). 0,2 halbiert Fenster und Embeddings
+     *  und war an den Testszenarien gleich gut oder genauer (scripts/bench, --seg model.onnx@0.2). */
+    const val SEGMENTATION_SHIFT = 0.2f
     /** Stimmprofile bleiben beim bisherigen Modell, damit gespeicherte Profile weiter passen. */
     const val VOICE_EMBEDDING = "wespeaker_en_voxceleb_resnet34_LM.onnx"
 

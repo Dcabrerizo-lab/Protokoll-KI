@@ -149,6 +149,7 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         segmentation = OfflineSpeakerSegmentationModelConfig(
             pyannote = OfflineSpeakerSegmentationPyannoteModelConfig(
                 model = ModelManager.file(ModelCatalog.SEGMENTATION).absolutePath,
+                windowShiftRatio = ModelCatalog.SEGMENTATION_SHIFT,
             ),
             numThreads = threads,
         ),

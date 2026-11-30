@@ -22,6 +22,8 @@ MIRROR = "https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/model
 SEGMENTATION = "pyannote-segmentation-3-0.onnx"
 EMBEDDING = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 CLUSTER_THRESHOLD = 0.6
+# Versatz der Segmentierungsfenster (sherpa-Standard 0,1); 0,2 halbiert die Rechenarbeit bei gleicher Güte
+SEGMENTATION_SHIFT = 0.2
 
 
 @dataclass

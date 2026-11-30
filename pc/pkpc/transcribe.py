@@ -31,7 +31,8 @@ def diarize(samples: np.ndarray, num_speakers: int, on_progress: Callable[[float
     cfg = so.OfflineSpeakerDiarizationConfig(
         segmentation=so.OfflineSpeakerSegmentationModelConfig(
             pyannote=so.OfflineSpeakerSegmentationPyannoteModelConfig(
-                model=str(catalog.path(catalog.SEGMENTATION))),
+                model=str(catalog.path(catalog.SEGMENTATION)),
+                window_shift_ratio=catalog.SEGMENTATION_SHIFT),
             num_threads=_threads(),
         ),
         embedding=so.SpeakerEmbeddingExtractorConfig(

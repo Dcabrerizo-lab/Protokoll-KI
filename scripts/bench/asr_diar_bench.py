@@ -318,10 +318,12 @@ class Asr:
 
 
 def diarize(models, emb_path, thr, x, threads, seg="model.onnx", num_clusters=-1):
+    seg, _, ratio = seg.partition("@")  # model.onnx@0.25 = Fensterversatz 25 % (sherpa-Standard 10 %)
     cfg = sherpa_onnx.OfflineSpeakerDiarizationConfig(
         segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
             pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(
-                model=f"{models}/sherpa-onnx-pyannote-segmentation-3-0/{seg}"),
+                model=f"{models}/sherpa-onnx-pyannote-segmentation-3-0/{seg}",
+                window_shift_ratio=float(ratio or 0.1)),
             num_threads=threads),
         embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=emb_path, num_threads=threads),
         clustering=sherpa_onnx.FastClusteringConfig(num_clusters=num_clusters, threshold=thr),
