@@ -67,11 +67,11 @@ Behalte hinter jedem Stichpunkt die Zeilennummer aus dem Transkript in eckigen K
 Transkript:
 %s"""
 
-CITE_RULE = """Quellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, z. B. "Ab März wird die Tour Nord geteilt. [8]"."""
+CITE_RULE = """Quellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: "<Aussage>. [8]"."""
 
 TASK_RULES = """Regeln für "aufgaben" (alles, was jemand erledigen soll oder zugesagt hat):
-- "aufgabe": kurz und konkret, mit dem Verb am Ende (z. B. "Drei Angebote für Möbel einholen [3]").
-- "verantwortlich": Name der zuständigen Person, wie er im Gespräch fällt (wird jemand mit "Frau X" oder "Herr Y" angesprochen, diesen Namen verwenden). Sagt jemand "mache ich", ist es die sprechende Person. Unklar: "offen".
+- "aufgabe": kurz und konkret, mit dem Verb am Ende, Muster: "<Gegenstand> <Verb> [Zeilennummer]".
+- "verantwortlich": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit "Frau …" oder "Herr …" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand "mache ich" oder "ich kümmere mich", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: "offen".
 - "frist": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. "Freitag", "Ende Januar", "15. Januar", "nächste Sitzung"). NICHT selbst in ein Datum umrechnen. Keine Angabe: "offen".
 - Nur echte Aufgaben, nichts erfinden.
 Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine."""
@@ -87,22 +87,22 @@ TEMPLATE_RULES = {
     "VEREINSSITZUNG": """Vorlage Vereinssitzung: Formales Sitzungsprotokoll. Erstes Thema "Eröffnung und Formalien" (Begrüßung, Beschlussfähigkeit, Genehmigung der Tagesordnung und des letzten Protokolls), soweit erwähnt. Jede Abstimmung gehört in "beschluesse" im Format "<Beschlusstext> – Abstimmung: X Ja, Y Nein, Z Enthaltungen, angenommen." bzw. "… einstimmig angenommen." oder "… abgelehnt.". Zahlen nur, wenn sie genannt wurden.""",
 }
 
-SUMMARY_PROMPT = """%s
-
-Erstelle aus dem folgenden Material ein professionelles Ergebnisprotokoll als JSON:
+SUMMARY_PROMPT = """Erstelle aus dem Material am Ende ein professionelles Ergebnisprotokoll als JSON:
 - "zusammenfassung": 3 bis 5 Sätze, worum es ging und was herauskam (ohne Quellenangabe).
 - "themen": die besprochenen Themen in zeitlicher Reihenfolge. Je Thema ein kurzer "titel" und 2 bis 6 "punkte" mit Ergebnissen, Argumenten und Zahlen (vollständige, knappe Sätze).
-- "beschluesse": Entscheidungen, die die Runde getroffen hat (z. B. "Ab März wird ..."). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu "aufgaben". Leere Liste, wenn keine.
+- "beschluesse": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu "aufgaben". Leere Liste, wenn keine.
 - "offene_punkte": ungeklärte Fragen und vertagte Themen. Leere Liste, wenn keine.
 - "aufgaben", "erledigte_aufgaben", "sensible_daten": siehe Regeln.
 
 %s
 
+%s
+
 %s"""
 
-TASKS_PROMPT = """%s
+TASKS_PROMPT = """Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: "aufgaben": []
 
-Extrahiere alle Aufgaben, die in diesem Gespräch vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: "aufgaben": []
+%s
 
 %s
 
@@ -221,11 +221,11 @@ class ProtocolGenerator:
             fitted = material
             for _ in range(12):
                 tokens = self.model.count_tokens(SYSTEM) + \
-                    self.model.count_tokens(SUMMARY_PROMPT % (header, extras, fitted))
+                    self.model.count_tokens(SUMMARY_PROMPT % (extras, header, fitted))
                 if tokens + summary_max + 64 <= ctx:
                     break
                 fitted = shorten_evenly(fitted, 0.8)
-            raws.append(self.model.complete(SYSTEM, SUMMARY_PROMPT % (header, extras, fitted),
+            raws.append(self.model.complete(SYSTEM, SUMMARY_PROMPT % (extras, header, fitted),
                                             summary_max, 0.2, SUMMARY_GRAMMAR, inner(label)))
             state["step"] += 1
         else:
@@ -234,7 +234,7 @@ class ProtocolGenerator:
                          else "Ermittle Aufgaben …")
                 if not prog(label):
                     raise Cancelled()
-                raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (header, extras, c),
+                raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (extras, header, c),
                                                 tasks_max, 0.0, TASKS_GRAMMAR, inner(label)))
                 state["step"] += 1
 
@@ -248,7 +248,7 @@ class ProtocolGenerator:
             for c in chunks:
                 if not progress(0.97, "Prüfe Aufgaben …"):
                     raise Cancelled()
-                raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (header, extras, c),
+                raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (extras, header, c),
                                                 tasks_max, 0.0, TASKS_GRAMMAR, None))
 
         meeting_date = dt.date()
