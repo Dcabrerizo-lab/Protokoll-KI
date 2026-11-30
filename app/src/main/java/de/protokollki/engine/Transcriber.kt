@@ -303,21 +303,6 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         return segments
     }
 
-    /** Ob [transcribeWhile] nutzbar ist (Parakeet ordnet Wörter erst nachträglich den Sprechern zu). */
-    val canOverlapDiarization: Boolean get() = set.whisperPrefix == "parakeet"
-
-    /**
-     * Parakeet: Text erkennen, während die Sprechererkennung ([chunks]) noch parallel läuft. Das
-     * Ergebnis ist dasselbe wie bei [transcribe] nach der Sprechererkennung: Fenster ohne Sprache
-     * werden nachträglich verworfen, statt vorab übersprungen. Teilergebnisse gibt es erst, wenn
-     * die Sprecher feststehen. Liefert [chunks] null (abgebrochen), endet die Funktion leer.
-     */
-    fun transcribeWhile(
-        samples: Audio16k,
-        chunks: java.util.concurrent.Future<List<Turn>?>,
-        onProgress: (done: Int, total: Int, partial: List<Segment>) -> Boolean,
-    ): List<Segment> = transcribeParakeet(samples, { if (it || chunks.isDone) chunks.get() else null }, onProgress)
-
     /**
      * Parakeet: verarbeitet die Aufnahme in Fenstern bis 25 s (an leisen Stellen geschnitten) und
      * ordnet jedes Wort über seinen Zeitstempel dem Sprecher zu. [chunks] liefert die Sprecher-
@@ -326,13 +311,6 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     private fun transcribeParakeet(
         samples: Audio16k,
         chunks: List<Turn>,
-        onProgress: (done: Int, total: Int, partial: List<Segment>) -> Boolean,
-    ): List<Segment> = transcribeParakeet(samples, { chunks }, onProgress)
-
-    /** [chunksOf] (wait): mit true wartet er auf die Sprecherabschnitte, mit false liefert er null, solange sie fehlen. */
-    private fun transcribeParakeet(
-        samples: Audio16k,
-        chunksOf: (Boolean) -> List<Turn>?,
         onProgress: (done: Int, total: Int, partial: List<Segment>) -> Boolean,
     ): List<Segment> {
         val config = OfflineRecognizerConfig(
@@ -349,20 +327,17 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
             decodingMethod = "greedy_search",
         )
         val totalSec = samples.size / sampleRate.toFloat()
-        val allWindows = TokenAlign.windows(totalSec) { a, b -> quietestPoint(samples, a, b) }
-        // Nur Fenster mit Sprache (laut Sprechererkennung): vorab filtern, wenn die Sprecher schon feststehen
-        fun speech(cs: List<Turn>, w: Pair<Float, Float>) = cs.isEmpty() || cs.any { it.end > w.first && it.start < w.second }
-        val known = chunksOf(false)
-        val windows = if (known != null) allWindows.filter { speech(known, it) } else allWindows
+        // Nur Fenster mit Sprache (laut Sprechererkennung) verarbeiten
+        val windows = TokenAlign.windows(totalSec) { a, b -> quietestPoint(samples, a, b) }
+            .filter { (a, b) -> chunks.isEmpty() || chunks.any { it.end > a && it.start < b } }
         // Pegelangleich wie bei der Sprechererkennung: leise Aufnahmen (Fernmikrofon) ergaben sonst fast
         // nur Fehler oder leeren Text (Messung: 91 % → 73 % Wortfehler bei -35 dBFS). Je Fenster, damit
         // bei langen Aufnahmen keine zweite Kopie der ganzen Aufnahme im Speicher liegt.
         val gain = AudioLevel.gain(samples)
         val recognizer = OfflineRecognizer(config = config)
-        val perWindow = mutableListOf<Pair<Pair<Float, Float>, List<TokenAlign.Word>>>()
+        val words = mutableListOf<TokenAlign.Word>()
         var segments: List<Segment> = emptyList()
         var stopped = false
-        fun wordsFor(cs: List<Turn>) = perWindow.filter { speech(cs, it.first) }.flatMap { it.second }
         try {
             for ((i, w) in windows.withIndex()) {
                 val a = (w.first * sampleRate).toInt().coerceIn(0, samples.size)
@@ -373,30 +348,21 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                         stream.acceptWaveform(AudioLevel.applyGain(samples.floats(a, b), gain), sampleRate)
                         recognizer.decode(stream)
                         val r = recognizer.getResult(stream)
-                        perWindow += w to TokenAlign.words(r.tokens, r.timestamps, r.durations, w.first)
+                        words += TokenAlign.words(r.tokens, r.timestamps, r.durations, w.first)
                     } finally {
                         stream.release()
                     }
                 }
-                val cs = chunksOf(false)
-                if (cs != null) {
-                    segments = TokenAlign.segments(wordsFor(cs), cs, renumber = false)
-                        .map { it.copy(text = TextCleanup.clean(it.text)) }
-                        .filter { it.text.isNotEmpty() }
-                }
+                segments = TokenAlign.segments(words, chunks, renumber = false)
+                    .map { it.copy(text = TextCleanup.clean(it.text)) }
+                    .filter { it.text.isNotEmpty() }
                 if (!onProgress(i + 1, windows.size, segments)) { stopped = true; break }
             }
         } finally {
             recognizer.release()
         }
-        if (stopped) return segments
-        val chunks = chunksOf(true) ?: return emptyList()
-        val words = wordsFor(chunks)
-        segments = TokenAlign.segments(words, chunks, renumber = false)
-            .map { it.copy(text = TextCleanup.clean(it.text)) }
-            .filter { it.text.isNotEmpty() }
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
-        if (words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {
+        if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {
             runCatching {
                 // Audio je Satz aus der (ggf. eingeblendeten) Aufnahme holen, nie die ganze Aufnahme
                 SpeakerEmbedder(threads, ModelCatalog.EMBEDDING).use { embedder ->
