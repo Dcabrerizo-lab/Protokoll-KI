@@ -58,8 +58,11 @@ class LlmException(message: String) : Exception(message)
 
 /** Lokales Sprachmodell. Immer mit [close] freigeben (belegt mehrere GB RAM). */
 class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
-    private val handle: Long
+    private var handle: Long
     private val appContext: Context
+    private val modelPath: String
+    private val loadThreads: Int
+    @Volatile private var fastNow: Boolean
 
     init {
         LlamaNative.ensureInit(context)
@@ -77,9 +80,13 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
         val t0 = System.currentTimeMillis()
         val freeBefore = freeMb(context)
         var h = LlamaNative.load(path, ctx, threads, fast)
+        var fastOk = fast && h != 0L
         if (h == 0L && fast) h = LlamaNative.load(path, ctx, threads, false)
         if (h == 0L && ctx > 4096) h = LlamaNative.load(path, 4096, threads, false)
         handle = h
+        fastNow = fastOk
+        modelPath = path
+        loadThreads = threads
         Timing.report("laden", "Sprachmodell ${set.id}, Kontext ${if (h != 0L) LlamaNative.contextSize(h) else 0}, " +
             "schnell=$fast, ${(System.currentTimeMillis() - t0) / 1000.0} s, Modell ${java.io.File(path).length() / 1048576} MB, " +
             "frei vorher $freeBefore MB, nachher ${freeMb(context)} MB")
@@ -89,6 +96,7 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
             dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(4)?.forEach { it.delete() }
             LlamaNative.setCacheDir(h, dir.absolutePath)
         }
+        if (!fastOk) fastNow = false
         if (handle == 0L) throw LlmException(
             "Das Sprachmodell konnte nicht geladen werden. Eventuell ist zu wenig Arbeitsspeicher frei. " +
                 "Bitte andere Apps schließen oder in den Einstellungen ein kleineres Modellpaket wählen.")
@@ -103,6 +111,9 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
          * KV-Cache (8 Bit) bei Qwen3 4B/8B: ca. 75 KB je Token.
          */
         private const val PREFS = "llm_guard"
+
+        /** Wachhund: so lange ohne Fortschritt gilt der Schnellmodus als hängend (normal: unter 40 s je 512 Tokens). */
+        private const val STALL_MS = 180_000L
 
         /**
          * Wächter gegen wiederholte Abstürze: wird vor dem Sprachmodell gesetzt und danach gelöscht.
@@ -138,6 +149,8 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
             // kurze Besprechung 186 statt 250 s, Einlesen doppelt so schnell, Schreiben 6,4 statt 5,7 T/s.
             // Q4_K_M umgepackt hing dagegen schon beim Einlesen (26./27.11.).
             if (!model.name.contains("q4_0", ignoreCase = true)) return false
+            // Hing der Schnellmodus auf diesem Handy schon einmal (Wachhund in complete), bleibt er aus
+            if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("fast_hung", false)) return false
             val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return false
             val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
             if (mi.lowMemory) return false
@@ -167,6 +180,11 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
 
     fun cancel() = LlamaNative.cancel(handle)
 
+    /**
+     * Wachhund für den Schnellmodus: S23+ (30.11.) hing damit einmal fast vollständig (256 Tokens in
+     * 1051 s statt 32 s). Kommt [STALL_MS] lang kein Fortschritt, wird abgebrochen, das Modell ohne
+     * Schnellmodus neu geladen und die Anfrage wiederholt; der Schnellmodus bleibt auf dem Handy aus.
+     */
     fun complete(
         system: String,
         user: String,
@@ -175,6 +193,63 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
         grammar: String? = null,
         cachePrefix: String? = null,
         progress: LlmProgress? = null,
+    ): String {
+        if (!fastNow) return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress)
+        val last = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
+        val hung = java.util.concurrent.atomic.AtomicBoolean(false)
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        val wrapped = LlmProgress { phase, d, total ->
+            last.set(System.currentTimeMillis())
+            progress?.onProgress(phase, d, total) ?: true
+        }
+        val h = handle
+        val dog = Thread({
+            try {
+                while (!done.get()) {
+                    Thread.sleep(5_000)
+                    if (!done.get() && System.currentTimeMillis() - last.get() > STALL_MS) {
+                        hung.set(true)
+                        LlamaNative.cancel(h)
+                        break
+                    }
+                }
+            } catch (_: InterruptedException) {
+            }
+        }, "pk-llm-wachhund").apply { isDaemon = true; start() }
+        try {
+            return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, wrapped)
+        } catch (e: LlmException) {
+            if (!hung.get()) throw e
+        } finally {
+            done.set(true)
+            dog.interrupt()
+        }
+        // Schnellmodus hängt: abschalten, ohne ihn neu laden und dieselbe Anfrage wiederholen
+        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("fast_hung", true).apply()
+        val ctx = LlamaNative.contextSize(handle)
+        LlamaNative.free(handle)
+        val t0 = System.currentTimeMillis()
+        var nh = LlamaNative.load(modelPath, ctx, loadThreads, false)
+        if (nh == 0L && ctx > 4096) nh = LlamaNative.load(modelPath, 4096, loadThreads, false)
+        handle = nh
+        fastNow = false
+        Timing.report("schnell_haengt", "Schnellmodus nach ${STALL_MS / 1000} s ohne Fortschritt abgebrochen, " +
+            "neu geladen ohne Schnellmodus in ${(System.currentTimeMillis() - t0) / 1000.0} s")
+        if (nh == 0L) throw LlmException("Das Sprachmodell konnte nicht neu geladen werden. Bitte erneut versuchen.")
+        runCatching {
+            LlamaNative.setCacheDir(nh, java.io.File(appContext.cacheDir, "llm-prefix").absolutePath)
+        }
+        return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress)
+    }
+
+    private fun completeOnce(
+        system: String,
+        user: String,
+        maxTokens: Int,
+        temperature: Float,
+        grammar: String?,
+        cachePrefix: String?,
+        progress: LlmProgress?,
     ): String {
         val prompt = if (set.noThink) "$user /no_think" else user
         val out = LlamaNative.complete(handle, system, prompt, maxTokens, temperature, grammar, progress, cachePrefix)
