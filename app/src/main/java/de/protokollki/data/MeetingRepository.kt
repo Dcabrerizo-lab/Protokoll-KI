@@ -105,6 +105,8 @@ object MeetingRepository {
 
     /** Atomar ändern. Fortschritt wird nur im Speicher gehalten, nicht jedes Mal geschrieben. */
     @Synchronized
+    // Synchronisiert: Sprecher- und Texterkennung laufen parallel und melden beide Änderungen
+    @Synchronized
     fun update(id: String, persist: Boolean = true, change: (Meeting) -> Meeting): Meeting? {
         val current = get(id) ?: return null
         val updated = change(current)

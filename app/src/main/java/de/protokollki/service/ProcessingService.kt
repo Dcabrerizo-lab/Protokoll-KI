@@ -195,41 +195,73 @@ class ProcessingService : LifecycleService() {
 
         val transcriber = Transcriber(set, AppSettings.state.value.language)
         progress(id, MeetingStatus.TRANSCRIBING, 0.01f, "Erkenne Sprecher …")
-        var t0 = System.currentTimeMillis()
-        val turns = transcriber.diarize(samples, expectedSpeakers) { f ->
-            progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, "Erkenne Sprecher …")
-            !cancelled.get()
-        }
-        if (cancelled.get()) return
-        de.protokollki.engine.Timing.since("sprecher", t0, "Audio ${duration.toInt()} s")
-        val chunks = transcriber.planChunks(turns, samples)
-        val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
-        // Bekannte Stimmen erkennen (Stimmprofile)
-        progress(id, MeetingStatus.TRANSCRIBING, 0.2f, "Erkenne bekannte Stimmen …")
-        val known = runCatching {
-            de.protokollki.engine.VoiceProfiles.identify(applicationContext, id, samples, chunks)
-        }.getOrDefault(emptyMap())
-        val speakers = (0 until speakerCount).map {
-            val p = known[it]
-            if (p != null) Speaker(it, p.name, p.id) else Speaker(it, "Person ${it + 1}")
-        }
-        MeetingRepository.update(id) { it.copy(speakers = speakers, segments = emptyList()) }
-
         val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
-        t0 = System.currentTimeMillis()
-        val raw = transcriber.transcribe(samples, chunks) { done, total, partial ->
-            MeetingRepository.update(id, persist = false) {
-                it.copy(
-                    status = MeetingStatus.TRANSCRIBING,
-                    progress = 0.2f + 0.8f * done / total,
-                    progressText = "Transkribiere … ${(100f * done / total).toInt()} %",
-                    segments = partial.toList(),
-                )
+        val tAll = System.currentTimeMillis()
+        // Sprecher: Sprechererkennung, Abschnitte, bekannte Stimmen; danach Sprecherliste anzeigen
+        var speakers: List<Speaker> = emptyList()
+        fun speakersStep(onDiar: (Float) -> Unit): List<Transcriber.Turn>? {
+            val t0 = System.currentTimeMillis()
+            val turns = transcriber.diarize(samples, expectedSpeakers) { f -> onDiar(f); !cancelled.get() }
+            if (cancelled.get()) return null
+            de.protokollki.engine.Timing.since("sprecher", t0, "Audio ${duration.toInt()} s")
+            val chunks = transcriber.planChunks(turns, samples)
+            val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
+            val known = runCatching {
+                de.protokollki.engine.VoiceProfiles.identify(applicationContext, id, samples, chunks)
+            }.getOrDefault(emptyMap())
+            val list = (0 until speakerCount).map {
+                val p = known[it]
+                if (p != null) Speaker(it, p.name, p.id) else Speaker(it, "Person ${it + 1}")
             }
-            !cancelled.get()
+            speakers = list
+            MeetingRepository.update(id) { it.copy(speakers = list, segments = emptyList()) }
+            return chunks
         }
-        if (cancelled.get()) return
-        de.protokollki.engine.Timing.since("text", t0, "${raw.size} Beiträge")
+        val raw: List<de.protokollki.data.Segment>
+        if (transcriber.canOverlapDiarization) {
+            // Sprechererkennung und Texterkennung gleichzeitig (eigene Threads, je eigene Kerne):
+            // die Sprecher werden den Wörtern erst am Ende über die Zeitstempel zugeordnet.
+            val frac = FloatArray(2)   // [Sprecher, Text], nur unter synchronized(frac)
+            fun show(i: Int, v: Float) = synchronized(frac) {
+                frac[i] = v.coerceIn(0f, 1f)
+                val f = 0.3f * frac[0] + 0.7f * frac[1]
+                progress(id, MeetingStatus.TRANSCRIBING, 0.01f + 0.99f * f, "Erkenne Sprecher und Text … ${(100 * f).toInt()} %")
+            }
+            val job = java.util.concurrent.FutureTask<List<Transcriber.Turn>?> {
+                speakersStep { f -> show(0, f) }
+            }
+            Thread(job, "pk-sprecher").apply { priority = Thread.NORM_PRIORITY }.start()
+            try {
+                raw = transcriber.transcribeWhile(samples, job) { done, total, partial ->
+                    if (partial.isNotEmpty()) MeetingRepository.update(id, persist = false) { it.copy(segments = partial.toList()) }
+                    show(1, done.toFloat() / total)
+                    !cancelled.get()
+                }
+            } finally {
+                // Bei Abbruch oder Fehler nicht weiterlaufen lassen (der Rückruf meldet cancelled)
+                if (!job.isDone) runCatching { job.get() }
+            }
+            if (cancelled.get()) return
+            de.protokollki.engine.Timing.since("text", tAll, "${raw.size} Beiträge (parallel zur Sprechererkennung)")
+        } else {
+            val chunks = speakersStep { f ->
+                progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, "Erkenne Sprecher …")
+            } ?: return
+            val t0 = System.currentTimeMillis()
+            raw = transcriber.transcribe(samples, chunks) { done, total, partial ->
+                MeetingRepository.update(id, persist = false) {
+                    it.copy(
+                        status = MeetingStatus.TRANSCRIBING,
+                        progress = 0.2f + 0.8f * done / total,
+                        progressText = "Transkribiere … ${(100f * done / total).toInt()} %",
+                        segments = partial.toList(),
+                    )
+                }
+                !cancelled.get()
+            }
+            if (cancelled.get()) return
+            de.protokollki.engine.Timing.since("text", t0, "${raw.size} Beiträge")
+        }
         // Eigenes Wörterbuch: Namen und Fachbegriffe richtig schreiben
         val segments = if (vocab.isEmpty()) raw
         else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab)) }
