@@ -498,7 +498,9 @@ def make_handler(haus: Haus):
                     n = int(self.headers.get("Content-Length") or 0)
                     if n <= 0 or n > MAX_UPLOAD:
                         return self._err(413, "Datei fehlt oder ist zu groß")
-                    up = Path(tempfile.mkstemp(dir=haus.root, suffix=package.EXT)[1])
+                    fd, name = tempfile.mkstemp(dir=haus.root, suffix=package.EXT)
+                    os.close(fd)                        # Windows: offene Datei ließe sich nicht löschen
+                    up = Path(name)
                     try:
                         with open(up, "wb") as out:
                             left = n
@@ -538,6 +540,9 @@ def make_handler(haus: Haus):
                     return self._json(200, admin_state(haus))
             except (ValueError, KeyError) as e:
                 return self._err(400, f"Ungültige Anfrage: {e}")
+            except Exception:  # noqa: BLE001  Gerät bekommt immer eine Antwort
+                log.exception("Anfrage fehlgeschlagen")
+                return self._err(500, "Interner Fehler des Hausservers")
             return self._err(404, "Unbekannt")
 
         def do_DELETE(self):  # noqa: N802

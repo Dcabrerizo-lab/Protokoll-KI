@@ -119,7 +119,7 @@ object PcTransfer {
     }
 
     /** Am PC als erledigt erkannte Aufgaben früherer Besprechungen auch auf dem Handy abhaken. */
-    private fun applyFollowUps(m: Meeting) {
+    internal fun applyFollowUps(m: Meeting) {
         val date = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN).format(Date(m.createdAt))
         m.followUps.filter { it.done }.forEach { f ->
             val origin = MeetingRepository.get(f.meetingId) ?: return@forEach

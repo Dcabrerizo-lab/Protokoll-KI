@@ -20,10 +20,13 @@ Alle diese Daten liegen nur im privaten Speicher der App auf Ihrem Gerät. Sie w
 - Mikrofon: nur für Aufnahmen, die Sie selbst starten.
 - Benachrichtigungen und Vordergrunddienst: Anzeige laufender Aufnahmen, Verarbeitung und Downloads.
 - Biometrie / Displaysperre: nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nicht.
-- Internet: ausschließlich für den einmaligen Download der KI-Modelle.
+- Internet: für den einmaligen Download der KI-Modelle und, nur wenn Sie selbst einen Hausserver koppeln, für die Verbindung zu diesem Server im eigenen Netz.
 
 ## Download der KI-Modelle
 Beim ersten Start lädt die App die KI-Modelle herunter. Dabei baut Ihr Gerät eine Verbindung zu den Servern auf, auf denen die Modelle liegen (GitHub, betrieben von GitHub Inc./Microsoft, USA, sowie Hugging Face Inc., USA). Wie bei jedem Abruf einer Internetseite erhalten diese Anbieter technisch notwendig Ihre IP-Adresse, Uhrzeit und Gerätekennung des Browsers bzw. der App (User-Agent). Inhalte aus Ihren Besprechungen werden dabei nie übertragen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der gekauften Funktion). Für die Übermittlung in die USA stützen sich die Anbieter auf den EU-US Data Privacy Framework bzw. Standardvertragsklauseln. Nach dem Download funktioniert die App ohne Internet.
+
+## Optionaler Hausserver
+Standardmäßig wertet die App alles auf dem Gerät aus. Nur wenn Sie in den Einstellungen selbst einen Hausserver Ihrer Einrichtung koppeln, sendet die App neue Aufnahmen samt Einstellungen (Vorlage, Tagesordnung, Wörterbuch, offene Aufgaben) verschlüsselt an diesen Server und erhält das Protokoll zurück. Der Server wird von Ihrer Einrichtung selbst betrieben; der Anbieter der App erhält keine Daten. Der Server löscht Aufnahme und Ergebnis, sobald die App das Ergebnis abgeholt hat, spätestens nach der dort eingestellten Löschfrist. Verantwortlich für die Verarbeitung auf dem Server ist die betreibende Einrichtung. Ist der Server nicht erreichbar, wertet die App wie gewohnt auf dem Gerät aus. Die Kopplung lässt sich jederzeit unter Einstellungen → Hausserver aufheben.
 
 ## Kauf über Google Play
 Wenn Sie die App über Google Play kaufen oder herunterladen, verarbeitet Google Ireland Ltd. die dafür nötigen Daten (z. B. Konto und Zahlung) in eigener Verantwortung. Der Anbieter erhält dabei nur die von Google bereitgestellten Verkaufsberichte, keine Inhalte aus der App.

@@ -57,7 +57,9 @@ def main() -> int:
             d = Path(d)
             samples = audio.read_mono16k(wav)
             audio.write_wav(d / "audio.wav", samples)
-            m = Meeting(id="e2e-haus-1", title="Dienstbesprechung Test", created_at=int(time.time() * 1000),
+            # gleiche Kopfdaten wie der Ende-zu-Ende-Test der PC-Version (Titel = Dateiname), damit das
+            # kleine Testmodell dieselbe Eingabe sieht und die Ergebnisse vergleichbar bleiben
+            m = Meeting(id="e2e-haus-1", title=wav.stem, created_at=int(wav.stat().st_mtime * 1000),
                         audio_file="", status="RECORDED", template="DIENSTBESPRECHUNG")
             pkg = package.write(d / "senden.protokoll", package.Package(m, created_by="android"), d / "audio.wav")
             t0 = time.time()
@@ -90,7 +92,7 @@ def main() -> int:
         left = [x for x in (root / "meetings").iterdir()] if (root / "meetings").exists() else []
         assert not left, f"Server hat Daten behalten: {left}"
         log = (root / "hausserver.log").read_text("utf-8")
-        assert "Dienstbesprechung" not in log, "Inhalt im Logbuch"
+        assert "Tourenplanung" not in log and "Becker" not in log, "Inhalt im Logbuch"
         print("OK: Hausserver Ende-zu-Ende in", round(dauer), "s")
         return 0
     finally:
