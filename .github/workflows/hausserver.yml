@@ -45,6 +45,9 @@ jobs:
         working-directory: pc
         env:
           PK_MODEL_SET: kompakt
+          # gleiche Sprechererkennung wie der PC-Test (0,2): das kleine Testmodell reagiert empfindlich auf
+          # jede Änderung der Eingabe; die feine Server-Einstellung (0,1) läuft im nächsten Schritt
+          PK_SEG_SHIFT: "0.2"
         run: |
           export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata"
           export PK_LLAMA_SERVER="$PWD/build/llama/llama-server"
@@ -52,7 +55,7 @@ jobs:
           echo "--- Logbuch des Servers (darf keine Inhalte enthalten) ---"
           cat "$PK_DATA_DIR/hausserver/hausserver.log" || true
 
-      - name: Gegenprüfung mit echter KI (informativ, kleines Testmodell prüft unzuverlässig)
+      - name: Server-Einstellungen (Sprecher fein 0,1 + Gegenprüfung) mit echter KI (informativ, kleines Testmodell)
         continue-on-error: true
         working-directory: pc
         env:
