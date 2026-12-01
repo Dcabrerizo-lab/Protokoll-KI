@@ -28,3 +28,7 @@
 -keep class kotlin.** { *; }
 -keep class kotlinx.** { *; }
 -keep class !androidx.compose.material.icons.**, androidx.** { *; }
+
+# Keine Code-Optimierung (Inlining/Umschreiben): damit hing das Neuerstellen der Activity im Emulatortest
+# reproduzierbar; die Größenersparnis kommt fast ganz vom Entfernen ungenutzter Symbole/Klassen
+-dontoptimize
