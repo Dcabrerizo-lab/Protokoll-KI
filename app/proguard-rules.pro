@@ -9,3 +9,16 @@
 -keep class kotlin.Metadata { *; }
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, SourceFile, LineNumberTable
 -dontwarn org.slf4j.**
+
+# PDF (pdfbox-android) und ZIP (commons-compress): vollständig behalten (laden teils per Reflexion/ServiceLoader);
+# ihre optionalen Abhängigkeiten (JPEG2000, Verschlüsselung, xz/zstd/brotli) nutzt die App nicht
+-keep class com.tom_roush.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-dontwarn com.gemalto.jp2.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**
+-dontwarn org.osgi.**
+-dontwarn javax.annotation.**
