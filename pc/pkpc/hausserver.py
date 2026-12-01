@@ -46,6 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__, catalog, core, package
+from .llm import LocalLlm as _RealLlm   # vor jedem Austausch in HausProcessor._summarize
 from .paths import app_data
 
 log = logging.getLogger("pkpc.hausserver")
@@ -202,11 +203,55 @@ def local_addresses() -> list[str]:
 
 # ------------------------------------------------------------------ Aufträge
 
+class _WarmLlm:
+    """Sprachmodell bleibt zwischen Aufträgen geladen (spart je Auftrag das Laden großer Modelle)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.real = None
+        self.key = None
+
+    def get(self, model_path, context, no_think):
+        with self.lock:
+            key = (str(model_path), context, no_think)
+            if self.real is not None and (self.key != key or self.real._proc is None
+                                          or self.real._proc.poll() is not None):
+                self.real.close()
+                self.real = None
+            if self.real is None:
+                t0 = time.time()
+                self.real = _RealLlm(model_path, context, no_think)
+                self.key = key
+                log.info("Sprachmodell geladen in %.0f s (%s)", time.time() - t0, self.real.settings)
+            self.real._cancel.clear()
+            return _Lease(self.real)
+
+
+class _Lease:
+    """Wie LocalLlm, aber close() gibt nur frei statt zu beenden."""
+
+    def __init__(self, real):
+        self._real = real
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+    def close(self):
+        self._real._cancel.clear()
+
+
 class HausProcessor(core.Processor):
-    """Wie am PC, aber ohne Word/PDF-Ablage und ohne Abgleich mit Besprechungen anderer Geräte."""
+    """Wie am PC, aber ohne Word/PDF-Ablage und ohne Abgleich mit Besprechungen anderer Geräte.
+
+    Server-Optimierungen gegenüber Handy/PC:
+    - Sprachmodell bleibt geladen und wird schon während der Spracherkennung vorgeladen,
+    - feinere Sprechererkennung (Fensterversatz 0,1 statt 0,2: weniger falsch zugeordnete Wörter),
+    - großer Kontext: lange Sitzungen in einem Durchgang statt in Abschnitten.
+    """
 
     def __init__(self, lib, settings, docs, model_set: catalog.ModelSet):
         self._set = model_set
+        self._warm = _WarmLlm()
         super().__init__(lib, settings, docs)
 
     def model_set(self):
@@ -214,6 +259,36 @@ class HausProcessor(core.Processor):
 
     def write_outputs(self, m):
         return {}
+
+    def _preload(self) -> None:
+        s = self._set
+        try:
+            self._warm.get(catalog.path(s.llm.name), s.context, s.no_think)
+        except Exception:  # noqa: BLE001  wird beim Zusammenfassen erneut versucht und gemeldet
+            log.warning("Vorladen des Sprachmodells fehlgeschlagen", exc_info=True)
+
+    def _transcribe(self, mid, s):
+        threading.Thread(target=self._preload, daemon=True).start()
+        super()._transcribe(mid, s)
+
+    def _summarize(self, mid, s):
+        from . import llm
+        real_cls = llm.LocalLlm
+        llm.LocalLlm = lambda path, ctx, no_think=False, **_: self._warm.get(path, ctx, no_think)
+        try:
+            super()._summarize(mid, s)
+        finally:
+            llm.LocalLlm = real_cls
+
+    def cancel(self) -> None:
+        self.cancelled.set()
+        if self._warm.real is not None:
+            self._warm.real.cancel()
+
+
+def tune_for_server() -> None:
+    """Einstellungen, die auf dem Server die Qualität erhöhen (Rechenzeit ist dort reichlich da)."""
+    catalog.SEGMENTATION_SHIFT = float(os.environ.get("PK_SEG_SHIFT", "0.1"))
 
 
 @dataclass
@@ -660,6 +735,7 @@ def main(argv: list[str] | None = None) -> int:
                         handlers=[logging.FileHandler(root / "hausserver.log", encoding="utf-8"),
                                   logging.StreamHandler()])
     s = server_set()
+    tune_for_server()
     haus = Haus(root, s)
     if not catalog.is_installed(s) and not a.no_download:
         log.info("Lade KI-Modelle %s (einmalig, %.1f GB) …", s.id, s.download_bytes / 1e9)

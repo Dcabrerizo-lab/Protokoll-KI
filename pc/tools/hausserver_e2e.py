@@ -88,6 +88,18 @@ def main() -> int:
         assert len(speakers) >= 2, "Sprecher nicht erkannt"
         assert len(tasks) >= 2, "Aufgaben fehlen"
         assert overview.strip(), "Zusammenfassung fehlt"
+        # zweiter Auftrag: Sprachmodell muss geladen bleiben (kein erneutes Laden)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            audio.write_wav(d / "audio.wav", audio.read_mono16k(wav))
+            m2 = Meeting(id="e2e-haus-2", title=wav.stem, created_at=int(wav.stat().st_mtime * 1000),
+                         audio_file="", status="RECORDED", template="DIENSTBESPRECHUNG")
+            pkg2 = package.write(d / "zwei.protokoll", package.Package(m2, created_by="android"), d / "audio.wav")
+            t1 = time.time()
+            c.run(pkg2, d / "e2.protokoll", poll=1.0, max_wait=40 * 60)
+            print("Zweiter Auftrag:", round(time.time() - t1), "s (erster:", round(dauer), "s)")
+        loads = (root / "hausserver.log").read_text("utf-8").count("Sprachmodell geladen")
+        assert loads == 1, f"Sprachmodell {loads}-mal geladen, sollte geladen bleiben"
         time.sleep(1)
         left = [x for x in (root / "meetings").iterdir()] if (root / "meetings").exists() else []
         assert not left, f"Server hat Daten behalten: {left}"
