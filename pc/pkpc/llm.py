@@ -168,6 +168,8 @@ class LocalLlm:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "max_tokens": max_tokens, "temperature": temperature, "stream": True,
             "cache_prompt": True,
+            # wie die App (llm_jni.cpp): Wiederholungsstrafe gegen Schleifen, top-k 40, top-p 0,9
+            "repeat_penalty": 1.1, "repeat_last_n": 256, "top_k": 40, "top_p": 0.9, "min_p": 0.0,
         }
         if grammar:
             body["grammar"] = grammar
