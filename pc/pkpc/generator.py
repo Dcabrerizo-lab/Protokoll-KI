@@ -144,9 +144,20 @@ class Cancelled(LlmError):
         super().__init__("Abgebrochen")
 
 
+WS_FULL = "ws ::= [ \\t\\n]{0,20}"
+
+
+def compact(grammar: str) -> str:
+    """JSON ohne Einrückung (wie die App bei „Kompakt“): weniger Tokens, das kleine Modell
+    wiederholt sich seltener (Bewertung 26.11.)."""
+    return grammar.replace(WS_FULL, "ws ::= [ ]?")
+
+
 class ProtocolGenerator:
-    def __init__(self, model: TextModel):
+    def __init__(self, model: TextModel, compact_json: bool = False):
         self.model = model
+        self.summary_grammar = compact(SUMMARY_GRAMMAR) if compact_json else SUMMARY_GRAMMAR
+        self.tasks_grammar = compact(TASKS_GRAMMAR) if compact_json else TASKS_GRAMMAR
 
     def generate(self, title: str, date_millis: int, segments: list[Segment],
                  speakers: list[Speaker], want_summary: bool, agenda: list[str] | None = None,
@@ -226,7 +237,7 @@ class ProtocolGenerator:
                     break
                 fitted = shorten_evenly(fitted, 0.8)
             raws.append(self.model.complete(SYSTEM, SUMMARY_PROMPT % (extras, header, fitted),
-                                            summary_max, 0.2, SUMMARY_GRAMMAR, inner(label)))
+                                            summary_max, 0.2, self.summary_grammar, inner(label)))
             state["step"] += 1
         else:
             for i, c in enumerate(chunks):
@@ -235,7 +246,7 @@ class ProtocolGenerator:
                 if not prog(label):
                     raise Cancelled()
                 raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (extras, header, c),
-                                                tasks_max, 0.0, TASKS_GRAMMAR, inner(label)))
+                                                tasks_max, 0.0, self.tasks_grammar, inner(label)))
                 state["step"] += 1
 
         def safe_tasks(r: str) -> list[TaskItem]:
@@ -249,7 +260,7 @@ class ProtocolGenerator:
                 if not progress(0.97, "Prüfe Aufgaben …"):
                     raise Cancelled()
                 raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (extras, header, c),
-                                                tasks_max, 0.0, TASKS_GRAMMAR, None))
+                                                tasks_max, 0.0, self.tasks_grammar, None))
 
         meeting_date = dt.date()
         n = len(segments)

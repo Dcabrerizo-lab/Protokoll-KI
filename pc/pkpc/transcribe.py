@@ -180,7 +180,7 @@ def _join(ws: list[Word]) -> str:
 
 
 def words_to_segments(words: list[Word], turns: list[Turn], max_gap: float = 2.0,
-                      renumber: bool = True) -> list[Segment]:
+                      renumber: bool = True, speakers: list[int] | None = None) -> list[Segment]:
     remap: dict[int, int] = {}
     out: list[Segment] = []
     cur: list[Word] = []
@@ -191,8 +191,8 @@ def words_to_segments(words: list[Word], turns: list[Turn], max_gap: float = 2.0
             sid = remap.setdefault(cur_spk, len(remap)) if renumber else cur_spk
             out.append(Segment(sid, cur[0].start, cur[-1].end, _join(cur)))
 
-    for w in words:
-        spk = speaker_at((w.start + w.end) / 2, turns)
+    for i, w in enumerate(words):
+        spk = speakers[i] if speakers is not None else speaker_at((w.start + w.end) / 2, turns)
         last = cur[-1] if cur else None
         sentence_end = last is not None and last.text[-1] in ".?!"
         if last is not None and (spk != cur_spk or (w.start - last.end > max_gap and sentence_end)):
@@ -236,8 +236,85 @@ def windows(total: float, quietest: Callable[[float, float], float], min_len: fl
     return out
 
 
+MERGE_ABOVE = 0.55   # wie TokenAlign.MERGE_ABOVE in der App
+
+
+def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float, float], np.ndarray | None],
+                    iters: int = 3, merge_above: float = MERGE_ABOVE, min_speakers: int = 0) -> list[int]:
+    """Nachclustering wie in der App (TokenAlign.refineSpeakers): je Satz ein Stimm-Vektor, sehr ähnliche
+    Stimmen zusammenlegen, dann jeden Satz dem ähnlichsten Sprecher zuordnen."""
+    spk = [speaker_at((w.start + w.end) / 2, turns) for w in words]
+    sents: list[range] = []
+    start = 0
+    for i, w in enumerate(words):
+        if i > start and (spk[i] != spk[i - 1] or w.start - words[i - 1].end > 0.5):
+            sents.append(range(start, i))
+            start = i
+        if w.text[-1:] in ".?!":
+            sents.append(range(start, i + 1))
+            start = i + 1
+    if start < len(words):
+        sents.append(range(start, len(words)))
+    sents = [r for r in sents if len(r)]
+    lab = [spk[r[0]] for r in sents]
+    if len(set(lab)) < 2:
+        return spk
+    embs: dict[int, tuple[np.ndarray, float]] = {}
+    for j, r in enumerate(sents):
+        a, b = words[r[0]].start, words[r[-1]].end
+        if b - a < 1.0:
+            continue
+        v = embed(a, b)
+        if v is None:
+            continue
+        v = np.asarray(v, dtype=np.float64)
+        embs[j] = (v / max(1e-9, float(np.linalg.norm(v))), b - a)
+
+    def centroids():
+        cent: dict[int, np.ndarray] = {}
+        dur: dict[int, float] = {}
+        for j, (v, d) in embs.items():
+            cent[lab[j]] = cent.get(lab[j], 0) + v * d
+            dur[lab[j]] = dur.get(lab[j], 0.0) + d
+        return {k: c / max(1e-9, float(np.linalg.norm(c))) for k, c in cent.items()}, dur
+
+    while merge_above > 0:
+        cent, dur = centroids()
+        if len(cent) < 2 or len(cent) <= min_speakers:
+            break
+        keys = list(cent)
+        best, pair = -2.0, None
+        for i in range(len(keys)):
+            for k in range(i + 1, len(keys)):
+                d = float(cent[keys[i]] @ cent[keys[k]])
+                if d > best:
+                    best, pair = d, (keys[i], keys[k])
+        if best < merge_above:
+            break
+        keep, gone = pair if dur[pair[0]] >= dur[pair[1]] else (pair[1], pair[0])
+        lab = [keep if x == gone else x for x in lab]
+    for _ in range(iters):
+        cent, _ = centroids()
+        if len(cent) < 2:
+            break
+        changed = False
+        for j, (v, _) in embs.items():
+            k = max(cent, key=lambda c: float(cent[c] @ v))
+            if k != lab[j]:
+                lab[j] = k
+                changed = True
+        if not changed:
+            break
+    out = list(spk)
+    for j, r in enumerate(sents):
+        for i in r:
+            out[i] = lab[j]
+    return out
+
+
 def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
-                        on_progress: Callable[[int, int, list[Segment]], bool]) -> list[Segment]:
+                        on_progress: Callable[[int, int, list[Segment]], bool],
+                        expected_speakers: int = 0) -> list[Segment]:
     """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen."""
     import sherpa_onnx as so
     rec = so.OfflineRecognizer.from_transducer(
@@ -269,14 +346,39 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
                     for x in words_to_segments(words, chunks, renumber=False)]
         segments = [x for x in segments if x.text]
         if not on_progress(i + 1, len(wins), segments):
-            break
+            return segments
+    # Nachclustering wie in der App: jeder Satz zum ähnlichsten Sprecher, gleiche Stimmen zusammen
+    if words and len({c.speaker for c in chunks}) >= 2:
+        try:
+            ext = so.SpeakerEmbeddingExtractor(so.SpeakerEmbeddingExtractorConfig(
+                model=str(catalog.path(catalog.EMBEDDING)), num_threads=_threads()))
+
+            def embed(fa: float, fb: float):
+                a = min(max(int(fa * RATE), 0), len(samples))
+                b = min(max(int(fb * RATE), a), len(samples))
+                if b - a < RATE:
+                    return None
+                piece = samples[a:b] if g == 1.0 else np.clip(samples[a:b] * g, -1, 1).astype(np.float32)
+                st = ext.create_stream()
+                st.accept_waveform(RATE, piece)
+                st.input_finished()
+                return np.array(ext.compute(st)) if ext.is_ready(st) else None
+
+            spk = refine_speakers(words, chunks, embed, min_speakers=expected_speakers)
+            segments = [Segment(x.speaker_id, x.start, x.end, clean(x.text))
+                        for x in words_to_segments(words, chunks, renumber=False, speakers=spk)]
+            segments = [x for x in segments if x.text]
+        except Exception as e:  # wie die App: ohne Nachclustering weitermachen
+            import logging
+            logging.getLogger(__name__).warning("Nachclustering übersprungen: %s", e)
     return segments
 
 
 def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, language: str,
-               on_progress: Callable[[int, int, list[Segment]], bool]) -> list[Segment]:
+               on_progress: Callable[[int, int, list[Segment]], bool],
+               expected_speakers: int = 0) -> list[Segment]:
     if whisper_prefix == "parakeet":
-        return transcribe_parakeet(samples, chunks, on_progress)
+        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers)
     rec = Recognizer(whisper_prefix, language)
     segments: list[Segment] = []
     for i, c in enumerate(chunks):

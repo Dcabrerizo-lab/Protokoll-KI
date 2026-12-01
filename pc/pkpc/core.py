@@ -274,7 +274,7 @@ class Processor:
             return not self.cancelled.is_set()
 
         lang = self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
-        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog)
+        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers)
         if self.cancelled.is_set():
             return
         vocab = self.vocab(mid)
@@ -308,7 +308,7 @@ class Processor:
         llm = LocalLlm(catalog.path(s.llm.name), s.context, s.no_think)
         self._llm = llm
         try:
-            gen = ProtocolGenerator(llm)
+            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt")
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
