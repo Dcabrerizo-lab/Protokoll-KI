@@ -176,3 +176,57 @@ def test_server_model_choice(monkeypatch):
     assert hausserver.server_set().id == "haus-mittel"
     monkeypatch.setenv("PK_MODEL_SET", "kompakt")
     assert hausserver.server_set().id == "kompakt"
+
+
+# ------------------------------------------------------------------ Gegenprüfung
+
+class FakeLlm:
+    def __init__(self, answer):
+        self.answer, self.prompts = answer, []
+
+    def complete(self, system, user, max_tokens, temperature, grammar, progress):
+        self.prompts.append(user)
+        return self.answer
+
+
+def _meeting_for_check():
+    from pkpc.model import Segment, Speaker, TaskItem
+    segs = [Segment(0, 0, 3, "Frau Becker holt bis Freitag drei Angebote ein."),
+            Segment(1, 3, 6, "Wir beschließen, die Tour Nord ab März zu teilen."),
+            Segment(0, 6, 9, "Vielleicht könnte man mal über einen Ausflug nachdenken.")]
+    return Meeting(id="g", title="T", created_at=0, segments=segs,
+                   speakers=[Speaker(0, "Anna"), Speaker(1, "Ben")],
+                   tasks=[TaskItem("Drei Angebote einholen", "offen", "offen"),
+                          TaskItem("Ausflug organisieren", "Ben", "offen")],
+                   summary=Summary(overview="x", decisions=["Tour Nord ab März teilen", "Neues Auto kaufen"],
+                                   decision_refs=[2, 1]))
+
+
+def test_verify_drops_unsupported_and_fills_only_literal_values():
+    from pkpc import gegenpruefung
+    ans = json.dumps({"aufgaben": [{"nr": 1, "belegt": True, "verantwortlich": "Frau Becker", "frist": "bis Freitag"},
+                                   {"nr": 2, "belegt": False}],
+                      "beschluesse": [{"nr": 1, "belegt": True}, {"nr": 2, "belegt": False}]})
+    m, st = gegenpruefung.verify(_meeting_for_check(), FakeLlm(ans))
+    assert [t.text for t in m.tasks] == ["Drei Angebote einholen"]
+    assert m.tasks[0].owner == "Frau Becker" and m.tasks[0].due == "bis Freitag"
+    assert m.summary.decisions == ["Tour Nord ab März teilen"] and m.summary.decision_refs == [2]
+    assert st["entfernt"] == 2 and st["ergaenzt"] == 2
+
+
+def test_verify_ignores_invented_names_and_bad_answers():
+    from pkpc import gegenpruefung
+    ans = json.dumps({"aufgaben": [{"nr": 1, "belegt": True, "verantwortlich": "Herr Erfunden", "frist": "morgen früh"}]})
+    m, _ = gegenpruefung.verify(_meeting_for_check(), FakeLlm(ans))
+    assert m.tasks[0].owner == "offen" and m.tasks[0].due == "offen"   # nicht wörtlich im Transkript
+    assert len(m.tasks) == 2 and len(m.summary.decisions) == 2           # fehlende Urteile = belegt
+    m2, _ = gegenpruefung.verify(_meeting_for_check(), FakeLlm("kein json"))
+    assert len(m2.tasks) == 2
+
+
+def test_verify_only_with_big_models(monkeypatch):
+    monkeypatch.delenv("PK_VERIFY", raising=False)
+    assert hausserver.verify_enabled(hausserver.SERVER_SETS[0])
+    assert not hausserver.verify_enabled(catalog.by_id("kompakt"))
+    monkeypatch.setenv("PK_VERIFY", "1")
+    assert hausserver.verify_enabled(catalog.by_id("kompakt"))

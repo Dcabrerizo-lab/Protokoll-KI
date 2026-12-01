@@ -51,3 +51,16 @@ jobs:
           timeout 50m python tools/hausserver_e2e.py ../scripts/e2e/meeting.wav
           echo "--- Logbuch des Servers (darf keine Inhalte enthalten) ---"
           cat "$PK_DATA_DIR/hausserver/hausserver.log" || true
+
+      - name: Gegenprüfung mit echter KI (informativ, kleines Testmodell prüft unzuverlässig)
+        continue-on-error: true
+        working-directory: pc
+        env:
+          PK_MODEL_SET: kompakt
+          PK_VERIFY: "1"
+          PK_HAUS_PORT: "18444"
+        run: |
+          export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata-verify"
+          export PK_LLAMA_SERVER="$PWD/build/llama/llama-server"
+          timeout 50m python tools/hausserver_e2e.py ../scripts/e2e/meeting.wav
+          grep -h "Gegenprüfung" "$PK_DATA_DIR/hausserver/hausserver.log" || true

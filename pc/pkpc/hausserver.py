@@ -279,11 +279,29 @@ class HausProcessor(core.Processor):
             super()._summarize(mid, s)
         finally:
             llm.LocalLlm = real_cls
+        if self.cancelled.is_set() or not verify_enabled(s):
+            return
+        from . import gegenpruefung
+        self._prog(mid, "SUMMARIZING", 0.99, "Gegenprüfung …")
+        try:
+            lease = self._warm.get(catalog.path(s.llm.name), s.context, s.no_think)
+            checked, stats = gegenpruefung.verify(self.lib.get(mid), lease)
+            self.lib.update(mid, lambda x: x.copy(tasks=checked.tasks, summary=checked.summary))
+            log.info("Gegenprüfung: %(aufgaben)d Aufgaben, %(beschluesse)d Beschlüsse, "
+                     "%(entfernt)d entfernt, %(ergaenzt)d ergänzt", stats)
+        except Exception:  # noqa: BLE001  Protokoll bleibt dann wie erzeugt
+            log.warning("Gegenprüfung übersprungen", exc_info=True)
 
     def cancel(self) -> None:
         self.cancelled.set()
         if self._warm.real is not None:
             self._warm.real.cancel()
+
+
+def verify_enabled(s: catalog.ModelSet) -> bool:
+    """Gegenprüfung nur mit großen Modellen (kleine Testmodelle prüfen unzuverlässig); PK_VERIFY=0/1 erzwingt."""
+    env = os.environ.get("PK_VERIFY")
+    return env == "1" if env in ("0", "1") else s.id.startswith("haus-")
 
 
 def tune_for_server() -> None:
