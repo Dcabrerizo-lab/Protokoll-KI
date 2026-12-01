@@ -154,6 +154,9 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
             val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return false
             val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
             if (mi.lowMemory) return false
+            // Nur auf Handys ab 10 GB RAM: auf dem S23+ (8 GB, 6,9 GB nutzbar) hing oder starb die App
+            // mit Schnellmodus in 3 von 4 langen Besprechungen (29./30.11.), ohne ihn lief sie stets durch.
+            if (mi.totalMem < 10L * 1024 * 1024 * 1024) return false
             // Umgepackte Gewichte liegen fest im RAM (S23+: frei 3,9 → 2,1 GB, Minimum 0,9 GB bei langer Besprechung)
             return mi.availMem > model.length() + 1500L * 1024 * 1024
         }
