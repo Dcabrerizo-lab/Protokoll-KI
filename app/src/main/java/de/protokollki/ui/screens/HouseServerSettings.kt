@@ -106,10 +106,10 @@ fun HouseServerGroup() {
                         Text(c.name.ifBlank { "Hausserver" }, style = MaterialTheme.typography.titleMedium)
                         Text(
                             when {
-                                !c.enabled -> "Aus: Das Handy wertet selbst aus."
-                                reachable == true -> "Erreichbar: Neue Aufnahmen werden dort ausgewertet."
-                                reachable == false -> "Gerade nicht erreichbar: Das Handy wertet selbst aus."
-                                else -> "Prüfe Verbindung …"
+                                !c.enabled -> "Nur Handy: Der Server wird nicht genutzt."
+                                reachable == true -> "Automatisch: Server erreichbar, neue Aufnahmen werden dort ausgewertet."
+                                reachable == false -> "Automatisch: Server gerade nicht erreichbar, das Handy wertet selbst aus."
+                                else -> "Automatisch: prüfe Verbindung …"
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -117,6 +117,12 @@ fun HouseServerGroup() {
                     }
                     Switch(checked = c.enabled, onCheckedChange = { HouseServer.setEnabled(it) })
                 }
+                Text(
+                    "Bei jeder Auswertung prüft die App selbst, ob der Server erreichbar ist. Bricht die " +
+                        "Verbindung unterwegs ab, rechnet das Handy automatisch weiter. Schalter aus = immer nur am Handy.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedButton(onClick = { HouseServer.unpair() }) { Text("Entkoppeln") }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
