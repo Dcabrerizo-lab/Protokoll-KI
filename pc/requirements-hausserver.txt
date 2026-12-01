@@ -1,0 +1,2 @@
+# Zusätzlich für den Hausserver (python -m pkpc.hausserver)
+segno>=1.6        # QR-Code zum Koppeln auf der Verwaltungsseite (reines Python, BSD)

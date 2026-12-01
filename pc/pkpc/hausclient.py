@@ -1,0 +1,143 @@
+"""Gegenstück zum Hausserver für PC (und Vorlage für die App): koppeln, senden, abholen, löschen.
+
+Das Zertifikat des Servers wird nicht über eine Zertifizierungsstelle geprüft, sondern über den beim
+Koppeln (QR-Code) gespeicherten SHA-256-Fingerabdruck. Passt er nicht, bricht die Verbindung ab, bevor
+irgendetwas gesendet wird.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import http.client
+import json
+import ssl
+import time
+import urllib.parse
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+
+class HausError(Exception):
+    pass
+
+
+@dataclass
+class Pairing:
+    url: str
+    fingerprint: str
+    code: str
+    name: str = ""
+
+
+def parse_pair_uri(uri: str) -> Pairing:
+    u = urllib.parse.urlparse(uri)
+    if u.scheme != "protokollki" or u.netloc != "pair":
+        raise HausError("Kein Kopplungscode von Protokoll KI")
+    q = urllib.parse.parse_qs(u.query)
+    g = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+    if not g("u") or len(g("f")) != 64:
+        raise HausError("Kopplungscode unvollständig")
+    return Pairing(g("u"), g("f").lower(), g("c"), g("n"))
+
+
+class HausClient:
+    def __init__(self, url: str, fingerprint: str, token: str = "", timeout: float = 30):
+        u = urllib.parse.urlparse(url)
+        self.tls = u.scheme == "https"
+        self.host, self.port = u.hostname or "", u.port or (443 if self.tls else 80)
+        self.fingerprint = fingerprint.lower()
+        self.token = token
+        self.timeout = timeout
+
+    def _conn(self, timeout: float | None = None) -> http.client.HTTPConnection:
+        t = timeout or self.timeout
+        if not self.tls:
+            return http.client.HTTPConnection(self.host, self.port, timeout=t)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE            # Prüfung über den Fingerabdruck (unten)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        c = http.client.HTTPSConnection(self.host, self.port, timeout=t, context=ctx)
+        c.connect()
+        der = c.sock.getpeercert(binary_form=True) or b""
+        if not hmac.compare_digest(hashlib.sha256(der).hexdigest(), self.fingerprint):
+            c.close()
+            raise HausError("Das Zertifikat des Hausservers stimmt nicht. Es wurde nichts gesendet.")
+        return c
+
+    def _req(self, method: str, path: str, body: bytes | None = None, ctype: str = "application/json",
+             timeout: float | None = None) -> tuple[int, bytes]:
+        c = self._conn(timeout)
+        try:
+            h = {"Content-Type": ctype}
+            if self.token:
+                h["Authorization"] = f"Bearer {self.token}"
+            c.request(method, path, body=body, headers=h)
+            r = c.getresponse()
+            return r.status, r.read()
+        finally:
+            c.close()
+
+    def _json(self, method: str, path: str, obj=None, ok=(200,)) -> dict:
+        st, raw = self._req(method, path, json.dumps(obj).encode() if obj is not None else None)
+        try:
+            data = json.loads(raw or b"{}")
+        except ValueError:
+            data = {}
+        if st not in ok:
+            raise HausError(data.get("error") or f"Hausserver antwortet mit Fehler {st}")
+        return data
+
+    # ------------------------------------------------------------ Schnittstelle
+
+    def info(self) -> dict:
+        return self._json("GET", "/api/v1/info")
+
+    def pair(self, code: str, device: str) -> str:
+        d = self._json("POST", "/api/v1/pair", {"code": code, "device": device})
+        self.token = d["token"]
+        return self.token
+
+    def submit(self, package_file: Path) -> str:
+        st, raw = self._req("POST", "/api/v1/jobs", Path(package_file).read_bytes(), "application/zip",
+                            timeout=600)
+        data = json.loads(raw or b"{}")
+        if st != 202:
+            raise HausError(data.get("error") or f"Hausserver antwortet mit Fehler {st}")
+        return data["jobId"]
+
+    def status(self, job: str) -> dict:
+        return self._json("GET", f"/api/v1/jobs/{job}")
+
+    def result(self, job: str, target: Path) -> Path:
+        st, raw = self._req("GET", f"/api/v1/jobs/{job}/result", timeout=120)
+        if st != 200:
+            raise HausError("Ergebnis noch nicht verfügbar")
+        Path(target).write_bytes(raw)
+        return Path(target)
+
+    def delete(self, job: str) -> None:
+        self._json("DELETE", f"/api/v1/jobs/{job}")
+
+    def run(self, package_file: Path, target: Path, on_progress: Callable[[dict], bool] | None = None,
+            poll: float = 2.0, max_wait: float = 6 * 3600) -> Path:
+        """Senden, warten, abholen, auf dem Server löschen. on_progress -> False bricht ab (und löscht)."""
+        job = self.submit(package_file)
+        end = time.time() + max_wait
+        try:
+            while time.time() < end:
+                s = self.status(job)
+                if on_progress and on_progress(s) is False:
+                    raise HausError("Abgebrochen")
+                if s["status"] == "DONE":
+                    return self.result(job, target)
+                if s["status"] in ("ERROR", "GONE"):
+                    raise HausError(s.get("error") or "Auswertung auf dem Hausserver fehlgeschlagen")
+                time.sleep(poll)
+            raise HausError("Hausserver hat nicht rechtzeitig geantwortet")
+        finally:
+            try:
+                self.delete(job)
+            except Exception:  # noqa: BLE001  Löschfrist auf dem Server greift ohnehin
+                pass

@@ -1,0 +1,105 @@
+"""Ende-zu-Ende-Test des Hausservers mit echter KI (in GitHub Actions, kleines Testmodell).
+
+  python tools/hausserver_e2e.py ../scripts/e2e/meeting.wav
+
+Startet den Hausserver als eigenen Prozess (wie im Puckenhof), koppelt ein „Handy“ über die
+Verwaltungsschnittstelle, schickt die Testbesprechung als .protokoll-Paket, wartet auf das Protokoll und
+prüft Inhalt und vollständiges Löschen auf dem Server.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pkpc import audio, hausclient, package  # noqa: E402
+from pkpc.model import Meeting  # noqa: E402
+from pkpc.paths import app_data  # noqa: E402
+
+
+def main() -> int:
+    wav = Path(sys.argv[1])
+    port = int(os.environ.get("PK_HAUS_PORT", "18443"))
+    root = app_data() / "hausserver"
+    proc = subprocess.Popen([sys.executable, "-m", "pkpc.hausserver", "--host", "127.0.0.1", "--port", str(port)],
+                            cwd=Path(__file__).resolve().parents[1])
+    try:
+        cfg = None
+        for _ in range(600):           # Modelle laden ggf. noch
+            if (root / "tls" / "cert.pem").exists() and (root / "hausserver.json").exists():
+                cfg = json.loads((root / "hausserver.json").read_text("utf-8"))
+                try:
+                    from pkpc.hausserver import fingerprint
+                    fp = fingerprint(root / "tls" / "cert.pem")
+                    c = hausclient.HausClient(f"https://127.0.0.1:{port}", fp)
+                    if c.info()["model"]["ready"]:
+                        break
+                except Exception:  # noqa: BLE001
+                    pass
+            time.sleep(2)
+        else:
+            print("Hausserver nicht bereit")
+            return 2
+        st, raw = c._req("GET", f"/admin/state?t={cfg['adminKey']}")
+        assert st == 200, st
+        state = json.loads(raw)
+        p = hausclient.parse_pair_uri(state["pairUri"])
+        assert p.fingerprint == fp
+        c.pair(p.code, "Testhandy")
+        print("Gekoppelt:", c.info()["name"])
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            samples = audio.read_mono16k(wav)
+            audio.write_wav(d / "audio.wav", samples)
+            m = Meeting(id="e2e-haus-1", title="Dienstbesprechung Test", created_at=int(time.time() * 1000),
+                        audio_file="", status="RECORDED", template="DIENSTBESPRECHUNG")
+            pkg = package.write(d / "senden.protokoll", package.Package(m, created_by="android"), d / "audio.wav")
+            t0 = time.time()
+            last = [""]
+
+            def prog(s):
+                line = f"{s['status']} {int(100 * s.get('progress', 0))} % {s.get('text', '')}"
+                if line != last[0]:
+                    print(f"{time.time() - t0:6.0f} s  {line}", flush=True)
+                    last[0] = line
+                return True
+            out = c.run(pkg, d / "ergebnis.protokoll", prog, poll=1.0, max_wait=40 * 60)
+            dauer = time.time() - t0
+            with zipfile.ZipFile(out) as z:
+                assert "audio.wav" not in z.namelist(), "Audio darf nicht zurückkommen"
+                info = json.loads(z.read("protokoll.json"))
+        mt = info["meeting"]
+        segs = mt.get("segments") or []
+        speakers = mt.get("speakers") or []
+        tasks = mt.get("tasks") or []
+        overview = (mt.get("summary") or {}).get("overview", "")
+        print(json.dumps({"sekunden": round(dauer), "segmente": len(segs), "sprecher": len(speakers),
+                          "aufgaben": tasks, "zusammenfassung": overview}, ensure_ascii=False, indent=1))
+        assert mt["id"] == "e2e-haus-1"
+        assert len(segs) >= 3, "zu wenig Transkript"
+        assert len(speakers) >= 2, "Sprecher nicht erkannt"
+        assert len(tasks) >= 2, "Aufgaben fehlen"
+        assert overview.strip(), "Zusammenfassung fehlt"
+        time.sleep(1)
+        left = [x for x in (root / "meetings").iterdir()] if (root / "meetings").exists() else []
+        assert not left, f"Server hat Daten behalten: {left}"
+        log = (root / "hausserver.log").read_text("utf-8")
+        assert "Dienstbesprechung" not in log, "Inhalt im Logbuch"
+        print("OK: Hausserver Ende-zu-Ende in", round(dauer), "s")
+        return 0
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
