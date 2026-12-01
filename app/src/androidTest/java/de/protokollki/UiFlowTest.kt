@@ -26,6 +26,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
@@ -190,7 +192,9 @@ class UiFlowTest {
         // verschwinden, bevor sie geprüft wird – daher die Uhr hier von Hand weiterstellen.
         composeRule.mainClock.autoAdvance = false
         try {
-            all[visible].performClick()
+            // Klick als Semantik-Aktion: ein Fingertipp auf die Mitte kann den angehefteten Reiterkopf
+            // treffen, wenn der Beleg knapp darunter liegt
+            all[visible].performSemanticsAction(SemanticsActions.OnClick)
             composeRule.mainClock.advanceTimeBy(1_500)
             assertTrue("Zitatkarte erscheint nicht", exists(hasText("Im Transkript zeigen"), unmerged = true))
             composeRule.onNodeWithText("Zitat", substring = true).assertExists()
