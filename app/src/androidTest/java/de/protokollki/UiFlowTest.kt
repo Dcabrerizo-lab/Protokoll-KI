@@ -186,13 +186,20 @@ class UiFlowTest {
         val visible = (0 until all.fetchSemanticsNodes().size).first { i ->
             runCatching { all[i].assertIsDisplayed() }.isSuccess
         }
-        all[visible].performClick()
-        waitFor(hasText("Im Transkript zeigen"), timeoutMs = 20_000, unmerged = true)
-        composeRule.onNodeWithText("Zitat", substring = true).assertExists()
-        assertTrue("Zitatkarte zeigt keinen Redebeitrag der Besprechung",
-            seed.audio.segments.any { exists(hasText("„${it.text}“")) })
-
-        composeRule.onNodeWithText("Im Transkript zeigen").performClick()
+        // Die Zitatkarte blendet sich nach 9 s aus. Mit automatisch vorlaufender Testuhr kann sie
+        // verschwinden, bevor sie geprüft wird – daher die Uhr hier von Hand weiterstellen.
+        composeRule.mainClock.autoAdvance = false
+        try {
+            all[visible].performClick()
+            composeRule.mainClock.advanceTimeBy(1_500)
+            assertTrue("Zitatkarte erscheint nicht", exists(hasText("Im Transkript zeigen"), unmerged = true))
+            composeRule.onNodeWithText("Zitat", substring = true).assertExists()
+            assertTrue("Zitatkarte zeigt keinen Redebeitrag der Besprechung",
+                seed.audio.segments.any { exists(hasText("„${it.text}“")) })
+            composeRule.onNodeWithText("Im Transkript zeigen").performClick()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
         composeRule.onNode(tab("Transkript")).assertIsSelected()
     }
 
