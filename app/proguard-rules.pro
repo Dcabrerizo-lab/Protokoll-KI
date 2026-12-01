@@ -22,3 +22,9 @@
 -dontwarn org.objectweb.asm.**
 -dontwarn org.osgi.**
 -dontwarn javax.annotation.**
+
+# Die Test-APK (Emulator- und Handytests) nutzt Kotlin, Coroutines und AndroidX aus der App mit:
+# diese bleiben vollständig. Verkleinert werden nur die Material-Symbole (der Großteil des Codes).
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
+-keep class !androidx.compose.material.icons.**, androidx.** { *; }
