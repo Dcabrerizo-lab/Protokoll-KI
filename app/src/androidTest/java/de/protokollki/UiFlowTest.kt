@@ -107,6 +107,26 @@ class UiFlowTest {
         composeRule.waitUntil(timeoutMs) { exists(matcher, unmerged) }
     }
 
+    /**
+     * Activity neu erzeugen; hängt das länger als 60 s, scheitert der Test mit den Stacks aller
+     * Threads (statt den ganzen Lauf bis zum Abbruch zu blockieren).
+     */
+    private fun recreateOrDumpThreads() {
+        val err = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val t = Thread({ runCatching { composeRule.activityRule.scenario.recreate() }.onFailure { err.set(it) } },
+            "pk-test-recreate")
+        t.start()
+        t.join(60_000)
+        if (t.isAlive) {
+            val dump = Thread.getAllStackTraces().entries.joinToString("\n\n") { (th, st) ->
+                "\"${th.name}\" ${th.state}\n" + st.take(25).joinToString("\n") { "    at $it" }
+            }
+            android.util.Log.e("PK-TEST", "recreate hängt:\n$dump")
+            throw AssertionError("Neuerstellen der Activity hängt > 60 s. Threads:\n$dump")
+        }
+        err.get()?.let { throw it }
+    }
+
     /** Scrollt die (einzige) Liste des Bildschirms, bis [matcher] sichtbar ist. */
     private fun scrollTo(matcher: SemanticsMatcher) {
         composeRule.waitForIdle()
@@ -353,7 +373,7 @@ class UiFlowTest {
         composeRule.onNode(tab("Aufgaben")).performClick()
         composeRule.onNode(tab("Aufgaben")).assertIsSelected()
 
-        composeRule.activityRule.scenario.recreate()
+        recreateOrDumpThreads()
         waitFor(tab("Aufgaben") and isSelected(), timeoutMs = 15_000)
         waitFor(hasText("0 von ${seed.audio.tasks.size} erledigt"))
 
