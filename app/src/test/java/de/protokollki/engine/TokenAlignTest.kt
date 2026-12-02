@@ -163,4 +163,37 @@ class TokenAlignTest {
         assertEquals(listOf("Meine", "Einschätzung.", "Frau", "Schmidt", "beantragt", "Bis", "zum"), filled.map { it.text })
         assertEquals(words, TokenAlign.fillGap(words, 0.9f to 3.0f, emptyList()))
     }
+
+    @Test
+    fun unknownNameAfterAddressIsHeardAgain() {
+        // wie im Testszenario mit Lärm: „Sehr gut. Herr Wart, ne? Kümmern Sie sich … Ordnung.“
+        val t = listOf("Sehr", "gut.", "Herr", "Wart,", "ne?", "Kümmern", "Sie", "sich", "um", "Ordnung.", "Danke.")
+        val words = t.mapIndexed { i, x -> TokenAlign.Word(x, 30f + i * 0.5f, 30.4f + i * 0.5f) }
+        val known = { w: String -> Vocabulary.nameFor(w, listOf("Becker", "Wagner")) != null }
+        assertEquals(listOf(3), TokenAlign.unknownAddressed(words, known))
+        // bekannte oder klanglich passende Namen, Kleingeschriebenes und „Herr.“ am Satzende lösen nichts aus
+        val other = listOf("Frau", "Böcker,", "Herr", "Wagner", "Frau", "kommt", "Herr.", "Neu")
+            .mapIndexed { i, x -> TokenAlign.Word(x, i.toFloat(), i + 0.4f) }
+        assertEquals(emptyList<Int>(), TokenAlign.unknownAddressed(other, known))
+
+        val pieces = TokenAlign.contextPieces(words, 3)
+        assertEquals(3, pieces.size)
+        assertEquals(30.7f, pieces[0].first, 1e-3f)     // ab „Herr“ bis Ende Folgesatz
+        assertEquals(35.2f, pieces[0].second, 1e-3f)
+        assertEquals(29.7f, pieces[1].first, 1e-3f)     // ab „Sehr“
+        assertEquals(32.7f, pieces[2].second, 1e-3f)    // bis „ne?“
+
+        fun heard(vararg x: Pair<String, Float>) = x.map { TokenAlign.Word(it.first, it.second, it.second + 0.45f) }
+        val resolve = { w: String -> Vocabulary.nameFor(w, listOf("Becker", "Wagner")) }
+        // zweites Hinhören „Herr Wagner,“ an derselben Stelle: ersetzt „Wart,“ und das überdeckte „ne?“
+        val fixed = TokenAlign.nameFromSecondHearing(words, 3, heard("Herr" to 31.1f, "Wagner," to 31.7f, "kümmern" to 32.4f), resolve)!!
+        assertEquals("Sehr gut. Herr Wagner, Kümmern Sie sich um Ordnung. Danke.", fixed.joinToString(" ") { it.text })
+        // klanglich nahe („Wartner“) wird zum Namen aus dem Wörterbuch
+        val near = TokenAlign.nameFromSecondHearing(words, 3, heard("Herr" to 31.0f, "Wartner," to 31.4f), resolve)!!
+        assertEquals("Wagner,", near[3].text)
+        // anderer Name, andere Stelle oder kein „Herr“: nichts
+        assertEquals(null, TokenAlign.nameFromSecondHearing(words, 3, heard("Er" to 31.0f, "warten," to 31.5f), resolve))
+        assertEquals(null, TokenAlign.nameFromSecondHearing(words, 3, heard("Herr" to 33.0f, "Wagner" to 33.5f), resolve))
+        assertEquals(null, TokenAlign.nameFromSecondHearing(words, 3, heard("Herr" to 31.0f, "Matz" to 31.5f), resolve))
+    }
 }

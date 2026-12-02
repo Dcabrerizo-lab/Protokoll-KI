@@ -82,6 +82,56 @@ object TokenAlign {
         return (words + add).sortedBy { it.start }
     }
 
+    private val ADDRESS = setOf("herr", "herrn", "frau")
+    private fun bare(t: String) = t.trim { !it.isLetterOrDigit() && it != '-' }
+
+    /** Indizes der Wörter direkt nach „Herr“/„Frau“, die großgeschrieben sind und die [known] nicht kennt. */
+    fun unknownAddressed(words: List<Word>, known: (String) -> Boolean): List<Int> =
+        (0 until words.size - 1).filter { i ->
+            bare(words[i].text).lowercase() in ADDRESS && words[i].text.last().isLetter() &&
+                bare(words[i + 1].text).let { it.length >= 2 && it[0].isUpperCase() && !known(it) }
+        }.map { it + 1 }
+
+    /**
+     * Ausschnitte (s) zum Nachhören des Worts an [idx]: sein Satz bis zum Ende des Folgesatzes, dazu mit dem
+     * Satz davor, und der Satz davor bis zum eigenen Satzende; je höchstens [maxLen] s um das Wort.
+     */
+    fun contextPieces(words: List<Word>, idx: Int, maxLen: Float = 12f): List<Pair<Float, Float>> {
+        fun ends(k: Int) = words[k].text.last() in ".?!"
+        fun sentenceStart(k: Int): Int { var j = k; while (j > 0 && !ends(j - 1)) j--; return j }
+        fun sentenceEnd(k: Int): Int { var j = k; while (j < words.size - 1 && !ends(j)) j++; return j }
+        val s = sentenceStart(maxOf(0, idx - 1))
+        val e = sentenceEnd(idx)
+        val before = if (s > 0) sentenceStart(s - 1) else s
+        val after = if (e < words.size - 1) sentenceEnd(e + 1) else e
+        val t = words[idx]
+        fun piece(a: Int, b: Int) =
+            maxOf(0f, words[a].start - GAP_PAD, t.start - maxLen / 2) to minOf(words[b].end + GAP_PAD, t.end + maxLen / 2)
+        return listOf(piece(s, after), piece(before, after), piece(before, e)).distinct()
+    }
+
+    /**
+     * Zweites Hinhören: Hört die Erkennung im Ausschnitt [heard] an der Stelle des Worts [idx] „Herr/Frau <Wort>“
+     * und macht [resolve] daraus einen bekannten Namen, ersetzt dieser das Wort (und Folgewörter, die in die Zeit
+     * des gehörten Namens fallen). Sonst null.
+     */
+    fun nameFromSecondHearing(words: List<Word>, idx: Int, heard: List<Word>, resolve: (String) -> String?): List<Word>? {
+        val t = words[idx]
+        val mid = (t.start + t.end) / 2
+        for (m in 0 until heard.size - 1) {
+            if (bare(heard[m].text).lowercase() !in ADDRESS) continue
+            val n = heard[m + 1]
+            if (abs((n.start + n.end) / 2 - mid) > 0.7f) continue
+            val b = bare(n.text)
+            val name = resolve(b) ?: continue
+            var last = idx
+            while (last + 1 < words.size && words[last + 1].start < n.end - 0.05f) last++
+            val word = Word(n.text.replace(b, name), t.start, maxOf(words[last].end, n.end))
+            return words.subList(0, idx) + word + words.subList(last + 1, words.size)
+        }
+        return null
+    }
+
     /** Sprecher zu einem Zeitpunkt: Abschnitt, der ihn enthält, sonst der nächstgelegene. */
     fun speakerAt(t: Float, turns: List<Transcriber.Turn>): Int {
         if (turns.isEmpty()) return 0

@@ -35,6 +35,14 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     /** Abschnittslänge für längere Aufnahmen (Sekunden). */
     var windowSec: Float = 30f * 60f
 
+    /**
+     * Namen aus eigenem Wörterbuch und Teilnehmerliste. Hört die Erkennung „Herr/Frau <unbekanntes Wort>“, wird
+     * die Stelle mit anderem Kontext noch einmal erkannt (nur Parakeet, [TokenAlign.nameFromSecondHearing]): das
+     * Modell hört Namen je nach Ausschnitt verschieden (Testszenario Lärm: „Herr Wart, ne?“, mit Kontext ab dem
+     * Satzanfang „Herr Wagner“).
+     */
+    var names: List<String> = emptyList()
+
     /** Ergebnisse der Live-Mitschrift (nur Parakeet): passende Fenster werden übernommen statt neu erkannt. */
     var live: LiveWords.Lookup? = null
 
@@ -334,13 +342,14 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 val b = (w.second * sampleRate).toInt().coerceIn(a, samples.size)
                 val raw = samples.floats(a, b)
                 val fromLive = live?.find(w.first, w.second, asrGain, LiveWords.hash(raw))
-                if (fromLive != null) {
-                    words += fromLive.words
+                val rec = { recognizer ?: parakeetRecognizer(threads).also { recognizer = it } }
+                val found = if (fromLive != null) {
                     reused++
+                    fromLive.words
                 } else {
-                    val rec = recognizer ?: parakeetRecognizer(threads).also { recognizer = it }
-                    words += recognizeWindow(rec, raw, asrGain, w.first)
+                    recognizeWindow(rec(), raw, asrGain, w.first)
                 }
+                words += hearNamesAgain(found, samples, asrGain, rec)
                 segments = TokenAlign.segments(words, chunks, renumber = false)
                     .map { it.copy(text = TextCleanup.clean(it.text)) }
                     .filter { it.text.isNotEmpty() }
@@ -371,6 +380,30 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         return segments
     }
 
+    /** Je unbekanntem Wort nach „Herr/Frau“: Zahl erfolgloser Versuche (begrenzt den Aufwand bei fremden Namen). */
+    private val nameTries = HashMap<String, Int>()
+
+    /** Siehe [names]: unbekannte Namen nach „Herr/Frau“ mit anderem Ausschnitt nachhören. */
+    private fun hearNamesAgain(
+        found: List<TokenAlign.Word>, samples: Audio16k, gain: Float, rec: () -> OfflineRecognizer,
+    ): List<TokenAlign.Word> {
+        if (names.isEmpty()) return found
+        var out = found
+        // von hinten, damit Ersetzungen die Indizes davor nicht verschieben
+        for (idx in TokenAlign.unknownAddressed(found) { Vocabulary.nameFor(it, names) != null }.reversed()) {
+            val key = out[idx].text.lowercase()
+            if ((nameTries[key] ?: 0) >= 2) continue
+            val fixed = TokenAlign.contextPieces(out, idx).firstNotNullOfOrNull { (from, to) ->
+                val a = (from * sampleRate).toInt().coerceIn(0, samples.size)
+                val b = (to * sampleRate).toInt().coerceIn(a, samples.size)
+                val heard = recognizeWindow(rec(), samples.floats(a, b), gain, a / sampleRate.toFloat())
+                TokenAlign.nameFromSecondHearing(out, idx, heard) { Vocabulary.nameFor(it, names) }
+            }
+            if (fixed != null) out = fixed else nameTries[key] = (nameTries[key] ?: 0) + 1
+        }
+        return out
+    }
+
     companion object {
         /** Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen). */
         fun parakeetRecognizer(threads: Int): OfflineRecognizer = OfflineRecognizer(
@@ -396,8 +429,9 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
          * Das Modell lässt in langen Fenstern gelegentlich einen ganzen Satz aus (Testszenario: „Dann vereinbaren
          * wir: Frau Schmidt beantragt …“ fehlte je nach Pegel). Wortlose Lücken, in denen gesprochen wird, werden
          * darum einzeln noch einmal erkannt ([TokenAlign.silentGaps], [TokenAlign.fillGap]). Messung 02.12. auf
-         * 19 Testszenarien: Wortfehler 18,3 % → 16,6 % (Durcheinander-Reden 34 % → 19 %), Rechenzeit +9 %;
-         * nur das Fernmikrofon wird etwas schlechter (43,6 % → 45,3 %).
+         * 19 Testszenarien: Wortfehler 18,3 % → 16,4 % (Durcheinander-Reden 34 % → 14 %), Rechenzeit +12 %;
+         * schlechter nur Fernmikrofon (43,6 % → 45,3 %) und Vereinssitzung (8,4 % → 10,1 %). Mehr Rand um die
+         * Lücke (1 s, 2 s) erkannte insgesamt schlechter (17,2 %, 17,0 %).
          */
         fun recognizeWindow(rec: OfflineRecognizer, raw: FloatArray, gain: Float, offset: Float): List<TokenAlign.Word> {
             if (raw.size < 16000 / 4) return emptyList()

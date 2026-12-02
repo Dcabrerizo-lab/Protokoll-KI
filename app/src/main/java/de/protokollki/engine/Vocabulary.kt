@@ -156,13 +156,33 @@ object Vocabulary {
             val heard = m.groupValues[2]
             val n = norm(heard)
             if (n in known || n in PROTECTED) return@replace m.value
-            val h = sound(heard)
-            val scored = names.map { it to levenshtein(h, sound(it.term)) }.sortedBy { it.second }
-            val (best, dist) = scored.first()
-            val second = scored.getOrNull(1)?.second ?: Int.MAX_VALUE
-            val ok = dist <= 2 && best.norm != n && dist.toDouble() / maxOf(h.length, sound(best.term).length) <= 0.3 && second > dist
-            if (ok) "${m.groupValues[1]} ${best.term}" else m.value
+            soundMatch(heard, names)?.let { "${m.groupValues[1]} ${it.term}" } ?: m.value
         }
+    }
+
+    /** Klanglich eindeutig nächster Name (höchstens 2 Abweichungen und 30 %, kein Gleichstand) oder null. */
+    private fun soundMatch(heard: String, names: List<Entry>): Entry? {
+        if (names.isEmpty()) return null
+        val n = norm(heard)
+        val h = sound(heard)
+        val scored = names.map { it to levenshtein(h, sound(it.term)) }.sortedBy { it.second }
+        val (best, dist) = scored.first()
+        val second = scored.getOrNull(1)?.second ?: Int.MAX_VALUE
+        val ok = dist <= 2 && best.norm != n && dist.toDouble() / maxOf(h.length, sound(best.term).length) <= 0.3 && second > dist
+        return if (ok) best else null
+    }
+
+    /**
+     * Ein nach "Herr"/"Frau" gehörtes Wort als Name aus [names] (eigenes Wörterbuch, Teilnehmer): gleich
+     * geschrieben (ohne Groß/Klein) oder klanglich eindeutig wie bei [correct]. Sonst null.
+     */
+    fun nameFor(heard: String, names: List<String>): String? {
+        val n = norm(heard)
+        if (n.length < 2) return null
+        val single = names.filter { ' ' !in it.trim() && it.trim().firstOrNull()?.isUpperCase() == true }.map { it.trim() }
+        single.firstOrNull { norm(it) == n }?.let { return it }
+        if (heard.length !in 3..31 || n in PROTECTED) return null
+        return soundMatch(heard, entries(single.filter { norm(it).length >= 4 }, false))?.term
     }
 
     /** Lautschrift für Namen: y/j, z/ts, dt/t, ph/f, v/f, ck/k, Dehnungs-h und Doppelbuchstaben angeglichen. */

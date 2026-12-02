@@ -138,6 +138,19 @@ class VocabularyTest {
         assertEquals("jilmats", Vocabulary.sound("Yilmaz"))
     }
 
+    @Test fun `name fuer ein gehoertes wort`() {
+        val names = listOf("Wagner", "Becker", "Haus Sonnenschein", "Roth", "pflegekasse")
+        assertEquals("Wagner", Vocabulary.nameFor("wagner", names))
+        assertEquals("Roth", Vocabulary.nameFor("Roth", names))
+        assertEquals("Wagner", Vocabulary.nameFor("Wartner", names))
+        assertEquals("Becker", Vocabulary.nameFor("Böcker", names))
+        assertEquals(null, Vocabulary.nameFor("Wart", names))
+        assertEquals(null, Vocabulary.nameFor("Matz", names))
+        assertEquals(null, Vocabulary.nameFor("Sonnenschein", names))
+        assertEquals(null, Vocabulary.nameFor("Pflegekasse", names))
+        assertEquals(null, Vocabulary.nameFor("Wagner", emptyList()))
+    }
+
     @Test fun levenshtein() {
         assertEquals(0, Vocabulary.levenshtein("abc", "abc"))
         assertEquals(1, Vocabulary.levenshtein("schmidt", "schmitt"))

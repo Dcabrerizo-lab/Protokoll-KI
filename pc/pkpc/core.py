@@ -294,7 +294,7 @@ class Processor:
             return not self.cancelled.is_set()
 
         lang = self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
-        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers)
+        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers, self.vocab(mid))
         if self.cancelled.is_set():
             return
         vocab, domain = self.vocab(mid), self.domain()

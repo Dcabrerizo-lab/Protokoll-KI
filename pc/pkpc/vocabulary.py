@@ -428,13 +428,37 @@ def _addressed_names(text: str, own: list[_Entry], known: set[str]) -> str:
         n = norm(heard)
         if n in known or n in PROTECTED:
             return m.group(0)
-        h = sound(heard)
-        scored = sorted(((e, levenshtein(h, sound(e.term))) for e in names), key=lambda x: x[1])
-        best, dist = scored[0]
-        second = scored[1][1] if len(scored) > 1 else 1 << 30
-        ok = dist <= 2 and best.norm != n and dist / max(len(h), len(sound(best.term))) <= 0.3 and second > dist
-        return f"{m.group(1)} {best.term}" if ok else m.group(0)
+        best = _sound_match(heard, names)
+        return f"{m.group(1)} {best.term}" if best else m.group(0)
     return _ADDRESSED.sub(repl, text)
+
+
+def _sound_match(heard: str, names: list[_Entry]) -> _Entry | None:
+    """Klanglich eindeutig nächster Name (höchstens 2 Abweichungen und 30 %, kein Gleichstand) oder None."""
+    if not names:
+        return None
+    n, h = norm(heard), sound(heard)
+    scored = sorted(((e, levenshtein(h, sound(e.term))) for e in names), key=lambda x: x[1])
+    best, dist = scored[0]
+    second = scored[1][1] if len(scored) > 1 else 1 << 30
+    ok = dist <= 2 and best.norm != n and dist / max(len(h), len(sound(best.term))) <= 0.3 and second > dist
+    return best if ok else None
+
+
+def name_for(heard: str, names: list[str]) -> str | None:
+    """Ein nach "Herr"/"Frau" gehörtes Wort als Name aus names: gleich geschrieben oder klanglich eindeutig
+    (wie Vocabulary.nameFor)."""
+    n = norm(heard)
+    if len(n) < 2:
+        return None
+    single = [x.strip() for x in names if " " not in x.strip() and x.strip()[:1].isupper()]
+    for x in single:
+        if norm(x) == n:
+            return x
+    if not 3 <= len(heard) <= 31 or n in PROTECTED:
+        return None
+    best = _sound_match(heard, _entries([x for x in single if len(norm(x)) >= 4], False))
+    return best.term if best else None
 
 
 def sound(name: str) -> str:

@@ -219,6 +219,7 @@ class ProcessingService : LifecycleService() {
 
         val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
         val domain = de.protokollki.engine.Vocabulary.domainTerms()
+        transcriber.names = vocab
         // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
         // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
         val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()

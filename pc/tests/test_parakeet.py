@@ -1,7 +1,8 @@
 """Port von TokenAlignTest.kt und shortenEvenly-Test (Parakeet-Spracherkennung wie in der App)."""
 from pkpc.generator import shorten_evenly
-from pkpc.transcribe import (Turn, Word, fill_gap, silent_gaps, speaker_at, speech_seconds, tokens_to_words, windows,
-                             words_to_segments)
+from pkpc.transcribe import (Turn, Word, context_pieces, fill_gap, name_from_second_hearing, silent_gaps, speaker_at,
+                             speech_seconds, tokens_to_words, unknown_addressed, windows, words_to_segments)
+from pkpc.vocabulary import name_for
 
 TOKENS = [" G", "uten", " Mor", "gen", ".", " Ja", ",", " gern", "e", "."]
 TS = [0.1, 0.2, 0.4, 0.5, 0.6, 3.0, 3.1, 3.3, 3.4, 3.5]
@@ -60,4 +61,26 @@ def test_silent_gaps_filled_without_duplicates_like_app():
     a[8000:24000:2], a[8001:24000:2] = 0.05, -0.05
     assert abs(speech_seconds(a, 0, len(a)) - 1.0) < 0.03
     assert speech_seconds(a, 0, 8000) == 0.0
+
+
+def test_unknown_name_heard_again_like_app():
+    t = ["Sehr", "gut.", "Herr", "Wart,", "ne?", "Kümmern", "Sie", "sich", "um", "Ordnung.", "Danke."]
+    words = [Word(x, 30 + i * 0.5, 30.4 + i * 0.5) for i, x in enumerate(t)]
+    names = ["Becker", "Wagner"]
+    assert unknown_addressed(words, lambda w: name_for(w, names) is not None) == [3]
+    other = [Word(x, i, i + 0.4) for i, x in enumerate(["Frau", "Böcker,", "Herr", "Wagner", "Frau", "kommt", "Herr.", "Neu"])]
+    assert unknown_addressed(other, lambda w: name_for(w, names) is not None) == []
+    p = context_pieces(words, 3)
+    assert [(round(a, 3), round(b, 3)) for a, b in p] == [(30.7, 35.2), (29.7, 35.2), (29.7, 32.7)]
+
+    def heard(*x):
+        return [Word(a, s, s + 0.45) for a, s in x]
+    fixed = name_from_second_hearing(words, 3, heard(("Herr", 31.1), ("Wagner,", 31.7), ("kümmern", 32.4)),
+                                     lambda w: name_for(w, names))
+    assert " ".join(w.text for w in fixed) == "Sehr gut. Herr Wagner, Kümmern Sie sich um Ordnung. Danke."
+    assert name_from_second_hearing(words, 3, heard(("Herr", 31.0), ("Wartner,", 31.4)), lambda w: name_for(w, names))[3].text == "Wagner,"
+    assert name_from_second_hearing(words, 3, heard(("Er", 31.0), ("warten,", 31.5)), lambda w: name_for(w, names)) is None
+    assert name_from_second_hearing(words, 3, heard(("Herr", 33.0), ("Wagner", 33.5)), lambda w: name_for(w, names)) is None
+    assert name_for("wagner", names + ["Roth"]) == "Wagner" and name_for("Roth", ["Roth"]) == "Roth"
+    assert name_for("Wart", names) is None and name_for("Matz", names) is None
 
