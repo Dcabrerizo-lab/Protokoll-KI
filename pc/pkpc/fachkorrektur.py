@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from . import branchen
-from .vocabulary import WORD, NO_JOIN, _inflected, _stems, bounded_levenshtein, cologne_phonetic, flat, norm
+from .vocabulary import WORD, NO_JOIN, _inflected, _other_compound, _stems, adjective_like, bounded_levenshtein, \
+    cologne_phonetic, flat, norm, sentence_initial
 
 # Deutsche Buchstabennamen, wie die Spracherkennung sie schreibt
 LETTERS = {
@@ -152,6 +153,12 @@ def _close(n: str, code: str, t: _Term, k: int) -> tuple[int, int] | None:
     return (d, dc) if ok else None
 
 
+def part_of(words: list[str], t: _Term) -> bool:
+    """Kurze Wörter des Fensters gehören zum Begriff ("Jugend und Auszubildendenvertretung")."""
+    own = {w.lower() for w in t.words}
+    return all(len(key(w)) >= 4 or w.lower() in INNER or w.lower() in own for w in words)
+
+
 def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
     """Zweiter Korrekturschritt (nach vocabulary.correct) mit dem Branchen-Wortschatz [domain].
     Eigene Begriffe und Namen ([own]) werden nie ersetzt."""
@@ -199,6 +206,10 @@ def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
                 continue
             inner = {w for w in lows[1:-1] if w in NO_JOIN}
             part = False   # enthält ein Wort, das selbst ein Begriff ist
+            initial = sentence_initial(text, tokens[i].start())
+            hyphen = any("-" in w for w in words)
+            # zerlegt erkannte Teile sind Inhaltswörter ("man dann" ≠ Mandant, "Personal hat" ≠ Personalrat)
+            short = k > 1 and any(len(key(w)) < 4 and w.lower() not in INNER for w in words)
             if k == 1:
                 # gebeugte Form eines Begriffs bleibt, abgeschnittene ("Kostenträge") nicht
                 if norm(span) in protected or n in keys or (_stems(n) & forms and not any(
@@ -228,6 +239,16 @@ def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
                         # Laut ("Differential Blutbild"), keine angehängte Endung
                         if part and (len(n) != len(t.key) or bounded_levenshtein(n, t.key, 1) > 1):
                             continue
+                    if not t.mixed:
+                        if hyphen and "-" not in t.term:
+                            continue   # "EU-Haushaltsmittel", "GATT-Verhandlungen" bleiben
+                        if (n.startswith(t.key) and len(n) > len(t.key)) or _other_compound(n, t.key):
+                            continue   # anderes Kompositum ("Initiativbericht" ≠ Initiativrecht)
+                        if k == 1 and t.term[:1].isupper() and adjective_like(span, False):
+                            continue   # klein geschriebenes Adjektiv
+                        if k > 1 and (len(t.key) < 10 or (short and not part_of(words, t)) or
+                                      (len(t.words) == 1 and adjective_like(words[0], initial))):
+                            continue   # "erste Beratung", "volle Verantwortung" bleiben
                     if t.mixed:
                         # Abkürzungsteil muss stimmen ("TI-Connector", "Landzeit EKG")
                         if not (form.startswith(t.abbrev) or form.endswith(t.abbrev)):

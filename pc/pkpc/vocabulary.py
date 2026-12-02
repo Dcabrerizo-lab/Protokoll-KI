@@ -64,6 +64,7 @@ class _Span:
     start: int
     end: int
     words: list[str]
+    initial: bool = False   # am Satzanfang
     norm: str = ""
     _code: str | None = field(default=None, repr=False)
 
@@ -245,6 +246,27 @@ def _other_compound(long: str, short: str) -> bool:
     return not long.startswith(short) or len(long) - len(short) >= 3
 
 
+# Endungen, an denen ein Adjektiv zu erkennen ist ("erste", "volle", "sozialgerechtes")
+ADJ_END = ("e", "en", "es", "em")
+
+
+def adjective_like(w: str, initial: bool) -> bool:
+    """Wort sieht aus wie ein Adjektiv: klein geschrieben (oder am Satzanfang) mit Adjektivendung."""
+    return len(w) >= 3 and (w[0].islower() or initial) and w.lower().endswith(ADJ_END)
+
+
+def sentence_initial(text: str, start: int) -> bool:
+    """Ob an [start] ein Satz beginnt (davor nichts oder Satzzeichen)."""
+    before = text[:start].rstrip()
+    return not before or before[-1] in ".!?:"
+
+
+def _rest_far(a: str, b: str) -> bool:
+    """Rest nach dem Adjektiv weicht mehr als einen Laut je 8 Buchstaben ab ("Gegebenheiten" ≠ Angelegenheiten)."""
+    lim = max(1, len(b) // 8)
+    return bounded_levenshtein(a, b, lim) > lim
+
+
 def _match(s: _Span, e: _Entry, known: set[str], forms: set[str] = frozenset()) -> int:
     n = s.norm
     if n == e.norm:
@@ -268,6 +290,15 @@ def _match(s: _Span, e: _Entry, known: set[str], forms: set[str] = frozenset()) 
     # angehängte Laute ("Bradenskalar") sind dagegen Erkennungsfehler
     if e.domain and (_other_compound(n, e.norm) or _other_compound(e.norm, n)):
         return NO
+    if e.domain and len(s.words) == 1 and e.term[:1].isupper() and adjective_like(s.text, False):
+        return NO   # klein geschriebenes Adjektiv ("sozialgerechtes") wird kein Fachbegriff
+    if e.domain and len(s.words) > 1:
+        tw = e.term_words
+        if any(norm(a) != norm(b) for a, b in zip(s.words, tw) if norm(b) in NO_JOIN):
+            return NO   # Artikel gehört zum Begriff ("Der Paritätische"), "die Paritätische …" bleibt
+        if flat(s.words[0]) != flat(tw[0]) and _stems(flat(s.words[0])) & _stems(flat(tw[0])) and \
+                _rest_far(flat("".join(s.words[1:])), flat("".join(tw[1:]))):
+            return NO   # gebeugtes Adjektiv vor anderem Wort ("sozialen Gegebenheiten") bleibt
     if _fuzzy(s.code, n, e):
         return PLAIN
     if n.endswith("s") and not e.norm.endswith("s") and len(n) > 4:
@@ -285,6 +316,8 @@ def _joined(s: _Span, e: _Entry, forms: set[str] = frozenset()) -> str | None:
     if abs(len(n) - len(e.norm)) > 4:
         return None
     if any(norm(w) in NO_JOIN for w in s.words):   # "Mitarbeit der Vertretung" bleibt
+        return None
+    if e.domain and adjective_like(s.words[0], s.initial):   # "erste Beratung", "volle Verantwortung"
         return None
     if n == e.norm:
         return e.term
@@ -362,7 +395,8 @@ def _correct(text: str, own: list[str], domain: list[str]) -> str:
             first, last = tokens[i], tokens[i + n - 1]
             t = src[first.start():last.end()]
             cache[key] = None if n > 1 and any(c in ".,;:!?" for c in t) else \
-                _Span(t, first.start(), last.end(), [m.group() for m in tokens[i:i + n]])
+                _Span(t, first.start(), last.end(), [m.group() for m in tokens[i:i + n]],
+                      sentence_initial(src, first.start()))
         return cache[key]
 
     # Kandidaten nach Wortzahl und Länge vorsortiert: nur Einträge mit ähnlicher Länge werden geprüft

@@ -152,6 +152,12 @@ object Fachkorrektur {
         return if (ok) intArrayOf(d, dc) else null
     }
 
+    /** Kurze Wörter des Fensters gehören zum Begriff ("Jugend und Auszubildendenvertretung"). */
+    private fun partOf(words: List<String>, t: Term): Boolean {
+        val own = t.words.map { it.lowercase() }.toSet()
+        return words.all { key(it).length >= 4 || it.lowercase() in INNER || it.lowercase() in own }
+    }
+
     /**
      * Zweiter Korrekturschritt mit dem Branchen-Wortschatz [domain]. Eigene Begriffe und Namen ([own])
      * werden nie ersetzt. Satzzeichen und alles außerhalb ersetzter Fenster bleiben unverändert.
@@ -207,6 +213,10 @@ object Fachkorrektur {
                 if (k > 4 || (k > 1 && (lows.first() in Vocabulary.NO_JOIN || lows.last() in Vocabulary.NO_JOIN))) continue
                 val inner = lows.subList(1, maxOf(1, lows.size - 1)).filter { it in Vocabulary.NO_JOIN }.toSet()
                 var part = false   // enthält ein Wort, das selbst ein Begriff ist
+                val initial = Vocabulary.sentenceInitial(text, tokens[i].range.first)
+                val hyphen = words.any { '-' in it }
+                // zerlegt erkannte Teile sind Inhaltswörter ("man dann" ≠ Mandant, "Personal hat" ≠ Personalrat)
+                val short = k > 1 && words.any { key(it).length < 4 && it.lowercase() !in INNER }
                 if (k == 1) {
                     // gebeugte Form eines Begriffs bleibt, abgeschnittene ("Kostenträge") nicht
                     if (Vocabulary.norm(span) in protected || n in keys ||
@@ -239,6 +249,17 @@ object Fachkorrektur {
                             // Teil ist selbst ein Begriff ("die gesamte Mitarbeitervertretung"): nur ein vertauschter
                             // Laut ("Differential Blutbild"), keine angehängte Endung
                             if (part && (n.length != t.key.length || boundedLevenshtein(n, t.key, 1) > 1)) continue
+                        }
+                        if (!t.mixed) {
+                            // "EU-Haushaltsmittel", "GATT-Verhandlungen" bleiben
+                            if (hyphen && '-' !in t.term) continue
+                            // anderes Kompositum ("Initiativbericht" ≠ Initiativrecht)
+                            if ((n.startsWith(t.key) && n.length > t.key.length) || Vocabulary.otherCompound(n, t.key)) continue
+                            // klein geschriebenes Adjektiv
+                            if (k == 1 && t.term.first().isUpperCase() && Vocabulary.adjectiveLike(span, false)) continue
+                            // "erste Beratung", "volle Verantwortung" bleiben
+                            if (k > 1 && (t.key.length < 10 || (short && !partOf(words, t)) ||
+                                    (t.words.size == 1 && Vocabulary.adjectiveLike(words[0], initial)))) continue
                         }
                         val m = if (t.mixed) {
                             // Abkürzungsteil muss stimmen ("TI-Connector", "Landzeit EKG")

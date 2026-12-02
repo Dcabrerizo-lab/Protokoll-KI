@@ -58,6 +58,24 @@ def test_richtige_woerter_bleiben(text, b):
     assert fix(text, b) == text
 
 
+# Normale Sätze (Fehlkorrekturen aus dem Europarl-Test), mit dem Wortschatz aller Branchen
+@pytest.mark.parametrize("text", [
+    "Das hat man dann gesagt.",
+    "Das Personal hat zugestimmt.",
+    "Die EU-Haushaltsmittel reichen.",
+    "Erste Gespräche laufen.",
+    "Wir tragen die volle Verantwortung.",
+    "Die Paritätische Versammlung tagt.",
+    "Ein sozialgerechtes Handeln ist nötig.",
+    "Das passt zu den sozialen Gegebenheiten.",
+    "Wir helfen mit Aufenthaltserlaubnissen.",
+    "Die GATT-Verhandlungen laufen.",
+    "Die erste Beratung ist kostenlos.",
+])
+def test_normale_saetze_bleiben(text):
+    assert v.correct(text, [], ALLE) == text
+
+
 def test_eigene_begriffe_bleiben():
     assert v.correct("Herr Markomar kommt.", ["Markomar"], dom("MEDIZIN")) == "Herr Markomar kommt."
 

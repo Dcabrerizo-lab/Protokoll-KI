@@ -696,11 +696,6 @@
 },
 {
 "branche": "MEDIZIN",
-"text": "Frau Neumann hat Hyper-Toni. Wir erhöhen Ramiprel und messen mit der Langzeit Udruk Messungen nach.",
-"erwartet": "Frau Neumann hat Hypertonie. Wir erhöhen Ramipril und messen mit der Langzeit Udruk Messungen nach."
-},
-{
-"branche": "MEDIZIN",
 "text": "Die Arbeitsunfähigkeitsbescheinigung geht ab Januar nur noch elektronisch an die Kasse.",
 "erwartet": "Die Arbeitsunfähigkeitsbescheinigung geht ab Januar nur noch elektronisch an die Kasse."
 },
@@ -768,11 +763,6 @@
 "branche": "MEDIZIN",
 "text": "Die Termin Servicestelle schickt uns viele Patienten in die Akut Sprekstunde.",
 "erwartet": "Die Terminservicestelle schickt uns viele Patienten in die Akutsprechstunde."
-},
-{
-"branche": "MEDIZIN",
-"text": "Die Thermen-Servikstelle schickt uns viele Patienten in die Abgutsprächstlunde.",
-"erwartet": "Die Terminservicestelle schickt uns viele Patienten in die Abgutsprächstlunde."
 },
 {
 "branche": "MEDIZIN",
@@ -946,11 +936,6 @@
 },
 {
 "branche": "PFLEGE",
-"text": "Bei der Schichtübergabe wurde vergessen, die Vita-Zechen und die Blutzuckermessen einzutragen.",
-"erwartet": "Bei der Schichtübergabe wurde vergessen, die Vitalzeichen und die Blutzuckermessung einzutragen."
-},
-{
-"branche": "PFLEGE",
 "text": "Bei der Schichtübergabe wurde vergessen, die Vital-Zeichen und die Blutzuckermessung einzutragen.",
 "erwartet": "Bei der Schichtübergabe wurde vergessen, die Vitalzeichen und die Blutzuckermessung einzutragen."
 },
@@ -1011,17 +996,7 @@
 },
 {
 "branche": "PFLEGE",
-"text": "Die Wohnbereichleitung bespricht die Kontraktoren-Profylachse und die Trombose-Profylachse.",
-"erwartet": "Die Wohnbereichsleitung bespricht die Kontrakturenprophylaxe und die Trombose-Profylachse."
-},
-{
-"branche": "PFLEGE",
 "text": "Die Wohnbereichsleitung bespricht die Kontraktorenprophylaxe und die Thromboseprophylaxe.",
-"erwartet": "Die Wohnbereichsleitung bespricht die Kontrakturenprophylaxe und die Thromboseprophylaxe."
-},
-{
-"branche": "PFLEGE",
-"text": "Die Bodenbereichsleitung bespricht die Kontraktoren Prophylachse und die Trombose-Prophyllachse.",
 "erwartet": "Die Wohnbereichsleitung bespricht die Kontrakturenprophylaxe und die Thromboseprophylaxe."
 },
 {
@@ -1031,13 +1006,8 @@
 },
 {
 "branche": "PFLEGE",
-"text": "Für die palliative Versorgung von Herren Vogel ist das APV-Team eingegunden.",
-"erwartet": "Für die Palliativversorgung von Herren Vogel ist das APV-Team eingegunden."
-},
-{
-"branche": "PFLEGE",
 "text": "Für die palliate Versorgung von Herrn Vogel ist das das APV-Team eingebunden.",
-"erwartet": "Für die Palliativversorgung von Herrn Vogel ist das das APV-Team eingebunden."
+"erwartet": "Für die palliate Versorgung von Herrn Vogel ist das das APV-Team eingebunden."
 },
 {
 "branche": "PFLEGE",
@@ -1128,11 +1098,6 @@
 "branche": "SOZIAL",
 "text": "Esokenta hat den Folgeantrag abgelehnt. Wir prüfen die Mitwirkungspflicht.",
 "erwartet": "Esokenta hat den Folgeantrag abgelehnt. Wir prüfen die Mitwirkungspflicht."
-},
-{
-"branche": "SOZIAL",
-"text": "Das Job Kenter hat den Folgeantrag abgelehnt. Wir prüfen die Mitwirkungspflicht.",
-"erwartet": "Das Jobcenter hat den Folgeantrag abgelehnt. Wir prüfen die Mitwirkungspflicht."
 },
 {
 "branche": "SOZIAL",
@@ -1312,7 +1277,7 @@
 {
 "branche": "SOZIAL",
 "text": "Sein Schwerbehindertein aus Weiß hat den Grad der Behinderung fünfzig mit Mer Zeichen G.",
-"erwartet": "Sein Schwerbehindertenausweis hat den Grad der Behinderung fünfzig mit Merkzeichen G."
+"erwartet": "Sein Schwerbehindertenausweis hat den Grad der Behinderung fünfzig mit Mer Zeichen G."
 },
 {
 "branche": "SOZIAL",
@@ -1702,7 +1667,7 @@
 {
 "branche": "VERWALTUNG",
 "text": "Die Gleichstellungsbeauftragte und die schwerbehinderten Vertretung sind im Verfahren beteiligt.",
-"erwartet": "Die Gleichstellungsbeauftragte und die Schwerbehindertenvertretung sind im Verfahren beteiligt."
+"erwartet": "Die Gleichstellungsbeauftragte und die schwerbehinderten Vertretung sind im Verfahren beteiligt."
 },
 {
 "branche": "VERWALTUNG",

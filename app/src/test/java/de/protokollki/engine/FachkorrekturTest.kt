@@ -54,6 +54,23 @@ class FachkorrekturTest {
         assertEquals("Herr Markomar kommt.", Vocabulary.correct("Herr Markomar kommt.", listOf("Markomar"), dom(Branche.MEDIZIN)))
     }
 
+    /** Normale Sätze (Fehlkorrekturen aus dem Europarl-Test), mit dem Wortschatz aller Branchen. */
+    @Test fun `normale saetze bleiben`() {
+        listOf(
+            "Das hat man dann gesagt.",
+            "Das Personal hat zugestimmt.",
+            "Die EU-Haushaltsmittel reichen.",
+            "Erste Gespräche laufen.",
+            "Wir tragen die volle Verantwortung.",
+            "Die Paritätische Versammlung tagt.",
+            "Ein sozialgerechtes Handeln ist nötig.",
+            "Das passt zu den sozialen Gegebenheiten.",
+            "Wir helfen mit Aufenthaltserlaubnissen.",
+            "Die GATT-Verhandlungen laufen.",
+            "Die erste Beratung ist kostenlos.",
+        ).forEach { assertEquals(it, Vocabulary.correct(it, emptyList(), alle)) }
+    }
+
     /** Gleiche Ergebnisse wie die PC-Version auf echten Erkennungsergebnissen (scripts/bench/fach_faelle.py). */
     @Test fun `paritaet mit der pc version`() {
         val cases = JSONArray(javaClass.classLoader!!.getResource("fachkorrektur_faelle.json")!!.readText())
