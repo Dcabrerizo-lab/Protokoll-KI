@@ -75,6 +75,17 @@ jobs:
             --notes "Zum Installieren die Datei ProtokollKI.apk auf dem Handy öffnen. Build ${GITHUB_RUN_NUMBER}, Commit ${GITHUB_SHA::7}." \
             --latest
 
+      - name: Testversion zur Freigabe (Hausserver-Branch)
+        if: github.ref == 'refs/heads/claude/project-thread-ynxwpp' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/ProtokollKI.apk out/ProtokollKI-Test.apk
+          gh release delete hausserver-test --yes --cleanup-tag 2>/dev/null || true
+          gh release create hausserver-test out/ProtokollKI-Test.apk --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Protokoll KI – Testversion Hausserver, Mindmap, Markieren (Build ${GITHUB_RUN_NUMBER})" \
+            --notes "Noch nicht freigegeben. Zum Ausprobieren vor dem Zusammenführen. Commit ${GITHUB_SHA::7}."
+
       - name: Demo-Version veröffentlichen (Branch demo)
         if: github.ref == 'refs/heads/demo'
         env:
