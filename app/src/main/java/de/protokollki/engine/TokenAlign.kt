@@ -1,5 +1,6 @@
 package de.protokollki.engine
 
+import de.protokollki.audio.Audio16k
 import de.protokollki.data.Segment
 import kotlin.math.abs
 
@@ -237,23 +238,62 @@ object TokenAlign {
 
     private val spaceBeforePunct = Regex(" ([.,!?;:])")
 
-    private fun join(ws: List<Word>) = ws.joinToString(" ") { it.text }
+    internal fun join(ws: List<Word>) = ws.joinToString(" ") { it.text }
         .replace(spaceBeforePunct, "$1").trim()
 
     /**
      * Teilt die Aufnahme in Fenster von höchstens [maxLen] s, geschnitten an leisen Stellen
      * (zwischen [minLen] und [maxLen]). [quietest] liefert den leisesten Zeitpunkt in einem Bereich.
      */
-    fun windows(totalSec: Float, minLen: Float = 15f, maxLen: Float = 25f,
+    fun windows(totalSec: Float, minLen: Float = WINDOW_MIN, maxLen: Float = WINDOW_MAX,
                 quietest: (Float, Float) -> Float): List<Pair<Float, Float>> {
         val out = mutableListOf<Pair<Float, Float>>()
         var start = 0f
         while (totalSec - start > maxLen) {
-            val cut = quietest(start + minLen, start + maxLen).coerceIn(start + minLen, start + maxLen)
+            val cut = nextCut(start, minLen, maxLen, quietest)
             out += start to cut
             start = cut
         }
         if (totalSec - start > 0.05f) out += start to totalSec
         return out
+    }
+
+    const val WINDOW_MIN = 15f
+    const val WINDOW_MAX = 25f
+    private const val SAMPLE_RATE = 16000
+    private const val QUIET_WIN = SAMPLE_RATE / 10   // 100 ms
+
+    /** Ende des Fensters, das bei [start] beginnt (wie in [windows]). */
+    fun nextCut(start: Float, minLen: Float = WINDOW_MIN, maxLen: Float = WINDOW_MAX,
+                quietest: (Float, Float) -> Float): Float =
+        quietest(start + minLen, start + maxLen).coerceIn(start + minLen, start + maxLen)
+
+    /**
+     * true, wenn von einer noch wachsenden Aufnahme genug vorliegt ([availableSamples]), um das Fenster ab
+     * [start] endgültig zu bestimmen: [quietestPoint] liest dann genau dieselben Samples wie später bei der
+     * fertigen Aufnahme, und [windows] schneidet dort auf jeden Fall (die Aufnahme ist länger als [start] + [maxLen]).
+     * Grundlage der Live-Mitschrift: so entstehen während der Aufnahme exakt die späteren Fenster.
+     */
+    fun cutReady(start: Float, availableSamples: Int, maxLen: Float = WINDOW_MAX): Boolean =
+        availableSamples.toLong() >= ((start + maxLen) * SAMPLE_RATE).toInt().toLong() + QUIET_WIN + 1
+
+    /** Leisester 100-ms-Abschnitt zwischen [fromSec] und [toSec] (Mitte, in s); liest nur diesen Ausschnitt. */
+    fun quietestPoint(samples: Audio16k, fromSec: Float, toSec: Float): Float {
+        val win = QUIET_WIN
+        var best = toSec
+        var bestEnergy = Double.MAX_VALUE
+        val from = (fromSec * SAMPLE_RATE).toInt().coerceAtLeast(0)
+        val end = minOf((toSec * SAMPLE_RATE).toInt(), samples.size - win)
+        if (from >= end) return best
+        // Nur den betrachteten Ausschnitt lesen (8 s), nicht die ganze Aufnahme
+        val part = samples.floats(from, end + win)
+        var pos = from
+        while (pos < end) {
+            var e = 0.0
+            for (i in pos - from until pos - from + win) e += part[i] * part[i]
+            if (e < bestEnergy) { bestEnergy = e; best = (pos + win / 2) / SAMPLE_RATE.toFloat() }
+            pos += win / 2
+        }
+        return best
     }
 }

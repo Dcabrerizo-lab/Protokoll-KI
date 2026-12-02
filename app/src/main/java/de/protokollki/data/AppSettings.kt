@@ -23,6 +23,7 @@ data class SettingsState(
     val organization: String = "",           // Name der Einrichtung (Kopfzeile formaler Protokolle)
     val branche: Branche = Branche.ALLGEMEIN, // Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
     val subareas: Set<Unterbereich> = emptySet(), // angekreuzte Unterbereiche der Branche
+    val liveTranscript: Boolean = true,      // Live-Mitschrift während der Aufnahme (wo das Gerät es kann)
 ) {
     /**
      * Branche wechseln: Unterbereiche anderer Branchen fallen weg, die Standardvorlage folgt der Branche,
@@ -63,6 +64,7 @@ object AppSettings {
             branche = Branche.of(prefs.getString("branche", null)),
             subareas = (prefs.getString("subareas", "") ?: "").split("\n")
                 .mapNotNull { Unterbereich.of(it.trim()) }.toSet(),
+            liveTranscript = prefs.getBoolean("liveTranscript", true),
         )
     }
 
@@ -85,6 +87,7 @@ object AppSettings {
             .putString("organization", s.organization)
             .putString("branche", s.branche.name)
             .putString("subareas", s.subareas.joinToString("\n") { it.name })
+            .putBoolean("liveTranscript", s.liveTranscript)
             .apply()
     }
 }

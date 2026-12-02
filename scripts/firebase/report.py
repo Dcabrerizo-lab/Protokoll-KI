@@ -42,6 +42,7 @@ NAMES = {
     "step1_downloadModels": "1. Modelle laden",
     "step2_meetingWav_toFinishedProtocol_andExport": "2. Besprechung 69 s → fertiges Protokoll + PDF/Word",
     "step3_longMeeting_toFinishedProtocol": "3. Lange Besprechung 4,7 min → fertiges Protokoll",
+    "step4_recordingWithLiveTranscript_toFinishedProtocol": "4. Aufnahme mit Live-Mitschrift → fertiges Protokoll",
 }
 ok = code == 0 and tests and all(s != "FEHLER" for _, s, _ in tests) and not crash_lines
 
@@ -87,6 +88,16 @@ for key, label in (("kurz", "Besprechung 69 s"), ("lang", "Lange Besprechung 4,7
             + (" · ⚠️ Speicher knapp" if g(key + ".speicher_knapp") == "true" else "")
             + power(key)
             + (f" · Fehlermeldung: {g(key + '.fehler')}" if g(key + ".fehler") not in (None, "", "null") else ""))
+for key, label, ref in (("live_kurz", "Aufnahme 69 s mit Live-Mitschrift", "kurz"), ("live_lang", "Aufnahme 4,7 min mit Live-Mitschrift", "lang")):
+    if g(f"{key}.sekunden"):
+        lines.append(
+            f"- {label}: {g(key + '.status')}, **{g(key + '.sekunden_nach_fertig')} s von „Fertig“ bis Protokoll**"
+            + (f" (Import derselben Datei: {g(ref + '.sekunden')} s)" if g(ref + ".sekunden") else "")
+            + f" · Live-Fenster bei „Fertig“: {g(key + '.live_fenster_bei_fertig')}, übernommen: {g(key + '.wiederverwendet') or '?'}"
+            + f" · pausiert: {g(key + '.pausiert')}"
+            + (f" · Transkript wie beim Import: {'ja' if g(key + '.transkript_wie_import') == 'true' else 'NEIN'}" if g(key + ".transkript_wie_import") else "")
+            + f" · App-Speicher max. {g(key + '.max_app_speicher_mb')} MB, freier RAM min. {g(key + '.min_frei_ram_mb')} MB"
+            + power(key))
 # Zeitmessung je Schritt (App) und je Sprachmodell-Aufruf (nativ), in Reihenfolge des Protokolls
 timing = [m.group(1) + ": " + m.group(2).strip()
           for m in re.finditer(r"PKREPORT ((?:schritt|llm)\.\d+|kerne|cpu|llmzwischen|schnell_erzwungen|gpu_erzwungen|lookup_erzwungen|gpu)=(.*)", logcat)]

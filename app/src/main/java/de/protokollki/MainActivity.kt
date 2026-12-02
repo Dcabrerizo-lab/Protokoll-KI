@@ -148,12 +148,21 @@ class MainActivity : ComponentActivity() {
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         // Härtetest im Emulator (scripts/e2e/stress.sh): Aufnahme per adb starten/beenden
         if (debuggable && intent.action == "de.protokollki.DEBUG_RECORD") {
+            intent.getStringExtra("model_set")?.let { de.protokollki.engine.ModelManager.selectSet(it) }
             de.protokollki.data.AppSettings.update {
-                it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false))
+                it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
+                    liveTranscript = intent.getBooleanExtra("live", it.liveTranscript))
             }
             when (intent.getStringExtra("cmd")) {
-                "start" -> de.protokollki.audio.Recorder.start(this)
+                "start" -> {
+                    // Optional: Datei statt Mikrofon einspielen (Live-Mitschrift im Emulator testen)
+                    de.protokollki.audio.Recorder.testSource = intent.getStringExtra("source")?.let { java.io.File(it) }
+                    de.protokollki.audio.Recorder.testSpeed = intent.getFloatExtra("speed", 1f)
+                    de.protokollki.audio.Recorder.start(this)
+                }
                 "stop" -> de.protokollki.audio.Recorder.stop(this)
+                // Vorhandene Besprechung verarbeiten (z. B. nach Abschuss während der Aufnahme)
+                "process" -> intent.getStringExtra("id")?.let { de.protokollki.service.ProcessingService.process(this, it) }
             }
             return
         }

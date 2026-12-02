@@ -35,6 +35,15 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     /** Abschnittslänge für längere Aufnahmen (Sekunden). */
     var windowSec: Float = 30f * 60f
 
+    /** Ergebnisse der Live-Mitschrift (nur Parakeet): passende Fenster werden übernommen statt neu erkannt. */
+    var live: LiveWords.Lookup? = null
+
+    /** Nach [transcribe]: übernommene Live-Fenster und Fenster insgesamt (für Bericht und Tests). */
+    var liveReused: Int = 0
+        private set
+    var windowCount: Int = 0
+        private set
+
     /** Raw-Sprecherabschnitte (Sekunden, Sprecher-ID). */
     data class Turn(val start: Float, val end: Float, val speaker: Int)
 
@@ -223,24 +232,8 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         return out
     }
 
-    private fun quietestPoint(samples: Audio16k, fromSec: Float, toSec: Float): Float {
-        val win = sampleRate / 10   // 100 ms
-        var best = toSec
-        var bestEnergy = Double.MAX_VALUE
-        val from = (fromSec * sampleRate).toInt().coerceAtLeast(0)
-        val end = min((toSec * sampleRate).toInt(), samples.size - win)
-        if (from >= end) return best
-        // Nur den betrachteten Ausschnitt lesen (8 s), nicht die ganze Aufnahme
-        val part = samples.floats(from, end + win)
-        var pos = from
-        while (pos < end) {
-            var e = 0.0
-            for (i in pos - from until pos - from + win) e += part[i] * part[i]
-            if (e < bestEnergy) { bestEnergy = e; best = (pos + win / 2) / sampleRate.toFloat() }
-            pos += win / 2
-        }
-        return best
-    }
+    private fun quietestPoint(samples: Audio16k, fromSec: Float, toSec: Float): Float =
+        TokenAlign.quietestPoint(samples, fromSec, toSec)
 
     fun transcribe(
         samples: FloatArray,
@@ -316,19 +309,6 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         chunks: List<Turn>,
         onProgress: (done: Int, total: Int, partial: List<Segment>) -> Boolean,
     ): List<Segment> {
-        val config = OfflineRecognizerConfig(
-            modelConfig = OfflineModelConfig(
-                transducer = OfflineTransducerModelConfig(
-                    encoder = ModelManager.file("parakeet-encoder.int8.onnx").absolutePath,
-                    decoder = ModelManager.file("parakeet-decoder.int8.onnx").absolutePath,
-                    joiner = ModelManager.file("parakeet-joiner.int8.onnx").absolutePath,
-                ),
-                tokens = ModelManager.file("parakeet-tokens.txt").absolutePath,
-                numThreads = threads,
-                modelType = "nemo_transducer",
-            ),
-            decodingMethod = "greedy_search",
-        )
         val totalSec = samples.size / sampleRate.toFloat()
         // Nur Fenster mit Sprache (laut Sprechererkennung) verarbeiten
         val windows = TokenAlign.windows(totalSec) { a, b -> quietestPoint(samples, a, b) }
@@ -337,24 +317,29 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         // nur Fehler oder leeren Text (Messung: 91 % → 73 % Wortfehler bei -35 dBFS). Je Fenster, damit
         // bei langen Aufnahmen keine zweite Kopie der ganzen Aufnahme im Speicher liegt.
         val gain = AudioLevel.gain(samples)
-        val recognizer = OfflineRecognizer(config = config)
+        // Für die Erkennung gerastert, damit die Live-Mitschrift dieselbe Verstärkung trifft (siehe rasterGain)
+        val asrGain = AudioLevel.rasterGain(gain)
+        // Erkenner erst laden, wenn ein Fenster nicht aus der Live-Mitschrift kommt (spart bei
+        // vollständiger Live-Mitschrift das Laden des Modells ganz)
+        var recognizer: OfflineRecognizer? = null
         val words = mutableListOf<TokenAlign.Word>()
         var segments: List<Segment> = emptyList()
         var stopped = false
+        val live = live
+        var reused = 0
+        windowCount = windows.size
         try {
             for ((i, w) in windows.withIndex()) {
                 val a = (w.first * sampleRate).toInt().coerceIn(0, samples.size)
                 val b = (w.second * sampleRate).toInt().coerceIn(a, samples.size)
-                if (b - a >= sampleRate / 4) {
-                    val stream = recognizer.createStream()
-                    try {
-                        stream.acceptWaveform(AudioLevel.applyGain(samples.floats(a, b), gain), sampleRate)
-                        recognizer.decode(stream)
-                        val r = recognizer.getResult(stream)
-                        words += TokenAlign.words(r.tokens, r.timestamps, r.durations, w.first)
-                    } finally {
-                        stream.release()
-                    }
+                val raw = samples.floats(a, b)
+                val fromLive = live?.find(w.first, w.second, asrGain, LiveWords.hash(raw))
+                if (fromLive != null) {
+                    words += fromLive.words
+                    reused++
+                } else {
+                    val rec = recognizer ?: parakeetRecognizer(threads).also { recognizer = it }
+                    words += recognizeWindow(rec, raw, asrGain, w.first)
                 }
                 segments = TokenAlign.segments(words, chunks, renumber = false)
                     .map { it.copy(text = TextCleanup.clean(it.text)) }
@@ -362,8 +347,10 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 if (!onProgress(i + 1, windows.size, segments)) { stopped = true; break }
             }
         } finally {
-            recognizer.release()
+            recognizer?.release()
         }
+        liveReused = reused
+        if (live != null) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
         if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {
             runCatching {
@@ -382,6 +369,42 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
             }.onFailure { android.util.Log.w("ProtokollKI", "Nachclustering übersprungen: $it") }
         }
         return segments
+    }
+
+    companion object {
+        /** Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen). */
+        fun parakeetRecognizer(threads: Int): OfflineRecognizer = OfflineRecognizer(
+            config = OfflineRecognizerConfig(
+                modelConfig = OfflineModelConfig(
+                    transducer = OfflineTransducerModelConfig(
+                        encoder = ModelManager.file("parakeet-encoder.int8.onnx").absolutePath,
+                        decoder = ModelManager.file("parakeet-decoder.int8.onnx").absolutePath,
+                        joiner = ModelManager.file("parakeet-joiner.int8.onnx").absolutePath,
+                    ),
+                    tokens = ModelManager.file("parakeet-tokens.txt").absolutePath,
+                    numThreads = threads,
+                    modelType = "nemo_transducer",
+                ),
+                decodingMethod = "greedy_search",
+            ),
+        )
+
+        /**
+         * Erkennt ein Fenster ([raw] = Samples ab [offset] s, vor der Verstärkung; wird verstärkt, also verändert).
+         * Wörter mit Zeitstempeln der ganzen Aufnahme. Unter 0,25 s: keine Wörter.
+         */
+        fun recognizeWindow(rec: OfflineRecognizer, raw: FloatArray, gain: Float, offset: Float): List<TokenAlign.Word> {
+            if (raw.size < 16000 / 4) return emptyList()
+            val stream = rec.createStream()
+            try {
+                stream.acceptWaveform(AudioLevel.applyGain(raw, gain), 16000)
+                rec.decode(stream)
+                val r = rec.getResult(stream)
+                return TokenAlign.words(r.tokens, r.timestamps, r.durations, offset)
+            } finally {
+                stream.release()
+            }
+        }
     }
 }
 
