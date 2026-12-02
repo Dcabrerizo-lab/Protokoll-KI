@@ -330,9 +330,18 @@ def sgb_numerals(text: str) -> str:
     return _SGB.sub(repl, text)
 
 
-def correct(text: str, own: list[str], domain: list[str] | None = None) -> str:
-    """Eigene Begriffe ([own], Vorrang) und Branchen-Wortschatz ([domain], strengere Regeln)."""
+def correct(text: str, own: list[str], domain: list[str] | None = None, second: bool = True) -> str:
+    """Eigene Begriffe ([own], Vorrang) und Branchen-Wortschatz ([domain], strengere Regeln).
+    Mit Branchen-Wortschatz folgt der zweite Schritt (fachkorrektur.correct); [second]=False nur für Messungen."""
     domain = domain or []
+    out = _correct(text, own, domain)
+    if domain and second:
+        from . import fachkorrektur
+        out = fachkorrektur.correct(out, domain, own)
+    return out
+
+
+def _correct(text: str, own: list[str], domain: list[str]) -> str:
     if not text.strip() or (not own and not domain):
         return text
     src = sgb_numerals(text) if domain else text

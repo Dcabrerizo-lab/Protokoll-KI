@@ -3,7 +3,8 @@
 und pc/pkpc/branchen.py).
 
 Geschützt wird jedes häufige deutsche Wort (Wortfrequenzliste wordfreq, Zipf >= --zipf), das die
-Schreibkorrektur sonst durch einen Branchenbegriff ersetzen würde, obwohl es selbst richtig ist
+Schreibkorrektur (vocabulary.correct oder der zweite Schritt fachkorrektur.correct) sonst durch einen
+Branchenbegriff ersetzen würde, obwohl es selbst richtig ist
 (z. B. "verletzung" → "Versetzung", "beschuss" → "Beschluss"). Die Korrektur-Logik ist die der
 PC-Version (pc/pkpc/vocabulary.py, Port von Vocabulary.kt).
 
@@ -22,7 +23,7 @@ from wordfreq import top_n_list, zipf_frequency
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pc"))
-from pkpc import branchen, vocabulary as v  # noqa: E402
+from pkpc import branchen, fachkorrektur as fk, vocabulary as v  # noqa: E402
 
 KT = ROOT / "app/src/main/java/de/protokollki/engine/Branchenwortschatz.kt"
 PY = ROOT / "pc/pkpc/branchen.py"
@@ -54,7 +55,12 @@ def protected(zipf: float) -> list[str]:
                 s = v._Span(cand, 0, len(cand), [cand])
                 if v._match(s, e, known, forms) != v.NO:
                     hits.add(cand)
-        return sorted(hits)
+        # zweiter Schritt (fachkorrektur): jedes Wort, das er allein ändern würde
+        terms = all_terms()
+        for w in words:
+            if fk.correct(w, terms) != w:
+                hits.add(v.norm(w))
+        return sorted(hits - {v.norm(t) for t in terms})   # Begriffe selbst nie
     finally:
         branchen.protected_norms = real
 

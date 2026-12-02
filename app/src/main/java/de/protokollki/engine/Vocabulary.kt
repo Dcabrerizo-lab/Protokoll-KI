@@ -22,7 +22,7 @@ object Vocabulary {
     fun domainTerms(): List<String> =
         AppSettings.state.value.let { Branchenwortschatz.terms(it.branche, it.subareas) }
 
-    private val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*")
+    internal val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*")
 
     /** Häufige Wörter, die nie ersetzt werden (Schutz vor Fehlkorrekturen). */
     private val PROTECTED = setOf(
@@ -37,7 +37,7 @@ object Vocabulary {
      * Wörter, die nie Teil eines getrennt erkannten Kompositums sind: "auf Sicht" und "mehr Arbeit"
      * bleiben, "Pflege Kasse" wird zu "Pflegekasse".
      */
-    private val NO_JOIN = setOf(
+    internal val NO_JOIN = setOf(
         "ab", "alle", "am", "an", "ans", "auch", "auf", "aus", "bei", "beim", "bis", "da", "das", "dem", "den",
         "der", "des", "die", "dort", "durch", "ein", "eine", "einen", "frei", "für", "ganz", "gegen", "gleich",
         "gut", "her", "hier", "hin", "hinter", "im", "in", "ins", "jetzt", "kein", "mehr", "mit", "nach", "neben",
@@ -59,9 +59,15 @@ object Vocabulary {
      * [own]: eigene Begriffe und Namen (Vorrang). [domain]: Branchen-Wortschatz; dafür gelten strengere
      * Regeln, damit richtige Wörter nie zu Fachbegriffen werden: keine gebeugten Formen ersetzen, keine
      * reine Großschreibung am Wortanfang ändern, häufige ähnliche Wörter ([Branchenwortschatz.protectedNorms])
-     * schützen. Getrennt erkannte Komposita ("Pflege Kasse") werden zusammengesetzt.
+     * schützen. Getrennt erkannte Komposita ("Pflege Kasse") werden zusammengesetzt. Mit Branchen-Wortschatz
+     * folgt der zweite Schritt [Fachkorrektur.correct] (buchstabierte Abkürzungen, stärker verhörte Fachwörter).
      */
     fun correct(text: String, own: List<String>, domain: List<String>): String {
+        val first = firstPass(text, own, domain)
+        return if (domain.isEmpty()) first else Fachkorrektur.correct(first, domain, own)
+    }
+
+    private fun firstPass(text: String, own: List<String>, domain: List<String>): String {
         if (text.isBlank() || (own.isEmpty() && domain.isEmpty())) return text
         val src = if (domain.isEmpty()) text else sgbNumerals(text)
         val ownEntries = entries(own, domain = false)
@@ -221,7 +227,7 @@ object Vocabulary {
     }
 
     /** Ob die Wörter eine gebeugte Form des Begriffs sind (jedes Wort gleich oder mit anderer Beugungsendung). */
-    private fun inflected(words: List<String>, termWords: List<String>): Boolean {
+    internal fun inflected(words: List<String>, termWords: List<String>): Boolean {
         if (termWords.size != words.size) return false
         var any = false
         for ((a, b) in words.zip(termWords)) {
@@ -303,7 +309,7 @@ object Vocabulary {
     }
 
     /** Wort und seine Formen ohne Beugungsendung (Stamm mindestens 4 Buchstaben). */
-    private fun stems(w: String): Set<String> {
+    internal fun stems(w: String): Set<String> {
         val out = HashSet<String>()
         out += w
         for (suf in INFLECTION) if (w.endsWith(suf) && w.length - suf.length >= 4) out += w.dropLast(suf.length)
