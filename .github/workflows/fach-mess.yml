@@ -1,0 +1,126 @@
+name: Messung Fachbegriffe (Whisper und Sprachmodell)
+
+# Nur auf dem Messzweig: Prüfsatz-Audio erzeugen (wie scripts/bench/fach_audio.py lokal), dann Whisper
+# ohne/mit Kontext-Prompt und Geschwindigkeit messen. Ergebnisse als RES-Zeilen im Job-Log.
+on:
+  push:
+    branches: [fachbegriffe-mess]
+
+concurrency:
+  group: fach-mess-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH: https://github.com/k2-fsa/sherpa-onnx/releases/download
+
+jobs:
+  audio:
+    name: Audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: fach_wav
+          key: fach-wav-v1-${{ hashFiles('scripts/bench/fach_audio.py', 'scripts/bench/fach_saetze.py') }}
+      - name: Stimmen laden und Audio erzeugen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          mkdir -p voices
+          for v in thorsten-medium kerstin-low eva_k-x_low ramona-low karlsson-low pavoque-low; do
+            $C $GH/tts-models/vits-piper-de_DE-$v.tar.bz2 | tar xj -C voices
+          done
+          $C -o europarl_raw.zip https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/europarl_raw.zip
+          python -m venv tts && tts/bin/pip install -q sherpa-onnx==1.12.40 soundfile scipy numpy
+          tts/bin/python scripts/bench/fach_audio.py voices fach_wav 2>&1 | grep -v "Skip unknown phonemes"
+          tts/bin/python scripts/bench/fach_audio.py voices fach_wav --normal europarl_raw.zip 2>&1 | grep -v "Skip unknown phonemes"
+          ls fach_wav | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+          retention-days: 3
+
+  whisper:
+    name: Whisper ${{ matrix.model }} ${{ matrix.prompt }} ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [turbo, german]
+        prompt: [none, kand, branche]
+        shard: ["0/4", "1/4", "2/4", "3/4"]
+        exclude:
+          - model: german
+            prompt: branche
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: fach-models-v1-${{ matrix.model }}
+      - name: Pakete und Modelle
+        run: |
+          set -e
+          pip install -q faster-whisper sherpa-onnx==2.0.3 soundfile scipy numpy rapidfuzz
+          mkdir -p models && cd models
+          [ -d sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 ] || curl -fsSL --retry 6 $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+          if [ "${{ matrix.model }}" = german ] && [ ! -f ct2-de/model.bin ]; then
+            pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+            pip install -q transformers
+            ct2-transformers-converter --model primeline/whisper-large-v3-turbo-german --output_dir ct2-de \
+              --copy_files tokenizer.json preprocessor_config.json --quantization int8
+          fi
+          if [ "${{ matrix.model }}" = turbo ] && [ ! -f ct2-turbo/model.bin ]; then
+            python -c "from huggingface_hub import snapshot_download as s; s('mobiuslabsgmbh/faster-whisper-large-v3-turbo', local_dir='ct2-turbo')"
+          fi
+          du -sh *
+      - name: Messen
+        run: |
+          M=models/ct2-turbo; [ "${{ matrix.model }}" = german ] && M=models/ct2-de
+          python scripts/bench/fach_whisper.py --wav fach_wav --model $M --prompt ${{ matrix.prompt }} \
+            --parakeet models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 --shard ${{ matrix.shard }} --out res.jsonl
+
+  speed:
+    name: Geschwindigkeit
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - name: Messen
+        run: |
+          set -e
+          pip install -q faster-whisper sherpa-onnx==2.0.3 soundfile scipy numpy rapidfuzz
+          mkdir -p models && cd models
+          curl -fsSL --retry 6 $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+          curl -fsSL --retry 6 $GH/asr-models/sherpa-onnx-whisper-turbo.tar.bz2 | tar xj
+          python -c "from huggingface_hub import snapshot_download as s; s('mobiuslabsgmbh/faster-whisper-large-v3-turbo', local_dir='ct2-turbo')"
+          du -sh * ct2-turbo/*
+          cd ..
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          python scripts/bench/fach_speed.py --wav fach_wav --parakeet models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 \
+            --sherpa-whisper models/sherpa-onnx-whisper-turbo --ct2 models/ct2-turbo
