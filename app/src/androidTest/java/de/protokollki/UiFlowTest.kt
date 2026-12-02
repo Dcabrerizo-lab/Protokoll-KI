@@ -42,6 +42,8 @@ import de.protokollki.data.MeetingRepository
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.data.TemplateStore
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.printToString
 import de.protokollki.engine.MeetingSearch
 import de.protokollki.engine.ModelManager
 import de.protokollki.testutil.Fixtures
@@ -130,6 +132,16 @@ class UiFlowTest {
             throw AssertionError("Neuerstellen der Activity hängt > 60 s. Threads:\n$dump")
         }
         err.get()?.let { throw it }
+    }
+
+    /** Wie [waitFor], scheitert aber mit dem Semantik-Baum aller Fenster (zur Fehlersuche im CI-Protokoll). */
+    private fun waitForOrDump(matcher: SemanticsMatcher, timeoutMs: Long = 10_000) {
+        try {
+            waitFor(matcher, timeoutMs)
+        } catch (e: Throwable) {
+            val tree = runCatching { composeRule.onAllNodes(isRoot()).printToString(maxDepth = 30) }.getOrDefault("–")
+            throw AssertionError("Nicht gefunden: ${matcher.description}\n$tree", e)
+        }
     }
 
     /** Scrollt die (einzige) Liste des Bildschirms, bis [matcher] sichtbar ist. */
@@ -277,10 +289,10 @@ class UiFlowTest {
 
         // Einstellungen → Eigene Vorlagen → Neue Vorlage → Leere Vorlage
         scrollTo(hasText("Eigene Vorlagen"))
-        composeRule.onNode(hasText("Eigene Vorlagen") and hasClickAction()).performClick()
-        waitFor(hasText("Neue Vorlage"))
+        composeRule.onNodeWithText("Eigene Vorlagen").performClick()
+        waitForOrDump(hasText("Noch keine eigene Vorlage", substring = true))
         composeRule.onNode(hasText("Neue Vorlage") and hasClickAction()).performClick()
-        waitFor(hasText("Leere Vorlage"))
+        waitForOrDump(hasText("Leere Vorlage"))
         composeRule.onNodeWithText("Leere Vorlage").performClick()
         waitFor(hasTestTag("templateName"))
         composeRule.onNode(hasTestTag("templateName")).performTextInput("Übergabe Wohngruppe")
