@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import catalog, export, package, vocabulary
+from . import branchen, catalog, export, package, vocabulary
 from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_json
 
 log = logging.getLogger("pkpc")
@@ -29,6 +29,8 @@ class Settings:
     organization: str = ""
     model_set: str = ""
     default_template: str = "ALLGEMEIN"
+    branche: str = "ALLGEMEIN"                          # Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
+    subareas: list[str] = field(default_factory=list)   # angekreuzte Unterbereiche der Branche
     track_tasks: bool = True
     watch_downloads: bool = True
     seen_files: list[str] = field(default_factory=list)   # schon angebotene Dateien im Download-Ordner
@@ -277,8 +279,9 @@ class Processor:
         raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers)
         if self.cancelled.is_set():
             return
-        vocab = self.vocab(mid)
-        segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab)) for g in raw] if vocab else raw
+        vocab, domain = self.vocab(mid), self.domain()
+        segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
+            if vocab or domain else raw
         used = {g.speaker_id for g in segs}
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
         if not segs:
@@ -287,6 +290,10 @@ class Processor:
     def vocab(self, mid: str) -> list[str]:
         ex = self.lib.extra.get(mid, {})
         return vocabulary.clean_terms(list(ex.get("vocabulary") or []) + self.settings.value.vocabulary)
+
+    def domain(self) -> list[str]:
+        """Fachwortschatz der gewählten Branche samt Unterbereichen."""
+        return branchen.terms(self.settings.value.branche, self.settings.value.subareas)
 
     def _summarize(self, mid: str, s: catalog.ModelSet) -> None:
         from .generator import OpenTask, ProtocolGenerator
@@ -312,7 +319,9 @@ class Processor:
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
-                template=m.template, vocabulary=self.vocab(mid),
+                template=m.template,
+                # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
+                vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain()),
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
         finally:

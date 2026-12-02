@@ -21,7 +21,19 @@ data class SettingsState(
     val defaultTemplate: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
     val vocabulary: List<String> = emptyList(), // eigene Fachbegriffe/Namen für bessere Erkennung
     val organization: String = "",           // Name der Einrichtung (Kopfzeile formaler Protokolle)
-)
+    val branche: Branche = Branche.ALLGEMEIN, // Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
+    val subareas: Set<Unterbereich> = emptySet(), // angekreuzte Unterbereiche der Branche
+) {
+    /**
+     * Branche wechseln: Unterbereiche anderer Branchen fallen weg, die Standardvorlage folgt der Branche,
+     * solange sie nicht selbst geändert wurde ([Branche.nextTemplate]).
+     */
+    fun withBranche(b: Branche, subs: Set<Unterbereich> = subareas): SettingsState = copy(
+        branche = b,
+        subareas = subs.filter { it.branche == b }.toSet(),
+        defaultTemplate = Branche.nextTemplate(defaultTemplate, branche, b),
+    )
+}
 
 object AppSettings {
     private lateinit var prefs: SharedPreferences
@@ -48,6 +60,9 @@ object AppSettings {
             vocabulary = (prefs.getString("vocabulary", "") ?: "").split("\n")
                 .map { it.trim() }.filter { it.isNotEmpty() },
             organization = prefs.getString("organization", "") ?: "",
+            branche = Branche.of(prefs.getString("branche", null)),
+            subareas = (prefs.getString("subareas", "") ?: "").split("\n")
+                .mapNotNull { Unterbereich.of(it.trim()) }.toSet(),
         )
     }
 
@@ -68,6 +83,8 @@ object AppSettings {
             .putString("defaultTemplate", s.defaultTemplate.name)
             .putString("vocabulary", s.vocabulary.joinToString("\n"))
             .putString("organization", s.organization)
+            .putString("branche", s.branche.name)
+            .putString("subareas", s.subareas.joinToString("\n") { it.name })
             .apply()
     }
 }

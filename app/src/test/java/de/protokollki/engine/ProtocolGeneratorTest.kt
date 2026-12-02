@@ -118,6 +118,37 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun vocabularyStaysBehindCachedPrefix() {
+        // Fachbegriffe ändern sich je Besprechung: sie dürfen nicht im vorberechneten Präfix stehen,
+        // sonst wäre der gespeicherte KV-Zustand der Regeln nicht wiederverwendbar.
+        val prefixes = mutableListOf<String>()
+        val users = mutableListOf<String>()
+        val model = object : TextModel {
+            override val contextSize = 16384
+            override fun countTokens(text: String) = text.length / 3 + 1
+            override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                                  grammar: String?, progress: LlmProgress?) = summaryJson
+            override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
+                                        grammar: String?, progress: LlmProgress?, cachePrefix: String): String {
+                prefixes += cachePrefix
+                users += user
+                return summaryJson
+            }
+        }
+        for (vocab in listOf(listOf("Hilfeplan", "MVG-EKD"), listOf("Kowalczyk"))) {
+            ProtocolGenerator(model).generate("BR", monday, segments, speakers, wantSummary = true,
+                template = ProtocolTemplate.GREMIENSITZUNG, vocabulary = vocab) { _, _ -> true }
+        }
+        assertEquals(2, prefixes.size)
+        assertEquals(prefixes[0], prefixes[1])   // gleicher Präfix trotz anderem Wortschatz
+        assertTrue(prefixes[0].contains("Vorlage Betriebsrats-/MAV-Sitzung"))
+        assertTrue(!prefixes[0].contains("Hilfeplan") && !prefixes[0].contains("Richtige Schreibweise"))
+        users.forEach { assertTrue(it.startsWith(prefixes[0])) }
+        assertTrue(users[0].contains("Richtige Schreibweise von Namen und Fachbegriffen: Hilfeplan, MVG-EKD"))
+        assertTrue(users[0].contains("Art: Betriebsrats-/MAV-Sitzung"))
+    }
+
+    @Test
     fun everyTemplateExceptGeneralHasRules() {
         ProtocolTemplate.entries.forEach { t ->
             val rule = ProtocolGenerator.templateRule(t)

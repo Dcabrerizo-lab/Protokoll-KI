@@ -16,7 +16,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, catalog, core, hardware, package, recorder
+from . import __version__, branchen, catalog, core, hardware, package, recorder
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -122,7 +122,11 @@ class App:
             },
             "settings": {"language": s.language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
-                         "watchDownloads": s.watch_downloads},
+                         "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas},
+            "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
+                          "terms": len(branchen.terms(b.name)),
+                          "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
+                         for b in branchen.BRANCHEN.values()],
             "templates": [{"id": t.name, "label": t.label, "description": t.description} for t in TEMPLATES.values()],
             "modes": [{"id": k, "label": v} for k, v in PROTOCOL_MODES.items()],
             "outputDir": str(self.docs),
@@ -453,6 +457,15 @@ def make_handler(app: App):
                     kw = {}
                     if "vocabulary" in b:
                         kw["vocabulary"] = [v.strip() for v in b["vocabulary"] if str(v).strip()]
+                    if "branche" in b:
+                        new = branchen.branche_of(b["branche"]).name
+                        subs = b.get("subareas", app.settings.value.subareas)
+                        kw["branche"] = new
+                        kw["subareas"] = [u for u in subs if u in branchen.UNTERBEREICHE
+                                          and branchen.UNTERBEREICHE[u].branche == new]
+                        if "defaultTemplate" not in b:   # Vorlage folgt der Branche, solange nicht selbst gewählt
+                            kw["default_template"] = branchen.next_template(
+                                app.settings.value.default_template, app.settings.value.branche, new)
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language")):

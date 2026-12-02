@@ -4,16 +4,23 @@ import de.protokollki.data.AppSettings
 
 /**
  * Eigenes Wörterbuch: Namen und Fachbegriffe, die die Spracherkennung oft falsch schreibt
- * (z. B. "Meier-Lüdenscheidt", "SGB XI", "Pflegegrad"). Whisper bietet in sherpa-onnx keinen
- * Prompt, daher wird das Transkript nachträglich phonetisch korrigiert (Kölner Phonetik +
+ * (z. B. "Meier-Lüdenscheidt", "SGB XI", "Pflegegrad"). Die Spracherkennung bietet in sherpa-onnx
+ * keinen Prompt, daher wird das Transkript nachträglich phonetisch korrigiert (Kölner Phonetik +
  * Editierdistanz) und das Sprachmodell bekommt die richtige Schreibweise mitgeliefert.
+ * Dazu kommt der Fachwortschatz der gewählten Branche ([Branchenwortschatz]).
+ *
+ * Die PC-Version (pc/pkpc/vocabulary.py) ist ein Port dieser Datei und muss gleich arbeiten.
  */
 object Vocabulary {
 
-    /** Wörterbuch aus den Einstellungen plus Namen der Stimmprofile. */
+    /** Eigenes Wörterbuch aus den Einstellungen plus Namen der Stimmprofile. */
     fun terms(): List<String> =
         (AppSettings.state.value.vocabulary + VoiceProfiles.profiles.value.map { it.name })
             .map { it.trim() }.filter { it.length >= 2 }.distinctBy { it.lowercase() }
+
+    /** Fachwortschatz der gewählten Branche samt Unterbereichen (Einstellungen). */
+    fun domainTerms(): List<String> =
+        AppSettings.state.value.let { Branchenwortschatz.terms(it.branche, it.subareas) }
 
     private val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*")
 
@@ -27,74 +34,222 @@ object Vocabulary {
     )
 
     /**
+     * Wörter, die nie Teil eines getrennt erkannten Kompositums sind: "auf Sicht" und "mehr Arbeit"
+     * bleiben, "Pflege Kasse" wird zu "Pflegekasse".
+     */
+    private val NO_JOIN = setOf(
+        "ab", "alle", "am", "an", "ans", "auch", "auf", "aus", "bei", "beim", "bis", "da", "das", "dem", "den",
+        "der", "des", "die", "dort", "durch", "ein", "eine", "einen", "frei", "für", "ganz", "gegen", "gleich",
+        "gut", "her", "hier", "hin", "hinter", "im", "in", "ins", "jetzt", "kein", "mehr", "mit", "nach", "neben",
+        "neu", "nicht", "noch", "nur", "oder", "ohne", "schon", "sehr", "selbst", "so", "teil", "über", "um",
+        "und", "unter", "viel", "voll", "vom", "von", "vor", "weiter", "wenig", "wie", "wieder", "zu", "zum",
+        "zur", "zwischen",
+    )
+
+    /** Endungen gebeugter Formen ("Hilfepläne", "Streitwerten", "medizinische"): kein Schreibfehler. */
+    private val INFLECTION = listOf("innen", "ern", "nen", "en", "er", "es", "em", "in", "e", "n", "s")
+
+    /** Nur eigene Begriffe (siehe [correct] mit Branchen-Wortschatz). */
+    fun correct(text: String, terms: List<String>): String = correct(text, terms, emptyList())
+
+    /**
      * Ersetzt Wörter bzw. Wortgruppen, die wie ein Wörterbucheintrag klingen und fast gleich
      * geschrieben sind, durch die richtige Schreibweise. Satzzeichen bleiben erhalten.
+     *
+     * [own]: eigene Begriffe und Namen (Vorrang). [domain]: Branchen-Wortschatz; dafür gelten strengere
+     * Regeln, damit richtige Wörter nie zu Fachbegriffen werden: keine gebeugten Formen ersetzen, keine
+     * reine Großschreibung am Wortanfang ändern, häufige ähnliche Wörter ([Branchenwortschatz.protectedNorms])
+     * schützen. Getrennt erkannte Komposita ("Pflege Kasse") werden zusammengesetzt.
      */
-    fun correct(text: String, terms: List<String>): String {
-        if (text.isBlank() || terms.isEmpty()) return text
-        val entries = terms.mapNotNull { t ->
-            val words = WORD.findAll(t).map { it.value }.toList()
-            if (words.isEmpty() || t.length < 4) null
-            else Entry(t, words.size, norm(t), colognePhonetic(t))
-        }.sortedByDescending { it.words }
-        if (entries.isEmpty()) return text
+    fun correct(text: String, own: List<String>, domain: List<String>): String {
+        if (text.isBlank() || (own.isEmpty() && domain.isEmpty())) return text
+        val src = if (domain.isEmpty()) text else sgbNumerals(text)
+        val ownEntries = entries(own, domain = false)
+        val ownNorms = ownEntries.mapTo(HashSet()) { it.norm }
+        // stabil sortiert: bei gleicher Wortzahl gehen eigene Begriffe vor
+        val entries = (ownEntries + entries(domain, domain = true).filter { it.norm !in ownNorms })
+            .sortedByDescending { it.words }
+        if (entries.isEmpty()) return src
+        val known = entries.mapTo(HashSet()) { it.norm }
+        // Formen bekannter Begriffe ("Mandanten" zu "Mandant"): nie durch einen anderen Branchenbegriff ersetzen
+        val forms = if (domain.isEmpty()) emptySet<String>() else entries.flatMapTo(HashSet()) { stems(flat(it.norm)) }
 
-        val tokens = WORD.findAll(text).toList()
+        val tokens = WORD.findAll(src).toList()
+        val spans = HashMap<Long, Span?>()
+        fun span(i: Int, n: Int): Span? = spans.getOrPut(i.toLong() * 8 + n) {
+            val first = tokens[i]
+            val last = tokens[i + n - 1]
+            val t = src.substring(first.range.first, last.range.last + 1)
+            // Nur Wörter dazwischen, keine Satzzeichen über die Gruppe hinweg
+            if (n > 1 && t.any { it in ".,;:!?" }) null
+            else Span(t, first.range.first, last.range.last + 1, tokens.subList(i, i + n).map { it.value })
+        }
+        // Kandidaten nach Wortzahl und Länge vorsortiert: nur Einträge mit ähnlicher Länge werden geprüft
+        val byLen = HashMap<Long, MutableList<Int>>()
+        entries.forEachIndexed { idx, e -> byLen.getOrPut(lenKey(e.words, e.norm.length)) { mutableListOf() }.add(idx) }
+        val wordCounts = entries.map { it.words }.distinct()
+        fun candidates(words: Int, len: Int, tol: Int, offset: Int, out: MutableList<Int>) {
+            for (l in len - tol..len + tol) byLen[lenKey(words, l)]?.forEach { idx ->
+                if (offset == 0 || entries[idx].joinable) out += idx * 4 + offset
+            }
+        }
         val out = StringBuilder()
         var pos = 0
         var i = 0
+        val pairs = ArrayList<Int>()
         while (i < tokens.size) {
-            var replaced = false
-            for (e in entries) {
-                if (i + e.words > tokens.size) continue
-                val first = tokens[i]
-                val last = tokens[i + e.words - 1]
-                val span = text.substring(first.range.first, last.range.last + 1)
-                // Nur Wörter dazwischen, keine Satzzeichen über die Gruppe hinweg
-                if (e.words > 1 && span.any { it in ".,;:!?" }) continue
-                val m = match(span, e)
-                if (m != NO) {
-                    out.append(text, pos, first.range.first)
-                    out.append(e.term)
-                    if (m == GENITIVE) out.append('s')   // "Schmidts" -> "Schmitts"
-                    pos = last.range.last + 1
-                    i += e.words
-                    replaced = true
+            var used = 0
+            var replacement = ""
+            // Reihenfolge wie Liste: mehr Wörter zuerst, je Eintrag erst gleiche Wortzahl, dann zusammengesetzt
+            pairs.clear()
+            for (k in wordCounts) {
+                if (i + k > tokens.size) continue
+                val s = span(i, k) ?: continue   // Satzzeichen innerhalb der Gruppe
+                candidates(k, s.norm.length, 5, 0, pairs)
+                if (k == 1) for (extra in 1..2) {
+                    if (i + 1 + extra > tokens.size) break
+                    val sj = span(i, 1 + extra) ?: break   // breitere Gruppen enthielten dasselbe Satzzeichen
+                    candidates(1, sj.norm.length, 4, extra, pairs)
+                }
+            }
+            pairs.sort()
+            for (p in pairs) {
+                val e = entries[p / 4]
+                val w = e.words + p % 4
+                val s = span(i, w)!!
+                val r = if (w == e.words) {
+                    when (match(s, e, known, forms)) {
+                        PLAIN -> e.term
+                        GENITIVE -> e.term + "s"   // "Schmidts" -> "Schmitts"
+                        else -> null
+                    }
+                } else joined(s, e, forms)
+                if (r != null) {
+                    used = w
+                    replacement = r
                     break
                 }
             }
-            if (!replaced) i++
+            if (used > 0) {
+                val s = span(i, used)!!
+                out.append(src, pos, s.start).append(replacement)
+                pos = s.end
+                i += used
+            } else i++
         }
-        out.append(text, pos, text.length)
+        out.append(src, pos, src.length)
         return out.toString()
     }
 
-    private data class Entry(val term: String, val words: Int, val norm: String, val code: String)
+    private fun lenKey(words: Int, len: Int): Long = words.toLong() * 10_000 + len
+
+    private class Span(val text: String, val start: Int, val end: Int, val words: List<String>) {
+        val norm = norm(text)
+        val code by lazy { colognePhonetic(text) }
+        val stemSet by lazy { stems(flat(norm)) }
+    }
+
+    private class Entry(val term: String, val words: Int, val norm: String, val code: String, val domain: Boolean) {
+        /** Einwortbegriffe ab 6 Buchstaben dürfen aus 2–3 getrennt erkannten Wörtern zusammengesetzt werden. */
+        val joinable = words == 1 && norm.length >= 6
+        val termWords: List<String> = WORD.findAll(term).map { it.value }.toList()
+        /** Enthält eine Abkürzung ("MVG-EKD", "HbA1c", "E-Akte"): Teil mit Ziffer, einem Buchstaben oder Großbuchstaben innen. */
+        val abbreviation = term.split(NON_ALNUM).filter { it.isNotEmpty() }
+            .any { p -> p.length == 1 || p.any { it.isDigit() } || p.drop(1).any { it.isUpperCase() } }
+    }
+
+    private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
+
+    private fun entries(terms: List<String>, domain: Boolean): List<Entry> = terms.mapNotNull { t ->
+        val words = WORD.findAll(t).count()
+        if (words == 0 || t.length < 4) null
+        else Entry(t, words, norm(t), colognePhonetic(t), domain)
+    }
 
     private const val NO = 0
     private const val PLAIN = 1
     private const val GENITIVE = 2
 
-    private fun match(span: String, e: Entry): Int {
-        val n = norm(span)
-        if (n == e.norm) return if (span != e.term) PLAIN else NO   // nur Schreibweise
+    private fun match(s: Span, e: Entry, known: Set<String>, forms: Set<String>): Int {
+        val n = s.norm
+        if (n == e.norm) {
+            if (s.text == e.term) return NO
+            // Branchenbegriff: nur Groß-/Kleinschreibung des ersten Buchstabens ("einstimmig" am Satzanfang)
+            if (e.domain && s.text.length == e.term.length && s.text.substring(1) == e.term.substring(1)) return NO
+            return PLAIN   // nur Schreibweise
+        }
+        if (kotlin.math.abs(n.length - e.norm.length) > 5) return NO   // schneller Ausschluss (Abstand > 4)
         if (e.words == 1 && n in PROTECTED) return NO
-        if (fuzzy(span, n, e)) return PLAIN
+        if (n in known) return NO   // selbst ein Begriff der Liste ("Meyer" neben "Maier")
+        if (e.domain && (n in Branchenwortschatz.protectedNorms || inflected(s.words, e.termWords))) return NO
+        if (e.domain && s.words.size == 1 && s.stemSet.any { it in forms }) return NO
+        // anderes Kompositum mit dem Begriff darin ("Absturzprotokoll" ≠ "Sturzprotokoll"); einzelne
+        // angehängte Laute ("Bradenskalar") sind dagegen Erkennungsfehler
+        if (e.domain && (otherCompound(n, e.norm) || otherCompound(e.norm, n))) return NO
+        if (fuzzy(s.code, n, e)) return PLAIN
         // Genitiv-s: "Schmidts" ~ "Schmitt" + s
         if (n.endsWith("s") && !e.norm.endsWith("s") && n.length > 4) {
             val base = n.dropLast(1)
-            if (base == e.norm) return if (span.dropLast(1) != e.term) GENITIVE else NO
-            if (fuzzy(span.dropLast(1), base, e)) return GENITIVE
+            if (base == e.norm) return if (s.text.dropLast(1) != e.term) GENITIVE else NO
+            if (fuzzy(colognePhonetic(s.text.dropLast(1)), base, e)) return GENITIVE
         }
         return NO
     }
 
-    private fun fuzzy(span: String, n: String, e: Entry): Boolean {
+    /**
+     * Getrennt erkanntes Kompositum ("Pflege Kasse", "hilfplang sprech") als Einwortbegriff: gleiche
+     * Buchstabenfolge, bei Branchenbegriffen ab 10 Buchstaben auch gleicher Klang mit kleinen Abweichungen.
+     * Gebeugte Formen bleiben getrennt ("die Hilfe planen" ist kein "Hilfeplan").
+     */
+    private fun joined(s: Span, e: Entry, forms: Set<String>): String? {
+        val n = s.norm
+        if (kotlin.math.abs(n.length - e.norm.length) > 4) return null
+        if (s.words.any { norm(it) in NO_JOIN }) return null   // "Mitarbeit der Vertretung" bleibt
+        if (n == e.norm) return e.term
+        if (!e.domain || e.norm.length < 10 || s.code != e.code) return null
+        if (n in Branchenwortschatz.protectedNorms || inflected(listOf(n), listOf(e.norm))) return null
+        // ein Teil ist selbst ein Begriff: richtig getrennt ("die gesamte Mitarbeitervertretung")
+        if (s.words.any { w -> stems(flat(w)).any { it in forms } }) return null
+        val dist = levenshtein(n, e.norm)
+        return if (dist <= 4 && dist.toDouble() / maxOf(n.length, e.norm.length) <= 0.2) e.term else null
+    }
+
+    /** [long] enthält [short] als Teil eines anderen Kompositums (vorn ergänzt oder mindestens 3 Buchstaben hinten). */
+    private fun otherCompound(long: String, short: String): Boolean {
+        if (long.length <= short.length || !long.contains(short)) return false
+        return !long.startsWith(short) || long.length - short.length >= 3
+    }
+
+    /** Ob die Wörter eine gebeugte Form des Begriffs sind (jedes Wort gleich oder mit anderer Beugungsendung). */
+    private fun inflected(words: List<String>, termWords: List<String>): Boolean {
+        if (termWords.size != words.size) return false
+        var any = false
+        for ((a, b) in words.zip(termWords)) {
+            val fa = flat(a)
+            val fb = flat(b)
+            if (fa == fb) continue
+            // gleicher Stamm, andere Endung ("betreuten" ~ "Betreutes", "Hilfepläne" ~ "Hilfeplan")
+            val sb = stems(fb)
+            if (stems(fa).none { it in sb }) return false
+            any = true
+        }
+        return any
+    }
+
+    private fun fuzzy(code: String, n: String, e: Entry): Boolean {
+        if (kotlin.math.abs(n.length - e.norm.length) > 4) return false
         val dist = levenshtein(n, e.norm)
         val maxLen = maxOf(n.length, e.norm.length)
         val ratio = dist.toDouble() / maxLen
-        val sameSound = colognePhonetic(span) == e.code
+        val sameSound = code == e.code
         if (dist > 4) return false
+        if (e.domain) {
+            // Branchenbegriffe strenger: Abkürzungen ("BetrVG", "E-Akte") nie unscharf, sonst kleine Abweichungen
+            if (e.abbreviation) return false
+            val len = e.norm.length
+            return if (sameSound) (len >= 5 && dist <= 1) || (len >= 10 && ratio <= 0.25)
+            else (len >= 9 && dist <= 1) || (len >= 14 && ratio <= 0.15)
+        }
         return if (sameSound) {
             // gleicher Klang: kurze Wörter max. 2 Abweichungen (Maier/Meyer), sonst bis ein Drittel
             if (e.norm.length < 5) dist <= 1 else ratio <= 0.4
@@ -103,6 +258,61 @@ object Vocabulary {
             e.norm.length >= 8 && ratio <= 0.15
         }
     }
+
+    private val NUMBER_WORDS = listOf("eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun",
+        "zehn", "elf", "zwölf", "dreizehn", "vierzehn")
+    private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV")
+    private val SGB = Regex(
+        "(?<![\\p{L}\\p{N}])(SGB|Sozialgesetzbuch)[ -]+(1[0-4]|[1-9]|" + NUMBER_WORDS.joinToString("|") +
+            ")(?![\\p{L}\\p{N}])",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "SGB 11", "SGB elf" → "SGB XI" (Sozialgesetzbücher werden mit römischen Zahlen geschrieben). */
+    internal fun sgbNumerals(text: String): String = SGB.replace(text) { m ->
+        val v = m.groupValues[2].lowercase()
+        val n = v.toIntOrNull() ?: (NUMBER_WORDS.indexOf(v) + 1)
+        val book = if (m.groupValues[1].equals("sgb", ignoreCase = true)) "SGB" else "Sozialgesetzbuch"
+        "$book ${ROMAN[n - 1]}"
+    }
+
+    /**
+     * Begriffe für den Prompt des Sprachmodells: alle eigenen Begriffe, dazu nur die Branchenbegriffe,
+     * die im (bereits korrigierten) Transkript vorkommen, auch gebeugt. Höchstens [limit] Einträge.
+     * Steht im Prompt hinter den vorberechneten Regeln (variabler Teil), siehe ProtocolGenerator.
+     */
+    fun forPrompt(text: String, own: List<String>, domain: List<String>, limit: Int = 60): List<String> {
+        val ownClean = own.map { it.trim() }.filter { it.length >= 2 }.distinctBy { it.lowercase() }
+        if (domain.isEmpty()) return ownClean.take(limit)
+        val ownNorms = ownClean.mapTo(HashSet()) { norm(it) }
+        val tokens = WORD.findAll(text).map { flat(it.value) }.toList()
+        val tokenStems = tokens.map { stems(it) }
+        val index = HashMap<String, MutableSet<Int>>()
+        tokenStems.forEachIndexed { i, st -> st.forEach { index.getOrPut(it) { HashSet() }.add(i) } }
+        fun at(i: Int, w: String): Boolean =
+            i < tokens.size && (tokens[i] == w || (w.length > 3 && stems(w).any { it in tokenStems[i] }))
+        val hits = domain.filter { term ->
+            val words = WORD.findAll(term).map { flat(it.value) }.toList()
+            if (words.isEmpty() || norm(term) in ownNorms) return@filter false
+            val first = words[0]
+            val starts = if (first.length > 3) stems(first).flatMap { index[it].orEmpty() }.toSet()
+            else index[first].orEmpty().filter { tokens[it] == first }.toSet()
+            starts.any { s -> words.indices.all { j -> at(s + j, words[j]) } }
+        }.distinctBy { it.lowercase() }
+        return (ownClean + hits).take(limit)
+    }
+
+    /** Wort und seine Formen ohne Beugungsendung (Stamm mindestens 4 Buchstaben). */
+    private fun stems(w: String): Set<String> {
+        val out = HashSet<String>()
+        out += w
+        for (suf in INFLECTION) if (w.endsWith(suf) && w.length - suf.length >= 4) out += w.dropLast(suf.length)
+        return out
+    }
+
+    /** Normalform ohne Umlaute: "Hilfepläne" und "Hilfeplane" gleich. */
+    internal fun flat(s: String): String =
+        norm(s).replace("ä", "a").replace("ö", "o").replace("ü", "u")
 
     internal fun norm(s: String): String =
         s.lowercase().replace("ß", "ss").filter { it.isLetterOrDigit() }

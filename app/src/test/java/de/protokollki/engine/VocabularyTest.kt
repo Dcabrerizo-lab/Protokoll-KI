@@ -1,6 +1,10 @@
 package de.protokollki.engine
 
+import de.protokollki.data.Branche
+import de.protokollki.data.Unterbereich
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VocabularyTest {
@@ -46,6 +50,77 @@ class VocabularyTest {
     @Test fun `leeres woerterbuch aendert nichts`() {
         assertEquals("Hallo Welt", fix("Hallo Welt"))
         assertEquals("", fix("", "Schmitt"))
+    }
+
+    // ------------------------------------------------------------ Branchen-Wortschatz
+
+    private val sozial = Branchenwortschatz.terms(Branche.SOZIAL, Unterbereich.entries.toSet())
+    private val alle = Branche.entries.flatMap { Branchenwortschatz.terms(it, Unterbereich.entries.toSet()) }
+        .distinctBy { it.lowercase() }
+
+    private fun dom(text: String, domain: List<String> = alle, own: List<String> = emptyList()) =
+        Vocabulary.correct(text, own, domain)
+
+    @Test fun `branchenbegriffe werden korrigiert wie von der spracherkennung verhoert`() {
+        // echte Fehler der Spracherkennung (Parakeet) aus scripts/bench/branchen_bench.py
+        assertEquals("der Hilfeplan liegt beim Kostenträger.", dom("der Hilfsplan liegt beim Kostenträger.", sozial))
+        assertEquals("braucht der Dienstgeber die Zustimmung", dom("braucht der Dienstleber die Zustimmung"))
+        assertEquals("Die AVR Diakonie und die MAVO regeln das", dom("Die AVR Diakonie und die Mavo regeln das"))
+        assertEquals("die WfbM hat zugesagt, nach VwVfG", dom("die WFBM hat zugesagt, nach VWVFG"))
+        assertEquals("wegen Kindeswohlgefährdung", dom("wegen Tindeswohlgefährdung"))
+        assertEquals("eine Wechseldruckmatratze", dom("eine Wechseltruckmatraxe"))
+        assertEquals("die Klageerwiderung", dom("die Klagewiderung"))
+        assertEquals("laut Braden-Skala", dom("laut Bradenskalar"))
+    }
+
+    @Test fun `getrennt erkannte komposita werden zusammengesetzt`() {
+        assertEquals("Die Pflegekasse zahlt.", dom("Die Pflege Kasse zahlt."))
+        assertEquals("das Hilfeplangespräch ist am Montag", dom("das hilfplang sprech ist am Montag"))
+        assertEquals("Das Ordnungsamt kommt.", Vocabulary.correct("Das Ordnungs Amt kommt.", listOf("Ordnungsamt")))
+        // Funktionswörter und richtig getrennte Wortgruppen bleiben
+        val ok = "Wir müssen die Hilfe planen, haben mehr Arbeit und fahren auf Sicht. Die gesamte Mitarbeitervertretung war da."
+        assertEquals(ok, dom(ok))
+        assertEquals("die Mitarbeit der Vertretung", dom("die Mitarbeit der Vertretung"))
+    }
+
+    @Test fun `sgb mit arabischer zahl wird roemisch`() {
+        assertEquals("nach SGB XI und SGB VIII, SGB II-Leistungen", dom("nach SGB 11 und SGB acht, SGB 2-Leistungen"))
+        assertEquals("Sozialgesetzbuch XII", dom("Sozialgesetzbuch zwölf"))
+        assertEquals("SGB 15 bleibt", dom("SGB 15 bleibt"))
+        // ohne Branchen-Wortschatz unverändert
+        assertEquals("SGB 11", Vocabulary.correct("SGB 11", listOf("Schmitt")))
+    }
+
+    @Test fun `keine fehlkorrekturen durch branchenbegriffe`() {
+        listOf(
+            "Die Sitzung beginnt um neun, die Prüfung der Unterlagen dauert länger.",
+            "Er hat sich eine Verletzung am Knie zugezogen, die Vernetzung im Stadtteil klappt gut.",
+            "Die Medikation wurde angepasst, Meditation hilft ihr beim Einschlafen.",
+            "In der Natur fühlt er sich wohl, der Besitzer des Hauses ist informiert.",
+            "Die Mandanten haben angerufen, die Vorsitzenden der Ausschüsse auch.",
+            "Die Hilfepläne liegen vor, die Pflegekassen zahlen, die Pflegegrade wurden erhöht.",
+            "Im betreuten Wohnen ziehen zwei ein, die Gutachten des Medizinischen Dienstes fehlen.",
+            "Das Absturzprotokoll liegt vor, die Fortsetzung folgt, die Satzung bleibt.",
+            "Einstimmig angenommen. Gemeinnützig ist der Verein seit Jahren.",
+        ).forEach { assertEquals(it, dom(it)) }
+    }
+
+    @Test fun `eigene begriffe haben vorrang vor branchenbegriffen`() {
+        // eigener Name "Satzinger" wird nicht durch "Satzung" verdrängt; eigene Schreibweise gewinnt
+        assertEquals("Frau Satzinger kommt.", dom("Frau Satzinger kommt.", own = listOf("Satzinger")))
+        assertEquals("Die Hilfe-Plan-Akte", dom("Die hilfe-plan-akte", own = listOf("Hilfe-Plan-Akte")))
+    }
+
+    @Test fun `prompt bekommt eigene begriffe und nur vorkommende branchenbegriffe`() {
+        val text = "Der Hilfeplan ist fertig. Die Pflegekassen zahlen nach SGB XI, die Medizinischen Dienste prüfen."
+        val p = Vocabulary.forPrompt(text, listOf("Kowalczyk", "Haus Sonnenschein"), alle)
+        assertEquals(listOf("Kowalczyk", "Haus Sonnenschein"), p.take(2))
+        assertTrue(p.containsAll(listOf("Hilfeplan", "Pflegekasse", "SGB XI", "Medizinischer Dienst")))
+        assertFalse(p.contains("Inobhutnahme"))
+        assertFalse(p.contains("SGB XII"))
+        assertTrue(p.size < 12)
+        assertEquals(60, Vocabulary.forPrompt(text, (1..80).map { "Name$it" }, alle).size)
+        assertEquals(listOf("A b"), Vocabulary.forPrompt(text, listOf("A b", " "), emptyList()))
     }
 
     @Test fun levenshtein() {

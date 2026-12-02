@@ -29,6 +29,8 @@ TEMPLATES: dict[str, Template] = {t.name: t for t in [
              ("Übergebende Fachkraft", "Übernehmende Fachkraft")),
     Template("VEREINSSITZUNG", "Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit",
              "Sitzungsprotokoll", ("Sitzungsleitung", "Protokollführung")),
+    Template("GREMIENSITZUNG", "Betriebsrats-/MAV-Sitzung", "Beschlüsse mit Abstimmung, Mitbestimmung",
+             "Sitzungsniederschrift", ("Vorsitz", "Protokollführung")),
 ]}
 
 

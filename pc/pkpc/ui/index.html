@@ -580,8 +580,11 @@ async function openSettings() {
       ${md.sets.map(x => `<div class="setrow ${md.active === x.id ? "on" : ""}"><div style="flex:1"><b>${esc(x.label)}</b>${x.id === md.recommended ? ' <span class="chip">empfohlen</span>' : ""}<br><span class="muted" style="font-size:13px">${esc(x.description)} · ${gb(x.bytes)}</span></div>
         ${x.installed ? (md.active === x.id ? `<span class="chip ok">aktiv</span>` : `<button class="btn small" onclick="useSet('${x.id}')">Verwenden</button>`) :
           `<button class="btn small" onclick="download('${x.id}');closeModal()" ${md.download.running ? "disabled" : ""}>Laden</button>`}</div>`).join("")}</div>
+    <div class="field"><label>Arbeitsfeld</label><select id="stBranche" onchange="brancheChanged()">${S.branchen.map(b => `<option value="${b.id}" ${st.branche === b.id ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</select>
+      <div id="stSubs">${subsHtml(st.branche, st.subareas)}</div>
+      <span class="hint">Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor.</span></div>
     <div class="field"><label>Eigene Fachbegriffe und Namen</label><textarea id="stVocab" placeholder="Ein Begriff pro Zeile, z. B. Meier-Lüdenscheidt, SGB XI">${esc(st.vocabulary.join("\n"))}</textarea>
-      <span class="hint">Werden in Transkript und Protokoll richtig geschrieben. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
+      <span class="hint">Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
     <div class="grid2">
       <div class="field"><label>Einrichtung</label><input type="text" id="stOrg" value="${esc(st.organization)}" placeholder="erscheint in formalen Protokollen"></div>
       <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${x.id}" ${st.defaultTemplate === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
@@ -595,6 +598,22 @@ async function openSettings() {
     <div class="row"><button class="btn small" onclick="api('/api/open',{kind:'outputDir'})">Ergebnisordner öffnen</button>
     ${S.platform !== "win32" ? `<button class="btn small" onclick="quitApp()">Programm beenden</button>` : ""}<span class="spacer"></span>
     <button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="saveSettings()">Speichern</button></div>`);
+  brancheBefore = st.branche;
+}
+// Arbeitsfeld: Unterbereiche ankreuzen; die Standard-Vorlage folgt der Branche, solange sie nicht selbst geändert wurde
+let brancheBefore = null;
+function subsHtml(id, chosen) {
+  const b = S.branchen.find(x => x.id === id);
+  const info = b && b.id !== "ALLGEMEIN" ? `<span class="hint">${b.terms} Fachbegriffe · ${esc(b.description)}</span>` : "";
+  if (!b || !b.subareas.length) return info;
+  return `<div class="row" style="flex-wrap:wrap;gap:14px;margin:6px 0">${b.subareas.map(u => `<label><input type="checkbox" class="stSub" value="${u.id}" ${chosen.includes(u.id) ? "checked" : ""}> ${esc(u.label)}</label>`).join("")}</div>${info}`;
+}
+function brancheChanged() {
+  const sel = $("#stBranche"), tpl = $("#stTpl");
+  const old = S.branchen.find(x => x.id === brancheBefore), nw = S.branchen.find(x => x.id === sel.value);
+  if (old && nw && tpl.value === old.template) tpl.value = nw.template;
+  brancheBefore = sel.value;
+  $("#stSubs").innerHTML = subsHtml(sel.value, []);
 }
 async function showLegal(doc) {
   let text = "";
@@ -616,6 +635,7 @@ async function quitApp() {
 async function useSet(id) { await api("/api/models/use", {set: id}); await refresh(); openSettings(); }
 async function saveSettings() {
   await api("/api/settings", {vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
+    branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked});
   closeModal(); toast("Gespeichert."); refresh();
 }

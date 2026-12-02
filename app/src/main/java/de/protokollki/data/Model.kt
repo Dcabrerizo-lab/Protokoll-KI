@@ -24,7 +24,9 @@ enum class ProtocolTemplate(
     UEBERGABE("Übergabe", "Schicht- oder Dienstübergabe je Person", "Übergabeprotokoll",
         listOf("Übergebende Fachkraft", "Übernehmende Fachkraft")),
     VEREINSSITZUNG("Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit", "Sitzungsprotokoll",
-        listOf("Sitzungsleitung", "Protokollführung"));
+        listOf("Sitzungsleitung", "Protokollführung")),
+    GREMIENSITZUNG("Betriebsrats-/MAV-Sitzung", "Beschlüsse mit Abstimmung, Mitbestimmung", "Sitzungsniederschrift",
+        listOf("Vorsitz", "Protokollführung"));
 
     companion object {
         fun of(name: String?): ProtocolTemplate =

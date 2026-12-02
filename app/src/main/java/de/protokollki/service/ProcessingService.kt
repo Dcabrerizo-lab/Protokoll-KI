@@ -216,6 +216,7 @@ class ProcessingService : LifecycleService() {
         MeetingRepository.update(id) { it.copy(speakers = speakers, segments = emptyList()) }
 
         val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
+        val domain = de.protokollki.engine.Vocabulary.domainTerms()
         t0 = System.currentTimeMillis()
         val raw = transcriber.transcribe(samples, chunks) { done, total, partial ->
             MeetingRepository.update(id, persist = false) {
@@ -230,9 +231,9 @@ class ProcessingService : LifecycleService() {
         }
         if (cancelled.get()) return
         de.protokollki.engine.Timing.since("text", t0, "${raw.size} Beiträge")
-        // Eigenes Wörterbuch: Namen und Fachbegriffe richtig schreiben
-        val segments = if (vocab.isEmpty()) raw
-        else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab)) }
+        // Eigenes Wörterbuch und Branchen-Wortschatz: Namen und Fachbegriffe richtig schreiben
+        val segments = if (vocab.isEmpty() && domain.isEmpty()) raw
+        else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab, domain)) }
         // Nur Sprecher behalten, die tatsächlich Text haben
         val used = segments.map { it.speakerId }.toSet()
         // Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“) für noch unbenannte Sprecher
@@ -279,7 +280,12 @@ class ProcessingService : LifecycleService() {
                 agenda = meeting.agenda,
                 openTasks = openTasks,
                 template = meeting.template,
-                vocabulary = (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
+                // eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
+                vocabulary = de.protokollki.engine.Vocabulary.forPrompt(
+                    meeting.segments.joinToString("\n") { it.text },
+                    (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
+                    de.protokollki.engine.Vocabulary.domainTerms(),
+                ),
                 participants = meeting.participants,
             ) { f, text ->
                 progress(id, MeetingStatus.SUMMARIZING, f, text)

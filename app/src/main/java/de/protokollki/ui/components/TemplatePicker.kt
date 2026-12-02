@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -83,6 +84,7 @@ fun templateIcon(t: ProtocolTemplate): ImageVector = when (t) {
     ProtocolTemplate.FALLBESPRECHUNG -> Icons.Filled.FolderShared
     ProtocolTemplate.UEBERGABE -> Icons.Filled.SwapHoriz
     ProtocolTemplate.VEREINSSITZUNG -> Icons.Filled.Gavel
+    ProtocolTemplate.GREMIENSITZUNG -> Icons.Filled.HowToVote
 }
 
 // ================================================================ Vorlagen: Oberfläche

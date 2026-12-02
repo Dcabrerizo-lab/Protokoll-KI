@@ -79,7 +79,10 @@ import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.VoiceProfiles
 import de.protokollki.service.DownloadService
+import de.protokollki.ui.components.BrancheSheet
 import de.protokollki.ui.components.ModelDownloadPanel
+import de.protokollki.ui.components.brancheIcon
+import de.protokollki.ui.components.brancheSummary
 import de.protokollki.ui.components.ModelSetCard
 import de.protokollki.ui.components.TemplateChip
 import de.protokollki.ui.components.TemplateSheet
@@ -104,6 +107,7 @@ fun SettingsScreen(
     var refresh by remember { mutableIntStateOf(0) }
     var confirmCleanup by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
+    var showBranche by remember { mutableStateOf(false) }
 
     val freeBytes = remember(ms.downloading, ms.installed, ms.set.id, refresh) {
         runCatching { ModelManager.freeBytes() }.getOrDefault(0L)
@@ -207,7 +211,7 @@ fun SettingsScreen(
                     Column(Modifier.padding(16.dp)) {
                         Text("Einrichtung", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Erscheint im Kopf formaler Protokolle (Dienst-, Fallbesprechung, Übergabe, Vereinssitzung).",
+                            "Erscheint im Kopf formaler Protokolle (z. B. Dienst-, Fallbesprechung, Übergabe, Sitzungen).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -255,6 +259,47 @@ fun SettingsScreen(
                 }
             }
 
+            // ------------------------------------------------ Arbeitsfeld (Branchen-Wortschatz)
+            item(key = "branche") {
+                SettingsGroup("Arbeitsfeld") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showBranche = true }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                brancheIcon(settings.branche), contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Branche: ${settings.branche.label}", style = MaterialTheme.typography.bodyMedium)
+                            val subs = settings.subareas.sortedBy { it.ordinal }.joinToString(", ") { it.label }
+                            Text(
+                                (if (subs.isNotEmpty()) "$subs · " else "") + brancheSummary(settings.branche, settings.subareas),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.ChevronRight, contentDescription = "Arbeitsfeld ändern",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             // ------------------------------------------------ Wörterbuch
             item(key = "vocabulary") {
                 SettingsGroup("Eigene Begriffe") {
@@ -271,7 +316,8 @@ fun SettingsScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             "Namen und Fachbegriffe, die richtig geschrieben werden sollen – z. B. Kolleginnen, " +
-                                "Einrichtungen oder Abkürzungen. Namen aus den Stimmprofilen gelten automatisch.",
+                                "Einrichtungen oder Abkürzungen. Namen aus den Stimmprofilen gelten automatisch. " +
+                                "Ergänzt den Fachwortschatz des Arbeitsfelds und hat Vorrang.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -452,6 +498,16 @@ fun SettingsScreen(
             onDismiss = { showTemplates = false },
             title = "Standardvorlage",
             subtitle = "Wird für neue Aufnahmen und importierte Dateien verwendet.",
+        )
+    }
+
+    if (showBranche) {
+        BrancheSheet(
+            selected = settings.branche,
+            subareas = settings.subareas,
+            onSelect = { b -> AppSettings.update { it.withBranche(b) } },
+            onSubareas = { subs -> AppSettings.update { it.withBranche(it.branche, subs) } },
+            onDismiss = { showBranche = false },
         )
     }
 

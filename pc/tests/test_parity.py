@@ -75,3 +75,56 @@ def test_template_rules_identical():
         m = re.search(rf"ProtocolTemplate\.{name} -> (\"\"\".*?\"\"\")", KT, re.S)
         assert m, name
         assert rule == _expr(m.group(1)), name
+    # jede Vorlage außer Allgemein hat eine Regel auch auf dem PC
+    names = re.findall(r"ProtocolTemplate\.(\w+) -> \"\"\"", KT)
+    assert set(names) == set(g.TEMPLATE_RULES)
+
+
+# ------------------------------------------------------------------ Branchen-Wortschatz und Korrektur
+
+APP = Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki"
+BW = (APP / "engine/Branchenwortschatz.kt").read_text("utf-8")
+BR = (APP / "data/Branche.kt").read_text("utf-8")
+VOC = (APP / "engine/Vocabulary.kt").read_text("utf-8")
+MODEL = (APP / "data/Model.kt").read_text("utf-8")
+
+
+def test_branchen_wortschatz_identisch():
+    from pkpc import branchen
+    blocks = dict(re.findall(r'private const val (\w+) = """(.*?)"""', BW, re.S))
+    assert set(blocks) == set(branchen._LISTS) | {"GESCHUETZT"}
+    for name, body in blocks.items():
+        assert branchen.words(body) == branchen.words(getattr(branchen, name)), name
+
+
+def test_branchen_und_unterbereiche_identisch():
+    from pkpc import branchen
+    kt = re.findall(r'^\s+(\w+)\("([^"]+)", "([^"]+)", ProtocolTemplate\.(\w+)\)', BR, re.M)
+    assert kt == [(b.name, b.label, b.description, b.template) for b in branchen.BRANCHEN.values()]
+    subs = re.findall(r'^\s+(\w+)\("([^"]+)", Branche\.(\w+)\)', BR, re.M)
+    assert subs == [(u.name, u.label, u.branche) for u in branchen.UNTERBEREICHE.values()]
+
+
+def _kt_list(name: str) -> list[str]:
+    m = re.search(rf"val {name} = (?:setOf|listOf)\((.*?)\)\n", VOC, re.S)
+    assert m, name
+    return re.findall(r'"([^"]*)"', m.group(1))
+
+
+def test_korrektur_konstanten_identisch():
+    from pkpc import vocabulary as v
+    assert set(_kt_list("PROTECTED")) == v.PROTECTED
+    assert set(_kt_list("NO_JOIN")) == v.NO_JOIN
+    assert _kt_list("INFLECTION") == v.INFLECTION
+    assert _kt_list("NUMBER_WORDS") == v.NUMBER_WORDS
+    assert _kt_list("ROMAN") == v.ROMAN
+
+
+def test_vorlagen_identisch():
+    from pkpc.model import TEMPLATES
+    kt = re.findall(r'^\s+(\w+)\("([^"]+)", "([^"]+)", "([^"]+)",\s*(emptyList\(\)|listOf\([^)]*\))', MODEL, re.M)
+    assert [k[0] for k in kt] == list(TEMPLATES)
+    for name, label, desc, title, sig in kt:
+        t = TEMPLATES[name]
+        assert (t.label, t.description, t.document_title) == (label, desc, title), name
+        assert list(t.signatures) == re.findall(r'"([^"]*)"', sig), name

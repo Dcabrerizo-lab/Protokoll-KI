@@ -65,6 +65,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.data.AppSettings
+import de.protokollki.data.Branche
+import de.protokollki.ui.components.BrancheList
+import de.protokollki.ui.components.brancheSummary
 import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
 import de.protokollki.service.DownloadService
@@ -75,7 +78,8 @@ import de.protokollki.ui.components.formatGb
 import de.protokollki.ui.components.formatRam
 import de.protokollki.ui.hasPermission
 
-private const val STEPS = 3
+private const val STEPS = 4
+private const val BRANCHE_STEP = 2
 
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit) {
@@ -116,6 +120,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                 when (s) {
                     0 -> WelcomeStep()
                     1 -> FeaturesStep()
+                    BRANCHE_STEP -> BrancheStep()
                     else -> ModelStep(onFinished = onFinished)
                 }
             }
@@ -128,6 +133,14 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             ) {
                 PageDots(current = step, count = STEPS)
                 Spacer(Modifier.weight(1f))
+                if (step == BRANCHE_STEP) {
+                    // Überspringen = Allgemein (ohne Fachwortschatz)
+                    TextButton(onClick = {
+                        AppSettings.update { it.withBranche(Branche.ALLGEMEIN, emptySet()) }
+                        step++
+                    }) { Text("Überspringen") }
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (step < STEPS - 1) {
                     Button(
                         onClick = { step++ },
@@ -302,6 +315,42 @@ private fun FeaturesStep() {
             }
         }
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+/** Arbeitsfeld wählen: aktiviert Fachwortschatz und schlägt die passende Vorlage vor (später änderbar). */
+@Composable
+private fun BrancheStep() {
+    val settings by AppSettings.state.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("Ihr Arbeitsfeld", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Damit Fachbegriffe richtig geschrieben werden. Eigene Begriffe und Namen können Sie " +
+                "jederzeit in den Einstellungen ergänzen.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        BrancheList(
+            selected = settings.branche,
+            subareas = settings.subareas,
+            onSelect = { b -> AppSettings.update { it.withBranche(b) } },
+            onSubareas = { subs -> AppSettings.update { it.withBranche(it.branche, subs) } },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            brancheSummary(settings.branche, settings.subareas),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(24.dp))
     }
 }
 

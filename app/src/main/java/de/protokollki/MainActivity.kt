@@ -163,8 +163,13 @@ class MainActivity : ComponentActivity() {
             de.protokollki.data.AppSettings.update {
                 val vocab = intent.getStringExtra("vocabulary")
                     ?.split("|")?.map { v -> v.trim() }?.filter { v -> v.isNotEmpty() }
+                // optional Branche und Unterbereiche (Fachwortschatz), z. B. branche=SOZIAL, subareas=JUGENDHILFE|MIGRATION
+                val branche = intent.getStringExtra("branche")?.let { b -> de.protokollki.data.Branche.of(b) } ?: it.branche
+                val subs = intent.getStringExtra("subareas")?.split("|")
+                    ?.mapNotNull { u -> de.protokollki.data.Unterbereich.of(u.trim()) }?.toSet() ?: it.subareas
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", true),
-                    defaultTemplate = template, vocabulary = vocab ?: it.vocabulary)
+                    defaultTemplate = template, vocabulary = vocab ?: it.vocabulary,
+                    branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet())
             }
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }

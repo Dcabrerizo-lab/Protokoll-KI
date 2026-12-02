@@ -35,6 +35,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
+import de.protokollki.data.Branche
+import de.protokollki.data.Unterbereich
+import de.protokollki.engine.Vocabulary
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.engine.MeetingSearch
@@ -228,7 +231,7 @@ class UiFlowTest {
     }
 
     @Test
-    fun meeting_templateChipAndMenu_showAllFiveTemplates_andApply() {
+    fun meeting_templateChipAndMenu_showAllTemplates_andApply() {
         openMeeting(UI_AUDIO_TITLE)
 
         // 1) über das Etikett unter dem Titel
@@ -247,7 +250,7 @@ class UiFlowTest {
         waitFor(hasText("Vorlage ändern"))
         composeRule.onNodeWithText("Vorlage ändern").performClick()
         waitFor(hasText("Vorlage wählen"))
-        assertEquals(5, ProtocolTemplate.entries.size)
+        assertEquals(6, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung
         ProtocolTemplate.entries.forEach {
             composeRule.onNodeWithText(it.description).assertExists()
             composeRule.onAllNodesWithText(it.label).fetchSemanticsNodes().let { nodes ->
@@ -337,6 +340,46 @@ class UiFlowTest {
         composeRule.onNode(toggle).assertIsOff()
         assertFalse(AppSettings.state.value.blockScreenshots)
         composeRule.waitUntil(5_000) { !secureFlagSet() }
+    }
+
+    @Test
+    fun settings_brancheSheet_setsVocabulary_andSuggestsTemplate() {
+        val prefs = TestEnv.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        waitFor(hasContentDescription("Einstellungen"))
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        assertEquals(Branche.ALLGEMEIN, AppSettings.state.value.branche)
+
+        scrollTo(hasText("Branche: Allgemein"))
+        composeRule.onNodeWithText("Branche: Allgemein").performClick()
+        waitFor(hasText("Ihr Arbeitsfeld"))
+        Branche.entries.forEach { b ->
+            assertTrue("Branche „${b.label}“ fehlt", composeRule.onAllNodesWithText(b.label).fetchSemanticsNodes().isNotEmpty())
+        }
+
+        // Soziale Arbeit: Vorlage Fallbesprechung, Unterbereich ankreuzbar
+        composeRule.onNodeWithText(Branche.SOZIAL.label).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.branche == Branche.SOZIAL }
+        assertEquals(ProtocolTemplate.FALLBESPRECHUNG, AppSettings.state.value.defaultTemplate)
+        waitFor(hasText(Unterbereich.JUGENDHILFE.label))
+        composeRule.onNodeWithText(Unterbereich.JUGENDHILFE.label).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.subareas == setOf(Unterbereich.JUGENDHILFE) }
+        assertEquals("SOZIAL", prefs.getString("branche", null))
+        assertEquals("JUGENDHILFE", prefs.getString("subareas", null))
+        assertTrue(Vocabulary.domainTerms().containsAll(listOf("Hilfeplan", "Inobhutnahme")))
+
+        // Wechsel zu Pflege: Unterbereiche fallen weg, Vorlage folgt der Branche
+        composeRule.onNodeWithText(Branche.PFLEGE.label).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.branche == Branche.PFLEGE }
+        assertEquals(ProtocolTemplate.UEBERGABE, AppSettings.state.value.defaultTemplate)
+        assertTrue(AppSettings.state.value.subareas.isEmpty())
+
+        // selbst gewählte Vorlage bleibt beim nächsten Wechsel
+        composeRule.runOnUiThread { AppSettings.update { it.copy(defaultTemplate = ProtocolTemplate.DIENSTBESPRECHUNG) } }
+        composeRule.onNodeWithText(Branche.MITBESTIMMUNG.label).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.branche == Branche.MITBESTIMMUNG }
+        assertEquals(ProtocolTemplate.DIENSTBESPRECHUNG, AppSettings.state.value.defaultTemplate)
+        assertTrue(Vocabulary.domainTerms().containsAll(listOf("BetrVG", "MVG-EKD", "Dienstgeber")))
     }
 
     // ================================================================ Importiertes Protokoll

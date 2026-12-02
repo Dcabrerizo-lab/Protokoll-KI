@@ -1,8 +1,12 @@
-"""Eigenes Wörterbuch: phonetische Korrektur des Transkripts (Port von engine/Vocabulary.kt)."""
+"""Eigenes Wörterbuch und Branchen-Wortschatz: phonetische Korrektur des Transkripts
+(Port von engine/Vocabulary.kt, muss gleich arbeiten)."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import cached_property, lru_cache
+
+from . import branchen
 
 WORD = re.compile(r"[^\W_][\w'’-]*")
 
@@ -14,7 +18,21 @@ PROTECTED = {
     "mache", "habe", "hatte", "würde", "sollte", "müssen", "nicht", "nichts", "etwas", "ganz",
 }
 
+# Wörter, die nie Teil eines getrennt erkannten Kompositums sind ("auf Sicht", "mehr Arbeit")
+NO_JOIN = {
+    "ab", "alle", "am", "an", "ans", "auch", "auf", "aus", "bei", "beim", "bis", "da", "das", "dem", "den",
+    "der", "des", "die", "dort", "durch", "ein", "eine", "einen", "frei", "für", "ganz", "gegen", "gleich",
+    "gut", "her", "hier", "hin", "hinter", "im", "in", "ins", "jetzt", "kein", "mehr", "mit", "nach", "neben",
+    "neu", "nicht", "noch", "nur", "oder", "ohne", "schon", "sehr", "selbst", "so", "teil", "über", "um",
+    "und", "unter", "viel", "voll", "vom", "von", "vor", "weiter", "wenig", "wie", "wieder", "zu", "zum",
+    "zur", "zwischen",
+}
+
+# Endungen gebeugter Formen ("Hilfepläne", "Streitwerten", "medizinische"): kein Schreibfehler
+INFLECTION = ["innen", "ern", "nen", "en", "er", "es", "em", "in", "e", "n", "s"]
+
 NO, PLAIN, GENITIVE = 0, 1, 2
+_NON_ALNUM = re.compile(r"[\W_]+")
 
 
 @dataclass
@@ -23,6 +41,48 @@ class _Entry:
     words: int
     norm: str
     code: str
+    domain: bool = False
+
+    @cached_property
+    def term_words(self) -> list[str]:
+        return WORD.findall(self.term)
+
+    @property
+    def joinable(self) -> bool:
+        return self.words == 1 and len(self.norm) >= 6
+
+    @property
+    def abbreviation(self) -> bool:
+        """Enthält eine Abkürzung ("MVG-EKD", "HbA1c", "E-Akte")."""
+        return any(len(p) == 1 or any(c.isdigit() for c in p) or any(c.isupper() for c in p[1:])
+                   for p in _NON_ALNUM.split(self.term) if p)
+
+
+@dataclass
+class _Span:
+    text: str
+    start: int
+    end: int
+    words: list[str]
+    norm: str = ""
+    _code: str | None = field(default=None, repr=False)
+
+    _stem_set: frozenset[str] | None = field(default=None, repr=False)
+
+    def __post_init__(self):
+        self.norm = norm(self.text)
+
+    @property
+    def stem_set(self) -> frozenset[str]:
+        if self._stem_set is None:
+            self._stem_set = _stems(flat(self.norm))
+        return self._stem_set
+
+    @property
+    def code(self) -> str:
+        if self._code is None:
+            self._code = cologne_phonetic(self.text)
+        return self._code
 
 
 def clean_terms(terms: list[str]) -> list[str]:
@@ -35,8 +95,15 @@ def clean_terms(terms: list[str]) -> list[str]:
     return out
 
 
+@lru_cache(maxsize=65536)
 def norm(s: str) -> str:
     return "".join(c for c in s.lower().replace("ß", "ss") if c.isalnum())
+
+
+@lru_cache(maxsize=65536)
+def flat(s: str) -> str:
+    """Normalform ohne Umlaute: "Hilfepläne" und "Hilfeplane" gleich."""
+    return norm(s).replace("ä", "a").replace("ö", "o").replace("ü", "u")
 
 
 def levenshtein(a: str, b: str) -> int:
@@ -56,6 +123,31 @@ def levenshtein(a: str, b: str) -> int:
     return prev[len(b)]
 
 
+@lru_cache(maxsize=262144)
+def bounded_levenshtein(a: str, b: str, limit: int) -> int:
+    """Editierdistanz, aber höchstens limit + 1 (bricht ab, sobald sie sicher größer ist)."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    if a == b:
+        return 0
+    if not a or not b:
+        return max(len(a), len(b))
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * len(b)
+        best = i
+        for j in range(1, len(b) + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            if cur[j] < best:
+                best = cur[j]
+        if best > limit:
+            return limit + 1
+        prev = cur
+    return min(prev[len(b)], limit + 1)
+
+
+@lru_cache(maxsize=65536)
 def cologne_phonetic(inp: str) -> str:
     s = inp.lower().replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "s")
     s = "".join(c for c in s if "a" <= c <= "z")
@@ -110,66 +202,252 @@ def cologne_phonetic(inp: str) -> str:
     return dedup[0] + "".join(ch for ch in dedup[1:] if ch != "0")
 
 
-def _fuzzy(span: str, n: str, e: _Entry) -> bool:
-    dist = levenshtein(n, e.norm)
+def _fuzzy(code: str, n: str, e: _Entry) -> bool:
+    if abs(len(n) - len(e.norm)) > 4:
+        return False
+    dist = bounded_levenshtein(n, e.norm, 4)
     ratio = dist / max(len(n), len(e.norm), 1)
     if dist > 4:
         return False
-    if cologne_phonetic(span) == e.code:
+    if e.domain:
+        # Branchenbegriffe strenger: Abkürzungen nie unscharf, sonst kleine Abweichungen
+        if e.abbreviation:
+            return False
+        ln = len(e.norm)
+        if code == e.code:
+            return (ln >= 5 and dist <= 1) or (ln >= 10 and ratio <= 0.25)
+        return (ln >= 9 and dist <= 1) or (ln >= 14 and ratio <= 0.15)
+    if code == e.code:
         return dist <= 1 if len(e.norm) < 5 else ratio <= 0.4
     return len(e.norm) >= 8 and ratio <= 0.15
 
 
-def _match(span: str, e: _Entry) -> int:
-    n = norm(span)
+def _inflected(words: list[str], term_words: list[str]) -> bool:
+    """Ob die Wörter eine gebeugte Form des Begriffs sind (jedes Wort gleich oder mit anderer Beugungsendung)."""
+    if len(term_words) != len(words):
+        return False
+    found = False
+    for a, b in zip(words, term_words):
+        fa, fb = flat(a), flat(b)
+        if fa == fb:
+            continue
+        # gleicher Stamm, andere Endung ("betreuten" ~ "Betreutes", "Hilfepläne" ~ "Hilfeplan")
+        if not (_stems(fa) & _stems(fb)):
+            return False
+        found = True
+    return found
+
+
+def _other_compound(long: str, short: str) -> bool:
+    """[long] enthält [short] als Teil eines anderen Kompositums (vorn ergänzt oder mind. 3 Buchstaben hinten)."""
+    if len(long) <= len(short) or short not in long:
+        return False
+    return not long.startswith(short) or len(long) - len(short) >= 3
+
+
+def _match(s: _Span, e: _Entry, known: set[str], forms: set[str] = frozenset()) -> int:
+    n = s.norm
     if n == e.norm:
-        return PLAIN if span != e.term else NO
+        if s.text == e.term:
+            return NO
+        # Branchenbegriff: nur Groß-/Kleinschreibung des ersten Buchstabens
+        if e.domain and len(s.text) == len(e.term) and s.text[1:] == e.term[1:]:
+            return NO
+        return PLAIN
+    if abs(len(n) - len(e.norm)) > 5:   # schneller Ausschluss (Abstand > 4)
+        return NO
     if e.words == 1 and n in PROTECTED:
         return NO
-    if _fuzzy(span, n, e):
+    if n in known:
+        return NO
+    if e.domain and (n in branchen.protected_norms() or _inflected(s.words, e.term_words)):
+        return NO
+    if e.domain and len(s.words) == 1 and s.stem_set & forms:
+        return NO
+    # anderes Kompositum mit dem Begriff darin ("Absturzprotokoll" ≠ "Sturzprotokoll"); einzelne
+    # angehängte Laute ("Bradenskalar") sind dagegen Erkennungsfehler
+    if e.domain and (_other_compound(n, e.norm) or _other_compound(e.norm, n)):
+        return NO
+    if _fuzzy(s.code, n, e):
         return PLAIN
     if n.endswith("s") and not e.norm.endswith("s") and len(n) > 4:
         base = n[:-1]
         if base == e.norm:
-            return GENITIVE if span[:-1] != e.term else NO
-        if _fuzzy(span[:-1], base, e):
+            return GENITIVE if s.text[:-1] != e.term else NO
+        if _fuzzy(cologne_phonetic(s.text[:-1]), base, e):
             return GENITIVE
     return NO
 
 
-def correct(text: str, terms: list[str]) -> str:
-    if not text.strip() or not terms:
-        return text
-    entries = []
+def _joined(s: _Span, e: _Entry, forms: set[str] = frozenset()) -> str | None:
+    """Getrennt erkanntes Kompositum ("Pflege Kasse") als Einwortbegriff (siehe Vocabulary.kt)."""
+    n = s.norm
+    if abs(len(n) - len(e.norm)) > 4:
+        return None
+    if any(norm(w) in NO_JOIN for w in s.words):   # "Mitarbeit der Vertretung" bleibt
+        return None
+    if n == e.norm:
+        return e.term
+    if not e.domain or len(e.norm) < 10 or s.code != e.code:
+        return None
+    if n in branchen.protected_norms() or _inflected([n], [e.norm]):
+        return None
+    # ein Teil ist selbst ein Begriff: richtig getrennt ("die gesamte Mitarbeitervertretung")
+    if any(x in forms for w in s.words for x in _stems(flat(w))):
+        return None
+    dist = bounded_levenshtein(n, e.norm, 4)
+    return e.term if dist <= 4 and dist / max(len(n), len(e.norm)) <= 0.2 else None
+
+
+def _entries(terms: list[str], domain: bool) -> list[_Entry]:
+    return list(_entries_cached(tuple(terms), domain))
+
+
+@lru_cache(maxsize=16)
+def _entries_cached(terms: tuple[str, ...], domain: bool) -> tuple[_Entry, ...]:
+    out = []
     for t in terms:
         words = WORD.findall(t)
         if words and len(t) >= 4:
-            entries.append(_Entry(t, len(words), norm(t), cologne_phonetic(t)))
-    entries.sort(key=lambda e: -e.words)
-    if not entries:
+            out.append(_Entry(t, len(words), norm(t), cologne_phonetic(t), domain))
+    return tuple(out)
+
+
+NUMBER_WORDS = ["eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun",
+                "zehn", "elf", "zwölf", "dreizehn", "vierzehn"]
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV"]
+_SGB = re.compile(r"(?<![^\W_])(SGB|Sozialgesetzbuch)[ -]+(1[0-4]|[1-9]|" + "|".join(NUMBER_WORDS) +
+                  r")(?![^\W_])", re.IGNORECASE)
+
+
+def sgb_numerals(text: str) -> str:
+    """"SGB 11", "SGB elf" → "SGB XI"."""
+    def repl(m: re.Match) -> str:
+        v = m.group(2).lower()
+        n = int(v) if v.isdigit() else NUMBER_WORDS.index(v) + 1
+        book = "SGB" if m.group(1).lower() == "sgb" else "Sozialgesetzbuch"
+        return f"{book} {ROMAN[n - 1]}"
+    return _SGB.sub(repl, text)
+
+
+def correct(text: str, own: list[str], domain: list[str] | None = None) -> str:
+    """Eigene Begriffe ([own], Vorrang) und Branchen-Wortschatz ([domain], strengere Regeln)."""
+    domain = domain or []
+    if not text.strip() or (not own and not domain):
         return text
-    tokens = list(WORD.finditer(text))
+    src = sgb_numerals(text) if domain else text
+    own_entries = _entries(own, False)
+    own_norms = {e.norm for e in own_entries}
+    entries = own_entries + [e for e in _entries(domain, True) if e.norm not in own_norms]
+    entries.sort(key=lambda e: -e.words)   # stabil: eigene Begriffe vor Branchenbegriffen
+    if not entries:
+        return src
+    known = {e.norm for e in entries}
+    forms = {x for e in entries for x in _stems(flat(e.norm))} if domain else set()
+    tokens = list(WORD.finditer(src))
+    cache: dict[tuple[int, int], _Span | None] = {}
+
+    def span(i: int, n: int) -> _Span | None:
+        key = (i, n)
+        if key not in cache:
+            first, last = tokens[i], tokens[i + n - 1]
+            t = src[first.start():last.end()]
+            cache[key] = None if n > 1 and any(c in ".,;:!?" for c in t) else \
+                _Span(t, first.start(), last.end(), [m.group() for m in tokens[i:i + n]])
+        return cache[key]
+
+    # Kandidaten nach Wortzahl und Länge vorsortiert: nur Einträge mit ähnlicher Länge werden geprüft
+    by_len: dict[tuple[int, int], list[int]] = {}
+    for idx, e in enumerate(entries):
+        by_len.setdefault((e.words, len(e.norm)), []).append(idx)
+    word_counts = list(dict.fromkeys(e.words for e in entries))
+
+    def candidates(words: int, ln: int, tol: int, offset: int, out_: list[int]) -> None:
+        for x in range(ln - tol, ln + tol + 1):
+            for idx in by_len.get((words, x), ()):
+                if offset == 0 or entries[idx].joinable:
+                    out_.append(idx * 4 + offset)
+
     out, pos, i = [], 0, 0
     while i < len(tokens):
-        replaced = False
-        for e in entries:
-            if i + e.words > len(tokens):
+        used, replacement = 0, ""
+        pairs: list[int] = []
+        for k in word_counts:
+            if i + k > len(tokens):
                 continue
-            first, last = tokens[i], tokens[i + e.words - 1]
-            span = text[first.start():last.end()]
-            if e.words > 1 and any(c in ".,;:!?" for c in span):
+            s = span(i, k)
+            if s is None:
                 continue
-            m = _match(span, e)
-            if m != NO:
-                out.append(text[pos:first.start()])
-                out.append(e.term)
-                if m == GENITIVE:
-                    out.append("s")
-                pos = last.end()
-                i += e.words
-                replaced = True
+            candidates(k, len(s.norm), 5, 0, pairs)
+            if k == 1:
+                for extra in (1, 2):
+                    if i + 1 + extra > len(tokens):
+                        break
+                    sj = span(i, 1 + extra)
+                    if sj is None:
+                        break
+                    candidates(1, len(sj.norm), 4, extra, pairs)
+        for p in sorted(pairs):
+            e = entries[p // 4]
+            w = e.words + p % 4
+            s = span(i, w)
+            if w == e.words:
+                m = _match(s, e, known, forms)
+                r = e.term if m == PLAIN else e.term + "s" if m == GENITIVE else None
+            else:
+                r = _joined(s, e, forms)
+            if r is not None:
+                used, replacement = w, r
                 break
-        if not replaced:
+        if used:
+            s = span(i, used)
+            out.append(src[pos:s.start])
+            out.append(replacement)
+            pos = s.end
+            i += used
+        else:
             i += 1
-    out.append(text[pos:])
+    out.append(src[pos:])
     return "".join(out)
+
+
+@lru_cache(maxsize=65536)
+def _stems(w: str) -> frozenset[str]:
+    """Wort und seine Formen ohne Beugungsendung (Stamm mindestens 4 Buchstaben)."""
+    out = {w}
+    for suf in INFLECTION:
+        if w.endswith(suf) and len(w) - len(suf) >= 4:
+            out.add(w[:-len(suf)])
+    return frozenset(out)
+
+
+def for_prompt(text: str, own: list[str], domain: list[str], limit: int = 60) -> list[str]:
+    """Eigene Begriffe plus die Branchenbegriffe, die im Transkript vorkommen (auch gebeugt)."""
+    own_clean = clean_terms(own)
+    if not domain:
+        return own_clean[:limit]
+    own_norms = {norm(t) for t in own_clean}
+    tokens = [flat(m.group()) for m in WORD.finditer(text)]
+    token_stems = [_stems(t) for t in tokens]
+    index: dict[str, set[int]] = {}
+    for i, st in enumerate(token_stems):
+        for x in st:
+            index.setdefault(x, set()).add(i)
+
+    def at(i: int, w: str) -> bool:
+        return i < len(tokens) and (tokens[i] == w or (len(w) > 3 and any(x in token_stems[i] for x in _stems(w))))
+
+    hits, seen = [], set()
+    for term in domain:
+        words = [flat(x) for x in WORD.findall(term)]
+        if not words or norm(term) in own_norms or term.lower() in seen:
+            continue
+        first = words[0]
+        if len(first) > 3:
+            starts = {p for x in _stems(first) for p in index.get(x, ())}
+        else:
+            starts = {p for p in index.get(first, ()) if tokens[p] == first}
+        if any(all(at(s + j, words[j]) for j in range(len(words))) for s in starts):
+            hits.append(term)
+            seen.add(term.lower())
+    return (own_clean + hits)[:limit]
