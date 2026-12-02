@@ -230,3 +230,22 @@ def test_verify_only_with_big_models(monkeypatch):
     assert not hausserver.verify_enabled(catalog.by_id("kompakt"))
     monkeypatch.setenv("PK_VERIFY", "1")
     assert hausserver.verify_enabled(catalog.by_id("kompakt"))
+
+
+def test_pair_uri_with_vpn_addresses(tmp_path, monkeypatch):
+    uri = hausserver.pair_uri(["https://192.168.178.20:8443", "https://10.8.0.1:8443"], "cd" * 32, "654321", "P")
+    p = hausclient.parse_pair_uri(uri)
+    assert p.url == "https://192.168.178.20:8443"
+    assert p.urls == ["https://192.168.178.20:8443", "https://10.8.0.1:8443"]
+    cfg = hausserver.Config(tmp_path)
+    cfg.data["extraAddresses"] = ["10.8.0.1", "https://puckenhof.example:9443"]
+    monkeypatch.setenv("PK_EXTRA_ADDRESSES", "100.64.0.5")
+    assert hausserver.extra_urls(cfg, 8443) == ["https://10.8.0.1:8443", "https://puckenhof.example:9443",
+                                                "https://100.64.0.5:8443"]
+
+
+def test_admin_state_lists_all_addresses(server):
+    haus, url = server
+    haus.urls.append("https://10.8.0.1:8443")
+    p = hausclient.parse_pair_uri(hausserver.admin_state(haus)["pairUri"])
+    assert "https://10.8.0.1:8443" in p.urls and p.url == haus.urls[0]

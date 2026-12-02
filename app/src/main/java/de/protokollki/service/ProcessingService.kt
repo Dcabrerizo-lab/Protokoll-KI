@@ -175,7 +175,7 @@ class ProcessingService : LifecycleService() {
     private fun tryHouseServer(id: String, meeting: de.protokollki.data.Meeting): Boolean {
         val audio = java.io.File(meeting.audioFile)
         if (meeting.audioDeleted || !audio.exists() || audio.length() <= 44) return false
-        if (!de.protokollki.transfer.HouseServer.isReady()) return false
+        if (!de.protokollki.transfer.HouseServer.isReady(this)) return false
         return try {
             val done = de.protokollki.transfer.HouseServer.process(this, meeting) { f, text, writing ->
                 progress(id, if (writing) MeetingStatus.SUMMARIZING else MeetingStatus.TRANSCRIBING, f, text)

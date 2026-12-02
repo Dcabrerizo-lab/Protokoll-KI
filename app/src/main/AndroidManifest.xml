@@ -3,6 +3,8 @@
 
     <!-- Internet NUR für den einmaligen Modell-Download. Besprechungsdaten verlassen nie das Gerät. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hausserver: erkennen, ob WLAN oder Mobilfunk (Einstellung „auch über mobile Daten“) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />

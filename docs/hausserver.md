@@ -34,3 +34,28 @@ Getestet in `.github/workflows/hausserver.yml` (Unit-Tests und Ende-zu-Ende mit 
   nach einem Neustart sind keine Reste mehr da.
 - Kein Abgleich mit Besprechungen anderer Geräte; offene Aufgaben kommen nur vom sendenden Gerät.
 - Das Logbuch enthält keine Inhalte, nur Zeitpunkt, Gerät und Dauer.
+
+## Unterwegs (4G/5G)
+
+Der Hausserver wird **nicht** ins Internet geöffnet. Unterwegs verbindet sich das Handy per VPN ins
+Hausnetz, danach findet die App den Server wie im WLAN.
+
+1. **Mit FritzBox (empfohlen, ohne Zusatzsoftware am Server):** FritzBox-Oberfläche → Internet →
+   Freigaben → VPN (WireGuard) → „VPN-Verbindung hinzufügen“ → „Einzelnes Gerät“. Den angezeigten
+   QR-Code mit der App „WireGuard“ auf dem Handy scannen. Fertig: Die App erreicht den Server unter
+   seiner Hausnetz-Adresse.
+2. **Ohne FritzBox:** WireGuard auf dem Server einrichten (`sudo apt install wireguard`), einen
+   UDP-Port am Router weiterleiten (WireGuard antwortet Fremden nicht, der Port wirkt nach außen
+   geschlossen) und die VPN-Adresse des Servers eintragen, damit sie im Kopplungslink steht:
+   in `hausserver.json` `"extraAddresses": ["10.8.0.1"]` oder `PK_EXTRA_ADDRESSES=10.8.0.1`.
+
+Die App probiert alle Adressen aus dem Kopplungslink der Reihe nach (zuletzt erfolgreiche zuerst).
+Sie weicht automatisch auf die Auswertung am Handy aus, wenn
+
+- kein VPN aktiv ist bzw. der Server nicht antwortet (Prüfung höchstens 3 s je Adresse),
+- das Senden voraussichtlich länger als 8 Minuten dauert (Hochrechnung nach 15 s),
+- die Verbindung nach dem Senden länger als 10 Minuten weg ist (kürzere Funklöcher und der Wechsel
+  WLAN ↔ Mobilfunk werden überbrückt, der Server rechnet so lange weiter),
+- in den Einstellungen „Auch unterwegs über 4G/5G“ ausgeschaltet ist und das Handy im Mobilfunk ist.
+
+Datenvolumen: Die Aufnahme geht unkomprimiert (16 kHz WAV), rund 115 MB je Stunde.

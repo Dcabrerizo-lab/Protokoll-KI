@@ -28,6 +28,7 @@ class Pairing:
     fingerprint: str
     code: str
     name: str = ""
+    urls: list[str] | None = None     # alle Adressen (Hausnetz, VPN), url = erste
 
 
 def parse_pair_uri(uri: str) -> Pairing:
@@ -38,7 +39,7 @@ def parse_pair_uri(uri: str) -> Pairing:
     g = lambda k: (q.get(k) or [""])[0]  # noqa: E731
     if not g("u") or len(g("f")) != 64:
         raise HausError("Kopplungscode unvollständig")
-    return Pairing(g("u"), g("f").lower(), g("c"), g("n"))
+    return Pairing(g("u"), g("f").lower(), g("c"), g("n"), list(q.get("u") or []))
 
 
 class HausClient:

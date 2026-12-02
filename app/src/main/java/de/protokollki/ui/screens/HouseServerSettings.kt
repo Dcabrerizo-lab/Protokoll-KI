@@ -117,9 +117,21 @@ fun HouseServerGroup() {
                     }
                     Switch(checked = c.enabled, onCheckedChange = { HouseServer.setEnabled(it) })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Auch unterwegs über 4G/5G", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Braucht eine VPN-Verbindung ins Hausnetz (z. B. WireGuard der FritzBox). " +
+                                "Eine Stunde Aufnahme sind rund 115 MB Datenvolumen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = c.allowMobile, enabled = c.enabled, onCheckedChange = { HouseServer.setAllowMobile(it) })
+                }
                 Text(
-                    "Bei jeder Auswertung prüft die App selbst, ob der Server erreichbar ist. Bricht die " +
-                        "Verbindung unterwegs ab, rechnet das Handy automatisch weiter. Schalter aus = immer nur am Handy.",
+                    "Bei jeder Auswertung prüft die App selbst, ob der Server erreichbar ist. Ist die " +
+                        "Verbindung zu langsam oder lange weg, rechnet das Handy automatisch selbst. Schalter aus = immer nur am Handy.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

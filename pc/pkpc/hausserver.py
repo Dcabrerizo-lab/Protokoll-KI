@@ -459,9 +459,28 @@ class Pairing:
             return ok
 
 
-def pair_uri(url: str, fp: str, code: str, name: str) -> str:
-    q = urllib.parse.urlencode({"u": url, "f": fp, "c": code, "n": name})
+def pair_uri(url: str | list[str], fp: str, code: str, name: str) -> str:
+    """Kopplungslink. Mehrere Adressen (z. B. Hausnetz und VPN für unterwegs) als wiederholtes u=."""
+    urls = [url] if isinstance(url, str) else list(url)
+    q = urllib.parse.urlencode({"u": urls, "f": fp, "c": code, "n": name}, doseq=True)
     return f"protokollki://pair?{q}"
+
+
+def extra_urls(cfg: "Config", port: int) -> list[str]:
+    """Zusätzliche Adressen für unterwegs (VPN, z. B. WireGuard der FritzBox oder des Servers).
+
+    hausserver.json: "extraAddresses": ["10.8.0.1", "puckenhof.fritz.box"] oder PK_EXTRA_ADDRESSES (Komma).
+    Ein offener Port ins Internet ist nicht nötig und nicht vorgesehen: unterwegs läuft alles durch den VPN.
+    """
+    items = list(cfg.data.get("extraAddresses") or [])
+    items += [a.strip() for a in os.environ.get("PK_EXTRA_ADDRESSES", "").split(",") if a.strip()]
+    out = []
+    for a in items:
+        a = str(a).strip()
+        if not a:
+            continue
+        out.append(a if a.startswith("https://") else f"https://{a}:{port}")
+    return out
 
 
 # ------------------------------------------------------------------ HTTP
@@ -660,7 +679,7 @@ def admin_state(haus: Haus) -> dict:
     devices = [{"deviceId": k, "name": v["name"], "created": v["created"], "lastSeen": v["lastSeen"],
                 "blocked": v.get("blocked", False)} for k, v in haus.cfg.data["devices"].items()]
     return {"info": haus.info(), "code": code, "codeValidSec": int(PAIR_CODE_TTL - (time.time() - haus.pairing.since)),
-            "pairUri": pair_uri(url, haus.fingerprint, code, haus.cfg.data["name"]), "urls": haus.urls,
+            "pairUri": pair_uri(haus.urls or [url], haus.fingerprint, code, haus.cfg.data["name"]), "urls": haus.urls,
             "fingerprint": haus.fingerprint, "retentionHours": haus.cfg.data["retentionHours"],
             "devices": devices, "jobs": haus.jobs.snapshot(), "download": haus.downloader.snapshot()}
 
@@ -728,6 +747,10 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     real_port = srv.server_address[1]
     scheme = "https" if tls else "http"
     haus.urls = [f"{scheme}://{a}:{real_port}" for a in addrs]
+    extra = extra_urls(haus.cfg, real_port) if tls else []
+    haus.urls += [u for u in extra if u not in haus.urls]
+    hosts = [urllib.parse.urlparse(u).hostname for u in extra]
+    addrs = addrs + [h for h in hosts if h and h not in addrs]
     if tls:
         cert, key, haus.fingerprint = ensure_certificate(
             haus.root / "tls", addrs + [socket.gethostname(), "localhost", "127.0.0.1"])
