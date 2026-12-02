@@ -1,0 +1,42 @@
+{
+ "template": {
+  "id": "eigen-test-1",
+  "name": "Übergabe \"Wohngruppe\" Nord",
+  "description": "Je Bewohner",
+  "documentTitle": "Übergabeprotokoll Wohngruppe",
+  "sections": [
+   {
+    "title": "Bewohner",
+    "hint": "Je Bewohner: Befinden, Maßnahmen"
+   },
+   {
+    "title": "  ",
+    "hint": "leer, fällt weg"
+   },
+   {
+    "title": "Termine\\Fristen",
+    "hint": ""
+   },
+   {
+    "title": "Für den \"nächsten\" Dienst:",
+    "hint": "Was\n  zu tun ist"
+   }
+  ],
+  "signatures": [
+   "Übergebende Fachkraft",
+   "Übernehmende Fachkraft"
+  ],
+  "showParticipants": false,
+  "branche": "PFLEGE",
+  "keywords": [
+   "Wohngruppe",
+   "Bewohner"
+  ],
+  "base": "UEBERGABE"
+ },
+ "header": "Besprechung: Test\nDatum: Montag, 01.12.2026\nTeilnehmende: Person 1",
+ "rule": "Vorlage „Übergabe 'Wohngruppe' Nord“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Bewohner\": Je Bewohner: Befinden, Maßnahmen\n2. \"Termine/Fristen\"\n3. \"Für den 'nächsten' Dienst\": Was zu tun ist\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.",
+ "head": "Vorlage „Übergabe 'Wohngruppe' Nord“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Bewohner\": Je Bewohner: Befinden, Maßnahmen\n2. \"Termine/Fristen\"\n3. \"Für den 'nächsten' Dienst\": Was zu tun ist\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nBesprechung: Test\nDatum: Montag, 01.12.2026\nTeilnehmende: Person 1",
+ "grammar": "root ::= \"{\" ws \"\\\"zusammenfassung\\\":\" ws string ws \",\" ws \"\\\"themen\\\":\" ws themen ws \",\" ws \"\\\"beschluesse\\\":\" ws strlist ws \",\" ws \"\\\"offene_punkte\\\":\" ws strlist ws \",\" ws \"\\\"aufgaben\\\":\" ws tasks ws tail \"}\"\nthemen ::= \"[\" ws abschnitt1 ws \",\" ws abschnitt2 ws \",\" ws abschnitt3 ws (\",\" ws thema ws)* \"]\"\nabschnitt1 ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"Bewohner\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nabschnitt2 ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"Termine/Fristen\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nabschnitt3 ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"Für den 'nächsten' Dienst\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nthema ::= \"{\" ws \"\\\"titel\\\":\" ws string ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nws ::= [ \\t\\n]{0,20}\nstrlist ::= \"[\" ws ( string ws (\",\" ws string ws)* )? \"]\"\ntasks ::= \"[\" ws ( task ws (\",\" ws task ws)* )? \"]\"\ntask ::= \"{\" ws \"\\\"aufgabe\\\":\" ws string ws \",\" ws \"\\\"verantwortlich\\\":\" ws string ws \",\" ws \"\\\"frist\\\":\" ws string ws \"}\"\ntail ::= \",\" ws \"\\\"erledigte_aufgaben\\\":\" ws strlist ws \",\" ws \"\\\"sensible_daten\\\":\" ws strlist ws\n",
+ "grammarCompact": "root ::= \"{\" ws \"\\\"zusammenfassung\\\":\" ws string ws \",\" ws \"\\\"themen\\\":\" ws themen ws \",\" ws \"\\\"beschluesse\\\":\" ws strlist ws \",\" ws \"\\\"offene_punkte\\\":\" ws strlist ws \",\" ws \"\\\"aufgaben\\\":\" ws tasks ws tail \"}\"\nthemen ::= \"[\" ws abschnitt1 ws \",\" ws abschnitt2 ws \",\" ws abschnitt3 ws (\",\" ws thema ws)* \"]\"\nabschnitt1 ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"Bewohner\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nabschnitt2 ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"Termine/Fristen\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nabschnitt3 ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"Für den 'nächsten' Dienst\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nthema ::= \"{\" ws \"\\\"titel\\\":\" ws string ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nws ::= [ ]?\nstrlist ::= \"[\" ws ( string ws (\",\" ws string ws)* )? \"]\"\ntasks ::= \"[\" ws ( task ws (\",\" ws task ws)* )? \"]\"\ntask ::= \"{\" ws \"\\\"aufgabe\\\":\" ws string ws \",\" ws \"\\\"verantwortlich\\\":\" ws string ws \",\" ws \"\\\"frist\\\":\" ws string ws \"}\"\ntail ::= \",\" ws \"\\\"erledigte_aufgaben\\\":\" ws strlist ws \",\" ws \"\\\"sensible_daten\\\":\" ws strlist ws\n"
+}

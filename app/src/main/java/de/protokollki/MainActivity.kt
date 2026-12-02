@@ -151,7 +151,8 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("model_set")?.let { de.protokollki.engine.ModelManager.selectSet(it) }
             de.protokollki.data.AppSettings.update {
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
-                    liveTranscript = intent.getBooleanExtra("live", it.liveTranscript))
+                    liveTranscript = intent.getBooleanExtra("live", it.liveTranscript),
+                    autoTemplate = intent.getBooleanExtra("auto_template", false))
             }
             when (intent.getStringExtra("cmd")) {
                 "start" -> {
@@ -177,7 +178,9 @@ class MainActivity : ComponentActivity() {
                 val subs = intent.getStringExtra("subareas")?.split("|")
                     ?.mapNotNull { u -> de.protokollki.data.Unterbereich.of(u.trim()) }?.toSet() ?: it.subareas
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", true),
-                    defaultTemplate = template, vocabulary = vocab ?: it.vocabulary,
+                    defaultTemplate = template, defaultCustomTemplateId = null, vocabulary = vocab ?: it.vocabulary,
+                    // Szenarien prüfen die angegebene Vorlage: automatische Wahl nur auf ausdrücklichen Wunsch
+                    autoTemplate = intent.getBooleanExtra("auto_template", false),
                     branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet())
             }
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")

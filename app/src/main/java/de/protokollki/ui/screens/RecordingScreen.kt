@@ -87,6 +87,7 @@ import de.protokollki.engine.LiveTranscriber
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
 import de.protokollki.export.isFormal
 import de.protokollki.ui.components.TemplateSheet
 import de.protokollki.ui.components.applyTemplate
@@ -130,14 +131,14 @@ fun RecordingScreen(
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val current = meetings.firstOrNull { it.id == (rec.meetingId ?: meetingId) }
     val agenda = current?.agenda.orEmpty()
-    val template = current?.template ?: AppSettings.state.value.defaultTemplate
+    val template = current?.templateChoice ?: AppSettings.state.value.defaultChoice
 
     fun startRecording() {
         try {
             val id = Recorder.start(context)
             meetingId = id
             // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar)
-            runCatching { applyTemplate(context, id, AppSettings.state.value.defaultTemplate) }
+            runCatching { applyTemplate(context, id, AppSettings.state.value.defaultChoice, chosen = false) }
             permissionDenied = false
             startError = if (Recorder.state.value.active) null
             else MeetingRepository.get(id)?.error ?: "Die Aufnahme konnte nicht gestartet werden."
@@ -619,7 +620,7 @@ private fun PermissionOrErrorView(
 
 /** Vorlage der laufenden Aufnahme: „Vorlage: Allgemein ▾“, antippen öffnet die Auswahl. */
 @Composable
-private fun TemplatePill(template: ProtocolTemplate, enabled: Boolean, onClick: () -> Unit) {
+private fun TemplatePill(template: TemplateChoice, enabled: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))

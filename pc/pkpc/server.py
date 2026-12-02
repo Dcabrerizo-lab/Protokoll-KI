@@ -96,7 +96,7 @@ class App:
         f, text = self.lib.progress.get(m.id, (0.0, ""))
         return {"id": m.id, "title": m.title, "createdAt": m.created_at, "durationSec": m.duration_sec,
                 "status": m.status, "progress": f, "progressText": text, "error": m.error,
-                "mode": m.mode, "template": m.template,
+                "mode": m.mode, "template": self.lib.template_id(m),
                 "taskCount": len(m.tasks), "openTasks": sum(1 for t in m.tasks if not t.done),
                 "speakerCount": len(m.speakers),
                 "source": self.lib.extra.get(m.id, {}).get("source", "")}
@@ -127,7 +127,9 @@ class App:
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
                          for b in branchen.BRANCHEN.values()],
-            "templates": [{"id": t.name, "label": t.label, "description": t.description} for t in TEMPLATES.values()],
+            "templates": [{"id": t.name, "label": t.label, "description": t.description} for t in TEMPLATES.values()]
+            + [{"id": t.id, "label": t.name, "description": t.description or ", ".join(x.title for x in t.used_sections),
+                "custom": True} for t in self.lib.templates.templates],
             "modes": [{"id": k, "label": v} for k, v in PROTOCOL_MODES.items()],
             "outputDir": str(self.docs),
             "downloadsDir": str(downloads_dir() or ""),
@@ -166,8 +168,7 @@ class App:
                 kw["title"] = body["title"].strip()
             if body.get("mode") in PROTOCOL_MODES:
                 kw["mode"] = body["mode"]
-            if body.get("template") in TEMPLATES:
-                kw["template"] = body["template"]
+            kw.update(self.lib.template_fields(body.get("template")) or {})
             if "expectedSpeakers" in body:
                 kw["expected_speakers"] = max(0, min(20, int(body.get("expectedSpeakers") or 0)))
             if isinstance(body.get("agenda"), list):
@@ -214,8 +215,8 @@ class App:
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
-            if body.get("template") in TEMPLATES:
-                kw["template"] = body["template"]
+            if body.get("template"):
+                kw.update(self.lib.template_fields(body.get("template")) or {})
             return m.copy(**kw)
         m = self.lib.update(mid, ch)
         if m and m.status == "DONE":
@@ -416,7 +417,8 @@ def make_handler(app: App):
                 if p == "/api/record/start":
                     title = (b.get("title") or "").strip() or time.strftime("Besprechung %d.%m.%Y %H:%M")
                     mt = app.lib.create(title, status="RECORDING")
-                    mt = app.lib.save(mt.copy(template=app.settings.value.default_template), {"source": "pc-mic"})
+                    mt = app.lib.save(mt.copy(**(app.lib.template_fields(app.settings.value.default_template) or {})),
+                                      {"source": "pc-mic"})
                     try:
                         dev = b.get("device")
                         app.rec.start(mt.id, Path(mt.audio_file), int(dev) if dev not in (None, "") else None)

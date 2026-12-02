@@ -4,7 +4,8 @@ Ein ZIP-Archiv mit
 - protokoll.json: {"format": "protokoll-ki", "version": 1, "createdBy": "android"|"pc",
                    "settings": {"language", "vocabulary", "organization"},
                    "openTasks": [{"taskId", "meetingId", "text", "owner"}],
-                   "meeting": <Besprechung im JSON-Format der App>}
+                   "meeting": <Besprechung im JSON-Format der App>,
+                   "templates": [<eigene Vorlage der Besprechung>]  (optional)}
 - audio.wav (16 kHz mono), entfällt bei gelöschtem Audio.
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import templates as tpl
 from .model import Meeting, meeting_from_json, meeting_to_json
 
 EXT = ".protokoll"
@@ -28,6 +30,7 @@ class Package:
     organization: str = ""
     open_tasks: list[dict] = field(default_factory=list)
     created_by: str = "pc"
+    templates: list[tpl.CustomTemplate] = field(default_factory=list)
 
 
 def is_package(path: str | Path) -> bool:
@@ -67,7 +70,7 @@ def read(path: str | Path, audio_target: Path | None) -> Package:
         s = info.get("settings") or {}
         return Package(m, str(s.get("language") or "de"), [str(v) for v in s.get("vocabulary") or []],
                        str(s.get("organization") or ""), list(info.get("openTasks") or []),
-                       str(info.get("createdBy") or ""))
+                       str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []))
 
 
 def write(path: str | Path, pkg: Package, audio: Path | None) -> Path:
@@ -80,6 +83,8 @@ def write(path: str | Path, pkg: Package, audio: Path | None) -> Path:
         "openTasks": pkg.open_tasks,
         "meeting": meeting_to_json(pkg.meeting.copy(audio_file="audio.wav")),
     }
+    if pkg.templates:
+        info["templates"] = [tpl.to_json(t) for t in pkg.templates]
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         z.writestr("protokoll.json", json.dumps(info, ensure_ascii=False, indent=1))
         if audio is not None and Path(audio).exists():

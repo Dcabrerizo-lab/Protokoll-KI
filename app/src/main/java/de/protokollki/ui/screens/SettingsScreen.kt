@@ -90,17 +90,21 @@ import de.protokollki.ui.components.OfflineBadge
 import de.protokollki.ui.components.formatGb
 import de.protokollki.ui.components.formatRam
 import de.protokollki.ui.hasPermission
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenVoices: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
     onOpenLegal: (LegalDoc) -> Unit = {},
 ) {
     val context = LocalContext.current
     val settings by AppSettings.state.collectAsStateWithLifecycle()
     val voiceProfiles by VoiceProfiles.profiles.collectAsStateWithLifecycle()
+    val ownTemplates by de.protokollki.data.TemplateStore.templates.collectAsStateWithLifecycle()
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -205,7 +209,54 @@ fun SettingsScreen(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        TemplateChip(template = settings.defaultTemplate, onClick = { showTemplates = true })
+                        TemplateChip(template = settings.defaultChoice, onClick = { showTemplates = true },
+                            modifier = Modifier.widthIn(max = 180.dp))
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenTemplates)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Eigene Vorlagen", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                when (ownTemplates.size) {
+                                    0 -> "Eigene Gliederung anlegen, z. B. für Ihre Übergabe oder Teamsitzung"
+                                    1 -> "1 eigene Vorlage"
+                                    else -> "${ownTemplates.size} eigene Vorlagen"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.ChevronRight, contentDescription = "Eigene Vorlagen",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Vorlage automatisch wählen", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Nach der Texterkennung passende Vorlage setzen, wenn das Gespräch eindeutig dazu passt " +
+                                    "und keine Vorlage ausdrücklich gewählt wurde.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.autoTemplate,
+                            onCheckedChange = { v -> AppSettings.update { it.copy(autoTemplate = v) } },
+                            modifier = Modifier.testTag("autoTemplateSwitch"),
+                        )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Column(Modifier.padding(16.dp)) {
@@ -513,11 +564,12 @@ fun SettingsScreen(
 
     if (showTemplates) {
         TemplateSheet(
-            selected = settings.defaultTemplate,
+            selected = settings.defaultChoice,
             onSelect = { t ->
                 showTemplates = false
-                AppSettings.update { it.copy(defaultTemplate = t) }
+                AppSettings.update { it.withDefault(t) }
             },
+            onManage = { showTemplates = false; onOpenTemplates() },
             onDismiss = { showTemplates = false },
             title = "Standardvorlage",
             subtitle = "Wird für neue Aufnahmen und importierte Dateien verwendet.",

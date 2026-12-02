@@ -57,7 +57,8 @@ object PcTransfer {
         val open = if (s.trackTasks) TaskTracker.candidatesFor(m).map { (om, t) ->
             PcPackage.OpenTaskRef(t.id, om.id, t.text, t.owner)
         } else emptyList()
-        val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open)
+        val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
+            listOfNotNull(m.templateChoice.custom))
         val audio = File(m.audioFile).takeIf { !m.audioDeleted && it.exists() && it.length() > 44 }
         if (audio != null) audio.inputStream().use { PcPackage.write(out, info, it) }
         else PcPackage.write(out, info, null)
@@ -98,6 +99,8 @@ object PcTransfer {
                 PcPackage.read(input) { audio -> tmpAudio.outputStream().use { audio.copyTo(it, 1 shl 16) } }
             } ?: throw IllegalArgumentException("Die Datei konnte nicht geöffnet werden.")
             val incoming = contents.meeting
+            // Eigene Vorlage aus der Datei übernehmen, falls auf dem Handy unbekannt (vorhandene bleiben)
+            de.protokollki.data.TemplateStore.addMissing(contents.templates)
             val hasAudio = tmpAudio.exists() && tmpAudio.length() > 44
             val existing = MeetingRepository.get(incoming.id)
             val result = if (existing != null) {

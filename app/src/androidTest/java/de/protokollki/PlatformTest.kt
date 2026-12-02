@@ -396,6 +396,8 @@ class PlatformTest {
             vocabulary = listOf("SGB XI", "Pflegegrad", "Kolbenfresser"),
             organization = Fixtures.ORGANIZATION,
             liveTranscript = false,
+            defaultCustomTemplateId = "eigen-test",
+            autoTemplate = false,
         )
         try {
             AppSettings.update { expected }

@@ -260,6 +260,26 @@ class ProcessingService : LifecycleService() {
             it.copy(segments = segments, speakers = named.filter { s -> s.id in used })
         }
         if (segments.isEmpty()) throw IllegalStateException("In der Aufnahme wurde keine Sprache erkannt.")
+        autoTemplate(id, segments)
+    }
+
+    /**
+     * Automatische Vorlagenwahl (Einstellungen, abschaltbar): nur, wenn für diese Besprechung keine Vorlage
+     * ausdrücklich gewählt wurde, und nur bei klarer Evidenz im Transkript ([AutoTemplate]).
+     */
+    private fun autoTemplate(id: String, segments: List<de.protokollki.data.Segment>) {
+        val st = AppSettings.state.value
+        if (!st.autoTemplate) return
+        val m = MeetingRepository.get(id) ?: return
+        if (m.templateChosen) return
+        val c = runCatching {
+            de.protokollki.engine.AutoTemplate.choose(segments, de.protokollki.data.TemplateStore.templates.value,
+                st.branche, m.templateChoice)
+        }.getOrNull() ?: return
+        android.util.Log.i(TAG, "Vorlage automatisch gewählt: ${c.label}")
+        MeetingRepository.update(id) {
+            it.copy(template = c.builtin, customTemplateId = c.customId, templateAuto = true)
+        }
     }
 
     /** „Frau Dr. Schmidt“ → „Schmidt“; „Anna Becker“ → „Anna Becker“, „Becker“ (für die Schreibkorrektur). */
@@ -293,6 +313,7 @@ class ProcessingService : LifecycleService() {
                 agenda = meeting.agenda,
                 openTasks = openTasks,
                 template = meeting.template,
+                custom = meeting.templateChoice.custom,
                 // eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
                 vocabulary = de.protokollki.engine.Vocabulary.forPrompt(
                     meeting.segments.joinToString("\n") { it.text },

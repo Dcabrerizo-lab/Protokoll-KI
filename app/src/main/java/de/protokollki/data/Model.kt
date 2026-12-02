@@ -124,7 +124,13 @@ data class Meeting(
     val chair: String = "",                         // Sitzungsleitung / Leitung
     val minuteTaker: String = "",                   // Protokollführung
     val importedFrom: String? = null,               // Dateiname, wenn aus altem Protokoll (PDF/Word/Text) importiert
+    val customTemplateId: String? = null,           // eigene Vorlage (TemplateStore); unbekannt = [template]
+    val templateChosen: Boolean = false,            // Vorlage ausdrücklich gewählt (keine automatische Wahl)
+    val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
 ) {
+    /** Wirksame Vorlage (eigene, falls vorhanden, sonst eingebaute). */
+    val templateChoice: TemplateChoice get() = TemplateChoice(template, customTemplateId)
+
     fun speakerName(id: Int): String =
         speakers.firstOrNull { it.id == id }?.name ?: "Person ${id + 1}"
 
@@ -154,6 +160,9 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("template", template.name)
     put("location", location); put("chair", chair); put("minuteTaker", minuteTaker)
     put("importedFrom", importedFrom)
+    put("customTemplateId", customTemplateId)
+    put("templateChosen", templateChosen)
+    put("templateAuto", templateAuto)
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -251,6 +260,9 @@ fun meetingFromJson(o: JSONObject): Meeting {
         chair = o.optString("chair", ""),
         minuteTaker = o.optString("minuteTaker", ""),
         importedFrom = if (o.isNull("importedFrom")) null else o.optString("importedFrom"),
+        customTemplateId = if (o.isNull("customTemplateId")) null else o.optString("customTemplateId").ifBlank { null },
+        templateChosen = o.optBoolean("templateChosen", false),
+        templateAuto = o.optBoolean("templateAuto", false),
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)

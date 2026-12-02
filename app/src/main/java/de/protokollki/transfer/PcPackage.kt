@@ -1,7 +1,9 @@
 package de.protokollki.transfer
 
+import de.protokollki.data.CustomTemplate
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingStatus
+import de.protokollki.data.customTemplateFromJson
 import de.protokollki.data.meetingFromJson
 import de.protokollki.data.toJson
 import org.json.JSONArray
@@ -16,7 +18,7 @@ import java.util.zip.ZipOutputStream
  * Austauschdatei zwischen Handy und PC-Programm: „<Titel>.protokoll“.
  *
  * ZIP mit `protokoll.json` (Besprechung im JSON-Format von Model.kt plus Wörterbuch, Einrichtung
- * und offenen Aufgaben für den Abgleich) und `audio.wav`. Gleiches Format wie pc/pkpc/package.py.
+ * und offenen Aufgaben für den Abgleich, ggf. der eigenen Vorlage unter `templates`) und `audio.wav`. Gleiches Format wie pc/pkpc/package.py.
  * Keine android.*-Abhängigkeiten (per JVM-Unit-Test prüfbar).
  */
 object PcPackage {
@@ -33,6 +35,7 @@ object PcPackage {
         val language: String = "de",
         val vocabulary: List<String> = emptyList(),
         val organization: String = "",
+        val templates: List<CustomTemplate> = emptyList(),
     )
 
     fun infoJson(
@@ -41,6 +44,7 @@ object PcPackage {
         vocabulary: List<String>,
         organization: String,
         openTasks: List<OpenTaskRef>,
+        templates: List<CustomTemplate> = emptyList(),
     ): JSONObject = JSONObject().apply {
         put("format", FORMAT)
         put("version", VERSION)
@@ -56,6 +60,8 @@ object PcPackage {
                     .put("text", it.text).put("owner", it.owner))
             }
         })
+        // Eigene Vorlage der Besprechung: der PC kennt sie sonst nicht (älteste Version ignoriert den Eintrag)
+        if (templates.isNotEmpty()) put("templates", JSONArray().also { a -> templates.forEach { a.put(it.toJson()) } })
         // Pfad auf dem Handy ist für den PC bedeutungslos
         put("meeting", m.copy(audioFile = "audio.wav", progress = 0f, progressText = "").toJson())
     }
@@ -104,6 +110,9 @@ object PcPackage {
             language = s.optString("language", "de"),
             vocabulary = if (vocab == null) emptyList() else (0 until vocab.length()).map { vocab.optString(it) },
             organization = s.optString("organization"),
+            templates = (o.optJSONArray("templates") ?: JSONArray()).let { a ->
+                (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { customTemplateFromJson(it) } }
+            },
         )
     }
 
@@ -119,6 +128,9 @@ object PcPackage {
             durationSec = if (incoming.durationSec > 0f) incoming.durationSec else local.durationSec,
             mode = incoming.mode,
             template = incoming.template,
+            customTemplateId = incoming.customTemplateId,
+            templateChosen = incoming.templateChosen || local.templateChosen,
+            templateAuto = incoming.templateAuto,
             expectedSpeakers = incoming.expectedSpeakers,
             segments = if (hasContent) incoming.segments else local.segments,
             speakers = if (hasContent) incoming.speakers else local.speakers,

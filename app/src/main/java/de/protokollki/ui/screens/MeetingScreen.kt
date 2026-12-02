@@ -117,6 +117,8 @@ import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
+import de.protokollki.ui.components.sameAs
 import de.protokollki.export.chairRole
 import de.protokollki.export.isFormal
 import de.protokollki.ui.components.TemplateChip
@@ -303,8 +305,8 @@ private fun MeetingContent(
         }
     }
 
-    fun changeTemplate(t: ProtocolTemplate) {
-        if (t == m.template) return
+    fun changeTemplate(t: TemplateChoice) {
+        if (t.sameAs(m.templateChoice)) return
         val hasProtocol = !m.summary.isEmpty || m.tasks.isNotEmpty()
         val offer = hasProtocol && canRegenerate
         applyTemplate(context, m.id, t)
@@ -577,10 +579,10 @@ private fun MeetingContent(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Vorlage ändern") },
-                                    leadingIcon = { Icon(templateIcon(m.template), contentDescription = null) },
+                                    leadingIcon = { Icon(templateIcon(m.templateChoice), contentDescription = null) },
                                     trailingIcon = {
                                         Text(
-                                            m.template.label,
+                                            m.templateChoice.label,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -592,7 +594,7 @@ private fun MeetingContent(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                if (m.template.isFormal) "Sitzungsdaten & Tagesordnung"
+                                                if (m.templateChoice.isFormal) "Sitzungsdaten & Tagesordnung"
                                                 else "Tagesordnung bearbeiten"
                                             )
                                         },
@@ -910,7 +912,7 @@ private fun MeetingContent(
 
     if (showTemplates) {
         TemplateSheet(
-            selected = m.template,
+            selected = m.templateChoice,
             onSelect = { t ->
                 showTemplates = false
                 changeTemplate(t)
@@ -988,7 +990,7 @@ private fun MeetingHeader(
         }
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
-        TemplateChip(template = m.template, onClick = onTemplateClick)
+        TemplateChip(template = m.templateChoice, onClick = onTemplateClick, auto = m.templateAuto)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MetaItem(Icons.Filled.CalendarToday, formatDate(m.createdAt))
@@ -1004,11 +1006,11 @@ private fun MeetingHeader(
             Spacer(Modifier.height(6.dp))
             MetaItem(Icons.Filled.DeleteSweep, "Audio per Löschfrist entfernt – Transkript bleibt erhalten")
         }
-        if (m.template.isFormal) {
+        if (m.templateChoice.isFormal) {
             Spacer(Modifier.height(4.dp))
             val details = listOfNotNull(
                 m.location.trim().takeIf { it.isNotEmpty() },
-                m.chair.trim().takeIf { it.isNotEmpty() }?.let { "${chairRole(m.template)}: $it" },
+                m.chair.trim().takeIf { it.isNotEmpty() }?.let { "${chairRole(m.templateChoice)}: $it" },
                 m.minuteTaker.trim().takeIf { it.isNotEmpty() }?.let { "Protokoll: $it" },
             )
             Row(
