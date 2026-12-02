@@ -122,7 +122,7 @@ JSON_STRING = (
 
 SUMMARY_GRAMMAR = (
     'root ::= "{" ws "\\"zusammenfassung\\":" ws string ws "," ws "\\"themen\\":" ws themen ws "," ws "\\"beschluesse\\":" ws strlist ws "," ws "\\"offene_punkte\\":" ws strlist ws "," ws "\\"aufgaben\\":" ws tasks ws tail "}"\n'
-    'themen ::= "[" ws ( thema ws ("," ws thema ws)* )? "]"\n'
+    'themen ::= "[" ws thema ws ("," ws thema ws)* "]"\n'
     'thema ::= "{" ws "\\"titel\\":" ws string ws "," ws "\\"punkte\\":" ws strlist ws "}"'
 ) + "\n" + JSON_STRING
 

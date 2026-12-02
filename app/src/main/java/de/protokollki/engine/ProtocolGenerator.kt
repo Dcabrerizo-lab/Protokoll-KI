@@ -188,8 +188,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             // Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
             .filterNot { t -> t.ref in segments.indices && commitments.none { it.ref == t.ref } &&
                 TranscriptRules.reportedDone(t.text, segments[t.ref].text) }
-            // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt
-            .filterNot { t -> t.ref !in segments.indices && openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } }
+            // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
+            // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
+            // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht.
+            .filterNot { t -> openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
+                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2) }
 
         // Aufgaben-Nachfassen ohne zusätzliche Modellrunde: Zusagen und Aufträge im Transkript, die keine
         // Aufgabe abdeckt (kleine Modelle übersehen sie oft), werden regelbasiert als Aufgabe formuliert.
@@ -339,6 +342,9 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
 
         private const val CUSTOM_RULE_TAIL = """Je Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: "punkte": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel."""
 
+        /** Titel des Ersatzthemas, wenn das Modell keine Themen liefert ([refineSummary]). */
+        const val FALLBACK_TOPIC = "Besprechung"
+
         /** Punkt eines Vorlagen-Abschnitts, zu dem im Gespräch nichts gesagt wurde. */
         const val NO_ENTRY = "Keine Angaben."
 
@@ -453,7 +459,7 @@ Transkript:
 
         val SUMMARY_GRAMMAR = """
 root ::= "{" ws "\"zusammenfassung\":" ws string ws "," ws "\"themen\":" ws themen ws "," ws "\"beschluesse\":" ws strlist ws "," ws "\"offene_punkte\":" ws strlist ws "," ws "\"aufgaben\":" ws tasks ws tail "}"
-themen ::= "[" ws ( thema ws ("," ws thema ws)* )? "]"
+themen ::= "[" ws thema ws ("," ws thema ws)* "]"
 thema ::= "{" ws "\"titel\":" ws string ws "," ws "\"punkte\":" ws strlist ws "}"
 """.trimIndent() + "\n" + JSON_STRING
 
@@ -611,7 +617,7 @@ root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
 
         /** Der Satz eines Beitrags, der die meisten Wörter mit der Aufgabe teilt (sonst der ganze Beitrag). */
         internal fun sentenceFor(taskText: String, segText: String): String {
-            val sentences = segText.split(Regex("(?<=[.?!])\\s+")).filter { it.isNotBlank() }
+            val sentences = TranscriptRules.sentences(segText).filter { it.isNotBlank() }
             if (sentences.size <= 1) return segText
             val w = words(taskText)
             val best = sentences.maxByOrNull { (words(it) intersect w).size } ?: return segText
@@ -626,6 +632,12 @@ root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
                                    template: ProtocolTemplate, tasks: List<TaskItem> = emptyList(),
                                    staff: Set<String> = emptySet()): Summary {
             var s = summary
+            // Kein Thema geliefert (kleine Modelle bei kurzen Gesprächen): die Zusammenfassung als einziges Thema,
+            // damit das Protokoll nie ohne Gliederung bleibt
+            if (s.topics.isEmpty() && s.overview.isNotBlank()) {
+                val points = TranscriptRules.sentences(s.overview.trim()).map { it.trim() }.filter { it.isNotEmpty() }
+                s = s.copy(topics = listOf(Topic(FALLBACK_TOPIC, points, points.map { -1 })))
+            }
             val votes = TranscriptRules.detectVotes(segments)
             if (votes.isNotEmpty()) {
                 val (d, r) = TranscriptRules.mergeVotes(s.decisions, s.decisionRefs, votes)

@@ -21,6 +21,15 @@ object TranscriptRules {
     private fun rx(pattern: String, ignoreCase: Boolean = false) =
         Regex(pattern.replace("\\b", B), if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet())
 
+    /**
+     * Satzgrenze: Leerraum nach ".", "?" oder "!" – aber nicht im Datum ("bis zum 20. Dezember"): Die
+     * Spracherkennung schreibt Tage als Ziffern mit Punkt, ein Schnitt dort trennt Zusage und Inhalt.
+     */
+    internal val SENTENCE = Regex("(?<=[.?!])(?!(?<=\\d\\.)\\s+(?i:$MONTHS)(?![\\p{L}]))\\s+")
+
+    /** Sätze eines Beitrags (siehe [SENTENCE]). */
+    fun sentences(text: String): List<String> = text.split(SENTENCE)
+
     // ------------------------------------------------------------ Zahlen
 
     private val NUMBERS = mapOf(
@@ -65,7 +74,8 @@ object TranscriptRules {
     private val ABSTAIN = listOf(
         rx("enthaltung(?:en)?\\s*[?:.]?\\s*$W", true),
         rx("\\b$W\\s+enthaltung(?:en)?", true))
-    private val SUBJECT_VOTE = rx("stimmen\\s+(?:wir\\s+)?(?:jetzt\\s+|nun\\s+|also\\s+)?(?:darüber\\s+|über\\s+)?ab\\s*[:,]\\s*([^.?!]{3,160})",
+    // Gegenstand nach "stimmen wir ab:" – auch ohne Doppelpunkt (Spracherkennung), Datum "14. Juni" bleibt ganz
+    private val SUBJECT_VOTE = rx("stimmen\\s+(?:wir\\s+)?(?:jetzt\\s+|nun\\s+|also\\s+)?(?:darüber\\s+|über\\s+)?ab(?:\\s*[:,]\\s*|\\s+(?=(?-i:[A-ZÄÖÜ])))((?:[^.?!]|(?<=\\d)\\.(?=\\s+\\p{L})){3,160})",
         true)
     private val SUBJECT_FOR = rx("wer ist für\\s+([^?.!]{3,120})\\?", true)
     private val SUBJECT_MOTION = rx("(?:der antrag lautet|antrag auf|antrag über|antrag zur?|antrag:)\\s*[:,]?\\s*([^.?!]{3,140})", true)
@@ -76,7 +86,7 @@ object TranscriptRules {
     private fun motionBefore(text: String): String? {
         val q = VOTE_QUESTION.find(text) ?: return null
         val before = text.substring(0, q.range.first).trim()
-        val sentence = before.split(rx("(?<=[.!?])\\s+")).lastOrNull()?.trim()?.trimEnd('.', ':', ' ') ?: return null
+        val sentence = sentences(before).lastOrNull()?.trim()?.trimEnd('.', ':', ' ') ?: return null
         if (sentence.endsWith("?") || stems(sentence).size < 2 || sentence.length > 140) return null
         return LEAD_IN.replace(sentence, "").trim().takeIf { it.length >= 3 }
     }
@@ -335,7 +345,7 @@ object TranscriptRules {
 
     /** Im Gespräch direkt angesprochene oder beauftragte Personen ("Frau Kaiser, …", "Herr Wolf übernimmt …"): Team. */
     fun staffNames(segments: List<Segment>): Set<String> = segments.flatMap { seg ->
-        seg.text.split(Regex("(?<=[.!?])\\s+")).flatMap { sentence ->
+        sentences(seg.text).flatMap { sentence ->
             ADDRESS.findAll(sentence).filter { m ->
                 val after = sentence.substring(m.range.last + 1)
                 val before = sentence.substring(0, m.range.first)
@@ -357,7 +367,7 @@ object TranscriptRules {
         (ref - 1..ref + 1).any { i -> segments.getOrNull(i)?.let { it.speakerId == spk && SELF_COMMIT.containsMatchIn(it.text) } == true }
 
     private fun sentenceFor(taskText: String, text: String): String {
-        val sentences = text.split(rx("(?<=[.?!])\\s+")).filter { it.isNotBlank() }
+        val sentences = sentences(text).filter { it.isNotBlank() }
         if (sentences.size <= 1 || taskText.isBlank()) return text
         val w = stems(taskText)
         val best = sentences.maxByOrNull { (stems(it) intersect w).size } ?: return text
@@ -380,7 +390,7 @@ object TranscriptRules {
      * Bloße Zusagen ohne Inhalt ("Ja, mache ich.") zählen nicht – dort steht die Aufgabe im Satz davor.
      */
     fun commitments(segments: List<Segment>): List<Commitment> = segments.flatMapIndexed { i, seg ->
-        seg.text.split(rx("(?<=[.?!])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { sen ->
+        sentences(seg.text).map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { sen ->
             val content = stems(SELF_COMMIT.replace(sen, " ")).size
             val kind = when {
                 ANAPHORIC.containsMatchIn(sen) -> null      // "Das kann ich machen" – Inhalt steht im Beitrag davor
@@ -428,10 +438,14 @@ object TranscriptRules {
 
     /** Ausdrücklich gefasste Beschlüsse ("Dann beschließen wir: …", "Dann bestellen wir bei X.") mit Inhalt und Beleg. */
     fun explicitDecisions(segments: List<Segment>): List<Pair<String, Int>> = segments.flatMapIndexed { i, seg ->
-        seg.text.split(rx("(?<=[.?!])\\s+")).mapNotNull { sen ->
-            val body = DECIDED.find(sen)?.groupValues?.get(1)?.trim()?.trimEnd('.', '!', ' ')
-            if (body != null) return@mapNotNull if (stems(body).size < 2) null else body.replaceFirstChar { it.uppercase() } + "." to i
-            val we = WE_DECIDE.find(sen.trim().trimEnd('.', '!')) ?: return@mapNotNull null
+        val all = sentences(seg.text)
+        all.mapIndexedNotNull { k, sen ->
+            var body = DECIDED.find(sen)?.groupValues?.get(1)?.trim()?.trimEnd('.', '!', ' ')
+            // Doppelpunkt als Punkt erkannt ("Dann beschließen wir. Ab März wird …"): Inhalt ist der nächste Satz
+            if (body != null && body.isEmpty()) body = all.getOrNull(k + 1)?.trim()?.trimEnd('.', '!', ' ')
+                ?.takeIf { !it.endsWith("?") }
+            if (body != null) return@mapIndexedNotNull if (stems(body).size < 2) null else body.replaceFirstChar { it.uppercase() } + "." to i
+            val we = WE_DECIDE.find(sen.trim().trimEnd('.', '!')) ?: return@mapIndexedNotNull null
             val verb = we.groupValues[1].lowercase()
             val rest = we.groupValues[2].trim()
             if (verb in PROCEDURE || rest.startsWith("uns") || rest.contains("?") || stems(rest).isEmpty()) null
@@ -761,7 +775,7 @@ object TranscriptRules {
      * "Herr Becker hatte Fieber") – in jeder Besprechungsart. Mitarbeitende ([staff], klein geschrieben) nie.
      */
     fun clientsByContext(segments: List<Segment>, staff: Set<String>): List<String> = segments.flatMap { seg ->
-        seg.text.split(rx("(?<=[.?!])\\s+")).filter { STREET.containsMatchIn(it) || CARE_CONTEXT.containsMatchIn(it) }
+        sentences(seg.text).filter { STREET.containsMatchIn(it) || CARE_CONTEXT.containsMatchIn(it) }
             .flatMap { sen -> PERSON_REF.findAll(sen).map { it.groupValues[1] }.toList() }
     }.filter { it.lowercase() !in staff }.distinctBy { it.lowercase() }
 

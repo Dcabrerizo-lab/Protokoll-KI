@@ -133,7 +133,9 @@ object TokenAlign {
     /**
      * Stimmen, deren Mittelwerte sich ähnlicher sind als [MERGE_ABOVE] (Kosinus), gelten als dieselbe
      * Person. Bench 01.12. (scripts/bench, PK_MERGE): 1-h-Sitzung mit 11 Personen 26 → 16 erkannte Sprecher,
-     * falsch zugeordnete Wörter 9,3 → 3,5 %; alle kürzeren Szenarien unverändert.
+     * falsch zugeordnete Wörter 9,3 → 3,5 %. Seit 02.12. wird vor dem Zusammenlegen einmal zugeordnet: vorher fielen
+     * kurze Stimmen weg (Folgesitzung 3 → 2 Sprecher, Lange Besprechung 6 → 5); jetzt alle Szenarien mit richtiger
+     * Sprecherzahl, 1-h-Sitzung 17 Sprecher bei 3,6 % falsch zugeordneten Wörtern.
      */
     const val MERGE_ABOVE = 0.55f
 
@@ -164,6 +166,31 @@ object TokenAlign {
             val n = kotlin.math.sqrt(v.fold(0.0) { acc, x -> acc + x * x }).toFloat().coerceAtLeast(1e-9f)
             embs[j] = FloatArray(v.size) { v[it] / n } to (b - a)
         }
+        // Jeden Satz dem ähnlichsten Sprecher-Mittelwert zuordnen (bis zu [iters]-mal)
+        fun reassign() {
+            for (round in 0 until iters) {
+                val cent = LinkedHashMap<Int, FloatArray>()
+                for ((j, e) in embs) {
+                    val c = cent.getOrPut(lab[j]) { FloatArray(e.first.size) }
+                    for (k in c.indices) c[k] += e.first[k] * e.second
+                }
+                if (cent.size < 2) return
+                cent.values.forEach { c ->
+                    val n = kotlin.math.sqrt(c.fold(0.0) { acc, x -> acc + x * x }).toFloat().coerceAtLeast(1e-9f)
+                    for (k in c.indices) c[k] /= n
+                }
+                var changed = false
+                for ((j, e) in embs) {
+                    val best = cent.maxByOrNull { (_, c) -> c.indices.sumOf { (c[it] * e.first[it]).toDouble() } }!!.key
+                    if (best != lab[j]) { lab[j] = best; changed = true }
+                }
+                if (!changed) return
+            }
+        }
+        // Erst zuordnen: Sätze, die die Diarisierung an einer Sprechergrenze dem Falschen gibt ("… wie sieht es
+        // mit der | Telefonanlage aus?"), verfälschen sonst den Mittelwert einer kurzen Stimme so sehr, dass sie
+        // mit der Person davor zusammengelegt wird (Folgesitzung: 3 → 2 Sprecher).
+        if (mergeAbove > 0f) reassign()
         // Sehr ähnliche Stimmen zusammenlegen (jeweils das ähnlichste Paar, die kleinere in die größere),
         // nie unter die vorgegebene Teilnehmerzahl
         while (mergeAbove > 0f) {
@@ -191,24 +218,7 @@ object TokenAlign {
             val (keep, gone) = if ((dur[keys[bi]] ?: 0f) >= (dur[keys[bk]] ?: 0f)) keys[bi] to keys[bk] else keys[bk] to keys[bi]
             for (j in lab.indices) if (lab[j] == gone) lab[j] = keep
         }
-        repeat(iters) {
-            val cent = LinkedHashMap<Int, FloatArray>()
-            for ((j, e) in embs) {
-                val c = cent.getOrPut(lab[j]) { FloatArray(e.first.size) }
-                for (k in c.indices) c[k] += e.first[k] * e.second
-            }
-            if (cent.size < 2) return@repeat
-            cent.values.forEach { c ->
-                val n = kotlin.math.sqrt(c.fold(0.0) { acc, x -> acc + x * x }).toFloat().coerceAtLeast(1e-9f)
-                for (k in c.indices) c[k] /= n
-            }
-            var changed = false
-            for ((j, e) in embs) {
-                val best = cent.maxByOrNull { (_, c) -> c.indices.sumOf { (c[it] * e.first[it]).toDouble() } }!!.key
-                if (best != lab[j]) { lab[j] = best; changed = true }
-            }
-            if (!changed) return@repeat
-        }
+        reassign()
         val out = spk.copyOf()
         for ((j, r) in sents.withIndex()) for (i in r) out[i] = lab[j]
         return out

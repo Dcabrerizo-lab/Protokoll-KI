@@ -124,4 +124,25 @@ class TokenAlignTest {
         val keep = TokenAlign.refineSpeakers(w, turns, embed = embed, minSpeakers = 3)
         assertEquals(3, keep.distinct().size)
     }
+
+    @Test
+    fun boundaryErrorDoesNotMergeShortVoice() {
+        // Folgesitzung: die Diarisierung gibt Sprecher 2 einen Satz der Moderation (Stimme A) mit. Sein Mittelwert
+        // ähnelt dadurch A – ohne vorheriges Zuordnen würde die kurze Stimme C mit A zusammengelegt.
+        val w = listOf(
+            TokenAlign.Word("Willkommen", 0f, 0.7f), TokenAlign.Word("heute.", 0.8f, 1.5f),
+            TokenAlign.Word("Wir", 2f, 2.7f), TokenAlign.Word("schauen.", 2.8f, 3.5f),
+            TokenAlign.Word("Wie", 4f, 4.7f), TokenAlign.Word("aus?", 4.8f, 5.5f),
+            TokenAlign.Word("Ich", 6f, 6.7f), TokenAlign.Word("warte.", 6.8f, 7.5f),
+            TokenAlign.Word("Gut", 8f, 8.7f), TokenAlign.Word("so.", 8.8f, 9.5f),
+        )
+        val turns = listOf(Transcriber.Turn(0f, 1.8f, 0), Transcriber.Turn(1.9f, 3.8f, 1),
+            Transcriber.Turn(3.9f, 7.8f, 2), Transcriber.Turn(7.9f, 9.8f, 0))
+        val a = floatArrayOf(1f, 0f); val b = floatArrayOf(0f, -1f); val c = floatArrayOf(0.3f, 0.954f)
+        val embed = { from: Float, _: Float -> when { from < 1.9f || from > 7.9f || from in 3.9f..5.6f -> a; from < 3.9f -> b; else -> c } }
+        val spk = TokenAlign.refineSpeakers(w, turns, embed = embed)
+        assertEquals(3, spk.distinct().size)
+        assertEquals(spk[0], spk[4])        // "Wie … aus?" gehört zur Moderation
+        assertEquals(2, spk[6])             // "Ich warte." bleibt eigene Stimme
+    }
 }

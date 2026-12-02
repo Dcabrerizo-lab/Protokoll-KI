@@ -319,6 +319,30 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun copiedOpenTaskWithForeignRefIsDropped() {
+        // Fallbesprechung nach anderen Besprechungen: das Modell schreibt eine offene Aufgabe ab und hängt einen
+        // fremden Beleg an. Sie verdrängte bisher die Zusage in diesem Beitrag.
+        val segs = listOf(
+            Segment(0, 0f, 5f, "Wir besprechen heute Herrn Krüger aus der Lindenstraße zwölf."),
+            Segment(1, 5f, 9f, "Dann vereinbaren wir. Frau Schmidt beantragt bis zum 20. Dezember die Höherstufung bei der Pflegekasse."),
+            Segment(0, 9f, 13f, "Und Herr Yilmaz organisiert den Rollator über das Sanitätshaus, möglichst diese Woche."),
+        )
+        val json = """{"zusammenfassung": "Fall Krüger.", "themen": [], "beschluesse": [], "offene_punkte": [],
+            "aufgaben": [{"aufgabe": "Alle bis Ende der Woche einladen [2]", "verantwortlich": "Herr Yilmaz", "frist": "Ende der Woche"}],
+            "erledigte_aufgaben": [], "sensible_daten": []}"""
+        val open = listOf(ProtocolGenerator.OpenTask("A1", "t1", "m1", "Alle bis Ende der Woche einladen", "Frau Kaiser"))
+        val r = ProtocolGenerator(FakeModel { _, _ -> json }).generate("Fall", monday, segs,
+            listOf(Speaker(0, "Person 1"), Speaker(1, "Person 2")), wantSummary = true, openTasks = open,
+            template = ProtocolTemplate.FALLBESPRECHUNG) { _, _ -> true }
+        assertTrue(r.tasks.toString(), r.tasks.none { it.text.contains("einladen") })
+        assertTrue(r.tasks.toString(), r.tasks.any { it.owner == "Frau Schmidt" && it.text.contains("Höherstufung") })
+        assertTrue(r.tasks.toString(), r.tasks.any { it.owner == "Herr Yilmaz" && it.text.contains("Rollator") })
+        // Keine Themen vom Modell: die Zusammenfassung wird zum Thema (mit Fall-Gliederung)
+        assertEquals(1, r.summary.topics.size)
+        assertTrue(r.summary.topics[0].title, r.summary.topics[0].title.startsWith("Fall: Herr Krüger"))
+    }
+
+    @Test
     fun pastIsNoDeadline() {
         val segs = listOf(Segment(0, 0f, 2f, "Ich habe die Werkstatt gestern angerufen."))
         assertEquals("offen", ProtocolGenerator.checkDue(de.protokollki.data.TaskItem("Werkstatt anrufen", "offen", "gestern", ref = 0), segs, java.time.LocalDate.of(2026, 11, 23)))
