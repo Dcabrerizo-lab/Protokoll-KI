@@ -410,6 +410,9 @@ function renderResult(m) {
       <button class="btn primary" onclick="openFile('docx')" ${files.docx ? "" : "disabled"}>📝 Word öffnen</button>
       <button class="btn" onclick="openFile('pdf')" ${files.pdf ? "" : "disabled"}>📄 PDF öffnen</button>
       <button class="btn" onclick="openFile('folder')">📁 Ordner</button>
+      ${files.svg ? `<button class="btn" onclick="openFile('svg')" title="Mindmap der Zusammenfassung (SVG, im Browser öffnen)">🗺️ Mindmap</button>` : ""}
+      ${files.ics ? `<button class="btn" onclick="openFile('ics')" title="Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)">📅 Termine</button>` : ""}
+      ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
       <span class="spacer"></span>
       <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
       <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>

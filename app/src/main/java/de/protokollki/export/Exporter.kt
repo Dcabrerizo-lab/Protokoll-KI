@@ -19,6 +19,22 @@ enum class ExportFormat(val label: String, val ext: String, val mime: String) {
     TEXT("Text", "txt", "text/plain"),
 }
 
+/** Weitere Exporte neben dem Protokoll: Untertitel, Kalender, Mindmap. */
+enum class ExtraFormat(val label: String, val ext: String, val mime: String, val suffix: String) {
+    SRT("Untertitel (SRT)", "srt", "application/x-subrip", ""),
+    VTT("Untertitel (WebVTT)", "vtt", "text/vtt", ""),
+    ICS("Fristen & Termine (Kalender)", "ics", "text/calendar", "-Termine"),
+    MINDMAP_PNG("Mindmap (Bild, PNG)", "png", "image/png", "-Mindmap"),
+    MINDMAP_SVG("Mindmap (SVG)", "svg", "image/svg+xml", "-Mindmap");
+
+    /** Gibt es für diese Besprechung etwas zu exportieren? */
+    fun available(m: Meeting): Boolean = when (this) {
+        SRT, VTT -> Subtitles.available(m)
+        ICS -> CalendarIcs.available(m)
+        MINDMAP_PNG, MINDMAP_SVG -> !MindmapModel.from(m).isEmpty
+    }
+}
+
 /**
  * Exportiert Protokolle als PDF, Word, Markdown oder Text nach cacheDir/exports/ und teilt sie
  * über den FileProvider. [export] und [share] arbeiten synchron (PDF bei langen Wortprotokollen
@@ -56,6 +72,73 @@ object Exporter {
         } catch (e: Exception) {
             tmp.delete()
             throw IllegalStateException("Export als ${f.label} fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", e)
+        }
+        return file
+    }
+
+    /**
+     * Schreibt Untertitel, Kalender oder Mindmap nach cacheDir/exports/ (optional anonymisiert,
+     * wie [export]). Vorher [ExtraFormat.available] prüfen.
+     */
+    fun exportExtra(context: Context, m: Meeting, f: ExtraFormat, anonymized: Boolean = false): File =
+        writeExtra(context, prepare(m, anonymized), f, anonymized)
+
+    private fun writeExtra(context: Context, src: Meeting, f: ExtraFormat, anonymized: Boolean): File {
+        val dir = exportDir(context)
+        cleanup(dir)
+        val baseName = sanitizeFileName(src.title) + f.suffix + if (anonymized) ANONYMIZED_SUFFIX else ""
+        val file = File(dir, baseName + "." + f.ext)
+        val tmp = File(dir, file.name + ".tmp")
+        try {
+            when (f) {
+                // UTF-8 mit BOM: so erkennen auch ältere Windows-Player die Umlaute
+                ExtraFormat.SRT -> tmp.writeText("\uFEFF" + Subtitles.srt(src), Charsets.UTF_8)
+                ExtraFormat.VTT -> tmp.writeText(Subtitles.vtt(src), Charsets.UTF_8)
+                ExtraFormat.ICS -> tmp.writeText(CalendarIcs.ics(src), Charsets.UTF_8)
+                ExtraFormat.MINDMAP_PNG -> MindmapRenderer.writePng(MindmapRenderer.layout(src), tmp)
+                ExtraFormat.MINDMAP_SVG -> tmp.writeText(
+                    MindmapSvg.render(MindmapRenderer.layout(src), title = src.title), Charsets.UTF_8,
+                )
+            }
+            moveInto(tmp, file)
+        } catch (e: Exception) {
+            tmp.delete()
+            throw IllegalStateException("Export als ${f.label} fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", e)
+        }
+        return file
+    }
+
+    fun shareExtra(context: Context, m: Meeting, f: ExtraFormat, anonymized: Boolean = false) {
+        val src = prepare(m, anonymized)
+        val file = writeExtra(context, src, f, anonymized)
+        shareFile(context, file, f.mime, src.title, "Teilen")
+    }
+
+    /**
+     * Schreibt die Aufnahme als M4A oder WAV nach cacheDir/exports/ (Dateiname aus dem Titel,
+     * Zusatz „-Aufnahme“). Lange Aufnahmen brauchen einige Sekunden – nur im Hintergrund aufrufen.
+     */
+    fun exportAudio(
+        context: Context,
+        m: Meeting,
+        f: AudioFormat,
+        progress: (Float) -> Unit = {},
+        cancelled: () -> Boolean = { false },
+    ): File {
+        if (!AudioExport.available(m)) throw IllegalStateException("Die Aufnahme ist nicht mehr vorhanden.")
+        val dir = exportDir(context)
+        cleanup(dir)
+        val file = File(dir, sanitizeFileName(m.title) + "-Aufnahme." + f.ext)
+        val tmp = File(dir, file.name + ".tmp")
+        try {
+            AudioExport.write(File(m.audioFile), tmp, f, context.cacheDir, progress, cancelled)
+            moveInto(tmp, file)
+        } catch (e: java.util.concurrent.CancellationException) {
+            tmp.delete()
+            throw e
+        } catch (e: Exception) {
+            tmp.delete()
+            throw IllegalStateException("Audio-Export fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", e)
         }
         return file
     }

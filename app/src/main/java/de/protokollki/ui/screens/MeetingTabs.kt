@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Topic
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -87,6 +89,7 @@ fun LazyListScope.summaryItems(
     onGenerate: () -> Unit,
     onCite: (Int) -> Unit = {},
     onEditAgenda: (() -> Unit)? = null,
+    onOpenMindmap: (() -> Unit)? = null,
 ) {
     val s = m.summary
     if (m.agenda.isNotEmpty()) {
@@ -118,6 +121,17 @@ fun LazyListScope.summaryItems(
 
     if (s.overview.isNotBlank()) {
         item(key = "overview") { OverviewCard(s.overview) }
+    }
+    if (onOpenMindmap != null && !de.protokollki.export.MindmapModel.from(m).isEmpty) {
+        item(key = "mindmap") {
+            Row(ItemPadding.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = onOpenMindmap) {
+                    Icon(Icons.Filled.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Als Mindmap anzeigen")
+                }
+            }
+        }
     }
     if (s.topics.isNotEmpty()) {
         item(key = "topicsHeader") {

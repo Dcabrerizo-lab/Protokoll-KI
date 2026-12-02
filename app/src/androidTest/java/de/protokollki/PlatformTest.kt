@@ -26,7 +26,10 @@ import de.protokollki.engine.DiarizationCallback
 import de.protokollki.engine.MeetingSearch
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.VoiceProfiles
+import de.protokollki.export.AudioExport
+import de.protokollki.export.AudioFormat
 import de.protokollki.export.ExportFormat
+import de.protokollki.export.ExtraFormat
 import de.protokollki.export.Exporter
 import de.protokollki.importdoc.DocumentText
 import de.protokollki.importdoc.ProtocolImportException
@@ -180,6 +183,120 @@ class PlatformTest {
         assertThrows(IllegalArgumentException::class.java) {
             FileProvider.getUriForFile(context, authority, json)
         }
+    }
+
+    @Test
+    fun exporter_extraFormats_subtitlesCalendarMindmap_plainAndAnonymized() {
+        AppSettings.update { it.copy(customTerms = listOf(Fixtures.CUSTOM_TERM)) }
+        val forbidden = listOf(Fixtures.CLIENT_SURNAME, Fixtures.PHONE_TAIL, Fixtures.IBAN_PART, Fixtures.CUSTOM_TERM)
+        val authority = "${context.packageName}.fileprovider"
+        val m = Fixtures.richMeeting()
+        for (format in ExtraFormat.entries) {
+            assertTrue("$format sollte für die reiche Besprechung verfügbar sein", format.available(m))
+            for (anonymized in listOf(false, true)) {
+                val file = Exporter.exportExtra(context, m, format, anonymized)
+                val label = "$format/anonymisiert=$anonymized (${file.name})"
+                assertTrue("$label: Datei fehlt", file.isFile && file.length() > 0)
+                assertEquals("$label: Endung", format.ext, file.extension)
+                assertEquals("$label: Namenszusatz", anonymized, file.name.contains(Exporter.ANONYMIZED_SUFFIX))
+                assertFalse("$label: .tmp liegen geblieben", File(file.parentFile, file.name + ".tmp").exists())
+                if (anonymized) assertFalse("$label: Dateiname", file.name.contains(Fixtures.CLIENT_SURNAME))
+                // über den FileProvider teilbar
+                val uri = FileProvider.getUriForFile(context, authority, file)
+                val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                assertArrayEquals("$label: FileProvider", file.readBytes(), bytes)
+
+                val text: String = when (format) {
+                    ExtraFormat.SRT -> {
+                        val raw = file.readText(Charsets.UTF_8)
+                        assertTrue("$label: BOM", raw.startsWith("\uFEFF1\r\n00:00:00,000 --> "))
+                        assertTrue("$label: Sprecher vorn", raw.contains("Herr Wagner: Guten Morgen"))
+                        raw
+                    }
+                    ExtraFormat.VTT -> file.readText(Charsets.UTF_8).also {
+                        assertTrue("$label: Kopf", it.startsWith("WEBVTT\n\n"))
+                    }
+                    ExtraFormat.ICS -> file.readText(Charsets.UTF_8).also {
+                        assertTrue("$label: Kalender", it.startsWith("BEGIN:VCALENDAR\r\n") && it.endsWith("END:VCALENDAR\r\n"))
+                        // Aufgabe mit festem Datum (01.03.2027) als ganztägiger Termin
+                        assertTrue("$label: Frist fehlt", it.replace("\r\n ", "").contains("DTSTART;VALUE=DATE:20270301"))
+                    }.replace("\r\n ", "")
+                    ExtraFormat.MINDMAP_PNG -> {
+                        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        android.graphics.BitmapFactory.decodeFile(file.path, opts)
+                        assertEquals("$label: kein PNG", "image/png", opts.outMimeType)
+                        assertTrue("$label: Bild zu klein ${opts.outWidth}x${opts.outHeight}", opts.outWidth > 300 && opts.outHeight > 200)
+                        continue
+                    }
+                    ExtraFormat.MINDMAP_SVG -> {
+                        val parser = android.util.Xml.newPullParser()
+                        parser.setInput(file.inputStream(), "UTF-8")
+                        val texts = mutableListOf<String>()
+                        var tag = ""
+                        while (parser.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                            when (parser.eventType) {
+                                org.xmlpull.v1.XmlPullParser.START_TAG -> tag = parser.name
+                                org.xmlpull.v1.XmlPullParser.TEXT -> if (tag == "text") texts += parser.text
+                                org.xmlpull.v1.XmlPullParser.END_TAG -> tag = ""
+                            }
+                        }
+                        assertTrue("$label: Äste fehlen", texts.contains("Beschlüsse") && texts.contains("Aufgaben"))
+                        // Umbrüche können Begriffe teilen: auch ohne Trennzeichen zusammengesetzt prüfen
+                        texts.joinToString(" ") + "\n" + texts.joinToString("")
+                    }
+                }
+                if (anonymized) {
+                    forbidden.forEach { assertFalse("$label enthält „$it“", text.contains(it)) }
+                } else {
+                    assertTrue("$label: Gegenprobe Name fehlt", text.contains(Fixtures.CLIENT_SURNAME))
+                }
+            }
+        }
+        // Importierte Protokolle haben keine Zeitstempel: keine Untertitel
+        val imported = m.copy(importedFrom = "alt.pdf", segments = m.segments.map { it.copy(start = 0f, end = 0f) })
+        assertFalse(ExtraFormat.SRT.available(imported))
+        assertFalse(ExtraFormat.VTT.available(imported))
+    }
+
+    @Test
+    fun audioExport_m4aIsValidAac_wavIsExactCopy_unavailableWhenDeleted() {
+        val created = MeetingRepository.create("Audio teilen Test", MeetingStatus.DONE)
+        val src = File(created.audioFile)
+        TestEnv.writeWav(src, TestEnv.tone(3f))
+        val m = MeetingRepository.update(created.id) { it.copy(status = MeetingStatus.DONE, durationSec = 3f) }!!
+        assertTrue(AudioExport.available(m))
+
+        var last = 0f
+        val m4a = Exporter.exportAudio(context, m, AudioFormat.M4A, progress = { last = it })
+        assertEquals("m4a", m4a.extension)
+        assertEquals(1f, last, 0.0001f)
+        assertTrue("M4A sollte deutlich kleiner sein: ${m4a.length()} vs ${src.length()}", m4a.length() < src.length() / 3)
+        val ex = android.media.MediaExtractor()
+        try {
+            ex.setDataSource(m4a.path)
+            assertEquals(1, ex.trackCount)
+            val f = ex.getTrackFormat(0)
+            assertEquals(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, f.getString(android.media.MediaFormat.KEY_MIME))
+            assertEquals(16_000, f.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE))
+            assertEquals(1, f.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT))
+            val durUs = f.getLong(android.media.MediaFormat.KEY_DURATION)
+            assertTrue("Dauer $durUs µs", abs(durUs - 3_000_000L) < 300_000L)
+        } finally {
+            ex.release()
+        }
+
+        val wav = Exporter.exportAudio(context, m, AudioFormat.WAV)
+        assertArrayEquals(src.readBytes(), wav.readBytes())
+
+        // Abbrechen hinterlässt keine Datei
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            Exporter.exportAudio(context, m, AudioFormat.M4A, cancelled = { true })
+        }
+        assertFalse(File(m4a.parentFile, m4a.name + ".tmp").exists())
+
+        val deleted = m.copy(audioDeleted = true)
+        assertFalse(AudioExport.available(deleted))
+        assertThrows(IllegalStateException::class.java) { Exporter.exportAudio(context, deleted, AudioFormat.WAV) }
     }
 
     @Test

@@ -260,6 +260,52 @@ class UiFlowTest {
         }
     }
 
+    // ================================================================ Mindmap + weitere Exporte
+
+    @Test
+    fun meeting_mindmapOpensFromSummaryAndMenu_shareMenuOffersExtraFormatsAndAudioHint() {
+        openMeeting(UI_AUDIO_TITLE)
+        val mindmap = hasContentDescription("Mindmap „$UI_AUDIO_TITLE“", substring = true)
+
+        // 1) Schaltfläche in der Zusammenfassung
+        scrollTo(hasText("Als Mindmap anzeigen"))
+        composeRule.onNode(hasText("Als Mindmap anzeigen") and hasClickAction()).performClick()
+        waitFor(mindmap)
+        val desc = composeRule.onNode(mindmap).fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription].joinToString()
+        assertTrue(desc, desc.contains("Telefonanlage") && desc.contains("Beschlüsse") && desc.contains("Aufgaben"))
+        composeRule.onNodeWithContentDescription("Vergrößern").performClick()
+        composeRule.onNodeWithContentDescription("Verkleinern").performClick()
+        composeRule.onNodeWithContentDescription("Einpassen").performClick()
+        composeRule.onNodeWithContentDescription("Mindmap teilen").assertExists()
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(mindmap) }
+
+        // 2) Menü „Mehr“ → „Mindmap anzeigen“
+        scrollToTop()
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasText("Mindmap anzeigen"))
+        composeRule.onNodeWithText("Mindmap anzeigen").performClick()
+        waitFor(mindmap)
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(mindmap) }
+
+        // 3) Teilen-Menü: Untertitel, Kalender, Mindmap, Aufnahme mit Datenschutz-Hinweis
+        composeRule.onNode(hasContentDescription("Teilen") and hasClickAction()).performClick()
+        waitFor(hasText("Untertitel (SRT)"))
+        for (label in listOf("Untertitel (WebVTT)", "Fristen & Termine (Kalender)", "Mindmap (Bild, PNG)",
+            "Mindmap (SVG)", "Aufnahme (Audio)")) {
+            composeRule.onNodeWithText(label).assertExists()
+        }
+        composeRule.onNodeWithText("Aufnahme (Audio)").performScrollTo().performClick()
+        waitFor(hasText("Aufnahme teilen"))
+        composeRule.onNodeWithText(de.protokollki.ui.screens.AUDIO_PRIVACY_HINT).assertExists()
+        composeRule.onNodeWithText("M4A (komprimiert)").assertExists()
+        composeRule.onNodeWithText("WAV (Original)").assertExists()
+        composeRule.onNodeWithText("Abbrechen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasText("Aufnahme teilen")) }
+    }
+
     // ================================================================ Aufgaben
 
     @Test

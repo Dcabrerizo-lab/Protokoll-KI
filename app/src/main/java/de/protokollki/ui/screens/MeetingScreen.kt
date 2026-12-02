@@ -33,7 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
@@ -121,7 +126,9 @@ import de.protokollki.ui.components.templateIcon
 import de.protokollki.data.Segment
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.VoiceProfiles
+import de.protokollki.export.AudioExport
 import de.protokollki.export.ExportFormat
+import de.protokollki.export.ExtraFormat
 import de.protokollki.export.Exporter
 import de.protokollki.service.ProcessingService
 import de.protokollki.tts.ReadAloud
@@ -228,6 +235,8 @@ private fun MeetingContent(
     var showSensitive by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showSendToPc by remember { mutableStateOf(false) }
+    var showMindmap by rememberSaveable { mutableStateOf(false) }
+    var showAudioShare by remember { mutableStateOf(false) }
     var segmentHandled by rememberSaveable(m.id) { mutableStateOf(false) }
     var quoteRef by remember { mutableStateOf<Int?>(null) }
     var lastQuote by remember { mutableIntStateOf(-1) }
@@ -497,6 +506,41 @@ private fun MeetingContent(
                                         },
                                     )
                                 }
+                                val extras = ExtraFormat.entries.filter { it.available(m) }
+                                if (extras.isNotEmpty()) {
+                                    HorizontalDivider()
+                                    extras.forEach { f ->
+                                        DropdownMenuItem(
+                                            text = { Text(if (anonymized) "${f.label} (anonymisiert)" else f.label) },
+                                            leadingIcon = { Icon(extraIcon(f), contentDescription = null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                shareExtraAsync(context, scope, m, f, anonymized)
+                                            },
+                                        )
+                                    }
+                                }
+                                if (AudioExport.available(m)) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Aufnahme (Audio)")
+                                                Text(
+                                                    "enthält Stimmen – nicht anonymisierbar",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Filled.AudioFile, contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            player?.pause()
+                                            showAudioShare = true
+                                        },
+                                    )
+                                }
                             } else {
                                 DropdownMenuItem(
                                     text = { Text("Exportieren / Teilen") },
@@ -505,6 +549,13 @@ private fun MeetingContent(
                                     enabled = m.status != MeetingStatus.RECORDING,
                                     onClick = { exportMenu = true },
                                 )
+                                if (ExtraFormat.MINDMAP_PNG.available(m)) {
+                                    DropdownMenuItem(
+                                        text = { Text("Mindmap anzeigen") },
+                                        leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
+                                        onClick = { menuOpen = false; showMindmap = true },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Am PC auswerten") },
                                     leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
@@ -691,6 +742,7 @@ private fun MeetingContent(
                         onGenerate = { regenerate() },
                         onCite = { cite(it) },
                         onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
+                        onOpenMindmap = { showMindmap = true },
                     )
                     TAB_TRANSCRIPT -> transcriptItems(
                         m = m,
@@ -838,6 +890,14 @@ private fun MeetingContent(
                 }
             },
         )
+    }
+
+    if (showMindmap) {
+        MindmapDialog(m = m, onDismiss = { showMindmap = false })
+    }
+
+    if (showAudioShare) {
+        AudioShareDialog(m = m, onDismiss = { showAudioShare = false })
     }
 
     if (showSendToPc) {
@@ -1067,6 +1127,12 @@ private fun exportIcon(f: ExportFormat): ImageVector = when (f) {
     ExportFormat.DOCX -> Icons.Filled.Description
     ExportFormat.MARKDOWN -> Icons.Filled.Code
     else -> Icons.Filled.TextFields
+}
+
+private fun extraIcon(f: ExtraFormat): ImageVector = when (f) {
+    ExtraFormat.SRT, ExtraFormat.VTT -> Icons.Filled.Subtitles
+    ExtraFormat.ICS -> Icons.Filled.Event
+    ExtraFormat.MINDMAP_PNG, ExtraFormat.MINDMAP_SVG -> Icons.Filled.Image
 }
 
 private fun share(context: Context, m: Meeting, f: ExportFormat, anonymized: Boolean) {
