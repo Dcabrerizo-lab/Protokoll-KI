@@ -278,6 +278,7 @@ class PlatformTest {
             defaultTemplate = ProtocolTemplate.UEBERGABE,
             vocabulary = listOf("SGB XI", "Pflegegrad", "Kolbenfresser"),
             organization = Fixtures.ORGANIZATION,
+            liveTranscript = false,
         )
         try {
             AppSettings.update { expected }
@@ -688,5 +689,59 @@ class PlatformTest {
         assertNotNull(run.meeting.error)
         assertTrue(run.meeting.error!!, run.meeting.error!!.contains("heruntergeladen"))
         assertEquals("Fehler muss gespeichert sein", MeetingStatus.ERROR, fromDisk(m.id).status)
+    }
+
+    // ================================================================ Aufnahme aus Datei, Live-Mitschrift
+
+    /**
+     * Testquelle des Recorders (Grundlage für Live-Mitschrift-Tests im Emulator und auf echten Handys):
+     * die Datei wird Sample für Sample „aufgenommen“, endet von selbst wie mit „Fertig“; ohne Modelle bleibt
+     * die Live-Mitschrift aus und hinterlässt nichts.
+     */
+    @Test
+    fun recorder_testSource_recordsFileExactly_liveStaysOffWithoutModels() {
+        ModelManager.selectSet(TestEnv.notInstalledSet().id)
+        AppSettings.update { it.copy(liveTranscript = true, autoProcess = false) }
+        val src = File(context.cacheDir, "testquelle.wav")
+        val pcm = TestEnv.tone(6f, hz = 330.0)
+        TestEnv.writeWav(src, pcm)
+        try {
+            de.protokollki.audio.Recorder.testSource = src
+            de.protokollki.audio.Recorder.testSpeed = 4f
+            val id = TestEnv.withAppInForeground {
+                val id = de.protokollki.audio.Recorder.start(context)
+                TestEnv.waitUntil("Aufnahme aus Datei beendet", 30_000,
+                    describe = { "${MeetingRepository.get(id)?.status} ${MeetingRepository.get(id)?.error}" }) {
+                    MeetingRepository.get(id)?.status == MeetingStatus.RECORDED
+                }
+                id
+            }
+            val m = MeetingRepository.get(id)!!
+            assertNull(m.error)
+            assertEquals(6f, m.durationSec, 0.01f)
+            assertArrayEquals(WavIO.readMono16k(src.absolutePath), WavIO.readMono16k(m.audioFile), 0f)
+            assertFalse("Live-Mitschrift darf ohne Modelle nicht laufen", de.protokollki.engine.LiveTranscriber.state.value.running)
+            assertFalse(de.protokollki.engine.LiveWords.file(m.audioFile).exists())
+        } finally {
+            de.protokollki.audio.Recorder.testSource = null
+            de.protokollki.audio.Recorder.testSpeed = 1f
+        }
+    }
+
+    /** live-words.json mit dem org.json von Android: verlustfrei (Zeitstempel, Umlaute, Anführungszeichen). */
+    @Test
+    fun liveWords_jsonRoundTrip_withAndroidOrgJson_andAtomicFile() {
+        val words = List(50) { k -> de.protokollki.engine.TokenAlign.Word("Wört$k „x“ \"y\"", 15.37f + k * 0.08f, 15.41f + k * 0.08f) }
+        val d = de.protokollki.engine.LiveWords.Data(de.protokollki.engine.LiveWords.PARAKEET_MODEL, listOf(
+            de.protokollki.engine.LiveWords.Window(0f, 15.37f, 1f, -4242424242424242L, emptyList()),
+            de.protokollki.engine.LiveWords.Window(15.37f, 39.95f, 0.7943282f, 7L, words),
+        ))
+        assertEquals(d, de.protokollki.engine.LiveWords.fromJson(de.protokollki.engine.LiveWords.toJson(d)))
+        val m = MeetingRepository.create("Live", MeetingStatus.RECORDED)
+        assertTrue(de.protokollki.engine.LiveWords.save(m.audioFile, d))
+        assertEquals(d, de.protokollki.engine.LiveWords.load(m.audioFile, de.protokollki.engine.LiveWords.PARAKEET_MODEL))
+        MeetingRepository.delete(m.id)
+        assertFalse("nach dem Löschen nichts mehr schreiben", de.protokollki.engine.LiveWords.save(m.audioFile, d))
+        assertFalse(File(m.audioFile).parentFile!!.exists())
     }
 }

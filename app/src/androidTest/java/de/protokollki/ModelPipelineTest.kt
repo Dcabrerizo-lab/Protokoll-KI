@@ -15,6 +15,8 @@ import de.protokollki.data.Segment
 import de.protokollki.data.meetingFromJson
 import de.protokollki.engine.AskEngine
 import de.protokollki.engine.AskPrompt
+import de.protokollki.engine.LiveTranscriber
+import de.protokollki.engine.LiveWords
 import de.protokollki.engine.MeetingSearch
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.ModelSet
@@ -198,6 +200,54 @@ class ModelPipelineTest {
         assertTranscriptSane(segments, duration)
         val speakers = segments.map { it.speakerId }.distinct().size
         assertTrue("$speakers Sprecher im Transkript, erwartet 2–4", speakers in 2..4)
+    }
+
+    /**
+     * Live-Mitschrift mit echtem Modell: meeting.wav wird in Echtzeit „aufgenommen“ (Testquelle statt
+     * Mikrofon), die Live-Mitschrift erkennt dabei Fenster. Die Transkription übernimmt passende Fenster –
+     * das Ergebnis muss Wort für Wort dem Lauf ohne Live-Mitschrift gleichen.
+     */
+    @Test
+    fun liveTranscript_duringRecording_reusedWindows_identicalToNormalRun() {
+        AppSettings.update { it.copy(liveTranscript = true, autoProcess = false) }
+        LiveTranscriber.ignoreDeviceLimitForTests = true
+        de.protokollki.audio.Recorder.testSource = TestEnv.meetingWav()
+        de.protokollki.audio.Recorder.testSpeed = 1f
+        val texts = mutableListOf<String>()
+        try {
+            val id = TestEnv.withAppInForeground {
+                val id = de.protokollki.audio.Recorder.start(context)
+                TestEnv.waitUntil("Aufnahme aus Datei beendet", 180_000, pollMs = 1_000,
+                    describe = { "${MeetingRepository.get(id)?.status} live=${LiveTranscriber.state.value}" }) {
+                    LiveTranscriber.state.value.text.takeIf { it.isNotEmpty() }?.let { if (texts.lastOrNull() != it) texts += it }
+                    MeetingRepository.get(id)?.status == MeetingStatus.RECORDED
+                }
+                id
+            }
+            // Ohne automatische Verarbeitung hört die Live-Mitschrift mit der Aufnahme auf (laufendes Fenster wird fertig)
+            LiveTranscriber.takeover(id)
+            TestEnv.log("Live-Text während der Aufnahme: ${texts.size} Stände, zuletzt: ${texts.lastOrNull()}")
+            assertTrue("kein Live-Text während der Aufnahme", texts.isNotEmpty())
+            val m = MeetingRepository.get(id)!!
+            val live = LiveWords.load(m.audioFile, LiveWords.PARAKEET_MODEL)
+            assertNotNull("live-words.json fehlt", live)
+            assertTrue("keine Live-Fenster", live!!.windows.isNotEmpty())
+
+            MappedPcm16Audio.open(m.audioFile, File(context.cacheDir, "audio")).use { audio ->
+                val t = Transcriber(set, "de")
+                val chunks = t.planChunks(t.diarize(audio, 0) { true }, audio)
+                val normal = t.transcribe(audio, chunks) { _, _, _ -> true }
+                t.live = LiveWords.Lookup(live)
+                val withLive = t.transcribe(audio, chunks) { _, _, _ -> true }
+                TestEnv.log("Live-Mitschrift: ${t.liveReused} von ${t.windowCount} Fenstern übernommen")
+                assertTrue("kein Fenster übernommen", t.liveReused >= 1)
+                assertEquals("Ergebnis mit Live-Mitschrift weicht ab", normal, withLive)
+                assertTranscriptSane(withLive, audio.durationSec)
+            }
+        } finally {
+            de.protokollki.audio.Recorder.testSource = null
+            LiveTranscriber.ignoreDeviceLimitForTests = false
+        }
     }
 
     @Test

@@ -63,6 +63,14 @@ object ModelManager {
 
     fun isInstalled(set: ModelSet) = filesOf(set).all(::isComplete)
 
+    /** Nur die Spracherkennung des Pakets liegt vollständig vor (für die Live-Mitschrift). */
+    fun isAsrInstalled(set: ModelSet) = ::dir.isInitialized && isComplete(set.whisper)
+
+    /** Größe der Spracherkennungs-Dateien auf der Platte (Bytes). */
+    fun asrBytes(set: ModelSet): Long =
+        if (set.whisper.extract.isEmpty()) File(dir, set.whisper.target).length()
+        else set.whisper.extract.values.sumOf { File(dir, it).length() }
+
     fun selectSet(id: String?) {
         AppSettings.update { it.copy(modelSetId = id) }
         val set = ModelCatalog.byId(id) ?: _state.value.recommended

@@ -234,6 +234,29 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val liveCapable = remember { de.protokollki.engine.LiveTranscriber.deviceCapable(context) }
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Live-Mitschrift", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (liveCapable) "Text schon während der Aufnahme erkennen und anzeigen. Danach ist das " +
+                                    "Protokoll schneller fertig. Pausiert bei schwachem Akku oder Wärme."
+                                else "Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.liveTranscript && liveCapable,
+                            enabled = liveCapable,
+                            onCheckedChange = { v -> AppSettings.update { it.copy(liveTranscript = v) } },
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,

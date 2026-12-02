@@ -10,11 +10,13 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import de.protokollki.audio.Recorder
 import de.protokollki.audio.importAudio
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.engine.AskEngine
+import de.protokollki.engine.LiveTranscriber
 import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.ModelSet
@@ -46,6 +48,7 @@ import java.util.concurrent.atomic.AtomicLong
  *     für dieses Handy empfiehlt; mit `-e modelSet premium` ein bestimmtes Paket.
  *  2. meeting.wav (69 s, 3 Personen) bis zum fertigen Protokoll verarbeiten, PDF und Word exportieren.
  *  3. Lange Besprechung (lang.wav, 4,7 min) – prüft den Speicher beim Schreiben des Protokolls.
+ *  4. Aufnahme mit Live-Mitschrift (Datei in Echtzeit statt Mikrofon) bis zum fertigen Protokoll.
  *
  * Jede wichtige Messung wird als Zeile „PKREPORT schlüssel=wert“ ins Systemprotokoll geschrieben;
  * der Workflow liest sie aus und baut daraus den Bericht. Die Tests laufen in Namensreihenfolge
@@ -258,6 +261,7 @@ class RealDeviceTest {
     fun step2_meetingWav_toFinishedProtocol_andExport() {
         prepareForProcessing()
         val m = processFile("kurz", TestEnv.meetingWav(), timeoutMin = 15)
+        importedTranscript["kurz"] = m.segments.joinToString(" ") { it.text }
         assertTrue("${m.speakers.size} Sprecher, erwartet 2–4", m.speakers.size in 2..4)
         assertTrue("keine Aufgaben erkannt", m.tasks.isNotEmpty())
         val pdf = Exporter.export(context, m, ExportFormat.PDF)
@@ -273,8 +277,77 @@ class RealDeviceTest {
     fun step3_longMeeting_toFinishedProtocol() {
         prepareForProcessing()
         val m = processFile("lang", assetToCache("scenarios/out/lang.wav"), timeoutMin = 25)
+        importedTranscript["lang"] = m.segments.joinToString(" ") { it.text }
         assertTrue("keine Aufgaben in der langen Besprechung", m.tasks.isNotEmpty())
         AskEngine.releaseNow()
         TestEnv.resetAppState()
+    }
+
+    // ================================================================ 4. Aufnahme mit Live-Mitschrift
+
+    /**
+     * Wie eine echte Aufnahme mit Live-Mitschrift: Im Test Lab spricht niemand ins Mikrofon, deshalb
+     * „nimmt“ die Testquelle des Recorders eine Datei in Echtzeit auf – mit Vordergrunddienst, Live-
+     * Mitschrift, Akku-/Wärme-/Speicherprüfungen und automatischer Verarbeitung wie bei „Fertig“.
+     * Standard: meeting.wav (69 s, vergleichbar mit Schritt 2); `-e live lang`: lang.wav (4,7 min, wie
+     * Schritt 3); `-e live aus`: überspringen. Gemessen: Zeit von „Fertig“ bis zum Protokoll,
+     * übernommene Fenster, Akku und Wärme während der Aufnahme, gleiches Transkript wie beim Import.
+     */
+    @Test
+    fun step4_recordingWithLiveTranscript_toFinishedProtocol() {
+        val variant = arg("live") ?: "kurz"
+        if (variant == "aus") { report("live", "übersprungen"); return }
+        prepareForProcessing()
+        val (key, wav) = if (variant == "lang") "lang" to assetToCache("scenarios/out/lang.wav") else "kurz" to TestEnv.meetingWav()
+        val label = "live_$key"
+        report("$label.geraet_geeignet", LiveTranscriber.deviceCapable(context))
+        de.protokollki.data.AppSettings.update { it.copy(autoProcess = true, liveTranscript = true) }
+        Recorder.testSource = wav
+        Recorder.testSpeed = 1f
+        var maxWindows = 0
+        val paused = linkedSetOf<String>()
+        var stopAt = 0L
+        try {
+            val run = measured(label) {
+                TestEnv.withAppInForeground {
+                    val id = Recorder.start(context)
+                    TestEnv.waitUntil("Aufnahme aus Datei beendet", 20 * 60_000L, pollMs = 2_000,
+                        describe = { "${MeetingRepository.get(id)?.status} ${LiveTranscriber.state.value}" }) {
+                        val st = LiveTranscriber.state.value
+                        if (st.meetingId == id) maxWindows = maxOf(maxWindows, st.windows)
+                        st.pausedReason?.let { paused += it }
+                        MeetingRepository.get(id)?.status != MeetingStatus.RECORDING
+                    }
+                    stopAt = SystemClock.elapsedRealtime()
+                    TestEnv.awaitProcessing(id, timeoutMs = 25 * 60_000L, from = MeetingStatus.RECORDED)
+                }
+            }
+            val m = run.meeting
+            val afterStop = (SystemClock.elapsedRealtime() - stopAt) / 1000
+            report("$label.status", m.status)
+            report("$label.fehler", m.error)
+            report("$label.sekunden_nach_fertig", afterStop)
+            report("$label.live_fenster_bei_fertig", maxWindows)
+            report("$label.pausiert", paused.joinToString().ifEmpty { "nie" })
+            LiveTranscriber.lastReuse?.let { (reused, total) -> report("$label.wiederverwendet", "$reused von $total") }
+            val text = m.segments.joinToString(" ") { it.text }
+            importedTranscript[key]?.let { report("$label.transkript_wie_import", it == text) }
+            assertNull("[$label] Fehler: ${m.error}", m.error)
+            assertEquals("[$label] Protokoll nicht fertig", MeetingStatus.DONE, m.status)
+            assertTrue("[$label] kein Transkript", m.segments.isNotEmpty())
+            if (LiveTranscriber.deviceCapable(context)) {
+                assertTrue("[$label] Live-Mitschrift hat kein Fenster erkannt (pausiert: $paused)",
+                    maxWindows > 0 || paused.isNotEmpty())
+            }
+        } finally {
+            Recorder.testSource = null
+            AskEngine.releaseNow()
+            TestEnv.resetAppState()
+        }
+    }
+
+    companion object {
+        /** Transkripte aus Schritt 2/3 (Import) zum Vergleich mit der Aufnahme in Schritt 4. */
+        val importedTranscript = mutableMapOf<String, String>()
     }
 }

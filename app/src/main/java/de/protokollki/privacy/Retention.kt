@@ -33,6 +33,8 @@ object Retention {
                 if (gone) {
                     // Reste einer abgebrochenen Reparatur/Konvertierung gleich mit entfernen
                     File(f.parentFile, f.name + ".tmp").delete()
+                    // Zwischenstand der Live-Mitschrift (Text aus dieser Aufnahme) gleich mit
+                    runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
                     MeetingRepository.update(m.id) { it.copy(audioDeleted = true) }
                     count++
                 }

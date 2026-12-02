@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -55,15 +57,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -75,6 +82,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.AppSettings
+import de.protokollki.engine.LiveState
+import de.protokollki.engine.LiveTranscriber
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolTemplate
@@ -101,6 +110,7 @@ fun RecordingScreen(
 ) {
     val context = LocalContext.current
     val rec by Recorder.state.collectAsStateWithLifecycle()
+    val live by LiveTranscriber.state.collectAsStateWithLifecycle()
 
     // Bildschirm während der Aufnahme anlassen
     val view = LocalView.current
@@ -278,13 +288,15 @@ fun RecordingScreen(
                         fontWeight = FontWeight.Light,
                         style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
                     )
-                    Spacer(Modifier.height(40.dp))
+                    val liveId = rec.meetingId ?: meetingId
+                    val showLive = liveId != null && live.meetingId == liveId && (live.running || live.text.isNotEmpty())
+                    Spacer(Modifier.height(if (showLive) 24.dp else 40.dp))
                     Waveform(
                         levels = rec.levels,
                         paused = rec.paused || !rec.active,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(150.dp)
+                            .height(if (showLive) 100.dp else 150.dp)
                             .padding(horizontal = 24.dp),
                     )
                     Spacer(Modifier.height(24.dp))
@@ -301,13 +313,17 @@ fun RecordingScreen(
                         onClick = { showAgenda = true },
                     )
                     Spacer(Modifier.height(20.dp))
-                    Text(
-                        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 40.dp),
-                    )
+                    if (showLive) {
+                        LiveTranscriptPanel(live)
+                    } else {
+                        Text(
+                            "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.6f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 40.dp),
+                        )
+                    }
                 }
 
                 // Bedienelemente
@@ -369,6 +385,66 @@ fun RecordingScreen(
                 TextButton(onClick = { confirmDiscard = false }) { Text("Weiter aufnehmen") }
             },
         )
+    }
+}
+
+/**
+ * Live-Mitschrift während der Aufnahme: dezent, ohne Sprecher, scrollt mit dem neuesten Text mit.
+ * Der endgültige Text (mit Sprechern) entsteht bei der Verarbeitung.
+ */
+@Composable
+fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
+    val scroll = rememberScrollState()
+    // Neuer Text: ans Ende scrollen
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.maxValue }.collect { scroll.animateScrollTo(it) }
+    }
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Live-Mitschrift · vorläufig, ohne Sprecher",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.5f),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            state.pausedReason?.let {
+                Text(
+                    "pausiert: $it",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.5f),
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.05f))
+                // Oben weich ausblenden: älterer Text verschwindet nach oben
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Black),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(
+                state.text.ifEmpty { "Der Text erscheint nach etwa einer halben Minute …" },
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = if (state.text.isEmpty()) 0.45f else 0.72f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll),
+            )
+        }
     }
 }
 

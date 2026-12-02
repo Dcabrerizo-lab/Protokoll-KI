@@ -24,6 +24,8 @@ import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.Speaker
 import de.protokollki.engine.LlmException
+import de.protokollki.engine.LiveTranscriber
+import de.protokollki.engine.LiveWords
 import de.protokollki.engine.LocalLlm
 import de.protokollki.engine.LocalLlmModel
 import de.protokollki.engine.ModelManager
@@ -216,6 +218,14 @@ class ProcessingService : LifecycleService() {
         MeetingRepository.update(id) { it.copy(speakers = speakers, segments = emptyList()) }
 
         val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
+        // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
+        // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
+        val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
+        if (set.whisperPrefix == "parakeet" && audioFile.isNotEmpty()) {
+            progress(id, MeetingStatus.TRANSCRIBING, 0.2f, "Übernehme Live-Mitschrift …")
+            LiveTranscriber.takeover(id)
+            transcriber.live = LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.let { LiveWords.Lookup(it) }
+        }
         t0 = System.currentTimeMillis()
         val raw = transcriber.transcribe(samples, chunks) { done, total, partial ->
             MeetingRepository.update(id, persist = false) {
@@ -230,6 +240,9 @@ class ProcessingService : LifecycleService() {
         }
         if (cancelled.get()) return
         de.protokollki.engine.Timing.since("text", t0, "${raw.size} Beiträge")
+        if (transcriber.live != null) LiveTranscriber.lastReuse = transcriber.liveReused to transcriber.windowCount
+        // Erledigt: Zwischenergebnisse der Live-Mitschrift werden nicht mehr gebraucht
+        if (audioFile.isNotEmpty()) runCatching { LiveWords.delete(audioFile) }
         // Eigenes Wörterbuch: Namen und Fachbegriffe richtig schreiben
         val segments = if (vocab.isEmpty()) raw
         else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab)) }

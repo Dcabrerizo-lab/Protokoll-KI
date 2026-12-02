@@ -15,6 +15,7 @@ import de.protokollki.data.AppSettings
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.engine.DiskSpace
+import de.protokollki.engine.LiveTranscriber
 import de.protokollki.service.ProcessingService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,14 @@ object Recorder {
 
     private val _state = MutableStateFlow(RecState())
     val state: StateFlow<RecState> = _state.asStateFlow()
+
+    /**
+     * Nur für Tests (Debug-Intent, Gerätetests): statt des Mikrofons wird diese WAV-Datei (16 kHz / mono /
+     * PCM16) im Takt der Echtzeit × [testSpeed] „aufgenommen“ – mit allem, was dazugehört (Pause,
+     * Live-Mitschrift, Abschluss). Am Dateiende endet die Aufnahme wie mit „Fertig“.
+     */
+    @Volatile var testSource: File? = null
+    @Volatile var testSpeed: Float = 1f
 
     @Volatile private var paused = false
     @Volatile private var stopRequested = false
@@ -145,7 +154,8 @@ object Recorder {
         if (!s.active || id == null || stopRequested) return false
         if (thread != null) return true
         if (appContext == null) appContext = service.applicationContext
-        val t = Thread({ captureLoop(id) }, "ProtokollKI-Aufnahme")
+        val source = testSource
+        val t = Thread({ if (source != null) fileCaptureLoop(id, source, testSpeed) else captureLoop(id) }, "ProtokollKI-Aufnahme")
         t.priority = Thread.MAX_PRIORITY
         thread = t
         t.start()
@@ -209,6 +219,7 @@ object Recorder {
 
             val w = WavWriter(File(meeting.audioFile))
             writer = w
+            startLive(id, meeting.audioFile)
             rec.startRecording()
             if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 throw IllegalStateException(
@@ -285,6 +296,74 @@ object Recorder {
         finish(id, samples, error)
     }
 
+    /** Live-Mitschrift zur Aufnahme starten; darf die Aufnahme nie stören. */
+    private fun startLive(id: String, audioFile: String) {
+        val ctx = appContext ?: return
+        runCatching { LiveTranscriber.start(ctx, id, audioFile) }
+            .onFailure { Log.w(TAG, "Live-Mitschrift nicht gestartet", it) }
+    }
+
+    /** Wie [captureLoop], aber aus einer Datei statt vom Mikrofon (nur Tests, siehe [testSource]). */
+    private fun fileCaptureLoop(id: String, source: File, speed: Float) {
+        var samples = 0L
+        var error: String? = null
+        var writer: WavWriter? = null
+        try {
+            val meeting = MeetingRepository.get(id) ?: throw IllegalStateException("Besprechung nicht gefunden.")
+            val info = WavIO.checkedInfo(source)
+            if (info.format != 1 || info.channels != 1 || info.sampleRate != RATE || info.bitsPerSample != 16) {
+                throw IllegalStateException("Testquelle muss 16 kHz / mono / PCM16 sein.")
+            }
+            val w = WavWriter(File(meeting.audioFile))
+            writer = w
+            startLive(id, meeting.audioFile)
+            val levels = ArrayDeque<Float>(MAX_LEVELS + 1)
+            val buf = ShortArray(CHUNK)
+            val bytes = ByteArray(CHUNK * 2)
+            var consumed = 0L
+            val t0 = System.nanoTime()
+            val factor = speed.coerceIn(0.1f, 100f)
+            java.io.RandomAccessFile(source, "r").use { raf ->
+                raf.seek(info.dataOffset)
+                var left = info.dataSize / 2
+                while (!stopRequested && left > 0) {
+                    val n = minOf(CHUNK.toLong(), left).toInt()
+                    raf.readFully(bytes, 0, n * 2)
+                    for (i in 0 until n) {
+                        buf[i] = ((bytes[2 * i].toInt() and 0xFF) or (bytes[2 * i + 1].toInt() shl 8)).toShort()
+                    }
+                    left -= n
+                    consumed += n
+                    // Takt wie ein Mikrofon: erst liefern, wenn die Zeit dafür vergangen ist
+                    val due = t0 + (consumed * 1_000_000_000.0 / RATE / factor).toLong()
+                    val wait = (due - System.nanoTime()) / 1_000_000
+                    if (wait > 0) Thread.sleep(wait)
+                    if (paused) continue
+                    w.write(buf, n)
+                    samples += n
+                    levels.addLast(levelFromPcm16(buf, n))
+                    while (levels.size > MAX_LEVELS) levels.removeFirst()
+                    val snapshot = levels.toList()
+                    _state.update {
+                        if (it.meetingId == id && it.active) it.copy(elapsedMs = samples * 1000L / RATE, levels = snapshot) else it
+                    }
+                }
+            }
+            // Dateiende: wie „Fertig“
+            if (!stopRequested) {
+                stopRequested = true
+                _state.update { if (it.meetingId == id) it.copy(active = false, paused = false) else it }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Aufnahmefehler (Testquelle)", e)
+            error = e.message ?: "Unbekannter Fehler bei der Aufnahme."
+        } finally {
+            runCatching { writer?.close() }
+        }
+        writer?.let { samples = minOf(samples, it.samplesWritten) }
+        finish(id, samples, error)
+    }
+
     /** Öffnet das Mikrofon erneut (bis zu ~30 s, solange nicht beendet wird). */
     private fun reopenRecord(bufBytes: Int): AudioRecord? {
         repeat(30) {
@@ -326,6 +405,10 @@ object Recorder {
     private fun finish(id: String, samples: Long, error: String?) {
         val ctx = appContext
         val duration = samples / RATE.toFloat()
+        // Live-Mitschrift: bei anschließender Verarbeitung weiterarbeiten, bis diese übernimmt
+        runCatching {
+            LiveTranscriber.recordingFinished(id, samples, continueAfter = samples > 0L && AppSettings.state.value.autoProcess)
+        }
         if (samples <= 0L) {
             markError(id, error ?: "Die Aufnahme ist leer.")
         } else {

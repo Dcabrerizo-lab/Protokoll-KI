@@ -21,6 +21,7 @@ data class SettingsState(
     val defaultTemplate: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
     val vocabulary: List<String> = emptyList(), // eigene Fachbegriffe/Namen für bessere Erkennung
     val organization: String = "",           // Name der Einrichtung (Kopfzeile formaler Protokolle)
+    val liveTranscript: Boolean = true,      // Live-Mitschrift während der Aufnahme (wo das Gerät es kann)
 )
 
 object AppSettings {
@@ -48,6 +49,7 @@ object AppSettings {
             vocabulary = (prefs.getString("vocabulary", "") ?: "").split("\n")
                 .map { it.trim() }.filter { it.isNotEmpty() },
             organization = prefs.getString("organization", "") ?: "",
+            liveTranscript = prefs.getBoolean("liveTranscript", true),
         )
     }
 
@@ -68,6 +70,7 @@ object AppSettings {
             .putString("defaultTemplate", s.defaultTemplate.name)
             .putString("vocabulary", s.vocabulary.joinToString("\n"))
             .putString("organization", s.organization)
+            .putBoolean("liveTranscript", s.liveTranscript)
             .apply()
     }
 }
