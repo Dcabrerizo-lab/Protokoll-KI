@@ -167,7 +167,72 @@ def _md(s: str) -> str:
     return "".join(out)
 
 
-def render_markdown(blocks: list[Block]) -> str:
+# ------------------------------------------------------------------ Mindmap (wie engine/MindMap.kt)
+
+MINDMAP_HEADING = "Mindmap"
+LEAF_MAX, BRANCH_MAX, ROOT_MAX = 60, 40, 50
+
+
+def shorten(s: str, max_len: int = LEAF_MAX) -> str:
+    """Kürzt auf höchstens max_len Zeichen, möglichst an einer Wortgrenze, mit „…“."""
+    t = re.sub(r"\s+", " ", s).strip()
+    if len(t) <= max_len:
+        return t
+    cut = t[:max_len - 1]
+    space = cut.rfind(" ")
+    if space >= max_len * 0.6:
+        cut = cut[:space]
+    return cut.rstrip(" ,;:-–.") + "…"
+
+
+def mindmap_tree(m: Meeting) -> tuple[str, list[tuple[str, list[str]]]]:
+    """(Titel, [(Ast, [Blätter])]) – Themen, dann Beschlüsse, Aufgaben, offene Punkte."""
+    s = m.summary
+    branches: list[tuple[str, list[str]]] = []
+    for t in s.topics:
+        leaves = [shorten(p) for p in t.points if p.strip()]
+        if t.title.strip() or leaves:
+            branches.append((shorten(t.title.strip() or "Thema", BRANCH_MAX), leaves))
+    dec = [shorten(d) for d in s.decisions if d.strip()]
+    if dec:
+        branches.append(("Beschlüsse", dec))
+    tasks = []
+    for t in m.tasks:
+        if not t.text.strip():
+            continue
+        owner = t.owner.strip()
+        label = t.text if not owner or owner.lower() == "offen" else f"{owner}: {t.text.strip()}"
+        tasks.append(shorten(label))
+    if tasks:
+        branches.append(("Aufgaben", tasks))
+    op = [shorten(p) for p in s.open_points if p.strip()]
+    if op:
+        branches.append(("Offene Punkte", op))
+    return shorten(m.title.strip() or "Besprechung", ROOT_MAX), branches
+
+
+def _mermaid_text(s: str) -> str:
+    t = re.sub(r"[()\[\]{}\r\n\t]", " ", s).replace('"', "'").replace("`", "'")
+    while "::" in t:
+        t = t.replace("::", ":")
+    return re.sub(r"\s+", " ", t).strip() or "–"
+
+
+def mindmap_mermaid(m: Meeting) -> str | None:
+    """Mermaid-`mindmap` für den Markdown-Export; None bei Wortprotokoll oder ohne Inhalt."""
+    if m.mode != "ERGEBNIS":
+        return None
+    root, branches = mindmap_tree(m)
+    if not branches:
+        return None
+    out = ["mindmap", f"  root(({_mermaid_text(root)}))"]
+    for label, leaves in branches:
+        out.append("    " + _mermaid_text(label))
+        out += ["      " + _mermaid_text(leaf) for leaf in leaves]
+    return "\n".join(out) + "\n"
+
+
+def render_markdown(blocks: list[Block], mindmap: str | None = None) -> str:
     out: list[str] = []
     for bl in blocks:
         k = bl.kind
@@ -199,6 +264,8 @@ def render_markdown(blocks: list[Block]) -> str:
                 out.append(f"\n{_md(SIGNATURE_LINE)}  \n{SIGNATURE_PLACE_DATE}  \n**{_md(role)}**"
                            + (f" ({_md(name)})" if name else "") + "\n\n")
         elif k == "note":
+            if mindmap and mindmap.strip():
+                out.append(f"\n## {MINDMAP_HEADING}\n\n```mermaid\n{mindmap.rstrip()}\n```\n\n")
             out.append(f"\n---\n\n*{_md(bl.text)}*\n")
     return re.sub(r"\n{3,}", "\n\n", "".join(out))
 
@@ -486,7 +553,7 @@ def export_all(m: Meeting, folder: Path, organization: str = "") -> dict[str, Pa
         "pdf": write_pdf(blocks, folder / f"{base}.pdf", m.title or "Protokoll"),
     }
     md = folder / f"{base}.md"
-    md.write_text(render_markdown(blocks), encoding="utf-8")
+    md.write_text(render_markdown(blocks, mindmap_mermaid(m)), encoding="utf-8")
     out["md"] = md
     return out
 

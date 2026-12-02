@@ -9,6 +9,7 @@ import de.protokollki.data.Speaker
 import de.protokollki.data.Summary
 import de.protokollki.data.TaskItem
 import de.protokollki.data.Topic
+import de.protokollki.engine.MindMap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -77,6 +78,21 @@ class ExportContentTest {
         assertTrue(md.contains("1. Budget steht"))
         assertTrue(md.contains("Bericht \\| schreiben"))
         assertTrue(md.contains("## Offene Punkte\n\nKeine"))
+    }
+
+    @Test
+    fun markdownMindMapBeforeFooter() {
+        val m = meeting(ProtocolMode.ERGEBNIS)
+        val md = renderMarkdown(buildBlocks(m, utc), MindMap.mermaidOrNull(m))
+        val start = md.indexOf("## $MINDMAP_HEADING\n\n```mermaid\nmindmap\n  root((Team <Jour> & Fixe))\n")
+        assertTrue(md, start > 0)
+        assertTrue(md.contains("    Budget\n      Freigabe\n      Q3\n"))
+        assertTrue(md.contains("    Aufgaben\n      Anna: Bericht | schreiben\n"))
+        // Abschnitt endet mit dem Code-Zaun, danach der Fußhinweis
+        assertTrue(md.indexOf("```\n\n---\n\n*") in start until md.indexOf(FOOTER_NOTE))
+        // ohne Mindmap bleibt der Markdown-Export unverändert
+        assertFalse(renderMarkdown(buildBlocks(m, utc)).contains("mermaid"))
+        assertEquals(null, MindMap.mermaidOrNull(meeting(ProtocolMode.WORT)))
     }
 
     @Test
