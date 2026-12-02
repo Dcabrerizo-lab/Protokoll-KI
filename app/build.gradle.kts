@@ -117,6 +117,8 @@ android {
 
     packaging {
         jniLibs { useLegacyPackaging = true }
+        // Dex-Dateien komprimiert ablegen: die APK wird ~14 MB kleiner (Download), Android entpackt sie bei der Installation
+        dex { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             // doppelte Lizenzdateien aus Test-Bibliotheken (nur Test-APK betroffen)
