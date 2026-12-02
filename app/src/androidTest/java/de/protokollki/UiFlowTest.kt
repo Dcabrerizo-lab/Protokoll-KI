@@ -269,7 +269,9 @@ class UiFlowTest {
 
         // 1) Schaltfläche in der Zusammenfassung
         scrollTo(hasText("Als Mindmap anzeigen"))
-        composeRule.onNode(hasText("Als Mindmap anzeigen") and hasClickAction()).performClick()
+        // Klick per Semantik: nach dem Scrollen kann die Schaltfläche unter der Player-Leiste liegen
+        composeRule.onNode(hasText("Als Mindmap anzeigen") and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick)
         waitFor(mindmap)
         val desc = composeRule.onNode(mindmap).fetchSemanticsNode()
             .config[SemanticsProperties.ContentDescription].joinToString()
@@ -297,7 +299,7 @@ class UiFlowTest {
             "Mindmap (SVG)", "Aufnahme (Audio)")) {
             composeRule.onNodeWithText(label).assertExists()
         }
-        composeRule.onNodeWithText("Aufnahme (Audio)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Aufnahme (Audio)").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasText("Aufnahme teilen"))
         composeRule.onNodeWithText(de.protokollki.ui.screens.AUDIO_PRIVACY_HINT).assertExists()
         composeRule.onNodeWithText("M4A (komprimiert)").assertExists()
