@@ -45,6 +45,43 @@ object TokenAlign {
         return out
     }
 
+    /** Wortlose Lücke ab dieser Länge (s) prüft [Transcriber.recognizeWindow] einzeln nach … */
+    const val GAP_MIN = 1.0f
+    /** … wenn darin mindestens so viel Sprache (s) ist; der Ausschnitt bekommt [GAP_PAD] s Rand. */
+    const val GAP_SPEECH = 0.5f
+    const val GAP_PAD = 0.3f
+
+    /** Lücken ohne Wort ab [minGap] s zwischen [start] und [end] (auch am Anfang und Ende). */
+    fun silentGaps(words: List<Word>, start: Float, end: Float, minGap: Float = GAP_MIN): List<Pair<Float, Float>> {
+        val out = mutableListOf<Pair<Float, Float>>()
+        var prev = start
+        for (w in words) {
+            if (w.start - prev >= minGap) out += prev to w.start
+            prev = maxOf(prev, w.end)
+        }
+        if (end - prev >= minGap) out += prev to end
+        return out
+    }
+
+    /**
+     * Fügt die in einer Lücke nachträglich erkannten Wörter [heard] ein: nur Wörter, deren Mitte in der Lücke
+     * liegt; am Rand doppelt erkannte Wörter (gleich wie die Nachbarn davor/danach) fallen weg.
+     */
+    fun fillGap(words: List<Word>, gap: Pair<Float, Float>, heard: List<Word>): List<Word> {
+        var add = heard.filter { (it.start + it.end) / 2 in gap.first..gap.second }
+        if (add.isEmpty()) return words
+        fun key(w: Word) = w.text.lowercase().filter { it.isLetterOrDigit() }
+        val before = words.filter { it.end <= gap.first + 1e-3f }.takeLast(4).map(::key)
+        val after = words.filter { it.start >= gap.second - 1e-3f }.take(4).map(::key)
+        for (k in minOf(4, add.size, after.size) downTo 1) {
+            if (add.takeLast(k).map(::key) == after.take(k)) { add = add.dropLast(k); break }
+        }
+        for (k in minOf(4, add.size, before.size) downTo 1) {
+            if (add.take(k).map(::key) == before.takeLast(k)) { add = add.drop(k); break }
+        }
+        return (words + add).sortedBy { it.start }
+    }
+
     /** Sprecher zu einem Zeitpunkt: Abschnitt, der ihn enthält, sonst der nächstgelegene. */
     fun speakerAt(t: Float, turns: List<Transcriber.Turn>): Int {
         if (turns.isEmpty()) return 0

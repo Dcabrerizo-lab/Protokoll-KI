@@ -145,4 +145,22 @@ class TokenAlignTest {
         assertEquals(spk[0], spk[4])        // "Wie … aus?" gehört zur Moderation
         assertEquals(2, spk[6])             // "Ich warte." bleibt eigene Stimme
     }
+
+    @Test
+    fun silentGapsAreFoundAndFilledWithoutDuplicates() {
+        fun w(t: String, a: Float) = TokenAlign.Word(t, a, a + 0.3f)
+        val words = listOf(w("Meine", 0.2f), w("Einschätzung.", 0.6f), w("Bis", 3.0f), w("zum", 3.4f))
+        // Lücke zwischen 0,9 s und 3,0 s und am Ende (3,7 bis 5 s), kurze Pausen zählen nicht
+        val gaps = TokenAlign.silentGaps(words, 0f, 5f)
+        assertEquals(2, gaps.size)
+        assertEquals(0.9f, gaps[0].first, 1e-4f); assertEquals(3.0f, gaps[0].second, 1e-4f)
+        assertEquals(3.7f, gaps[1].first, 1e-4f); assertEquals(5.0f, gaps[1].second, 1e-4f)
+        assertEquals(emptyList<Pair<Float, Float>>(), TokenAlign.silentGaps(words.take(2), 0f, 1.5f))
+        // nachträglich erkannt: Randwörter doppelt („Einschätzung.“ davor, „bis zum“ danach) und außerhalb
+        val heard = listOf(w("Einschätzung", 0.62f), w("Frau", 1.2f), w("Schmidt", 1.6f), w("beantragt", 2.1f),
+            w("bis", 2.6f), w("zum", 2.75f), w("Pflegekasse", 3.3f))
+        val filled = TokenAlign.fillGap(words, 0.9f to 3.0f, heard)
+        assertEquals(listOf("Meine", "Einschätzung.", "Frau", "Schmidt", "beantragt", "Bis", "zum"), filled.map { it.text })
+        assertEquals(words, TokenAlign.fillGap(words, 0.9f to 3.0f, emptyList()))
+    }
 }

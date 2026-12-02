@@ -392,12 +392,33 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         /**
          * Erkennt ein Fenster ([raw] = Samples ab [offset] s, vor der Verstärkung; wird verstärkt, also verändert).
          * Wörter mit Zeitstempeln der ganzen Aufnahme. Unter 0,25 s: keine Wörter.
+         *
+         * Das Modell lässt in langen Fenstern gelegentlich einen ganzen Satz aus (Testszenario: „Dann vereinbaren
+         * wir: Frau Schmidt beantragt …“ fehlte je nach Pegel). Wortlose Lücken, in denen gesprochen wird, werden
+         * darum einzeln noch einmal erkannt ([TokenAlign.silentGaps], [TokenAlign.fillGap]). Messung 02.12. auf
+         * 19 Testszenarien: Wortfehler 18,3 % → 16,6 % (Durcheinander-Reden 34 % → 19 %), Rechenzeit +9 %;
+         * nur das Fernmikrofon wird etwas schlechter (43,6 % → 45,3 %).
          */
         fun recognizeWindow(rec: OfflineRecognizer, raw: FloatArray, gain: Float, offset: Float): List<TokenAlign.Word> {
             if (raw.size < 16000 / 4) return emptyList()
+            val samples = AudioLevel.applyGain(raw, gain)
+            var words = decode(rec, samples, offset)
+            for (gap in TokenAlign.silentGaps(words, offset, offset + samples.size / 16000f)) {
+                val a = ((gap.first - offset) * 16000).toInt()
+                val b = ((gap.second - offset) * 16000).toInt()
+                if (AudioLevel.speechSeconds(samples, a, b) < TokenAlign.GAP_SPEECH) continue
+                val pa = (a - (TokenAlign.GAP_PAD * 16000).toInt()).coerceAtLeast(0)
+                val pb = (b + (TokenAlign.GAP_PAD * 16000).toInt()).coerceAtMost(samples.size)
+                if (pb - pa < 16000 / 4) continue
+                words = TokenAlign.fillGap(words, gap, decode(rec, samples.copyOfRange(pa, pb), offset + pa / 16000f))
+            }
+            return words
+        }
+
+        private fun decode(rec: OfflineRecognizer, samples: FloatArray, offset: Float): List<TokenAlign.Word> {
             val stream = rec.createStream()
             try {
-                stream.acceptWaveform(AudioLevel.applyGain(raw, gain), 16000)
+                stream.acceptWaveform(samples, 16000)
                 rec.decode(stream)
                 val r = rec.getResult(stream)
                 return TokenAlign.words(r.tokens, r.timestamps, r.durations, offset)

@@ -166,6 +166,76 @@ def tokens_to_words(tokens, timestamps, durations, offset: float) -> list[Word]:
     return out
 
 
+GAP_MIN, GAP_SPEECH, GAP_PAD = 1.0, 0.5, 0.3   # wie TokenAlign in der App
+_SPEECH_RMS = 0.0079                           # -42 dBFS, wie AudioLevel.speechSeconds
+_FRAME = 400
+
+
+def speech_seconds(samples: np.ndarray, a: int, b: int) -> float:
+    """Sekunden mit Sprache (25-ms-Rahmen über -42 dBFS) zwischen Index a und b."""
+    seg = samples[max(0, a):min(b, len(samples))]
+    n = len(seg) // _FRAME
+    if n == 0:
+        return 0.0
+    rms = np.sqrt((seg[:n * _FRAME].astype(np.float64).reshape(n, _FRAME) ** 2).mean(axis=1))
+    return float((rms > _SPEECH_RMS).sum()) * _FRAME / RATE
+
+
+def silent_gaps(words: list[Word], start: float, end: float, min_gap: float = GAP_MIN) -> list[tuple[float, float]]:
+    """Lücken ohne Wort ab min_gap s (auch am Anfang und Ende)."""
+    out, prev = [], start
+    for w in words:
+        if w.start - prev >= min_gap:
+            out.append((prev, w.start))
+        prev = max(prev, w.end)
+    if end - prev >= min_gap:
+        out.append((prev, end))
+    return out
+
+
+def fill_gap(words: list[Word], gap: tuple[float, float], heard: list[Word]) -> list[Word]:
+    """Nachträglich erkannte Wörter einer Lücke einfügen, am Rand doppelte weglassen (wie TokenAlign.fillGap)."""
+    add = [w for w in heard if gap[0] <= (w.start + w.end) / 2 <= gap[1]]
+    if not add:
+        return words
+
+    def key(w: Word) -> str:
+        return "".join(c for c in w.text.lower() if c.isalnum())
+    before = [key(w) for w in words if w.end <= gap[0] + 1e-3][-4:]
+    after = [key(w) for w in words if w.start >= gap[1] - 1e-3][:4]
+    for k in range(min(4, len(add), len(after)), 0, -1):
+        if [key(w) for w in add[-k:]] == after[:k]:
+            add = add[:-k]
+            break
+    for k in range(min(4, len(add), len(before)), 0, -1):
+        if [key(w) for w in add[:k]] == before[-k:]:
+            add = add[k:]
+            break
+    return sorted(words + add, key=lambda w: w.start)
+
+
+def recognize_window(rec, piece: np.ndarray, offset: float) -> list[Word]:
+    """Ein Fenster erkennen (schon verstärkt); wortlose Lücken mit Sprache einzeln nachprüfen, weil das Modell
+    in langen Fenstern gelegentlich einen ganzen Satz auslässt (wie Transcriber.recognizeWindow)."""
+    def decode(x: np.ndarray, off: float) -> list[Word]:
+        st = rec.create_stream()
+        st.accept_waveform(RATE, x)
+        rec.decode_stream(st)
+        r = st.result
+        return tokens_to_words(list(r.tokens), list(r.timestamps), list(getattr(r, "durations", []) or []) or None, off)
+
+    words = decode(piece, offset)
+    for g0, g1 in silent_gaps(words, offset, offset + len(piece) / RATE):
+        a, b = int((g0 - offset) * RATE), int((g1 - offset) * RATE)
+        if speech_seconds(piece, a, b) < GAP_SPEECH:
+            continue
+        pa, pb = max(0, a - int(GAP_PAD * RATE)), min(len(piece), b + int(GAP_PAD * RATE))
+        if pb - pa < RATE // 4:
+            continue
+        words = fill_gap(words, (g0, g1), decode(piece[pa:pb], offset + pa / RATE))
+    return words
+
+
 def speaker_at(t: float, turns: list[Turn]) -> int:
     if not turns:
         return 0
@@ -241,8 +311,8 @@ MERGE_ABOVE = 0.55   # wie TokenAlign.MERGE_ABOVE in der App
 
 def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float, float], np.ndarray | None],
                     iters: int = 3, merge_above: float = MERGE_ABOVE, min_speakers: int = 0) -> list[int]:
-    """Nachclustering wie in der App (TokenAlign.refineSpeakers): je Satz ein Stimm-Vektor, sehr ähnliche
-    Stimmen zusammenlegen, dann jeden Satz dem ähnlichsten Sprecher zuordnen."""
+    """Nachclustering wie in der App (TokenAlign.refineSpeakers): je Satz ein Stimm-Vektor, jeden Satz dem
+    ähnlichsten Sprecher zuordnen, sehr ähnliche Stimmen zusammenlegen, dann erneut zuordnen."""
     spk = [speaker_at((w.start + w.end) / 2, turns) for w in words]
     sents: list[range] = []
     start = 0
@@ -278,6 +348,23 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
             dur[lab[j]] = dur.get(lab[j], 0.0) + d
         return {k: c / max(1e-9, float(np.linalg.norm(c))) for k, c in cent.items()}, dur
 
+    def reassign():
+        for _ in range(iters):
+            cent, _ = centroids()
+            if len(cent) < 2:
+                break
+            changed = False
+            for j, (v, _) in embs.items():
+                k = max(cent, key=lambda c: float(cent[c] @ v))
+                if k != lab[j]:
+                    lab[j] = k
+                    changed = True
+            if not changed:
+                break
+
+    # Erst zuordnen: Grenzfehler der Sprechererkennung verfälschen sonst die Mittelwerte kurzer Stimmen
+    if merge_above > 0:
+        reassign()
     while merge_above > 0:
         cent, dur = centroids()
         if len(cent) < 2 or len(cent) <= min_speakers:
@@ -292,19 +379,8 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
         if best < merge_above:
             break
         keep, gone = pair if dur[pair[0]] >= dur[pair[1]] else (pair[1], pair[0])
-        lab = [keep if x == gone else x for x in lab]
-    for _ in range(iters):
-        cent, _ = centroids()
-        if len(cent) < 2:
-            break
-        changed = False
-        for j, (v, _) in embs.items():
-            k = max(cent, key=lambda c: float(cent[c] @ v))
-            if k != lab[j]:
-                lab[j] = k
-                changed = True
-        if not changed:
-            break
+        lab[:] = [keep if x == gone else x for x in lab]
+    reassign()
     out = list(spk)
     for j, r in enumerate(sents):
         for i in r:
@@ -335,13 +411,8 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
         a = min(max(int(wa * RATE), 0), len(samples))
         b = min(max(int(wb * RATE), a), len(samples))
         if b - a >= RATE // 4:
-            st = rec.create_stream()
             piece = samples[a:b] if g == 1.0 else np.clip(samples[a:b] * g, -1, 1).astype(np.float32)
-            st.accept_waveform(RATE, piece)
-            rec.decode_stream(st)
-            r = st.result
-            words += tokens_to_words(list(r.tokens), list(r.timestamps),
-                                     list(getattr(r, "durations", []) or []) or None, wa)
+            words += recognize_window(rec, piece, wa)
         segments = [Segment(x.speaker_id, x.start, x.end, clean(x.text))
                     for x in words_to_segments(words, chunks, renumber=False)]
         segments = [x for x in segments if x.text]

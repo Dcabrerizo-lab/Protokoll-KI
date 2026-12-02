@@ -82,6 +82,18 @@ object AudioLevel {
         return samples
     }
 
+    /** Pegel, ab dem ein Rahmen als Sprache zählt (-42 dBFS, nach der Verstärkung). */
+    private const val SPEECH_RMS = 0.0079f
+
+    /** Sekunden mit Sprache (Rahmen über [SPEECH_RMS]) in [samples] von Index [from] bis [to]. */
+    fun speechSeconds(samples: FloatArray, from: Int, to: Int): Float {
+        var n = 0
+        var i = from.coerceAtLeast(0)
+        val end = to.coerceAtMost(samples.size)
+        while (i + FRAME <= end) { if (frameRms(samples, i) > SPEECH_RMS) n++; i += FRAME }
+        return n * FRAME / 16000f
+    }
+
     fun normalize(samples: FloatArray): FloatArray {
         val g = gain(samples)
         if (g in 0.9f..1.1f) return samples
