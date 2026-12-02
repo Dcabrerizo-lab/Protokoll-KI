@@ -26,6 +26,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
@@ -103,6 +105,26 @@ class UiFlowTest {
 
     private fun waitFor(matcher: SemanticsMatcher, timeoutMs: Long = 10_000, unmerged: Boolean = false) {
         composeRule.waitUntil(timeoutMs) { exists(matcher, unmerged) }
+    }
+
+    /**
+     * Activity neu erzeugen; hängt das länger als 60 s, scheitert der Test mit den Stacks aller
+     * Threads (statt den ganzen Lauf bis zum Abbruch zu blockieren).
+     */
+    private fun recreateOrDumpThreads() {
+        val err = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val t = Thread({ runCatching { composeRule.activityRule.scenario.recreate() }.onFailure { err.set(it) } },
+            "pk-test-recreate")
+        t.start()
+        t.join(60_000)
+        if (t.isAlive) {
+            val dump = Thread.getAllStackTraces().entries.joinToString("\n\n") { (th, st) ->
+                "\"${th.name}\" ${th.state}\n" + st.take(25).joinToString("\n") { "    at $it" }
+            }
+            android.util.Log.e("PK-TEST", "recreate hängt:\n$dump")
+            throw AssertionError("Neuerstellen der Activity hängt > 60 s. Threads:\n$dump")
+        }
+        err.get()?.let { throw it }
     }
 
     /** Scrollt die (einzige) Liste des Bildschirms, bis [matcher] sichtbar ist. */
@@ -186,13 +208,22 @@ class UiFlowTest {
         val visible = (0 until all.fetchSemanticsNodes().size).first { i ->
             runCatching { all[i].assertIsDisplayed() }.isSuccess
         }
-        all[visible].performClick()
-        waitFor(hasText("Im Transkript zeigen"), timeoutMs = 20_000, unmerged = true)
-        composeRule.onNodeWithText("Zitat", substring = true).assertExists()
-        assertTrue("Zitatkarte zeigt keinen Redebeitrag der Besprechung",
-            seed.audio.segments.any { exists(hasText("„${it.text}“")) })
-
-        composeRule.onNodeWithText("Im Transkript zeigen").performClick()
+        // Die Zitatkarte blendet sich nach 9 s aus. Mit automatisch vorlaufender Testuhr kann sie
+        // verschwinden, bevor sie geprüft wird – daher die Uhr hier von Hand weiterstellen.
+        composeRule.mainClock.autoAdvance = false
+        try {
+            // Klick als Semantik-Aktion: ein Fingertipp auf die Mitte kann den angehefteten Reiterkopf
+            // treffen, wenn der Beleg knapp darunter liegt
+            all[visible].performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.mainClock.advanceTimeBy(1_500)
+            assertTrue("Zitatkarte erscheint nicht", exists(hasText("Im Transkript zeigen"), unmerged = true))
+            composeRule.onNodeWithText("Zitat", substring = true).assertExists()
+            assertTrue("Zitatkarte zeigt keinen Redebeitrag der Besprechung",
+                seed.audio.segments.any { exists(hasText("„${it.text}“")) })
+            composeRule.onNodeWithText("Im Transkript zeigen").performClick()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
         composeRule.onNode(tab("Transkript")).assertIsSelected()
     }
 
@@ -342,7 +373,7 @@ class UiFlowTest {
         composeRule.onNode(tab("Aufgaben")).performClick()
         composeRule.onNode(tab("Aufgaben")).assertIsSelected()
 
-        composeRule.activityRule.scenario.recreate()
+        recreateOrDumpThreads()
         waitFor(tab("Aufgaben") and isSelected(), timeoutMs = 15_000)
         waitFor(hasText("0 von ${seed.audio.tasks.size} erledigt"))
 

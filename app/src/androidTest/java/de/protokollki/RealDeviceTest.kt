@@ -72,6 +72,11 @@ class RealDeviceTest {
             .putBoolean("force_fast", fast).putBoolean("force_gpu", gpu).commit()
         report("schnell_erzwungen", fast)
         report("gpu_erzwungen", gpu)
+        // "premium+lookup": Entwürfe aus dem Transkript (Prompt Lookup, sonst aus) – Messung auf echten Handys
+        if ("lookup" in parts) {
+            android.system.Os.setenv("PK_LOOKUP", "4:3", true)
+            report("lookup_erzwungen", "4:3")
+        }
         val id = parts.firstOrNull()
         if (id == null || id == "recommended") return ModelCatalog.recommended(context)
         return ModelCatalog.byId(id) ?: error("Unbekanntes Modellpaket „$id“")

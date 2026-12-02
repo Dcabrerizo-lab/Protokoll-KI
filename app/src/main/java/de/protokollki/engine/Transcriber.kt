@@ -29,6 +29,9 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     /** Längste Aufnahme, die in einem Durchgang nach Sprechern getrennt wird (Sekunden). */
     var singlePassMaxSec: Float = 45f * 60f
 
+    /** Vorgegebene Teilnehmerzahl (0 = unbekannt): das Zusammenlegen ähnlicher Stimmen geht nie darunter. */
+    var expectedSpeakers: Int = 0
+
     /** Abschnittslänge für längere Aufnahmen (Sekunden). */
     var windowSec: Float = 30f * 60f
 
@@ -371,7 +374,7 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                         val b = (to * sampleRate).toInt().coerceIn(a, samples.size)
                         if (b - a < sampleRate) null
                         else embedder.embed(AudioLevel.applyGain(samples.floats(a, b), gain))
-                    })
+                    }, minSpeakers = expectedSpeakers)
                     segments = TokenAlign.segments(words, chunks, renumber = false, speakers = spk)
                         .map { it.copy(text = TextCleanup.clean(it.text)) }
                         .filter { it.text.isNotEmpty() }

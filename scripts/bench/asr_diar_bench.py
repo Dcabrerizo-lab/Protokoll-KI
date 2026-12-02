@@ -361,6 +361,24 @@ def refine_sentences(x, words, spk, emb_path, threads, iters=3):
         st.input_finished()
         v = np.array(ext.compute(st))
         embs[j] = (v / max(1e-9, np.linalg.norm(v)), b_ - a_)
+    # Versuch: Sprecher mit sehr ähnlichem Stimm-Mittelwert zusammenlegen (PK_MERGE=Kosinus-Schwelle)
+    merge = float(os.environ.get("PK_MERGE", "0") or 0)
+    while merge > 0:
+        cent, dur = {}, {}
+        for j, (v, d) in embs.items():
+            cent[lab[j]] = cent.get(lab[j], 0) + v * d
+            dur[lab[j]] = dur.get(lab[j], 0) + d
+        keys = list(cent)
+        if len(keys) < 2:
+            break
+        C = np.stack([cent[k] / np.linalg.norm(cent[k]) for k in keys])
+        S = C @ C.T
+        np.fill_diagonal(S, -1)
+        i, k = np.unravel_index(int(np.argmax(S)), S.shape)
+        if S[i, k] < merge:
+            break
+        a_, b_ = (keys[i], keys[k]) if dur[keys[i]] >= dur[keys[k]] else (keys[k], keys[i])
+        lab = [a_ if l == b_ else l for l in lab]
     for _ in range(iters):
         cent = {}
         for j, (v, d) in embs.items():
