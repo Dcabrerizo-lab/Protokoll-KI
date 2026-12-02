@@ -61,7 +61,7 @@ jobs:
         id: cache
         with:
           path: e2e-models
-          key: e2e-models-v5-${{ matrix.set }}
+          key: e2e-models-v6-${{ matrix.set }}
       - uses: actions/checkout@v4
         if: steps.cache.outputs.cache-hit != 'true'
       - name: Herunterladen (mit Wiederholung)
@@ -127,7 +127,7 @@ jobs:
         if: steps.sel.outputs.run == 'true' && matrix.set != 'none'
         with:
           path: e2e-models
-          key: e2e-models-v5-${{ matrix.set }}
+          key: e2e-models-v6-${{ matrix.set }}
       # Cache verdrängt oder nicht lesbar (10-GB-Grenze): Modelle direkt laden statt abzubrechen
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.sel.outputs.run == 'true' && matrix.set != 'none' && steps.models.outputs.cache-hit != 'true'
@@ -220,7 +220,7 @@ jobs:
         id: models
         with:
           path: e2e-models
-          key: e2e-models-v5-standard
+          key: e2e-models-v6-standard
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh standard
