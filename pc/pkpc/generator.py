@@ -458,6 +458,8 @@ def locate_ref(task_text: str, segments: list[Segment]) -> int:
 
 
 _REF = re.compile(r"\s*\[(\d{1,5})(?:\s*[,;–-]\s*\d{1,5})*]")
+# Vom Muster im Prompt abgeschrieben statt ausgefüllt (wie ProtocolGenerator.PLACEHOLDER)
+_PLACEHOLDER = re.compile(r"\s*\[(?:zeilennummer|zeilen-nr\.?|zeile|nr\.?|nummer|quelle)]", re.I)
 
 
 def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
@@ -466,7 +468,7 @@ def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
         idx = int(m.group(1))
         if ref < 0 and 0 <= idx < segment_count:
             ref = idx
-    text = re.sub(r"\s+([.,;:!?])", r"\1", _REF.sub("", raw)).strip()
+    text = re.sub(r"\s+([.,;:!?])", r"\1", _PLACEHOLDER.sub("", _REF.sub("", raw))).strip()
     return text, ref
 
 

@@ -698,6 +698,8 @@ root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
         // ------------------------------------------------------------ Parsing
 
         private val REF = Regex("\\s*\\[(\\d{1,5})(?:\\s*[,;–-]\\s*\\d{1,5})*]")
+        // Vom Muster im Prompt abgeschrieben statt ausgefüllt (kleines Modell: "… bis Freitag [Zeilennummer]")
+        private val PLACEHOLDER = Regex("\\s*\\[(?i:zeilennummer|zeilen-nr\\.?|zeile|nr\\.?|nummer|quelle)]")
 
         /** Trennt Quellenangaben "[12]" vom Text. Rückgabe: (Text ohne Angaben, erster gültiger Index). */
         fun splitRef(raw: String, segmentCount: Int): Pair<String, Int> {
@@ -706,7 +708,7 @@ root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
                 val idx = m.groupValues[1].toInt()
                 if (ref < 0 && idx in 0 until segmentCount) ref = idx
             }
-            val text = raw.replace(REF, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
+            val text = raw.replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
             return text to ref
         }
 

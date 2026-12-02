@@ -132,3 +132,9 @@ def test_addressed_names_like_app():
     assert v.correct("Die Jemats kommen.", own) == "Die Jemats kommen."
     assert v.correct("Herr Jemats", ["Yilmaz", "Jilmatz"]) == "Herr Jemats"
     assert v.sound("Yilmaz") == "jilmats"
+
+
+def test_placeholder_from_prompt_pattern_is_dropped():
+    assert g.split_ref("Angebote bis Freitag einholen [Zeilennummer]", 10) == ("Angebote bis Freitag einholen", -1)
+    assert g.split_ref("Angebote einholen [Nr.] [3]", 10) == ("Angebote einholen", 3)
+    assert g.split_ref("Zitat [sic]", 10) == ("Zitat [sic]", -1)
