@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Callable, Protocol
 
 from . import dates
-from .model import Segment, Speaker, Summary, TaskItem, Topic, template_of
+from .model import Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
 
 
 class LlmError(Exception):
@@ -78,6 +78,12 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
 
 AGENDA_RULE = """Tagesordnung: Gliedere "themen" nach der Tagesordnung, Titel jeweils "TOP 1: …", "TOP 2: …". Nicht besprochene TOPs trotzdem aufführen mit dem einzigen Punkt "Nicht besprochen.". Zusätzliche Themen danach unter "Sonstiges"."""
 
+MARK = "[MARKIERT] "
+
+HIGHLIGHT_RULE = """Markierte Stellen: Mit "[MARKIERT]" gekennzeichnete Stellen hat die Nutzerin oder der Nutzer während der Aufnahme als besonders wichtig markiert. Ihr Inhalt muss im Protokoll berücksichtigt werden, ohne etwas hinzuzuerfinden."""
+
+HIGHLIGHT_NOTES_RULE = """Mit "[MARKIERT]" gekennzeichnete Zeilen wurden als besonders wichtig markiert: Beginne Stichpunkte, die darauf beruhen, ebenfalls mit "[MARKIERT]"."""
+
 FOLLOWUP_RULE = """Regeln für "erledigte_aufgaben": Kennungen (z. B. "A2 [14]") der offenen Aufgaben aus früheren Besprechungen, von denen im Gespräch gesagt wird, dass sie erledigt sind, jeweils mit der belegenden Zeilennummer. Nur bei klarer Aussage. Leere Liste, wenn keine."""
 
 TEMPLATE_RULES = {
@@ -127,7 +133,8 @@ SUMMARY_GRAMMAR = (
 TASKS_GRAMMAR = 'root ::= "{" ws "\\"aufgaben\\":" ws tasks ws tail "}"' + "\n" + JSON_STRING
 
 
-def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEMEIN") -> str:
+def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEMEIN",
+                has_highlights: bool = False) -> str:
     out = TASK_RULES
     rule = TEMPLATE_RULES.get(template)
     if rule:
@@ -135,6 +142,8 @@ def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEME
     if has_agenda:
         out += "\n" + AGENDA_RULE
     out += "\n" + (FOLLOWUP_RULE if has_open_tasks else '"erledigte_aufgaben": immer leere Liste.')
+    if has_highlights:
+        out += "\n" + HIGHLIGHT_RULE
     out += "\n" + CITE_RULE
     return out
 
@@ -163,6 +172,7 @@ class ProtocolGenerator:
                  speakers: list[Speaker], want_summary: bool, agenda: list[str] | None = None,
                  open_tasks: list[OpenTask] | None = None, template: str = "ALLGEMEIN",
                  vocabulary: list[str] | None = None,
+                 highlights: list[float] | None = None,
                  progress: Callable[[float, str], bool] = lambda f, t: True) -> Result:
         agenda = agenda or []
         open_tasks = open_tasks or []
@@ -172,7 +182,10 @@ class ProtocolGenerator:
         def name_of(i: int) -> str:
             return names.get(i, f"Person {i + 1}")
 
-        lines = [f"[{i}] {name_of(s.speaker_id)}: {s.text}" for i, s in enumerate(segments)]
+        # Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
+        marked = highlighted_segments(segments, highlights or [])
+        lines = [f"[{i}] {MARK if i in marked else ''}{name_of(s.speaker_id)}: {s.text}"
+                 for i, s in enumerate(segments)]
         participants = list(dict.fromkeys(name_of(s.speaker_id) for s in segments))
         dt = datetime.fromtimestamp(date_millis / 1000)
         date_text = f"{_WEEKDAY_LONG[dt.weekday()]}, {dt:%d.%m.%Y}"
@@ -209,7 +222,8 @@ class ProtocolGenerator:
         def inner(label: str):
             return lambda f: prog(label, f)
 
-        extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name)
+        extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name, bool(marked))
+        notes_header = header + "\n" + HIGHLIGHT_NOTES_RULE if marked else header
         raws: list[str] = []
         if want_summary:
             if len(chunks) == 1:
@@ -220,7 +234,7 @@ class ProtocolGenerator:
                     label = f"Fasse Abschnitt {i + 1} von {len(chunks)} zusammen …"
                     if not prog(label):
                         raise Cancelled()
-                    n = self.model.complete(SYSTEM, NOTES_PROMPT % (header, i + 1, len(chunks), c),
+                    n = self.model.complete(SYSTEM, NOTES_PROMPT % (notes_header, i + 1, len(chunks), c),
                                             notes_max, 0.2, None, inner(label))
                     state["step"] += 1
                     notes.append(f"Notizen zu Teil {i + 1}:\n{n}")
@@ -380,6 +394,7 @@ def locate_ref(task_text: str, segments: list[Segment]) -> int:
     return best
 
 
+_MARK_TAG = re.compile(r"\s*\[MARKIERT\]")
 _REF = re.compile(r"\s*\[(\d{1,5})(?:\s*[,;–-]\s*\d{1,5})*]")
 
 
@@ -389,7 +404,8 @@ def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
         idx = int(m.group(1))
         if ref < 0 and 0 <= idx < segment_count:
             ref = idx
-    text = re.sub(r"\s+([.,;:!?])", r"\1", _REF.sub("", raw)).strip()
+    # Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
+    text = re.sub(r"\s+([.,;:!?])", r"\1", _REF.sub("", _MARK_TAG.sub("", raw))).strip()
     return text, ref
 
 
