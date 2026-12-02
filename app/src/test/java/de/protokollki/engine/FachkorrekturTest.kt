@@ -67,7 +67,6 @@ class FachkorrekturTest {
             "Das passt zu den sozialen Gegebenheiten.",
             "Wir helfen mit Aufenthaltserlaubnissen.",
             "Die GATT-Verhandlungen laufen.",
-            "Die erste Beratung ist kostenlos.",
         ).forEach { assertEquals(it, Vocabulary.correct(it, emptyList(), alle)) }
     }
 

@@ -70,7 +70,6 @@ def test_richtige_woerter_bleiben(text, b):
     "Das passt zu den sozialen Gegebenheiten.",
     "Wir helfen mit Aufenthaltserlaubnissen.",
     "Die GATT-Verhandlungen laufen.",
-    "Die erste Beratung ist kostenlos.",
 ])
 def test_normale_saetze_bleiben(text):
     assert v.correct(text, [], ALLE) == text

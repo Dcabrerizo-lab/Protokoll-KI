@@ -255,6 +255,16 @@ def adjective_like(w: str, initial: bool) -> bool:
     return len(w) >= 3 and (w[0].islower() or initial) and w.lower().endswith(ADJ_END)
 
 
+def exact_join(words: list[str], target: str) -> bool:
+    """Die Wörter ergeben den Begriff genau, auch ohne Adjektivendung vorn ("kommunale Aufsicht" →
+    Kommunalaufsicht, "klage Schrift" → Klageschrift); "volle Verantwortung" ≠ Fallverantwortung."""
+    rest = "".join(flat(w) for w in words[1:])
+    first = flat(words[0])
+    if first + rest == target:
+        return True
+    return any(first.endswith(e) and first[:-len(e)] + rest == target for e in ADJ_END)
+
+
 def sentence_initial(text: str, start: int) -> bool:
     """Ob an [start] ein Satz beginnt (davor nichts oder Satzzeichen)."""
     before = text[:start].rstrip()
@@ -317,8 +327,8 @@ def _joined(s: _Span, e: _Entry, forms: set[str] = frozenset()) -> str | None:
         return None
     if any(norm(w) in NO_JOIN for w in s.words):   # "Mitarbeit der Vertretung" bleibt
         return None
-    if e.domain and adjective_like(s.words[0], s.initial):   # "erste Beratung", "volle Verantwortung"
-        return None
+    if e.domain and adjective_like(s.words[0], s.initial) and not exact_join(s.words, flat(e.norm)):
+        return None   # "volle Verantwortung", "Erste Gespräche" bleiben
     if n == e.norm:
         return e.term
     if not e.domain or len(e.norm) < 10 or s.code != e.code:

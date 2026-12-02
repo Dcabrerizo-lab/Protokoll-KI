@@ -17,7 +17,7 @@ from functools import lru_cache
 
 from . import branchen
 from .vocabulary import WORD, NO_JOIN, _inflected, _other_compound, _stems, adjective_like, bounded_levenshtein, \
-    cologne_phonetic, flat, norm, sentence_initial
+    cologne_phonetic, exact_join, flat, norm, sentence_initial
 
 # Deutsche Buchstabennamen, wie die Spracherkennung sie schreibt
 LETTERS = {
@@ -207,7 +207,8 @@ def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
             inner = {w for w in lows[1:-1] if w in NO_JOIN}
             part = False   # enthält ein Wort, das selbst ein Begriff ist
             initial = sentence_initial(text, tokens[i].start())
-            hyphen = any("-" in w for w in words)
+            # Abkürzung mit Bindestrich davor ("EU-Haushaltsmittel", "GATT-Verhandlungen")
+            hyphen = any("-" in w and any(_caps_token(p) for p in w.split("-")) for w in words)
             # zerlegt erkannte Teile sind Inhaltswörter ("man dann" ≠ Mandant, "Personal hat" ≠ Personalrat)
             short = k > 1 and any(len(key(w)) < 4 and w.lower() not in INNER for w in words)
             if k == 1:
@@ -247,8 +248,9 @@ def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
                         if k == 1 and t.term[:1].isupper() and adjective_like(span, False):
                             continue   # klein geschriebenes Adjektiv
                         if k > 1 and (len(t.key) < 10 or (short and not part_of(words, t)) or
-                                      (len(t.words) == 1 and adjective_like(words[0], initial))):
-                            continue   # "erste Beratung", "volle Verantwortung" bleiben
+                                      (len(t.words) == 1 and adjective_like(words[0], initial) and
+                                       not exact_join(words, t.key))):
+                            continue   # "volle Verantwortung", "Erste Gespräche" bleiben
                     if t.mixed:
                         # Abkürzungsteil muss stimmen ("TI-Connector", "Landzeit EKG")
                         if not (form.startswith(t.abbrev) or form.endswith(t.abbrev)):

@@ -214,7 +214,8 @@ object Fachkorrektur {
                 val inner = lows.subList(1, maxOf(1, lows.size - 1)).filter { it in Vocabulary.NO_JOIN }.toSet()
                 var part = false   // enthält ein Wort, das selbst ein Begriff ist
                 val initial = Vocabulary.sentenceInitial(text, tokens[i].range.first)
-                val hyphen = words.any { '-' in it }
+                // Abkürzung mit Bindestrich davor ("EU-Haushaltsmittel", "GATT-Verhandlungen")
+                val hyphen = words.any { w -> '-' in w && w.split('-').any { capsToken(it) } }
                 // zerlegt erkannte Teile sind Inhaltswörter ("man dann" ≠ Mandant, "Personal hat" ≠ Personalrat)
                 val short = k > 1 && words.any { key(it).length < 4 && it.lowercase() !in INNER }
                 if (k == 1) {
@@ -257,9 +258,10 @@ object Fachkorrektur {
                             if ((n.startsWith(t.key) && n.length > t.key.length) || Vocabulary.otherCompound(n, t.key)) continue
                             // klein geschriebenes Adjektiv
                             if (k == 1 && t.term.first().isUpperCase() && Vocabulary.adjectiveLike(span, false)) continue
-                            // "erste Beratung", "volle Verantwortung" bleiben
+                            // "volle Verantwortung", "Erste Gespräche" bleiben
                             if (k > 1 && (t.key.length < 10 || (short && !partOf(words, t)) ||
-                                    (t.words.size == 1 && Vocabulary.adjectiveLike(words[0], initial)))) continue
+                                    (t.words.size == 1 && Vocabulary.adjectiveLike(words[0], initial) &&
+                                        !Vocabulary.exactJoin(words, t.key)))) continue
                         }
                         val m = if (t.mixed) {
                             // Abkürzungsteil muss stimmen ("TI-Connector", "Landzeit EKG")

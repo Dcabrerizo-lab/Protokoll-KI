@@ -225,7 +225,8 @@ object Vocabulary {
         val n = s.norm
         if (kotlin.math.abs(n.length - e.norm.length) > 4) return null
         if (s.words.any { norm(it) in NO_JOIN }) return null   // "Mitarbeit der Vertretung" bleibt
-        if (e.domain && adjectiveLike(s.words[0], s.initial)) return null   // "erste Beratung", "volle Verantwortung"
+        // "volle Verantwortung", "Erste Gespräche" bleiben
+        if (e.domain && adjectiveLike(s.words[0], s.initial) && !exactJoin(s.words, flat(e.norm))) return null
         if (n == e.norm) return e.term
         if (!e.domain || e.norm.length < 10 || s.code != e.code) return null
         if (n in Branchenwortschatz.protectedNorms || inflected(listOf(n), listOf(e.norm))) return null
@@ -241,6 +242,17 @@ object Vocabulary {
     /** Wort sieht aus wie ein Adjektiv: klein geschrieben (oder am Satzanfang) mit Adjektivendung. */
     internal fun adjectiveLike(w: String, initial: Boolean): Boolean =
         w.length >= 3 && (w[0].isLowerCase() || initial) && ADJ_END.any { w.lowercase().endsWith(it) }
+
+    /**
+     * Die Wörter ergeben den Begriff genau, auch ohne Adjektivendung vorn ("kommunale Aufsicht" →
+     * Kommunalaufsicht, "klage Schrift" → Klageschrift); "volle Verantwortung" ≠ Fallverantwortung.
+     */
+    internal fun exactJoin(words: List<String>, target: String): Boolean {
+        val rest = words.drop(1).joinToString("") { flat(it) }
+        val first = flat(words[0])
+        if (first + rest == target) return true
+        return ADJ_END.any { first.endsWith(it) && first.dropLast(it.length) + rest == target }
+    }
 
     /** Ob an [start] ein Satz beginnt (davor nichts oder Satzzeichen). */
     internal fun sentenceInitial(text: String, start: Int): Boolean {
