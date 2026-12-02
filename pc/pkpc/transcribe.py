@@ -358,8 +358,13 @@ def words_to_segments(words: list[Word], turns: list[Turn], max_gap: float = 2.0
         last = cur[-1] if cur else None
         sentence_end = last is not None and last.text[-1] in ".?!"
         if last is not None and (spk != cur_spk or (w.start - last.end > max_gap and sentence_end)):
+            # „Herr“/„Frau“ beendet keinen Beitrag: mit dem Namen in den nächsten (wie TokenAlign.segments)
+            carry = cur.pop() if spk != cur_spk and len(cur) > 1 and last.text in ("Herr", "Herrn", "Frau") else None
             flush()
             cur = []
+            if carry is not None:
+                cur = [carry]
+                cur_spk = spk
         if not cur:
             cur_spk = spk
         cur.append(w)

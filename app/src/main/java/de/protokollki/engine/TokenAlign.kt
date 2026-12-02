@@ -83,6 +83,7 @@ object TokenAlign {
     }
 
     private val ADDRESS = setOf("herr", "herrn", "frau")
+    private val TITLES = setOf("Herr", "Herrn", "Frau")
     private fun bare(t: String) = t.trim { !it.isLetterOrDigit() && it != '-' }
 
     /** Indizes der Wörter direkt nach „Herr“/„Frau“, die großgeschrieben sind und die [known] nicht kennt. */
@@ -163,7 +164,13 @@ object TokenAlign {
             val spk = speakers?.getOrNull(idx) ?: lookup?.speakerAt(mid) ?: speakerAt(mid, turns)
             val last = cur.lastOrNull()
             val sentenceEnd = last != null && last.text.last() in ".?!"
-            if (last != null && (spk != curSpk || (w.start - last.end > maxGap && sentenceEnd))) flush()
+            if (last != null && (spk != curSpk || (w.start - last.end > maxGap && sentenceEnd))) {
+                // „Herr“/„Frau“ beendet keinen Beitrag: bei Sprecherwechsel direkt danach (Grenzfehler der
+                // Sprechererkennung) mit dem Namen in den nächsten Beitrag
+                val carry = if (spk != curSpk && cur.size > 1 && last.text in TITLES) cur.removeAt(cur.lastIndex) else null
+                flush()
+                if (carry != null) { cur += carry; curSpk = spk }
+            }
             if (cur.isEmpty()) curSpk = spk
             cur += w
         }

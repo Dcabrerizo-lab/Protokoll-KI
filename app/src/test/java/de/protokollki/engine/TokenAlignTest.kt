@@ -196,4 +196,19 @@ class TokenAlignTest {
         assertEquals(null, TokenAlign.nameFromSecondHearing(words, 3, heard("Herr" to 33.0f, "Wagner" to 33.5f), resolve))
         assertEquals(null, TokenAlign.nameFromSecondHearing(words, 3, heard("Herr" to 31.0f, "Matz" to 31.5f), resolve))
     }
+
+    @Test
+    fun titleBeforeSpeakerChangeMovesToNextSegment() {
+        // Grenzfehler: „Herr“ noch beim Vorredner, „Wagner, …“ beim nächsten Sprecher
+        val t = listOf("Ersatzwagen.", "Herr", "Wagner,", "klären", "Sie?")
+        val words = t.mapIndexed { i, x -> TokenAlign.Word(x, i.toFloat(), i + 0.5f) }
+        val turns = listOf(Transcriber.Turn(0f, 1.9f, 0), Transcriber.Turn(1.9f, 5f, 1))
+        val s = TokenAlign.segments(words, turns)
+        assertEquals(listOf("Ersatzwagen.", "Herr Wagner, klären Sie?"), s.map { it.text })
+        assertEquals(1f, s[1].start, 1e-4f)
+        // allein stehendes „Frau“ und Titel mitten im Beitrag bleiben, wo sie sind
+        val w2 = listOf("Frau", "Becker", "kommt.").mapIndexed { i, x -> TokenAlign.Word(x, i.toFloat(), i + 0.5f) }
+        assertEquals(listOf("Frau", "Becker kommt."),
+            TokenAlign.segments(w2, listOf(Transcriber.Turn(0f, 0.9f, 0), Transcriber.Turn(0.9f, 5f, 1))).map { it.text })
+    }
 }

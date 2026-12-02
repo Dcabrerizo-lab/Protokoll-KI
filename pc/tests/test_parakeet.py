@@ -84,3 +84,10 @@ def test_unknown_name_heard_again_like_app():
     assert name_for("wagner", names + ["Roth"]) == "Wagner" and name_for("Roth", ["Roth"]) == "Roth"
     assert name_for("Wart", names) is None and name_for("Matz", names) is None
 
+
+def test_title_before_speaker_change_moves_to_next_segment():
+    words = [Word(x, float(i), i + 0.5) for i, x in enumerate(["Ersatzwagen.", "Herr", "Wagner,", "klären", "Sie?"])]
+    segs = words_to_segments(words, [Turn(0.0, 1.9, 0), Turn(1.9, 5.0, 1)])
+    assert [x.text for x in segs] == ["Ersatzwagen.", "Herr Wagner, klären Sie?"]
+    assert segs[1].start == 1.0
+
