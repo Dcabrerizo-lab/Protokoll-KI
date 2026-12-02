@@ -268,7 +268,8 @@ def test_work_dir_in_ram(server):
     import sys
     if sys.platform.startswith("linux"):
         assert str(haus.work).startswith("/dev/shm/")
-    assert oct(haus.work.stat().st_mode)[-3:] == "700"
+    if sys.platform != "win32":                      # Windows kennt keine Unix-Rechte
+        assert oct(haus.work.stat().st_mode)[-3:] == "700"
 
 
 def test_group_pairing_marks_device_protected(server):
