@@ -164,7 +164,12 @@ object HouseServer {
     fun process(context: Context, m: Meeting, onProgress: (Float, String, Boolean) -> Boolean): Meeting {
         val c = _config.value?.takeIf { it.enabled } ?: throw HouseServerException("Kein Hausserver gekoppelt")
         var base = pickBase(c) ?: throw HouseServerException("Hausserver nicht erreichbar")
-        val pkg = kotlinx.coroutines.runBlocking { PcTransfer.createPackage(context, m) }
+        // komprimiert (AAC, ~15 statt 115 MB je Stunde): unterwegs über 4G/5G entscheidend
+        val pkg = kotlinx.coroutines.runBlocking {
+            PcTransfer.createPackage(context, m, compressAudio = true) { f ->
+                onProgress(0.01f * f, "Bereite Aufnahme vor … ${(f * 100).toInt()} %", false)
+            }
+        }
         var job: String? = null
         try {
             onProgress(0.01f, "Sende an Hausserver …", false)

@@ -122,7 +122,7 @@ fun HouseServerGroup() {
                         Text("Auch unterwegs über 4G/5G", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             "Braucht eine VPN-Verbindung ins Hausnetz (z. B. WireGuard der FritzBox). " +
-                                "Eine Stunde Aufnahme sind rund 115 MB Datenvolumen.",
+                                "Eine Stunde Aufnahme sind rund 15 MB Datenvolumen (komprimiert gesendet).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -58,7 +58,13 @@ Sie weicht automatisch auf die Auswertung am Handy aus, wenn
   WLAN ↔ Mobilfunk werden überbrückt, der Server rechnet so lange weiter),
 - in den Einstellungen „Auch unterwegs über 4G/5G“ ausgeschaltet ist und das Handy im Mobilfunk ist.
 
-Datenvolumen: Die Aufnahme geht unkomprimiert (16 kHz WAV), rund 115 MB je Stunde.
+Datenvolumen: Die App komprimiert die Aufnahme vor dem Senden (AAC-LC, 32 kbit/s, mono 16 kHz in
+`audio.m4a`): rund 0,25 MB je Minute bzw. **15 MB je Stunde** statt 115 MB als WAV. Eine Stunde ist
+damit über 4G/5G in ein bis zwei Minuten gesendet. Die Spracherkennung leidet nicht messbar: Mit
+Parakeet weicht das Transkript der komprimierten Aufnahme um 3,6 % der Wörter vom WAV-Transkript ab,
+leises Rauschen (−50 dBFS) am WAV allein ergibt schon 3,1 % (`pc/tests/test_compressed_audio.py`).
+Der Server macht daraus wieder 16-kHz-WAV. Klappt das Komprimieren auf einem Gerät nicht, geht wie
+bisher die WAV-Datei. „An PC senden“ (Quick Share, USB) bleibt unkomprimiert.
 
 ## Gremien mit geschütztem Bereich (MAV, Betriebsrat)
 

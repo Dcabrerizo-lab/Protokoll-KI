@@ -47,6 +47,27 @@ class PcPackageTest {
         assertEquals(null, got)
     }
 
+    @Test fun `komprimierte aufnahme fuer den hausserver als audio m4a`() {
+        val audio = ByteArray(3000) { (it * 7).toByte() }
+        val out = ByteArrayOutputStream()
+        PcPackage.write(out, PcPackage.infoJson(base, "de", emptyList(), "", emptyList()),
+            ByteArrayInputStream(audio), PcPackage.AUDIO_M4A)
+        val entries = mutableMapOf<String, ByteArray>()
+        java.util.zip.ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                entries[e.name] = z.readBytes()
+            }
+        }
+        assertEquals(setOf("protokoll.json", "audio.m4a"), entries.keys)
+        assertArrayEquals(audio, entries["audio.m4a"])
+        // ein Leser, der nur audio.wav kennt, übergeht den Eintrag
+        var got: ByteArray? = null
+        val c = PcPackage.read(ByteArrayInputStream(out.toByteArray())) { got = it.readBytes() }
+        assertEquals("m1", c.meeting.id)
+        assertEquals(null, got)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `fremde zip wird abgelehnt`() {
         val out = ByteArrayOutputStream()
