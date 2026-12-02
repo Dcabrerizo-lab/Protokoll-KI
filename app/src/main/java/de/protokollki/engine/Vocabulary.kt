@@ -138,6 +138,41 @@ object Vocabulary {
             } else i++
         }
         out.append(src, pos, src.length)
+        return addressedNames(out.toString(), ownEntries, known)
+    }
+
+    private val ADDRESSED = Regex("(?<![\\p{L}])(Frau|Herrn?)\\s+([A-ZÄÖÜ][\\p{L}-]{2,30})(?![\\p{L}])")
+
+    /**
+     * Name nach "Frau"/"Herr", der in keiner Liste steht: Ist es klanglich eindeutig ein eigener Name
+     * ([sound], höchstens 2 Abweichungen und 30 %), wird er ersetzt. Fremdsprachige Namen hört die Erkennung oft
+     * nach deutscher Aussprache ("Herr Jemats" für Yilmaz, "Frau Böcker" für Becker). Nur in dieser Stellung:
+     * dort steht sicher ein Nachname, sonst wäre der Abstand zu groß für eine Korrektur.
+     */
+    private fun addressedNames(text: String, own: List<Entry>, known: Set<String>): String {
+        val names = own.filter { it.words == 1 && it.term.first().isUpperCase() && it.norm.length >= 4 }
+        if (names.isEmpty()) return text
+        return ADDRESSED.replace(text) { m ->
+            val heard = m.groupValues[2]
+            val n = norm(heard)
+            if (n in known || n in PROTECTED) return@replace m.value
+            val h = sound(heard)
+            val scored = names.map { it to levenshtein(h, sound(it.term)) }.sortedBy { it.second }
+            val (best, dist) = scored.first()
+            val second = scored.getOrNull(1)?.second ?: Int.MAX_VALUE
+            val ok = dist <= 2 && best.norm != n && dist.toDouble() / maxOf(h.length, sound(best.term).length) <= 0.3 && second > dist
+            if (ok) "${m.groupValues[1]} ${best.term}" else m.value
+        }
+    }
+
+    /** Lautschrift für Namen: y/j, z/ts, dt/t, ph/f, v/f, ck/k, Dehnungs-h und Doppelbuchstaben angeglichen. */
+    internal fun sound(name: String): String {
+        var s = flat(name)
+        s = s.replace("sch", "S").replace("ph", "f").replace("th", "t").replace("dt", "t").replace("tz", "z")
+            .replace("ck", "k").replace("v", "f").replace("w", "v").replace("z", "ts").replace("ie", "i")
+        s = s.replace(Regex("^y(?=[aeiou])"), "j").replace("y", "i").replace(Regex("(?<=[aeiou])h(?![aeiou])"), "")
+        val out = StringBuilder()
+        for (c in s) if (out.isEmpty() || out.last() != c) out.append(c)
         return out.toString()
     }
 

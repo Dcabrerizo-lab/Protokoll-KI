@@ -120,3 +120,15 @@ def test_exports(tmp_path):
     assert files["docx"].stat().st_size > 5000 and files["pdf"].stat().st_size > 5000
     md = files["md"].read_text("utf-8")
     assert "Sitzungsprotokoll" in md and "Sitzungsleitung" in md and "Dienstplan anpassen" in md
+
+
+def test_addressed_names_like_app():
+    own = ["Schmidt", "Yilmaz", "Krüger", "Pflegekasse", "Becker"]
+    assert v.correct("Und Herr Jemats organisiert den Rollator.", own) == "Und Herr Yilmaz organisiert den Rollator."
+    assert v.correct("Frau Böcker, können Sie das?", own) == "Frau Becker, können Sie das?"
+    assert v.correct("Herr Matz kommt morgen.", own) == "Herr Matz kommt morgen."
+    assert v.correct("Frau Jansen ruft an.", own) == "Frau Jansen ruft an."
+    assert v.correct("Herr Wart, ne?", ["Wagner"]) == "Herr Wart, ne?"
+    assert v.correct("Die Jemats kommen.", own) == "Die Jemats kommen."
+    assert v.correct("Herr Jemats", ["Yilmaz", "Jilmatz"]) == "Herr Jemats"
+    assert v.sound("Yilmaz") == "jilmats"

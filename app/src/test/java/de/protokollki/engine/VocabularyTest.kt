@@ -123,6 +123,21 @@ class VocabularyTest {
         assertEquals(listOf("A b"), Vocabulary.forPrompt(text, listOf("A b", " "), emptyList()))
     }
 
+    @Test fun `angesprochene namen nach klang`() {
+        val own = listOf("Schmidt", "Yilmaz", "Krüger", "Pflegekasse", "Becker")
+        // Fremdsprachige Namen nach deutscher Aussprache erkannt
+        assertEquals("Und Herr Yilmaz organisiert den Rollator.", Vocabulary.correct("Und Herr Jemats organisiert den Rollator.", own))
+        assertEquals("Frau Becker, können Sie das?", Vocabulary.correct("Frau Böcker, können Sie das?", own))
+        // Andere Namen, nicht angesprochene Wörter und zu große Abstände bleiben
+        assertEquals("Herr Matz kommt morgen.", Vocabulary.correct("Herr Matz kommt morgen.", own))
+        assertEquals("Frau Jansen ruft an.", Vocabulary.correct("Frau Jansen ruft an.", own))
+        assertEquals("Herr Wart, ne?", Vocabulary.correct("Herr Wart, ne?", listOf("Wagner")))
+        assertEquals("Die Jemats kommen.", Vocabulary.correct("Die Jemats kommen.", own))
+        // Zwei gleich nahe Namen: keine Wahl
+        assertEquals("Herr Jemats", Vocabulary.correct("Herr Jemats", listOf("Yilmaz", "Jilmatz")))
+        assertEquals("jilmats", Vocabulary.sound("Yilmaz"))
+    }
+
     @Test fun levenshtein() {
         assertEquals(0, Vocabulary.levenshtein("abc", "abc"))
         assertEquals(1, Vocabulary.levenshtein("schmidt", "schmitt"))

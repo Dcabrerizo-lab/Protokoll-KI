@@ -408,6 +408,47 @@ def correct(text: str, own: list[str], domain: list[str] | None = None) -> str:
         else:
             i += 1
     out.append(src[pos:])
+    return _addressed_names("".join(out), own_entries, known)
+
+
+_ADDRESSED = re.compile(r"(?<![^\W\d_])(Frau|Herrn?)\s+([A-ZÄÖÜ][^\W\d_-]*(?:-[^\W\d_]+)*)(?![^\W\d_])")
+
+
+def _addressed_names(text: str, own: list[_Entry], known: set[str]) -> str:
+    """Name nach "Frau"/"Herr", der in keiner Liste steht: klanglich eindeutig ein eigener Name ([sound],
+    höchstens 2 Abweichungen und 30 %) wird ersetzt ("Herr Jemats" für Yilmaz). Wie Vocabulary.kt."""
+    names = [e for e in own if e.words == 1 and e.term[:1].isupper() and len(e.norm) >= 4]
+    if not names:
+        return text
+
+    def repl(m: re.Match) -> str:
+        heard = m.group(2)
+        if not 3 <= len(heard) <= 31:
+            return m.group(0)
+        n = norm(heard)
+        if n in known or n in PROTECTED:
+            return m.group(0)
+        h = sound(heard)
+        scored = sorted(((e, levenshtein(h, sound(e.term))) for e in names), key=lambda x: x[1])
+        best, dist = scored[0]
+        second = scored[1][1] if len(scored) > 1 else 1 << 30
+        ok = dist <= 2 and best.norm != n and dist / max(len(h), len(sound(best.term))) <= 0.3 and second > dist
+        return f"{m.group(1)} {best.term}" if ok else m.group(0)
+    return _ADDRESSED.sub(repl, text)
+
+
+def sound(name: str) -> str:
+    """Lautschrift für Namen: y/j, z/ts, dt/t, ph/f, v/f, ck/k, Dehnungs-h und Doppelbuchstaben angeglichen."""
+    s = flat(name)
+    for a, b in (("sch", "S"), ("ph", "f"), ("th", "t"), ("dt", "t"), ("tz", "z"), ("ck", "k"), ("v", "f"),
+                 ("w", "v"), ("z", "ts"), ("ie", "i")):
+        s = s.replace(a, b)
+    s = re.sub(r"^y(?=[aeiou])", "j", s).replace("y", "i")
+    s = re.sub(r"(?<=[aeiou])h(?![aeiou])", "", s)
+    out = []
+    for c in s:
+        if not out or out[-1] != c:
+            out.append(c)
     return "".join(out)
 
 
