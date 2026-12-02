@@ -3,7 +3,10 @@ plugins {
     application
 }
 repositories { mavenCentral() }
-dependencies { implementation("org.json:json:20240303") }
+dependencies {
+    implementation("org.json:json:20240303")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")   // eigene Vorlagen (TemplateStore)
+}
 val app = "../../../app/src/main/java"
 sourceSets {
     main {
@@ -13,7 +16,8 @@ sourceSets {
             include("de/protokollki/eval/**", "de/protokollki/hoststub/**",
                 "de/protokollki/engine/ProtocolGenerator.kt", "de/protokollki/engine/TranscriptRules.kt",
                 "de/protokollki/engine/DateResolver.kt",
-                "de/protokollki/engine/Vocabulary.kt", "de/protokollki/data/Model.kt")
+                "de/protokollki/engine/Vocabulary.kt", "de/protokollki/data/Model.kt",
+                "de/protokollki/data/CustomTemplates.kt", "de/protokollki/data/Branche.kt")
         }
     }
 }

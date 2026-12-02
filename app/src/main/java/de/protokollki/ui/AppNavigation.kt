@@ -72,6 +72,7 @@ object Routes {
     const val RECORDING = "recording"
     const val SETTINGS = "settings"
     const val VOICES = "voices"
+    const val TEMPLATES = "templates"
     const val ASK = "ask"
     const val LEGAL = "legal/{doc}"
     fun legal(doc: String) = "legal/$doc"
@@ -149,18 +150,18 @@ fun AppNavigation(
                     return@launch
                 }
                 val isDoc = runCatching { ProtocolImporter.isDocument(context, uri) }.getOrDefault(false)
-                val defaultTemplate = AppSettings.state.value.defaultTemplate
+                val defaultTemplate = AppSettings.state.value.defaultChoice
                 if (isDoc) {
                     // Altes Protokoll (PDF/Word/Text): Text übernehmen, KI erstellt Zusammenfassung + Aufgaben
                     val meeting = ProtocolImporter.import(context, uri, startProcessing = false)
-                    runCatching { applyTemplate(context, meeting.id, defaultTemplate) }
+                    runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
                     if (ModelManager.state.value.installed) ProcessingService.regenerate(context, meeting.id)
                     nav.navigate(Routes.meeting(meeting.id)) { launchSingleTop = true }
                     return@launch
                 }
                 val meeting = withContext(Dispatchers.Default) { importAudio(context, uri) }
                 // Standardvorlage auch für importierte Dateien
-                runCatching { applyTemplate(context, meeting.id, defaultTemplate) }
+                runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
                 de.protokollki.DebugHooks.consumeAgenda()?.let { agenda ->
                     MeetingRepository.update(meeting.id) { it.copy(agenda = agenda) }
                 }
@@ -265,6 +266,7 @@ fun AppNavigation(
             SettingsScreen(
                 onBack = { nav.popBackStack() },
                 onOpenVoices = { nav.navigate(Routes.VOICES) { launchSingleTop = true } },
+                onOpenTemplates = { nav.navigate(Routes.TEMPLATES) { launchSingleTop = true } },
                 onOpenLegal = { doc -> nav.navigate(Routes.legal(doc.id)) { launchSingleTop = true } },
             )
         }
@@ -279,6 +281,9 @@ fun AppNavigation(
         }
         composable(Routes.VOICES) {
             VoiceProfilesScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.TEMPLATES) {
+            de.protokollki.ui.screens.TemplatesScreen(onBack = { nav.popBackStack() })
         }
     }
 

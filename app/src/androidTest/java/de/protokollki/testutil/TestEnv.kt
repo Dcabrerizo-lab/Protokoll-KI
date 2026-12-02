@@ -61,9 +61,11 @@ object TestEnv {
         File(context.filesDir, "meetings").listFiles()?.forEach { it.deleteRecursively() }
         File(context.cacheDir, "exports").deleteRecursively()
         runCatching { VoiceProfiles.deleteAll() }
+        de.protokollki.data.TemplateStore.templates.value.forEach { de.protokollki.data.TemplateStore.delete(it.id) }
         val modelSetId = AppSettings.state.value.modelSetId
         AppSettings.update {
-            SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId)
+            // automatische Vorlagenwahl aus: Pipeline-Tests prüfen die vorgegebene Vorlage
+            SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId, autoTemplate = false)
         }
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().clear().commit()
     }

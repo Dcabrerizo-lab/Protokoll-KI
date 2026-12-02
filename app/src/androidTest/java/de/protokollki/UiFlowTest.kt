@@ -40,6 +40,8 @@ import de.protokollki.data.Unterbereich
 import de.protokollki.engine.Vocabulary
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateStore
+import androidx.compose.ui.test.hasTestTag
 import de.protokollki.engine.MeetingSearch
 import de.protokollki.engine.ModelManager
 import de.protokollki.testutil.Fixtures
@@ -261,6 +263,67 @@ class UiFlowTest {
         composeRule.waitUntil(5_000) {
             MeetingRepository.get(seed.audio.id)?.template == ProtocolTemplate.VEREINSSITZUNG
         }
+    }
+
+    @Test
+    fun settings_customTemplate_createInEditor_andApplyToMeeting() {
+        waitFor(hasContentDescription("Einstellungen"))
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        assertFalse(AppSettings.state.value.autoTemplate)      // in Tests aus (TestEnv.resetAppState)
+        scrollTo(hasText("Vorlage automatisch wählen"))
+        composeRule.onNode(hasTestTag("autoTemplateSwitch")).assertIsOff().performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.autoTemplate }
+
+        // Einstellungen → Eigene Vorlagen → Neue Vorlage → Leere Vorlage
+        scrollTo(hasText("Eigene Vorlagen"))
+        composeRule.onNode(hasText("Eigene Vorlagen") and hasClickAction()).performClick()
+        waitFor(hasText("Neue Vorlage"))
+        composeRule.onNode(hasText("Neue Vorlage") and hasClickAction()).performClick()
+        waitFor(hasText("Leere Vorlage"))
+        composeRule.onNodeWithText("Leere Vorlage").performClick()
+        waitFor(hasTestTag("templateName"))
+        composeRule.onNode(hasTestTag("templateName")).performTextInput("Übergabe Wohngruppe")
+        composeRule.onNode(hasTestTag("sectionTitle0")).performTextInput("Bewohner")
+        composeRule.onNode(hasTestTag("sectionHint0")).performTextInput("Je Bewohner: Befinden, Maßnahmen")
+        composeRule.onNode(hasTestTag("addSection")).performScrollTo().performClick()
+        waitFor(hasTestTag("sectionTitle1"))
+        composeRule.onNode(hasTestTag("sectionTitle1")).performScrollTo().performTextInput("Für den nächsten Dienst")
+        composeRule.onNode(hasTestTag("templateKeywords")).performScrollTo().performTextInput("Wohngruppe, Nachtdienst")
+        composeRule.onNode(hasTestTag("templateSave")).performClick()
+        composeRule.waitUntil(5_000) { TemplateStore.templates.value.size == 1 }
+        val t = TemplateStore.templates.value.single()
+        assertEquals("Übergabe Wohngruppe", t.name)
+        assertEquals(listOf("Bewohner", "Für den nächsten Dienst"), t.sections.map { it.title })
+        assertEquals("Je Bewohner: Befinden, Maßnahmen", t.sections[0].hint)
+        assertEquals(listOf("Wohngruppe", "Nachtdienst"), t.keywords)
+        waitFor(hasText("Übergabe Wohngruppe"))
+
+        // Duplizieren über das Menü der Vorlage
+        composeRule.onNodeWithContentDescription("Aktionen für Übergabe Wohngruppe").performClick()
+        waitFor(hasText("Duplizieren"))
+        composeRule.onNodeWithText("Duplizieren").performClick()
+        composeRule.waitUntil(5_000) { TemplateStore.templates.value.size == 2 }
+        assertEquals("Übergabe Wohngruppe (Kopie)", TemplateStore.templates.value[1].name)
+
+        // zurück zur Startseite, Besprechung öffnen, eigene Vorlage im Vorlagen-Blatt wählen
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        openMeeting(UI_AUDIO_TITLE)
+        composeRule.onNode(hasContentDescription("Vorlage ändern") and hasClickAction()).performClick()
+        waitFor(hasText("Vorlage wählen"))
+        waitFor(hasText("Eigene Vorlagen"))
+        composeRule.onNode(hasText("Übergabe Wohngruppe") and hasClickAction(), useUnmergedTree = false)
+            .performScrollTo().performClick()
+        composeRule.waitUntil(5_000) {
+            MeetingRepository.get(seed.audio.id)?.customTemplateId == t.id
+        }
+        val m = MeetingRepository.get(seed.audio.id)!!
+        assertTrue(m.templateChosen)
+        assertEquals("Übergabe Wohngruppe", m.templateChoice.label)
+        assertTrue(m.templateChoice.isFormal)
+        waitFor(hasText("Übergabe Wohngruppe"))
     }
 
     // ================================================================ Aufgaben

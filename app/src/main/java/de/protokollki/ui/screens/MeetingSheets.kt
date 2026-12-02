@@ -164,7 +164,7 @@ fun AgendaSheet(meetingId: String, onDismiss: (changed: Boolean) -> Unit) {
     val context = LocalContext.current
     val meeting = remember { MeetingRepository.get(meetingId) }
     val initial = remember { meeting?.agenda.orEmpty() }
-    val template = remember { meeting?.template ?: ProtocolTemplate.ALLGEMEIN }
+    val template = remember { meeting?.templateChoice ?: de.protokollki.data.TemplateChoice() }
     val formal = template.isFormal
     var items by remember { mutableStateOf(initial) }
     var input by remember { mutableStateOf("") }

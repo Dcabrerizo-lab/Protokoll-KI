@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import branchen, catalog, export, package, vocabulary
+from . import branchen, catalog, export, package, templates, vocabulary
 from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_json
 
 log = logging.getLogger("pkpc")
@@ -66,6 +66,7 @@ class Library:
     def __init__(self, root: Path):
         self.root = root / "meetings"
         self.root.mkdir(parents=True, exist_ok=True)
+        self.templates = templates.TemplateStore(root)   # eigene Vorlagen (vom Handy mitgebracht)
         self.lock = threading.RLock()
         self.meetings: dict[str, Meeting] = {}
         self.extra: dict[str, dict] = {}      # je Besprechung: Herkunft, Paketdaten, Ausgabedateien
@@ -86,6 +87,23 @@ class Library:
             except Exception:  # noqa: BLE001
                 log.exception("Besprechung %s nicht lesbar", d)
         self.progress: dict[str, tuple[float, str]] = {}
+
+    def custom_template(self, m: Meeting):
+        """Eigene Vorlage der Besprechung oder None (unbekannte ID: eingebaute Vorlage, also „Allgemein“)."""
+        return self.templates.find(m.custom_template_id)
+
+    def template_fields(self, tid: str | None) -> dict | None:
+        """Felder für Meeting.copy: eingebaute Vorlage (Name) oder eigene (ID); None bei unbekannter Angabe."""
+        from .model import TEMPLATES
+        if tid in TEMPLATES:
+            return {"template": tid, "custom_template_id": None}
+        if self.templates.find(tid):
+            return {"template": "ALLGEMEIN", "custom_template_id": tid}
+        return None
+
+    def template_id(self, m: Meeting) -> str:
+        """Kennung der wirksamen Vorlage für die Oberfläche (eigene ID oder Name der eingebauten)."""
+        return m.custom_template_id if self.custom_template(m) else m.template
 
     def dir_for(self, mid: str) -> Path:
         d = self.root / mid
@@ -319,7 +337,7 @@ class Processor:
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
-                template=m.template,
+                template=m.template, custom=self.lib.custom_template(m),
                 # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
                 vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain()),
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
@@ -357,10 +375,12 @@ class Processor:
                 Path(old).rename(folder)
             except OSError:
                 pass
-        files = export.export_all(m, folder, self.settings.value.organization)
+        custom = self.lib.custom_template(m)
+        files = export.export_all(m, folder, self.settings.value.organization, custom)
         ex = self.lib.extra.get(m.id, {})
         pkg = package.Package(m, ex.get("language") or self.settings.value.language,
-                              self.vocab(m.id), self.settings.value.organization, created_by="pc")
+                              self.vocab(m.id), self.settings.value.organization, created_by="pc",
+                              templates=[custom] if custom else [])
         audio_path = Path(m.audio_file) if m.audio_file and Path(m.audio_file).exists() else None
         phone = package.write(folder / f"{export.sanitize_file_name(m.title)} (fürs Handy){package.EXT}",
                               pkg, audio_path)
@@ -384,6 +404,7 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
         tmp_id = str(uuid.uuid4())
         target = lib.dir_for(tmp_id) / "audio.wav"
         pkg = package.read(path, target)
+        lib.templates.add_missing(pkg.templates)
         m = pkg.meeting
         existing = lib.get(m.id)
         if existing is not None:
@@ -410,6 +431,6 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
         lib.delete(m.id)
         raise ValueError("Die Aufnahme ist zu kurz oder enthält keinen Ton.")
     audio.write_wav(m.audio_file, samples)
-    m = lib.save(m.copy(duration_sec=len(samples) / 16000, template=default_template),
+    m = lib.save(m.copy(duration_sec=len(samples) / 16000, **(lib.template_fields(default_template) or {})),
                  {"source": "file", "sourceFile": str(path)})
     return m, False

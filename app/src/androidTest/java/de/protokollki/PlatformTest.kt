@@ -278,6 +278,8 @@ class PlatformTest {
             defaultTemplate = ProtocolTemplate.UEBERGABE,
             vocabulary = listOf("SGB XI", "Pflegegrad", "Kolbenfresser"),
             organization = Fixtures.ORGANIZATION,
+            defaultCustomTemplateId = "eigen-test",
+            autoTemplate = false,
         )
         try {
             AppSettings.update { expected }

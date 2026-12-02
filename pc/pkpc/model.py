@@ -119,6 +119,9 @@ class Meeting:
     chair: str = ""
     minute_taker: str = ""
     imported_from: str | None = None
+    custom_template_id: str | None = None     # eigene Vorlage (templates.py); unbekannt = template
+    template_chosen: bool = False             # Vorlage ausdrücklich gewählt (keine automatische Wahl)
+    template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -142,6 +145,9 @@ def meeting_to_json(m: Meeting) -> dict:
         "audioDeleted": m.audio_deleted, "template": m.template,
         "location": m.location, "chair": m.chair, "minuteTaker": m.minute_taker,
         "importedFrom": m.imported_from,
+        "customTemplateId": m.custom_template_id,
+        "templateChosen": m.template_chosen,
+        "templateAuto": m.template_auto,
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
         "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
@@ -212,6 +218,9 @@ def meeting_from_json(o: dict) -> Meeting:
         chair=str(o.get("chair") or ""),
         minute_taker=str(o.get("minuteTaker") or ""),
         imported_from=o.get("importedFrom"),
+        custom_template_id=(str(o.get("customTemplateId")).strip() or None) if o.get("customTemplateId") else None,
+        template_chosen=bool(o.get("templateChosen")),
+        template_auto=bool(o.get("templateAuto")),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

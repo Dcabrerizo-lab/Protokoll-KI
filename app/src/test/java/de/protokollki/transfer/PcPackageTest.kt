@@ -41,6 +41,24 @@ class PcPackageTest {
         assertArrayEquals(audio, got)
     }
 
+    @Test fun `eigene vorlage reist mit`() {
+        val t = de.protokollki.data.CustomTemplate(name = "Übergabe Wohngruppe",
+            sections = listOf(de.protokollki.data.TemplateSection("Bewohner", "Je Bewohner")))
+        val m = base.copy(template = ProtocolTemplate.ALLGEMEIN, customTemplateId = t.id, templateChosen = true)
+        val out = ByteArrayOutputStream()
+        PcPackage.write(out, PcPackage.infoJson(m, "de", emptyList(), "", emptyList(), listOf(t)), null)
+        val c = PcPackage.read(ByteArrayInputStream(out.toByteArray())) {}
+        assertEquals(t.id, c.meeting.customTemplateId)
+        assertEquals(listOf(t), c.templates)
+        // vom PC zurück: Vorlagen-Referenz wird übernommen
+        val merged = PcPackage.merge(base, c.meeting)
+        assertEquals(t.id, merged.customTemplateId)
+        assertTrue(merged.templateChosen)
+        // alte Pakete ohne Vorlagen
+        val (old, _) = roundTrip(base, null)
+        assertTrue(old.templates.isEmpty())
+    }
+
     @Test fun `ohne aufnahme lesbar`() {
         val (c, got) = roundTrip(base, null)
         assertEquals("Dienstbesprechung", c.meeting.title)

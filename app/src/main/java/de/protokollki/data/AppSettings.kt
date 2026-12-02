@@ -23,7 +23,16 @@ data class SettingsState(
     val organization: String = "",           // Name der Einrichtung (Kopfzeile formaler Protokolle)
     val branche: Branche = Branche.ALLGEMEIN, // Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
     val subareas: Set<Unterbereich> = emptySet(), // angekreuzte Unterbereiche der Branche
+    val defaultCustomTemplateId: String? = null, // eigene Standardvorlage (statt [defaultTemplate])
+    val autoTemplate: Boolean = true,        // Vorlage nach der Texterkennung automatisch wählen
 ) {
+    /** Standardvorlage für neue Besprechungen (eigene, falls gewählt). */
+    val defaultChoice: TemplateChoice get() = TemplateChoice(defaultTemplate, defaultCustomTemplateId)
+
+    /** Standardvorlage setzen (eingebaut oder eigen). */
+    fun withDefault(c: TemplateChoice): SettingsState =
+        copy(defaultTemplate = if (c.customId != null) ProtocolTemplate.ALLGEMEIN else c.builtin, defaultCustomTemplateId = c.customId)
+
     /**
      * Branche wechseln: Unterbereiche anderer Branchen fallen weg, die Standardvorlage folgt der Branche,
      * solange sie nicht selbst geändert wurde ([Branche.nextTemplate]).
@@ -31,7 +40,9 @@ data class SettingsState(
     fun withBranche(b: Branche, subs: Set<Unterbereich> = subareas): SettingsState = copy(
         branche = b,
         subareas = subs.filter { it.branche == b }.toSet(),
-        defaultTemplate = Branche.nextTemplate(defaultTemplate, branche, b),
+        // eigene Standardvorlage bleibt bei einem Branchenwechsel erhalten
+        defaultTemplate = if (defaultCustomTemplateId != null) defaultTemplate
+        else Branche.nextTemplate(defaultTemplate, branche, b),
     )
 }
 
@@ -63,6 +74,8 @@ object AppSettings {
             branche = Branche.of(prefs.getString("branche", null)),
             subareas = (prefs.getString("subareas", "") ?: "").split("\n")
                 .mapNotNull { Unterbereich.of(it.trim()) }.toSet(),
+            defaultCustomTemplateId = prefs.getString("defaultCustomTemplateId", null)?.ifBlank { null },
+            autoTemplate = prefs.getBoolean("autoTemplate", true),
         )
     }
 
@@ -85,6 +98,8 @@ object AppSettings {
             .putString("organization", s.organization)
             .putString("branche", s.branche.name)
             .putString("subareas", s.subareas.joinToString("\n") { it.name })
+            .putString("defaultCustomTemplateId", s.defaultCustomTemplateId)
+            .putBoolean("autoTemplate", s.autoTemplate)
             .apply()
     }
 }

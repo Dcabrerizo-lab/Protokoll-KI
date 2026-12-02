@@ -232,6 +232,41 @@ class ExportContentTest {
     }
 
     @Test
+    fun customTemplateExport() {
+        val dir = java.nio.file.Files.createTempDirectory("vorlagen").toFile()
+        de.protokollki.data.TemplateStore.init(dir)
+        try {
+            val t = de.protokollki.data.CustomTemplate(
+                name = "Übergabe Wohngruppe", documentTitle = "Übergabeprotokoll Wohngruppe",
+                sections = listOf(de.protokollki.data.TemplateSection("Bewohner")),
+                signatures = listOf("Übergebende Fachkraft", "Protokollführung"), showParticipants = false,
+            )
+            de.protokollki.data.TemplateStore.save(t)
+            val m = formal().copy(template = ProtocolTemplate.ALLGEMEIN, customTemplateId = t.id, minuteTaker = "Dana Roth")
+            val blocks = buildBlocks(m, utc, organization = "Haus A")
+            assertEquals(Block.Title("Übergabeprotokoll Wohngruppe", "Team <Jour> & Fixe"), blocks.first())
+            val meta = blocks.filterIsInstance<Block.Meta>().map { it.label }
+            assertTrue(meta.contains("Einrichtung"))
+            assertFalse(meta.contains("Teilnehmende"))                 // Teilnehmerliste abgeschaltet
+            assertTrue(meta.contains("Übergebende Fachkraft"))          // Leitung heißt wie die erste Unterschrift
+            val sig = blocks[blocks.size - 2] as Block.Signatures
+            assertEquals(listOf(SignatureLine("Übergebende Fachkraft", "Clara Vogt"), SignatureLine("Protokollführung", "Dana Roth")),
+                sig.lines)
+            assertTrue(renderMarkdown(blocks).startsWith("# Übergabeprotokoll Wohngruppe: "))
+            assertTrue(DocxWriter.document(blocks).contains("Übergabeprotokoll Wohngruppe"))
+            // ohne Unterschriften kein Unterschriftsfeld
+            de.protokollki.data.TemplateStore.save(t.copy(signatures = emptyList()))
+            assertTrue(buildBlocks(m, utc).none { it is Block.Signatures })
+            // Vorlage gelöscht: wie „Allgemein“
+            de.protokollki.data.TemplateStore.delete(t.id)
+            assertEquals(Block.Title("Ergebnisprotokoll", "Team <Jour> & Fixe"), buildBlocks(m, utc).first())
+        } finally {
+            de.protokollki.data.TemplateStore.init(java.nio.file.Files.createTempDirectory("leer").toFile())
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun signatureNamesOnlyWhereKnown() {
         val lines = signatureLines(formal(ProtocolTemplate.UEBERGABE).copy(chair = "", minuteTaker = "Max"))
         assertEquals(listOf("Übergebende Fachkraft", "Übernehmende Fachkraft"), lines.map { it.role })

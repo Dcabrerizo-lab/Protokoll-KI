@@ -12,6 +12,7 @@ class ProtokollApp : Application() {
         super.onCreate()
         CrashReporter.install(this)
         AppSettings.init(this)
+        de.protokollki.data.TemplateStore.init(filesDir)
         MeetingRepository.init(this)
         ModelManager.init(this)
         de.protokollki.engine.VoiceProfiles.init(this)

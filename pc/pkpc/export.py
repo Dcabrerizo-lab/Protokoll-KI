@@ -69,10 +69,16 @@ def chair_role(template: str) -> str:
     return next((s for s in template_of(template).signatures if s != MINUTE_TAKER_ROLE), "Leitung")
 
 
-def build_blocks(m: Meeting, organization: str = "") -> list[Block]:
+def _chair(signatures) -> str:
+    return next((s for s in signatures if s != MINUTE_TAKER_ROLE), "Leitung")
+
+
+def build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block]:
+    """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden."""
+    from .templates import look
     b: list[Block] = []
-    tpl = template_of(m.template)
-    formal = tpl.name != "ALLGEMEIN"
+    tpl = look(m.template, custom)
+    formal = tpl.formal
     title = m.title or "Besprechung"
     if formal:
         b.append(Block("title", title, label=tpl.document_title))
@@ -81,9 +87,9 @@ def build_blocks(m: Meeting, organization: str = "") -> list[Block]:
         if m.duration_sec >= 60:
             rng = f"{start:%H:%M} – {start + timedelta(seconds=round(m.duration_sec)):%H:%M} Uhr"
         for label, value in [("Einrichtung", organization), ("Datum", f"{start:%d.%m.%Y}"),
-                             ("Uhrzeit", rng), ("Ort", m.location), (chair_role(m.template), m.chair),
+                             ("Uhrzeit", rng), ("Ort", m.location), (_chair(tpl.signatures), m.chair),
                              (MINUTE_TAKER_ROLE, m.minute_taker),
-                             ("Teilnehmende", ", ".join(participants(m)))]:
+                             ("Teilnehmende", ", ".join(participants(m)) if tpl.show_participants else "")]:
             if value.strip():
                 b.append(Block("meta", value.strip(), label=label))
     else:
@@ -139,7 +145,7 @@ def build_blocks(m: Meeting, organization: str = "") -> list[Block]:
                 b.append(Block("utter", seg.text.strip(), label=m.speaker_name(seg.speaker_id),
                                number=int(seg.start)))
     if formal and tpl.signatures:
-        chair = chair_role(m.template)
+        chair = _chair(tpl.signatures)
         lines = []
         for role in tpl.signatures:
             name = m.minute_taker if role == MINUTE_TAKER_ROLE else (m.chair if role == chair else "")
@@ -477,9 +483,9 @@ def write_pdf(blocks: list[Block], path: Path, title: str) -> Path:
     return path
 
 
-def export_all(m: Meeting, folder: Path, organization: str = "") -> dict[str, Path]:
+def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) -> dict[str, Path]:
     folder.mkdir(parents=True, exist_ok=True)
-    blocks = build_blocks(m, organization)
+    blocks = build_blocks(m, organization, custom)
     base = sanitize_file_name(m.title)
     out = {
         "docx": write_docx(blocks, folder / f"{base}.docx"),

@@ -149,7 +149,8 @@ class MainActivity : ComponentActivity() {
         // Härtetest im Emulator (scripts/e2e/stress.sh): Aufnahme per adb starten/beenden
         if (debuggable && intent.action == "de.protokollki.DEBUG_RECORD") {
             de.protokollki.data.AppSettings.update {
-                it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false))
+                it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
+                    autoTemplate = intent.getBooleanExtra("auto_template", false))
             }
             when (intent.getStringExtra("cmd")) {
                 "start" -> de.protokollki.audio.Recorder.start(this)
@@ -168,7 +169,9 @@ class MainActivity : ComponentActivity() {
                 val subs = intent.getStringExtra("subareas")?.split("|")
                     ?.mapNotNull { u -> de.protokollki.data.Unterbereich.of(u.trim()) }?.toSet() ?: it.subareas
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", true),
-                    defaultTemplate = template, vocabulary = vocab ?: it.vocabulary,
+                    defaultTemplate = template, defaultCustomTemplateId = null, vocabulary = vocab ?: it.vocabulary,
+                    // Szenarien prüfen die angegebene Vorlage: automatische Wahl nur auf ausdrücklichen Wunsch
+                    autoTemplate = intent.getBooleanExtra("auto_template", false),
                     branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet())
             }
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")

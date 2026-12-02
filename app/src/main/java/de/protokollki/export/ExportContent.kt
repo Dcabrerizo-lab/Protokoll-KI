@@ -3,6 +3,7 @@ package de.protokollki.export
 import de.protokollki.data.Meeting
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,6 +54,10 @@ internal const val MINUTE_TAKER_ROLE = "Protokollführung"
  */
 fun chairRole(t: ProtocolTemplate): String =
     t.signatures.firstOrNull { it != MINUTE_TAKER_ROLE } ?: "Leitung"
+
+/** Wie [chairRole] für eingebaute oder eigene Vorlagen. */
+fun chairRole(c: TemplateChoice): String =
+    c.signatures.firstOrNull { it != MINUTE_TAKER_ROLE } ?: "Leitung"
 
 /** Formale Vorlagen erhalten Kopfblock und Unterschriftsfeld; „Allgemein“ bleibt wie bisher. */
 val ProtocolTemplate.isFormal: Boolean get() = this != ProtocolTemplate.ALLGEMEIN
@@ -153,16 +158,18 @@ internal fun formalHeader(m: Meeting, organization: String, tz: TimeZone): List<
     add("Datum", formatDay(m.createdAt, tz))
     add("Uhrzeit", formatTimeRange(m.createdAt, m.durationSec, tz))
     add("Ort", m.location)
-    add(chairRole(m.template), m.chair)
+    val t = m.templateChoice
+    add(chairRole(t), m.chair)
     add(MINUTE_TAKER_ROLE, m.minuteTaker)
-    add("Teilnehmende", participants(m).joinToString(", "))
+    if (t.showParticipants) add("Teilnehmende", participants(m).joinToString(", "))
     return meta
 }
 
 /** Unterschriftszeilen der Vorlage, Namen aus Leitung/Protokollführung vorbelegt. */
 internal fun signatureLines(m: Meeting): List<SignatureLine> {
-    val chair = chairRole(m.template)
-    return m.template.signatures.map { role ->
+    val t = m.templateChoice
+    val chair = chairRole(t)
+    return t.signatures.map { role ->
         val name = when (role) {
             MINUTE_TAKER_ROLE -> m.minuteTaker
             chair -> m.chair
@@ -182,9 +189,10 @@ internal fun buildBlocks(
     organization: String = "",
 ): List<Block> {
     val b = mutableListOf<Block>()
-    val formal = m.template.isFormal
+    val template = m.templateChoice
+    val formal = template.isFormal
     if (formal) {
-        b += Block.Title(m.template.documentTitle, m.title.ifBlank { "Besprechung" })
+        b += Block.Title(template.documentTitle, m.title.ifBlank { "Besprechung" })
         b += formalHeader(m, organization, tz)
     } else {
         b += Block.Title(m.mode.label, m.title.ifBlank { "Besprechung" })
@@ -245,7 +253,7 @@ internal fun buildBlocks(
             }
         }
     }
-    if (formal && m.template.signatures.isNotEmpty()) b += Block.Signatures(signatureLines(m))
+    if (formal && template.signatures.isNotEmpty()) b += Block.Signatures(signatureLines(m))
     b += Block.Note(FOOTER_NOTE)
     return b
 }
