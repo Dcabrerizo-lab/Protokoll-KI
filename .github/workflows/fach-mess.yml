@@ -12,7 +12,7 @@ env:
 jobs:
   audio:
     name: Audio
-    if: contains(github.event.head_commit.message, '[whisper]')
+    if: contains(github.event.head_commit.message, '[whisper]') || contains(github.event.head_commit.message, '[de]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -73,6 +73,7 @@ jobs:
           path: models
           key: fach-models-v1-${{ matrix.model }}
       - name: Pakete und Modelle
+        if: ${{ !contains(github.event.head_commit.message, '[de]') || matrix.model == 'german' }}
         run: |
           set -e
           pip install -q faster-whisper sherpa-onnx==2.0.3 soundfile scipy numpy rapidfuzz
@@ -82,13 +83,16 @@ jobs:
             pip install -q torch --index-url https://download.pytorch.org/whl/cpu
             pip install -q transformers
             ct2-transformers-converter --model primeline/whisper-large-v3-turbo-german --output_dir ct2-de \
-              --copy_files tokenizer.json preprocessor_config.json --quantization int8
+              --quantization int8
+            # Modell ohne tokenizer.json: Tokenizer und Merkmale von large-v3-turbo (gleiches Vokabular)
+            python -c "from huggingface_hub import hf_hub_download as h; [h('openai/whisper-large-v3-turbo', f, local_dir='ct2-de') for f in ('tokenizer.json', 'preprocessor_config.json')]"
           fi
           if [ "${{ matrix.model }}" = turbo ] && [ ! -f ct2-turbo/model.bin ]; then
             python -c "from huggingface_hub import snapshot_download as s; s('mobiuslabsgmbh/faster-whisper-large-v3-turbo', local_dir='ct2-turbo')"
           fi
           du -sh *
       - name: Messen
+        if: ${{ !contains(github.event.head_commit.message, '[de]') || matrix.model == 'german' }}
         run: |
           M=models/ct2-turbo; [ "${{ matrix.model }}" = german ] && M=models/ct2-de
           python scripts/bench/fach_whisper.py --wav fach_wav --model $M --prompt ${{ matrix.prompt }} \
@@ -97,6 +101,7 @@ jobs:
   speed:
     name: Geschwindigkeit
     needs: audio
+    if: contains(github.event.head_commit.message, '[whisper]')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
