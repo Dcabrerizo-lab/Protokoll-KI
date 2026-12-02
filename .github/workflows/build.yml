@@ -76,7 +76,7 @@ jobs:
             --latest
 
       - name: Testversion zur Freigabe (Hausserver-Branch)
-        if: github.ref == 'refs/heads/claude/project-thread-ynxwpp' && github.event_name != 'pull_request'
+        if: github.head_ref == 'claude/project-thread-ynxwpp'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
