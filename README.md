@@ -13,7 +13,7 @@ Keine Cloud, kein Konto, keine Daten verlassen das Gerät.
 - **Aufgaben-Verfolgung** über Besprechungen hinweg: offene Aufgaben werden abgeglichen und automatisch abgehakt
 - **Fragen an alle Besprechungen**: Volltextsuche plus KI-Antwort mit Quellen, ein Tipp springt zur Stelle
 - **Quellenangabe**: jeder Protokollpunkt springt zur passenden Stelle in Aufnahme und Transkript
-- **Formale Vorlagen**: Dienst-/Fallbesprechung, Übergabe, Vereinssitzung (Abstimmungen), mit Unterschriftsfeld
+- **Formale Vorlagen**: Dienst-/Fallbesprechung, Teamsitzung, Übergabe, Hilfeplangespräch (§ 36 SGB VIII), Elterngespräch, Supervision (anonymisiert), Vereinssitzung (Abstimmungen), mit Unterschriftsfeld
 - **Tagesordnung** vorab eingeben, das Protokoll folgt den TOPs
 - **Stimmprofile**: bekannte Stimmen werden automatisch mit Namen erkannt
 - **Eigenes Wörterbuch** für Namen und Fachbegriffe

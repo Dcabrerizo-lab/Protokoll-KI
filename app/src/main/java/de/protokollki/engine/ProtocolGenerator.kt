@@ -227,11 +227,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             .flatMap { it.lowercase().split(' ') }.filter { it.length >= 3 && it !in setOf("frau", "herr", "person") }.toSet()
         if (wantSummary) summary = refineSummary(summary, segments, agenda, template, finalTasks, staff)
         val sensitive = (raws.flatMap { parseSensitive(it, voices + invited) } +
-            (if (template == ProtocolTemplate.FALLBESPRECHUNG || template == ProtocolTemplate.UEBERGABE)
+            (if (template.concernsClients)
                 addressedClients(segments, finalTasks) else emptyList()) +
             TranscriptRules.addressesAndPhones(segments) +
             TranscriptRules.clientsByContext(segments, staff + doers(segments)) +
-            (if (template == ProtocolTemplate.FALLBESPRECHUNG || template == ProtocolTemplate.UEBERGABE)
+            (if (template.concernsClients)
                 TranscriptRules.healthData(segments) else emptyList()))
             .filterNot { term -> term.lowercase().split(' ').filter { it.length >= 3 }.let { w -> w.isNotEmpty() && w.all { it in staff || it in setOf("frau", "herr", "herrn") } } }
             .distinctBy { it.lowercase() }
@@ -317,6 +317,10 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
             ProtocolTemplate.FALLBESPRECHUNG -> """Vorlage Fallbesprechung: Je besprochenem Fall (Klient, Patient, Bewohner) ein Thema mit dem Titel "Fall: <Name oder Kürzel wie im Gespräch>". Punkte, soweit besprochen, in dieser Reihenfolge und mit diesen Anfängen: "Ausgangslage: …", "Einschätzung: …", "Vereinbarte Maßnahmen: …", "Nächste Überprüfung: …". Fachlich und wertschätzend formulieren, keine Vermutungen."""
             ProtocolTemplate.UEBERGABE -> """Vorlage Übergabe: Je Person (Klient, Patient, Bewohner) ein Thema mit dem Namen als Titel. Punkte, soweit genannt: "Befinden: …", "Besonderheiten: …", "Pflege/Medikation: …", "Für den nächsten Dienst: …". Allgemeine Informationen unter dem Titel "Allgemein". Kurz und eindeutig."""
             ProtocolTemplate.VEREINSSITZUNG -> """Vorlage Vereinssitzung: Formales Sitzungsprotokoll. Erstes Thema "Eröffnung und Formalien" (Begrüßung, Beschlussfähigkeit, Genehmigung der Tagesordnung und des letzten Protokolls), soweit erwähnt. Jede Abstimmung gehört in "beschluesse" im Format "<Beschlusstext> – Abstimmung: X Ja, Y Nein, Z Enthaltungen, angenommen." bzw. "… einstimmig angenommen." oder "… abgelehnt.". Zahlen nur, wenn sie genannt wurden."""
+            ProtocolTemplate.HILFEPLANGESPRAECH -> """Vorlage Hilfeplangespräch (§ 36 SGB VIII): Themen mit diesen Titeln, soweit besprochen: "Ausgangslage und Verlauf", "Sichtweisen der Beteiligten", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin". Ziele konkret und überprüfbar, Hilfen mit Art und Umfang, Zuständigkeiten mit Name oder Stelle, den nächsten Termin mit Datum bzw. Zeitangabe. Das Kind bzw. die jugendliche Person nur mit Vornamen oder Kürzel wie im Gespräch nennen. Fachlich und wertschätzend formulieren, keine Vermutungen."""
+            ProtocolTemplate.TEAMSITZUNG -> """Vorlage Teamsitzung: Ein Thema je besprochenem Punkt, in zeitlicher Reihenfolge, mit kurzem sachlichem Titel. Absprachen, die für alle gelten, gehören in "beschluesse". Termine immer mit Datum bzw. Zeitangabe nennen."""
+            ProtocolTemplate.ELTERNGESPRAECH -> """Vorlage Elterngespräch: Themen mit diesen Titeln, soweit besprochen: "Anlass", "Sichtweise der Fachkräfte", "Sichtweise der Eltern", "Vereinbarungen", "Nächster Termin". Sichtweisen getrennt und neutral wiedergeben. Jede Vereinbarung auch in "beschluesse". Wertschätzend formulieren, keine Bewertung von Eltern oder Kind."""
+            ProtocolTemplate.SUPERVISION -> """Vorlage Supervision: Je Fall oder Anliegen ein Thema mit dem Titel "Fall: <Kürzel>" bzw. "Anliegen: <kurzer Titel>". Punkte, soweit besprochen: "Fragestellung: …", "Erkenntnisse: …", "Nächste Schritte: …". Klienten, Patienten und Bewohner nie mit vollem Namen, nur mit Kürzel (z. B. "Frau M."). Persönliches aus dem Team nur sinngemäß und ohne Wertung."""
         }
 
         /** Gleichbleibender Anfang eines Prompts: Vorlagentext vor dem ersten %s plus Regeln (alles vor den Kopfdaten). */

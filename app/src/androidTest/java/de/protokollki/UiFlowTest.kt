@@ -228,7 +228,7 @@ class UiFlowTest {
     }
 
     @Test
-    fun meeting_templateChipAndMenu_showAllFiveTemplates_andApply() {
+    fun meeting_templateChipAndMenu_showAllTemplates_andApply() {
         openMeeting(UI_AUDIO_TITLE)
 
         // 1) über das Etikett unter dem Titel
@@ -247,7 +247,7 @@ class UiFlowTest {
         waitFor(hasText("Vorlage ändern"))
         composeRule.onNodeWithText("Vorlage ändern").performClick()
         waitFor(hasText("Vorlage wählen"))
-        assertEquals(5, ProtocolTemplate.entries.size)
+        assertEquals(9, ProtocolTemplate.entries.size)
         ProtocolTemplate.entries.forEach {
             composeRule.onNodeWithText(it.description).assertExists()
             composeRule.onAllNodesWithText(it.label).fetchSemanticsNodes().let { nodes ->

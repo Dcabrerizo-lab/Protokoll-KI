@@ -120,3 +120,38 @@ def test_exports(tmp_path):
     assert files["docx"].stat().st_size > 5000 and files["pdf"].stat().st_size > 5000
     md = files["md"].read_text("utf-8")
     assert "Sitzungsprotokoll" in md and "Sitzungsleitung" in md and "Dienstplan anpassen" in md
+
+
+def test_social_templates():
+    from pkpc.model import TEMPLATES, template_of
+    for name, label in [("HILFEPLANGESPRAECH", "Hilfeplangespräch"), ("TEAMSITZUNG", "Teamsitzung"),
+                        ("ELTERNGESPRAECH", "Elterngespräch"), ("SUPERVISION", "Supervision")]:
+        assert template_of(name).label == label
+        assert f"Vorlage {label}" in g.extra_rules(False, False, name), name
+        m = FakeModel()
+        g.ProtocolGenerator(m).generate("Runde", 1795392000000, [Segment(0, 0, 3, "Hallo")], [Speaker(0, "Anna")], True,
+                                        template=name)
+        assert f"Art: {label}" in m.calls[-1]
+    assert {n for n, t in TEMPLATES.items() if t.concerns_clients} == {
+        "FALLBESPRECHUNG", "UEBERGABE", "HILFEPLANGESPRAECH", "SUPERVISION"}
+    assert "nur mit Kürzel" in g.TEMPLATE_RULES["SUPERVISION"]
+    assert export.chair_role("SUPERVISION") == "Supervisionsleitung"
+
+
+def test_client_templates_mark_addressed_persons_sensitive():
+    segs = [Segment(0, 0, 4, "Bei Herrn Kühn gab es seit dem Umzug Schlafprobleme."),
+            Segment(1, 4, 8, "Das sehe ich auch so.")]
+    speakers = [Speaker(0, "Anna"), Speaker(1, "Ben")]
+    for name, expected in [("SUPERVISION", True), ("HILFEPLANGESPRAECH", True), ("TEAMSITZUNG", False)]:
+        res = g.ProtocolGenerator(FakeModel()).generate("Runde", 1795392000000, segs, speakers, True, template=name)
+        assert any("Kühn" in s for s in res.sensitive_terms) == expected, name
+
+
+def test_social_template_export(tmp_path):
+    m = Meeting(id="m2", title="HPG Lena", created_at=1795392000000, duration_sec=1800,
+                segments=[Segment(0, 0, 3, "Hallo")], speakers=[Speaker(0, "Anna")],
+                summary=Summary("Fortschreibung des Hilfeplans.",
+                                [Topic("Ziele", ["Lena besucht regelmäßig die Schule."], [0])]),
+                template="HILFEPLANGESPRAECH", chair="Anna", minute_taker="Ben")
+    md = export.export_all(m, tmp_path)["md"].read_text("utf-8")
+    assert "Protokoll des Hilfeplangesprächs" in md and "Fallführende Fachkraft" in md

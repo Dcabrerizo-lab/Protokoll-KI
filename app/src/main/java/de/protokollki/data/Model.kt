@@ -24,7 +24,19 @@ enum class ProtocolTemplate(
     UEBERGABE("Übergabe", "Schicht- oder Dienstübergabe je Person", "Übergabeprotokoll",
         listOf("Übergebende Fachkraft", "Übernehmende Fachkraft")),
     VEREINSSITZUNG("Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit", "Sitzungsprotokoll",
-        listOf("Sitzungsleitung", "Protokollführung"));
+        listOf("Sitzungsleitung", "Protokollführung")),
+    HILFEPLANGESPRAECH("Hilfeplangespräch", "Ziele, Hilfen, Zuständigkeiten (§ 36 SGB VIII)", "Protokoll des Hilfeplangesprächs",
+        listOf("Fallführende Fachkraft", "Protokollführung")),
+    TEAMSITZUNG("Teamsitzung", "Themen, Absprachen, Aufgaben im Team", "Protokoll der Teamsitzung",
+        listOf("Moderation", "Protokollführung")),
+    ELTERNGESPRAECH("Elterngespräch", "Anlass, Sichtweisen, Vereinbarungen", "Protokoll des Elterngesprächs",
+        listOf("Gesprächsführung", "Protokollführung")),
+    SUPERVISION("Supervision", "Fall- oder Teamsupervision, anonymisiert", "Protokoll der Supervision",
+        listOf("Supervisionsleitung", "Protokollführung"));
+
+    /** Hier wird über Klienten gesprochen: angesprochene Personen und Gesundheitsangaben gelten als sensibel. */
+    val concernsClients: Boolean
+        get() = this == FALLBESPRECHUNG || this == UEBERGABE || this == HILFEPLANGESPRAECH || this == SUPERVISION
 
     companion object {
         fun of(name: String?): ProtocolTemplate =
