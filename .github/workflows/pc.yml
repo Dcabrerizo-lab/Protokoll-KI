@@ -73,6 +73,7 @@ jobs:
         working-directory: pc
         env:
           PK_MODEL_SET: kompakt
+          PK_LLM_SEED: "42"
           PK_CPU_ONLY: "1"
         run: |
           export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata" PK_OUTPUT_DIR="$RUNNER_TEMP/out"
@@ -219,6 +220,7 @@ jobs:
         working-directory: pc
         env:
           PK_MODEL_SET: kompakt
+          PK_LLM_SEED: "42"
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata" PK_OUTPUT_DIR="$RUNNER_TEMP/out"
