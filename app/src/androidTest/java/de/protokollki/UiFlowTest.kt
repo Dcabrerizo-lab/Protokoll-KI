@@ -327,8 +327,7 @@ class UiFlowTest {
         composeRule.onNode(hasContentDescription("Vorlage ändern") and hasClickAction()).performClick()
         waitFor(hasText("Vorlage wählen"))
         waitFor(hasText("Eigene Vorlagen"))
-        composeRule.onNode(hasText("Übergabe Wohngruppe") and hasClickAction(), useUnmergedTree = false)
-            .performScrollTo().performClick()
+        composeRule.onNodeWithText("Übergabe Wohngruppe").performScrollTo().performClick()
         composeRule.waitUntil(5_000) {
             MeetingRepository.get(seed.audio.id)?.customTemplateId == t.id
         }
