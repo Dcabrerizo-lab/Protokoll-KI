@@ -1,6 +1,7 @@
 package de.protokollki.ui.screens
 
 import android.Manifest
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -65,6 +67,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +104,7 @@ fun RecordingScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val rec by Recorder.state.collectAsStateWithLifecycle()
 
     // Bildschirm während der Aufnahme anlassen
@@ -193,6 +198,14 @@ fun RecordingScreen(
                 if (autoBefore) AppSettings.update { it.copy(autoProcess = true) }
             }
             onBack()
+        }
+    }
+
+    val markMoment: () -> Unit = {
+        val sec = Recorder.mark()
+        if (sec != null) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            Toast.makeText(context, "Stelle markiert (${formatClock((sec * 1000).toLong())})", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -309,6 +322,13 @@ fun RecordingScreen(
                         modifier = Modifier.padding(horizontal = 40.dp),
                     )
                 }
+
+                MarkButton(
+                    count = rec.highlights.size,
+                    enabled = rec.active,
+                    onClick = markMoment,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
 
                 // Bedienelemente
                 Row(
@@ -461,6 +481,32 @@ private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onC
         }
         Spacer(Modifier.height(8.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
+    }
+}
+
+/** „Markieren“: wichtige Stelle während der Aufnahme kennzeichnen (fließt ins Protokoll ein). */
+@Composable
+private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFFFFC857).copy(alpha = if (enabled) 0.95f else 0.35f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.Bookmark, contentDescription = null,
+            tint = Color(0xFF2B2100), modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (count == 0) "Markieren" else "Markieren · $count",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF2B2100),
+        )
     }
 }
 

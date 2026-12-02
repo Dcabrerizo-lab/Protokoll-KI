@@ -77,4 +77,25 @@ class PcPackageTest {
         val done = pcOnly.copy(status = MeetingStatus.DONE, segments = listOf(Segment(0, 0f, 1f, "a")), summary = Summary("ok"))
         assertEquals(MeetingStatus.DONE, PcPackage.asNew(done, "/x/audio.wav", hasAudio = false).status)
     }
+
+    @Test fun `markierte stellen bleiben im paket und beim zusammenfuehren erhalten`() {
+        val marked = base.copy(highlights = listOf(12.5f, 90.25f))
+        val (c, _) = roundTrip(marked, null)
+        assertEquals(listOf(12.5f, 90.25f), c.meeting.highlights)
+        // Ältere Dateien ohne Markierungen: leere Liste
+        val (old, _) = roundTrip(base, null)
+        assertEquals(emptyList<Float>(), old.meeting.highlights)
+        // PC kennt nur einen Teil (oder ältere Version ohne Feld): Handy-Markierungen bleiben
+        val m = PcPackage.merge(marked, base.copy(highlights = listOf(90.25f, 3f)))
+        assertEquals(listOf(3f, 12.5f, 90.25f), m.highlights)
+    }
+
+    @Test fun `markierung trifft redebeitrag oder den beitrag davor`() {
+        val segs = listOf(Segment(0, 0f, 4f, "a"), Segment(1, 5f, 9f, "b"), Segment(0, 30f, 35f, "c"))
+        assertEquals(setOf(1), de.protokollki.data.highlightedSegments(segs, listOf(6f)))
+        assertEquals(setOf(1), de.protokollki.data.highlightedSegments(segs, listOf(15f)))      // Pause: Beitrag davor
+        assertEquals(setOf(2), de.protokollki.data.highlightedSegments(segs, listOf(28f)))      // > 10 s danach, kurz davor
+        assertEquals(emptySet<Int>(), de.protokollki.data.highlightedSegments(segs, listOf(22f)))
+        assertEquals(emptySet<Int>(), de.protokollki.data.highlightedSegments(segs, emptyList()))
+    }
 }

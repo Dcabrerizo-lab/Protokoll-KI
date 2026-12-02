@@ -6,6 +6,7 @@ import de.protokollki.data.Speaker
 import de.protokollki.data.Summary
 import de.protokollki.data.TaskItem
 import de.protokollki.data.Topic
+import de.protokollki.data.highlightedSegments
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -76,6 +77,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
         vocabulary: List<String> = emptyList(),
         participants: List<String> = emptyList(),
+        highlights: List<Float> = emptyList(),
         progress: Progress,
     ): Result {
         val names = speakers.associate { it.id to it.name }
@@ -84,7 +86,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val known = TranscriptRules.speakerNames(segments)
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
         fun nameOf(id: Int) = known[id] ?: names[id] ?: "Person ${id + 1}"
-        val lines = segments.mapIndexed { i, s -> "[$i] ${nameOf(s.speakerId)}: ${s.text}" }
+        // Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
+        val marked = highlightedSegments(segments, highlights)
+        val lines = segments.mapIndexed { i, s -> "[$i] ${if (i in marked) MARK else ""}${nameOf(s.speakerId)}: ${s.text}" }
         val invited = participants.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val voices = segments.map { nameOf(it.speakerId) }.distinct()
         val date = SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.GERMAN).format(Date(dateMillis))
@@ -122,14 +126,15 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         fun prog(text: String, inner: Float = 0f): Boolean =
             progress.update(((step + inner) / steps).coerceIn(0f, 1f), text)
 
-        val extras = extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template)
+        val extras = extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template, marked.isNotEmpty())
+        val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
         if (wantSummary) {
             val material = if (chunks.size == 1) "Transkript:\n" + chunks[0] else {
                 chunks.mapIndexed { i, c ->
                     val label = "Fasse Abschnitt ${i + 1} von ${chunks.size} zusammen …"
                     if (!prog(label)) throw LlmException("Abgebrochen")
-                    val n = model.complete(SYSTEM, NOTES_PROMPT.format(header, i + 1, chunks.size, c),
+                    val n = model.complete(SYSTEM, NOTES_PROMPT.format(notesHeader, i + 1, chunks.size, c),
                         notesMax, 0.2f, null, llmProgress { prog(label, it) })
                     step++
                     "Notizen zu Teil ${i + 1}:\n$n"
@@ -309,6 +314,14 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
 
         private const val AGENDA_RULE = """Tagesordnung: Gliedere "themen" nach der Tagesordnung, Titel jeweils "TOP 1: …", "TOP 2: …". Nicht besprochene TOPs trotzdem aufführen mit dem einzigen Punkt "Nicht besprochen.". Zusätzliche Themen danach unter "Sonstiges"."""
 
+        /** Kennzeichnung einer während der Aufnahme markierten Transkriptzeile. */
+        const val MARK = "[MARKIERT] "
+        private val MARK_TAG = Regex("\\s*\\[MARKIERT]")
+
+        private const val HIGHLIGHT_RULE = """Markierte Stellen: Mit "[MARKIERT]" gekennzeichnete Stellen hat die Nutzerin oder der Nutzer während der Aufnahme als besonders wichtig markiert. Ihr Inhalt muss im Protokoll berücksichtigt werden, ohne etwas hinzuzuerfinden."""
+
+        private const val HIGHLIGHT_NOTES_RULE = """Mit "[MARKIERT]" gekennzeichnete Zeilen wurden als besonders wichtig markiert: Beginne Stichpunkte, die darauf beruhen, ebenfalls mit "[MARKIERT]"."""
+
         private const val FOLLOWUP_RULE = """Regeln für "erledigte_aufgaben": Kennungen (z. B. "A2 [14]") der offenen Aufgaben aus früheren Besprechungen, von denen im Gespräch gesagt wird, dass sie erledigt sind, jeweils mit der belegenden Zeilennummer. Nur bei klarer Aussage. Leere Liste, wenn keine."""
 
         internal fun templateRule(t: ProtocolTemplate): String? = when (t) {
@@ -328,11 +341,13 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
             template.substringBefore("%s") + extras
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
-                                template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN): String = buildString {
+                                template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
+                                hasHighlights: Boolean = false): String = buildString {
             append(TASK_RULES)
             templateRule(template)?.let { append("\n").append(it) }
             if (hasAgenda) append("\n").append(AGENDA_RULE)
             append("\n").append(if (hasOpenTasks) FOLLOWUP_RULE else "\"erledigte_aufgaben\": immer leere Liste.")
+            if (hasHighlights) append("\n").append(HIGHLIGHT_RULE)
             append("\n").append(CITE_RULE)
         }
 
@@ -617,7 +632,8 @@ root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
                 val idx = m.groupValues[1].toInt()
                 if (ref < 0 && idx in 0 until segmentCount) ref = idx
             }
-            val text = raw.replace(REF, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
+            // Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
+            val text = raw.replace(MARK_TAG, "").replace(REF, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
             return text to ref
         }
 

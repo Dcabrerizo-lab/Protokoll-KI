@@ -313,6 +313,7 @@ class Processor:
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
                 template=m.template, vocabulary=self.vocab(mid),
+                highlights=m.highlights,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
         finally:

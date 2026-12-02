@@ -127,6 +127,7 @@ class Meeting:
     chair: str = ""
     minute_taker: str = ""
     imported_from: str | None = None
+    highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -136,6 +137,38 @@ class Meeting:
 
     def copy(self, **kw) -> "Meeting":
         return replace(self, **kw)
+
+    def highlighted_segment_indices(self) -> set[int]:
+        return highlighted_segments(self.segments, self.highlights)
+
+
+def highlighted_segments(segments: list[Segment], highlights: list[float]) -> set[int]:
+    """Redebeiträge, in die eine während der Aufnahme markierte Stelle fällt (wie Model.kt).
+
+    In einer Sprechpause zählt der Beitrag direkt davor (bis 10 s zurück), sonst der direkt
+    danach (bis 3 s).
+    """
+    out: set[int] = set()
+    if not highlights or not segments:
+        return out
+    idx = range(len(segments))
+    for h in highlights:
+        inside = [i for i in idx if segments[i].start <= h <= segments[i].end]
+        if inside:
+            out.update(inside)
+            continue
+        before = [i for i in idx if segments[i].end <= h]
+        if before:
+            b = max(before, key=lambda i: segments[i].end)
+            if h - segments[b].end <= 10.0:
+                out.add(b)
+                continue
+        after = [i for i in idx if segments[i].start >= h]
+        if after:
+            a = min(after, key=lambda i: segments[i].start)
+            if segments[a].start - h <= 3.0:
+                out.add(a)
+    return out
 
 
 # ---------------------------------------------------------------- JSON (wie Model.kt)
@@ -150,6 +183,7 @@ def meeting_to_json(m: Meeting) -> dict:
         "audioDeleted": m.audio_deleted, "template": m.template,
         "location": m.location, "chair": m.chair, "minuteTaker": m.minute_taker,
         "importedFrom": m.imported_from,
+        "highlights": [float(h) for h in m.highlights],
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
         "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
@@ -178,6 +212,16 @@ def _ints(v) -> list[int]:
             out.append(int(x))
         except (TypeError, ValueError):
             out.append(-1)
+    return out
+
+
+def _floats(v) -> list[float]:
+    out = []
+    for x in v or []:
+        try:
+            out.append(float(x))
+        except (TypeError, ValueError):
+            pass
     return out
 
 
@@ -220,6 +264,7 @@ def meeting_from_json(o: dict) -> Meeting:
         chair=str(o.get("chair") or ""),
         minute_taker=str(o.get("minuteTaker") or ""),
         imported_from=o.get("importedFrom"),
+        highlights=_floats(o.get("highlights")),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

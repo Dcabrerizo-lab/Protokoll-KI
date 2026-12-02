@@ -128,6 +128,8 @@ object PcPackage {
             agenda = incoming.agenda,
             sensitiveTerms = (local.sensitiveTerms + incoming.sensitiveTerms).distinctBy { it.lowercase() },
             location = incoming.location, chair = incoming.chair, minuteTaker = incoming.minuteTaker,
+            // Markierungen entstehen bei der Aufnahme: beide Seiten zusammenführen (ältere PC-Versionen kennen sie nicht)
+            highlights = (local.highlights + incoming.highlights).distinct().sorted(),
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

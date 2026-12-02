@@ -60,7 +60,7 @@ def _const(name: str) -> str:
 
 def test_prompts_identical():
     for name in ["SYSTEM", "NOTES_PROMPT", "CITE_RULE", "TASK_RULES", "AGENDA_RULE", "FOLLOWUP_RULE",
-                 "SUMMARY_PROMPT", "TASKS_PROMPT"]:
+                 "SUMMARY_PROMPT", "TASKS_PROMPT", "MARK", "HIGHLIGHT_RULE", "HIGHLIGHT_NOTES_RULE"]:
         assert getattr(g, name) == _const(name), name
 
 

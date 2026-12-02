@@ -165,6 +165,31 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun highlightsMarkLinesAndAddRule() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            highlights = listOf(6f)) { _, _ -> true }
+        val prompt = model.prompts.single()
+        assertTrue(prompt.contains("[1] [MARKIERT] Frau Becker: Ja, mache ich."))
+        assertTrue(prompt.contains("[0] Herr Wagner: Frau Becker"))          // nicht markierte Zeile unverändert
+        assertTrue(prompt.contains("während der Aufnahme als besonders wichtig markiert"))
+        // Kennzeichnung, die das Modell in die Antwort übernimmt, wird entfernt
+        assertEquals("Text." to 5, ProtocolGenerator.splitRef("[MARKIERT] Text. [5]", 10))
+    }
+
+    @Test
+    fun noHighlightsKeepPromptByteIdentical() {
+        val a = FakeModel { _, _ -> summaryJson }
+        val b = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(a).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        ProtocolGenerator(b).generate("Team", monday, segments, speakers, wantSummary = true,
+            highlights = emptyList()) { _, _ -> true }
+        assertEquals(a.prompts, b.prompts)
+        assertTrue(!a.prompts.single().contains("MARKIERT"))
+        assertEquals(ProtocolGenerator.extraRules(false, false), ProtocolGenerator.extraRules(false, false, ProtocolTemplate.ALLGEMEIN, false))
+    }
+
+    @Test
     fun generalTemplateKeepsPromptUnchanged() {
         val model = FakeModel { _, _ -> summaryJson }
         ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }

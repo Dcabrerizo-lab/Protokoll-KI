@@ -306,6 +306,7 @@ class ProcessingService : LifecycleService() {
                 template = meeting.template,
                 vocabulary = (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
                 participants = meeting.participants,
+                highlights = meeting.highlights,
             ) { f, text ->
                 progress(id, MeetingStatus.SUMMARIZING, f, text)
                 !cancelled.get()
