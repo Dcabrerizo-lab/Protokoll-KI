@@ -22,6 +22,32 @@ from pkpc.model import Meeting  # noqa: E402
 from pkpc.paths import app_data  # noqa: E402
 
 
+def to_m4a(pkg: Path, d: Path) -> Path:
+    import av
+    import numpy as np
+    pcm = (np.clip(audio.read_mono16k(d / "audio.wav"), -1, 1) * 32767).astype("<i2")
+    m4a = d / "audio.m4a"
+    with av.open(str(m4a), "w", format="mp4") as c:
+        s = c.add_stream("aac", rate=16000)
+        s.bit_rate = 32000
+        s.layout = "mono"
+        fr = av.AudioFrame.from_ndarray(pcm.reshape(1, -1), format="s16", layout="mono")
+        fr.sample_rate = 16000
+        rs = av.AudioResampler(format=s.codec_context.format.name, layout="mono", rate=16000)
+        for f in rs.resample(fr) + rs.resample(None):
+            for p in s.encode(f):
+                c.mux(p)
+        for p in s.encode(None):
+            c.mux(p)
+    out = d / "zwei-m4a.protokoll"
+    with zipfile.ZipFile(pkg) as zi, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
+        zo.writestr("protokoll.json", zi.read("protokoll.json"))
+        zo.write(m4a, "audio.m4a", compress_type=zipfile.ZIP_STORED)
+    print("Komprimiert gesendet:", round(m4a.stat().st_size / 1024), "KB statt",
+          round((d / "audio.wav").stat().st_size / 1024), "KB")
+    return out
+
+
 def main() -> int:
     wav = Path(sys.argv[1])
     port = int(os.environ.get("PK_HAUS_PORT", "18443"))
@@ -99,8 +125,13 @@ def main() -> int:
             m2 = Meeting(id="e2e-haus-2", title=wav.stem, created_at=int(wav.stat().st_mtime * 1000),
                          audio_file="", status="RECORDED", template="DIENSTBESPRECHUNG")
             pkg2 = package.write(d / "zwei.protokoll", package.Package(m2, created_by="android"), d / "audio.wav")
+            # wie das Handy unterwegs: Tonspur als AAC 32 kbit/s (audio.m4a) statt WAV
+            pkg2 = to_m4a(pkg2, d)
             t1 = time.time()
-            c.run(pkg2, d / "e2.protokoll", poll=1.0, max_wait=40 * 60)
+            out2 = c.run(pkg2, d / "e2.protokoll", poll=1.0, max_wait=40 * 60)
+            with zipfile.ZipFile(out2) as z:
+                mt2 = json.loads(z.read("protokoll.json"))["meeting"]
+            assert len(mt2.get("segments") or []) >= 3, "komprimierte Aufnahme nicht ausgewertet"
             print("Zweiter Auftrag:", round(time.time() - t1), "s (erster:", round(dauer), "s)")
         # dritter Auftrag im geschützten Modus (Gremium): Ergebnis verschlüsselt, Klartext sofort weg
         with tempfile.TemporaryDirectory() as d:
