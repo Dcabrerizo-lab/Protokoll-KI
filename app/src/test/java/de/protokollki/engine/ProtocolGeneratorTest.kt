@@ -157,7 +157,9 @@ class ProtocolGeneratorTest {
             Segment(1, 4f, 8f, "Das sehe ich auch so."),
         )
         val empty = summaryJson.replace("[\"Frau Schulz\", \"Lindenstraße 4\", \"Frau Becker\"]", "[]")
-        listOf(ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.SUPERVISION).forEach { t ->
+            // ohne Aufgaben: deren Beleg [0] wäre hier der Satz über Herrn Kühn und machte ihn zum Verantwortlichen
+            .replace("[{\"aufgabe\": \"Drei Angebote einholen [0]\", \"verantwortlich\": \"Frau Becker\", \"frist\": \"Freitag\"}]", "[]")
+        listOf(ProtocolTemplate.FALLBESPRECHUNG, ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.SUPERVISION).forEach { t ->
             val r = ProtocolGenerator(FakeModel { _, _ -> empty }).generate(
                 "Runde", monday, segs, speakers, wantSummary = true, template = t) { _, _ -> true }
             assertTrue("$t: ${r.sensitiveTerms}", r.sensitiveTerms.any { it.contains("Kühn") })
