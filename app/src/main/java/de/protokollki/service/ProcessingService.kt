@@ -218,7 +218,7 @@ class ProcessingService : LifecycleService() {
         val duration = samples.size / 16000f
         MeetingRepository.update(id) { it.copy(durationSec = duration) }
 
-        val transcriber = Transcriber(set, AppSettings.state.value.language)
+        val transcriber = Transcriber(set, AppSettings.state.value.language).also { it.expectedSpeakers = expectedSpeakers }
         progress(id, MeetingStatus.TRANSCRIBING, 0.01f, "Erkenne Sprecher …")
         var t0 = System.currentTimeMillis()
         val turns = transcriber.diarize(samples, expectedSpeakers) { f ->

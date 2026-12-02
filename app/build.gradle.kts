@@ -79,10 +79,19 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Code-Verkleinerung (R8): Bibliotheken (v. a. Material-Symbole) schrumpfen, eigener Code
+            // und die per JNI genutzten Klassen bleiben vollständig erhalten (proguard-rules.pro)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("store") ?: signingConfigs.getByName("release")
         }
         debug {
+            // Gleich verkleinert wie die Verkaufsversion, damit Emulator- und Handytests (Debug-Build)
+            // genau das prüfen, was ausgeliefert wird
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            testProguardFiles("proguard-test-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }

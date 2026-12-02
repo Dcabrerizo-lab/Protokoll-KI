@@ -105,4 +105,23 @@ class TokenAlignTest {
         val spk = TokenAlign.refineSpeakers(w, listOf(Transcriber.Turn(0f, 2f, 3)), embed = { _, _ -> floatArrayOf(1f) })
         assertEquals(listOf(3), spk.toList())
     }
+
+    @Test
+    fun refinementMergesSpeakersWithSameVoice() {
+        // Sprechererkennung teilt eine Person in zwei Sprecher (0 und 2); Stimme gleich → zusammenlegen
+        val w = listOf(
+            TokenAlign.Word("Eins", 0f, 0.5f), TokenAlign.Word("zwei.", 0.5f, 1.5f),
+            TokenAlign.Word("Drei", 2f, 2.5f), TokenAlign.Word("vier.", 2.5f, 3.5f),
+            TokenAlign.Word("Fünf", 4f, 4.5f), TokenAlign.Word("sechs.", 4.5f, 5.5f),
+        )
+        val turns = listOf(Transcriber.Turn(0f, 1.8f, 0), Transcriber.Turn(1.9f, 3.8f, 1), Transcriber.Turn(3.9f, 5.8f, 2))
+        val voiceA = floatArrayOf(1f, 0.05f); val voiceA2 = floatArrayOf(1f, 0.1f); val voiceB = floatArrayOf(0f, 1f)
+        val embed = { a: Float, _: Float -> if (a in 1.9f..3.8f) voiceB else if (a < 1.9f) voiceA else voiceA2 }
+        val spk = TokenAlign.refineSpeakers(w, turns, embed = embed)
+        assertEquals(2, spk.distinct().size)
+        assertEquals(spk[0], spk[4])
+        // Vorgegebene Teilnehmerzahl 3: nichts zusammenlegen
+        val keep = TokenAlign.refineSpeakers(w, turns, embed = embed, minSpeakers = 3)
+        assertEquals(3, keep.distinct().size)
+    }
 }

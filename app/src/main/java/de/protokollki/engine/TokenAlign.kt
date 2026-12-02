@@ -129,8 +129,16 @@ object TokenAlign {
      * Anteil falsch zugeordneter Wörter von 5,6 % auf 2,0 % (ähnliche Stimmen: 24 % → 0 %).
      * Liefert den Sprecher je Wort.
      */
+    /**
+     * Stimmen, deren Mittelwerte sich ähnlicher sind als [MERGE_ABOVE] (Kosinus), gelten als dieselbe
+     * Person. Bench 01.12. (scripts/bench, PK_MERGE): 1-h-Sitzung mit 11 Personen 26 → 16 erkannte Sprecher,
+     * falsch zugeordnete Wörter 9,3 → 3,5 %; alle kürzeren Szenarien unverändert.
+     */
+    const val MERGE_ABOVE = 0.55f
+
     fun refineSpeakers(words: List<Word>, turns: List<Transcriber.Turn>,
-                       embed: (Float, Float) -> FloatArray?, iters: Int = 3): IntArray {
+                       embed: (Float, Float) -> FloatArray?, iters: Int = 3,
+                       mergeAbove: Float = MERGE_ABOVE, minSpeakers: Int = 0): IntArray {
         val lookup = SortedTurns.of(turns)
         val spk = IntArray(words.size) {
             val mid = (words[it].start + words[it].end) / 2
@@ -154,6 +162,33 @@ object TokenAlign {
             val v = embed(a, b) ?: continue
             val n = kotlin.math.sqrt(v.fold(0.0) { acc, x -> acc + x * x }).toFloat().coerceAtLeast(1e-9f)
             embs[j] = FloatArray(v.size) { v[it] / n } to (b - a)
+        }
+        // Sehr ähnliche Stimmen zusammenlegen (jeweils das ähnlichste Paar, die kleinere in die größere),
+        // nie unter die vorgegebene Teilnehmerzahl
+        while (mergeAbove > 0f) {
+            val cent = LinkedHashMap<Int, FloatArray>()
+            val dur = HashMap<Int, Float>()
+            for ((j, e) in embs) {
+                val c = cent.getOrPut(lab[j]) { FloatArray(e.first.size) }
+                for (k in c.indices) c[k] += e.first[k] * e.second
+                dur[lab[j]] = (dur[lab[j]] ?: 0f) + e.second
+            }
+            if (cent.size < 2 || cent.size <= minSpeakers) break
+            cent.values.forEach { c ->
+                val n = kotlin.math.sqrt(c.fold(0.0) { acc, x -> acc + x * x }).toFloat().coerceAtLeast(1e-9f)
+                for (k in c.indices) c[k] /= n
+            }
+            val keys = cent.keys.toList()
+            var best = -2f; var bi = -1; var bk = -1
+            for (i in keys.indices) for (k in i + 1 until keys.size) {
+                val a = cent[keys[i]]!!; val b = cent[keys[k]]!!
+                var d = 0f
+                for (x in a.indices) d += a[x] * b[x]
+                if (d > best) { best = d; bi = i; bk = k }
+            }
+            if (best < mergeAbove) break
+            val (keep, gone) = if ((dur[keys[bi]] ?: 0f) >= (dur[keys[bk]] ?: 0f)) keys[bi] to keys[bk] else keys[bk] to keys[bi]
+            for (j in lab.indices) if (lab[j] == gone) lab[j] = keep
         }
         repeat(iters) {
             val cent = LinkedHashMap<Int, FloatArray>()
