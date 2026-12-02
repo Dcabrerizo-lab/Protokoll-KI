@@ -129,6 +129,21 @@ fun HouseServerGroup() {
                     }
                     Switch(checked = c.allowMobile, enabled = c.enabled, onCheckedChange = { HouseServer.setAllowMobile(it) })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Geschützter Modus" + if (c.group.isNotBlank()) " (${c.group})" else "",
+                            style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (c.groupProtected) "Dieses Handy gehört zu einem Gremium: immer geschützt."
+                            else "Für vertrauliche Gremien wie MAV oder Betriebsrat: Das Ergebnis kommt mit einem " +
+                                "Schlüssel verschlüsselt zurück, den nur dieses Handy kennt. Der Server speichert nichts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = c.isProtected, enabled = c.enabled && !c.groupProtected,
+                        onCheckedChange = { HouseServer.setProtectedMode(it) })
+                }
                 Text(
                     "Bei jeder Auswertung prüft die App selbst, ob der Server erreichbar ist. Ist die " +
                         "Verbindung zu langsam oder lange weg, rechnet das Handy automatisch selbst. Schalter aus = immer nur am Handy.",

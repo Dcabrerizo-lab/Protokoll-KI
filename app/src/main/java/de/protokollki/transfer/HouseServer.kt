@@ -32,9 +32,17 @@ import javax.net.ssl.X509TrustManager
 object HouseServer {
 
     /** urls: alle Adressen des Servers (Hausnetz, VPN für unterwegs), der Reihe nach probiert. */
+    /**
+     * protectedMode: geschützter Modus (z. B. MAV, Betriebsrat): Ergebnis kommt mit einem Schlüssel
+     * verschlüsselt zurück, den nur dieses Handy kennt; der Server hält nichts auf der Platte.
+     * groupProtected: Gerät wurde mit dem Code eines Gremiums gekoppelt, der Modus ist dann immer an.
+     */
     data class Config(val urls: List<String>, val fingerprint: String, val token: String, val name: String,
-                      val enabled: Boolean, val allowMobile: Boolean = true) {
+                      val enabled: Boolean, val allowMobile: Boolean = true,
+                      val protectedMode: Boolean = false, val groupProtected: Boolean = false,
+                      val group: String = "") {
         val url: String get() = urls.first()
+        val isProtected: Boolean get() = protectedMode || groupProtected
     }
 
     data class PairLink(val urls: List<String>, val fingerprint: String, val code: String, val name: String) {
@@ -65,6 +73,8 @@ object HouseServer {
         _config.value = if (urls.isEmpty()) null else Config(
             urls, prefs.getString("fingerprint", "") ?: "", prefs.getString("token", "") ?: "",
             prefs.getString("name", "") ?: "", prefs.getBoolean("enabled", true), prefs.getBoolean("allowMobile", true),
+            prefs.getBoolean("protectedMode", false), prefs.getBoolean("groupProtected", false),
+            prefs.getString("group", "") ?: "",
         )
     }
 
@@ -89,7 +99,8 @@ object HouseServer {
             JSONObject().put("code", code.trim()).put("device", device).toString().toByteArray(), "application/json")
         val o = res.json()
         if (res.code != 200) throw HouseServerException(o.optString("error", "Kopplung fehlgeschlagen (${res.code})"))
-        val cfg = Config(link.urls, link.fingerprint, o.getString("token"), o.optString("name", link.name), true)
+        val cfg = Config(link.urls, link.fingerprint, o.getString("token"), o.optString("name", link.name), true,
+            groupProtected = o.optBoolean("protected", false), group = o.optString("group", ""))
         active = base
         save(cfg)
     }
@@ -97,6 +108,8 @@ object HouseServer {
     fun setEnabled(enabled: Boolean) { _config.value?.let { save(it.copy(enabled = enabled)) } }
 
     fun setAllowMobile(allow: Boolean) { _config.value?.let { save(it.copy(allowMobile = allow)) } }
+
+    fun setProtectedMode(on: Boolean) { _config.value?.let { save(it.copy(protectedMode = on)) } }
 
     fun unpair() {
         prefs.edit().clear().apply()
@@ -106,7 +119,9 @@ object HouseServer {
     private fun save(c: Config) {
         prefs.edit().putString("urls", c.urls.joinToString("\n")).remove("url")
             .putString("fingerprint", c.fingerprint).putString("token", c.token)
-            .putString("name", c.name).putBoolean("enabled", c.enabled).putBoolean("allowMobile", c.allowMobile).apply()
+            .putString("name", c.name).putBoolean("enabled", c.enabled).putBoolean("allowMobile", c.allowMobile)
+            .putBoolean("protectedMode", c.protectedMode).putBoolean("groupProtected", c.groupProtected)
+            .putString("group", c.group).apply()
         _config.value = c
     }
 
@@ -153,8 +168,16 @@ object HouseServer {
         var job: String? = null
         try {
             onProgress(0.01f, "Sende an Hausserver …", false)
+            // geschützter Modus: Schlüssel nur für diesen Auftrag, bleibt auf dem Handy (Server nutzt ihn
+            // einmal zum Verschlüsseln und vergisst ihn)
+            val jobKey = if (c.isProtected) ByteArray(32).also { java.security.SecureRandom().nextBytes(it) } else null
+            val extra = if (jobKey != null) mapOf(
+                "X-Protect" to "1",
+                "X-Job-Key" to android.util.Base64.encodeToString(jobKey,
+                    android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP),
+            ) else emptyMap()
             val up = request(base, c.fingerprint, c.token, "POST", "/api/v1/jobs", null, "application/zip",
-                upload = pkg, timeoutMs = 600_000, maxUploadSec = MAX_UPLOAD_SEC) { f ->
+                upload = pkg, timeoutMs = 600_000, maxUploadSec = MAX_UPLOAD_SEC, headers = extra) { f ->
                 onProgress(0.01f + 0.04f * f, "Sende an Hausserver … ${(f * 100).toInt()} %", false)
             }
             if (up.code != 202) throw HouseServerException(up.json().optString("error", "Hausserver lehnt ab (${up.code})"))
@@ -193,7 +216,9 @@ object HouseServer {
             }
             val res = request(base, c.fingerprint, c.token, "GET", "/api/v1/jobs/$job/result", null, null, timeoutMs = 120_000)
             if (res.code != 200) throw HouseServerException("Ergebnis nicht abholbar (${res.code})")
-            val contents = PcPackage.read(res.body.inputStream()) { /* Audio kommt nicht zurück */ }
+            val plain = if (jobKey != null) decrypt(res.body, jobKey) else res.body
+            jobKey?.fill(0)
+            val contents = PcPackage.read(plain.inputStream()) { /* Audio kommt nicht zurück */ }
             if (contents.meeting.id != m.id) throw HouseServerException("Falsches Ergebnis vom Hausserver")
             val merged = MeetingRepository.update(m.id) { PcPackage.merge(it, contents.meeting) }
                 ?: throw HouseServerException("Besprechung wurde inzwischen gelöscht")
@@ -203,6 +228,17 @@ object HouseServer {
             pkg.delete()
             if (job != null) runCatching { request(base, c.fingerprint, c.token, "DELETE", "/api/v1/jobs/$job", null, null) }
         }
+    }
+
+    /** AES-256-GCM wie pc/pkpc/hausserver.py: 12 Byte Nonce + Geheimtext mit Prüfsumme. */
+    private fun decrypt(blob: ByteArray, key: ByteArray): ByteArray {
+        if (blob.size < 28) throw HouseServerException("Verschlüsseltes Ergebnis unvollständig")
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, blob, 0, 12))
+        c.updateAAD("protokoll-ki-hausserver-v1".toByteArray())
+        return runCatching { c.doFinal(blob, 12, blob.size - 12) }
+            .getOrElse { throw HouseServerException("Ergebnis ließ sich nicht entschlüsseln") }
     }
 
     // ------------------------------------------------------------------ HTTPS mit Fingerabdruck
@@ -228,7 +264,7 @@ object HouseServer {
     private fun request(
         base: String, fingerprint: String, token: String?, method: String, path: String,
         body: ByteArray?, contentType: String?, upload: File? = null, timeoutMs: Int = 30_000,
-        maxUploadSec: Int = 0, onUpload: ((Float) -> Boolean)? = null,
+        maxUploadSec: Int = 0, headers: Map<String, String> = emptyMap(), onUpload: ((Float) -> Boolean)? = null,
     ): Response {
         val conn = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
         if (conn is HttpsURLConnection) {
@@ -245,6 +281,7 @@ object HouseServer {
             conn.readTimeout = timeoutMs
             if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
             if (contentType != null) conn.setRequestProperty("Content-Type", contentType)
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             when {
                 upload != null -> {
                     conn.doOutput = true

@@ -59,3 +59,27 @@ Sie weicht automatisch auf die Auswertung am Handy aus, wenn
 - in den Einstellungen „Auch unterwegs über 4G/5G“ ausgeschaltet ist und das Handy im Mobilfunk ist.
 
 Datenvolumen: Die Aufnahme geht unkomprimiert (16 kHz WAV), rund 115 MB je Stunde.
+
+## Gremien mit geschütztem Bereich (MAV, Betriebsrat)
+
+Ein Server für die ganze Einrichtung, trotzdem bleiben Gremien-Protokolle für alle anderen unlesbar,
+auch für die Verwaltung des Servers. Option, Standard bleibt wie oben.
+
+- Verwaltungsseite → „Gremium anlegen“: Jedes Gremium bekommt einen eigenen Einmal-Kopplungscode.
+  Damit gekoppelte Handys senden **immer** geschützt; andere Handys können den Modus in der App
+  einzeln einschalten.
+- Ablauf geschützt: Das Handy erzeugt je Auftrag einen zufälligen Schlüssel (256 Bit) und schickt
+  ihn mit. Aufnahme und Zwischenstände liegen nur im Arbeitsspeicher (`/dev/shm`, nie auf der Platte;
+  das gilt inzwischen für alle Aufträge). Sobald das Protokoll fertig ist, verschlüsselt der Server
+  es mit diesem Schlüssel (AES-256-GCM), vergisst den Schlüssel und löscht alle Klartextdaten, noch
+  bevor das Handy abholt. Abholen kann nur dieses Handy, lesen auch.
+- Gespeichert wird das Protokoll nur auf den Geräten des Gremiums.
+- Verwaltung und Logbuch zeigen geschützte Aufträge nur als „geschützt“, ohne Gerät und Gremium.
+- Nicht abgeholte geschützte Aufträge verfallen nach spätestens 2 Stunden.
+
+**Ehrliche Grenze:** Während der Auswertung (Minuten) liegen Aufnahme und Text im Klartext im
+Arbeitsspeicher des Servers, sonst könnte die KI nicht rechnen. Wer in diesem Moment volle
+Administratorrechte am laufenden Server hat, könnte theoretisch mitlesen. Dagegen helfen
+organisatorische Maßnahmen: Server abgeschlossen, Administratorzugang nach Vier-Augen-Prinzip,
+Auslagerungsspeicher (Swap) aus oder verschlüsselt, Festplattenverschlüsselung. Wer diese Grenze nicht
+akzeptiert, nutzt für das Gremium den Offline-Modus am Handy (Daten verlassen das Gerät nie).

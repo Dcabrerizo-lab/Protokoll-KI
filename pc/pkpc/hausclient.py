@@ -68,10 +68,10 @@ class HausClient:
         return c
 
     def _req(self, method: str, path: str, body: bytes | None = None, ctype: str = "application/json",
-             timeout: float | None = None) -> tuple[int, bytes]:
+             timeout: float | None = None, headers: dict | None = None) -> tuple[int, bytes]:
         c = self._conn(timeout)
         try:
-            h = {"Content-Type": ctype}
+            h = {"Content-Type": ctype, **(headers or {})}
             if self.token:
                 h["Authorization"] = f"Bearer {self.token}"
             c.request(method, path, body=body, headers=h)
@@ -96,13 +96,32 @@ class HausClient:
         return self._json("GET", "/api/v1/info")
 
     def pair(self, code: str, device: str) -> str:
+        return self.pair_info(code, device)["token"]
+
+    def pair_info(self, code: str, device: str) -> dict:
+        """Koppeln; Antwort enthält u. a. "protected" (Gerät gehört zu einem Gremium)."""
         d = self._json("POST", "/api/v1/pair", {"code": code, "device": device})
         self.token = d["token"]
-        return self.token
+        self.protected = bool(d.get("protected"))
+        return d
 
-    def submit(self, package_file: Path) -> str:
+    protected = False
+
+    @staticmethod
+    def new_key() -> bytes:
+        """Schlüssel je Auftrag: nur damit lässt sich das Ergebnis eines geschützten Auftrags öffnen."""
+        import secrets
+        return secrets.token_bytes(32)
+
+    def submit(self, package_file: Path, key: bytes | None = None, protect: bool = False) -> str:
+        import base64
+        extra = {}
+        if key is not None:
+            extra["X-Job-Key"] = base64.urlsafe_b64encode(key).decode().rstrip("=")
+        if protect:
+            extra["X-Protect"] = "1"
         st, raw = self._req("POST", "/api/v1/jobs", Path(package_file).read_bytes(), "application/zip",
-                            timeout=600)
+                            timeout=600, headers=extra)
         data = json.loads(raw or b"{}")
         if st != 202:
             raise HausError(data.get("error") or f"Hausserver antwortet mit Fehler {st}")
@@ -111,10 +130,13 @@ class HausClient:
     def status(self, job: str) -> dict:
         return self._json("GET", f"/api/v1/jobs/{job}")
 
-    def result(self, job: str, target: Path) -> Path:
+    def result(self, job: str, target: Path, key: bytes | None = None) -> Path:
         st, raw = self._req("GET", f"/api/v1/jobs/{job}/result", timeout=120)
         if st != 200:
             raise HausError("Ergebnis noch nicht verfügbar")
+        if key is not None:                         # geschützter Auftrag: erst hier wird es lesbar
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            raw = AESGCM(key).decrypt(raw[:12], raw[12:], b"protokoll-ki-hausserver-v1")
         Path(target).write_bytes(raw)
         return Path(target)
 
@@ -122,9 +144,10 @@ class HausClient:
         self._json("DELETE", f"/api/v1/jobs/{job}")
 
     def run(self, package_file: Path, target: Path, on_progress: Callable[[dict], bool] | None = None,
-            poll: float = 2.0, max_wait: float = 6 * 3600) -> Path:
+            poll: float = 2.0, max_wait: float = 6 * 3600, protect: bool = False) -> Path:
         """Senden, warten, abholen, auf dem Server löschen. on_progress -> False bricht ab (und löscht)."""
-        job = self.submit(package_file)
+        key = self.new_key() if (protect or self.protected) else None
+        job = self.submit(package_file, key=key, protect=protect)
         end = time.time() + max_wait
         try:
             while time.time() < end:
@@ -132,7 +155,7 @@ class HausClient:
                 if on_progress and on_progress(s) is False:
                     raise HausError("Abgebrochen")
                 if s["status"] == "DONE":
-                    return self.result(job, target)
+                    return self.result(job, target, key=key)
                 if s["status"] in ("ERROR", "GONE"):
                     raise HausError(s.get("error") or "Auswertung auf dem Hausserver fehlgeschlagen")
                 time.sleep(poll)

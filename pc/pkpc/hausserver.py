@@ -109,7 +109,7 @@ class Config:
         self.file = root / "hausserver.json"
         self.lock = threading.Lock()
         self.data = {"name": socket.gethostname() or "Hausserver", "retentionHours": 24,
-                     "adminKey": secrets.token_urlsafe(18), "devices": {}}
+                     "adminKey": secrets.token_urlsafe(18), "devices": {}, "groups": {}}
         if self.file.exists():
             try:
                 self.data.update(json.loads(self.file.read_text("utf-8")))
@@ -128,12 +128,28 @@ class Config:
     def retention_sec(self) -> float:
         return max(1.0, float(self.data.get("retentionHours", 24))) * 3600
 
-    def add_device(self, name: str) -> tuple[str, str]:
+    def add_device(self, name: str, group: str = "") -> tuple[str, str]:
         did, token = secrets.token_hex(6), secrets.token_urlsafe(32)
         self.data["devices"][did] = {"name": name[:60] or "Gerät", "tokenHash": _hash(token),
-                                     "created": int(time.time()), "lastSeen": 0, "blocked": False}
+                                     "created": int(time.time()), "lastSeen": 0, "blocked": False,
+                                     "group": group if group in self.data.setdefault("groups", {}) else ""}
         self.save()
         return did, token
+
+    def add_group(self, name: str) -> str:
+        """Gremium (z. B. MAV, Betriebsrat): eigener Kopplungscode, alle Aufträge im geschützten Modus."""
+        gid = secrets.token_hex(4)
+        self.data.setdefault("groups", {})[gid] = {"name": name.strip()[:60] or "Gremium", "protected": True,
+                                                   "created": int(time.time())}
+        self.save()
+        return gid
+
+    def group_of(self, did: str) -> str:
+        return self.data["devices"].get(did, {}).get("group", "")
+
+    def is_protected(self, did: str) -> bool:
+        g = self.data.setdefault("groups", {}).get(self.group_of(did))
+        return bool(g and g.get("protected"))
 
     def device_for(self, token: str) -> str | None:
         h = _hash(token)
@@ -199,6 +215,60 @@ def local_addresses() -> list[str]:
     except OSError:
         pass
     return out or ["127.0.0.1"]
+
+
+# ------------------------------------------------------------------ Arbeitsspeicher und Verschlüsselung
+
+AAD = b"protokoll-ki-hausserver-v1"
+PROTECTED_MAX_SEC = 2 * 3600          # geschützte Aufträge höchstens 2 h (falls das Gerät nie abholt)
+
+
+def work_dir(root: Path) -> Path:
+    """Arbeitsordner für Aufnahmen und Zwischenergebnisse: im Arbeitsspeicher (tmpfs), nie auf der Platte.
+
+    Linux: /dev/shm. Abschalten mit PK_WORK_IN_RAM=0 (dann unter root/work).
+    Hinweis für den Betrieb: Auslagerungsspeicher (Swap) abschalten oder verschlüsseln, sonst kann das
+    Betriebssystem Arbeitsspeicher auf die Platte auslagern.
+    """
+    shm = Path("/dev/shm")
+    if os.environ.get("PK_WORK_IN_RAM", "1") != "0" and shm.is_dir() and os.access(shm, os.W_OK):
+        uid = os.getuid() if hasattr(os, "getuid") else 0
+        d = shm / f"protokoll-ki-haus-{uid}-{hashlib.sha256(str(root).encode()).hexdigest()[:8]}"
+    else:
+        d = root / "work"
+    shutil.rmtree(d, ignore_errors=True)          # Reste eines Absturzes
+    d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+    return d
+
+
+def crypto_available() -> bool:
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def seal(data: bytes, key: bytes) -> bytes:
+    """AES-256-GCM: 12 Byte Nonce + Geheimtext + 16 Byte Prüfsumme. Schlüssel kommt vom Gerät."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    nonce = secrets.token_bytes(12)
+    return nonce + AESGCM(key).encrypt(nonce, data, AAD)
+
+
+def unseal(blob: bytes, key: bytes) -> bytes:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    return AESGCM(key).decrypt(blob[:12], blob[12:], AAD)
+
+
+def parse_job_key(value: str) -> bytes | None:
+    import base64
+    try:
+        k = base64.urlsafe_b64decode(value.strip() + "=" * (-len(value.strip()) % 4))
+    except (ValueError, TypeError):
+        return None
+    return k if len(k) == 32 else None
 
 
 # ------------------------------------------------------------------ Aufträge
@@ -317,11 +387,17 @@ class Job:
     created: float
     started: float = 0.0
     finished: float = 0.0
+    protected: bool = False
+    key: bytes | None = None          # nur bis zur Verschlüsselung des Ergebnisses im Arbeitsspeicher
+    sealed: bytes | None = None       # verschlüsseltes Ergebnis (nur das Gerät kann es öffnen)
+    error: str | None = None
 
 
 class Jobs:
-    def __init__(self, root: Path, cfg: Config, model_set: catalog.ModelSet, make_processor=None):
+    def __init__(self, root: Path, cfg: Config, model_set: catalog.ModelSet, make_processor=None,
+                 work: Path | None = None):
         self.root = root
+        self.work = work or root
         self.cfg = cfg
         self.lock = threading.Lock()
         self.jobs: dict[str, Job] = {}
@@ -331,13 +407,16 @@ class Jobs:
         self.settings.update(track_tasks=False, watch_downloads=False, model_set=model_set.id)
         # Reste eines Absturzes: der Server hält nichts länger als nötig
         shutil.rmtree(root / "meetings", ignore_errors=True)
-        self.lib = core.Library(root)
+        self.lib = core.Library(self.work)            # Aufnahmen und Zwischenstände nur im Arbeitsordner
         self.model_set = model_set
         self.proc = (make_processor(self.lib, self.settings) if make_processor
                      else HausProcessor(self.lib, self.settings, root / "out", model_set))
         threading.Thread(target=self._cleanup_loop, daemon=True).start()
+        threading.Thread(target=self._seal_loop, daemon=True).start()
 
-    def submit(self, upload: Path, device: str) -> Job:
+    def submit(self, upload: Path, device: str, protected: bool = False, key: bytes | None = None) -> Job:
+        if protected and (key is None or not crypto_available()):
+            raise ValueError("Geschützter Auftrag braucht einen Schlüssel vom Gerät")
         mid = package.meeting_id(upload)
         with self.lock:
             same = [j for j in self.jobs.values() if j.meeting_id == mid]
@@ -346,15 +425,59 @@ class Jobs:
         for j in same:                      # dasselbe Gerät schickt erneut: alter Auftrag entfällt
             self.delete(j)
         m, _ = core.import_file(self.lib, upload, "ALLGEMEIN")
-        job = Job(secrets.token_hex(8), m.id, device, time.time())
+        job = Job(secrets.token_hex(8), m.id, device, time.time(), protected=protected, key=key)
         with self.lock:
             self.jobs[job.id] = job
             self.order.append(job.id)
         # eine erneut geschickte Besprechung wird immer neu ausgewertet
         self.lib.update(m.id, lambda x: x.copy(status="RECORDED", segments=[], error=None))
         self.proc.enqueue(m.id)
-        log.info("Auftrag %s von Gerät %s angenommen", job.id, device)
+        if protected:
+            log.info("Geschützter Auftrag %s angenommen", job.id)     # ohne Gerät/Gremium
+        else:
+            log.info("Auftrag %s von Gerät %s angenommen", job.id, device)
         return job
+
+    # ---------------------------------------------------- geschützter Modus
+
+    def _seal_loop(self) -> None:
+        while True:
+            time.sleep(0.5)
+            try:
+                self.seal_finished()
+            except Exception:  # noqa: BLE001
+                log.exception("Versiegeln")
+
+    def seal_finished(self) -> int:
+        """Fertige geschützte Aufträge sofort verschlüsseln und alle Klartextdaten löschen."""
+        with self.lock:
+            todo = [j for j in self.jobs.values() if j.protected and j.sealed is None and j.error is None]
+        n = 0
+        for j in todo:
+            m = self.lib.get(j.meeting_id)
+            if m is None or m.status not in ("DONE", "ERROR") or j.meeting_id in self.proc.queued:
+                continue
+            if m.status == "DONE":
+                tmp = self.work / f"{j.id}{package.EXT}"
+                try:
+                    self._write_result(m, tmp)
+                    j.sealed = seal(tmp.read_bytes(), j.key or b"")
+                finally:
+                    tmp.unlink(missing_ok=True)
+            else:
+                j.error = m.error or "Auswertung fehlgeschlagen"
+            j.key = None
+            j.finished = time.time()
+            self.lib.delete(j.meeting_id)
+            log.info("Geschützter Auftrag %s fertig, Klartext gelöscht", j.id)
+            n += 1
+        return n
+
+    def _write_result(self, m, target: Path) -> Path:
+        ex = self.lib.extra.get(m.id, {})
+        pkg = package.Package(m.copy(audio_file=""), ex.get("language") or "de",
+                              list(ex.get("vocabulary") or []), "", created_by="hausserver")
+        return package.write(target, pkg, None)
 
     def get(self, jid: str, device: str) -> Job | None:
         with self.lock:
@@ -362,6 +485,12 @@ class Jobs:
         return j if j and j.device == device else None
 
     def status(self, j: Job) -> dict:
+        if j.sealed is not None:
+            return {"jobId": j.id, "status": "DONE", "progress": 1.0, "text": "", "queuePosition": 0,
+                    "error": None, "encrypted": True}
+        if j.error is not None:
+            return {"jobId": j.id, "status": "ERROR", "progress": 0.0, "text": "", "queuePosition": 0,
+                    "error": j.error}
         m = self.lib.get(j.meeting_id)
         if m is None:
             return {"jobId": j.id, "status": "GONE"}
@@ -369,6 +498,8 @@ class Jobs:
         if m.status in ("DONE", "ERROR") and not j.finished:
             j.finished = time.time()
             log.info("Auftrag %s %s nach %.0f s", j.id, m.status, j.finished - j.created)
+        if j.protected and m.status == "DONE":
+            m = m.copy(status="SUMMARIZING")          # erst nach dem Versiegeln „fertig“
         with self.lock:
             ahead = [self.jobs[x].meeting_id for x in self.order if x in self.jobs]
         waiting = [mid for mid in ahead if mid in self.proc.queued and mid != self.proc.current]
@@ -377,13 +508,12 @@ class Jobs:
                 "queuePosition": pos, "error": m.error if m.status == "ERROR" else None}
 
     def result(self, j: Job, target: Path) -> Path | None:
+        if j.protected:
+            return None                                # nur verschlüsselt, siehe sealed
         m = self.lib.get(j.meeting_id)
         if m is None or m.status != "DONE":
             return None
-        ex = self.lib.extra.get(m.id, {})
-        pkg = package.Package(m.copy(audio_file=""), ex.get("language") or "de",
-                              list(ex.get("vocabulary") or []), "", created_by="hausserver")
-        return package.write(target, pkg, None)
+        return self._write_result(m, target)
 
     def delete(self, j: Job) -> None:
         with self.lock:
@@ -394,6 +524,7 @@ class Jobs:
             if j.meeting_id == self.proc.current:
                 self.proc.cancel()
             # der Verarbeiter räumt beim nächsten Durchlauf ab; Daten sofort löschen
+        j.key, j.sealed = None, None
         self.lib.delete(j.meeting_id)
         log.info("Auftrag %s gelöscht", j.id)
 
@@ -409,7 +540,8 @@ class Jobs:
         now = now or time.time()
         limit = self.cfg.retention_sec
         with self.lock:
-            old = [j for j in self.jobs.values() if now - j.created > limit]
+            old = [j for j in self.jobs.values()
+                   if now - j.created > (min(limit, PROTECTED_MAX_SEC) if j.protected else limit)]
         for j in old:
             self.delete(j)
         return len(old)
@@ -420,7 +552,8 @@ class Jobs:
         out = []
         for j in jobs:
             s = self.status(j)
-            dev = self.cfg.data["devices"].get(j.device, {}).get("name", "?")
+            # geschützte Aufträge: auch die Verwaltung sieht nicht, wer sendet
+            dev = "geschützt" if j.protected else self.cfg.data["devices"].get(j.device, {}).get("name", "?")
             out.append({"jobId": j.id, "device": dev, "status": s["status"], "progress": s.get("progress", 0),
                         "age": int(time.time() - j.created)})
         return out
@@ -429,34 +562,52 @@ class Jobs:
 # ------------------------------------------------------------------ Kopplung
 
 class Pairing:
+    """Einmal-Kopplungscodes: einer für das Haus, je einer pro Gremium (Gerät landet im Gremium)."""
+
     def __init__(self):
         self.lock = threading.Lock()
-        self._new()
-
-    def _new(self) -> None:
-        self.code = f"{secrets.randbelow(10 ** 6):06d}"
-        self.since = time.time()
+        self.codes: dict[str, tuple[str, float]] = {}     # Gremium ("" = Haus) -> (Code, seit)
         self.fails = 0
 
-    def current(self) -> str:
-        with self.lock:
-            if time.time() - self.since > PAIR_CODE_TTL:
-                self._new()
-            return self.code
+    def _new(self, group: str) -> None:
+        used = {c for c, _ in self.codes.values()}
+        code = f"{secrets.randbelow(10 ** 6):06d}"
+        while code in used:
+            code = f"{secrets.randbelow(10 ** 6):06d}"
+        self.codes[group] = (code, time.time())
 
-    def check(self, code: str) -> bool:
+    def current(self, group: str = "") -> str:
         with self.lock:
-            if time.time() - self.since > PAIR_CODE_TTL:
-                self._new()
-                return False
-            ok = hmac.compare_digest(str(code).strip(), self.code)
-            if ok:
-                self._new()            # jeder Code nur einmal
-            else:
-                self.fails += 1
-                if self.fails >= PAIR_MAX_FAILS:
-                    self._new()
-            return ok
+            c = self.codes.get(group)
+            if c is None or time.time() - c[1] > PAIR_CODE_TTL:
+                self._new(group)
+            return self.codes[group][0]
+
+    def valid_sec(self, group: str = "") -> int:
+        c = self.codes.get(group)
+        return int(PAIR_CODE_TTL - (time.time() - c[1])) if c else 0
+
+    @property
+    def since(self) -> float:
+        return self.codes.get("", ("", time.time()))[1]
+
+    def check(self, code: str) -> tuple[bool, str]:
+        """(gültig, Gremium). Jeder Code gilt einmal; nach mehreren Fehlversuchen werden alle neu."""
+        with self.lock:
+            code = str(code).strip()
+            for group, (c, since) in list(self.codes.items()):
+                if time.time() - since > PAIR_CODE_TTL:
+                    del self.codes[group]
+                    continue
+                if hmac.compare_digest(code, c):
+                    self._new(group)
+                    return True, group
+            self.fails += 1
+            if self.fails >= PAIR_MAX_FAILS:
+                for group in list(self.codes):
+                    self._new(group)
+                self.fails = 0
+            return False, ""
 
 
 def pair_uri(url: str | list[str], fp: str, code: str, name: str) -> str:
@@ -490,7 +641,8 @@ class Haus:
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.cfg = Config(root)
-        self.jobs = Jobs(root, self.cfg, model_set, make_processor)
+        self.work = work_dir(root)
+        self.jobs = Jobs(root, self.cfg, model_set, make_processor, self.work)
         self.pairing = Pairing()
         self.fingerprint = ""
         self.urls: list[str] = []
@@ -580,8 +732,13 @@ def make_handler(haus: Haus):
                     return self._err(404, "Auftrag unbekannt oder schon gelöscht")
                 if len(parts) == 1:
                     return self._json(200, haus.jobs.status(j))
+                if parts[1] == "result" and j.protected:
+                    if j.sealed is None:
+                        return self._err(409, "Noch nicht fertig")
+                    return self._send(200, j.sealed, "application/octet-stream",
+                                      {"X-Encryption": "aes-256-gcm"})
                 if parts[1] == "result":
-                    with tempfile.TemporaryDirectory(dir=haus.root) as d:
+                    with tempfile.TemporaryDirectory(dir=haus.work) as d:
                         f = haus.jobs.result(j, Path(d) / f"ergebnis{package.EXT}")
                         if f is None:
                             return self._err(409, "Noch nicht fertig")
@@ -595,12 +752,15 @@ def make_handler(haus: Haus):
             try:
                 if p == f"{API}/pair":
                     b = self._body_json()
-                    if not haus.pairing.check(str(b.get("code", ""))):
+                    ok, group = haus.pairing.check(str(b.get("code", "")))
+                    if not ok:
                         time.sleep(1)                       # bremst Durchprobieren
                         return self._err(403, "Kopplungscode falsch oder abgelaufen")
-                    did, token = haus.cfg.add_device(str(b.get("device") or "Gerät"))
+                    did, token = haus.cfg.add_device(str(b.get("device") or "Gerät"), group)
                     log.info("Gerät %s gekoppelt", did)
-                    return self._json(200, {"deviceId": did, "token": token, "name": haus.cfg.data["name"]})
+                    g = haus.cfg.data["groups"].get(group, {})
+                    return self._json(200, {"deviceId": did, "token": token, "name": haus.cfg.data["name"],
+                                            "group": g.get("name", ""), "protected": haus.cfg.is_protected(did)})
                 if p == f"{API}/jobs":
                     did = self._device()
                     if not did:
@@ -610,7 +770,13 @@ def make_handler(haus: Haus):
                     n = int(self.headers.get("Content-Length") or 0)
                     if n <= 0 or n > MAX_UPLOAD:
                         return self._err(413, "Datei fehlt oder ist zu groß")
-                    fd, name = tempfile.mkstemp(dir=haus.root, suffix=package.EXT)
+                    protected = haus.cfg.is_protected(did) or self.headers.get("X-Protect") == "1"
+                    key = parse_job_key(self.headers.get("X-Job-Key", "")) if protected else None
+                    if protected and not crypto_available():
+                        return self._err(503, "Geschützter Modus nicht verfügbar (Paket cryptography fehlt)")
+                    if protected and key is None:
+                        return self._err(400, "Geschützter Modus: Schlüssel des Geräts fehlt (App aktualisieren)")
+                    fd, name = tempfile.mkstemp(dir=haus.work, suffix=package.EXT)   # im Arbeitsspeicher
                     os.close(fd)                        # Windows: offene Datei ließe sich nicht löschen
                     up = Path(name)
                     try:
@@ -625,12 +791,12 @@ def make_handler(haus: Haus):
                         if not package.is_package(up):
                             return self._err(400, "Keine Datei von Protokoll KI")
                         try:
-                            job = haus.jobs.submit(up, did)
+                            job = haus.jobs.submit(up, did, protected, key)
                         except PermissionError as e:
                             return self._err(409, str(e))
                     finally:
                         up.unlink(missing_ok=True)
-                    return self._json(202, {"jobId": job.id})
+                    return self._json(202, {"jobId": job.id, "protected": job.protected})
                 if p.startswith("/admin/"):
                     if not self._admin(q):
                         return self._err(403, "Kein Zugriff")
@@ -642,6 +808,16 @@ def make_handler(haus: Haus):
                             haus.cfg.save()
                     elif p == "/admin/remove":
                         haus.cfg.data["devices"].pop(str(b.get("deviceId")), None)
+                        haus.cfg.save()
+                    elif p == "/admin/group":
+                        if str(b.get("name", "")).strip():
+                            haus.cfg.add_group(str(b["name"]))
+                    elif p == "/admin/group-remove":
+                        gid = str(b.get("groupId"))
+                        haus.cfg.data["groups"].pop(gid, None)
+                        for d in haus.cfg.data["devices"].values():
+                            if d.get("group") == gid:
+                                d["blocked"] = True             # Geräte eines entfernten Gremiums sperren
                         haus.cfg.save()
                     elif p == "/admin/settings":
                         if "retentionHours" in b:
@@ -676,12 +852,21 @@ def make_handler(haus: Haus):
 def admin_state(haus: Haus) -> dict:
     code = haus.pairing.current()
     url = haus.urls[0] if haus.urls else ""
+    groups_cfg = haus.cfg.data.setdefault("groups", {})
     devices = [{"deviceId": k, "name": v["name"], "created": v["created"], "lastSeen": v["lastSeen"],
-                "blocked": v.get("blocked", False)} for k, v in haus.cfg.data["devices"].items()]
-    return {"info": haus.info(), "code": code, "codeValidSec": int(PAIR_CODE_TTL - (time.time() - haus.pairing.since)),
+                "blocked": v.get("blocked", False), "group": groups_cfg.get(v.get("group", ""), {}).get("name", "")}
+               for k, v in haus.cfg.data["devices"].items()]
+    groups = []
+    for gid, g in groups_cfg.items():
+        gc = haus.pairing.current(gid)
+        groups.append({"groupId": gid, "name": g["name"], "code": gc, "codeValidSec": haus.pairing.valid_sec(gid),
+                       "pairUri": pair_uri(haus.urls or [url], haus.fingerprint, gc,
+                                           f"{haus.cfg.data['name']} · {g['name']}")})
+    return {"info": haus.info(), "code": code, "codeValidSec": haus.pairing.valid_sec(""),
             "pairUri": pair_uri(haus.urls or [url], haus.fingerprint, code, haus.cfg.data["name"]), "urls": haus.urls,
             "fingerprint": haus.fingerprint, "retentionHours": haus.cfg.data["retentionHours"],
-            "devices": devices, "jobs": haus.jobs.snapshot(), "download": haus.downloader.snapshot()}
+            "devices": devices, "groups": groups, "jobs": haus.jobs.snapshot(),
+            "download": haus.downloader.snapshot(), "workInRam": str(haus.work).startswith("/dev/shm")}
 
 
 def _qr_svg(text: str) -> str:
@@ -701,7 +886,7 @@ def admin_page(haus: Haus) -> str:
     qr = _qr_svg(st["pairUri"]) or "<p>(QR-Code: Paket „segno“ installieren)</p>"
     fp = " ".join(st["fingerprint"][i:i + 4] for i in range(0, 32, 4)).upper()
     rows = "".join(
-        f"<tr><td>{html.escape(d['name'])}</td><td>{time.strftime('%d.%m.%Y %H:%M', time.localtime(d['lastSeen'])) if d['lastSeen'] else '–'}</td>"
+        f"<tr><td>{html.escape(d['name'])}{(' · ' + html.escape(d['group'])) if d['group'] else ''}</td><td>{time.strftime('%d.%m.%Y %H:%M', time.localtime(d['lastSeen'])) if d['lastSeen'] else '–'}</td>"
         f"<td>{'gesperrt' if d['blocked'] else 'aktiv'}</td>"
         f"<td><button onclick=\"act('block',{{deviceId:'{d['deviceId']}',blocked:{str(not d['blocked']).lower()}}})\">"
         f"{'Entsperren' if d['blocked'] else 'Sperren'}</button> "
@@ -711,6 +896,11 @@ def admin_page(haus: Haus) -> str:
                    f"<td>{int(j['progress'] * 100)} %</td><td>{j['age'] // 60} min</td></tr>"
                    for j in st["jobs"]) or "<tr><td colspan=4>Keine Aufträge.</td></tr>"
     model = st["info"]["model"]
+    groups = "".join(
+        f"<div style='border-top:1px solid #eee;padding:8px 0'><b>{html.escape(g['name'])}</b>: Code "
+        f"<span class='code' style='font-size:1.4em'>{g['code']}</span> {_qr_svg(g['pairUri'])}"
+        f"<button onclick=\"if(confirm('Gremium entfernen? Seine Geräte werden gesperrt.'))act('group-remove',{{groupId:'{g['groupId']}'}})\">Entfernen</button></div>"
+        for g in st["groups"]) or "<p>Noch kein Gremium angelegt.</p>"
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Protokoll KI Hausserver</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1d2433;background:#f5f6f8}}
@@ -726,6 +916,12 @@ table{{width:100%;border-collapse:collapse}}td,th{{text-align:left;padding:6px 4
 <p>Aufträge werden gelöscht, sobald das Gerät das Ergebnis abgeholt hat, spätestens nach
 <input id="ret" type="number" min="1" max="720" value="{st['retentionHours']}" style="width:4em"> Stunden
 <button onclick="act('settings',{{retentionHours:+document.getElementById('ret').value}})">Speichern</button></p></section>
+<section><h2>Gremien mit geschütztem Bereich (z. B. MAV, Betriebsrat)</h2>
+<p>Geräte, die mit dem Code eines Gremiums gekoppelt werden, senden nur noch geschützt: Verarbeitung nur im
+Arbeitsspeicher, Ergebnis mit dem Schlüssel des Handys verschlüsselt, Klartext sofort gelöscht. Auch die
+Verwaltung sieht nicht, welches Gerät sendet. Grenze: Während der Auswertung liegen die Daten kurz im
+Arbeitsspeicher des Servers.</p>{groups}
+<p><input id="gname" placeholder="Name des Gremiums"> <button onclick="act('group',{{name:document.getElementById('gname').value}})">Gremium anlegen</button></p></section>
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
 <script>const t=new URLSearchParams(location.search).get('t');
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}

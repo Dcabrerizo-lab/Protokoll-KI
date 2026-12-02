@@ -41,6 +41,8 @@ def server(tmp_path, monkeypatch):
     url = f"https://127.0.0.1:{srv.server_address[1]}"
     yield haus, url
     srv.shutdown()
+    import shutil
+    shutil.rmtree(haus.work, ignore_errors=True)
 
 
 def make_package(path, mid="m-1", with_audio=True):
@@ -109,7 +111,8 @@ def test_full_roundtrip_and_deletion(server, tmp_path):
     assert "DONE" in seen
     # nach dem Abholen ist auf dem Server nichts mehr übrig
     assert haus.jobs.jobs == {}
-    assert not any((haus.root / "meetings").iterdir())
+    assert not any((haus.work / "meetings").iterdir())
+    assert not (haus.root / "meetings").exists()          # nichts auf der Platte
 
 
 def test_other_device_cannot_read_or_overwrite(server, tmp_path):
@@ -249,3 +252,108 @@ def test_admin_state_lists_all_addresses(server):
     haus.urls.append("https://10.8.0.1:8443")
     p = hausclient.parse_pair_uri(hausserver.admin_state(haus)["pairUri"])
     assert "https://10.8.0.1:8443" in p.urls and p.url == haus.urls[0]
+
+
+# ------------------------------------------------------------------ Gremien / geschützter Modus
+
+def _group_client(haus, url, name="MAV-Handy"):
+    gid = haus.cfg.add_group("MAV")
+    c = hausclient.HausClient(url, haus.fingerprint)
+    info = c.pair_info(haus.pairing.current(gid), name)
+    return c, gid, info
+
+
+def test_work_dir_in_ram(server):
+    haus, _ = server
+    import sys
+    if sys.platform.startswith("linux"):
+        assert str(haus.work).startswith("/dev/shm/")
+    assert oct(haus.work.stat().st_mode)[-3:] == "700"
+
+
+def test_group_pairing_marks_device_protected(server):
+    haus, url = server
+    c, gid, info = _group_client(haus, url)
+    assert info["protected"] is True and info["group"] == "MAV"
+    did = next(k for k, v in haus.cfg.data["devices"].items() if v["group"] == gid)
+    assert haus.cfg.is_protected(did)
+    # Hauscode bleibt davon getrennt
+    assert haus.pairing.current("") != haus.pairing.current(gid)
+
+
+def test_protected_job_needs_device_key(server, tmp_path):
+    pytest.importorskip("cryptography")
+    haus, url = server
+    c, _, _ = _group_client(haus, url)
+    st, raw = c._req("POST", "/api/v1/jobs", make_package(tmp_path / "x.protokoll").read_bytes(), "application/zip")
+    assert st == 400 and "Schlüssel" in json.loads(raw)["error"]
+
+
+def test_protected_roundtrip_encrypted_and_plaintext_gone(server, tmp_path):
+    pytest.importorskip("cryptography")
+    haus, url = server
+    c, _, _ = _group_client(haus, url)
+    key = c.new_key()
+    job = c.submit(make_package(tmp_path / "x.protokoll", mid="mav-1"), key=key)
+    for _ in range(100):
+        if c.status(job)["status"] == "DONE":
+            break
+        time.sleep(0.1)
+    j = haus.jobs.jobs[job]
+    assert j.sealed is not None and j.key is None               # Schlüssel nicht mehr auf dem Server
+    assert haus.jobs.lib.get("mav-1") is None                    # Klartext sofort gelöscht, vor dem Abholen
+    assert not any((haus.work / "meetings").iterdir())
+    st, blob = c._req("GET", f"/api/v1/jobs/{job}/result")
+    assert st == 200 and b"Fertig vom Server" not in blob and not blob.startswith(b"PK")
+    with pytest.raises(Exception):
+        hausserver.unseal(blob, b"\0" * 32)                    # falscher Schlüssel: nichts lesbar
+    out = c.result(job, tmp_path / "e.protokoll", key=key)
+    with zipfile.ZipFile(out) as z:
+        info = json.loads(z.read("protokoll.json"))
+    assert info["meeting"]["summary"]["overview"] == "Fertig vom Server"
+    # Verwaltung und Logbuch: kein Gerätename, kein Gremium
+    snap = haus.jobs.snapshot()
+    assert snap[0]["device"] == "geschützt"
+    c.delete(job)
+    assert job not in haus.jobs.jobs
+
+
+def test_protected_jobs_expire_after_two_hours(server, tmp_path):
+    pytest.importorskip("cryptography")
+    haus, url = server
+    c, _, _ = _group_client(haus, url)
+    c.submit(make_package(tmp_path / "x.protokoll", mid="mav-2"), key=c.new_key())
+    haus.cfg.data["retentionHours"] = 24
+    assert haus.jobs.cleanup(now=time.time() + 2.5 * 3600) == 1
+
+
+def test_normal_device_can_opt_in(server, tmp_path):
+    pytest.importorskip("cryptography")
+    haus, url = server
+    c = paired(haus, url)
+    key = c.new_key()
+    job = c.submit(make_package(tmp_path / "x.protokoll", mid="opt-1"), key=key, protect=True)
+    assert haus.jobs.jobs[job].protected
+
+
+def test_group_codes_are_one_time_and_separate(server):
+    haus, url = server
+    gid = haus.cfg.add_group("Betriebsrat")
+    code = haus.pairing.current(gid)
+    ok, g = haus.pairing.check(code)
+    assert ok and g == gid
+    assert haus.pairing.check(code) == (False, "")
+
+
+def test_protected_log_has_no_device(server, tmp_path, caplog):
+    pytest.importorskip("cryptography")
+    import logging
+    haus, url = server
+    c, _, _ = _group_client(haus, url, name="Handy Vorsitz MAV")
+    did = next(k for k, v in haus.cfg.data["devices"].items() if v["group"])
+    with caplog.at_level(logging.INFO, logger="pkpc.hausserver"):
+        c.submit(make_package(tmp_path / "x.protokoll", mid="mav-3"), key=c.new_key())
+        time.sleep(1.2)
+    text = caplog.text
+    assert "Geschützter Auftrag" in text
+    assert did not in text and "Vorsitz" not in text and "MAV" not in text

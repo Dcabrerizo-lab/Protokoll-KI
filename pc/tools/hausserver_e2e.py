@@ -102,10 +102,24 @@ def main() -> int:
             t1 = time.time()
             c.run(pkg2, d / "e2.protokoll", poll=1.0, max_wait=40 * 60)
             print("Zweiter Auftrag:", round(time.time() - t1), "s (erster:", round(dauer), "s)")
+        # dritter Auftrag im geschützten Modus (Gremium): Ergebnis verschlüsselt, Klartext sofort weg
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            audio.write_wav(d / "audio.wav", audio.read_mono16k(wav))
+            m3 = Meeting(id="e2e-haus-3", title=wav.stem, created_at=int(wav.stat().st_mtime * 1000),
+                         audio_file="", status="RECORDED", template="DIENSTBESPRECHUNG")
+            pkg3 = package.write(d / "drei.protokoll", package.Package(m3, created_by="android"), d / "audio.wav")
+            out3 = c.run(pkg3, d / "e3.protokoll", poll=1.0, max_wait=40 * 60, protect=True)
+            with zipfile.ZipFile(out3) as z:
+                mt3 = json.loads(z.read("protokoll.json"))["meeting"]
+            assert mt3["id"] == "e2e-haus-3" and len(mt3.get("segments") or []) >= 3
+            print("Geschützter Auftrag OK (verschlüsselt zurück, entschlüsselt auf dem Gerät)")
         loads = (root / "hausserver.log").read_text("utf-8").count("Sprachmodell geladen")
         assert loads == 1, f"Sprachmodell {loads}-mal geladen, sollte geladen bleiben"
         time.sleep(1)
         left = [x for x in (root / "meetings").iterdir()] if (root / "meetings").exists() else []
+        import glob
+        left += glob.glob("/dev/shm/protokoll-ki-haus-*/meetings/*")
         assert not left, f"Server hat Daten behalten: {left}"
         log = (root / "hausserver.log").read_text("utf-8")
         assert "Tourenplanung" not in log and "Becker" not in log, "Inhalt im Logbuch"
