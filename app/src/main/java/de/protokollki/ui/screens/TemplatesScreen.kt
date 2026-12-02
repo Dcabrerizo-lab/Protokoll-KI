@@ -115,6 +115,7 @@ fun TemplatesScreen(onBack: () -> Unit) {
                 onClick = { choosingStart = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("Neue Vorlage") },
+                modifier = Modifier.testTag("newTemplate"),
             )
         },
     ) { padding ->
