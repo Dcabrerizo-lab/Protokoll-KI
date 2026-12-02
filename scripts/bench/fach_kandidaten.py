@@ -40,9 +40,13 @@ def _prep(domain):
 
 
 _CACHE = {}
+STOP = {"und", "oder", "aber", "die", "der", "das", "den", "dem", "des", "ein", "eine", "einen", "einem",
+        "einer", "ist", "sind", "war", "wir", "sie", "ich", "es", "er", "zu", "in", "im", "an", "am", "auf",
+        "mit", "von", "vor", "für", "um", "so", "wie", "wenn", "dass", "nicht", "auch", "noch", "nur", "uns",
+        "sich", "hat", "haben", "wird", "werden", "kann", "muss", "müssen", "jetzt", "durch", "über", "bei"}
 
 
-def candidates(text, domain, top=8, min_score=0.62):
+def candidates(text, domain, top=8, min_score=0.62, strict=False):
     """[(Begriff, Score, (start, ende, Fenstertext))] absteigend; je Begriff das beste Fenster."""
     k = tuple(domain)
     terms = _CACHE.get(k)
@@ -59,11 +63,16 @@ def candidates(text, domain, top=8, min_score=0.62):
         for s, e, w, kw, cw in wins:
             if abs(len(kw) - len(kt)) > max(3, len(kt) // 2):
                 continue
+            if strict and (len(kw) < 4 or w.lower() in STOP or w.split()[0].lower() in STOP
+                           or w.split()[-1].lower() in STOP):
+                continue
             sc = _sim(kw, kt)
-            if ct and cw:
+            if ct and cw and (not strict or (len(kt) >= 7 and len(ct) >= 4 and sc >= 0.6)):
                 sc = max(sc, 0.95 * _sim(cw, ct))
             if short:
                 sc -= 0.1   # Abkürzungen: nur sehr nahe Fenster
+            if strict and len(kw) < len(kt) and (kt.endswith(kw) or kt.startswith(kw)) and " " not in w:
+                sc -= 0.1   # Teil eines Kompositums ("Beratung" in Fallberatung) ist meist richtig
             if sc >= min_score and (t not in best or sc > best[t][0]):
                 best[t] = (sc, (s, e, w))
     ranked = sorted(best.items(), key=lambda x: -x[1][0])[:top]

@@ -6,16 +6,13 @@ on:
   push:
     branches: [fachbegriffe-mess]
 
-concurrency:
-  group: fach-mess-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   GH: https://github.com/k2-fsa/sherpa-onnx/releases/download
 
 jobs:
   audio:
     name: Audio
+    if: contains(github.event.head_commit.message, '[whisper]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -124,3 +121,43 @@ jobs:
           lscpu | grep -E "Model name|^CPU\(s\)"
           python scripts/bench/fach_speed.py --wav fach_wav --parakeet models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 \
             --sherpa-whisper models/sherpa-onnx-whisper-turbo --ct2 models/ct2-turbo
+
+  llm:
+    name: Sprachmodell ${{ matrix.stage }} ${{ matrix.shard }}
+    if: contains(github.event.head_commit.message, '[llm]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [premium, kompakt]
+        shard: ["0/3", "1/3", "2/3"]
+        include:
+          - stage: premium
+            url: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf
+          - stage: kompakt
+            url: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Modell aus dem Cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: model.gguf
+          key: gguf-${{ matrix.url }}
+      - name: Modell laden
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 -o model.gguf "${{ matrix.url }}"
+      - name: llama-server holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python pc/tools/get_llama.py llama linux && ls llama
+      - name: Messen
+        run: |
+          pip install -q rapidfuzz
+          export LD_LIBRARY_PATH=$PWD/llama
+          python scripts/bench/fach_llm.py run --items scripts/bench/fach_llm_items.json --server llama/llama-server \
+            --model model.gguf --shard ${{ matrix.shard }} --out llm.jsonl || (tail -50 server.log; exit 1)
