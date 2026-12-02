@@ -488,6 +488,33 @@ def export_all(m: Meeting, folder: Path, organization: str = "") -> dict[str, Pa
     md = folder / f"{base}.md"
     md.write_text(render_markdown(blocks), encoding="utf-8")
     out["md"] = md
+    out.update(export_extras(m, folder))
+    return out
+
+
+def export_extras(m: Meeting, folder: Path) -> dict[str, Path]:
+    """Untertitel, Kalender und Mindmap (nur wenn es dafür Inhalte gibt). Als Bytes geschrieben,
+    damit Windows die Zeilenenden nicht verändert (SRT/ICS: CRLF)."""
+    from . import extras
+    base = sanitize_file_name(m.title)
+    out: dict[str, Path] = {}
+
+    def put(key: str, name: str, data: bytes) -> None:
+        p = folder / name
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(p)
+        out[key] = p
+
+    for stale in (f"{base}.srt", f"{base}.vtt", f"{base}-Termine.ics", f"{base}-Mindmap.svg"):
+        (folder / stale).unlink(missing_ok=True)
+    if extras.subtitles_available(m):
+        put("srt", f"{base}.srt", extras.srt(m).encode("utf-8-sig"))
+        put("vtt", f"{base}.vtt", extras.vtt(m).encode("utf-8"))
+    if extras.ics_available(m):
+        put("ics", f"{base}-Termine.ics", extras.ics(m).encode("utf-8"))
+    if extras.mindmap_available(m):
+        put("svg", f"{base}-Mindmap.svg", extras.mindmap_svg(m).encode("utf-8"))
     return out
 
 

@@ -243,7 +243,7 @@ class App:
         ex = self.lib.extra.get(mid or "", {})
         if kind == "folder" and ex.get("folder"):
             _reveal(Path(ex["folder"]))
-        elif kind in ("docx", "pdf", "md") and ex.get("files", {}).get(kind):
+        elif kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt") and ex.get("files", {}).get(kind):
             _open_file(Path(ex["files"][kind]))
         elif kind == "phone" and ex.get("files", {}).get("phone"):
             _reveal(Path(ex["files"]["phone"]), select=True)
