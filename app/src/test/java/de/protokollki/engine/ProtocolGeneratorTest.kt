@@ -129,6 +129,42 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun socialTemplatesReachThePrompt() {
+        val expected = mapOf(
+            ProtocolTemplate.HILFEPLANGESPRAECH to "\"Vereinbarte Hilfen\", \"Zuständigkeiten\", \"Nächster Termin\"",
+            ProtocolTemplate.TEAMSITZUNG to "Vorlage Teamsitzung",
+            ProtocolTemplate.ELTERNGESPRAECH to "\"Anlass\", \"Sichtweise der Fachkräfte\", \"Sichtweise der Eltern\", \"Vereinbarungen\"",
+            ProtocolTemplate.SUPERVISION to "nur mit Kürzel",
+        )
+        expected.forEach { (t, phrase) ->
+            val model = FakeModel { _, _ -> summaryJson }
+            ProtocolGenerator(model).generate("Runde", monday, segments, speakers, wantSummary = true, template = t) { _, _ -> true }
+            val prompt = model.prompts.single()
+            assertTrue("Art fehlt: $t", prompt.contains("Art: ${t.label}"))
+            assertTrue("Regel fehlt: $t", prompt.contains(phrase))
+        }
+    }
+
+    @Test
+    fun clientTemplatesTreatAddressedPersonsAsSensitive() {
+        assertEquals(
+            setOf(ProtocolTemplate.FALLBESPRECHUNG, ProtocolTemplate.UEBERGABE,
+                ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.SUPERVISION),
+            ProtocolTemplate.entries.filter { it.concernsClients }.toSet(),
+        )
+        val segs = listOf(
+            Segment(0, 0f, 4f, "Bei Herrn Kühn gab es seit dem Umzug Schlafprobleme."),
+            Segment(1, 4f, 8f, "Das sehe ich auch so."),
+        )
+        val empty = summaryJson.replace("[\"Frau Schulz\", \"Lindenstraße 4\", \"Frau Becker\"]", "[]")
+        listOf(ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.SUPERVISION).forEach { t ->
+            val r = ProtocolGenerator(FakeModel { _, _ -> empty }).generate(
+                "Runde", monday, segs, speakers, wantSummary = true, template = t) { _, _ -> true }
+            assertTrue("$t: ${r.sensitiveTerms}", r.sensitiveTerms.any { it.contains("Kühn") })
+        }
+    }
+
+    @Test
     fun generalTemplateKeepsPromptUnchanged() {
         val model = FakeModel { _, _ -> summaryJson }
         ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }

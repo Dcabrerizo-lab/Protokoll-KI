@@ -240,6 +240,21 @@ class ExportContentTest {
     }
 
     @Test
+    fun socialTemplatesHaveTitleAndSignatures() {
+        val sup = buildBlocks(formal(ProtocolTemplate.SUPERVISION).copy(minuteTaker = "Dana Roth"), utc)
+        assertEquals(Block.Title("Protokoll der Supervision", "Team <Jour> & Fixe"), sup.first())
+        assertEquals(
+            listOf(SignatureLine("Supervisionsleitung", "Clara Vogt"), SignatureLine("Protokollführung", "Dana Roth")),
+            (sup[sup.size - 2] as Block.Signatures).lines,
+        )
+        assertEquals("Fallführende Fachkraft", chairRole(ProtocolTemplate.HILFEPLANGESPRAECH))
+        assertEquals("Moderation", chairRole(ProtocolTemplate.TEAMSITZUNG))
+        assertEquals("Gesprächsführung", chairRole(ProtocolTemplate.ELTERNGESPRAECH))
+        listOf(ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.TEAMSITZUNG,
+            ProtocolTemplate.ELTERNGESPRAECH, ProtocolTemplate.SUPERVISION).forEach { assertTrue(it.isFormal) }
+    }
+
+    @Test
     fun formalDocxHasBorderlessSignatureTable() {
         val blocks = buildBlocks(formal(ProtocolTemplate.DIENSTBESPRECHUNG), utc, organization = "Jugendhilfe & Co")
         val out = ByteArrayOutputStream()

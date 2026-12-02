@@ -17,6 +17,8 @@ class Template:
     description: str
     document_title: str
     signatures: tuple[str, ...]
+    # Hier wird über Klienten gesprochen: angesprochene Personen gelten als sensibel
+    concerns_clients: bool = False
 
 
 TEMPLATES: dict[str, Template] = {t.name: t for t in [
@@ -24,11 +26,19 @@ TEMPLATES: dict[str, Template] = {t.name: t for t in [
     Template("DIENSTBESPRECHUNG", "Dienstbesprechung", "Team, Organisation, Termine",
              "Protokoll der Dienstbesprechung", ("Protokollführung", "Leitung")),
     Template("FALLBESPRECHUNG", "Fallbesprechung", "Je Fall: Lage, Einschätzung, Maßnahmen",
-             "Protokoll der Fallbesprechung", ("Protokollführung", "Fallverantwortliche Fachkraft")),
+             "Protokoll der Fallbesprechung", ("Protokollführung", "Fallverantwortliche Fachkraft"), True),
     Template("UEBERGABE", "Übergabe", "Schicht- oder Dienstübergabe je Person", "Übergabeprotokoll",
-             ("Übergebende Fachkraft", "Übernehmende Fachkraft")),
+             ("Übergebende Fachkraft", "Übernehmende Fachkraft"), True),
     Template("VEREINSSITZUNG", "Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit",
              "Sitzungsprotokoll", ("Sitzungsleitung", "Protokollführung")),
+    Template("HILFEPLANGESPRAECH", "Hilfeplangespräch", "Ziele, Hilfen, Zuständigkeiten (§ 36 SGB VIII)",
+             "Protokoll des Hilfeplangesprächs", ("Fallführende Fachkraft", "Protokollführung"), True),
+    Template("TEAMSITZUNG", "Teamsitzung", "Themen, Absprachen, Aufgaben im Team",
+             "Protokoll der Teamsitzung", ("Moderation", "Protokollführung")),
+    Template("ELTERNGESPRAECH", "Elterngespräch", "Anlass, Sichtweisen, Vereinbarungen",
+             "Protokoll des Elterngesprächs", ("Gesprächsführung", "Protokollführung")),
+    Template("SUPERVISION", "Supervision", "Fall- oder Teamsupervision, anonymisiert",
+             "Protokoll der Supervision", ("Supervisionsleitung", "Protokollführung"), True),
 ]}
 
 

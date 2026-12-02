@@ -16,7 +16,7 @@ So funktioniert's
 • Aufgaben werden automatisch erkannt: wer macht was bis wann
 
 Funktionen
-• Formale Vorlagen: Dienst- und Fallbesprechung, Übergabe, Vereinssitzung mit Abstimmungen
+• Formale Vorlagen: Dienst- und Fallbesprechung, Teamsitzung, Übergabe, Hilfeplangespräch, Elterngespräch, Supervision, Vereinssitzung mit Abstimmungen
 • Tagesordnung vorab eingeben, das Protokoll folgt den TOPs
 • Jeder Protokollpunkt springt zur passenden Stelle in der Aufnahme
 • Fragen an alle Besprechungen stellen, mit Quellen
