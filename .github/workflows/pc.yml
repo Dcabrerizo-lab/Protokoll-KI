@@ -43,6 +43,20 @@ jobs:
         working-directory: pc
         run: python -m pytest -q tests
 
+      - name: Online-Besprechung – Systemton-Paket (WASAPI) laden und Geräte abfragen
+        working-directory: pc
+        run: |
+          python - <<'EOF'
+          import json, sys
+          sys.argv = ["protokoll-ki"]
+          from pkpc import online
+          import soundcard
+          d = online.devices()
+          print(json.dumps(d, ensure_ascii=False)[:600])
+          assert "mics" in d and "systems" in d
+          print("Besprechungsprogramm am Mikrofon:", online.detect_meeting())
+          EOF
+
       - name: llama-server (llama.cpp) für Windows holen
         working-directory: pc
         env:
@@ -127,10 +141,10 @@ jobs:
           assert r["segments"] >= 3 and r["overview"].strip()
           EOF
 
-      - name: Integrationstest Fachbegriffe (echte Modelle)
+      - name: Integrationstest Fachbegriffe und Online-Besprechung (echte Modelle)
         if: ${{ !cancelled() }}
         working-directory: pc
-        run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py
+        run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py tests/test_online_echt.py
 
       - name: Oberfläche startet (Smoke-Test)
         working-directory: pc
@@ -152,6 +166,10 @@ jobs:
               c.request("GET", "/api/legal/" + doc, headers={"X-Token": info["token"]})
               t = json.loads(c.getresponse().read())["text"]
               assert len(t) > 100 and "BITTE AUSFÜLLEN" not in t, doc
+          c.request("GET", "/api/online/devices", headers={"X-Token": info["token"]})   # Systemton-Paket im Programm
+          r = c.getresponse(); d = json.loads(r.read())
+          print("Online-Besprechung, Geräte:", d)
+          assert r.status == 200 and "systems" in d and "No module" not in (d.get("error") or ""), d
           print("Oberfläche OK, Version", s["version"])
           EOF
           taskkill //F //IM ProtokollKI.exe || true
@@ -221,15 +239,28 @@ jobs:
           cache-dependency-path: pc/requirements.txt
 
       - name: Systempakete
-        run: sudo apt-get update && sudo apt-get install -y libportaudio2 fonts-dejavu-core libvulkan1 dpkg-dev desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2 fonts-dejavu-core libvulkan1 dpkg-dev desktop-file-utils pulseaudio pulseaudio-utils
+
+      # Online-Besprechung: virtueller Lautsprecher (Null-Sink, dessen Monitor = Systemton) und virtuelles Mikrofon
+      - name: Virtuelle Tongeräte (PulseAudio)
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=lautsprecher
+          pactl load-module module-null-sink sink_name=micsink
+          pactl load-module module-remap-source master=micsink.monitor source_name=mikrofon
+          pactl set-default-sink lautsprecher
+          pactl set-default-source mikrofon
+          pactl info | grep -i "default"
 
       - name: Abhängigkeiten
         working-directory: pc
         run: python -m pip install -r requirements.txt
 
-      - name: Unit-Tests
+      - name: Unit-Tests (mit echter Systemton-Aufnahme über die virtuellen Geräte)
         working-directory: pc
-        run: python -m pytest -q tests
+        env:
+          PK_LOOPBACK_TEST: "1"
+        run: python -m pytest -q -rs tests
 
       - name: Programm, .deb und AppImage bauen
         working-directory: pc
@@ -301,10 +332,10 @@ jobs:
           assert r["segments"] >= 3 and r["overview"].strip()
           EOF
 
-      - name: Integrationstest Fachbegriffe (echte Modelle)
+      - name: Integrationstest Fachbegriffe und Online-Besprechung (echte Modelle)
         if: ${{ !cancelled() }}
         working-directory: pc
-        run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py
+        run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py tests/test_online_echt.py
 
       - name: .deb installieren und Oberfläche prüfen (Smoke-Test)
         working-directory: pc
@@ -325,6 +356,9 @@ jobs:
           assert "meetings" in s and s["platform"].startswith("linux")
           print("Erkannt:", s["models"]["hardware"], "->", s["models"]["recommended"])
           c.request("GET", "/api/devices", headers={"X-Token": info["token"]}); print("Mikrofone:", c.getresponse().read()[:200])
+          c.request("GET", "/api/online/devices", headers={"X-Token": info["token"]}); d = json.loads(c.getresponse().read())
+          print("Online-Besprechung, Geräte:", d)
+          assert d["available"] and d["defaultSystem"] == "lautsprecher.monitor" and d["defaultMic"] == "mikrofon", d
           c.request("GET", "/api/state"); r = c.getresponse(); r.read(); assert r.status == 403   # ohne Schlüssel kein Zugriff
           c.close(); c = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=10)
           c.request("POST", "/api/quit", body="{}", headers={"X-Token": info["token"], "Content-Type": "application/json"}); c.getresponse().read()

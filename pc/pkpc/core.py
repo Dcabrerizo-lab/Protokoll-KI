@@ -36,6 +36,10 @@ class Settings:
     watch_downloads: bool = True
     seen_files: list[str] = field(default_factory=list)   # schon angebotene Dateien im Download-Ordner
     fach_genauer: bool = True     # zweiter Fachbegriff-Durchgang, wenn das Zusatzpaket geladen ist (nur PC)
+    own_name: str = ""            # eigener Name: Sprecher der Mikrofonspur bei Online-Besprechungen
+    consent_note: bool = True     # Online-Besprechung: Hinweis zur Einwilligung im Protokollkopf
+    online_mic: str = ""          # zuletzt gewählte Geräte für Online-Besprechungen (leer: Standard)
+    online_system: str = ""
 
 
 class SettingsStore:
@@ -82,8 +86,10 @@ class Library:
                 if m.status in ("QUEUED", "TRANSCRIBING", "SUMMARIZING"):
                     m = m.copy(status="RECORDED")
                 if m.status == "RECORDING":
-                    m = m.copy(status="RECORDED" if Path(m.audio_file).exists() else "ERROR",
-                               error=None if Path(m.audio_file).exists() else "Aufnahme wurde unterbrochen.")
+                    ex = data.get("extra", {}) if "meeting" in data else {}
+                    ok = Path(m.audio_file).exists() or any(Path(f).exists() for f in (ex.get("tracks") or {}).values())
+                    m = m.copy(status="RECORDED" if ok else "ERROR",
+                               error=None if ok else "Aufnahme wurde unterbrochen.")
                 self.meetings[m.id] = m
                 self.extra[m.id] = data.get("extra", {}) if "meeting" in data else {}
             except Exception:  # noqa: BLE001
@@ -288,6 +294,7 @@ class Processor:
         share = 0.65 if fach else 0.8      # Anteil des Mitschreibens am Fortschrittsbalken
         self._prog(mid, "TRANSCRIBING", 0.0, "Lade Aufnahme …")
         m = self.lib.get(mid)
+        online = self.prepare_online(mid)       # Zwei-Spur-Aufnahme: Mischung erzeugen (einmalig)
         if not m.audio_file or not Path(m.audio_file).exists():
             raise RuntimeError("Die Aufnahme fehlt.")
         samples = audio.read_mono16k(m.audio_file)
@@ -295,26 +302,32 @@ class Processor:
             raise RuntimeError("Die Aufnahme ist zu kurz.")
         self.lib.update(mid, lambda x: x.copy(duration_sec=len(samples) / 16000))
         self._prog(mid, "TRANSCRIBING", 0.01, "Erkenne Sprecher …")
-        turns = tr.diarize(samples, m.expected_speakers,
-                           lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
-                                      not self.cancelled.is_set())[1])
-        if self.cancelled.is_set():
-            return
-        chunks = tr.plan_chunks(turns, samples)
-        count = max((c.speaker for c in chunks), default=0) + 1
-        speakers = [Speaker(i, f"Person {i + 1}") for i in range(count)]
-        self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
-
-        def on_prog(done: int, total: int, partial) -> bool:
-            self.lib.update(mid, lambda x: x.copy(segments=list(partial)), persist=False)
-            self._prog(mid, "TRANSCRIBING", 0.2 + share * done / total,
-                       f"Schreibe mit … {int(100 * done / total)} %")
-            return not self.cancelled.is_set()
-
         lang = self.language(mid)
         words: list = []
-        raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
-                            m.expected_speakers, self.vocab(mid), words_out=words)
+        if online is not None:
+            res = self._online_transcribe(mid, m, s, online, lang, share, words)
+            if res is None:
+                return
+            raw, speakers = res
+        else:
+            turns = tr.diarize(samples, m.expected_speakers,
+                               lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
+                                          not self.cancelled.is_set())[1])
+            if self.cancelled.is_set():
+                return
+            chunks = tr.plan_chunks(turns, samples)
+            count = max((c.speaker for c in chunks), default=0) + 1
+            speakers = [Speaker(i, f"Person {i + 1}") for i in range(count)]
+            self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
+
+            def on_prog(done: int, total: int, partial) -> bool:
+                self.lib.update(mid, lambda x: x.copy(segments=list(partial)), persist=False)
+                self._prog(mid, "TRANSCRIBING", 0.2 + share * done / total,
+                           f"Schreibe mit … {int(100 * done / total)} %")
+                return not self.cancelled.is_set()
+
+            raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
+                                m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():
             return
         if lang == "auto":
@@ -345,6 +358,92 @@ class Processor:
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
         if not segs:
             raise RuntimeError("In der Aufnahme wurde keine Sprache erkannt.")
+
+    # -------------------------------------------------------------- Online-Besprechung (Zwei-Spur)
+
+    def prepare_online(self, mid: str, progress: bool = True) -> dict | None:
+        """Zwei-Spur-Aufnahme auswerten (Echo entfernen, ausrichten, mischen) – einmalig, danach aus dem Ordner.
+        None, wenn die Besprechung keine Zwei-Spur-Aufnahme ist (oder eine Spur fehlt)."""
+        from . import zweispur
+        m = self.lib.get(mid)
+        ex = self.lib.extra.get(mid, {})
+        tracks = ex.get("tracks") or {}
+        if not m or not tracks.get("mic") or not tracks.get("system"):
+            return None
+        if not all(Path(f).exists() for f in (tracks["mic"], tracks["system"])):
+            return None
+        folder = Path(tracks["mic"]).parent
+        if progress and (not (folder / "zweispur.npz").exists() or not Path(m.audio_file).exists()):
+            self._prog(mid, "TRANSCRIBING", 0.0, "Bereite Zwei-Spur-Aufnahme vor …")
+        info = zweispur.prepare(folder, Path(m.audio_file), ex.get("trackOffsets") or {})
+        if ex.get("online") != info:
+            self.lib.save(self.lib.get(mid), {"online": info})
+        ana = zweispur.load_analysis(folder)
+        return {"info": info, "analysis": ana, "system": tracks["system"], "mic": tracks["mic"]} if ana else None
+
+    def own_name(self) -> str:
+        return self.settings.value.own_name.strip() or "Ich"
+
+    def _online_transcribe(self, mid: str, m: Meeting, s: catalog.ModelSet, online: dict, lang: str,
+                           share: float, words_out: list):
+        """Online-Besprechung: beide Spuren getrennt erkennen. Mikrofon nur, wo eigene Sprache ist (= eigener
+        Name, ohne Sprechererkennung), Systemton mit Sprechererkennung (= die anderen). Auch gleichzeitiges
+        Sprechen bleibt so vollständig. Rückgabe (Segmente, Sprecher) oder None bei Abbruch."""
+        from . import audio, transcribe as tr, zweispur
+        ana, fs = online["analysis"], online["analysis"]["frame_sec"]
+        n_remote = max(0, m.expected_speakers - 1) if m.expected_speakers > 0 else 0
+        sys_samples = audio.read_mono16k(online["system"])
+        sys_turns: list = []
+        sys_sec = float(ana["sys"].sum()) * fs
+        if sys_sec >= 1.0 and len(sys_samples) >= 16000:
+            raw_turns = tr.diarize(sys_samples, n_remote,
+                                   lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
+                                              not self.cancelled.is_set())[1])
+            if self.cancelled.is_set():
+                return None
+            sys_turns = [tr.Turn(t.start, t.end, t.speaker + 1) for t in tr.plan_chunks(raw_turns, sys_samples)]
+            if not sys_turns:          # Sprechererkennung fand nichts: alles Systemton = eine Person
+                sys_turns = [c for t in zweispur.mask_turns(ana["sys"], fs, 1) for c in tr._split_long(t, sys_samples)]
+        mic = zweispur.gate(audio.read_mono16k(online["mic"]), ana["near"], fs)
+        g_mic = zweispur.speech_gain(mic, ana["near"], fs)    # Pegel nur über die eigenen Beiträge
+        me_turns = [c for t in zweispur.mask_turns(ana["near"], fs, 0) for c in tr._split_long(t, mic)]
+        me_sec = sum(t.end - t.start for t in me_turns)
+        tot = max(1e-6, me_sec + sum(t.end - t.start for t in sys_turns))
+        count = max((t.speaker for t in sys_turns), default=0) + 1
+        speakers = [Speaker(0, self.own_name())] + [Speaker(i, f"Person {i}") for i in range(1, count)]
+        self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
+        log.info("Online-Besprechung %s: eigene Sprache %.0f s, Systemton %.0f s, %d andere Sprecher",
+                 mid, me_sec, sys_sec, count - 1)
+        lg = "" if lang == "auto" else lang
+        done_segs: list = []
+
+        def prog(base: float, weight: float):
+            def on_prog(done: int, total: int, partial) -> bool:
+                cur = zweispur.merge_segments(done_segs, partial)
+                self.lib.update(mid, lambda x: x.copy(segments=cur), persist=False)
+                f = base + weight * done / max(1, total)
+                self._prog(mid, "TRANSCRIBING", 0.2 + share * f, f"Schreibe mit … {int(100 * f)} %")
+                return not self.cancelled.is_set()
+            return on_prog
+
+        w_sys: list = []
+        if sys_turns:
+            done_segs = tr.transcribe(sys_samples, sys_turns, s.whisper, lg, prog(0.0, 1 - me_sec / tot),
+                                      n_remote, self.vocab(mid), words_out=w_sys)
+        del sys_samples
+        if self.cancelled.is_set():
+            return None
+        w_me: list = []
+        me_segs: list = []
+        if me_turns:
+            me_segs = tr.transcribe(mic, me_turns, s.whisper, lg, prog(1 - me_sec / tot, me_sec / tot),
+                                    0, self.vocab(mid), words_out=w_me, gain=g_mic)
+            me_segs = [type(g)(0, g.start, g.end, g.text) for g in me_segs]
+        del mic
+        words_out.extend(sorted(w_sys + w_me, key=lambda w: w.start))
+        raw, remap = zweispur.renumber_remote(zweispur.merge_segments(done_segs, me_segs))
+        speakers = [Speaker(0, self.own_name())] + [Speaker(n, f"Person {n}") for o, n in remap.items() if n > 0]
+        return raw, speakers
 
     def language(self, mid: str) -> str:
         """Besprechungssprache: an der Besprechung, sonst aus dem Handy-Paket, sonst Einstellung ("de", "en", "auto")."""
@@ -473,8 +572,10 @@ class Processor:
             except OSError:
                 pass
         custom = self.lib.custom_template(m)
-        files = export.export_all(m, folder, self.settings.value.organization, custom)
         ex = self.lib.extra.get(m.id, {})
+        from .english import CONSENT_NOTE
+        note = CONSENT_NOTE if ex.get("consent") and self.settings.value.consent_note else ""
+        files = export.export_all(m, folder, self.settings.value.organization, custom, note)
         pkg = package.Package(m, ex.get("language") or self.settings.value.language,
                               self.vocab(m.id), self.settings.value.organization, created_by="pc",
                               templates=[custom] if custom else [])

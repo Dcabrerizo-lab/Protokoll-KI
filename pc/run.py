@@ -203,12 +203,12 @@ def main() -> int:
     app.window = win
 
     def on_closing():
-        if app.rec.active:
+        if app.recording():
             app.stop_recording()
         return True
     win.events.closing += on_closing
     webview.start(private_mode=False, storage_path=str(Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ProtokollKI" / "webview"))
-    if app.rec.active:
+    if app.recording():
         app.stop_recording()
     app.proc.cancel()
     return 0

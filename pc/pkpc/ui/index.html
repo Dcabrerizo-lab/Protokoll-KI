@@ -123,6 +123,16 @@ table.tasks tr.done td{color:var(--muted);text-decoration:line-through}
 svg{flex:none}
 .livetext{max-height:220px;overflow:auto;background:#FAFAFC;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:12px}
 .err{color:var(--err)}
+.btn.online{background:var(--brand-soft);border-color:#CFCBFF;color:var(--brand);font-weight:600;padding:11px}
+.btn.online:hover{background:#E0DEFF}
+.lvl{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:6px 0}
+.lvl .bar{height:10px;border-radius:99px;background:#ECEEF3;overflow:hidden}
+.lvl .bar>div{height:100%;width:0;background:linear-gradient(90deg,#22C55E,#16A34A);transition:width .1s}
+.recview .lvl{grid-template-columns:210px 1fr;text-align:left;font-size:13.5px}
+.recview .lvl .bar{background:rgba(255,255,255,.12)}
+.consent{background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:12px 14px;font-size:13.5px;margin:12px 0}
+.onlinecard{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#EEF0FF,#F7F3FF);border:1px solid #CFCBFF;border-radius:var(--radius);padding:16px 18px;margin:0 0 16px}
+.onlinecard .grow{flex:1;min-width:0}
 @media (max-width:860px){.app{grid-template-columns:1fr}aside{display:none}.ways{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -134,6 +144,9 @@ svg{flex:none}
       <button class="btn rec" id="btnRec" onclick="startRecording()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
         Aufnehmen</button>
+      <button class="btn online" id="btnOnline" onclick="startOnline()" title="Teams, Zoom, Meet, Webex oder Telefon am PC – ohne Bot">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+        Online-Besprechung</button>
       <button class="btn" onclick="pickFile()">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12 4 4m-4-4-4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         Datei öffnen</button>
@@ -236,6 +249,31 @@ const EN = {
   // Fortschritt
   "Schreibe Protokoll und Aufgaben …": "Writing minutes and tasks …", "Ermittle Aufgaben …": "Finding tasks …",
   "Prüfe Aufgaben …": "Checking tasks …", "Lade Sprachmodell …": "Loading language model …",
+  // Online-Besprechung
+  "Online-Besprechung aufnehmen": "Record online meeting", "Online-Besprechung": "Online meeting",
+  "Teams, Zoom, Meet, Webex oder Telefon am PC – ohne Bot": "Teams, Zoom, Meet, Webex or phone on the PC – no bot",
+  "Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.":
+    "Record Teams, Zoom, Google Meet, Webex or phone calls on the PC – no bot joins the meeting. Your voice comes from the microphone, the others' from the speakers or headset.",
+  "Mikrofon (ich)": "Microphone (me)", "Systemton (die anderen)": "System sound (the others)",
+  "Mikrofon": "Microphone", "Systemton": "System sound", "Dein Name im Protokoll": "Your name in the minutes",
+  "Alles, was über das Mikrofon kommt, wird dir zugeordnet.": "Everything from the microphone is attributed to you.",
+  "Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.": "Please inform all participants beforehand and ask for their consent.",
+  "Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“":
+    "Secretly recording private conversations is a criminal offence in Germany (§ 201 StGB) and not permitted under the GDPR. Easiest at the start: “I am recording for the minutes, is that OK for everyone?”",
+  "Hinweis zur Einwilligung ins Protokoll übernehmen": "Add a consent note to the minutes",
+  "Alle sind einverstanden – Aufnahme starten": "Everyone agrees – start recording",
+  "Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.": "Level moving? Then the device is right. Headphones or speakers – both work.",
+  "kein Mikrofon": "no microphone", "kein Systemton": "no system sound", "(Standard)": "(default)",
+  "● Online-Besprechung wird aufgenommen": "● Recording online meeting",
+  "Kein Bot, niemand sieht etwas davon. Beide Spuren werden laufend gespeichert; beim Beenden beginnt die Auswertung.":
+    "No bot, nobody sees anything. Both tracks are saved continuously; processing starts when you stop.",
+  "Noch kein Systemton. Läuft der Ton der Besprechung über ein anderes Gerät?": "No system sound yet. Is the meeting audio playing on another device?",
+  "Noch kein Ton vom Mikrofon. Ist es stummgeschaltet?": "No sound from the microphone yet. Is it muted?",
+  "Wird ausgewertet …": "Processing …", "Bereite Zwei-Spur-Aufnahme vor …": "Preparing two-track recording …",
+  "Mein Name (Online-Besprechungen)": "My name (online meetings)",
+  "Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.": "Speaker of the microphone track, e.g. “Anna Meier”. Empty: “Me”.",
+  "Online-Besprechung erkannt": "Online meeting detected", "Jetzt aufnehmen": "Record now", "nutzt gerade das Mikrofon.": "is using the microphone.",
+  "💻 Online-Besprechung": "💻 Online meeting",
   // Sprache
   "Sprache der Oberfläche": "App language", "Standard-Besprechungssprache": "Default meeting language", "Besprechungssprache": "Meeting language",
   "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
@@ -318,7 +356,7 @@ function renderList() {
       b.status === "RECORDING" ? "Aufnahme läuft" : b.status === "ERROR" ? "Fehler" : `${fmtDur(b.durationSec)} · bereit`;
     html += `<button class="item ${b.id === sel ? "sel" : ""}" onclick="select('${b.id}')">
       <div class="t">${esc(b.title || "Besprechung")}</div>
-      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.source === "phone" ? "📱 " : ""}${sub}</div></button>`;
+      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div></button>`;
   }
   $("#list").innerHTML = html;
 }
@@ -365,12 +403,27 @@ function modelBanner() {
 const fm = () => (S && S.platform && S.platform !== "win32") ? "Dateimanager" : "Explorer";
 let lastMain = "";
 function setMain(html) { if (html !== lastMain || !$("#main").firstChild) { $("#main").innerHTML = html; lastMain = html; } }
+function meetingBanner() {
+  const a = S.meetingApp;
+  if (!a || dismissedApp === a || S.recorder.active) return "";
+  return `<div class="banner info">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+    <div class="grow"><b>Online-Besprechung erkannt</b><span class="muted">${esc(a)} nutzt gerade das Mikrofon.</span></div>
+    <button class="btn ghost small" onclick="dismissedApp='${esc(a)}';render()">Ignorieren</button>
+    <button class="btn primary" onclick="startOnline()">Jetzt aufnehmen</button></div>`;
+}
+let dismissedApp = null;
 function renderHome() {
   setMain(`<div class="wrap">
     ${pendingBanner()}
+    ${meetingBanner()}
     <h1>Besprechung protokollieren</h1>
     <p class="muted" style="margin-top:0">Aufnehmen, Datei hineinziehen oder vom Handy schicken. Protokoll, Aufgaben und Sprecher entstehen automatisch, komplett offline.</p>
     ${modelBanner()}
+    <div class="onlinecard">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.8"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+      <div class="grow"><b>Online-Besprechung</b><div class="muted" style="font-size:13.5px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</div></div>
+      <button class="btn primary" onclick="startOnline()">Online-Besprechung aufnehmen</button></div>
     ${uploading ? `<div class="card"><b>Übernehme ${esc(uploading.name)} …</b><div class="progress" style="margin-top:10px"><div style="width:${uploading.f*100}%"></div></div></div>` : ""}
     <div class="drop" id="dropzone">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.6"><path d="M12 3v12m0-12 4 4m-4-4-4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -389,6 +442,14 @@ function renderHome() {
 }
 
 let meterBars = Array(28).fill(0.05);
+function onlineLevels(r) {
+  if (!r.online) return "";
+  const lv = r.levels || {};
+  return `<div style="margin:0 auto 18px;max-width:420px">
+    ${lv.mic !== null && lv.mic !== undefined ? `<div class="lvl"><span>🎙️ Mikrofon (ich)</span><div class="bar"><div id="lvMic"></div></div></div>` : ""}
+    ${lv.system !== null && lv.system !== undefined ? `<div class="lvl"><span>🔊 Systemton (die anderen)</span><div class="bar"><div id="lvSys"></div></div></div>` : ""}
+    <p id="recWarn" style="color:#FCD34D;font-size:13px;min-height:18px;margin:6px 0 0"></p></div>`;
+}
 function renderRecording() {
   const r = S.recorder;
   meterBars.shift(); meterBars.push(r.paused ? 0.03 : Math.max(0.05, r.level));
@@ -398,17 +459,27 @@ function renderRecording() {
       <div class="chip" style="background:rgba(239,68,68,.18);color:#FCA5A5" id="recState">● Aufnahme läuft</div>
       <div class="timer" id="recTimer">00:00</div>
       <div class="meter" id="meter">${meterBars.map(() => "<span></span>").join("")}</div>
+      ${onlineLevels(r)}
       <div style="margin:0 auto 26px;max-width:360px"><input id="recTitle" placeholder="Titel (optional)" value="${esc((S.meetings.find(m => m.id === r.meetingId) || {}).title || "")}"></div>
       <div class="recbtns">
         <button class="round pause" id="btnPause" onclick="pauseRec()" title="Pause"></button>
         <button class="round stop" onclick="stopRec()" title="Beenden"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       </div>
-      <p style="opacity:.6;font-size:13px;margin-top:22px">Die Aufnahme wird laufend gespeichert. Beim Beenden beginnt die Auswertung.</p>
+      <p style="opacity:.6;font-size:13px;margin-top:22px">${r.online ? "Kein Bot, niemand sieht etwas davon. Beide Spuren werden laufend gespeichert; beim Beenden beginnt die Auswertung." : "Die Aufnahme wird laufend gespeichert. Beim Beenden beginnt die Auswertung."}</p>
       ${r.error ? `<p style="color:#FCA5A5">${esc(r.error)}</p>` : ""}
     </div></div>`;
   }
   $("#recTimer").textContent = fmtTime(r.seconds);
-  $("#recState").textContent = r.paused ? "❚❚ Pausiert" : "● Aufnahme läuft";
+  $("#recState").textContent = T(r.paused ? "❚❚ Pausiert" : r.online ? "● Online-Besprechung wird aufgenommen" : "● Aufnahme läuft");
+  if (r.online) {
+    const lv = r.levels || {}, si = r.silent || {};
+    if ($("#lvMic")) $("#lvMic").style.width = Math.round(100 * Math.min(1, lv.mic || 0)) + "%";
+    if ($("#lvSys")) $("#lvSys").style.width = Math.round(100 * Math.min(1, lv.system || 0)) + "%";
+    const warn = (r.errors || {}).system ? T("Systemton") + ": " + r.errors.system : (r.errors || {}).mic ? T("Mikrofon") + ": " + r.errors.mic :
+      (si.system > 45 && r.seconds > 45) ? T("Noch kein Systemton. Läuft der Ton der Besprechung über ein anderes Gerät?") :
+      (si.mic > 60 && r.seconds > 60) ? T("Noch kein Ton vom Mikrofon. Ist es stummgeschaltet?") : "";
+    if ($("#recWarn")) $("#recWarn").textContent = warn;
+  }
   $("#btnPause").innerHTML = r.paused ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>` :
     `<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
   [...$("#meter").children].forEach((s, i) => s.style.height = (6 + meterBars[i] * 54) + "px");
@@ -439,7 +510,7 @@ function renderMeeting() {
         <div class="row muted" style="gap:14px;font-size:13.5px">
           <span>${fmtDate(m.createdAt)}</span><span>${fmtDur(m.durationSec)}</span>
           ${(m.speakers || []).length ? `<span>${m.speakers.length} Personen</span>` : ""}
-          ${b.source === "phone" ? `<span>📱 vom Handy</span>` : b.source === "pc-mic" ? `<span>🎙️ am PC aufgenommen</span>` : ""}
+          ${b.source === "phone" ? `<span>📱 vom Handy</span>` : b.source === "pc-mic" ? `<span>🎙️ am PC aufgenommen</span>` : b.source === "pc-online" ? `<span>💻 Online-Besprechung</span>` : ""}
           ${statusChip(b)}
         </div>
       </div>
@@ -634,7 +705,8 @@ async function stopRec() {
   if (j.id) {
     if (title.trim()) await api(`/api/meeting/${j.id}/update`, {title});
     $("#main").innerHTML = ""; lastMain = ""; sel = j.id; M = null; await refresh();
-    if (S.models.ready && j.seconds) { cfg = {}; setupForm(M); }
+    if (j.processing) toast("Wird ausgewertet …");
+    else if (S.models.ready && j.seconds) { cfg = {}; setupForm(M); }
   }
 }
 function pickLang(l) { cfg.language = l; render(); }
@@ -678,8 +750,63 @@ async function doDelete() { await api(`/api/meeting/${M.id}/delete`, {}); closeM
 function seek(t) { const p = $("#player"); if (!p) return; if (!p.src) p.src = `/api/audio/${M.id}?t=${TOKEN}`; p.currentTime = t; p.play(); }
 function jump(i) { tab = "transkript"; render(); const e = $("#seg" + i); if (e) { e.scrollIntoView({block: "center"}); e.style.background = "#ECEBFF"; } if (M.segments[i]) seek(M.segments[i].a); }
 
-function modal(html) { $("#modalBox").innerHTML = html; $("#modal").classList.add("on"); }
-function closeModal() { $("#modal").classList.remove("on"); }
+function modal(html) { stopPreview(); $("#modalBox").innerHTML = html; $("#modal").classList.add("on"); }
+function closeModal() { stopPreview(); $("#modal").classList.remove("on"); }
+
+// ------------------------------------------------------------------ Online-Besprechung (Mikrofon + Systemton)
+let previewTimer = null;
+function stopPreview() {
+  if (previewTimer) { clearInterval(previewTimer); previewTimer = null; api("/api/online/preview/stop", {}).catch(() => {}); }
+}
+async function startOnline() {
+  if (S.recorder.active) return;
+  let d;
+  try { d = await api("/api/online/devices"); } catch (e) { return toast(e.message, 6000); }
+  if (!d.available) return modal(`<h2>Online-Besprechung aufnehmen</h2><p class="err">${esc(d.error)}</p>
+    <div class="row"><span class="spacer"></span><button class="btn primary" onclick="closeModal()">Schließen</button></div>`);
+  const opt = (list, cur, none) => `<option value="">${none}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.name)}${x.default ? " " + T("(Standard)") : ""}</option>`).join("");
+  modal(`<h2>Online-Besprechung aufnehmen</h2>
+    <p class="muted" style="margin-top:-4px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</p>
+    <div class="grid2">
+      <div class="field"><label>Mikrofon (ich)</label><select id="onMic" onchange="startPreview()">${opt(d.mics, d.mic, T("kein Mikrofon"))}</select></div>
+      <div class="field"><label>Systemton (die anderen)</label><select id="onSys" onchange="startPreview()">${opt(d.systems, d.system, T("kein Systemton"))}</select></div>
+    </div>
+    <div class="lvl"><span>🎙️ Mikrofon</span><div class="bar"><div id="pvMic"></div></div></div>
+    <div class="lvl"><span>🔊 Systemton</span><div class="bar"><div id="pvSys"></div></div></div>
+    <p class="hint muted" style="font-size:12.5px;margin:4px 0 12px" id="pvHint">Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.</p>
+    <div class="field"><label>Dein Name im Protokoll</label><input type="text" id="onName" value="${esc(d.ownName || "")}" placeholder="Ich">
+      <span class="hint">Alles, was über das Mikrofon kommt, wird dir zugeordnet.</span></div>
+    <div class="consent"><b>Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.</b><br>
+      Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“</div>
+    <label class="row" style="margin:0 0 16px"><input type="checkbox" id="onNote" ${d.consentNote ? "checked" : ""}> Hinweis zur Einwilligung ins Protokoll übernehmen</label>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+    <button class="btn primary" id="onGo" onclick="goOnline()">Alle sind einverstanden – Aufnahme starten</button></div>`);
+  startPreview();
+}
+async function startPreview() {
+  stopPreview();
+  const mic = $("#onMic").value, system = $("#onSys").value;
+  try { await api("/api/online/preview", {mic, system}); }
+  catch (e) { $("#pvHint").textContent = e.message; $("#pvHint").classList.add("err"); return; }
+  previewTimer = setInterval(async () => {
+    try {
+      const st = await api("/api/online/levels"), lv = st.levels || {};
+      if ($("#pvMic")) $("#pvMic").style.width = Math.round(100 * Math.min(1, lv.mic || 0)) + "%";
+      if ($("#pvSys")) $("#pvSys").style.width = Math.round(100 * Math.min(1, lv.system || 0)) + "%";
+      const err = Object.entries(st.errors || {}).map(([k, v]) => T(k === "mic" ? "Mikrofon" : "Systemton") + ": " + v).join(" · ");
+      if (err && $("#pvHint")) { $("#pvHint").textContent = err; $("#pvHint").classList.add("err"); }
+    } catch (e) { /* Vorschau beendet */ }
+  }, 120);
+}
+async function goOnline() {
+  const body = {mic: $("#onMic").value, system: $("#onSys").value, ownName: $("#onName").value.trim(),
+                consentNote: $("#onNote").checked, consent: true};
+  if (!body.mic && !body.system) return toast("Bitte Mikrofon oder Systemton auswählen.");
+  $("#onGo").disabled = true;
+  stopPreview();
+  try { const j = await api("/api/online/start", body); closeModal(); sel = j.id; await refresh(); }
+  catch (e) { $("#onGo").disabled = false; toast(e.message, 7000); }
+}
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 
 function phoneHelp() {
@@ -727,6 +854,8 @@ async function openSettings() {
       <div class="field"><label>Einrichtung</label><input type="text" id="stOrg" value="${esc(st.organization)}" placeholder="erscheint in formalen Protokollen"></div>
       <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${x.id}" ${st.defaultTemplate === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     </div>
+    <div class="field"><label>Mein Name (Online-Besprechungen)</label><input type="text" id="stOwn" value="${esc(st.ownName || "")}" placeholder="Ich">
+      <span class="hint">Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.</span></div>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0 16px"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>
     <p class="muted" style="font-size:13px">Ergebnisse: ${esc(S.outputDir)} · Version ${esc(S.version)}<br>Protokoll KI nutzt das Internet nur für das einmalige Laden der KI. Aufnahmen und Protokolle verlassen den PC nie.<br>
@@ -785,6 +914,7 @@ async function useSet(id) { await api("/api/models/use", {set: id}); await refre
 async function saveSettings() {
   await api("/api/settings", {vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
+    ownName: $("#stOwn").value.trim(),
     trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {})});
   closeModal(); toast("Gespeichert."); refresh();

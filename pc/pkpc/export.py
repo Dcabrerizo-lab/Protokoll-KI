@@ -73,10 +73,14 @@ def _chair(signatures) -> str:
     return next((s for s in signatures if s != MINUTE_TAKER_ROLE), "Leitung")
 
 
-def build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block]:
+def build_blocks(m: Meeting, organization: str = "", custom=None, note: str = "") -> list[Block]:
     """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden.
-    Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben."""
+    Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben.
+    note: zusätzliche Kopfzeile „Hinweis“ (z. B. Einwilligung bei Online-Besprechungen)."""
     blocks = _build_blocks(m, organization, custom)
+    if note.strip():
+        at = next((i for i, bl in enumerate(blocks) if bl.kind == "divider"), len(blocks))
+        blocks.insert(at, Block("meta", note.strip(), label="Hinweis"))
     return _english(m, blocks) if m.language == "en" else blocks
 
 
@@ -94,6 +98,8 @@ def _english(m: Meeting, blocks: list[Block]) -> list[Block]:
                 bl.text = f"{total} sec" if total < 60 else (f"{h} h {mi} min" if h else f"{mi} min")
             elif bl.label == "Uhrzeit":
                 bl.text = bl.text.replace(" Uhr", "")
+            elif bl.label == "Hinweis":
+                bl.text = tx(bl.text)
             bl.label = tx(bl.label)
         elif bl.kind == "title":
             bl.label = tx(bl.label)
@@ -519,9 +525,9 @@ def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") 
     return path
 
 
-def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) -> dict[str, Path]:
+def export_all(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "") -> dict[str, Path]:
     folder.mkdir(parents=True, exist_ok=True)
-    blocks = build_blocks(m, organization, custom)
+    blocks = build_blocks(m, organization, custom, note)
     base = sanitize_file_name(m.title)
     out = {
         "docx": write_docx(blocks, folder / f"{base}.docx"),
