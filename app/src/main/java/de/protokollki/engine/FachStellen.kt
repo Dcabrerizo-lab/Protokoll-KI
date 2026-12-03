@@ -78,8 +78,12 @@ object FachStellen {
         return 1.0 - dist.toDouble() / total
     }
 
-    /** Kandidaten (streng), beste zuerst; je Begriff das ähnlichste Fenster. */
-    fun kandidaten(text: String, domain: List<String>, top: Int = TOP, minScore: Double = SUCHE): List<Kandidat> {
+    /**
+     * Kandidaten, beste zuerst; je Begriff das ähnlichste Fenster. [strict] (offene Stellen): keine Füllwörter
+     * am Rand, Klang nur bei langen Begriffen, Teile von Komposita abgewertet; ohne (Prompt): alle Fenster.
+     */
+    fun kandidaten(text: String, domain: List<String>, top: Int = TOP, minScore: Double = SUCHE,
+                   strict: Boolean = true): List<Kandidat> {
         val toks = WORD.findAll(text).toList()
         class Win(val s: Int, val e: Int, val w: String, val key: String, val code: String, val skip: Boolean)
         val wins = ArrayList<Win>()
@@ -102,13 +106,14 @@ object FachStellen {
             val short = kt.length <= 5
             for (w in wins) {
                 if (Math.abs(w.key.length - kt.length) > maxOf(3, kt.length / 2)) continue
-                if (w.skip) continue
+                if (strict && w.skip) continue
                 var sc = sim(w.key, kt)
-                if (t.code.isNotEmpty() && w.code.isNotEmpty() && kt.length >= 7 && t.code.length >= 4 && sc >= 0.6) {
+                if (t.code.isNotEmpty() && w.code.isNotEmpty() &&
+                    (!strict || (kt.length >= 7 && t.code.length >= 4 && sc >= 0.6))) {
                     sc = maxOf(sc, 0.95 * sim(w.code, t.code))
                 }
                 if (short) sc -= 0.1   // Abkürzungen: nur sehr nahe Fenster
-                if (w.key.length < kt.length && (kt.endsWith(w.key) || kt.startsWith(w.key)) && ' ' !in w.w) {
+                if (strict && w.key.length < kt.length && (kt.endsWith(w.key) || kt.startsWith(w.key)) && ' ' !in w.w) {
                     sc -= 0.1   // Teil eines Kompositums ("Beratung" in Fallberatung) ist meist richtig
                 }
                 val old = best[t.term]
@@ -116,6 +121,23 @@ object FachStellen {
             }
         }
         return best.values.sortedByDescending { it.score }.take(top)
+    }
+
+    /** Höchstens so viele Begriffe und Zeichen im Kontext-Prompt (wie PC: fach_zweitdurchgang.prompt). */
+    const val PROMPT_TOP = 12
+    const val PROMPT_ZEICHEN = 600
+
+    /**
+     * Kontext-Prompt für Whisper aus dem rohen Satz: Branchenbegriffe, deren Schreibweise oder Klang einem
+     * Fenster ähnelt (auch schon richtige), als Komma-Liste „Begriff, Begriff.“ (leer, wenn keine).
+     */
+    fun prompt(text: String, domain: List<String>): String {
+        val out = ArrayList<String>()
+        for (k in kandidaten(text, domain, top = PROMPT_TOP, minScore = SUCHE, strict = false)) {
+            if ((out + k.term).joinToString(", ").length > PROMPT_ZEICHEN) break
+            out += k.term
+        }
+        return if (out.isEmpty()) "" else out.joinToString(", ") + "."
     }
 
     /** Offene Stellen des Satzes (Kandidaten, deren Begriff noch nicht genau so dasteht), nach Position. */

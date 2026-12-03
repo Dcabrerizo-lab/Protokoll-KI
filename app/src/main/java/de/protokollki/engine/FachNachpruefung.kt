@@ -57,17 +57,21 @@ class FachNachpruefung(
     @Volatile var vorlaufSekunden = 0.0
         private set
 
-    /** Prüft einen korrigierten Satz auf seiner Audiostelle [a, b) (Samples); Ergebnis: Text danach. */
-    private fun pruefe(korr: String, a: Int, b: Int): String? {
+    /**
+     * Prüft einen korrigierten Satz auf seiner Audiostelle [a, b) (Samples); Ergebnis: Text danach. [roh]: der
+     * Parakeet-Satz vor der Korrektur (Quelle des Kontext-Prompts).
+     */
+    private fun pruefe(korr: String, roh: String, a: Int, b: Int): String? {
         val key = "$a:$b:$korr"
         cache[key]?.let { return it }
         val st = FachStellen.stellen(korr, domain)
         if (!FachStellen.zuPruefen(st)) return null
         val vars = FachStellen.varianten(korr, st)
         val clip = AudioLevel.applyGain(audio.floats(a, b), gain)
+        val prompt = FachStellen.prompt(roh, domain)
         val scores = synchronized(lock) {
             val m = model ?: modell().also { model = it }
-            m.score(clip, listOf(korr) + vars.map { it.text })
+            m.score(clip, listOf(korr) + vars.map { it.text }, prompt)
         }
         val wahl = FachStellen.entscheide(scores[0], vars, scores.copyOfRange(1, scores.size), st)
         val neu = FachStellen.anwenden(korr, st, wahl)
@@ -100,7 +104,7 @@ class FachNachpruefung(
                 for (i in sl.indices) {
                     if (stopVorlauf) break
                     val r = bounds(sl, i) ?: continue
-                    if (pruefe(Vocabulary.correct(sl[i].text, own, domain), r.first, r.last + 1) != null) vorlaufSaetze++
+                    if (pruefe(Vocabulary.correct(sl[i].text, own, domain), sl[i].text, r.first, r.last + 1) != null) vorlaufSaetze++
                 }
             } catch (t: Throwable) {
                 runCatching { android.util.Log.w("ProtokollKI", "Fachbegriff-Vorlauf beendet: $t") }
@@ -138,7 +142,7 @@ class FachNachpruefung(
             val r = bounds(sl, i) ?: continue
             val korr = Vocabulary.correct(sl[i].text, own, domain)
             val hit = cache.containsKey("${r.first}:${r.last + 1}:$korr")
-            val res = pruefe(korr, r.first, r.last + 1) ?: continue
+            val res = pruefe(korr, sl[i].text, r.first, r.last + 1) ?: continue
             geprueft++
             if (hit) cached++
             if (res != korr) neu[i] = korr to res

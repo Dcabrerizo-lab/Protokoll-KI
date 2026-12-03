@@ -38,6 +38,16 @@ class FachStellenTest {
         assertTrue(mitStellen > 150)
     }
 
+    @Test fun `kontext-prompt wie am pc (golden)`() {
+        val cases = JSONArray(javaClass.classLoader!!.getResource("fach_handy/prompts.json")!!.readText())
+        assertTrue(cases.length() >= 250)
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val text = c.getString("text")
+            assertEquals("„$text“", c.getString("prompt"), FachStellen.prompt(text, dom(Branche.valueOf(c.getString("branche")))))
+        }
+    }
+
     @Test fun `aehnlichkeit und rundung wie python`() {
         assertEquals(1.0, FachStellen.sim("", ""), 0.0)
         assertEquals(0.0, FachStellen.sim("abc", ""), 0.0)
@@ -102,9 +112,11 @@ class FachStellenTest {
         var calls = 0
         var closed = false
         val clips = mutableListOf<Int>()
-        override fun score(clip: FloatArray, texts: List<String>): DoubleArray {
+        val prompts = mutableListOf<String>()
+        override fun score(clip: FloatArray, texts: List<String>, prompt: String): DoubleArray {
             calls++
             clips += clip.size
+            prompts += prompt
             return DoubleArray(texts.size) { if (lieber in texts[it]) -10.0 else -20.0 - it }
         }
         override fun close() { closed = true }
@@ -144,6 +156,9 @@ class FachStellenTest {
         assertEquals("Wir treffen uns um zehn.", r.segments[1].text)
         // Ausschnitt: Satz plus Rand (davor bis zum Audiobeginn, danach 0,35 s)
         assertEquals(((4f + 0.4f + 0.35f) * 16000f).toInt(), fake.clips.single())
+        // Kontext-Prompt aus den Kandidaten des rohen Satzes (wie PC)
+        assertEquals(FachStellen.prompt(raw, d), fake.prompts.single())
+        assertTrue(fake.prompts.single(), "Praxisverwaltungssystem" in fake.prompts.single())
         val calls = fake.calls
         // gleiche Wörter noch einmal (wie nach dem Vorlauf): Ergebnis aus dem Zwischenspeicher
         val r2 = f.anwenden(ws, segs)
