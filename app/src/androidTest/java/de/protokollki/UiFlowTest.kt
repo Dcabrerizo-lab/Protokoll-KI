@@ -189,6 +189,12 @@ class UiFlowTest {
         if (waitForTabs) waitFor(tab("Aufgaben")) else waitForOrDump(hasContentDescription("Mehr"))
     }
 
+    /** Eintrag im Menü „Mehr“ antippen; das Menü ist auf 320x640 länger als der Bildschirm. */
+    private fun clickMenuItem(label: String) {
+        waitFor(hasText(label))
+        composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+    }
+
     private fun secureFlagSet(): Boolean = composeRule.runOnUiThread {
         composeRule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
     }
@@ -286,8 +292,7 @@ class UiFlowTest {
         // 2) über das Menü „Mehr“ → „Vorlage ändern“
         scrollToTop()
         composeRule.onNodeWithContentDescription("Mehr").performClick()
-        waitFor(hasText("Vorlage ändern"))
-        composeRule.onNodeWithText("Vorlage ändern").performClick()
+        clickMenuItem("Vorlage ändern")
         waitFor(hasText("Vorlage wählen"))
         assertEquals(11, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung, Fachvorlagen und Telefonat
         ProtocolTemplate.entries.forEach {
@@ -450,8 +455,7 @@ class UiFlowTest {
         MeetingRepository.update(id) { m -> m.copy(tasks = m.tasks.map { if (it.id == "ui-t3") it.copy(edited = true) else it }) }
         openMeeting(UI_AUDIO_TITLE)
         composeRule.onNodeWithContentDescription("Mehr").performClick()
-        waitFor(hasText("Protokoll neu erstellen"))
-        composeRule.onNodeWithText("Protokoll neu erstellen").performClick()
+        clickMenuItem("Protokoll neu erstellen")
         waitForOrDump(hasText("Protokoll enthält Änderungen von Hand"))
         composeRule.onNodeWithText("Nur Unverändertes neu erstellen").assertExists()
         composeRule.onNodeWithText("Alles neu erstellen (Änderungen verwerfen)").assertExists()
@@ -800,8 +804,7 @@ class UiFlowTest {
         val id = seed.formal.id
         openMeeting(UI_FORMAL_TITLE, waitForTabs = false)
         composeRule.onNodeWithContentDescription("Mehr").performClick()
-        waitFor(hasText("Freigabe & Unterschrift"))
-        composeRule.onNodeWithText("Freigabe & Unterschrift").performClick()
+        clickMenuItem("Freigabe & Unterschrift")
         waitForOrDump(hasText("Zur Freigabe vorlegen"))
 
         // 1) alle Rollen der Vorlage unterschreiben, dann freigeben
@@ -831,7 +834,7 @@ class UiFlowTest {
         composeRule.onNode(hasText("Titel ändern") and hasClickAction()).assertIsNotEnabled()
 
         // 3) Freigabe ausdrücklich zurücknehmen (mit Grund im Verlauf)
-        composeRule.onNodeWithText("Freigabe & Unterschrift").performClick()
+        clickMenuItem("Freigabe & Unterschrift")
         waitFor(hasText("Freigabe zurücknehmen"))
         composeRule.onNode(hasText("Freigabe zurücknehmen") and hasClickAction()).performScrollTo().performClick()
         waitFor(hasTestTag("revokeReason"))
@@ -848,8 +851,7 @@ class UiFlowTest {
         MeetingRepository.update(id) { ManualEdit.setOverview(it, "Ganz neuer Überblick") }
         assertEquals("bearbeitet", MeetingRepository.get(id)!!.history.last().action)
         composeRule.onNodeWithContentDescription("Mehr").performClick()
-        waitFor(hasText("Verlauf"))
-        composeRule.onNode(hasText("Verlauf") and hasClickAction()).performClick()
+        clickMenuItem("Verlauf")
         waitForOrDump(hasText("Zur Freigabe vorgelegt"))
         composeRule.onNode(hasText("Zur Freigabe vorgelegt") and hasClickAction()).performClick()
         waitFor(hasTestTag("diffSummary"))
