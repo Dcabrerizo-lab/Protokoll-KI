@@ -262,6 +262,7 @@ fun HomeScreen(
             }
 
             if (tab == 1 && meetings.isNotEmpty()) {
+                item(key = "decisions") { DecisionRegisterEntry() }
                 allTasksItems(
                     open = openTasks,
                     done = doneTasks,

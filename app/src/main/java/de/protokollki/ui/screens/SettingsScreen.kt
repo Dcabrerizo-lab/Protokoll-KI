@@ -379,6 +379,8 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "fachsystem") { FachsystemSettingsGroup() }
+
             // ------------------------------------------------ Wörterbuch
             item(key = "vocabulary") {
                 SettingsGroup(tr("Eigene Begriffe")) {

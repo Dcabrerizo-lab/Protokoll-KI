@@ -720,6 +720,39 @@ class UiFlowTest {
         assertFalse(exists(tab("Tasks")))
     }
 
+    // ================================================================ Ins Fachsystem, Beschlussregister
+
+    @Test
+    fun fachsystem_dialogShowsKindsAndFields_registerChangesStatus() {
+        openMeeting(UI_AUDIO_TITLE)
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasTestTag("menuFachsystem"))
+        composeRule.onNode(hasTestTag("menuFachsystem")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(hasTestTag("fachsystemDialog"))
+        composeRule.onNodeWithText("Felder zum Kopieren").assertExists()
+        composeRule.onNode(hasTestTag("fachKind_aktenvermerk")).performClick()
+        waitFor(hasText("Verlaufsdokumentation / Aktenvermerk"))
+        composeRule.onNode(hasTestTag("fachOut_csv")).performScrollTo().assertExists()
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasTestTag("fachsystemDialog")) }
+
+        // Beschlussregister über den Aufgaben-Reiter der Startseite
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor(hasText("Aufgaben · $UI_OPEN_TASKS"))
+        composeRule.onNodeWithText("Aufgaben · $UI_OPEN_TASKS").performClick()
+        waitFor(hasTestTag("decisionRegisterEntry"))
+        composeRule.onNode(hasTestTag("decisionRegisterEntry")).performClick()
+        waitFor(hasTestTag("decisionRegister"))
+        val text = "Die Tour Nord wird ab März geteilt."
+        waitFor(hasText(text, substring = true))
+        composeRule.onAllNodes(hasTestTag("decisionState_entfällt"))[0].performClick()
+        composeRule.waitUntil(5_000) {
+            MeetingRepository.meetings.value.any { m -> m.decisionStates.any { it.status == "entfällt" } }
+        }
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasTestTag("decisionRegister")) }
+    }
+
     /** Wie [openMeeting], wartet aber auf den englischen Reiter. */
     private fun openMeetingEn(title: String) {
         waitFor(hasScrollToIndexAction())

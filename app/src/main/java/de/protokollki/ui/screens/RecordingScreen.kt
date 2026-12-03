@@ -342,6 +342,7 @@ fun RecordingScreen(
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showAgenda = true },
                     )
+                    OpenDecisionsPill(current)
                     Spacer(Modifier.height(20.dp))
                     if (showLive) {
                         LiveTranscriptPanel(live)
