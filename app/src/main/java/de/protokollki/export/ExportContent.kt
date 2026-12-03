@@ -1,6 +1,7 @@
 package de.protokollki.export
 
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingVersion
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.data.TemplateChoice
@@ -422,4 +423,48 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
         }
     }
     return sb.toString()
+}
+
+// ------------------------------------------------------------------ weitere Fassungen
+
+/** Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ (wie pc/pkpc/export.py). */
+internal fun versionFileBase(m: Meeting, v: MeetingVersion): String =
+    sanitizeFileName("${sanitizeFileName(m.title)} (${de.protokollki.engine.Versions.label(v)})")
+
+private val MD_NUM = Regex("^([0-9]{1,3})[.)]\\s+(.*)$")
+
+/**
+ * Fassung als eigene Abschnitte (eigenes Dokument): Titel, Datum, Text (Überschriften „##“,
+ * Listen „-“/„1.“), Hinweis. Übersetzungen tragen Art und Titel übersetzt in der ersten Zeile.
+ */
+internal fun versionBlocks(m: Meeting, v: MeetingVersion, tz: TimeZone = TimeZone.getDefault()): List<Block> {
+    var lines = v.text.trim().split("\n")
+    val first = lines.firstOrNull()?.trim().orEmpty()
+    val kind: String
+    val title: String
+    if (first.startsWith("# ") && first.contains(": ")) {
+        kind = first.substring(2).substringBefore(": ")
+        title = first.substring(2).substringAfter(": ")
+        lines = lines.drop(1)
+    } else {
+        kind = de.protokollki.engine.Versions.label(v)
+        title = m.title.ifBlank { "Besprechung" }
+    }
+    val b = mutableListOf<Block>(Block.Title(kind, title),
+        Block.Meta("Datum", SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).apply { timeZone = tz }.format(Date(m.createdAt))),
+        Block.Divider)
+    for (raw in lines) {
+        val line = raw.trim()
+        if (line.isEmpty()) continue
+        val num = MD_NUM.find(line)
+        b += when {
+            line.startsWith("### ") -> Block.SubHeading(line.substring(4).trim())
+            line.startsWith("## ") || line.startsWith("# ") -> Block.Heading(line.trimStart('#').trim())
+            line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> Block.Bullet(line.substring(2).trim())
+            num != null -> Block.Numbered(num.groupValues[1].toInt(), num.groupValues[2].trim())
+            else -> Block.Paragraph(line)
+        }
+    }
+    b += Block.Note(FOOTER_NOTE)
+    return b
 }

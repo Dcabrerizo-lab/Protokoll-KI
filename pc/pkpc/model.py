@@ -106,6 +106,25 @@ class Summary:
 
 
 @dataclass
+class MeetingVersion:
+    """Weitere Fassung derselben Besprechung (versions.py), z. B. für eine Zielgruppe oder übersetzt.
+
+    kind: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung.
+    role: Zielgruppe (rolle) bzw. Name der Person (meine_aufgaben); lang: ISO-Code der Fassung.
+    Nur bei uebersetzung: summary und tasks übersetzt, mit denselben Quellenbelegen und Kennungen.
+    """
+    id: str
+    kind: str
+    role: str = ""
+    lang: str = "de"
+    text: str = ""
+    created_at: int = 0
+    model: str = ""
+    summary: Summary | None = None
+    tasks: list[TaskItem] = field(default_factory=list)
+
+
+@dataclass
 class Meeting:
     id: str
     title: str
@@ -134,6 +153,7 @@ class Meeting:
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
+    versions: list["MeetingVersion"] = field(default_factory=list)   # weitere Fassungen (versions.py)
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -183,6 +203,8 @@ def meeting_to_json(m: Meeting) -> dict:
     out = _meeting_json(m)
     if m.language:                      # fehlt = Deutsch (wie Model.kt), leer = aus Paket/Einstellungen
         out["language"] = m.language
+    if m.versions:                      # fehlt = keine weiteren Fassungen (ältere Dateien bleiben gleich)
+        out["versions"] = [version_to_json(v) for v in m.versions]
     return out
 
 
@@ -289,4 +311,57 @@ def meeting_from_json(o: dict) -> Meeting:
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))
                     for f in o.get("followUps") or []],
+        versions=[v for v in (version_from_json(x, mid) for x in o.get("versions") or [] if isinstance(x, dict)) if v],
+    )
+
+
+# ---------------------------------------------------------------- weitere Fassungen (wie Model.kt)
+
+def _summary_json(s: Summary) -> dict:
+    return {
+        "overview": s.overview,
+        "topics": [{"title": t.title, "points": list(t.points), "refs": list(t.refs)} for t in s.topics],
+        "decisions": list(s.decisions), "openPoints": list(s.open_points),
+        "decisionRefs": list(s.decision_refs), "openPointRefs": list(s.open_point_refs),
+    }
+
+
+def _summary_from(sm: dict) -> Summary:
+    return Summary(
+        overview=str(sm.get("overview") or ""),
+        topics=[Topic(str(t.get("title") or ""), _strs(t.get("points")), _ints(t.get("refs")))
+                for t in sm.get("topics") or [] if isinstance(t, dict)],
+        decisions=_strs(sm.get("decisions")), open_points=_strs(sm.get("openPoints")),
+        decision_refs=_ints(sm.get("decisionRefs")), open_point_refs=_ints(sm.get("openPointRefs")),
+    )
+
+
+def version_to_json(v: MeetingVersion) -> dict:
+    out = {"id": v.id, "kind": v.kind, "role": v.role, "lang": v.lang, "text": v.text,
+           "createdAt": v.created_at, "model": v.model}
+    if v.summary is not None:
+        out["summary"] = _summary_json(v.summary)
+        out["tasks"] = [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
+                         "ref": t.ref, "doneNote": t.done_note} for t in v.tasks]
+    return out
+
+
+def version_from_json(o: dict, mid: str = "") -> MeetingVersion | None:
+    kind = str(o.get("kind") or "").strip()
+    if not kind:
+        return None
+    sm = o.get("summary")
+    try:
+        created = int(o.get("createdAt") or 0)
+    except (TypeError, ValueError):
+        created = 0
+    return MeetingVersion(
+        id=str(o.get("id") or f"{mid}-{kind}"), kind=kind, role=str(o.get("role") or ""),
+        lang=str(o.get("lang") or "de"), text=str(o.get("text") or ""), created_at=created,
+        model=str(o.get("model") or ""),
+        summary=_summary_from(sm) if isinstance(sm, dict) else None,
+        tasks=[TaskItem(str(t.get("text") or ""), str(t.get("owner") or "offen"), str(t.get("due") or "offen"),
+                        bool(t.get("done")), id=str(t.get("id") or f"{mid}-{i}"), ref=int(t.get("ref", -1)),
+                        done_note=t.get("doneNote"))
+               for i, t in enumerate(o.get("tasks") or []) if isinstance(t, dict)],
     )

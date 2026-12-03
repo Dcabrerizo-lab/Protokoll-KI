@@ -350,7 +350,8 @@ class Processor:
         """Besprechungssprache: an der Besprechung, sonst aus dem Handy-Paket, sonst Einstellung ("de", "en", "auto")."""
         m = self.lib.get(mid)
         lang = (m.language if m else "") or self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
-        return lang if lang in ("de", "en", "auto") else "de"
+        from .versions import LANGUAGE_NAMES       # weitere Sprachen: Erkennung und Protokoll in dieser Sprache
+        return lang if lang == "auto" or lang in LANGUAGE_NAMES else "de"
 
     def _fach_pass(self, mid: str, samples, words, segs, vocab, domain, base: float):
         """Zweiter Erkennungsdurchgang für Fachbegriffe (fach_zweitdurchgang.py). Fehler: Transkript wie bisher."""
@@ -461,10 +462,44 @@ class Processor:
                           follow_ups=follow, sensitive_terms=terms)
         self.lib.update(mid, apply)
         self._timing(mid, protokoll=round(time.time() - t_start, 1))
+        if self.versions_after_summary:
+            self.make_versions(mid, s)
+
+    versions_after_summary = True      # Hausserver: erst nach der Gegenprüfung (siehe HausProcessor)
+
+    def make_versions(self, mid: str, s: catalog.ModelSet, llm=None) -> None:
+        """Weitere Fassungen, die das Handy im Paket erbeten hat (settings.versions). Ohne Anfrage: nichts."""
+        from . import versions
+        from .generator import Cancelled
+        m = self.lib.get(mid)
+        reqs = versions.requests_from_json(self.lib.extra.get(mid, {}).get("versions"), self.language(mid))
+        if not reqs or m is None or not m.segments or self.cancelled.is_set():
+            return
+        t_start = time.time()
+        own = llm is None
+        if own:
+            from .llm import LocalLlm
+            self._prog(mid, "SUMMARIZING", 0.0, "Lade Sprachmodell …")
+            llm = LocalLlm(catalog.path(s.llm.name), s.context, s.no_think)
+            self._llm = llm
+        try:
+            new, stats = versions.generate_all(
+                m, reqs, llm, s.llm.name,
+                progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1])
+        except Cancelled:
+            return
+        finally:
+            if own:
+                self._llm = None
+                llm.close()
+        self.lib.update(mid, lambda x: x.copy(versions=versions.merge(x.versions, new)))
+        log.info("Weitere Fassungen: %(erbeten)d erbeten, %(erstellt)d erstellt, %(verworfen)d verworfen", stats)
+        self._timing(mid, fassungen=round(time.time() - t_start, 1))
 
     def write_outputs(self, m: Meeting) -> dict[str, str]:
         """Word, PDF, Markdown und die Datei fürs Handy in den Ergebnisordner schreiben."""
         lang = self.language(m.id)
+        stored = m
         m = m.copy(language=lang if lang in ("de", "en") else "de")   # Überschriften in der Besprechungssprache
         old = self.lib.extra.get(m.id, {}).get("folder")
         folder = output_folder(m, self.docs)
@@ -476,14 +511,16 @@ class Processor:
         custom = self.lib.custom_template(m)
         files = export.export_all(m, folder, self.settings.value.organization, custom)
         ex = self.lib.extra.get(m.id, {})
-        pkg = package.Package(m, ex.get("language") or self.settings.value.language,
+        # weitere Sprachen (fr, pl …) bleiben an der Besprechung stehen, nur die Überschriften sind Deutsch
+        keep = m if lang in ("de", "en", "auto") else stored
+        pkg = package.Package(keep, ex.get("language") or self.settings.value.language,
                               self.vocab(m.id), self.settings.value.organization, created_by="pc",
                               templates=[custom] if custom else [])
         audio_path = Path(m.audio_file) if m.audio_file and Path(m.audio_file).exists() else None
         phone = package.write(folder / f"{export.sanitize_file_name(m.title)} (fürs Handy){package.EXT}",
                               pkg, audio_path)
         out = {k: str(v) for k, v in files.items()} | {"phone": str(phone)}
-        self.lib.save(m, {"folder": str(folder), "files": out})
+        self.lib.save(keep, {"folder": str(folder), "files": out})
         return out
 
     def _fail(self, mid: str, msg: str) -> None:
@@ -514,8 +551,11 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
             os.replace(lib.root / tmp_id, lib.root / m.id)
             m.audio_file = str(lib.dir_for(m.id) / "audio.wav") if Path(lib.root / m.id / "audio.wav").exists() else ""
         m = m.copy(status="DONE" if m.status == "DONE" and m.segments else "RECORDED", error=None)
-        lib.save(m, {"source": "phone", "sourceFile": str(path), "language": pkg.language,
-                     "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks})
+        extra = {"source": "phone", "sourceFile": str(path), "language": pkg.language,
+                 "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks}
+        if pkg.versions:                 # gewünschte weitere Fassungen (versions.py)
+            extra["versions"] = pkg.versions
+        lib.save(m, extra)
         return m, m.status == "DONE"
     from .audio import AUDIO_EXT
     if path.suffix.lower() not in AUDIO_EXT:

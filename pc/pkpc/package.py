@@ -2,7 +2,8 @@
 
 Ein ZIP-Archiv mit
 - protokoll.json: {"format": "protokoll-ki", "version": 1, "createdBy": "android"|"pc",
-                   "settings": {"language", "vocabulary", "organization"},
+                   "settings": {"language", "vocabulary", "organization",
+                                "versions": [{"kind", "role", "lang"}] (optional: gewünschte weitere Fassungen)},
                    "openTasks": [{"taskId", "meetingId", "text", "owner"}],
                    "meeting": <Besprechung im JSON-Format der App>,
                    "templates": [<eigene Vorlage der Besprechung>]  (optional)}
@@ -36,6 +37,7 @@ class Package:
     open_tasks: list[dict] = field(default_factory=list)
     created_by: str = "pc"
     templates: list[tpl.CustomTemplate] = field(default_factory=list)
+    versions: list[dict] = field(default_factory=list)     # gewünschte weitere Fassungen (versions.py)
 
 
 def is_package(path: str | Path) -> bool:
@@ -83,7 +85,8 @@ def read(path: str | Path, audio_target: Path | None) -> Package:
         s = info.get("settings") or {}
         return Package(m, str(s.get("language") or "de"), [str(v) for v in s.get("vocabulary") or []],
                        str(s.get("organization") or ""), list(info.get("openTasks") or []),
-                       str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []))
+                       str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []),
+                       [v for v in s.get("versions") or [] if isinstance(v, dict)])
 
 
 def _copy(src, out) -> None:
@@ -104,6 +107,8 @@ def write(path: str | Path, pkg: Package, audio: Path | None) -> Path:
         "openTasks": pkg.open_tasks,
         "meeting": meeting_to_json(pkg.meeting.copy(audio_file="audio.wav")),
     }
+    if pkg.versions:
+        info["settings"]["versions"] = list(pkg.versions)
     if pkg.templates:
         info["templates"] = [tpl.to_json(t) for t in pkg.templates]
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
