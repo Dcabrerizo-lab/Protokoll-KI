@@ -312,7 +312,12 @@ class ProcessingService : LifecycleService() {
                 "${fach.vorlaufSaetze} Sätze in ${"%.1f".format(java.util.Locale.ROOT, fach.vorlaufSekunden)} s")
             de.protokollki.engine.Timing.report("fach_nachpruefung", r.bericht())
             r.segments
-        }.onFailure { android.util.Log.w(TAG, "Fachbegriff-Nachprüfung übersprungen: $it") }.getOrDefault(corrected)
+        }.onFailure {
+            android.util.Log.w(TAG, "Fachbegriff-Nachprüfung übersprungen: $it")
+            de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: ${it.javaClass.simpleName}: ${it.message}")
+        }.getOrDefault(corrected)
+        if (fach != null && transcriber.lastWords.isEmpty())
+            de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
         if (cancelled.get()) return
         // Nur Sprecher behalten, die tatsächlich Text haben
         val used = segments.map { it.speakerId }.toSet()
