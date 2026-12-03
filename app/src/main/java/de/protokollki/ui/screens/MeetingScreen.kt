@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -117,6 +119,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingNote
+import de.protokollki.engine.MeetingContext
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolMode
@@ -441,6 +445,16 @@ private fun MeetingContent(
     }
     val openTasks = m.tasks.count { !it.done }
     val hasContent = m.segments.isNotEmpty() || m.status == MeetingStatus.DONE
+    val noteCtrl = remember { NoteController() }
+    // Zeitpunkt neuer Notizen: Stelle im Player, sonst Ende der Aufnahme
+    val noteAt: () -> Float = {
+        val pos = player?.positionMs ?: 0
+        if (pos > 0) pos / 1000f else m.durationSec
+    }
+    val jumpToNote: (MeetingNote) -> Unit = { n ->
+        val ref = MeetingContext.segmentAt(m.segments, n.atSec)
+        if (ref >= 0) showInTranscript(ref)
+    }
     // Mindmap als Alternative zur Listenansicht der Zusammenfassung (ohne weiteren KI-Aufruf)
     val mindMapAvailable = remember(m.mode, m.title, m.summary, m.tasks) { MindMap.available(m) }
     var showMindMap by rememberSaveable(m.id) { mutableStateOf(false) }
@@ -595,6 +609,18 @@ private fun MeetingContent(
                                     onClick = { menuOpen = false; showSendToPc = true },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(tr("Notiz hinzufügen")) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; noteCtrl.addText(noteAt()) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Foto anhängen")) },
+                                    leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; noteCtrl.addPhoto(noteAt()) },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(tr("Text kopieren")) },
                                     leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                                     onClick = {
@@ -736,6 +762,12 @@ private fun MeetingContent(
                 }
             }
 
+            // Noch ohne Transkript: Notizen und Fotos gleich hier (mit Transkript in der Zusammenfassung)
+            if (!hasContent && m.status != MeetingStatus.RECORDING) {
+                item(key = "notesEarly") {
+                    NotesSection(m, noteCtrl, noteAt, onJump = null, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
             if (hasContent) {
                 stickyHeader(key = "tabs") {
                     Surface(color = MaterialTheme.colorScheme.background) {
@@ -793,6 +825,14 @@ private fun MeetingContent(
                                 onCite = { cite(it) },
                                 onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
                             )
+                            if (m.highlights.isNotEmpty()) {
+                                item(key = "marked") {
+                                    MarkedSection(m, onCite = { cite(it) }, modifier = Modifier.padding(horizontal = 16.dp))
+                                }
+                            }
+                            item(key = "notes") {
+                                NotesSection(m, noteCtrl, noteAt, onJump = jumpToNote, modifier = Modifier.padding(horizontal = 16.dp))
+                            }
                         }
                     }
                     TAB_TRANSCRIPT -> transcriptItems(
@@ -801,6 +841,8 @@ private fun MeetingContent(
                         verbatim = m.mode == ProtocolMode.WORT,
                         onSeek = { seg -> player?.playFrom(seg.start) },
                         onLongPress = { idx -> if (!busy) segmentToReassign = idx },
+                        notes = notesBySegment(m),
+                        noteCtrl = noteCtrl,
                     )
                     else -> taskItems(
                         m = m,
@@ -841,6 +883,8 @@ private fun MeetingContent(
     }
 
     // ---------------------------------------------------------------- Dialoge
+
+    NoteDialogs(noteCtrl, m.id)
 
     if (showTitleDialog) {
         TitleDialog(

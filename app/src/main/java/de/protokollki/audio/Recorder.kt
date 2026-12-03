@@ -33,6 +33,8 @@ data class RecState(
     val elapsedMs: Long = 0,
     val levels: List<Float> = emptyList(), // letzte ~120 Pegel 0..1
     val highlights: List<Float> = emptyList(), // markierte Stellen dieser Aufnahme (Sekunden)
+    val phoneCall: Boolean = false,            // Modus „Telefonat (Lautsprecher)“
+    val callOnDevice: Boolean = false,         // auf diesem Handy läuft gerade ein Anruf (Android liefert dann Stille)
 )
 
 /**
@@ -59,6 +61,15 @@ object Recorder {
      * Live-Mitschrift, Abschluss). Am Dateiende endet die Aufnahme wie mit „Fertig“.
      */
     @Volatile var testSource: File? = null
+
+    /**
+     * Nächste Aufnahme als Telefonat (Lautsprecher): zwei Sprecher, Vorlage „Telefonat“, ohne Rauschunterdrückung
+     * (sie dämpft die Stimme aus dem Lautsprecher) und mit Verstärkung. Wird von [start] zurückgesetzt.
+     */
+    @Volatile var requestPhoneCall: Boolean = false
+
+    /** Verstärkung im Telefonat-Modus (Lautsprecherstimme ist leiser als Stimmen im Raum). */
+    internal const val PHONE_GAIN = 2.5f
     @Volatile var testSpeed: Float = 1f
 
     @Volatile private var paused = false
@@ -77,11 +88,15 @@ object Recorder {
 
         val ctx = context.applicationContext
         appContext = ctx
-        val title = "Besprechung " +
+        val phone = requestPhoneCall
+        requestPhoneCall = false
+        val title = (if (phone) "Telefonat " else "Besprechung ") +
             SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
         val created = MeetingRepository.create(title, MeetingStatus.RECORDING)
         val mode = AppSettings.state.value.defaultMode
-        MeetingRepository.update(created.id) { it.copy(mode = mode) }
+        MeetingRepository.update(created.id) {
+            if (phone) it.copy(mode = mode, phoneCall = true, expectedSpeakers = 2) else it.copy(mode = mode)
+        }
         val id = created.id
 
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) !=
@@ -104,7 +119,7 @@ object Recorder {
 
         paused = false
         stopRequested = false
-        _state.value = RecState(meetingId = id, active = true)
+        _state.value = RecState(meetingId = id, active = true, phoneCall = phone)
         try {
             ContextCompat.startForegroundService(
                 ctx,
@@ -135,13 +150,13 @@ object Recorder {
      * speichert sie sofort in der Besprechung. Liefert die Sekunde oder null, wenn keine Aufnahme läuft.
      * Ein zweites Tippen innerhalb von 1,5 s zählt nicht doppelt.
      */
-    fun mark(): Float? {
+    fun mark(at: Float? = null): Float? {
         val s = _state.value
         val id = s.meetingId
         if (!s.active || id == null) return null
-        val sec = s.elapsedMs / 1000f
+        val sec = at ?: (s.elapsedMs / 1000f)
         val last = s.highlights.lastOrNull()
-        if (last != null && sec - last < 1.5f) return last
+        if (last != null && kotlin.math.abs(sec - last) < 1.5f) return last
         _state.update { if (it.meetingId == id) it.copy(highlights = it.highlights + sec) else it }
         MeetingRepository.update(id) { m -> m.copy(highlights = (m.highlights + sec).distinct().sorted()) }
         return sec
@@ -218,8 +233,12 @@ object Recorder {
                 ?: throw IllegalStateException("Das Mikrofon konnte nicht geöffnet werden.")
             record = rec
 
-            // Rauschunterdrückung an (falls vorhanden), automatische Verstärkung bleibt aus.
-            if (NoiseSuppressor.isAvailable()) {
+            // Rauschunterdrückung an (falls vorhanden), automatische Verstärkung bleibt aus. Im Telefonat-Modus
+            // aus: sie hält die Stimme aus dem Lautsprecher oft für Störgeräusch.
+            val phone = _state.value.phoneCall
+            val audioManager = appContext?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            var nextCallCheck = 0L
+            if (!phone && NoiseSuppressor.isAvailable()) {
                 val effect: NoiseSuppressor? = try {
                     NoiseSuppressor.create(rec.audioSessionId)
                 } catch (e: Exception) {
@@ -287,6 +306,15 @@ object Recorder {
                 }
                 // Pausiert: weiterlesen (Puffer leeren), aber nichts schreiben – Zeit bleibt stehen.
                 if (n == 0 || paused) continue
+                if (phone) {
+                    applyGain(buf, n, PHONE_GAIN)
+                    // Etwa jede Sekunde: Anruf auf diesem Handy? Dann nimmt Android für andere Apps nur Stille auf.
+                    if (samples >= nextCallCheck) {
+                        nextCallCheck = samples + RATE
+                        val inCall = audioManager?.mode == android.media.AudioManager.MODE_IN_CALL
+                        if (inCall != _state.value.callOnDevice) _state.update { it.copy(callOnDevice = inCall) }
+                    }
+                }
                 w.write(buf, n)
                 samples += n
                 levels.addLast(levelFromPcm16(buf, n))
@@ -312,6 +340,18 @@ object Recorder {
         // Was tatsächlich auf der Platte steht (bei "Speicher voll" evtl. weniger als gelesen)
         writer?.let { samples = minOf(samples, it.samplesWritten) }
         finish(id, samples, error)
+    }
+
+    /** Verstärkt PCM16 mit weicher Begrenzung (keine harten Übersteuerungen). */
+    internal fun applyGain(buf: ShortArray, n: Int, gain: Float) {
+        for (i in 0 until n) {
+            val x = buf[i] * gain / 32768f
+            // tanh-ähnliche Kennlinie: bis ~0,5 nahezu linear, darüber sanft gegen 1
+            val y = if (x > 0.5f) 0.5f + (x - 0.5f) / (1f + (x - 0.5f) * 2f)
+            else if (x < -0.5f) -0.5f + (x + 0.5f) / (1f - (x + 0.5f) * 2f)
+            else x
+            buf[i] = (y.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+        }
     }
 
     /** Live-Mitschrift zur Aufnahme starten; darf die Aufnahme nie stören. */

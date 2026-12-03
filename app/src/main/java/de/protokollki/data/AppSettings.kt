@@ -13,6 +13,7 @@ data class SettingsState(
     val uiLanguage: String = "de",          // Sprache der Oberfläche ("de", "en")
     val modelSetId: String? = null,          // null = automatisch nach Gerät
     val onboardingDone: Boolean = false,
+    val phoneConsentShown: Boolean = false,     // Hinweis zur Einwilligung (§ 201 StGB) beim ersten Telefonat gezeigt
     // Datenschutz
     val appLock: Boolean = false,            // Sperre per Fingerabdruck/Geräte-PIN
     val blockScreenshots: Boolean = false,   // FLAG_SECURE: keine Screenshots, verdeckt in "Zuletzt"
@@ -65,6 +66,7 @@ object AppSettings {
             uiLanguage = prefs.getString("uiLanguage", "de") ?: "de",
             modelSetId = prefs.getString("modelSetId", null),
             onboardingDone = prefs.getBoolean("onboardingDone", false),
+            phoneConsentShown = prefs.getBoolean("phoneConsentShown", false),
             appLock = prefs.getBoolean("appLock", false),
             blockScreenshots = prefs.getBoolean("blockScreenshots", false),
             audioRetentionDays = prefs.getInt("audioRetentionDays", 0),
@@ -97,6 +99,7 @@ object AppSettings {
             .putString("uiLanguage", s.uiLanguage)
             .putString("modelSetId", s.modelSetId)
             .putBoolean("onboardingDone", s.onboardingDone)
+            .putBoolean("phoneConsentShown", s.phoneConsentShown)
             .putBoolean("appLock", s.appLock)
             .putBoolean("blockScreenshots", s.blockScreenshots)
             .putInt("audioRetentionDays", s.audioRetentionDays)
