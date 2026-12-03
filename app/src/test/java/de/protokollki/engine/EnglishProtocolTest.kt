@@ -144,6 +144,10 @@ class EnglishProtocolTest {
         assertEquals("Hello Ms Carter, Mr Shaw and Ms Becker", EnglishRules.snapNames(
             listOf(Segment(0, 0f, 1f, "Hello M S Carter, M R Shaw and M S Specker")), listOf("Ms Becker"))[0].text)
         assertEquals("Hello Ms Carter", EnglishRules.normalizeTitles("Hello MS Carter"))
+        assertEquals("Mr Walker", EnglishRules.withTitle("Walker", "Mr Walker, please call. Mr. Walker will prepare it."))
+        assertEquals("Walker", EnglishRules.withTitle("Walker", "Mr Walker and Ms Walker"))
+        assertEquals("Sarah", EnglishRules.withTitle("Sarah", "Sarah, can you chase marketing?"))
+        assertEquals("open", EnglishRules.withTitle("open", "Mr open"))
         assertEquals("John M Smith", EnglishRules.normalizeTitles("John M Smith"))
         val nextSentence = EnglishRules.explicitDecisions(listOf(Segment(0, 0f, 1f,
             "So we agree. From March the North Route will be split into two routes. Mr. Walker will prepare a draft.")))

@@ -204,9 +204,10 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                 openPoints = summary.openPoints.map(::fix),
                 topics = summary.topics.map { t -> t.copy(title = fix(t.title), points = t.points.map(::fix)) })
         }
+        val allText = segments.joinToString(" ") { it.text }
         return ProtocolGenerator.Result(summary, owned.map { t ->
             if (terms.isEmpty()) t else t.copy(text = EnglishRules.snapNames(t.text, terms), owner = EnglishRules.snapNames(t.owner, terms))
-        }, completed,
+        }.map { t -> t.copy(owner = EnglishRules.withTitle(t.owner, allText)) }, completed,
             completed.associate { it.taskId to (doneKeys[it.key] ?: -1) },
             if (terms.isEmpty()) sensitive else sensitive.map { EnglishRules.snapNames(it, terms) }.distinctBy { it.lowercase() })
     }

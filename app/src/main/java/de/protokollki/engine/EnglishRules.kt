@@ -117,6 +117,14 @@ object EnglishRules {
         }
     }
 
+    /** Nachname ohne Anrede ("Walker"): mit der Anrede aus dem Gespräch ("Mr Walker"), wenn sie eindeutig ist. */
+    fun withTitle(owner: String, transcript: String): String {
+        if (!Regex("[A-Z][\\p{L}'-]{1,30}").matches(owner)) return owner
+        val titles = Regex("\\b($TITLE)\\s+${Regex.escape(owner)}\\b").findAll(transcript)
+            .map { formal(it.groupValues[1], owner) }.distinct().toList()
+        return titles.singleOrNull() ?: owner
+    }
+
     fun snapNames(segments: List<Segment>, terms: List<String>): List<Segment> =
         segments.map { s -> normalizeTitles(s.text).let { t -> if (terms.isEmpty()) t else snapNames(t, terms) } }
             .let { texts -> segments.mapIndexed { i, s -> if (texts[i] == s.text) s else s.copy(text = texts[i]) } }
