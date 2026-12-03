@@ -76,7 +76,8 @@ class VersionsLogicTest {
         assertNull("nicht in die eigene Sprache", VersionsLogic.request(m, "uebersetzung", lang = "de"))
         assertNull(VersionsLogic.request(m, "uebersetzung", lang = "xx"))
         assertNull(VersionsLogic.request(m, "unbekannt"))
-        assertTrue(VersionsLogic.CREATE_KINDS.toSet() == Versions.KINDS.toSet())
+        // Fachsystem-Entwürfe (Versions.FACH_KINDS) haben einen eigenen Einstieg (Fachsystem-Export).
+        assertEquals(Versions.KINDS.toSet(), VersionsLogic.CREATE_KINDS.toSet() + Versions.FACH_KINDS)
     }
 
     @Test
