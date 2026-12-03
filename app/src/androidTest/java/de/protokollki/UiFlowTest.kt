@@ -748,8 +748,8 @@ class UiFlowTest {
         de.protokollki.audio.Recorder.testSpeed = 1f
         try {
             val id = composeRule.runOnUiThread { de.protokollki.audio.Recorder.start(ctx) }
-            waitForOrDump(hasText("Aufnahme läuft") and hasClickAction(), 15_000)
-            composeRule.onNode(hasText("Aufnahme läuft") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+            waitForOrDump(hasText("Tippen, um zur Aufnahme zurückzukehren") and hasClickAction(), 15_000)
+            composeRule.onNode(hasText("Tippen, um zur Aufnahme zurückzukehren") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
             waitForOrDump(hasTestTag("markButton"), 15_000)
             composeRule.waitUntil(15_000) { de.protokollki.audio.Recorder.state.value.elapsedMs > 2_000 }
 
