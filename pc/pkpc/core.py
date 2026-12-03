@@ -326,6 +326,11 @@ class Processor:
         vocab, domain = (self.vocab(mid), self.domain()) if lang == "de" else ([], [])
         segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
             if vocab or domain else raw
+        if lang == "en":   # buchstabierte Anrede, verhörte Namen nach Anrede (Teilnehmer/Wörterbuch)
+            from . import english
+            names = self.vocab(mid)
+            segs = [type(g)(g.speaker_id, g.start, g.end, english.snap_names(english.normalize_titles(g.text), names))
+                    for g in segs]
         t_asr = time.time() - t_start
         timing = {"erkennung": round(t_asr, 1), "audio": round(len(samples) / 16000, 1)}
         if fach and segs and lang == "de":

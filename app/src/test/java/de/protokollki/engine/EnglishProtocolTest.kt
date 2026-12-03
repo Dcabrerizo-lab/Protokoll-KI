@@ -140,6 +140,14 @@ class EnglishProtocolTest {
         val decided = EnglishRules.explicitDecisions(listOf(Segment(0, 0f, 1f, "Thanks. Then we order from Hollis."),
             Segment(1, 1f, 2f, "Then we move on to the next item. So we need to wait.")))
         assertEquals(listOf("We order from Hollis." to 0), decided)
+        // Buchstabierte Anrede und verhörter Anlaut
+        assertEquals("Hello Ms Carter, Mr Shaw and Ms Becker", EnglishRules.snapNames(
+            listOf(Segment(0, 0f, 1f, "Hello M S Carter, M R Shaw and M S Specker")), listOf("Ms Becker"))[0].text)
+        assertEquals("Hello Ms Carter", EnglishRules.normalizeTitles("Hello MS Carter"))
+        assertEquals("John M Smith", EnglishRules.normalizeTitles("John M Smith"))
+        val nextSentence = EnglishRules.explicitDecisions(listOf(Segment(0, 0f, 1f,
+            "So we agree. From March the North Route will be split into two routes. Mr. Walker will prepare a draft.")))
+        assertEquals(listOf("From March the North Route will be split into two routes." to 0), nextSentence)
     }
 
     @Test

@@ -364,8 +364,10 @@ def sound(w: str) -> str:
 
 def same_name(heard: str, name: str) -> bool:
     a, b = heard.lower(), name.lower()
-    if a == b or a[0] != b[0]:
-        return a == b
+    if a == b:
+        return True
+    if a[0] != b[0]:   # Anlaut verhört ("Ms Becker" als "Ms Specker"): Rest gleich
+        return len(b) >= 5 and 0 <= len(a) - len(b) <= 1 and a.endswith(b[1:])
     if sound(a) == sound(b):
         return True
     d, m = _lev(a, b), min(len(a), len(b))
@@ -394,6 +396,15 @@ def snap_names(text: str, terms: list[str]) -> str:
         b = best(first)
         return f"{title} {b}" + (f" {second}" if second else "") if b else m.group(0)
     return _TITLED.sub(repl, text)
+
+
+_SPELLED_MS = re.compile(r"\b(?:M\.?\s?S\.?|MS|Miz)(?=\s+[A-Z][^\W\d_])")
+_SPELLED_MR = re.compile(r"\bM\.?\s?R\.?(?=\s+[A-Z][^\W\d_])")
+
+
+def normalize_titles(text: str) -> str:
+    """Die Spracherkennung buchstabiert die Anrede mitunter ("M S Carter"): als "Ms"/"Mr" schreiben."""
+    return _SPELLED_MR.sub("Mr", _SPELLED_MS.sub("Ms", text))
 
 
 _NUM_WORDS = ("one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
@@ -447,7 +458,7 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
              want_summary: bool, agenda: list[str], open_tasks: list, template: str, vocabulary: list[str],
              custom: CustomTemplate | None, progress) -> "g.Result":
     names = {s.id: s.name for s in speakers}
-    segments = [Segment(s.speaker_id, s.start, s.end, snap_names(s.text, vocabulary)) for s in segments] if vocabulary else segments
+    segments = [Segment(s.speaker_id, s.start, s.end, snap_names(normalize_titles(s.text), vocabulary)) for s in segments]
 
     def name_of(i: int) -> str:
         return names.get(i, f"Person {i + 1}")

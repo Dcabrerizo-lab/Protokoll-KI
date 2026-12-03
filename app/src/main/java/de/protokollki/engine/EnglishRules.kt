@@ -87,7 +87,9 @@ object EnglishRules {
     internal fun sameName(heard: String, name: String): Boolean {
         val a = heard.lowercase(Locale.ROOT)
         val b = name.lowercase(Locale.ROOT)
-        if (a == b || a[0] != b[0]) return a == b
+        if (a == b) return true
+        // Anlaut verhört ("Ms Becker" als "Ms Specker"): Rest gleich
+        if (a[0] != b[0]) return b.length >= 5 && a.length - b.length in 0..1 && a.endsWith(b.substring(1))
         if (sound(a) == sound(b)) return true
         val d = lev(a, b)
         val min = minOf(a.length, b.length)
@@ -116,7 +118,14 @@ object EnglishRules {
     }
 
     fun snapNames(segments: List<Segment>, terms: List<String>): List<Segment> =
-        if (terms.isEmpty()) segments else segments.map { it.copy(text = snapNames(it.text, terms)) }
+        segments.map { s -> normalizeTitles(s.text).let { t -> if (terms.isEmpty()) t else snapNames(t, terms) } }
+            .let { texts -> segments.mapIndexed { i, s -> if (texts[i] == s.text) s else s.copy(text = texts[i]) } }
+
+    private val SPELLED_TITLE = Regex("\\b(?:M\\.?\\s?S\\.?|MS|Miz)(?=\\s+[A-Z][\\p{L}'-])")
+    private val SPELLED_MR = Regex("\\bM\\.?\\s?R\\.?(?=\\s+[A-Z][\\p{L}'-])")
+
+    /** Die Spracherkennung buchstabiert die Anrede mitunter ("M S Carter", "M R Shaw"): als "Ms"/"Mr" schreiben. */
+    fun normalizeTitles(text: String): String = SPELLED_MR.replace(SPELLED_TITLE.replace(text, "Ms"), "Mr")
 
     // ------------------------------------------------------------ sensible Daten
 
@@ -543,6 +552,7 @@ object EnglishRules {
     private val DECIDED = rx("\\b(?:we (?:have )?(?:decided|agreed|resolved)|we decide|we agree|it is (?:decided|agreed)|it's (?:decided|agreed)|so (?:it's|it is) agreed|the decision is)(?:\\s+(?:that|to|on))?\\s*[:,]?\\s*(.{8,})$")
 
     /** "Then we order from Hollis." – Festlegung der Runde (keine Verfahrensschritte wie "then we move on") */
+    private val AGREED_ONLY = rx("^\\W*(?:(?:so|okay|ok|then|right|good)\\s*,?\\s+)*(?:we (?:have )?(?:agreed|decided)|we agree|we decide|(?:it's|it is) (?:agreed|decided)|agreed)\\s*[.:!]?$")
     private val WE_DECIDE = rx("^(?:(?:thanks|thank you|okay|ok|good|great|right|fine|perfect)\\s*[,.!]?\\s*)?(?:then|so)\\s*,?\\s+we\\s+(\\p{L}+)\\s+(.{4,})$")
     private val PROCEDURE = setOf("look", "come", "talk", "discuss", "go", "start", "begin", "see", "hear", "vote", "close",
         "wait", "think", "check", "do", "meet", "need", "have", "can", "could", "should", "must", "will", "would", "are",
@@ -551,13 +561,20 @@ object EnglishRules {
 
     /** Ausdrücklich gefasste Beschlüsse ("So we agree: from March the north round is split.", "Then we order from X.") */
     fun explicitDecisions(segments: List<Segment>): List<Pair<String, Int>> = segments.flatMapIndexed { i, seg ->
-        sentences(seg.text).mapNotNull { sen ->
+        val all = sentences(seg.text)
+        all.mapIndexedNotNull { k, sen ->
+            // Doppelpunkt als Punkt erkannt ("So we agree. From March …"): Inhalt ist der nächste Satz
+            if (AGREED_ONLY.matches(sen.trim())) {
+                val next = all.getOrNull(k + 1)?.trim()?.trimEnd('.', '!')
+                return@mapIndexedNotNull if (next == null || next.endsWith("?") || next.split(' ').size < 3) null
+                else "${next.replaceFirstChar { it.uppercase() }}." to i
+            }
             val m = DECIDED.find(sen.trim())
             if (m == null) {
-                val we = WE_DECIDE.find(sen.trim().trimEnd('.', '!')) ?: return@mapNotNull null
+                val we = WE_DECIDE.find(sen.trim().trimEnd('.', '!')) ?: return@mapIndexedNotNull null
                 val verb = we.groupValues[1].lowercase(Locale.ROOT)
                 val rest = we.groupValues[2].trim()
-                return@mapNotNull if (verb in PROCEDURE || rest.contains("?") || rest.startsWith("to ") ||
+                return@mapIndexedNotNull if (verb in PROCEDURE || rest.contains("?") || rest.startsWith("to ") ||
                     contentWords(rest).isEmpty()) null else "We $verb $rest." to i
             }
             val text = m.groupValues[1].trim().trimEnd('.', '!').replaceFirstChar { it.uppercase() }

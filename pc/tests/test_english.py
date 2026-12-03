@@ -134,4 +134,6 @@ def test_misheard_names_and_sensitive_rules():
     staff = e.staff_names(segs)
     assert {"smith", "patel"} <= staff
     assert e.clients(segs, staff, True) == ["Mr Kruger"]
-
+    assert e.snap_names(e.normalize_titles("Hello M S Carter, M R Shaw and M S Specker"), ["Ms Becker"]) == \
+        "Hello Ms Carter, Mr Shaw and Ms Becker"
+    assert e.normalize_titles("John M Smith") == "John M Smith"
