@@ -54,19 +54,25 @@ fun UiLanguageSelector(current: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Optionen der Besprechungssprache: Deutsch, Englisch, die weiteren Sprachen (Türkisch und Arabisch mit
- * Sprachpaket), optional automatisch. Zweiter Wert: deutscher Name (Schlüssel für [tr]).
+ * Optionen der Besprechungssprache: Deutsch, Englisch, die weiteren auf dem Handy angebotenen Sprachen
+ * ([Lang.meetingLanguages], manche mit Sprachpaket), optional automatisch. Zweiter Wert: deutscher Name
+ * (Schlüssel für [tr]).
  */
 fun meetingLanguageOptions(withAuto: Boolean): List<Pair<String, String>> =
     buildList {
-        Lang.entries.forEach { add(it.code to it.german) }
+        Lang.meetingLanguages.forEach { add(it.code to it.german) }
         if (withAuto) add(Lang.AUTO to "Automatisch erkennen")
     }
 
 /** Bezeichnung einer Besprechungssprache ("de", "tr", "auto" …) in der Oberflächensprache. */
-fun meetingLanguageLabel(code: String): String = tr(
-    meetingLanguageOptions(true).firstOrNull { it.first == code }?.second ?: "Deutsch"
-)
+fun meetingLanguageLabel(code: String): String =
+    if (code == Lang.AUTO) tr("Automatisch erkennen") else tr(Lang.of(code).german)
+
+/** Eintrag in der Sprachauswahl: Name, „*“ = braucht das Sprachpaket, Hinweis bei ungenauerer Erkennung. */
+fun meetingLanguageChoice(code: String): String {
+    val l = Lang.known(code) ?: return meetingLanguageLabel(code)
+    return tr(l.german) + (if (l.whisper) " *" else "") + (if (!l.accurate) " (" + tr("ungenauer") + ")" else "")
+}
 
 /** Besprechungssprache einer Besprechung, bei Sprachwechsel alle erkannten Sprachen („Deutsch + Türkisch“). */
 fun meetingLanguagesLabel(m: de.protokollki.data.Meeting): String =
@@ -86,7 +92,7 @@ fun MeetingLanguageSelector(current: String, withAuto: Boolean, onSelect: (Strin
             FilterChip(
                 selected = current == code,
                 onClick = { onSelect(code) },
-                label = { Text(tr(label) + if (Lang.needsPack(code)) " *" else "", maxLines = 1) },
+                label = { Text(meetingLanguageChoice(code), maxLines = 1) },
                 modifier = Modifier.testTag("meetLang_$code"),
             )
         }
@@ -117,7 +123,8 @@ internal fun LanguageSettingsGroup(settings: SettingsState) {
                 onSelect = { code -> AppSettings.update { it.copy(language = code) } })
             Spacer(Modifier.height(4.dp))
             Text(
-                tr("* Türkisch und Arabisch brauchen das Sprachpaket."),
+                tr("* braucht das Sprachpaket.") + " " +
+                    tr("„ungenauer“: Erkennung fehleranfälliger, Transkript vor der Weitergabe besonders prüfen."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -151,8 +158,8 @@ private fun ProtocolLanguageRow(settings: SettingsState) {
 }
 
 /**
- * Sprachpaket für Türkisch und Arabisch (Whisper small, dieselben Dateien wie „Fachbegriffe genauer“): Download
- * nur auf Wunsch; ohne Paket erkennt „Automatisch“ diese Sprachen nicht.
+ * Sprachpaket für die mit * markierten Sprachen (dieselben Dateien wie „Fachbegriffe genauer“): Download nur auf
+ * Wunsch; ohne Paket erkennt „Automatisch“ diese Sprachen und Sprachwechsel mit ihnen nicht.
  */
 @Composable
 private fun LanguagePackRow(settings: SettingsState) {
@@ -160,12 +167,12 @@ private fun LanguagePackRow(settings: SettingsState) {
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
     val mb = (ModelCatalog.fach.bytes / 1_000_000L).toInt()
     Column(Modifier.padding(16.dp).testTag("languagePack")) {
-        Text(trf("Sprachpaket Türkisch und Arabisch (+{0} MB)", mb), style = MaterialTheme.typography.titleSmall)
+        Text(trf("Sprachpaket für weitere Sprachen (+{0} MB)", mb), style = MaterialTheme.typography.titleSmall)
         Text(
             when {
-                ms.fachInstalled -> tr("Installiert. Erkennt bei „Automatisch erkennen“ auch Türkisch und Arabisch.")
+                ms.fachInstalled -> tr("Installiert. „Automatisch erkennen“ erkennt dann auch die mit * markierten Sprachen und Sprachwechsel innerhalb einer Besprechung.")
                 Lang.needsPack(settings.language) -> tr("Für die gewählte Besprechungssprache nötig. Ohne Paket kann die Aufnahme nicht verarbeitet werden.")
-                else -> tr("Polnisch, Russisch, Ukrainisch, Französisch, Spanisch und Italienisch erkennt die App ohne Zusatzpaket.")
+                else -> tr("Die Sprachen ohne * erkennt die App ohne Zusatzpaket.")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

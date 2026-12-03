@@ -770,10 +770,16 @@ class Processor:
 
     @staticmethod
     def asr_set(lang: str, s: catalog.ModelSet) -> catalog.ModelSet:
-        """Spracherkennung für [lang]: Parakeet kennt 25 europäische Sprachen; andere (Türkisch, Arabisch …)
-        erkennt Whisper turbo aus dem Paket „Fachbegriffe genauer“. Fehlt es, eine verständliche Meldung."""
-        from .versions import ASR_PARAKEET, language_name
-        if lang in ("auto", "") or lang in ASR_PARAKEET or s.whisper != "parakeet":
+        """Spracherkennung für [lang]: die Grundausstattung kennt 25 europäische Sprachen; andere (Türkisch,
+        Arabisch …) erkennt das große Modell aus dem Paket „Fachbegriffe genauer“. Fehlt es, eine verständliche
+        Meldung."""
+        from .versions import ASR_PARAKEET, ASR_TURBO_BETTER, language_name
+        if lang in ("auto", "") or s.whisper != "parakeet":
+            return s
+        if lang in ASR_PARAKEET:
+            # einige europäische Sprachen erkennt das große Modell deutlich besser (Messung), falls installiert
+            if lang in ASR_TURBO_BETTER and catalog.is_installed(catalog.FACH):
+                return dataclasses.replace(s, whisper="turbo")
             return s
         if not catalog.is_installed(catalog.FACH):
             raise RuntimeError(f"Für {language_name(lang)} wird das Paket „Fachbegriffe genauer“ (Whisper-Spracherkennung) "

@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object UkTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1588).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1618).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Зафіксувати згоду",
@@ -1202,17 +1202,43 @@ internal object UkTexts {
         "Französisch" to "Французька",
         "Spanisch" to "Іспанська",
         "Italienisch" to "Італійська",
-        "* Türkisch und Arabisch brauchen das Sprachpaket." to "* Для турецької та арабської потрібен мовний пакет.",
+        "* braucht das Sprachpaket." to "* потрібен мовний пакет.",
         "Protokoll in der Originalsprache" to "Протокол мовою оригіналу",
         "Gilt für Besprechungen in anderen Sprachen als Deutsch und Englisch. Aus: Protokoll auf Deutsch, das Transkript bleibt in der Originalsprache." to "Для зустрічей мовами, крім німецької та англійської. Вимк.: протокол німецькою, транскрипт залишається мовою оригіналу.",
-        "Sprachpaket Türkisch und Arabisch (+{0} MB)" to "Мовний пакет: турецька та арабська (+{0} МБ)",
-        "Installiert. Erkennt bei „Automatisch erkennen“ auch Türkisch und Arabisch." to "Установлено. «Визначати автоматично» розпізнає також турецьку та арабську.",
+        "Sprachpaket für weitere Sprachen (+{0} MB)" to "Мовний пакет для інших мов (+{0} МБ)",
+        "Installiert. „Automatisch erkennen“ erkennt dann auch die mit * markierten Sprachen und Sprachwechsel innerhalb einer Besprechung." to "Установлено. «Визначати автоматично» розпізнає також мови із * і зміну мови під час зустрічі.",
         "Für die gewählte Besprechungssprache nötig. Ohne Paket kann die Aufnahme nicht verarbeitet werden." to "Потрібен для вибраної мови зустрічі. Без пакета запис не можна обробити.",
-        "Polnisch, Russisch, Ukrainisch, Französisch, Spanisch und Italienisch erkennt die App ohne Zusatzpaket." to "Польську, російську, українську, французьку, іспанську та італійську застосунок розпізнає без додаткового пакета.",
+        "Die Sprachen ohne * erkennt die App ohne Zusatzpaket." to "Мови без * застосунок розпізнає без додаткового пакета.",
         "Lade Sprachpaket … {0} %" to "Завантаження мовного пакета … {0} %",
         "Sprachpaket laden ({0} MB, einmalig, WLAN empfohlen)" to "Завантажити мовний пакет ({0} МБ, один раз, краще через Wi-Fi)",
         "Erkenne Sprache …" to "Визначення мови …",
         "Für {0} wird das Sprachpaket benötigt. Bitte unter Einstellungen > Sprache laden." to "Для мови «{0}» потрібен мовний пакет. Завантажте його в розділі Налаштування > Мова.",
         "Dazu habe ich in Ihren Besprechungen nichts gefunden." to "У ваших зустрічах я нічого про це не знайшов.",
+        "Niederländisch" to "Нідерландська",
+        "Portugiesisch" to "Португальська",
+        "Tschechisch" to "Чеська",
+        "Slowakisch" to "Словацька",
+        "Slowenisch" to "Словенська",
+        "Rumänisch" to "Румунська",
+        "Ungarisch" to "Угорська",
+        "Griechisch" to "Грецька",
+        "Schwedisch" to "Шведська",
+        "Dänisch" to "Данська",
+        "Finnisch" to "Фінська",
+        "Lettisch" to "Латиська",
+        "Persisch" to "Перська",
+        "Indonesisch" to "Індонезійська",
+        "Hindi" to "Гінді",
+        "Vietnamesisch" to "В'єтнамська",
+        "Chinesisch" to "Китайська",
+        "Georgisch" to "Грузинська",
+        "Kasachisch" to "Казахська",
+        "Suaheli" to "Суахілі",
+        "Nepalesisch" to "Непальська",
+    )
+
+    private fun p10() = mapOf(
+        "ungenauer" to "менш точно",
+        "„ungenauer“: Erkennung fehleranfälliger, Transkript vor der Weitergabe besonders prüfen." to "«менш точно»: розпізнавання помиляється частіше, перед передаванням уважно перевірте транскрипт.",
     )
 }

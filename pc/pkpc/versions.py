@@ -49,10 +49,14 @@ LANGUAGE_NAMES = {
     "mt": "Maltesisch", "ru": "Russisch", "uk": "Ukrainisch", "tr": "Türkisch", "ar": "Arabisch",
     "fa": "Persisch", "ku": "Kurdisch", "sq": "Albanisch", "zh": "Chinesisch", "ja": "Japanisch",
     "ko": "Koreanisch", "vi": "Vietnamesisch", "hi": "Hindi", "ur": "Urdu", "he": "Hebräisch",
+    "id": "Indonesisch", "ka": "Georgisch", "kk": "Kasachisch", "sw": "Suaheli", "ne": "Nepalesisch",
 }
 # Parakeet TDT 0.6B v3 (PC-Modelle): 25 europäische Sprachen, Sprache wird automatisch erkannt
 ASR_PARAKEET = ("bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv",
                 "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk")
+# Sprachen der Grundausstattung, die mit installiertem Sprachpaket deutlich besser erkannt werden (Messung
+# scripts/bench/sprachen_bench.py): dann übernimmt das Sprachpaket
+ASR_TURBO_BETTER = ("da", "el", "sk", "sv")
 # Besprechungssprachen (Auswahl, automatische Erkennung): nur Sprachen mit ausreichender Erkennungsqualität
 # (Messung scripts/bench/sprachen_bench.py); die übrigen Einträge oben dienen nur Übersetzungs-Fassungen.
 MEETING_LANGUAGES = ("de", "en", "fr", "es", "it", "pl", "ru", "uk", "tr", "ar")

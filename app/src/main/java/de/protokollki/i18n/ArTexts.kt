@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object ArTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1588).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1618).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "تسجيل الموافقة",
@@ -1202,17 +1202,43 @@ internal object ArTexts {
         "Französisch" to "الفرنسية",
         "Spanisch" to "الإسبانية",
         "Italienisch" to "الإيطالية",
-        "* Türkisch und Arabisch brauchen das Sprachpaket." to "* التركية والعربية تحتاجان إلى حزمة اللغات.",
+        "* braucht das Sprachpaket." to "* تحتاج إلى حزمة اللغات.",
         "Protokoll in der Originalsprache" to "المحضر باللغة الأصلية",
         "Gilt für Besprechungen in anderen Sprachen als Deutsch und Englisch. Aus: Protokoll auf Deutsch, das Transkript bleibt in der Originalsprache." to "ينطبق على الاجتماعات بلغات غير الألمانية والإنجليزية. عند الإيقاف: المحضر بالألمانية، ويبقى النص المكتوب باللغة الأصلية.",
-        "Sprachpaket Türkisch und Arabisch (+{0} MB)" to "حزمة اللغات التركية والعربية (+{0} ميغابايت)",
-        "Installiert. Erkennt bei „Automatisch erkennen“ auch Türkisch und Arabisch." to "مثبتة. يتعرّف «التعرّف تلقائيًا» أيضًا على التركية والعربية.",
+        "Sprachpaket für weitere Sprachen (+{0} MB)" to "حزمة لغات إضافية (+{0} ميغابايت)",
+        "Installiert. „Automatisch erkennen“ erkennt dann auch die mit * markierten Sprachen und Sprachwechsel innerhalb einer Besprechung." to "مثبتة. يتعرّف «التعرّف تلقائيًا» عندها أيضًا على اللغات المميزة بـ * وعلى تبديل اللغة داخل الاجتماع.",
         "Für die gewählte Besprechungssprache nötig. Ohne Paket kann die Aufnahme nicht verarbeitet werden." to "مطلوبة للغة الاجتماع المختارة. بدون الحزمة لا يمكن معالجة التسجيل.",
-        "Polnisch, Russisch, Ukrainisch, Französisch, Spanisch und Italienisch erkennt die App ohne Zusatzpaket." to "يتعرّف التطبيق على البولندية والروسية والأوكرانية والفرنسية والإسبانية والإيطالية بدون حزمة إضافية.",
+        "Die Sprachen ohne * erkennt die App ohne Zusatzpaket." to "يتعرّف التطبيق على اللغات غير المميزة بـ * بدون حزمة إضافية.",
         "Lade Sprachpaket … {0} %" to "جارٍ تنزيل حزمة اللغات … {0} %",
         "Sprachpaket laden ({0} MB, einmalig, WLAN empfohlen)" to "تنزيل حزمة اللغات ({0} ميغابايت، مرة واحدة، يُنصح بشبكة Wi-Fi)",
         "Erkenne Sprache …" to "جارٍ التعرّف على اللغة …",
         "Für {0} wird das Sprachpaket benötigt. Bitte unter Einstellungen > Sprache laden." to "تحتاج {0} إلى حزمة اللغات. نزّلها من الإعدادات > اللغة.",
         "Dazu habe ich in Ihren Besprechungen nichts gefunden." to "لم أجد شيئًا عن هذا في اجتماعاتك.",
+        "Niederländisch" to "الهولندية",
+        "Portugiesisch" to "البرتغالية",
+        "Tschechisch" to "التشيكية",
+        "Slowakisch" to "السلوفاكية",
+        "Slowenisch" to "السلوفينية",
+        "Rumänisch" to "الرومانية",
+        "Ungarisch" to "المجرية",
+        "Griechisch" to "اليونانية",
+        "Schwedisch" to "السويدية",
+        "Dänisch" to "الدنماركية",
+        "Finnisch" to "الفنلندية",
+        "Lettisch" to "اللاتفية",
+        "Persisch" to "الفارسية",
+        "Indonesisch" to "الإندونيسية",
+        "Hindi" to "الهندية",
+        "Vietnamesisch" to "الفيتنامية",
+        "Chinesisch" to "الصينية",
+        "Georgisch" to "الجورجية",
+        "Kasachisch" to "الكازاخية",
+        "Suaheli" to "السواحيلية",
+        "Nepalesisch" to "النيبالية",
+    )
+
+    private fun p10() = mapOf(
+        "ungenauer" to "أقل دقة",
+        "„ungenauer“: Erkennung fehleranfälliger, Transkript vor der Weitergabe besonders prüfen." to "«أقل دقة»: التعرّف أكثر عرضة للأخطاء، راجع النص المكتوب بعناية قبل تمريره.",
     )
 }

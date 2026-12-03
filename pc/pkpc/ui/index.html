@@ -303,8 +303,13 @@ const EN = {
   "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
   "Türkisch": "Turkish", "Arabisch": "Arabic", "Russisch": "Russian", "Ukrainisch": "Ukrainian", "Polnisch": "Polish",
   "Französisch": "French", "Spanisch": "Spanish", "Italienisch": "Italian",
+  "Niederländisch": "Dutch", "Portugiesisch": "Portuguese", "Tschechisch": "Czech", "Slowakisch": "Slovak",
+  "Slowenisch": "Slovenian", "Rumänisch": "Romanian", "Ungarisch": "Hungarian", "Griechisch": "Greek",
+  "Schwedisch": "Swedish", "Dänisch": "Danish", "Finnisch": "Finnish", "Lettisch": "Latvian", "Persisch": "Persian",
+  "Indonesisch": "Indonesian", "Hindi": "Hindi", "Vietnamesisch": "Vietnamese", "Chinesisch": "Chinese",
+  "Georgisch": "Georgian", "Kasachisch": "Kazakh", "Suaheli": "Swahili", "Nepalesisch": "Nepali",
   "Protokoll in der Originalsprache": "Minutes in the original language",
-  "Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Türkisch und Arabisch brauchen das Paket „Fachbegriffe genauer“ (Whisper-Spracherkennung).": "For meetings in languages other than German and English; otherwise the minutes are written in German. Turkish and Arabic need the “More accurate technical terms” package (Whisper speech recognition).",
+  "Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.": "For meetings in languages other than German and English; otherwise the minutes are written in German. Languages outside Europe (e.g. Turkish, Arabic), some European languages and language changes within a meeting need the “More accurate technical terms” package.",
   "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
   // Bearbeiten
   "Absatz bearbeiten": "Edit paragraph", "✂ An Cursor teilen": "✂ Split at cursor",
@@ -346,7 +351,8 @@ function setUiLang(l) {
 // Besprechungssprachen: Deutsch, Englisch, weitere (Türkisch und Arabisch über Whisper aus dem Paket „Fachbegriffe genauer“)
 const MEETING_LANGS = [["de", "Deutsch"], ["en", "Englisch"], ["tr", "Türkisch"], ["ar", "Arabisch"], ["ru", "Russisch"],
   ["uk", "Ukrainisch"], ["pl", "Polnisch"], ["fr", "Französisch"], ["es", "Spanisch"], ["it", "Italienisch"]];
-function langOpts(withAuto) { return MEETING_LANGS.concat(withAuto ? [["auto", "Automatisch erkennen"]] : []); }
+// Liste vom Programm (versions.MEETING_LANGUAGES), sonst die eingebaute
+function langOpts(withAuto) { return ((S && S.meetingLanguages) || MEETING_LANGS).concat(withAuto ? [["auto", "Automatisch erkennen"]] : []); }
 function langSeg(id, cur, withAuto, onpick) {
   return `<select id="${id}" onchange="${onpick}(this.value)">${langOpts(withAuto).map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 }
@@ -1178,7 +1184,7 @@ async function openSettings() {
       <div class="field"><label>Sprache der Oberfläche</label><select id="stUiLang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<option value="${k}" ${(st.uiLanguage || "de") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${langOpts(true).map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="field"><label><input type="checkbox" id="stProtoOrig" ${st.protocolOriginal ? "checked" : ""}> Protokoll in der Originalsprache</label>
-        <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Türkisch und Arabisch brauchen das Paket „Fachbegriffe genauer“ (Whisper-Spracherkennung).</span></div>
+        <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.</span></div>
     </div>
     <div class="field"><label>KI-Qualität</label>
       <span class="hint" style="display:block;margin-bottom:6px">Erkannt: ${esc(md.hardware)}. ${md.onGpu ? "Das Protokoll wird auf der Grafikkarte erstellt (schnell)." : "Das Protokoll wird auf dem Prozessor erstellt."} „empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.</span>

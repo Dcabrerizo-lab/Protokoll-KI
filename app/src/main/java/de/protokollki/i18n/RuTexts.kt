@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object RuTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1588).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1618).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Зафиксировать согласие",
@@ -1202,17 +1202,43 @@ internal object RuTexts {
         "Französisch" to "Французский",
         "Spanisch" to "Испанский",
         "Italienisch" to "Итальянский",
-        "* Türkisch und Arabisch brauchen das Sprachpaket." to "* Для турецкого и арабского нужен языковой пакет.",
+        "* braucht das Sprachpaket." to "* нужен языковой пакет.",
         "Protokoll in der Originalsprache" to "Протокол на языке оригинала",
         "Gilt für Besprechungen in anderen Sprachen als Deutsch und Englisch. Aus: Protokoll auf Deutsch, das Transkript bleibt in der Originalsprache." to "Для встреч на языках, кроме немецкого и английского. Выкл.: протокол на немецком, транскрипт остаётся на языке оригинала.",
-        "Sprachpaket Türkisch und Arabisch (+{0} MB)" to "Языковой пакет: турецкий и арабский (+{0} МБ)",
-        "Installiert. Erkennt bei „Automatisch erkennen“ auch Türkisch und Arabisch." to "Установлен. «Определять автоматически» распознаёт также турецкий и арабский.",
+        "Sprachpaket für weitere Sprachen (+{0} MB)" to "Языковой пакет для других языков (+{0} МБ)",
+        "Installiert. „Automatisch erkennen“ erkennt dann auch die mit * markierten Sprachen und Sprachwechsel innerhalb einer Besprechung." to "Установлен. «Определять автоматически» распознаёт также языки со * и смену языка во время встречи.",
         "Für die gewählte Besprechungssprache nötig. Ohne Paket kann die Aufnahme nicht verarbeitet werden." to "Нужен для выбранного языка встречи. Без пакета запись нельзя обработать.",
-        "Polnisch, Russisch, Ukrainisch, Französisch, Spanisch und Italienisch erkennt die App ohne Zusatzpaket." to "Польский, русский, украинский, французский, испанский и итальянский приложение распознаёт без дополнительного пакета.",
+        "Die Sprachen ohne * erkennt die App ohne Zusatzpaket." to "Языки без * приложение распознаёт без дополнительного пакета.",
         "Lade Sprachpaket … {0} %" to "Загрузка языкового пакета … {0} %",
         "Sprachpaket laden ({0} MB, einmalig, WLAN empfohlen)" to "Загрузить языковой пакет ({0} МБ, один раз, лучше по Wi-Fi)",
         "Erkenne Sprache …" to "Определение языка …",
         "Für {0} wird das Sprachpaket benötigt. Bitte unter Einstellungen > Sprache laden." to "Для языка «{0}» нужен языковой пакет. Загрузите его в разделе Настройки > Язык.",
         "Dazu habe ich in Ihren Besprechungen nichts gefunden." to "В ваших встречах я ничего об этом не нашёл.",
+        "Niederländisch" to "Нидерландский",
+        "Portugiesisch" to "Португальский",
+        "Tschechisch" to "Чешский",
+        "Slowakisch" to "Словацкий",
+        "Slowenisch" to "Словенский",
+        "Rumänisch" to "Румынский",
+        "Ungarisch" to "Венгерский",
+        "Griechisch" to "Греческий",
+        "Schwedisch" to "Шведский",
+        "Dänisch" to "Датский",
+        "Finnisch" to "Финский",
+        "Lettisch" to "Латышский",
+        "Persisch" to "Персидский",
+        "Indonesisch" to "Индонезийский",
+        "Hindi" to "Хинди",
+        "Vietnamesisch" to "Вьетнамский",
+        "Chinesisch" to "Китайский",
+        "Georgisch" to "Грузинский",
+        "Kasachisch" to "Казахский",
+        "Suaheli" to "Суахили",
+        "Nepalesisch" to "Непальский",
+    )
+
+    private fun p10() = mapOf(
+        "ungenauer" to "менее точно",
+        "„ungenauer“: Erkennung fehleranfälliger, Transkript vor der Weitergabe besonders prüfen." to "«менее точно»: распознавание ошибается чаще, перед передачей внимательно проверьте транскрипт.",
     )
 }

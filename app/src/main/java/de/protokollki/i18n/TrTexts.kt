@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object TrTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1588).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1618).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Onayı kaydet",
@@ -1202,17 +1202,43 @@ internal object TrTexts {
         "Französisch" to "Fransızca",
         "Spanisch" to "İspanyolca",
         "Italienisch" to "İtalyanca",
-        "* Türkisch und Arabisch brauchen das Sprachpaket." to "* Türkçe ve Arapça için dil paketi gerekir.",
+        "* braucht das Sprachpaket." to "* dil paketi gerektirir.",
         "Protokoll in der Originalsprache" to "Tutanak orijinal dilde",
         "Gilt für Besprechungen in anderen Sprachen als Deutsch und Englisch. Aus: Protokoll auf Deutsch, das Transkript bleibt in der Originalsprache." to "Almanca ve İngilizce dışındaki dillerde yapılan toplantılar için geçerlidir. Kapalı: tutanak Almanca yazılır, transkript orijinal dilde kalır.",
-        "Sprachpaket Türkisch und Arabisch (+{0} MB)" to "Türkçe ve Arapça dil paketi (+{0} MB)",
-        "Installiert. Erkennt bei „Automatisch erkennen“ auch Türkisch und Arabisch." to "Yüklü. “Otomatik algıla” Türkçe ve Arapçayı da tanır.",
+        "Sprachpaket für weitere Sprachen (+{0} MB)" to "Ek diller için dil paketi (+{0} MB)",
+        "Installiert. „Automatisch erkennen“ erkennt dann auch die mit * markierten Sprachen und Sprachwechsel innerhalb einer Besprechung." to "Yüklü. „Otomatik algıla“ artık * ile işaretli dilleri ve toplantı içindeki dil değişimlerini de tanır.",
         "Für die gewählte Besprechungssprache nötig. Ohne Paket kann die Aufnahme nicht verarbeitet werden." to "Seçilen toplantı dili için gerekli. Paket olmadan kayıt işlenemez.",
-        "Polnisch, Russisch, Ukrainisch, Französisch, Spanisch und Italienisch erkennt die App ohne Zusatzpaket." to "Uygulama Lehçe, Rusça, Ukraynaca, Fransızca, İspanyolca ve İtalyancayı ek paket olmadan tanır.",
+        "Die Sprachen ohne * erkennt die App ohne Zusatzpaket." to "Uygulama * işareti olmayan dilleri ek paket olmadan tanır.",
         "Lade Sprachpaket … {0} %" to "Dil paketi indiriliyor … %{0}",
         "Sprachpaket laden ({0} MB, einmalig, WLAN empfohlen)" to "Dil paketini indir ({0} MB, bir kez, Wi-Fi önerilir)",
         "Erkenne Sprache …" to "Dil algılanıyor …",
         "Für {0} wird das Sprachpaket benötigt. Bitte unter Einstellungen > Sprache laden." to "{0} için dil paketi gerekiyor. Lütfen Ayarlar > Dil bölümünden indirin.",
         "Dazu habe ich in Ihren Besprechungen nichts gefunden." to "Toplantılarınızda bununla ilgili bir şey bulamadım.",
+        "Niederländisch" to "Felemenkçe",
+        "Portugiesisch" to "Portekizce",
+        "Tschechisch" to "Çekçe",
+        "Slowakisch" to "Slovakça",
+        "Slowenisch" to "Slovence",
+        "Rumänisch" to "Rumence",
+        "Ungarisch" to "Macarca",
+        "Griechisch" to "Yunanca",
+        "Schwedisch" to "İsveççe",
+        "Dänisch" to "Danca",
+        "Finnisch" to "Fince",
+        "Lettisch" to "Letonca",
+        "Persisch" to "Farsça",
+        "Indonesisch" to "Endonezce",
+        "Hindi" to "Hintçe",
+        "Vietnamesisch" to "Vietnamca",
+        "Chinesisch" to "Çince",
+        "Georgisch" to "Gürcüce",
+        "Kasachisch" to "Kazakça",
+        "Suaheli" to "Svahili",
+        "Nepalesisch" to "Nepalce",
+    )
+
+    private fun p10() = mapOf(
+        "ungenauer" to "daha az doğru",
+        "„ungenauer“: Erkennung fehleranfälliger, Transkript vor der Weitergabe besonders prüfen." to "„daha az doğru“: tanıma daha çok hata yapar, dökümü paylaşmadan önce özellikle kontrol edin.",
     )
 }

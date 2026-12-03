@@ -26,7 +26,7 @@ object Texts {
         Lang.UK -> UkTexts.map
         Lang.PL -> PlTexts.map
         // ohne eigene Oberfläche (nur Besprechungssprache): Export-Überschriften auf Englisch
-        Lang.FR, Lang.ES, Lang.IT -> EnTexts.map
+        else -> EnTexts.map
     }
 
     fun fill(template: String, args: Array<out Any?>): String {

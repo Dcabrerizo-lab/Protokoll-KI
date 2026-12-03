@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object PlTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1588).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1618).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Zarejestruj zgodę",
@@ -1202,17 +1202,43 @@ internal object PlTexts {
         "Französisch" to "Francuski",
         "Spanisch" to "Hiszpański",
         "Italienisch" to "Włoski",
-        "* Türkisch und Arabisch brauchen das Sprachpaket." to "* Turecki i arabski wymagają pakietu językowego.",
+        "* braucht das Sprachpaket." to "* wymaga pakietu językowego.",
         "Protokoll in der Originalsprache" to "Protokół w języku oryginału",
         "Gilt für Besprechungen in anderen Sprachen als Deutsch und Englisch. Aus: Protokoll auf Deutsch, das Transkript bleibt in der Originalsprache." to "Dotyczy spotkań w językach innych niż niemiecki i angielski. Wyłączone: protokół po niemiecku, transkrypcja pozostaje w języku oryginału.",
-        "Sprachpaket Türkisch und Arabisch (+{0} MB)" to "Pakiet językowy: turecki i arabski (+{0} MB)",
-        "Installiert. Erkennt bei „Automatisch erkennen“ auch Türkisch und Arabisch." to "Zainstalowany. „Wykrywaj automatycznie” rozpoznaje też turecki i arabski.",
+        "Sprachpaket für weitere Sprachen (+{0} MB)" to "Pakiet językowy dla kolejnych języków (+{0} MB)",
+        "Installiert. „Automatisch erkennen“ erkennt dann auch die mit * markierten Sprachen und Sprachwechsel innerhalb einer Besprechung." to "Zainstalowany. „Wykrywaj automatycznie” rozpoznaje wtedy także języki oznaczone * oraz zmiany języka w trakcie spotkania.",
         "Für die gewählte Besprechungssprache nötig. Ohne Paket kann die Aufnahme nicht verarbeitet werden." to "Wymagany dla wybranego języka spotkania. Bez pakietu nagrania nie można przetworzyć.",
-        "Polnisch, Russisch, Ukrainisch, Französisch, Spanisch und Italienisch erkennt die App ohne Zusatzpaket." to "Polski, rosyjski, ukraiński, francuski, hiszpański i włoski aplikacja rozpoznaje bez dodatkowego pakietu.",
+        "Die Sprachen ohne * erkennt die App ohne Zusatzpaket." to "Języki bez * aplikacja rozpoznaje bez dodatkowego pakietu.",
         "Lade Sprachpaket … {0} %" to "Pobieranie pakietu językowego … {0} %",
         "Sprachpaket laden ({0} MB, einmalig, WLAN empfohlen)" to "Pobierz pakiet językowy ({0} MB, jednorazowo, zalecane Wi-Fi)",
         "Erkenne Sprache …" to "Wykrywanie języka …",
         "Für {0} wird das Sprachpaket benötigt. Bitte unter Einstellungen > Sprache laden." to "Wybrany język ({0}) wymaga pakietu językowego. Pobierz go w Ustawienia > Język.",
         "Dazu habe ich in Ihren Besprechungen nichts gefunden." to "Nie znalazłem nic na ten temat w Twoich spotkaniach.",
+        "Niederländisch" to "Niderlandzki",
+        "Portugiesisch" to "Portugalski",
+        "Tschechisch" to "Czeski",
+        "Slowakisch" to "Słowacki",
+        "Slowenisch" to "Słoweński",
+        "Rumänisch" to "Rumuński",
+        "Ungarisch" to "Węgierski",
+        "Griechisch" to "Grecki",
+        "Schwedisch" to "Szwedzki",
+        "Dänisch" to "Duński",
+        "Finnisch" to "Fiński",
+        "Lettisch" to "Łotewski",
+        "Persisch" to "Perski",
+        "Indonesisch" to "Indonezyjski",
+        "Hindi" to "Hindi",
+        "Vietnamesisch" to "Wietnamski",
+        "Chinesisch" to "Chiński",
+        "Georgisch" to "Gruziński",
+        "Kasachisch" to "Kazachski",
+        "Suaheli" to "Suahili",
+        "Nepalesisch" to "Nepalski",
+    )
+
+    private fun p10() = mapOf(
+        "ungenauer" to "mniej dokładnie",
+        "„ungenauer“: Erkennung fehleranfälliger, Transkript vor der Weitergabe besonders prüfen." to "„mniej dokładnie”: rozpoznawanie popełnia więcej błędów, przed przekazaniem dokładnie sprawdź transkrypcję.",
     )
 }

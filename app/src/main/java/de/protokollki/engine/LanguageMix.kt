@@ -49,13 +49,13 @@ object LanguageMix {
 
     /**
      * Plan aus den erkannten Sprachen je Sprecher und Prüfstelle ([found], null = nichts erkannt). Nur Sprachen,
-     * die die App kennt ([Lang.known]); unbekannte zählen als nicht erkannt.
+     * die auf dem Handy angeboten werden ([Lang.onPhone]); andere zählen als nicht erkannt.
      */
     fun plan(turns: List<Turn>, found: Map<Int, List<String?>>): Plan {
         val by = HashMap<Int, String>()
         val two = HashSet<Int>()
         for ((spk, list) in found) {
-            val known = list.mapNotNull { code -> Lang.known(code)?.code }
+            val known = list.mapNotNull { code -> Lang.onPhone(code)?.code }
             if (known.isEmpty()) continue
             by[spk] = known.first()
             if (known.distinct().size > 1) two += spk
@@ -66,7 +66,7 @@ object LanguageMix {
             seconds[l] = (seconds[l] ?: 0f) + (t.end - t.start)
         }
         // Sprecher mit zwei Sprachen: beide Sprachen zählen
-        for (spk in two) found[spk].orEmpty().mapNotNull { Lang.known(it)?.code }.distinct()
+        for (spk in two) found[spk].orEmpty().mapNotNull { Lang.onPhone(it)?.code }.distinct()
             .forEach { seconds.putIfAbsent(it, 0f) }
         val langs = seconds.entries.sortedByDescending { it.value }.map { it.key }
         return Plan(by, two, langs)
@@ -83,7 +83,7 @@ object LanguageMix {
         return chunks.mapIndexed { i, c ->
             val own = plan.bySpeaker[c.speaker] ?: fallback
             val l = if (c.speaker in plan.twoLanguages) {
-                Lang.known(perChunk(i))?.code ?: previous[c.speaker] ?: own
+                Lang.onPhone(perChunk(i))?.code ?: previous[c.speaker] ?: own
             } else own
             previous[c.speaker] = l
             l
