@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import re
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,11 @@ RATE = 16000
 N_FFT = 400
 HOP = 160
 CHUNK = 30 * RATE          # Whisper sieht immer 30 s (Rest mit Stille aufgefüllt)
+# Rückfall bei unsicherem Ergebnis (Schwellen wie faster-whisper, weniger Ziehungen)
+TEMPERATUREN = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+BEST_OF = 2
+LOGPROB_MIN = -1.0
+KOMPRESSION_MAX = 2.4
 
 # Vorzerlegung wie bei Whisper/GPT-2 (\p{L} ≈ [^\W\d_], \p{N} ≈ \d)
 _PRE = re.compile(r"'s|'t|'re|'ve|'m|'ll|'d| ?[^\W\d_]+| ?\d+| ?[^\s\w]+|\s+(?!\S)|\s+")
@@ -124,7 +130,9 @@ class WhisperPrompt:
         return self.enc.run(None, {"mel": mel})
 
     def transcribe(self, x: np.ndarray, prompt: str = "", max_tokens: int | None = None) -> str:
-        """Greedy-Dekodierung (wie beam 1) mit Kontext-Prompt, ohne Zeitmarken."""
+        """Greedy-Dekodierung mit Kontext-Prompt, ohne Zeitmarken. Wirkt das Ergebnis unsicher (mittlere
+        Log-Wahrscheinlichkeit < -1 oder stark wiederholend), wird wie bei faster-whisper mit steigender
+        Temperatur neu gezogen (fester Zufallsstartwert, also reproduzierbar)."""
         k, v = self.encode(x)
         pre: list[int] = []
         if prompt.strip():
@@ -133,22 +141,44 @@ class WhisperPrompt:
         if max_tokens is None:
             max_tokens = int(len(x) / RATE * 6) + 8
         max_tokens = max(1, min(max_tokens, self.ctx - len(toks) - 1))
+        rng = np.random.default_rng(0)
+        best: tuple[float, str] | None = None
+        for temp in TEMPERATUREN:
+            for _ in range(1 if temp == 0 else BEST_OF):
+                ids, lp = self._decode(k, v, toks, max_tokens, temp, rng)
+                text = self.tok.decode(ids).strip()
+                avg = lp / (len(ids) + 1)
+                if best is None or avg > best[0]:
+                    best = (avg, text)
+            if best[0] >= LOGPROB_MIN and _compression(best[1]) <= KOMPRESSION_MAX:
+                break
+        return best[1] if best else ""
+
+    def _decode(self, k, v, toks: list[int], max_tokens: int, temp: float, rng) -> tuple[list[int], float]:
         zeros = np.zeros((self.layers, 1, self.ctx, self.width), dtype=np.float32)
         feed = {"tokens": np.array([toks], dtype=np.int64), "in_n_layer_self_k_cache": zeros,
                 "in_n_layer_self_v_cache": zeros, "n_layer_cross_k": k, "n_layer_cross_v": v,
                 "offset": np.zeros(1, dtype=np.int64)}
         out: list[int] = []
-        offset = 0
+        offset, total = 0, 0.0
         for step in range(max_tokens):
             lo, ck, cv = self.dec.run(None, feed)
             offset += feed["tokens"].shape[1]
-            lg = lo[0, -1].astype(np.float32)
+            lg = lo[0, -1].astype(np.float64)
             lg[self.eot + 1:] = -np.inf          # keine Sonder- und Zeitmarken
             if len(self.suppress):
                 lg[self.suppress] = -np.inf      # Musik-/Klammerzeichen (wie suppress_tokens=-1)
             if step == 0:
                 lg[[self.blank, self.eot]] = -np.inf
-            t = int(lg.argmax())
+            m = lg.max()
+            logp = lg - m - np.log(np.exp(lg - m).sum())
+            if temp > 0:
+                p = np.exp((lg - m) / temp)
+                p /= p.sum()
+                t = int(rng.choice(len(p), p=p))
+            else:
+                t = int(lg.argmax())
+            total += float(logp[t])
             if t == self.eot or offset >= self.ctx - 1:
                 break
             out.append(t)
@@ -157,7 +187,12 @@ class WhisperPrompt:
             feed = {"tokens": np.array([[t]], dtype=np.int64), "in_n_layer_self_k_cache": ck,
                     "in_n_layer_self_v_cache": cv, "n_layer_cross_k": k, "n_layer_cross_v": v,
                     "offset": np.array([offset], dtype=np.int64)}
-        return self.tok.decode(out).strip()
+        return out, total
+
+
+def _compression(text: str) -> float:
+    b = text.encode("utf-8")
+    return len(b) / max(1, len(zlib.compress(b))) if b else 0.0
 
 
 def _cut_loop(out: list[int]) -> bool:

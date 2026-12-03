@@ -98,6 +98,9 @@ def run(a):
         para = clean(_join(words))
         before = v.correct(para, [], dom)
         segs = [Segment(0, words[0].start, words[-1].end, before)] if words else []
+        sents = [x for x in fz.saetze(words, segs)] if words else []
+        omax = max([max([sc for _, sc, _ in fz.offene_stellen(v.correct(st_.text, [], dom), dom, schwelle=0.5)],
+                        default=0.0) for st_ in sents], default=0.0)
         calls.clear()
         res = fz.pruefe(x, words, segs, dom, [], Spy(), vad)
         after = " ".join(s.text for s in res.segments)
@@ -105,7 +108,7 @@ def run(a):
         tot_fach += res.sekunden
         emit({"id": it["id"], "parakeet": para, "vorher": before, "nachher": after, "geprueft": res.geprueft,
               "uebersprungen": res.uebersprungen, "verbessert": res.verbessert, "sec": round(res.sekunden, 2),
-              "audio": round(len(x) / 16000, 2), "whisper": list(calls),
+              "audio": round(len(x) / 16000, 2), "whisper": list(calls), "offen_max": round(omax, 3),
               "woerter": [[w.text, round(w.start, 2), round(w.end, 2)] for w in words]})
     for k, x in sorted(silence_clips().items())[si::sn]:
         t1 = time.time()
@@ -133,6 +136,18 @@ def read(path):
 
 def evaluate(a):
     r = read(a.eval)
+    if any("offen_max" in x for x in r.values()):
+        for thr in (0.62, 0.67, 0.72, 0.78):
+            if thr < a.schwelle - 1e-9:
+                continue
+            print(f"\n=== Schwelle {thr} (nachgebildet) ===")
+            evaluate_one(a, {k: (dict(x, nachher=x["vorher"], geprueft=0, verbessert=0)
+                                 if x.get("offen_max", 1.0) < thr and "vorher" in x else x) for k, x in r.items()})
+    else:
+        evaluate_one(a, r)
+
+
+def evaluate_one(a, r):
     man = [i for i in json.load(open(os.path.join(a.wav, "manifest.json"), encoding="utf-8")) if i["set"] == "pruef"]
     normal = {x["id"]: x for x in json.load(open(os.path.join(a.wav, "normal_manifest.json"), encoding="utf-8"))}
     st = defaultdict(lambda: [0, 0, 0])
@@ -181,7 +196,10 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="pcres.jsonl")
     ap.add_argument("--eval")
+    ap.add_argument("--schwelle", type=float, default=fz.SCHWELLE,
+                    help="Schwelle für offene Stellen beim Messen (Auswertung kann höhere nachbilden)")
     a = ap.parse_args()
+    fz.SCHWELLE = a.schwelle
     return evaluate(a) if a.eval else run(a)
 
 

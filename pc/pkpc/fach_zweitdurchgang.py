@@ -37,6 +37,8 @@ PROMPT_ZEICHEN = 600
 RAND_VOR = 0.25        # Sekunden Audio vor dem ersten und nach dem letzten Wort des Satzes
 RAND_NACH = 0.35
 MAX_SATZ = 28.0        # längere Sätze passen nicht in ein Whisper-Fenster (30 s)
+MAX_ABSCHNITT = 12.0   # Sätze ohne längere Pause bis zu dieser Länge gemeinsam an Whisper
+MAX_PAUSE = 1.0
 MIN_PEGEL_DB = -55.0   # leiser Ausschnitt (RMS der lauteren Hälfte) gilt als Stille
 MIN_SPRACHE = 0.25     # Anteil Sprache laut VAD, darunter kein zweiter Durchgang
 
@@ -173,25 +175,60 @@ def _norm_words(s: str) -> list[str]:
     return [w.lower() for w in _WORD.findall(s)]
 
 
-def zuschneiden(whisper: str, parakeet: str) -> str:
-    """Wörter am Rand, die Whisper aus dem Nachbarsatz mithört (Audio-Rand), wegschneiden: vorne/hinten
-    überzählige Whisper-Wörter ohne Gegenstück im Parakeet-Satz."""
+def zuschneiden(whisper: str, vorher: str = "", nachher: str = "") -> str:
+    """Wörter am Rand, die Whisper aus dem Nachbarsatz mithört (Audio-Rand), wegschneiden: vorne das Ende
+    des vorigen Satzes, hinten der Anfang des nächsten (wortgleich, ohne Groß-/Kleinschreibung)."""
     wt = list(_WORD.finditer(whisper))
-    a, b = _norm_words(whisper), _norm_words(parakeet)
-    if not a or not b:
-        return whisper
-    blocks = [m for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks() if m.size]
-    if not blocks:
-        return whisper
-    first, last = blocks[0], blocks[-1]
-    start = wt[first.a].start() if first.a > first.b else 0
-    end = wt[last.a + last.size - 1].end() if (len(a) - last.a - last.size) > (len(b) - last.b - last.size) \
-        else len(whisper)
-    if start == 0 and end == len(whisper):
-        return whisper
-    out = whisper[start:end].strip()
-    if end < len(whisper) and parakeet.rstrip()[-1:] in ".?!" and out[-1:] not in ".?!":
-        out += parakeet.rstrip()[-1]
+    a = [m.group(0).lower() for m in wt]
+    start, end = 0, len(whisper)
+    nv = _norm_words(nachher)
+    for k in range(min(len(a) - 1, len(nv), 6), 0, -1):
+        if a[len(a) - k:] == nv[:k]:
+            end = wt[len(a) - k - 1].end()
+            break
+    pv = _norm_words(vorher)
+    for k in range(min(len(a) - 1, len(pv), 6), 0, -1):
+        if a[:k] == pv[len(pv) - k:]:
+            start = wt[k].start()
+            break
+    out = whisper[start:end].strip(" ,;")
+    if end < len(whisper) and out[-1:] not in ".?!":
+        out += "."
+    return out if out.strip(" .") else whisper
+
+
+def aufteilen(whisper: str, saetze_text: list[str]) -> list[str]:
+    """Whisper-Text eines Abschnitts den Parakeet-Sätzen zuordnen (Wortabgleich): je Satz der passende Teil."""
+    if len(saetze_text) == 1:
+        return [whisper.strip()]
+    wt = list(_WORD.finditer(whisper))
+    b = [m.group(0).lower() for m in wt]
+    a, starts = [], []
+    for s in saetze_text:
+        starts.append(len(a))
+        a += _norm_words(s)
+    if not b:
+        return [""] * len(saetze_text)
+    ops = difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes()
+
+    def mapped(k: int) -> int:
+        for op, i1, i2, j1, j2 in ops:
+            if i1 <= k < i2:
+                if op == "equal":
+                    return j1 + (k - i1)
+                return j1 + round((k - i1) * (j2 - j1) / (i2 - i1)) if op == "replace" else j1
+        return len(b)
+
+    cuts = [0] + [mapped(k) for k in starts[1:]] + [len(b)]
+    out = []
+    for j in range(len(saetze_text)):
+        c0, c1 = cuts[j], max(cuts[j], cuts[j + 1])
+        if c0 >= len(b) or c1 <= c0:
+            out.append("")
+            continue
+        s0 = wt[c0].start() if c0 > 0 else 0
+        s1 = wt[c1].start() if c1 < len(b) else len(whisper)
+        out.append(whisper[s0:s1].strip(" ,;"))
     return out
 
 
@@ -278,7 +315,7 @@ class Satz:
 class Ergebnis:
     segments: list[Segment]
     saetze: int = 0           # Sätze insgesamt
-    geprueft: int = 0         # mit offenen Kandidaten → Whisper
+    geprueft: int = 0         # Sätze mit offenen Kandidaten, deren Abschnitt Whisper gehört hat
     uebersprungen: int = 0    # offen, aber Stille/zu lang
     verbessert: int = 0       # Whisper-Fassung übernommen
     sekunden: float = 0.0     # Rechenzeit des zweiten Durchgangs
@@ -317,6 +354,19 @@ def saetze(words, segments: list[Segment]) -> list[Satz]:
     return out
 
 
+def abschnitte(sl: list[Satz], offen: list[bool]) -> list[list[int]]:
+    """Aufeinanderfolgende Sätze ohne längere Pause zu Abschnitten bis MAX_ABSCHNITT Sekunden zusammenfassen
+    (Whisper hört so ganze Sätze mit Zusammenhang, wie im Messaufbau); nur Abschnitte mit offenen Sätzen."""
+    groups: list[list[int]] = []
+    for i, s in enumerate(sl):
+        g = groups[-1] if groups else None
+        if (g and s.start - sl[g[-1]].end < MAX_PAUSE and s.end - sl[g[0]].start <= MAX_ABSCHNITT):
+            g.append(i)
+        else:
+            groups.append([i])
+    return [g for g in groups if any(offen[i] for i in g)]
+
+
 def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str], own: list[str],
            erkenner: Erkenner, vad=None,
            on_progress: Callable[[int, int], bool] | None = None) -> Ergebnis:
@@ -329,33 +379,44 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
     sl = saetze(words, segments)
     res.saetze = len(sl)
     fixed = [v.correct(s.text, own, domain) for s in sl]
-    todo = [i for i, f in enumerate(fixed) if offene_stellen(f, domain)]
+    offen = [bool(offene_stellen(f, domain)) for f in fixed]
+    todo = abschnitte(sl, offen)
     if on_progress and not on_progress(0, len(todo)):
         return res
     final = list(fixed)
     changed: set[int] = set()
     gain = _gain(samples)
-    for n, i in enumerate(todo):
-        s = sl[i]
-        a = max(0, int((s.start - RAND_VOR) * RATE))
-        b = min(len(samples), int((s.end + RAND_NACH) * RATE))
+    for n, grp in enumerate(todo):
+        first, last = sl[grp[0]], sl[grp[-1]]
+        prev_end = sl[grp[0] - 1].end if grp[0] > 0 else 0.0
+        next_start = sl[grp[-1] + 1].start if grp[-1] + 1 < len(sl) else len(samples) / RATE
+        # Rand höchstens bis zur Mitte der Pause zum Nachbarsatz (weniger Mithören)
+        a = max(0, int((first.start - min(RAND_VOR, max(0.08, (first.start - prev_end) / 2))) * RATE))
+        b = min(len(samples), int((last.end + min(RAND_NACH, max(0.08, (next_start - last.end) / 2))) * RATE))
         clip = samples[a:b]
-        if s.end - s.start > MAX_SATZ or not ist_sprache(clip, vad):
-            res.uebersprungen += 1
+        n_open = sum(offen[i] for i in grp)
+        if last.end - first.start > MAX_SATZ or not ist_sprache(clip, vad):
+            res.uebersprungen += n_open
         else:
-            res.geprueft += 1
+            res.geprueft += n_open
             x = clip if gain == 1.0 else np.clip(clip * gain, -1, 1).astype(np.float32)
+            raw_text = " ".join(sl[i].text for i in grp)
             try:
-                raw = erkenner.transcribe(x, prompt(s.text, domain))
-            except Exception as e:  # noqa: BLE001  ein Satz misslingt: Parakeet-Fassung behalten
-                log.warning("Fachbegriff-Durchgang: Satz übersprungen: %s", e)
+                raw = erkenner.transcribe(x, prompt(raw_text, domain))
+            except Exception as e:  # noqa: BLE001  ein Abschnitt misslingt: Parakeet-Fassung behalten
+                log.warning("Fachbegriff-Durchgang: Abschnitt übersprungen: %s", e)
                 raw = ""
-            w = _whisper_text(raw, len(clip), s.text)
-            if w:
-                pick, won = waehle(fixed[i], v.correct(w, own, domain), domain)
+            w = _whisper_text(raw, len(clip), raw_text,
+                              sl[grp[0] - 1].text if grp[0] > 0 else "",
+                              sl[grp[-1] + 1].text if grp[-1] + 1 < len(sl) else "")
+            parts = aufteilen(w, [sl[i].text for i in grp]) if w else []
+            for i, wpart in zip(grp, parts):
+                if not offen[i] or not _laenge_ok(wpart, sl[i].text):
+                    continue
+                pick, won = waehle(fixed[i], v.correct(wpart, own, domain), domain)
                 if won:
                     final[i] = pick
-                    changed.add(s.seg)
+                    changed.add(sl[i].seg)
                     res.verbessert += 1
                     if len(res.beispiele) < 20:
                         res.beispiele.append((fixed[i], pick))
@@ -378,14 +439,18 @@ def _gain(samples: np.ndarray) -> float:
     return 1.0 if 0.9 <= g <= 1.1 else g
 
 
-def _whisper_text(raw: str, n_samples: int, parakeet: str) -> str:
-    """Whisper-Ausgabe säubern; Halluzinationen und stark abweichende Längen verwerfen."""
+def _laenge_ok(whisper: str, parakeet: str) -> bool:
+    """Whisper-Fassung etwa so lang wie die Parakeet-Fassung (sonst abgeschnitten oder halluziniert)."""
+    nw, np_ = len(_WORD.findall(whisper)), len(_WORD.findall(parakeet))
+    return nw > 0 and np_ / 2 - 1 <= nw <= 2 * np_ + 3
+
+
+def _whisper_text(raw: str, n_samples: int, parakeet: str, vorher: str = "", nachher: str = "") -> str:
+    """Whisper-Ausgabe säubern; Halluzinationen, Mitgehörtes vom Nachbarsatz und stark abweichende
+    Längen verwerfen."""
     from .transcribe import clean, is_hallucination
     t = clean(raw)
     if not t or is_hallucination(t, n_samples):
         return ""
-    t = zuschneiden(t, parakeet)
-    nw, np_ = len(_WORD.findall(t)), len(_WORD.findall(parakeet))
-    if nw == 0 or nw > 2 * np_ + 3 or nw < np_ / 2 - 1:
-        return ""
-    return t
+    t = zuschneiden(t, vorher, nachher)
+    return t if _laenge_ok(t, parakeet) else ""

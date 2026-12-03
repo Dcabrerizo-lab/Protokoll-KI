@@ -89,7 +89,7 @@ jobs:
       - name: Messen
         run: |
           python scripts/bench/fach_pc_mess.py --wav fach_wav --models models --shard ${{ matrix.shard }} \
-            --normal-every 5 --out pcres.jsonl
+            --normal-every 5 --schwelle 0.62 --out pcres.jsonl
           S=$(echo "${{ matrix.shard }}" | tr / _); mv pcres.jsonl pcres-$S.jsonl
       - uses: actions/upload-artifact@v4
         with:
@@ -119,5 +119,5 @@ jobs:
       - name: Auswerten
         run: |
           pip install -q -r pc/requirements.txt
-          python scripts/bench/fach_pc_mess.py --eval res --wav fach_wav | tee auswertung.txt
+          python scripts/bench/fach_pc_mess.py --eval res --wav fach_wav --schwelle 0.62 | tee auswertung.txt
           cat auswertung.txt >> "$GITHUB_STEP_SUMMARY"

@@ -63,10 +63,30 @@ def test_whisper_gewinnt_nur_mit_mehr_exakten_begriffen():
     assert fz.waehle(p, "", SOZIAL) == (p, False)
 
 
-def test_zuschneiden_entfernt_mitgehoerte_randwoerter():
-    p = "Der Antrag beim Jobzentrum läuft noch."
-    assert fz.zuschneiden("Okay. Der Antrag beim Jobcenter läuft noch. Und", p) == "Der Antrag beim Jobcenter läuft noch."
-    assert fz.zuschneiden("Der Antrag beim Jobcenter läuft noch.", p) == "Der Antrag beim Jobcenter läuft noch."
+def test_zuschneiden_entfernt_mitgehoertes_vom_nachbarsatz():
+    vor, nach = "Das ist gut.", "Wir achten auf die Hygiene."
+    assert fz.zuschneiden("ist gut. Herr Engel hat einen Dauerkatheter, wir achten", vor, nach) == \
+        "Herr Engel hat einen Dauerkatheter."
+    # falsch erkannter Begriff am Satzende bleibt (kein Wort des Nachbarsatzes)
+    assert fz.zuschneiden("Herr Engel hat einen Dauerkatheter.", vor, nach) == "Herr Engel hat einen Dauerkatheter."
+    assert fz.zuschneiden("Wir achten", "", nach) == "Wir achten"          # nie alles wegschneiden
+
+
+def test_aufteilen_ordnet_whisper_den_saetzen_zu():
+    saetze = ["Der Kreatinien ist erhöht.", "Wir kontrollieren das Blutbit in zwei Wochen."]
+    w = "Ihr Kreatinin ist erhöht, wir kontrollieren das Blutbild in zwei Wochen."
+    assert fz.aufteilen(w, saetze) == ["Ihr Kreatinin ist erhöht", "wir kontrollieren das Blutbild in zwei Wochen."]
+    assert fz.aufteilen("Nur ein Satz.", ["Ein Satz."]) == ["Nur ein Satz."]
+    assert fz.aufteilen("", saetze) == ["", ""]
+
+
+def test_abschnitte_fassen_saetze_ohne_pause_zusammen():
+    S = fz.Satz
+    sl = [S(0, 0.0, 3.0, "a."), S(0, 3.2, 6.0, "b."), S(1, 6.3, 9.0, "c."), S(1, 12.0, 14.0, "d."),
+          S(1, 14.1, 30.0, "e.")]
+    assert fz.abschnitte(sl, [False, True, False, False, False]) == [[0, 1, 2]]
+    assert fz.abschnitte(sl, [False, False, False, True, True]) == [[3], [4]]   # Pause bzw. zu lang
+    assert fz.abschnitte(sl, [False] * 5) == []
 
 
 def test_whisper_text_verwirft_halluzinationen_und_falsche_laengen():
