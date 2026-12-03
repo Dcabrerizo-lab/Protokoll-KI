@@ -22,7 +22,7 @@ object Vocabulary {
     fun domainTerms(): List<String> =
         AppSettings.state.value.let { Branchenwortschatz.terms(it.branche, it.subareas) }
 
-    private val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*")
+    internal val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*")
 
     /** Häufige Wörter, die nie ersetzt werden (Schutz vor Fehlkorrekturen). */
     private val PROTECTED = setOf(
@@ -37,7 +37,7 @@ object Vocabulary {
      * Wörter, die nie Teil eines getrennt erkannten Kompositums sind: "auf Sicht" und "mehr Arbeit"
      * bleiben, "Pflege Kasse" wird zu "Pflegekasse".
      */
-    private val NO_JOIN = setOf(
+    internal val NO_JOIN = setOf(
         "ab", "alle", "am", "an", "ans", "auch", "auf", "aus", "bei", "beim", "bis", "da", "das", "dem", "den",
         "der", "des", "die", "dort", "durch", "ein", "eine", "einen", "frei", "für", "ganz", "gegen", "gleich",
         "gut", "her", "hier", "hin", "hinter", "im", "in", "ins", "jetzt", "kein", "mehr", "mit", "nach", "neben",
@@ -59,9 +59,15 @@ object Vocabulary {
      * [own]: eigene Begriffe und Namen (Vorrang). [domain]: Branchen-Wortschatz; dafür gelten strengere
      * Regeln, damit richtige Wörter nie zu Fachbegriffen werden: keine gebeugten Formen ersetzen, keine
      * reine Großschreibung am Wortanfang ändern, häufige ähnliche Wörter ([Branchenwortschatz.protectedNorms])
-     * schützen. Getrennt erkannte Komposita ("Pflege Kasse") werden zusammengesetzt.
+     * schützen. Getrennt erkannte Komposita ("Pflege Kasse") werden zusammengesetzt. Mit Branchen-Wortschatz
+     * folgt der zweite Schritt [Fachkorrektur.correct] (buchstabierte Abkürzungen, stärker verhörte Fachwörter).
      */
     fun correct(text: String, own: List<String>, domain: List<String>): String {
+        val first = firstPass(text, own, domain)
+        return if (domain.isEmpty()) first else Fachkorrektur.correct(first, domain, own)
+    }
+
+    private fun firstPass(text: String, own: List<String>, domain: List<String>): String {
         if (text.isBlank() || (own.isEmpty() && domain.isEmpty())) return text
         val src = if (domain.isEmpty()) text else sgbNumerals(text)
         val ownEntries = entries(own, domain = false)
@@ -82,7 +88,8 @@ object Vocabulary {
             val t = src.substring(first.range.first, last.range.last + 1)
             // Nur Wörter dazwischen, keine Satzzeichen über die Gruppe hinweg
             if (n > 1 && t.any { it in ".,;:!?" }) null
-            else Span(t, first.range.first, last.range.last + 1, tokens.subList(i, i + n).map { it.value })
+            else Span(t, first.range.first, last.range.last + 1, tokens.subList(i, i + n).map { it.value },
+                sentenceInitial(src, first.range.first))
         }
         // Kandidaten nach Wortzahl und Länge vorsortiert: nur Einträge mit ähnlicher Länge werden geprüft
         val byLen = HashMap<Long, MutableList<Int>>()
@@ -198,7 +205,8 @@ object Vocabulary {
 
     private fun lenKey(words: Int, len: Int): Long = words.toLong() * 10_000 + len
 
-    private class Span(val text: String, val start: Int, val end: Int, val words: List<String>) {
+    /** [initial]: am Satzanfang. */
+    private class Span(val text: String, val start: Int, val end: Int, val words: List<String>, val initial: Boolean) {
         val norm = norm(text)
         val code by lazy { colognePhonetic(text) }
         val stemSet by lazy { stems(flat(norm)) }
@@ -241,6 +249,18 @@ object Vocabulary {
         // anderes Kompositum mit dem Begriff darin ("Absturzprotokoll" ≠ "Sturzprotokoll"); einzelne
         // angehängte Laute ("Bradenskalar") sind dagegen Erkennungsfehler
         if (e.domain && (otherCompound(n, e.norm) || otherCompound(e.norm, n))) return NO
+        // klein geschriebenes Adjektiv ("sozialgerechtes") wird kein Fachbegriff
+        if (e.domain && s.words.size == 1 && e.term.first().isUpperCase() && adjectiveLike(s.text, false)) return NO
+        if (e.domain && s.words.size > 1) {
+            val tw = e.termWords
+            // Artikel gehört zum Begriff ("Der Paritätische"), "die Paritätische …" bleibt
+            if (s.words.zip(tw).any { (a, b) -> norm(b) in NO_JOIN && norm(a) != norm(b) }) return NO
+            // gebeugtes Adjektiv vor anderem Wort ("sozialen Gegebenheiten") bleibt
+            val a0 = flat(s.words[0])
+            val b0 = flat(tw[0])
+            if (a0 != b0 && stems(a0).any { it in stems(b0) } &&
+                restFar(flat(s.words.drop(1).joinToString("")), flat(tw.drop(1).joinToString("")))) return NO
+        }
         if (fuzzy(s.code, n, e)) return PLAIN
         // Genitiv-s: "Schmidts" ~ "Schmitt" + s
         if (n.endsWith("s") && !e.norm.endsWith("s") && n.length > 4) {
@@ -260,6 +280,8 @@ object Vocabulary {
         val n = s.norm
         if (kotlin.math.abs(n.length - e.norm.length) > 4) return null
         if (s.words.any { norm(it) in NO_JOIN }) return null   // "Mitarbeit der Vertretung" bleibt
+        // "volle Verantwortung", "Erste Gespräche" bleiben
+        if (e.domain && adjectiveLike(s.words[0], s.initial) && !exactJoin(s.words, flat(e.norm))) return null
         if (n == e.norm) return e.term
         if (!e.domain || e.norm.length < 10 || s.code != e.code) return null
         if (n in Branchenwortschatz.protectedNorms || inflected(listOf(n), listOf(e.norm))) return null
@@ -269,14 +291,44 @@ object Vocabulary {
         return if (dist <= 4 && dist.toDouble() / maxOf(n.length, e.norm.length) <= 0.2) e.term else null
     }
 
+    /** Endungen, an denen ein Adjektiv zu erkennen ist ("erste", "volle", "sozialgerechtes"). */
+    private val ADJ_END = listOf("e", "en", "es", "em")
+
+    /** Wort sieht aus wie ein Adjektiv: klein geschrieben (oder am Satzanfang) mit Adjektivendung. */
+    internal fun adjectiveLike(w: String, initial: Boolean): Boolean =
+        w.length >= 3 && (w[0].isLowerCase() || initial) && ADJ_END.any { w.lowercase().endsWith(it) }
+
+    /**
+     * Die Wörter ergeben den Begriff genau, auch ohne Adjektivendung vorn ("kommunale Aufsicht" →
+     * Kommunalaufsicht, "klage Schrift" → Klageschrift); "volle Verantwortung" ≠ Fallverantwortung.
+     */
+    internal fun exactJoin(words: List<String>, target: String): Boolean {
+        val rest = words.drop(1).joinToString("") { flat(it) }
+        val first = flat(words[0])
+        if (first + rest == target) return true
+        return ADJ_END.any { first.endsWith(it) && first.dropLast(it.length) + rest == target }
+    }
+
+    /** Ob an [start] ein Satz beginnt (davor nichts oder Satzzeichen). */
+    internal fun sentenceInitial(text: String, start: Int): Boolean {
+        val before = text.substring(0, start).trimEnd()
+        return before.isEmpty() || before.last() in ".!?:"
+    }
+
+    /** Rest nach dem Adjektiv weicht mehr als einen Laut je 8 Buchstaben ab ("Gegebenheiten" ≠ Angelegenheiten). */
+    private fun restFar(a: String, b: String): Boolean {
+        val lim = maxOf(1, b.length / 8)
+        return Fachkorrektur.boundedLevenshtein(a, b, lim) > lim
+    }
+
     /** [long] enthält [short] als Teil eines anderen Kompositums (vorn ergänzt oder mindestens 3 Buchstaben hinten). */
-    private fun otherCompound(long: String, short: String): Boolean {
+    internal fun otherCompound(long: String, short: String): Boolean {
         if (long.length <= short.length || !long.contains(short)) return false
         return !long.startsWith(short) || long.length - short.length >= 3
     }
 
     /** Ob die Wörter eine gebeugte Form des Begriffs sind (jedes Wort gleich oder mit anderer Beugungsendung). */
-    private fun inflected(words: List<String>, termWords: List<String>): Boolean {
+    internal fun inflected(words: List<String>, termWords: List<String>): Boolean {
         if (termWords.size != words.size) return false
         var any = false
         for ((a, b) in words.zip(termWords)) {
@@ -358,7 +410,7 @@ object Vocabulary {
     }
 
     /** Wort und seine Formen ohne Beugungsendung (Stamm mindestens 4 Buchstaben). */
-    private fun stems(w: String): Set<String> {
+    internal fun stems(w: String): Set<String> {
         val out = HashSet<String>()
         out += w
         for (suf in INFLECTION) if (w.endsWith(suf) && w.length - suf.length >= 4) out += w.dropLast(suf.length)
