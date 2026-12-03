@@ -521,19 +521,29 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
                 break;
             }
             if (!F.empty()) {
-                const std::vector<llama_token> ft = tokenize(vocab, F, false, false);
-                // Gemeinsam neu zerlegt (z. B. '"' + ',\n' -> '",\n'), wie das Modell es selbst schreiben würde
+                // Gemeinsam neu zerlegt (z. B. '"' + ',\n' -> '",\n'), wie das Modell es selbst schreiben würde.
+                // Das LETZTE Token des Laufs wählt das Modell selbst: es verschmilzt oft mit dem, was danach
+                // frei folgt (' }' gegen ' },'). Vorgegeben wirkte ' }' wie „Liste zu Ende“ – erste Messung
+                // 03.12.: oft nur noch ein Thema statt mehrerer.
                 std::vector<llama_token> joint = tokenize(vocab, piece(vocab, tok) + F, false, false);
-                const int room = std::min(max_tokens - produced, n_ctx - pos - 2);
-                if (!ft.empty() && (int) joint.size() <= room + 1) {
-                    for (llama_token t : ft) {
-                        llama_sampler_accept(gram, t);
-                        llama_sampler_accept(smpl, t);
+                if (joint.size() >= 3) {
+                    const std::string last = piece(vocab, joint.back());
+                    const std::string head = last.size() < F.size() && F.compare(F.size() - last.size(), last.size(), last) == 0
+                                             ? F.substr(0, F.size() - last.size()) : std::string();
+                    joint.pop_back();
+                    std::string text;
+                    for (llama_token t : joint) text += piece(vocab, t);
+                    const int room = std::min(max_tokens - produced, n_ctx - pos - 2);
+                    if (!head.empty() && text == piece(vocab, tok) + head && (int) joint.size() <= room + 1) {
+                        for (llama_token t : tokenize(vocab, head, false, false)) {
+                            llama_sampler_accept(gram, t);
+                            llama_sampler_accept(smpl, t);
+                        }
+                        out += head;
+                        produced += (int) joint.size() - 1;
+                        forced += (int) joint.size() - 1;
+                        batch = joint;
                     }
-                    out += F;
-                    produced += (int) joint.size() - 1;
-                    forced += (int) joint.size() - 1;
-                    batch = joint;
                 }
             }
         }

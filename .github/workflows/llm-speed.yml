@@ -98,6 +98,16 @@ jobs:
                       tok += int(m.group(3)); sec += float(m.group(4))
               print(f"| {f[6:-4]} | {pt:.0f} | {ps:.0f} | {pt/max(ps,1e-9):.1f} | {tok:.0f} | {sec:.0f} | {tok/max(sec,1e-9):.2f} | {ps+sec:.0f} |")
           print()
+          import json
+          print("| Einstellung | Themen | Punkte | Zeichen in Punkten | Aufgaben | Beschlüsse |")
+          print("|---|---|---|---|---|---|")
+          for f in sorted(glob.glob("r-*.jsonl")):
+              rs = [json.loads(l) for l in open(f) if l.strip()]
+              tp = [t for r in rs for t in r.get("topics", [])]
+              print(f"| {f[2:-6]} | {len(tp)} | {sum(len(t['points']) for t in tp)} | "
+                    f"{sum(len(p) for t in tp for p in t['points'])} | {sum(len(r.get('tasks', [])) for r in rs)} | "
+                    f"{sum(len(r.get('decisions', [])) for r in rs)} |")
+          print()
           for f in sorted(glob.glob("r-*.jsonl")):
               print(f"#### {f[2:-6]}")
               out = subprocess.run(["python3", "scripts/quality/score.py", f], capture_output=True, text=True).stdout
