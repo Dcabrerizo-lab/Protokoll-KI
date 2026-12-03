@@ -281,7 +281,8 @@ class Retention:
       im Ergebnisordner, die die App selbst geschrieben hat (Liste ``extra["files"]``). Andere Dateien im
       Ordner bleiben; der Ordner wird nur entfernt, wenn er danach leer ist.
     - Ausgenommen: Besprechungen mit „Nicht automatisch löschen“ (``extra["keep"]``) und alles, was gerade
-      aufgenommen oder verarbeitet wird.
+      aufgenommen oder verarbeitet wird. Freigegebene Protokolle werden nie automatisch ganz gelöscht
+      (sie sind die verbindliche Fassung); ihre Aufnahme fällt aber unter die Audiofrist.
     Läuft beim Start und danach stündlich (start()).
     """
 
@@ -326,7 +327,8 @@ class Retention:
                 and is_expired(m.created_at, now_ms, days) and not self._skip(m))
 
     def should_delete_meeting(self, m: Meeting, now_ms: int, days: int) -> bool:
-        return is_expired(m.created_at, now_ms, days) and not self._skip(m)
+        approved = m.approval is not None and m.approval.status == "freigegeben"
+        return is_expired(m.created_at, now_ms, days) and not approved and not self._skip(m)
 
     def affected(self, audio_days: int, meeting_days: int, now: float | None = None) -> dict:
         """Wie viele Besprechungen eine neue Einstellung sofort beträfe (Rückfrage in der Oberfläche)."""

@@ -25,6 +25,8 @@ Einstellungen → **Löschfristen**:
 - **Ausgenommen:** Besprechungen mit dem Haken **„Nicht automatisch löschen“** (in der Besprechung
   unter dem Abspielfeld) sowie alles, was gerade aufgenommen oder ausgewertet wird. Aufnahmen werden
   wie in der App erst gelöscht, wenn die Besprechung fertig ausgewertet ist.
+- **Freigegebene Protokolle** werden nie automatisch ganz gelöscht, weil sie die verbindliche Fassung
+  sind. Ihre Aufnahme fällt aber weiter unter die Frist für Aufnahmen.
 - Die Datei „(fürs Handy).protokoll“ enthält die Aufnahme. Beim Löschen der Aufnahme wird sie
   überschrieben und ohne Aufnahme neu geschrieben.
 - Die Handy-App hat eine eigene Einstellung „Audio löschen nach“ (`audioRetentionDays`); die

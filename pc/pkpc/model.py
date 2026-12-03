@@ -115,7 +115,8 @@ class Summary:
 class MeetingVersion:
     """Weitere Fassung derselben Besprechung (versions.py), z. B. für eine Zielgruppe oder übersetzt.
 
-    kind: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung.
+    kind: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung,
+    dazu die Fachsystem-Entwürfe pflegebericht, hilfeplan, arztbrief, uebergabe_bericht.
     role: Zielgruppe (rolle) bzw. Name der Person (meine_aufgaben); lang: ISO-Code der Fassung.
     Nur bei uebersetzung: summary und tasks übersetzt, mit denselben Quellenbelegen und Kennungen.
     """

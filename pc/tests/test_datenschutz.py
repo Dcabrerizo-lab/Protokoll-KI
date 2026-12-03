@@ -176,6 +176,19 @@ def test_keep_flag_and_active_meetings_are_exempt(tmp_path):
     assert lib.get(kept.id) is None and lib.get(running.id) and lib.get(queued.id)
 
 
+def test_approved_protocol_is_never_deleted_but_audio_is(tmp_path):
+    from pkpc.model import Approval
+    root, lib, settings = make_lib(tmp_path)
+    settings.update(meeting_retention_days=90, audio_retention_days=30)
+    m = add_meeting(lib, 500, approval=Approval(status="freigegeben", by="Leitung", at=ms(400)))
+    draft = add_meeting(lib, 500, approval=Approval(status="entwurf", by="Leitung", at=ms(400)))
+    ret = core.Retention(lib, settings, root, clock=lambda: NOW)
+    assert ret.apply() == {"meetings": 1, "audio": 1}
+    assert lib.get(draft.id) is None
+    kept = lib.get(m.id)
+    assert kept and kept.audio_deleted and not Path(m.audio_file).exists()
+
+
 def test_settings_off_deletes_nothing(tmp_path):
     root, lib, settings = make_lib(tmp_path)
     add_meeting(lib, 5000)
