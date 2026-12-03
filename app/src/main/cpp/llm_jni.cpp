@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <jni.h>
 #include <unistd.h>
+#include <utime.h>
 
 #include <algorithm>
 #include <cstring>
@@ -209,6 +210,39 @@ int fast_cores(int cores) {
     return std::max(2, cores / 2);
 }
 
+// Stufen des vorberechneten Prompt-Anfangs: Anzahl Tokens und Datei. prefixes = Texte, durch \x1f getrennt.
+struct PrefixLevel {
+    int n;
+    std::string file;
+};
+
+std::vector<PrefixLevel> prefix_levels(const Engine &e, const std::string &prompt,
+                                       const std::vector<llama_token> &tokens, const std::string &prefixes) {
+    std::vector<PrefixLevel> out;
+    if (e.cache_dir.empty()) return out;
+    const llama_vocab *vocab = llama_model_get_vocab(e.model);
+    const int n_prompt = (int) tokens.size();
+    size_t from = 0;
+    while (from <= prefixes.size()) {
+        size_t to = prefixes.find('\x1f', from);
+        if (to == std::string::npos) to = prefixes.size();
+        const std::string cp = prefixes.substr(from, to - from);
+        from = to + 1;
+        const size_t at = prompt.find(cp);
+        if (cp.size() < 200 || at == std::string::npos) continue;
+        const std::vector<llama_token> pt = tokenize(vocab, prompt.substr(0, at + cp.size()), true);
+        int m = 0;
+        while (m < (int) pt.size() && m < n_prompt && pt[m] == tokens[m]) ++m;
+        // Das letzte Token kann an der Grenze mit dem Folgetext verschmelzen: nie mitzählen
+        const int n = std::min({m, (int) pt.size() - 1, n_prompt - 1});
+        if (n < 64 || (!out.empty() && n <= out.back().n)) continue;
+        char name[64];
+        snprintf(name, sizeof(name), "/pk-%016llx.kv", (unsigned long long) prefix_key(e, tokens.data(), n));
+        out.push_back({n, e.cache_dir + name});
+    }
+    return out;
+}
+
 }  // namespace
 
 extern "C" {
@@ -368,55 +402,45 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
 
     // Gleichbleibender Anweisungsteil am Anfang des Prompts: einmal berechnen, als Datei ablegen und bei
     // den nächsten Protokollen nur noch laden (spart je Protokoll das Einlesen mehrerer hundert Tokens).
+    // Mehrere Stufen (gemeinsamer Anfang aller Varianten, dann die volle Variante): die längste
+    // vorhandene wird geladen, die übrigen beim Einlesen gespeichert.
     const int n_prompt = (int) tokens.size();
-    int n_prefix = 0;
-    std::string cache_file;
-    if (!e->cache_dir.empty() && jprefix) {
-        const std::string cp = jstr(env, jprefix);
-        const size_t at = prompt.find(cp);
-        if (cp.size() >= 200 && at != std::string::npos) {
-            const std::vector<llama_token> pt = tokenize(vocab, prompt.substr(0, at + cp.size()), true);
-            int m = 0;
-            while (m < (int) pt.size() && m < n_prompt && pt[m] == tokens[m]) ++m;
-            n_prefix = std::max(0, std::min(m - 1, n_prompt - 1));   // letztes Token kann an der Grenze abweichen
-        }
-        if (n_prefix >= 64) {
-            char name[64];
-            snprintf(name, sizeof(name), "/pk-%016llx.kv",
-                     (unsigned long long) prefix_key(*e, tokens.data(), n_prefix));
-            cache_file = e->cache_dir + name;
-        } else n_prefix = 0;
-    }
+    const std::vector<PrefixLevel> levels = jprefix ? prefix_levels(*e, prompt, tokens, jstr(env, jprefix))
+                                                    : std::vector<PrefixLevel>();
     int start = 0;
-    bool loaded_prefix = false;
-    if (n_prefix > 0 && access(cache_file.c_str(), R_OK) == 0) {
-        std::vector<llama_token> got(n_prefix);
+    size_t next = 0;   // erste Stufe, die beim Einlesen gespeichert wird
+    for (int l = (int) levels.size() - 1; l >= 0; --l) {
+        const PrefixLevel &lv = levels[l];
+        if (access(lv.file.c_str(), R_OK) != 0) continue;
+        std::vector<llama_token> got(lv.n);
         size_t cnt = 0;
-        const size_t r = llama_state_seq_load_file(e->ctx, cache_file.c_str(), 0, got.data(), got.size(), &cnt);
-        if (r > 0 && (int) cnt == n_prefix && std::equal(got.begin(), got.end(), tokens.begin())) {
-            start = n_prefix;
-            loaded_prefix = true;
-        } else {
-            llama_memory_clear(llama_get_memory(e->ctx), true);
-            unlink(cache_file.c_str());
+        const size_t r = llama_state_seq_load_file(e->ctx, lv.file.c_str(), 0, got.data(), got.size(), &cnt);
+        if (r > 0 && (int) cnt == lv.n && std::equal(got.begin(), got.end(), tokens.begin())) {
+            start = lv.n;
+            next = l + 1;
+            utime(lv.file.c_str(), nullptr);   // zuletzt benutzt: beim Aufräumen behalten
+            break;
         }
+        llama_memory_clear(llama_get_memory(e->ctx), true);
+        unlink(lv.file.c_str());
     }
 
     // Prompt in Blöcken verarbeiten
     const int64_t t0 = ggml_time_us();
     for (int i = start; i < n_prompt;) {
-        // Blockgrenze am Ende des Anweisungsteils, damit er danach gespeichert werden kann
-        const int limit = (!loaded_prefix && n_prefix > 0 && i < n_prefix) ? n_prefix : n_prompt;
+        // Blockgrenze am Ende jeder Stufe, damit sie danach gespeichert werden kann
+        const int limit = next < levels.size() ? levels[next].n : n_prompt;
         const int n = std::min((int) llama_n_batch(e->ctx), limit - i);
         if (decode(*e, tokens.data() + i, n, i, i + n == n_prompt) != 0 || e->cancel) {
             return e->cancel ? nullptr : to_jstring(env, "\001DECODE_FAILED");
         }
         i += n;
-        if (!loaded_prefix && n_prefix > 0 && i == n_prefix) {
-            const std::string tmp = cache_file + ".tmp";
-            if (llama_state_seq_save_file(e->ctx, tmp.c_str(), 0, tokens.data(), n_prefix) > 0)
-                rename(tmp.c_str(), cache_file.c_str());
+        while (next < levels.size() && i == levels[next].n) {
+            const std::string tmp = levels[next].file + ".tmp";
+            if (llama_state_seq_save_file(e->ctx, tmp.c_str(), 0, tokens.data(), levels[next].n) > 0)
+                rename(tmp.c_str(), levels[next].file.c_str());
             else unlink(tmp.c_str());
+            ++next;
         }
         if (!report(0, i, n_prompt)) return nullptr;
     }
@@ -536,6 +560,19 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
              (int) max_tokens, steps, forced, start);
     }
     if (e->cancel) return nullptr;
+    return to_jstring(env, out);
+}
+
+// Dateien der vorberechneten Stufen für diesen Prompt (eine je Zeile; leer = keine). Für die Vorberechnung.
+JNIEXPORT jstring JNICALL
+Java_de_protokollki_engine_LlamaNative_prefixFiles(JNIEnv *env, jobject, jlong handle, jstring jsystem,
+                                                   jstring juser, jstring jprefix) {
+    auto *e = reinterpret_cast<Engine *>(handle);
+    if (!e || !jprefix) return to_jstring(env, "");
+    const std::string prompt = format_chat(*e, jstr(env, jsystem), jstr(env, juser));
+    const std::vector<llama_token> tokens = tokenize(llama_model_get_vocab(e->model), prompt, true);
+    std::string out;
+    for (const PrefixLevel &lv : prefix_levels(*e, prompt, tokens, jstr(env, jprefix))) out += lv.file + "\n";
     return to_jstring(env, out);
 }
 

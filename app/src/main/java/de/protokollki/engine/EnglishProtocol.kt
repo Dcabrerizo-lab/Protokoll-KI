@@ -275,7 +275,7 @@ Transcript:
 
         private const val CITE_RULE = """Sources: put the number of the transcript line that supports it in square brackets at the end of EVERY point, decision, open point and task, pattern: "<statement>. [8]"."""
 
-        private const val TASK_RULES = """Rules for "tasks" (everything someone is to do or has agreed to do):
+        internal const val TASK_RULES = """Rules for "tasks" (everything someone is to do or has agreed to do):
 - "task": short and concrete, starting with the verb, pattern: "<verb> <object> [line number]".
 - "owner": name of the person taking on the task, as it is used in the conversation. If someone is addressed or mentioned as "Mr …", "Ms …" or by first name, use that name. If someone says "I'll do it" or "I'll take care of it", it is the speaker (name before the colon). Unclear: "open".
 - "due": the time EXACTLY as said in the conversation (e.g. "Friday", "end of January", "15 January", "next meeting"). Do NOT convert it into a date yourself. No time given: "open".

@@ -73,6 +73,14 @@ class ProcessingService : LifecycleService() {
             ACTION_CANCEL -> {
                 cancelled.set(true)
                 currentLlm?.cancel()
+                de.protokollki.engine.LlmPrewarm.cancel()
+            }
+            ACTION_PREWARM -> {
+                synchronized(queued) {
+                    if (PREWARM_ID in queued) return START_NOT_STICKY
+                    queued += PREWARM_ID
+                }
+                queue.trySend(Job(PREWARM_ID, false))
             }
             ACTION_PROCESS, ACTION_REGENERATE -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
@@ -121,6 +129,15 @@ class ProcessingService : LifecycleService() {
                     continue
                 }
                 cancelled.set(false)
+                if (job.meetingId == PREWARM_ID) {
+                    // Vorberechnung des Prompt-Anfangs: nie gleichzeitig mit einer Verarbeitung (RAM)
+                    runCatching {
+                        startInForeground(tr("Bereite Sprachmodell vor …"), 0f)
+                        withContext(Dispatchers.Default) { de.protokollki.engine.LlmPrewarm.run(applicationContext) }
+                    }
+                    synchronized(queued) { queued -= job.meetingId }
+                    continue
+                }
                 try {
                     withContext(Dispatchers.Default) { run(job) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -571,6 +588,8 @@ class ProcessingService : LifecycleService() {
         private const val ACTION_PROCESS = "de.protokollki.PROCESS"
         private const val ACTION_REGENERATE = "de.protokollki.REGENERATE"
         private const val ACTION_CANCEL = "de.protokollki.CANCEL"
+        private const val ACTION_PREWARM = "de.protokollki.PREWARM"
+        private const val PREWARM_ID = "__vorberechnung__"
         private const val EXTRA_ID = "id"
         private const val NOTIFICATION_ID = 42
         private const val TAG = "ProtokollKI-Verarbeitung"
@@ -585,6 +604,9 @@ class ProcessingService : LifecycleService() {
             send(context, ACTION_REGENERATE, meetingId)
 
         fun cancel(context: Context) = send(context, ACTION_CANCEL, null)
+
+        /** Prompt-Anfang vorberechnen ([de.protokollki.engine.LlmPrewarm]); läuft in der Warteschlange mit. */
+        fun prewarm(context: Context) = send(context, ACTION_PREWARM, null)
 
         private fun send(context: Context, action: String, id: String?) {
             val i = Intent(context, ProcessingService::class.java).setAction(action)

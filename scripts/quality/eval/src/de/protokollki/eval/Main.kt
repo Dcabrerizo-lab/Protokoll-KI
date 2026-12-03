@@ -173,6 +173,6 @@ private fun openModel(): CountingModel {
             run(system, user, maxTokens, temperature, grammar, progress, null)
         override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
                                     grammar: String?, progress: LlmProgress?, cachePrefix: String) =
-            run(system, user, maxTokens, temperature, grammar, progress, cachePrefix)
+            run(system, user, maxTokens, temperature, grammar, progress, ProtocolGenerator.cacheLevels(cachePrefix))
     }
 }
