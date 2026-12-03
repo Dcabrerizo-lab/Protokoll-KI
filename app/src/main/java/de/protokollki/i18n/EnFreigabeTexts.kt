@@ -55,6 +55,11 @@ internal object EnFreigabeTexts {
         "Entwurf – zur Freigabe vorgelegt, noch nicht freigegeben." to "Draft – submitted for approval, not yet approved.",
         "Entwurf – nicht freigegeben" to "Draft – not approved",
         "[unterschrieben]" to "[signed]",
+        "Unterschrift" to "Signature",
+        "Entwurf (geändert nach Freigabe)" to "Draft (changed after approval)",
+        "Nach Freigabe geändert" to "Changed after approval",
+        "nach Freigabe geändert" to "changed after approval",
+        "nach Freigabe neu erstellt" to "regenerated after approval",
         // Verlauf
         "Verlauf" to "History",
         "Protokoll erstellt" to "Minutes created",

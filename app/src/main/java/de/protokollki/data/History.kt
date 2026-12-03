@@ -20,7 +20,7 @@ object History {
     const val MAX_SNAPSHOT_CHARS = 600_000
 
     /** Arten, die den Inhalt ändern (alle anderen sind Statuswechsel oder Fassungen). */
-    val CONTENT_ACTIONS = setOf("erstellt", "neu_erstellt", "bearbeitet", "wiederhergestellt", "ausgangsstand")
+    val CONTENT_ACTIONS = setOf("erstellt", "neu_erstellt", "bearbeitet", "wiederhergestellt", "ausgangsstand", "geändert")
 
     // ------------------------------------------------------------------ Schnappschuss
 
@@ -138,8 +138,8 @@ object History {
 
     data class DiffLine(val change: Change, val text: String)
 
-    /** Zeilen für den Vergleich (wie die Prüfsumme gebildet, siehe [Freigabe.canonicalText]). */
-    fun lines(m: Meeting): List<String> = Freigabe.canonicalText(m).trimEnd('\n').split('\n')
+    /** Zeilen für den Vergleich ([Freigabe.compareText]). */
+    fun lines(m: Meeting): List<String> = Freigabe.compareText(m).trimEnd('\n').split('\n')
 
     /**
      * Zeilenweiser Vergleich (längste gemeinsame Teilfolge). Sehr lange Texte (über [maxCells] Vergleiche)

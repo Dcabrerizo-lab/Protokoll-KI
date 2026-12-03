@@ -281,14 +281,22 @@ object TemplateStore {
         return copy
     }
 
-    /** Verschiebt um [delta] Plätze (−1 = nach oben). */
+    /**
+     * Verschiebt um einen Platz (−1 = nach oben) innerhalb der eigenen bzw. der Vorlagen der Einrichtung:
+     * angezeigt werden die der Einrichtung zuerst ([orgFirst]), Verschieben springt über die jeweils anderen.
+     */
     @Synchronized
     fun move(id: String, delta: Int) {
         val list = _templates.value.toMutableList()
         val i = list.indexOfFirst { it.id == id }
-        val j = i + delta
-        if (i < 0 || j !in list.indices) return
-        list.add(j, list.removeAt(i))
+        if (i < 0 || delta == 0) return
+        val step = if (delta < 0) -1 else 1
+        var j = i + step
+        while (j in list.indices && list[j].isOrg != list[i].isOrg) j += step
+        if (j !in list.indices) return
+        val t = list[i]
+        list[i] = list[j]
+        list[j] = t
         write(list)
     }
 
@@ -298,8 +306,14 @@ object TemplateStore {
         val merged = mergeOrgTemplates(_templates.value, server)
         if (merged == _templates.value) return false
         write(merged)
+        _orgUpdatedAt.value = System.currentTimeMillis()
         return true
     }
+
+    private val _orgUpdatedAt = MutableStateFlow(0L)
+
+    /** Zeitpunkt, zu dem der Hausserver die Vorlagen der Einrichtung zuletzt geändert hat (0 = seit App-Start nicht). */
+    val orgUpdatedAt: StateFlow<Long> = _orgUpdatedAt.asStateFlow()
 
     /** Entfernt alle Vorlagen der Einrichtung (beim Entkoppeln vom Hausserver). Eigene bleiben. */
     @Synchronized
@@ -344,6 +358,9 @@ fun mergeOrgTemplates(local: List<CustomTemplate>, server: List<CustomTemplate>)
     val known = out.map { it.id }.toSet()
     return out + incoming.values.filter { it.id !in known }
 }
+
+/** Anzeigereihenfolge: Vorlagen der Einrichtung zuerst, danach die eigenen (jeweils in gespeicherter Reihenfolge). */
+fun orgFirst(list: List<CustomTemplate>): List<CustomTemplate> = list.filter { it.isOrg } + list.filterNot { it.isOrg }
 
 /** Antwort von GET /api/v1/templates: {"templates": [...], "updatedAt": n, "orgName": "…"}. */
 fun orgTemplatesFromJson(o: JSONObject): List<CustomTemplate> {

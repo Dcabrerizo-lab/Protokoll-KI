@@ -8,8 +8,10 @@ import org.json.JSONObject
  * Logik: data/Freigabe.kt (Status, Sperre, Prüfsumme) und data/History.kt (Verlauf, Vergleich).
  *
  * JSON (abgestimmt mit der PC-Version, beide Felder nur geschrieben, wenn gesetzt):
- *   approval: {status: "entwurf"|"zur_freigabe"|"freigegeben", by, at, contentHash (SHA-256 hex),
- *              signature (Base64-PNG, erste Unterschrift), signatures: [{role, name, at, image, place}]}
+ *   approval: {status: "entwurf"|"zur_freigabe"|"freigegeben", by, at, contentHash (ContentHash),
+ *              signature (Base64-PNG der freigebenden Person; die App lässt es leer),
+ *              signatures: [{by (Name), at, signature (Base64-PNG), role, place}]}
+ * Siehe docs/freigabe.md.
  *   history:  [{at, by, action, contentHash, note, snapshot}]
  */
 
@@ -38,7 +40,7 @@ data class SignatureEntry(
 /**
  * Freigabestand. [contentHash]: SHA-256 des Inhalts ([Freigabe.contentHash]) beim Vorlegen bzw. bei der
  * Freigabe; [by]/[at]: wer zuletzt den Status geändert hat. [signature] = Bild der ersten Unterschrift
- * (für Leser, die nur eine kennen).
+ * (PC-Version; die App legt alle Unterschriften in [signatures] ab).
  */
 data class Approval(
     val status: String = ApprovalStatus.ENTWURF,
@@ -70,8 +72,8 @@ data class HistoryEntry(
 
 // ---------------------------------------------------------------- JSON
 
-fun SignatureEntry.toJson(): JSONObject = JSONObject().put("role", role).put("name", name).put("at", at)
-    .put("image", image).also { if (place.isNotEmpty()) it.put("place", place) }
+fun SignatureEntry.toJson(): JSONObject = JSONObject().put("by", name).put("at", at).put("signature", image)
+    .put("role", role).also { if (place.isNotEmpty()) it.put("place", place) }
 
 fun Approval.toJson(): JSONObject = JSONObject().apply {
     put("status", status); put("by", by); put("at", at); put("contentHash", contentHash)
@@ -90,10 +92,12 @@ fun approvalFromJson(o: JSONObject?): Approval {
         signature = o.optString("signature"),
         signatures = (0 until sigs.length()).mapNotNull { i ->
             sigs.optJSONObject(i)?.let {
-                SignatureEntry(it.optString("role"), it.optString("name"), it.optLong("at", 0L),
-                    it.optString("image"), it.optString("place"))
+                // Unterschrift vom PC ohne Rolle: als Unterschrift der freigebenden Person
+                SignatureEntry(it.optString("role").ifBlank { "Unterschrift" },
+                    it.optString("by").ifEmpty { it.optString("name") }, it.optLong("at", 0L),
+                    it.optString("signature").ifEmpty { it.optString("image") }, it.optString("place"))
             }
-        }.filter { it.role.isNotBlank() },
+        },
     )
 }
 

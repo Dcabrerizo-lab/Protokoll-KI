@@ -68,6 +68,7 @@ fun historyActionLabel(action: String): String = when (action) {
     "freigegeben" -> tr("Freigegeben")
     "freigabe_zurueckgenommen" -> tr("Freigabe zurückgenommen")
     "zurueck_entwurf" -> tr("Zurück in den Entwurf")
+    "geändert" -> tr("Nach Freigabe geändert")   // vom PC
     else -> action
 }
 

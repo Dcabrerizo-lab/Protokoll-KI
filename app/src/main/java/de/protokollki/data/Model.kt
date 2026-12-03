@@ -153,6 +153,7 @@ data class Meeting(
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
     val approval: Approval = Approval(),            // Freigabe und Unterschriften (data/Approval.kt)
     val history: List<HistoryEntry> = emptyList(),  // Versionsverlauf (data/History.kt)
+    val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
 ) {
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
@@ -278,6 +279,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     // Freigabe und Verlauf nur, wenn gesetzt
     if (!approval.isDefault) put("approval", approval.toJson())
     if (history.isNotEmpty()) put("history", JSONArray().also { a -> history.forEach { a.put(it.toJson()) } })
+    // fehlt = keine Einwilligung erfasst (ältere Dateien bleiben unverändert)
+    consent?.let { put("consent", it.toJson()) }
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -362,8 +365,44 @@ fun meetingFromJson(o: JSONObject): Meeting {
         },
         approval = approvalFromJson(o.optJSONObject("approval")),
         history = historyFromJson(o.optJSONArray("history")),
+        consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
     )
 }
+
+// ---------------------------------------------------------------- Einwilligung
+
+/**
+ * Einwilligung der Anwesenden in die Aufnahme (gleiches JSON wie pc/pkpc/model.py, MeetingConsent).
+ * [method]: "gesprochen" (zu Beginn ausgesprochen, [audioStart]..[audioEnd] Sekunden der Aufnahme) oder
+ * "abgehakt" (Namen in [participants] von Hand bestätigt). [at]: Epoch-Millis.
+ */
+data class MeetingConsent(
+    val method: String = METHOD_CHECKED,
+    val at: Long = 0L,
+    val participants: List<String> = emptyList(),
+    val text: String = "",
+    val audioStart: Float = 0f,
+    val audioEnd: Float = 0f,
+) {
+    companion object {
+        const val METHOD_SPOKEN = "gesprochen"
+        const val METHOD_CHECKED = "abgehakt"
+    }
+}
+
+fun MeetingConsent.toJson(): JSONObject = JSONObject().apply {
+    put("method", method); put("at", at); put("participants", participants.toJson()); put("text", text)
+    put("audioStart", audioStart.toDouble()); put("audioEnd", audioEnd.toDouble())
+}
+
+fun consentFromJson(o: JSONObject): MeetingConsent = MeetingConsent(
+    method = o.optString("method").ifBlank { MeetingConsent.METHOD_CHECKED },
+    at = o.optLong("at", 0L),
+    participants = o.optJSONArray("participants").strings(),
+    text = o.optString("text"),
+    audioStart = o.optDouble("audioStart", 0.0).toFloat(),
+    audioEnd = o.optDouble("audioEnd", 0.0).toFloat(),
+)
 
 // ---------------------------------------------------------------- weitere Fassungen
 

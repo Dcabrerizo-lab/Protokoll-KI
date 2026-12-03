@@ -12,9 +12,7 @@ import org.junit.Test
 /** Freigabe: Prüfsumme (gemeinsame Fälle mit der PC-Version), Statuswechsel, Sperre und Datenformat. */
 class FreigabeTest {
 
-    private val golden = JSONObject(javaClass.classLoader!!.getResource("freigabe_faelle.json")!!.readText())
-    private fun case(i: Int) = golden.getJSONArray("faelle").getJSONObject(i)
-    private val base = meetingFromJson(case(0).getJSONObject("meeting"))
+    private val base = FreigabeFixture.meeting()
     private val roles = Freigabe.roles(listOf("Vorsitz", "Protokollführung"))
     private val img = "iVBORw0KGgo="   // Inhalt egal (nur Kennzeichen „unterschrieben“)
 
@@ -23,26 +21,22 @@ class FreigabeTest {
     // ------------------------------------------------------------ Prüfsumme
 
     @Test
-    fun canonicalTextAndHashMatchSharedCases() {
-        for (i in 0 until golden.getJSONArray("faelle").length()) {
-            val c = case(i)
-            val m = meetingFromJson(c.getJSONObject("meeting"))
-            assertEquals(c.getString("name"), c.getString("canonical"), Freigabe.canonicalText(m))
-            assertEquals(c.getString("name"), c.getString("sha256"), Freigabe.contentHash(m))
-        }
+    fun hashIsSharedContentHash_ignoringDoneFlags() {
+        val h = Freigabe.contentHash(base)
+        assertEquals(ContentHash.of(base), h)
+        assertEquals(h, Freigabe.contentHash(base.copy(tasks = base.tasks.map { it.copy(done = !it.done) })))
+        assertNotEquals(h, Freigabe.contentHash(base.copy(summary = base.summary.copy(decisions = listOf("Abgelehnt")))))
+        assertNotEquals(h, Freigabe.contentHash(base.copy(segments = base.segments.map { it.copy(text = "anders") })))
+        assertEquals(64, h.length)
+        assertEquals(h.take(4) + " " + h.substring(4, 8), Freigabe.shortHash(h).take(9))
     }
 
     @Test
-    fun hashIgnoresDoneAndTranscriptInResultMinutes() {
-        val h = Freigabe.contentHash(base)
-        assertEquals(h, Freigabe.contentHash(base.copy(tasks = base.tasks.map { it.copy(done = !it.done) })))
-        assertEquals(h, Freigabe.contentHash(base.copy(segments = base.segments.map { it.copy(text = "anders") })))
-        assertNotEquals(h, Freigabe.contentHash(base.copy(summary = base.summary.copy(decisions = listOf("Abgelehnt")))))
-        assertNotEquals(h, Freigabe.contentHash(base.copy(title = "Anderer Titel")))
-        val wort = base.copy(mode = ProtocolMode.WORT)
-        assertNotEquals(Freigabe.contentHash(wort), Freigabe.contentHash(wort.copy(segments = wort.segments.map { it.copy(text = "x") })))
-        assertEquals(64, h.length)
-        assertEquals("9fbb d383 126b 35f2", Freigabe.shortHash(h))
+    fun compareTextHasOneLinePerItem() {
+        val lines = History.lines(base)
+        assertEquals("Titel: Sitzung des Vorstands", lines[0])
+        assertTrue(lines.contains("Beschluss: Haushalt 2027 beschlossen (5 Ja, 0 Nein)"))
+        assertTrue(lines.contains("Aufgabe: Haushalt veröffentlichen | Ben Kurz | 31.01.2027"))
     }
 
     @Test
@@ -77,7 +71,7 @@ class FreigabeTest {
         assertEquals(ApprovalStatus.FREIGEGEBEN, a.approval.status)
         assertEquals("Anna", a.approval.by)
         assertEquals(40L, a.approval.at)
-        assertEquals(img, a.approval.signature)
+        assertEquals("Bild nur in signatures (PC zeigt signature zusätzlich)", "", a.approval.signature)
         assertEquals(2, a.approval.signatures.size)
         assertEquals("freigegeben", a.history.last().action)
         assertTrue(Freigabe.verify(a)!!)
@@ -170,7 +164,11 @@ class FreigabeTest {
         val o = a.toJson()
         assertTrue(o.has("approval"))
         assertEquals("freigegeben", o.getJSONObject("approval").getString("status"))
-        assertEquals(img, o.getJSONObject("approval").getString("signature"))
+        val first = o.getJSONObject("approval").getJSONArray("signatures").getJSONObject(0)
+        assertEquals("Format wie docs/freigabe.md", img, first.getString("signature"))
+        assertEquals("N. N.", first.getString("by"))
+        assertEquals("Vorsitz", first.getString("role"))
+        assertEquals("Berlin", first.getString("place"))
         assertEquals(2, o.getJSONObject("approval").getJSONArray("signatures").length())
         val back = meetingFromJson(JSONObject(o.toString()))
         assertEquals(a.approval, back.approval)
@@ -179,5 +177,8 @@ class FreigabeTest {
         // ältere Dateien und unbekannte Werte
         assertEquals(Approval(), meetingFromJson(JSONObject(plain.toString())).approval)
         assertEquals(ApprovalStatus.ENTWURF, approvalFromJson(JSONObject().put("status", "irgendwas")).status)
+        // Unterschrift vom PC (ohne Rolle)
+        val pc = approvalFromJson(JSONObject("{\"status\":\"freigegeben\",\"signatures\":[{\"by\":\"Ben\",\"at\":5,\"signature\":\"x\"}]}"))
+        assertEquals(SignatureEntry("Unterschrift", "Ben", 5L, "x"), pc.signatures.single())
     }
 }

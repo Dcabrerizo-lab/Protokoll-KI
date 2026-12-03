@@ -164,6 +164,8 @@ object PcPackage {
             approval = if (local.approval.status == de.protokollki.data.ApprovalStatus.ENTWURF &&
                 incoming.approval.status != de.protokollki.data.ApprovalStatus.ENTWURF) incoming.approval else local.approval,
             history = de.protokollki.data.History.mergeLists(local.history, incoming.history),
+            // Einwilligung entsteht bei der Aufnahme (meist auf dem Handy): eigene behalten, sonst die vom PC
+            consent = local.consent ?: incoming.consent,
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

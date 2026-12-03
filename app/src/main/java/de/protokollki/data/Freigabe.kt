@@ -1,7 +1,5 @@
 package de.protokollki.data
 
-import java.security.MessageDigest
-
 /**
  * Freigabe eines Protokolls: Entwurf → zur Freigabe → freigegeben. Reine Funktionen auf [Meeting]
  * (ohne android.*, per JVM-Unit-Test geprüft). Jeder Statuswechsel erzeugt einen Eintrag im Verlauf.
@@ -11,7 +9,9 @@ import java.security.MessageDigest
  *   verfallen ([resetOnChange]).
  * - Freigegeben ist der Inhalt gesperrt: [guard] verwirft jede Inhaltsänderung, bis die Freigabe
  *   ausdrücklich zurückgenommen wird ([revoke], mit Begründung im Verlauf).
- * - [contentHash] (SHA-256 über [canonicalText]) steht in den Daten, im Verlauf und im Fuß von PDF/Word.
+ * - [contentHash] ([ContentHash], wie die PC-Version) steht in den Daten, im Verlauf und im Fuß von PDF/Word.
+ * - Unterschriften stehen alle in approval.signatures (by = Name, signature = Bild, dazu role und place);
+ *   approval.signature bleibt leer, damit die PC-Version kein Bild doppelt zeigt.
  */
 object Freigabe {
 
@@ -25,16 +25,13 @@ object Freigabe {
     private fun clean(s: String) = s.replace(WS, " ").trim()
 
     /**
-     * Inhalt, über den die Prüfsumme gebildet wird: eine Zeile je Angabe, Leerraum vereinheitlicht.
-     * Erledigt-Häkchen zählen nicht (Aufgaben werden auch nach der Freigabe abgehakt). Das Transkript zählt
-     * nur im Wortprotokoll. Gleiche Regel wie die PC-Version; Prüffälle in
-     * app/src/test/resources/freigabe_faelle.json.
+     * Zeilen für den Vergleich im Verlauf (lesbar, eine Angabe je Zeile, Leerraum vereinheitlicht). Die
+     * Prüfsumme dagegen bildet [ContentHash] (gemeinsame Definition mit der PC-Version, docs/freigabe.md).
      */
-    fun canonicalText(m: Meeting): String {
+    fun compareText(m: Meeting): String {
         val sb = StringBuilder()
         fun line(label: String, value: String) { sb.append(label).append(": ").append(clean(value)).append('\n') }
         line("Titel", m.title)
-        line("Art", m.mode.name)
         if (m.location.isNotBlank()) line("Ort", m.location)
         if (m.chair.isNotBlank()) line("Leitung", m.chair)
         if (m.minuteTaker.isNotBlank()) line("Protokollführung", m.minuteTaker)
@@ -48,16 +45,12 @@ object Freigabe {
         s.decisions.filter { it.isNotBlank() }.forEach { line("Beschluss", it) }
         s.openPoints.filter { it.isNotBlank() }.forEach { line("Offen", it) }
         m.tasks.forEach { t -> line("Aufgabe", "${clean(t.text)} | ${clean(t.owner)} | ${clean(t.due)}") }
-        if (m.mode == ProtocolMode.WORT) {
-            m.segments.filter { it.text.isNotBlank() }.forEach { line("Wortlaut", "${m.speakerName(it.speakerId)}: ${it.text}") }
-        }
+        m.segments.filter { it.text.isNotBlank() }.forEach { line("Wortlaut", "${m.speakerName(it.speakerId)}: ${it.text}") }
         return sb.toString()
     }
 
-    fun sha256(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-
-    fun contentHash(m: Meeting): String = sha256(canonicalText(m))
+    /** Prüfsumme des Inhalts (approval.contentHash), siehe [ContentHash]. */
+    fun contentHash(m: Meeting): String = ContentHash.of(m)
 
     /** Kurzform für Anzeige und Fußzeile: erste 16 Zeichen in Vierergruppen. */
     fun shortHash(h: String): String = h.take(16).chunked(4).joinToString(" ")
@@ -108,7 +101,7 @@ object Freigabe {
         if (n.approval.status != ApprovalStatus.ZUR_FREIGABE) return m
         val s = sig.copy(name = sig.name.trim(), place = sig.place.trim(), at = if (sig.at > 0L) sig.at else now)
         val sigs = n.approval.signatures.filterNot { it.role == s.role } + s
-        n = n.copy(approval = n.approval.copy(signatures = sigs, signature = sigs.first().image))
+        n = n.copy(approval = n.approval.copy(signatures = sigs))
         val who = if (s.name.isNotEmpty()) "${s.role}: ${s.name}" else s.role
         return withEntry(n, entry(n, by, now, "unterschrieben", who))
     }
@@ -118,7 +111,7 @@ object Freigabe {
         if (m.isLocked) return m
         val sigs = m.approval.signatures.filterNot { it.role == role }
         if (sigs.size == m.approval.signatures.size) return m
-        return m.copy(approval = m.approval.copy(signatures = sigs, signature = sigs.firstOrNull()?.image ?: ""))
+        return m.copy(approval = m.approval.copy(signatures = sigs))
     }
 
     /** Rollen ohne Unterschrift. */
@@ -132,8 +125,7 @@ object Freigabe {
     fun approve(m: Meeting, roles: List<String>, by: String, now: Long): Meeting {
         if (!canApprove(m, roles)) return m
         val h = contentHash(m)
-        val n = m.copy(approval = m.approval.copy(status = ApprovalStatus.FREIGEGEBEN, by = by, at = now, contentHash = h,
-            signature = m.approval.signatures.firstOrNull()?.image ?: ""))
+        val n = m.copy(approval = m.approval.copy(status = ApprovalStatus.FREIGEGEBEN, by = by, at = now, contentHash = h))
         return withEntry(n, entry(n, by, now, "freigegeben"))
     }
 
@@ -152,7 +144,9 @@ object Freigabe {
      */
     fun guard(old: Meeting?, new: Meeting): Meeting {
         if (old == null || !old.isLocked || !new.isLocked) return new
-        if (contentHash(new) == contentHash(old)) return new
+        val metaSame = new.mode == old.mode && new.location == old.location && new.chair == old.chair &&
+            new.minuteTaker == old.minuteTaker && new.agenda == old.agenda
+        if (metaSame && contentHash(new) == contentHash(old)) return new
         val doneById = new.tasks.associateBy { it.id }
         return new.copy(
             title = old.title, mode = old.mode, location = old.location, chair = old.chair,

@@ -19,15 +19,17 @@ import kotlinx.coroutines.withContext
 
 /**
  * Knopf „In Leichter Sprache“ im Teilen-Menü: teilt die Fassung „leichte_sprache“ (engine/Versions.kt)
- * als PDF. Fehlt sie, wird sie über [creator] in Auftrag gegeben (die Oberfläche der weiteren Fassungen
- * setzt ihn, z. B. auf VersionJobs.start(context, id, listOf(Versions.Request("leichte_sprache"))));
- * ohne [creator] erklärt ein Hinweis, wo man sie erstellt. Kein eigener Generator.
+ * als PDF. Fehlt sie, wird sie über [creator] wie jede weitere Fassung in Auftrag gegeben
+ * ([de.protokollki.service.VersionJobs]); ohne [creator] erklärt ein Hinweis, wo man sie erstellt.
+ * Kein eigener Generator.
  */
 object LeichteSprache {
     const val KIND = "leichte_sprache"
 
     /** Erstellt die Fassung im Hintergrund; true, wenn der Auftrag angenommen wurde. */
-    @Volatile var creator: ((Context, String) -> Boolean)? = null
+    @Volatile var creator: ((Context, String) -> Boolean)? = { c, id ->
+        de.protokollki.service.VersionJobs.start(c, id, listOf(de.protokollki.engine.Versions.Request(KIND)))
+    }
 
     fun version(m: Meeting): MeetingVersion? = m.versions.lastOrNull { it.kind == KIND && it.text.isNotBlank() }
 

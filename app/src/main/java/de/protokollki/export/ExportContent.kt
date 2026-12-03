@@ -200,7 +200,8 @@ internal fun formalHeader(m: Meeting, organization: String, tz: TimeZone): List<
 internal fun signatureLines(m: Meeting, tz: TimeZone = TimeZone.getDefault()): List<SignatureLine> {
     val t = m.templateChoice
     val chair = chairRole(t)
-    val roles = if (t.signatures.isEmpty() && m.approval.signatures.isNotEmpty()) Freigabe.roles(t.signatures) else t.signatures
+    val roles = if (t.signatures.isEmpty() && m.approval.signatures.any { it.role == "Protokollführung" })
+        Freigabe.roles(t.signatures) else t.signatures
     return roles.map { role ->
         val sig = m.approval.signatureFor(role)
         val name = sig?.name?.takeIf { it.isNotBlank() } ?: when (role) {
@@ -211,13 +212,30 @@ internal fun signatureLines(m: Meeting, tz: TimeZone = TimeZone.getDefault()): L
         val signed = if (sig == null) "" else listOf(sig.place.trim(), formatDay(sig.at, tz, m.lang))
             .filter { it.isNotEmpty() }.joinToString(", ")
         SignatureLine(Texts.t(m.lang, role), name.trim(), sig?.image.orEmpty(), signed)
+    } + otherSignatures(m, roles, tz)
+}
+
+/** Unterschriften ohne passende Rolle der Vorlage (z. B. am PC freigegeben): als „Unterschrift“ mit Namen. */
+private fun otherSignatures(m: Meeting, roles: List<String>, tz: TimeZone): List<SignatureLine> {
+    val a = m.approval
+    val label = Texts.t(m.lang, "Unterschrift")
+    val extra = a.signatures.filter { it.role !in roles }.map {
+        SignatureLine(label, it.name.trim(), it.image, listOf(it.place.trim(), if (it.at > 0) formatDay(it.at, tz, m.lang) else "")
+            .filter { x -> x.isNotEmpty() }.joinToString(", "))
     }
+    val single = if (a.signature.isNotEmpty() && a.approved)
+        listOf(SignatureLine(label, a.by.trim(), a.signature, if (a.at > 0) formatDay(a.at, tz, m.lang) else "")) else emptyList()
+    return single + extra
 }
 
 /** Freigabevermerk und Fußzeile; null im Entwurf. */
 internal fun approvalBlock(m: Meeting, tz: TimeZone = TimeZone.getDefault()): Block.Approval? {
     val a = m.approval
     val lang = m.lang
+    // Nach der Freigabe geändert (z. B. Datei bearbeitet): kein gültiger Freigabevermerk
+    if (a.status == ApprovalStatus.FREIGEGEBEN && a.contentHash != Freigabe.contentHash(m)) {
+        return Block.Approval(listOf(Texts.t(lang, "Entwurf (geändert nach Freigabe)")), Texts.t(lang, "Entwurf (geändert nach Freigabe)"))
+    }
     return when (a.status) {
         ApprovalStatus.FREIGEGEBEN -> {
             val by = a.by.ifBlank { a.signatures.firstOrNull()?.name.orEmpty() }
@@ -314,12 +332,32 @@ internal fun buildBlocks(
             }
         }
     }
-    if ((formal && template.signatures.isNotEmpty()) || m.approval.signatures.isNotEmpty()) {
+    if ((formal && template.signatures.isNotEmpty()) || m.approval.signatures.isNotEmpty() ||
+        (m.approval.approved && m.approval.signature.isNotEmpty())) {
         b += Block.Signatures(signatureLines(m, tz), t(SIGNATURE_PLACE_DATE), t(SIGNED_MARK))
     }
+    consentNote(m, tz)?.let { b += Block.Paragraph(it) }
     approvalBlock(m, tz)?.let { b += it }
     b += Block.Note(t(FOOTER_NOTE))
     return b
+}
+
+/**
+ * Einwilligungsvermerk am Ende des Protokolls (gleicher Wortlaut wie pc/pkpc/approval.py, consent_note):
+ * „Einwilligung der Anwesenden eingeholt am 03.12.2026 14:05 (gesprochen, 0:00–0:12)“ bzw.
+ * „… (abgehakt: Anna, Ben)“. null = keine Einwilligung erfasst.
+ */
+internal fun consentNote(m: Meeting, tz: TimeZone = TimeZone.getDefault()): String? {
+    val c = m.consent ?: return null
+    val at = if (c.at > 0) " am " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).also { it.timeZone = tz }.format(Date(c.at)) else ""
+    val head = "Einwilligung der Anwesenden eingeholt$at"
+    fun mmss(sec: Float): String {
+        val t = if (sec.isNaN() || sec < 0f) 0 else sec.toInt()
+        return "${t / 60}:${"%02d".format(t % 60)}"
+    }
+    if (c.method == de.protokollki.data.MeetingConsent.METHOD_SPOKEN) return "$head (gesprochen, ${mmss(c.audioStart)}–${mmss(c.audioEnd)})"
+    val names = c.participants.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+    return if (names.isEmpty()) "$head (abgehakt)" else "$head (abgehakt: $names)"
 }
 
 // ------------------------------------------------------------------ Text / Markdown

@@ -262,6 +262,37 @@ def test_pc_processor_makes_requested_versions(tmp_path, monkeypatch):
     assert sum(1 for k in files if k.startswith("version")) == 4
 
 
+def test_done_phone_package_with_request_makes_only_versions(tmp_path, monkeypatch):
+    """„Am PC erstellen“: fertiges Protokoll vom Handy mit Fassungswunsch → nur die Fassung, kein neues Protokoll."""
+    m = meeting().copy(status="DONE")
+    f = package.write(tmp_path / "x.protokoll", package.Package(m, versions=[{"kind": "kurzfassung", "role": "", "lang": ""}]), None)
+    lib = core.Library(tmp_path / "lib")
+    proc = core.Processor(lib, core.SettingsStore(tmp_path / "lib"), tmp_path / "docs")
+    got, done = core.import_file(lib, f, "ALLGEMEIN")
+    assert done and lib.extra[got.id]["versions"]
+    llm = FakeLlm()
+    llm.close = lambda: None
+    import pkpc.llm
+    monkeypatch.setattr(pkpc.llm, "LocalLlm", lambda *a, **k: llm)
+    monkeypatch.setattr(proc, "model_set", lambda: catalog.by_id("kompakt"))
+
+    def boom(*a, **k):
+        raise AssertionError("Transkript und Protokoll bleiben unverändert")
+    monkeypatch.setattr(proc, "_transcribe", boom)
+    monkeypatch.setattr(proc, "_summarize", boom)
+    written = []
+    monkeypatch.setattr(proc, "write_outputs", lambda x: written.append(x) or {})
+    proc._run(got.id, core.VERSIONS_ONLY)
+    after = lib.get(got.id)
+    assert [v.kind for v in after.versions] == ["kurzfassung"]
+    assert after.status == "DONE" and after.summary == m.summary
+    assert written and written[-1].versions
+    # dieselbe Besprechung ohne Wunsch erneut vom Handy: die alte Anfrage gilt nicht mehr
+    f2 = package.write(tmp_path / "y.protokoll", package.Package(after), None)
+    core.import_file(lib, f2, "ALLGEMEIN")
+    assert not lib.extra[got.id]["versions"]
+
+
 def test_requests_validation():
     out = V.requests_from_json([{"kind": "uebersetzung", "lang": "en"}], "en")
     assert out == []                                                        # nicht in die eigene Sprache
@@ -354,3 +385,168 @@ def test_server_job_with_versions(tmp_path, monkeypatch):
     # Reihenfolge: Protokoll, Gegenprüfung, dann Fassungen
     assert "Ergebnisprotokoll als JSON" in prompts[0] and "Prüfe jeden Punkt" in prompts[1]
     assert order == [("fassungen", 2)]
+
+
+# ------------------------------------------------------------------ Fachsystem-Entwürfe (Pflege, Hilfeplan, Arztbrief, Übergabe)
+
+def pflege() -> Meeting:
+    return TOOL.pflege_meeting()
+
+
+def pflege_source(m: Meeting) -> str:
+    return V.protocol_text(m, TOOL.DATE) + "\n\n" + V.transcript_text(m, 60000)
+
+
+def test_fach_prompts_per_kind():
+    m = pflege()
+    for kind in V.FACH_KINDS:
+        system, user = V.build_prompt(m, kind, "", "de", TOOL.DATE, 8192)
+        assert system == V.SYSTEM and V.PROMPTS[kind] in user and user.endswith(V.GROUND_RULE)
+        assert V.FACH_RULE in user and V.FILTER_RULE.split("%s")[0] not in user
+        assert (V.MEDICAL_RULE in user) == (kind in V.STRICT_KINDS)
+        assert "[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen." in user
+    _, user = V.build_prompt(m, "hilfeplan", "", "de", TOOL.DATE, 8192)
+    for h in ("Ausgangslage", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin", "§ 36 SGB VIII"):
+        assert h in user
+    _, user = V.build_prompt(m, "arztbrief", "Herr Yilmaz", "de", TOOL.DATE, 8192)
+    assert V.ARZTBRIEF_MARK in user and "Eingrenzung: Schreibe nur über Herr Yilmaz." in user
+    # intern: auch „Klientin …“ oder „Jugendamt“ in role anonymisiert nichts
+    _, user = V.build_prompt(m, "hilfeplan", "Klientin Frau Kaiser", "de", TOOL.DATE, 8192)
+    assert V.EXTERNAL_RULE not in user and "Herr Yilmaz" in user and V.ANON not in user
+    assert V.is_external_for("rolle", "Jugendamt") and not V.is_external_for("hilfeplan", "Jugendamt")
+    # gleicher Anfang wie die anderen Fassungen (Prompt-Cache)
+    a = V.build_prompt(m, "kurzfassung", "", "de", TOOL.DATE, 8192)[1]
+    b = V.build_prompt(m, "pflegebericht", "Frau Kaiser", "de", TOOL.DATE, 8192)[1]
+    assert a.split("\n\nFasse")[0] == b.split("\n\nSchreibe einen Pflegebericht")[0]
+
+
+def test_medical_check_drops_unstated_drugs_doses_and_diagnoses():
+    src = pflege_source(pflege())
+    out, dropped = V.ground("Frau Kaiser bekommt 5 mg Ramipril. Sie bekommt 10 mg Ramipril. Sie war verwirrt.", src,
+                            medical=True)
+    assert out == "Frau Kaiser bekommt 5 mg Ramipril. Sie war verwirrt." and dropped == ["Sie bekommt 10 mg Ramipril."]
+    out, dropped = V.ground("Frau Kaiser hat Diabetes. Sie war morgens verwirrt. Sie trank 800 ml.", src, medical=True)
+    assert dropped == ["Frau Kaiser hat Diabetes."]
+    # ohne strenge Prüfung (z. B. Übergabe): Diagnosewort allein ist kein Grund
+    assert V.ground("Frau Kaiser hat Diabetes. Sie war verwirrt.", src)[1] == []
+    words, med = V.source_index(src)[0], V.medical_index(src)
+    for bad in ("Sie bekommt Ibuprofen.", "Er bekommt Metoprolol.", "Gabe von 2 IE Insulin.", "Trinkmenge 1,5 l.",
+                "Insulingabe am Abend.", "Kein Hinweis auf Gastritis.", "2 Tbl. Ramipril.", "Temperatur 38,5 °C."):
+        assert V.medical_problems(bad, words, med), bad
+    for ok in ("Ramipril-Gabe am Morgen.", "Sie trank 800 ML.", "Am 2. Tag war sie ruhig.", "Sie ist im Bad gestürzt."):
+        assert not V.medical_problems(ok, words, med), ok
+
+
+def test_role_filter_drops_other_clients_but_keeps_staff():
+    m = pflege()
+    src = pflege_source(m)
+    pf = V.person_filter(m, "Frau Kaiser", src)
+    assert pf.others == ["Yilmaz"] and {"kaiser", "anna", "clara", "wiese"} <= pf.allowed
+    assert V.person_filter(m, "Wohnbereich 2", src) is None and V.person_filter(m, "", src) is None
+    assert V.person_filter(m, "Kaiser", src).others == ["Yilmaz"]          # sensibler Name ohne Anrede
+    assert V.person_filter(m, "Frau M.", src).others == ["Kaiser", "Yilmaz"]
+    text = ("## Frau Kaiser\n- Sie war verwirrt.\n- Clara informiert die Tochter.\n\n## Herr Yilmaz\n"
+            "- Er ist im Bad gestürzt.\n- Keine Verletzung.\n## Offene Aufgaben\n- Getränke öfter anbieten.")
+    out, dropped = V.ground(text, src, persons=pf)
+    assert out == ("## Frau Kaiser\n- Sie war verwirrt.\n- Clara informiert die Tochter.\n\n## Offene Aufgaben\n"
+                   "- Getränke öfter anbieten.")
+    assert dropped == ["## Herr Yilmaz", "- Er ist im Bad gestürzt.", "- Keine Verletzung."]
+    # Sätze über andere Personen zählen nicht als erfunden: Fassung bleibt, obwohl mehr als die Hälfte fällt
+    out, _ = V.ground("Frau Kaiser war verwirrt. Herr Yilmaz stürzte. Frau Y. lag am Boden. Hr. Yilmaz trank.", src,
+                      persons=pf)
+    assert out == "Frau Kaiser war verwirrt."
+    # Abkürzung mit Anfangsbuchstaben der Person bleibt; Dr. gilt als Fachperson
+    assert V.ground("Frau K. war unruhig. Dr. Brandt kommt am Donnerstag.", src, persons=pf)[1] == []
+
+
+def test_generate_fach_versions():
+    m = pflege()
+    # Arztbrief: Prüfvermerk wird ergänzt, erfundene Dosis fliegt raus
+    llm = FakeLlm("## Anlass\n- Herr Yilmaz ist im Bad gestürzt.\n## Befunde\n- Keine sichtbare Verletzung.\n"
+                  "## Procedere\n- Dr. Brandt kommt am Donnerstag.\n- Er bekommt 400 mg Ibuprofen.")
+    v = V.generate(m, V.VersionRequest("arztbrief", "Herr Yilmaz"), llm, "q", TOOL.DATE)
+    assert v.text.startswith(V.ARZTBRIEF_MARK + "\n\n## Anlass") and "Ibuprofen" not in v.text
+    assert "Eingrenzung: Schreibe nur über Herr Yilmaz." in llm.calls[0][1]
+    # Pflegebericht für eine Person: nichts über den anderen Bewohner
+    llm = FakeLlm("Datum: Montag, 23.11.2026\n## Frau Kaiser\n- Unruhige Nacht, morgens verwirrt.\n"
+                  "- Trinkmenge 800 ml.\n## Herr Yilmaz\n- Sturz im Bad.")
+    v = V.generate(m, V.VersionRequest("pflegebericht", "Frau Kaiser"), llm, "q", TOOL.DATE)
+    assert "Yilmaz" not in v.text and "Sturz" not in v.text and "800 ml" in v.text
+    assert V.label(v) == "Pflegebericht für Frau Kaiser"
+    # Übergabe für einen Bereich: keine Personen-Eingrenzung, keine Medikamentenprüfung
+    llm = FakeLlm("## Frau Kaiser\n- Verwirrt.\n## Herr Yilmaz\n- Sturz im Bad, Dr. Brandt kommt am Donnerstag.")
+    v = V.generate(m, V.VersionRequest("uebergabe_bericht", "Wohnbereich 2"), llm, "q", TOOL.DATE)
+    assert "Herr Yilmaz" in v.text and "Frau Kaiser" in v.text
+    # Hilfeplan mit erfundenen Namen: verworfen
+    bad = FakeLlm("## Ziele\n- Frau Müller übernimmt.\n- Herr Schmidt prüft am 31. März.")
+    assert V.generate(m, V.VersionRequest("hilfeplan"), bad, "q", TOOL.DATE) is None
+    assert V.requests_from_json([{"kind": "hilfeplan"}, {"kind": "arztbrief", "role": "Frau K."}]) == \
+        [V.VersionRequest("hilfeplan"), V.VersionRequest("arztbrief", "Frau K.")]
+
+
+def test_to_fachsystem_text():
+    md = ("Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Befunde:\n- **Keine** sichtbare "
+          "Verletzung [4, 5]. *Keine* Schmerzen.\n  - Kontrolle `morgen`.\n\n\n\n### Procedere\n1. Dr. Brandt kommt.")
+    t = V.to_fachsystem_text(md)
+    assert t == ("Entwurf – ärztlich zu prüfen\n\nANLASS:\n– Sturz im Bad.\n\nBEFUNDE:\n– Keine sichtbare Verletzung. "
+                 "Keine Schmerzen.\n  – Kontrolle morgen.\n\nPROCEDERE:\n1. Dr. Brandt kommt.")
+    assert not re.search(r"[#*`\[\]]", t)
+    assert V.to_fachsystem_text(md, sections_style="label").split("\n")[2] == "Anlass:"
+    crlf = V.to_fachsystem_text(md, crlf=True)
+    assert "\r\n" in crlf and "\n" not in crlf.replace("\r\n", "")
+    # harte Grenze: am Satz- oder Zeilenende gekürzt, Vermerk zählt mit (CRLF doppelt)
+    for limit in (40, 70, 95, 120):
+        for crlf in (False, True):
+            c = V.to_fachsystem_text(md, limit, crlf=crlf)
+            assert len(c) <= limit and c.endswith(V.FACH_CUT), (limit, crlf, c)
+            body = c[:-len(V.FACH_CUT)].rstrip()
+            assert body.endswith((".", "zu prüfen")), c          # keine Überschrift ohne Text am Ende
+    assert V.to_fachsystem_text(md, 10000) == t
+    with pytest.raises(ValueError):
+        V.to_fachsystem_text(md, sections_style="html")
+
+
+def test_field_map():
+    hp = MeetingVersion("x", "hilfeplan", "", "de", "## Ausgangslage\n- Lebt in Wohnbereich 2.\n## Ziele\n- Mehr trinken [3].\n"
+                        "## Vereinbarte Hilfen\n- Getränke öfter anbieten.\n## Nächster Termin\n- Donnerstag")
+    assert V.field_map(hp) == [("Ausgangslage", "– Lebt in Wohnbereich 2."), ("Ziele", "– Mehr trinken."),
+                               ("Hilfen", "– Getränke öfter anbieten."), ("Zuständigkeiten", ""),
+                               ("Nächster Termin", "– Donnerstag")]
+    ab = V.field_map(MeetingVersion("x", "arztbrief", "", "de",
+                                    V.ARZTBRIEF_MARK + "\n\n## Anlass\n- Sturz.\n## Procedere\n- Kontrolle."))
+    assert [f for f, _ in ab] == ["Hinweis", "Anlass", "Anamnese/Verlauf", "Befunde", "Beurteilung", "Procedere"]
+    pb = V.field_map(MeetingVersion("x", "pflegebericht", "", "de",
+                                    "Datum: Montag, 23.11.2026\n## Frau Kaiser\n- Verwirrt.\n## Herr Yilmaz\n- Sturz."))
+    assert pb == [("Datum", "Montag, 23.11.2026"), ("Frau Kaiser", "– Verwirrt."), ("Herr Yilmaz", "– Sturz.")]
+    assert V.field_map(MeetingVersion("x", "kurzfassung", "", "de", "Kurz. Knapp.")) == [("Kurzfassung", "Kurz. Knapp.")]
+
+
+def test_export_writes_fachsystem_text(tmp_path):
+    m = pflege().copy(versions=[
+        MeetingVersion("v1", "pflegebericht", "Frau Kaiser", "de", "Datum: Montag\n## Frau Kaiser\n- Verwirrt [1].", 1, "m"),
+        MeetingVersion("v2", "kurzfassung", "", "de", "Kurz.", 1, "m")])
+    files = export.export_versions(m, tmp_path)
+    txt = tmp_path / "Übergabe Wohnbereich 2 (Pflegebericht für Frau Kaiser).txt"
+    assert files["version1-txt"] == txt and "version2-txt" not in files
+    assert txt.read_bytes().decode("utf-8-sig") == "Datum: Montag\r\n\r\nFRAU KAISER:\r\n– Verwirrt."
+    assert (tmp_path / "Übergabe Wohnbereich 2 (Pflegebericht für Frau Kaiser).md").exists()
+
+
+def test_pc_processor_makes_fach_versions(tmp_path, monkeypatch):
+    # PC und Hausserver: settings.versions mit den neuen Arten läuft ohne weitere Änderung durch
+    lib = core.Library(tmp_path / "lib")
+    proc = core.Processor(lib, core.SettingsStore(tmp_path / "lib"), tmp_path / "docs")
+    m = lib.save(pflege(), {"versions": [{"kind": "uebergabe_bericht", "role": "Wohnbereich 2"},
+                                         {"kind": "arztbrief", "role": "Herr Yilmaz"}]})
+    llm = FakeLlm("## Herr Yilmaz\n- Sturz im Bad, Dr. Brandt kommt am Donnerstag.")
+    llm.close = lambda: None
+    import pkpc.llm
+    monkeypatch.setattr(pkpc.llm, "LocalLlm", lambda *a, **k: llm)
+    proc.make_versions(m.id, catalog.by_id("kompakt"))
+    got = lib.get(m.id)
+    assert [v.kind for v in got.versions] == ["uebergabe_bericht", "arztbrief"]
+    assert got.versions[1].text.startswith(V.ARZTBRIEF_MARK)
+    export.export_all(got, tmp_path / "out")
+    names = {p.name for p in (tmp_path / "out").iterdir()}
+    assert {"Übergabe Wohnbereich 2 (Dienstübergabe für Wohnbereich 2).txt",
+            "Übergabe Wohnbereich 2 (Arztbrief-Entwurf für Herr Yilmaz).txt"} <= names

@@ -1,5 +1,6 @@
-"""Erzeugt app/src/test/resources/versionen_paritaet.json: Prompts, Belegprüfung, „Meine Aufgaben“ und
-Übersetzung der weiteren Fassungen (versions.py).
+"""Erzeugt app/src/test/resources/versionen_paritaet.json: Prompts, Belegprüfung, „Meine Aufgaben“,
+Übersetzung und Fachsystem-Entwürfe (Pflegebericht, Hilfeplan, Arztbrief, Übergabe; Text fürs
+Fachsystem und Felder) der weiteren Fassungen (versions.py).
 
 Beide Seiten (App-Unit-Test VersionsTest und pc/tests/test_versions.py) vergleichen ihre Ausgabe mit
 dieser Datei, so bleiben Handy und PC wortgleich. Nur nach einer gewollten Änderung neu erzeugen:
@@ -43,6 +44,83 @@ def meeting() -> Meeting:
     )
 
 
+def pflege_meeting() -> Meeting:
+    """Dienstübergabe mit zwei Bewohnern (Frau Kaiser, Herr Yilmaz), Medikament und Trinkmenge."""
+    segs = [
+        Segment(0, 0, 6, "Wir beginnen mit Frau Kaiser aus Wohnbereich 2."),
+        Segment(1, 6, 14, "Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt."),
+        Segment(0, 14, 20, "Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen."),
+        Segment(1, 20, 27, "Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an."),
+        Segment(2, 27, 33, "Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung."),
+        Segment(2, 33, 40, "Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an."),
+        Segment(0, 40, 47, "Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend."),
+    ]
+    return Meeting(
+        id="golden-pflege", title="Übergabe Wohnbereich 2", created_at=1795431600000, segments=segs,
+        speakers=[Speaker(0, "Anna Becker"), Speaker(1, "Ben Ott"), Speaker(2, "Clara Wiese")],
+        summary=Summary(
+            "Besprochen wurden Frau Kaiser und Herr Yilmaz.",
+            [Topic("Frau Kaiser", ["Unruhige Nacht, morgens verwirrt.", "Trinkmenge 800 ml, Getränke öfter anbieten."], [1, 3]),
+             Topic("Herr Yilmaz", ["Sturz im Bad ohne sichtbare Verletzung.", "Dr. Brandt kommt am Donnerstag."], [4, 5])],
+            [], [], [], []),
+        tasks=[TaskItem("Tochter von Herrn Yilmaz informieren", "Clara Wiese", "heute Abend", id="p1", ref=6),
+               TaskItem("Getränke öfter anbieten", "alle", "offen", id="p2", ref=3)],
+        sensitive_terms=["Kaiser", "Yilmaz", "Ramipril", "Sturz"], template="FALLBESPRECHUNG",
+    )
+
+
+FACH_CASES = [
+    ("pflegebericht", "", "de", 8192), ("pflegebericht", "Frau Kaiser", "de", 8192), ("hilfeplan", "", "de", 8192),
+    ("hilfeplan", "Klientin Frau Kaiser", "de", 8192),    # „Klientin“: trotzdem intern, keine Anonymisierung
+    ("arztbrief", "Herr Yilmaz", "de", 8192), ("uebergabe_bericht", "", "de", 8192),
+    ("uebergabe_bericht", "Wohnbereich 2", "de", 2400),
+]
+
+# (Text, medizinisch streng, role für die Eingrenzung)
+FACH_GROUNDING = [
+    ("Frau Kaiser bekommt 5 mg Ramipril. Sie bekommt 10 mg Ramipril.", True, ""),
+    ("Frau Kaiser hat Diabetes. Sie war morgens verwirrt. Sie trank 800 ml.", True, ""),
+    ("Frau Kaiser hat Diabetes. Sie war morgens verwirrt. Sie trank 800 ml.", False, ""),
+    ("Herr Yilmaz bekommt Ibuprofen. Er bekommt Metoprolol. Er ist im Bad gestürzt.", True, ""),
+    ("Gabe von 2 IE Insulin. Trinkmenge 1,5 l.", True, ""),
+    ("Ramipril-Gabe am Morgen. Sie trank 800 ML. Kein Hinweis auf Gastritis. 2 Tbl. Ramipril.", True, ""),
+    ("## Frau Kaiser\n- Sie war verwirrt.\n\n## Herr Yilmaz\n- Er ist im Bad gestürzt.\n- Keine Verletzung.\n"
+     "## Offene Aufgaben\n- Getränke öfter anbieten.", False, "Frau Kaiser"),
+    ("Frau Kaiser trinkt wenig. Anders als Herr Yilmaz schläft sie schlecht. Clara informiert die Tochter.", False,
+     "Frau Kaiser"),
+    ("Frau K. war unruhig. Frau Y. ist gestürzt. Sie trank 800 ml.", False, "Frau Kaiser"),
+    ("Frau Kaiser trinkt wenig. Anders als Herr Yilmaz schläft sie schlecht. Clara informiert die Tochter.", False,
+     "Wohnbereich 2"),
+    ("Herr Yilmaz ist gestürzt. Dr. Brandt kommt am Donnerstag. Frau Kaiser war verwirrt.", True, "Herrn Yilmaz"),
+]
+
+FACH_ROLES = ("Frau Kaiser", "Frau M.", "Kaiser", "Wohnbereich 2", "Herrn Yilmaz", "Hr. Ott", "")
+
+FACH_TEXTS = [
+    "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare "
+    "Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n"
+    "## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt "
+    "sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+]
+FACH_LIMITS = [(None, "plain", False), (None, "label", True), (90, "plain", False), (90, "plain", True),
+               (60, "label", False), (12, "plain", False), (5, "plain", False)]
+
+FIELD_TEXTS = [
+    ("hilfeplan", "", "## Ausgangslage\n- Frau Kaiser lebt in Wohnbereich 2.\n## Ziele\n- keine Angaben\n"
+                      "## Vereinbarte Hilfen\n- Getränke öfter anbieten.\n## Nächster Termin\n- Donnerstag\n"
+                      "## Ziele\n- Mehr trinken.\n## Sonstiges\n- Tochter informieren."),
+    ("arztbrief", "Herr Yilmaz", FACH_TEXTS[0]),
+    ("pflegebericht", "Frau Kaiser", FACH_TEXTS[1]),
+    ("pflegebericht", "", "Datum: Montag, 23.11.2026\n## Frau Kaiser\n- Unruhige Nacht.\n## Herr Yilmaz\n- Sturz im Bad."),
+    ("uebergabe_bericht", "", "Kurzer Überblick.\n## Frau Kaiser\n- Verwirrt.\n## Offene Aufgaben\n- Tochter informieren."),
+    ("aktenvermerk", "", "Datum: Montag\nAnwesend: Anna, Ben\nBetreff: Übergabe\nAktenvermerk über die Übergabe."),
+    ("email", "", "Betreff: Übergabe\n\nHallo zusammen,\nkurz die Ergebnisse."),
+    ("kurzfassung", "", "Fünf Sätze. Noch einer."),
+]
+
+
 CASES = [
     ("rolle", "Leitung", "de", 8192), ("rolle", "Team", "de", 8192), ("rolle", "Angehörige von Frau Kaiser", "de", 8192),
     ("rolle", "Kostenträger", "de", 8192), ("rolle", "Hausmeister", "de", 8192),
@@ -66,6 +144,8 @@ REQUESTS = [
     {"kind": "rolle", "role": ""}, {"kind": "unbekannt"}, {"kind": "uebersetzung", "lang": "EN"},
     {"kind": "uebersetzung", "lang": "de"}, {"kind": "uebersetzung", "lang": "xx"},
     {"kind": "meine_aufgaben", "role": "Clara Wiese"}, {"kind": "kurzfassung", "lang": "xx"}, "kaputt",
+    {"kind": "pflegebericht"}, {"kind": "arztbrief", "role": "Frau Kaiser"}, {"kind": "arztbrief", "role": "frau kaiser"},
+    {"kind": "uebergabe_bericht", "role": "Wohnbereich 2"}, {"kind": "hilfeplan", "lang": "en"},
 ]
 
 TRANSLATION_ANSWER = """H0: Minutes
@@ -89,6 +169,39 @@ A1: Submit application to the funding body
 A2: Prepare February duty roster
 A3: Clarify cover
 X9: ignored"""
+
+
+def _pf(pf):
+    return None if pf is None else {"allowed": sorted(pf.allowed), "others": list(pf.others)}
+
+
+def fach() -> dict:
+    m = pflege_meeting()
+    source = V.protocol_text(m, DATE) + "\n\n" + V.transcript_text(m, 60000)
+    cases = []
+    for kind, role, lang, ctx in FACH_CASES:
+        system, user = V.build_prompt(m, kind, role, lang, DATE, ctx)
+        cases.append({"kind": kind, "role": role, "lang": lang, "context": ctx, "system": system, "user": user})
+    ground = []
+    for text, medical, role in FACH_GROUNDING:
+        out, dropped = V.ground(text, source + "\n" + role, [], medical, V.person_filter(m, role, source))
+        ground.append({"text": text, "medical": medical, "role": role, "result": out, "dropped": dropped})
+    plain = []
+    for text in FACH_TEXTS:
+        for limit, style, crlf in FACH_LIMITS:
+            plain.append({"text": text, "maxChars": limit, "style": style, "crlf": crlf,
+                          "result": V.to_fachsystem_text(text, limit, style, crlf)})
+    fields = [{"kind": k, "role": r, "text": t,
+               "fields": [list(f) for f in V.field_map(MeetingVersion("x", k, r, "de", t))]} for k, r, t in FIELD_TEXTS]
+    return {
+        "meeting": meeting_to_json(m), "source": source, "cases": cases, "grounding": ground,
+        "personTerms": V.person_terms(m, source),
+        "personFilter": [{"role": r, "filter": _pf(V.person_filter(m, r, source))} for r in FACH_ROLES],
+        "plain": plain, "fields": fields,
+        "finish": [[k, t, V.finish(k, t)] for k, t in (("arztbrief", "## Anlass\n- Sturz."),
+                                                       ("arztbrief", V.ARZTBRIEF_MARK + "\n\n## Anlass"),
+                                                       ("pflegebericht", "- Sturz."))],
+    }
 
 
 def golden() -> dict:
@@ -130,9 +243,12 @@ def golden() -> dict:
         "labels": [[k, r, lang, V.label(MeetingVersion("x", k, r, lang))] for k, r, lang in
                    (("rolle", "Leitung", "de"), ("kurzfassung", "", "de"), ("email", "", "de"),
                     ("aktenvermerk", "", "de"), ("leichte_sprache", "", "de"), ("meine_aufgaben", "Anna", "de"),
-                    ("uebersetzung", "", "en"), ("uebersetzung", "", "uk"))],
+                    ("uebersetzung", "", "en"), ("uebersetzung", "", "uk"), ("pflegebericht", "", "de"),
+                    ("pflegebericht", " Frau M. ", "de"), ("hilfeplan", "", "de"), ("arztbrief", "Herr Yilmaz", "de"),
+                    ("uebergabe_bericht", "Wohnbereich 2", "de"))],
         "cleaned": [[raw, V.clean_output(raw)] for raw in
                     ("```\nText [3] mit Beleg [4, 5].\n\n\n\nZweiter Absatz.   \n```", "<think>x</think> Kurz.")],
+        "fach": fach(),
     }
 
 

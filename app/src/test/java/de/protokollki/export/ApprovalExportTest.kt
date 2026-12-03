@@ -105,7 +105,20 @@ class ApprovalExportTest {
         assertTrue(buildBlocks(general, utc).none { it is Block.Signatures })
         val a = approved(general)
         val sig = buildBlocks(a, utc).filterIsInstance<Block.Signatures>().single()
-        assertEquals(listOf("Protokollführung"), sig.lines.map { it.role })
+        assertEquals("Unterschrift ohne Rolle der Vorlage als „Unterschrift“", listOf("Protokollführung", "Unterschrift"), sig.lines.map { it.role })
+    }
+
+    @Test
+    fun changedAfterApprovalIsMarkedAsDraft_andPcSignatureShown() {
+        val a = approved()
+        val changed = a.copy(summary = a.summary.copy(overview = "Nachträglich geändert"))
+        val ap = buildBlocks(changed, utc).filterIsInstance<Block.Approval>().single()
+        assertEquals(listOf("Entwurf (geändert nach Freigabe)"), ap.lines)
+        // am PC freigegeben: eine Unterschrift in approval.signature
+        val pc = meeting.copy(approval = de.protokollki.data.Approval(de.protokollki.data.ApprovalStatus.FREIGEGEBEN, "Clara", 86_400_000L,
+            Freigabe.contentHash(meeting), png))
+        val lines = buildBlocks(pc, utc).filterIsInstance<Block.Signatures>().single().lines
+        assertEquals(SignatureLine("Unterschrift", "Clara", png, "02.01.1970"), lines.last())
     }
 
     @Test

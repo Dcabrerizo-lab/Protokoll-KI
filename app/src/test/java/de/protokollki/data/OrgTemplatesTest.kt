@@ -139,4 +139,30 @@ class OrgTemplatesTest {
         assertEquals("", copy.orgName)
         assertTrue(copy.id.startsWith(CustomTemplate.ID_PREFIX))
     }
+
+    @Test
+    fun orgFirstForDisplayAndMoveStaysWithinGroup() {
+        TemplateStore.save(user("eigen-1", "A"))
+        TemplateStore.applyOrgTemplates(listOf(org("org-1", "Haus"), org("org-2", "Fall")))
+        TemplateStore.save(user("eigen-2", "B"))
+        // gespeichert: A, Haus, Fall, B – angezeigt: Vorlagen der Einrichtung zuerst
+        assertEquals(listOf("eigen-1", "org-1", "org-2", "eigen-2"), TemplateStore.templates.value.map { it.id })
+        assertEquals(listOf("org-1", "org-2", "eigen-1", "eigen-2"), orgFirst(TemplateStore.templates.value).map { it.id })
+        // B nach oben: springt über die Vorlagen der Einrichtung zu A
+        TemplateStore.move("eigen-2", -1)
+        assertEquals(listOf("eigen-2", "eigen-1"), orgFirst(TemplateStore.templates.value).filterNot { it.isOrg }.map { it.id })
+        // ganz oben bzw. unten in der Gruppe: nichts passiert
+        TemplateStore.move("eigen-2", -1)
+        TemplateStore.move("eigen-1", 1)
+        assertEquals(listOf("org-1", "org-2", "eigen-2", "eigen-1"), orgFirst(TemplateStore.templates.value).map { it.id })
+    }
+
+    @Test
+    fun applyMarksUpdateTimeOnlyWhenChanged() {
+        val before = TemplateStore.orgUpdatedAt.value
+        assertFalse(TemplateStore.applyOrgTemplates(emptyList()))
+        assertEquals(before, TemplateStore.orgUpdatedAt.value)
+        assertTrue(TemplateStore.applyOrgTemplates(listOf(org("org-1"))))
+        assertTrue(TemplateStore.orgUpdatedAt.value >= before && TemplateStore.orgUpdatedAt.value > 0L)
+    }
 }

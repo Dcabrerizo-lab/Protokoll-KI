@@ -1,6 +1,5 @@
 package de.protokollki.data
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
@@ -10,8 +9,7 @@ import org.junit.Test
 /** Versionsverlauf: Mitschreiben bei Änderungen, Schnappschuss, Wiederherstellen, Vergleich, Obergrenzen. */
 class HistoryTest {
 
-    private val golden = JSONObject(javaClass.classLoader!!.getResource("freigabe_faelle.json")!!.readText())
-    private val base = meetingFromJson(golden.getJSONArray("faelle").getJSONObject(0).getJSONObject("meeting"))
+    private val base = FreigabeFixture.meeting()
 
     private fun track(old: Meeting?, new: Meeting, at: Long, action: String? = null, note: String = "") =
         History.track(old, new, "Tester", at, action, note)
