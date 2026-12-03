@@ -42,6 +42,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import zipfile
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -508,6 +509,27 @@ class Job:
     template_id: str | None = None    # Vorlage der Besprechung (wird mit dem letzten Auftrag vergessen)
 
 
+APPROVED_ERROR = "Protokoll ist freigegeben"
+
+
+class ProtocolApproved(Exception):
+    """Die geschickte Besprechung ist freigegeben: Protokoll und Aufgaben dürfen nicht überschrieben werden."""
+
+    def __init__(self):
+        super().__init__(f"{APPROVED_ERROR}. Für eine neue Auswertung zuerst die Freigabe aufheben "
+                         "(Protokoll ändern oder neu erstellen).")
+
+
+def package_is_approved(upload: Path) -> bool:
+    try:
+        with zipfile.ZipFile(upload) as z:
+            m = json.loads(z.read("protokoll.json").decode("utf-8")).get("meeting") or {}
+    except Exception:  # noqa: BLE001
+        return False
+    a = m.get("approval")
+    return isinstance(a, dict) and a.get("status") == "freigegeben"
+
+
 class Jobs:
     def __init__(self, root: Path, cfg: Config, model_set: catalog.ModelSet, make_processor=None,
                  work: Path | None = None):
@@ -532,6 +554,8 @@ class Jobs:
     def submit(self, upload: Path, device: str, protected: bool = False, key: bytes | None = None) -> Job:
         if protected and (key is None or not crypto_available()):
             raise ValueError("Geschützter Auftrag braucht einen Schlüssel vom Gerät")
+        if package_is_approved(upload):     # freigegebenes Protokoll nie überschreiben
+            raise ProtocolApproved()
         mid = package.meeting_id(upload)
         with self.lock:
             same = [j for j in self.jobs.values() if j.meeting_id == mid]
@@ -940,6 +964,8 @@ def make_handler(haus: Haus):
                             job = haus.jobs.submit(up, did, protected, key)
                         except PermissionError as e:
                             return self._err(409, str(e))
+                        except ProtocolApproved as e:
+                            return self._json(409, {"error": str(e), "code": "freigegeben"})
                     finally:
                         up.unlink(missing_ok=True)
                     return self._json(202, {"jobId": job.id, "protected": job.protected})

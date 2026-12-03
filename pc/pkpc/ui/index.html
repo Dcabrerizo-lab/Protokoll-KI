@@ -610,7 +610,10 @@ function renderResult(m) {
   } else if (tab === "aufgaben") content = tasksHtml(m);
   else if (tab === "transkript") content = transcriptHtml(m);
   else if (tab === "personen") content = peopleHtml(m);
+  else if (tab === "verlauf") content = historyHtml(m);
   return `<div class="card" style="padding:14px 16px">
+    <div class="row" style="margin-bottom:10px">${approvalChip(m)}<span class="spacer"></span>
+      <button class="btn small ${m.approvalValid ? "" : "primary"}" onclick="approveDlg()" title="Protokoll freigeben (Name, optional Unterschrift)">✔ ${m.approvalValid ? "Erneut freigeben" : "Freigeben"}</button></div>
     <div class="row">
       <button class="btn primary" onclick="openFile('docx')" ${files.docx ? "" : "disabled"}>📝 Word öffnen</button>
       <button class="btn" onclick="openFile('pdf')" ${files.pdf ? "" : "disabled"}>📄 PDF öffnen</button>
@@ -625,9 +628,54 @@ function renderResult(m) {
     </div>
     ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:12px"></audio>` : ""}
   </div>
-  <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"]]
+  <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"], ["verlauf", `Verlauf (${(m.history || []).length})`]]
     .map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="tab='${k}';render()">${l}</button>`).join("")}</div>
   <div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">${content}</div>`;
+}
+
+// ------------------------------------------------------------------ Freigabe
+function fmtStamp(ms) { const d = new Date(ms); return d.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}); }
+function approvalChip(m) {
+  const a = m.approval;
+  if (m.approvalValid) return `<span class="chip ok" title="Prüfsumme ${esc(a.contentHash)}">✔ Freigegeben von ${esc(a.by)} am ${fmtStamp(a.at)}</span>`;
+  const was = (a && (a.at || a.contentHash)) || (m.history || []).some(h => h.action === "freigegeben");
+  return was ? `<span class="chip err">Entwurf (geändert nach Freigabe)</span>` : `<span class="chip">Entwurf</span>`;
+}
+function historyHtml(m) {
+  const h = (m.history || []).slice().reverse();
+  if (!h.length) return `<div class="empty">Noch keine Freigabe oder Änderung nach Freigabe.</div>`;
+  return `<table class="tasks"><tr><th style="width:150px">Zeit</th><th style="width:22%">Von</th><th>Aktion</th><th style="width:110px">Prüfsumme</th></tr>
+    ${h.map(x => `<tr><td>${fmtStamp(x.at)}</td><td>${esc(x.by)}</td><td>${esc(x.action)}${x.note ? ` <span class="muted">– ${esc(x.note)}</span>` : ""}</td>
+      <td><code style="font-size:12px">${esc((x.contentHash || "").slice(0, 12))}</code></td></tr>`).join("")}</table>`;
+}
+let sigDirty = false;
+function approveDlg() {
+  const name = (M.approval && M.approval.by) || (S.settings && S.settings.ownName) || "";
+  modal(`<h2>Protokoll freigeben</h2>
+    <p class="muted">Die Freigabe wird mit Name, Zeitpunkt und Prüfsumme des Inhalts in Word, PDF und Markdown vermerkt. Spätere Änderungen setzen das Protokoll wieder auf Entwurf.</p>
+    <div class="field"><label>Freigegeben von</label><input type="text" id="apBy" value="${esc(name)}" placeholder="Vor- und Nachname"></div>
+    <div class="field"><label>Unterschrift (optional)</label>
+      <canvas id="apSig" width="560" height="160" style="width:100%;max-width:560px;height:160px;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
+      <div class="row"><button class="btn ghost small" onclick="clearSig()">Unterschrift löschen</button></div></div>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" onclick="doApprove()">✔ Freigeben</button></div>`);
+  sigDirty = false;
+  const c = $("#apSig"), g = c.getContext("2d");
+  g.lineWidth = 2.5; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#111827";
+  let down = false;
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = pos(e); g.beginPath(); g.moveTo(x, y); };
+  c.onpointermove = e => { if (!down) return; const [x, y] = pos(e); g.lineTo(x, y); g.stroke(); sigDirty = true; };
+  c.onpointerup = c.onpointercancel = () => { down = false; };
+}
+function clearSig() { const c = $("#apSig"); c.getContext("2d").clearRect(0, 0, c.width, c.height); sigDirty = false; }
+async function doApprove() {
+  const by = $("#apBy").value.trim();
+  if (!by) { toast("Bitte den Namen angeben, unter dem freigegeben wird."); return; }
+  const signature = sigDirty ? $("#apSig").toDataURL("image/png") : "";
+  try { await api(`/api/meeting/${M.id}/approve`, {by, signature}); }
+  catch (e) { toast(e.message, 6000); return; }
+  closeModal(); M = await api(`/api/meeting/${M.id}`); render(); toast("Protokoll freigegeben, Word und PDF aktualisiert.");
 }
 
 function followHtml(m) {
@@ -847,10 +895,11 @@ function undoToast(msg) {
   e._t = setTimeout(() => e.classList.remove("on", "undo"), 8000);
 }
 async function applyEdit(body, msg) {
-  const snap = snapshot();
+  const snap = snapshot(), wasValid = !!M.approvalValid;
   await api(`/api/meeting/${M.id}/update`, body);
   undoSnap = snap;
-  M = await api(`/api/meeting/${M.id}`); render(); undoToast(msg);
+  M = await api(`/api/meeting/${M.id}`); render();
+  undoToast(wasValid && !M.approvalValid ? T(msg) + " " + T("Nach der Freigabe geändert: wieder Entwurf.") : msg);
 }
 async function undoEdit() {
   if (!undoSnap) return;

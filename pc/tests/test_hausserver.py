@@ -358,3 +358,45 @@ def test_protected_log_has_no_device(server, tmp_path, caplog):
     text = caplog.text
     assert "Geschützter Auftrag" in text
     assert did not in text and "Vorsitz" not in text and "MAV" not in text
+
+
+# ---------------------------------------------------------------- Einwilligung, Freigabe, Verlauf
+
+def _package_with(path, **kw):
+    from pkpc.model import HistoryEntry, MeetingConsent
+    m = Meeting(id="m-f", title="Teambesprechung", created_at=1764590000000, audio_file="",
+                status="RECORDED", consent=MeetingConsent("gesprochen", 1764590000000, ["Anna"], "Ja.", 0.0, 8.0),
+                history=[HistoryEntry(1764590100000, "Anna", "geändert", "ab" * 32, "nach Freigabe geändert", "H4sI")],
+                **kw)
+    return m, package.write(path, package.Package(m, created_by="android"), None)
+
+
+def test_new_fields_pass_through_unchanged(server, tmp_path):
+    from pkpc.model import Approval, meeting_to_json
+    haus, url = server
+    m, pkg = _package_with(tmp_path / "x.protokoll",
+                           approval=Approval("entwurf", "Anna", 1764590050000, "ab" * 32, "", extra={"neu": True}))
+    out = paired(haus, url).run(pkg, tmp_path / "ergebnis.protokoll", poll=0.1)
+    with zipfile.ZipFile(out) as z:
+        got = json.loads(z.read("protokoll.json"))["meeting"]
+    sent = meeting_to_json(m)
+    for k in ("consent", "approval", "history"):
+        assert got[k] == sent[k], k
+    assert got["summary"]["overview"] == "Fertig vom Server"
+
+
+def test_approved_protocol_is_rejected(server, tmp_path):
+    from pkpc.model import Approval
+    haus, url = server
+    _, pkg = _package_with(tmp_path / "x.protokoll", approval=Approval("freigegeben", "Anna", 1764590050000, "ab" * 32))
+    c = paired(haus, url)
+    # direkt an den Server: 409 mit deutlicher Meldung, nichts angenommen
+    st, raw = c._req("POST", "/api/v1/jobs", pkg.read_bytes(), "application/zip")
+    body = json.loads(raw)
+    assert st == 409 and body["code"] == "freigegeben" and body["error"].startswith("Protokoll ist freigegeben")
+    assert haus.jobs.jobs == {} and not any((haus.work / "meetings").iterdir())
+    with pytest.raises(hausclient.ProtocolApprovedError, match="freigegeben"):
+        c.submit(pkg)
+    with pytest.raises(hausclient.ProtocolApprovedError):     # run sendet gar nicht erst
+        c.run(pkg, tmp_path / "e.protokoll", poll=0.1)
+    assert issubclass(hausclient.ProtocolApprovedError, hausclient.HausError)

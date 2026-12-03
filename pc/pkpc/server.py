@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dataclasses import replace
 
-from . import __version__, branchen, catalog, core, edits, hardware, online, package, recorder
+from . import __version__, approval, branchen, catalog, core, edits, hardware, online, package, recorder
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_from_json, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -176,7 +176,26 @@ class App:
         d["folder"] = self.lib.extra.get(mid, {}).get("folder", "")
         d["hasAudio"] = bool(m.audio_file) and Path(m.audio_file).exists()
         d["timing"] = self.lib.extra.get(mid, {}).get("timing", {})
+        d["contentHash"] = approval.content_hash(m)
+        d["approvalValid"] = approval.approval_valid(m)
         return d
+
+    def editor_name(self) -> str:
+        """Name für den Verlauf bei Änderungen am PC (eigener Name aus den Einstellungen)."""
+        return (getattr(self.settings.value, "own_name", "") or "").strip() or "PC"
+
+    def approve(self, mid: str, body: dict) -> dict:
+        """Protokoll freigeben (Name, optional Unterschrift als Base64-PNG)."""
+        m = self.lib.get(mid)
+        if m is None:
+            raise ValueError("Besprechung nicht gefunden.")
+        if m.status != "DONE":
+            raise ValueError("Nur fertige Protokolle können freigegeben werden.")
+        by = str(body.get("by") or "").strip() or self.editor_name()
+        sig = str(body.get("signature") or "")
+        out = self.lib.update(mid, lambda x: approval.approve(x, by, sig))
+        self.proc.write_outputs(out)
+        return {"approval": meeting_to_json(out)["approval"], "approvalValid": approval.approval_valid(out)}
 
     # ------------------------------------------------------------ Aktionen
 
@@ -212,10 +231,16 @@ class App:
         self.lib.update(mid, ch)
         if body.get("keepEdits") is False:     # „Alles neu erstellen“: Handänderungen verwerfen
             self.lib.update(mid, edits.clear_protocol_edits)
+        # neu erstellen ändert den Inhalt: Freigabe aufheben, freigegebener Stand bleibt im Verlauf
+        self.lib.update(mid, lambda m: approval.demote(m, m, self.editor_name(), approval.NOTE_REGENERATED))
         self.proc.enqueue(mid, summary_only=bool(body.get("summaryOnly")))
 
     def update_meeting(self, mid: str, body: dict) -> None:
-        def ch(m: Meeting) -> Meeting:
+        def ch(orig: Meeting) -> Meeting:
+            # nach einer Freigabe: Änderung am Inhalt -> Verlaufseintrag, Status zurück auf Entwurf
+            return approval.after_edit(orig, change(orig), self.editor_name())
+
+        def change(m: Meeting) -> Meeting:
             m = _apply_edits(m, body)
             kw = {}
             if "title" in body and str(body["title"]).strip():
@@ -618,6 +643,9 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/replace-count", p)
                 if m:
                     return self._json(app.replace_count(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/approve", p)
+                if m:
+                    return self._json(app.approve(m.group(1), b))
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(update|delete)", p)
                 if m:
                     if m.group(2) == "delete":
