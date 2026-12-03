@@ -2,7 +2,6 @@ package de.protokollki.engine
 
 import android.content.Context
 import de.protokollki.data.MeetingRepository
-import de.protokollki.i18n.Lang
 import de.protokollki.i18n.Texts
 import de.protokollki.i18n.Tr
 import kotlinx.coroutines.CoroutineScope
