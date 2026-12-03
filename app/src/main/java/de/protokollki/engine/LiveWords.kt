@@ -74,6 +74,18 @@ object LiveWords {
             return null
         }
 
+        /**
+         * Fenster mit diesen Grenzen, gleich mit welcher Verstärkung (nur für den Vorlauf, [LlmVorlauf]: dort
+         * zählt die beste Schätzung; die Verarbeitung nimmt weiter nur exakt passende Fenster).
+         */
+        fun findBounds(start: Float, end: Float): Window? {
+            for (k in key(start) - 1..key(start) + 1) {
+                val w = byStart[k] ?: continue
+                if (abs(w.start - start) <= BOUND_TOLERANCE && abs(w.end - end) <= BOUND_TOLERANCE) return w
+            }
+            return null
+        }
+
         private fun key(t: Float) = Math.round(t * 1000.0)
     }
 

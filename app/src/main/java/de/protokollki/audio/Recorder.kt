@@ -364,6 +364,9 @@ object Recorder {
         val ctx = appContext ?: return
         runCatching { LiveTranscriber.start(ctx, id, audioFile) }
             .onFailure { Log.w(TAG, "Live-Mitschrift nicht gestartet", it) }
+        // Protokoll-Prompt schon während der Aufnahme einlesen (nutzt die Live-Mitschrift)
+        runCatching { de.protokollki.engine.LlmVorlauf.start(ctx, id, audioFile) }
+            .onFailure { Log.w(TAG, "Vorlauf nicht gestartet", it) }
     }
 
     /** Wie [captureLoop], aber aus einer Datei statt vom Mikrofon (nur Tests, siehe [testSource]). */
@@ -472,6 +475,7 @@ object Recorder {
         runCatching {
             LiveTranscriber.recordingFinished(id, samples, continueAfter = samples > 0L && AppSettings.state.value.autoProcess)
         }
+        runCatching { de.protokollki.engine.LlmVorlauf.recordingFinished(id) }
         if (samples <= 0L) {
             markError(id, error ?: "Die Aufnahme ist leer.")
         } else {

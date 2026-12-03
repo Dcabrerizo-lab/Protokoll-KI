@@ -28,15 +28,42 @@ interface TextModel {
         complete(system, user, maxTokens, temperature, grammar, progress)
 }
 
-class LocalLlmModel(private val llm: LocalLlm) : TextModel {
+/** [draft]: während der Aufnahme eingelesener Prompt ([LlmVorlauf]); genutzt, soweit er mit dem Prompt übereinstimmt. */
+class LocalLlmModel(private val llm: LocalLlm, private val draft: String? = null) : TextModel {
     override val contextSize get() = llm.contextSize
     override fun countTokens(text: String) = llm.countTokens(text)
     override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
                           grammar: String?, progress: LlmProgress?) =
-        llm.complete(system, user, maxTokens, temperature, grammar, progress = progress)
+        llm.complete(system, user, maxTokens, temperature, grammar, progress = progress, draft = draft)
     override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
                                 grammar: String?, progress: LlmProgress?, cachePrefix: String) =
-        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), progress)
+        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), progress, draft)
+}
+
+/**
+ * Nimmt den ersten Modellaufruf eines Ablaufs auf, ohne zu rechnen: [run] liefert Systemtext, Nutzertext und
+ * Cache-Stufen genau so, wie der Ablauf sie dem Modell geben würde (für den Vorlauf während der Aufnahme).
+ * [contextSize] = Kontext, mit dem später wirklich gerechnet wird (bestimmt die Aufteilung langer Besprechungen).
+ */
+class PromptCapture(private val tokens: (String) -> Int, override val contextSize: Int) : TextModel {
+    data class Call(val system: String, val user: String, val cacheLevels: String?, val maxTokens: Int)
+
+    private class Captured(val call: Call) : RuntimeException(null, null, false, false)
+
+    override fun countTokens(text: String) = tokens(text)
+    override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                          grammar: String?, progress: LlmProgress?): String =
+        throw Captured(Call(system, user, null, maxTokens))
+    override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
+                                grammar: String?, progress: LlmProgress?, cachePrefix: String): String =
+        throw Captured(Call(system, user, ProtocolGenerator.cacheLevels(cachePrefix), maxTokens))
+
+    /** Erster Modellaufruf in [block] (null, wenn [block] keinen macht). */
+    fun run(block: (TextModel) -> Unit): Call? = try {
+        block(this); null
+    } catch (c: Captured) {
+        c.call
+    }
 }
 
 /**
@@ -108,6 +135,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val invited = participants.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val voices = segments.map { nameOf(it.speakerId) }.distinct()
         val date = SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.GERMAN).format(Date(dateMillis))
+        val notesBlock = MeetingContext.promptBlock(notes, segments, Lang.DE)
         val header = buildString {
             append("Besprechung: $title\nDatum: $date\nTeilnehmende: ${voices.joinToString(", ")}")
             if (invited.isNotEmpty()) append("\nTeilnehmende laut Einladung: ${invited.joinToString(", ")}")
@@ -126,9 +154,14 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
             }
             // Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
-            MeetingContext.promptBlock(notes, segments, Lang.DE).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
+            notesBlock.takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
         }.trimEnd()
         val head = templateHead(custom?.let { customRule(it) }, header)
+        // Protokoll in einem Durchgang: was sich bis zum Ende der Aufnahme noch ändern kann (Stimmen, Schreibweisen
+        // aus dem Transkript, Notizen), steht HINTER dem Transkript. So bleibt der Prompt-Anfang bis tief ins
+        // Transkript gleich und kann schon während der Aufnahme eingelesen werden ([LlmVorlauf]).
+        val split = splitHeader(title, date, voices, invited, custom, template, vocabulary, agenda, openTasks, notesBlock)
+        val stableHead = templateHead(custom?.let { customRule(it) }, split.first)
 
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")
@@ -153,7 +186,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
         if (wantSummary) {
-            val material = if (chunks.size == 1) "Transkript:\n" + chunks[0] else {
+            val single = chunks.size == 1
+            val material = if (single) "Transkript:\n" + chunks[0] + split.second.let { if (it.isEmpty()) "" else "\n\n$it" } else {
                 chunks.mapIndexed { i, c ->
                     val label = "Fasse Abschnitt ${i + 1} von ${chunks.size} zusammen …"
                     if (!prog(label)) throw LlmException("Abgebrochen")
@@ -168,12 +202,13 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             if (!prog(label)) throw LlmException("Abgebrochen")
             // Notizen vieler Abschnitte können zusammen zu lang werden: dann gleichmäßig kürzen
             var fitted = material
+            val sHead = if (single) stableHead else head
             for (attempt in 0 until 12) {
-                val tokens = model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, head, fitted))
+                val tokens = model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, sHead, fitted))
                 if (tokens + summaryMax + 64 <= ctx) break
                 fitted = shortenEvenly(fitted, 0.8)
             }
-            raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, head, fitted),
+            raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, sHead, fitted),
                 summaryMax, 0.2f, sGrammar, llmProgress { prog(label, it) }, fixedPart(SUMMARY_PROMPT, extras))
             step++
         } else {
@@ -393,6 +428,38 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
                 }
                 append('\n').append(CUSTOM_RULE_TAIL)
             }
+        }
+
+        /**
+         * Kopfdaten getrennt nach Beständigkeit: (vor dem Transkript, steht schon zu Beginn der Aufnahme fest;
+         * hinter dem Transkript, kann sich bis zum Ende noch ändern: Stimmen, Schreibweisen, Notizen).
+         */
+        internal fun splitHeader(title: String, date: String, voices: List<String>, invited: List<String>,
+                                 custom: CustomTemplate?, template: ProtocolTemplate, vocabulary: List<String>,
+                                 agenda: List<String>, openTasks: List<OpenTask>, notesBlock: String): Pair<String, String> {
+            val stable = buildString {
+                append("Besprechung: $title\nDatum: $date")
+                if (invited.isNotEmpty()) append("\nTeilnehmende laut Einladung: ${invited.joinToString(", ")}")
+                if (custom != null) append("\nArt: ${CustomTemplate.cleanTitle(custom.name)}")
+                else if (template != ProtocolTemplate.ALLGEMEIN) append("\nArt: ${template.label}")
+                if (agenda.isNotEmpty()) {
+                    append("\nTagesordnung:\n")
+                    agenda.forEachIndexed { i, t -> append("TOP ${i + 1}: $t\n") }
+                }
+                if (openTasks.isNotEmpty()) {
+                    append("\nOffene Aufgaben aus früheren Besprechungen:\n")
+                    openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
+                }
+            }.trimEnd()
+            val late = buildString {
+                append("Teilnehmende: ${voices.joinToString(", ")}")
+                if (vocabulary.isNotEmpty()) {
+                    append("\nRichtige Schreibweise von Namen und Fachbegriffen: ")
+                    append(vocabulary.take(60).joinToString(", "))
+                }
+                if (notesBlock.isNotEmpty()) append("\n").append(notesBlock)
+            }.trimEnd()
+            return stable to late
         }
 
         /** Vorlagen-Regel vor den Kopfdaten (ohne Regel: nur die Kopfdaten, wie bei eingebauten Vorlagen). */

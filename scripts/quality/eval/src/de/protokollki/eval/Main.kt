@@ -24,6 +24,8 @@ import java.io.File
  * PK_ONLY (Komma-Liste von Szenarien), PK_GROUP (normal/hart/neu).
  * PK_REPLAY=<log|jsonl>: statt eines Modells die dort aufgezeichneten Modellantworten wiederverwenden
  * (prüft Änderungen an der Nachbearbeitung lokal in Sekunden; Stufe und Variante aus der Aufzeichnung).
+ * PK_VORLAUF=<Anteil>, z. B. 0.8: wie während einer Aufnahme vorab den Prompt aus den ersten 80 % der Beiträge
+ * einlesen (LlmVorlauf in der App) und das Protokoll dann mit diesem Vorlauf schreiben.
  */
 fun main(args: Array<String>) {
     val scenarios = JSONArray(File(args[0]).readText())
@@ -61,19 +63,38 @@ fun main(args: Array<String>) {
         }
         if (model is ReplayModel) { if (!model.select(name, variant)) continue }
         model.reset()
-        val t0 = System.currentTimeMillis()
         val lang = Lang.of(sc.optString("language", "de"))
-        val r = runCatching {
-            ProtocolGenerator(model, compactJson = stage == "kompakt", language = lang).generate(name, monday, segments, speakers, wantSummary = true,
+        fun gen(m: TextModel, segs: List<Segment>) =
+            ProtocolGenerator(m, compactJson = stage == "kompakt", language = lang).generate(name, monday, segs,
+                speakers.filter { s -> segs.any { it.speakerId == s.id } }, wantSummary = true,
                 agenda = sc.getJSONArray("agenda").strs(), openTasks = open,
                 template = ProtocolTemplate.of(sc.getString("template")), vocabulary = vocab,
                 participants = participants) { _, _ -> true }
+        // Vorlauf wie während der Aufnahme: Prompt aus dem Anfang der Besprechung einlesen
+        val vorlauf = System.getenv("PK_VORLAUF")?.toDoubleOrNull()
+        var vorlaufMs = 0L
+        var vorlaufTokens = 0
+        model.draft = null
+        if (vorlauf != null && model is LlmModel) {
+            val part = segments.take(kotlin.math.ceil(segments.size * vorlauf).toInt().coerceAtLeast(1))
+            val call = de.protokollki.engine.PromptCapture(model::countTokens, model.contextSize).run { gen(it, part) }
+            if (call != null) {
+                val f = File.createTempFile("pk-vorlauf", ".kv").also { it.delete() }
+                val tv = System.currentTimeMillis()
+                vorlaufTokens = model.prefill(call.system, call.user, call.cacheLevels, f.path)
+                vorlaufMs = System.currentTimeMillis() - tv
+                model.draft = f.path
+            }
         }
+        val t0 = System.currentTimeMillis()
+        val r = runCatching { gen(model, segments) }
         val ms = System.currentTimeMillis() - t0
+        model.draft?.let { File(it).delete(); File("$it.tok").delete() }
         val res = JSONObject().put("stage", (model as? ReplayModel)?.stage ?: stage).put("variant", variant).put("scenario", name)
             .put("group", sc.getString("group")).put("ms", ms).put("llm_calls", model.calls)
             .put("prompt_tokens", model.promptTokens).put("out_chars", model.outChars)
             .put("voices", sc.getJSONArray("voices"))
+        if (vorlauf != null) res.put("vorlauf_ms", vorlaufMs).put("vorlauf_tokens", vorlaufTokens)
         r.onFailure { res.put("error", it.toString()) }
         r.onSuccess { g ->
             res.put("overview", g.summary.overview)
@@ -128,11 +149,18 @@ private class ReplayModel(val data: Map<Pair<String, String>, Pair<String, List<
 
 private abstract class CountingModel : TextModel {
     var calls = 0; var promptTokens = 0; var outChars = 0
+    /** Vorlauf-Datei für die nächsten Aufrufe (PK_VORLAUF). */
+    var draft: String? = null
     val raws = mutableListOf<String>()
     fun reset() { calls = 0; promptTokens = 0; outChars = 0; raws.clear() }
     fun record(system: String, user: String, out: String) {
         calls++; promptTokens += countTokens(system) + countTokens(user); outChars += out.length; raws += out
     }
+}
+
+/** Echtes Sprachmodell (kann vorab einlesen). */
+private abstract class LlmModel : CountingModel() {
+    abstract fun prefill(system: String, user: String, levels: String?, file: String): Int
 }
 
 private fun openModel(): CountingModel {
@@ -157,13 +185,15 @@ private fun openModel(): CountingModel {
     // wie in der App: gleichbleibende Anweisungsteile vorberechnet ablegen und wiederverwenden
     if (System.getenv("PK_PREFIX_CACHE") != "0")
         LlamaNative.setCacheDir(h, java.nio.file.Files.createTempDirectory("pk-prefix").toString())
-    return object : CountingModel() {
+    return object : LlmModel() {
+        override fun prefill(system: String, user: String, levels: String?, file: String) =
+            LlamaNative.prefill(h, system, if (noThink) "$user /no_think" else user, levels, file, 64, null)
         override val contextSize = LlamaNative.contextSize(h)
         override fun countTokens(text: String) = LlamaNative.countTokens(h, text)
         fun run(system: String, user: String, maxTokens: Int, temperature: Float,
                 grammar: String?, progress: LlmProgress?, prefix: String?): String {
             val out = LlamaNative.complete(h, system, if (noThink) "$user /no_think" else user,
-                maxTokens, temperature, grammar, progress, prefix) ?: error("abgebrochen")
+                maxTokens, temperature, grammar, progress, prefix, draft) ?: error("abgebrochen")
             val clean = out.replace(Regex("(?s)<think>.*?</think>"), "").trim()
             record(system, user, clean)
             return clean

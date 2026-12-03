@@ -106,8 +106,8 @@ class CustomTemplatePromptTest {
     }
 
     /**
-     * Eingebaute Vorlagen erzeugen exakt den bisherigen Prompt: Regeln (mit Vorlagen-Regel) als gecachter
-     * Anfang, dann Kopfdaten und Transkript, Standard-Grammatik.
+     * Eingebaute Vorlagen: Regeln (mit Vorlagen-Regel) als gecachter Anfang, dann die feststehenden Kopfdaten,
+     * das Transkript und dahinter, was sich bis zum Ende der Aufnahme noch ändern kann (Stimmen); Standard-Grammatik.
      */
     @Test
     fun builtinTemplatesPromptUnchanged() {
@@ -115,10 +115,10 @@ class CustomTemplatePromptTest {
         ProtocolTemplate.entries.forEach { t ->
             val m = Recorder(answer)
             ProtocolGenerator(m).generate("Team", monday, segments, speakers, wantSummary = true, template = t) { _, _ -> true }
-            var header = "Besprechung: Team\nDatum: $date\nTeilnehmende: Anna, Ben"
+            var header = "Besprechung: Team\nDatum: $date"
             if (t != ProtocolTemplate.ALLGEMEIN) header += "\nArt: ${t.label}"
             val extras = ProtocolGenerator.extraRules(false, false, t)
-            val material = "Transkript:\n[0] Anna: ${segments[0].text}\n[1] Ben: ${segments[1].text}"
+            val material = "Transkript:\n[0] Anna: ${segments[0].text}\n[1] Ben: ${segments[1].text}\n\nTeilnehmende: Anna, Ben"
             assertEquals(t.name, ProtocolGenerator.SUMMARY_PROMPT.format(extras, header, material), m.users[0])
             assertEquals(t.name, ProtocolGenerator.SUMMARY_GRAMMAR, m.grammars[0])
             assertEquals(t.name, ProtocolGenerator.fixedPart(ProtocolGenerator.SUMMARY_PROMPT, extras), m.prefixes[0])

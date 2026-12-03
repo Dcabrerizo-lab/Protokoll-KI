@@ -36,6 +36,9 @@ object AskEngine {
     @Volatile private var llm: LocalLlm? = null
     private var llmSetId: String? = null
 
+    /** Sprachmodell der Fragen-Funktion liegt im Speicher (dann kein zweites laden, siehe [LlmVorlauf]). */
+    val modelLoaded: Boolean get() = llm != null
+
     const val BUSY_MESSAGE = "Die KI-Antwort ist verfügbar, sobald die laufende Verarbeitung fertig ist."
 
     fun ask(context: Context, question: String) {

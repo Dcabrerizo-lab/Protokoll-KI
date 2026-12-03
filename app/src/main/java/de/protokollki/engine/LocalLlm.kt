@@ -47,8 +47,16 @@ object LlamaNative {
     external fun cancel(handle: Long)
     external fun complete(
         handle: Long, system: String, user: String, maxTokens: Int,
-        temperature: Float, grammar: String?, callback: LlmProgress?, cachePrefix: String?,
+        temperature: Float, grammar: String?, callback: LlmProgress?, cachePrefix: String?, draft: String?,
     ): String?
+    /**
+     * Vorlauf: Prompt nur einlesen und den Zustand in [draft] speichern (setzt einen vorhandenen Vorlauf fort).
+     * Gerechnet wird in Blöcken zu [chunk] Tokens; [callback] false = nach dem laufenden Block aufhören.
+     * Ergebnis: gespeicherte Tokens, -1 = Fehler.
+     */
+    external fun prefill(
+        handle: Long, system: String, user: String, cachePrefix: String?, draft: String, chunk: Int, callback: LlmProgress?,
+    ): Int
     /** Ordner für vorberechnete Anweisungsteile (null = aus). */
     external fun setCacheDir(handle: Long, dir: String?)
     /** Dateien der vorberechneten Stufen für diesen Prompt, eine je Zeile (für [LlmPrewarm]). */
@@ -64,7 +72,14 @@ class LlmException(message: String) : Exception(message)
  * Absturzwächter teilnehmen (Vorberechnung im Hintergrund; wird sie beendet, soll das nächste Protokoll nicht
  * als „abgestürzt“ sparsamer arbeiten).
  */
-class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, private val guard: Boolean = true) : AutoCloseable {
+class LocalLlm(
+    context: Context,
+    private val set: ModelSet,
+    nCtx: Int? = null,
+    private val guard: Boolean = true,
+    /** Rechen-Threads (null = nach Gerät); der Vorlauf während der Aufnahme nimmt weniger. */
+    nThreads: Int? = null,
+) : AutoCloseable {
     private var handle: Long
     private val appContext: Context
     private val modelPath: String
@@ -79,7 +94,7 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
         // Freigegebene Spracherkennung und Audio wirklich zurückgeben, bevor mehrere GB geladen werden
         System.gc()
         val crashed = crashedLastTime(context)
-        val threads = if (crashed) 4 else 0
+        val threads = nThreads ?: if (crashed) 4 else 0
         val fast = !crashed && fastAllowed(context, java.io.File(path))
         android.util.Log.i("ProtokollKI", "Schnellmodus: $fast")
         appContext = context.applicationContext
@@ -174,6 +189,10 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
             return mi.availMem > model.length() + 1500L * 1024 * 1024
         }
 
+        /** Kontext, den [contextFor] bei ausreichend freiem Speicher wählt (der Vorlauf baut den Prompt dafür). */
+        fun plannedContext(set: ModelSet): Int =
+            minOf(set.llmContext, if (set.llm.bytes > 2_000_000_000L) 8192 else set.llmContext, 12288)
+
         fun contextFor(context: Context, set: ModelSet, modelBytes: Long): Int {
             if (crashedLastTime(context)) return 4096
             val am = context.getSystemService(android.app.ActivityManager::class.java)
@@ -213,8 +232,9 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
         grammar: String? = null,
         cachePrefix: String? = null,
         progress: LlmProgress? = null,
+        draft: String? = null,
     ): String {
-        if (!fastNow) return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress)
+        if (!fastNow) return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress, draft)
         val last = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
         val hung = java.util.concurrent.atomic.AtomicBoolean(false)
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -237,7 +257,7 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
             }
         }, "pk-llm-wachhund").apply { isDaemon = true; start() }
         try {
-            return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, wrapped)
+            return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, wrapped, draft)
         } catch (e: LlmException) {
             if (!hung.get()) throw e
         } finally {
@@ -259,7 +279,7 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
         runCatching {
             LlamaNative.setCacheDir(nh, prefixDir(appContext).absolutePath)
         }
-        return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress)
+        return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress, draft)
     }
 
     private fun completeOnce(
@@ -270,9 +290,11 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
         grammar: String?,
         cachePrefix: String?,
         progress: LlmProgress?,
+        draft: String?,
     ): String {
         val prompt = if (set.noThink) "$user /no_think" else user
-        val out = LlamaNative.complete(handle, system, prompt, maxTokens, temperature, grammar, progress, cachePrefix)
+        val out = LlamaNative.complete(handle, system, prompt, maxTokens, temperature, grammar, progress, cachePrefix,
+            draft?.takeIf { java.io.File(it).exists() })
             ?: throw LlmException("Abgebrochen")
         if (out.startsWith("\u0001")) {
             throw LlmException(
@@ -280,6 +302,16 @@ class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, p
                 else "Fehler im Sprachmodell")
         }
         return out.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+    }
+
+    /**
+     * Vorlauf ([LlmVorlauf]): Prompt einlesen, ohne zu antworten, und in [draft] ablegen. [progress] false =
+     * nach dem laufenden Block aufhören (das Eingelesene bleibt gespeichert). Ergebnis: gespeicherte Tokens.
+     */
+    fun prefill(system: String, user: String, cachePrefix: String?, draft: String, chunk: Int = 64,
+                progress: LlmProgress? = null): Int {
+        val prompt = if (set.noThink) "$user /no_think" else user
+        return LlamaNative.prefill(handle, system, prompt, cachePrefix, draft, chunk, progress)
     }
 
     override fun close() {

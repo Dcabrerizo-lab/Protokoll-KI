@@ -405,12 +405,7 @@ class ProcessingService : LifecycleService() {
                 .also { l -> MeetingRepository.update(id) { it.copy(language = l.code) } }
         } else de.protokollki.engine.Lang.of(language)
         val domain = if (lang == de.protokollki.engine.Lang.DE) domainDe else emptyList()
-        // Eigenes Wörterbuch und Branchen-Wortschatz: Namen und Fachbegriffe richtig schreiben
-        val corrected = if (vocab.isEmpty() && domain.isEmpty()) raw
-        else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab, domain)) }
-        // Englisch: verhörte Namen nach Anrede ("Mr Wacker") an Teilnehmerliste und Wörterbuch angleichen
-        val snapped = if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.snapNames(corrected, vocab)
-        else corrected
+        val snapped = correctTranscript(raw, lang, vocab, domain)
         // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
         val segments = if (fach == null || lang != de.protokollki.engine.Lang.DE || transcriber.lastWords.isEmpty()) snapped else runCatching {
             progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
@@ -430,19 +425,9 @@ class ProcessingService : LifecycleService() {
         if (fach != null && lang == de.protokollki.engine.Lang.DE && transcriber.lastWords.isEmpty())
             de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
         if (cancelled.get()) return
-        // Nur Sprecher behalten, die tatsächlich Text haben
-        val used = segments.map { it.speakerId }.toSet()
-        // Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“) für noch unbenannte Sprecher
-        val guessed = runCatching {
-            if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.speakerNames(segments)
-            else de.protokollki.engine.SpeakerNaming.guess(segments, participants)
-        }.getOrDefault(emptyMap())
-        val named = speakers.map { s ->
-            val g = guessed[s.id]
-            if (g != null && s.profileId == null && s.name.startsWith("Person ")) s.copy(name = g) else s
-        }
+        val named = nameSpeakers(segments, speakers, participants, lang)
         MeetingRepository.update(id) {
-            it.copy(segments = segments, speakers = named.filter { s -> s.id in used })
+            it.copy(segments = segments, speakers = named)
         }
         if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt."))
         autoTemplate(id, segments)
@@ -453,28 +438,14 @@ class ProcessingService : LifecycleService() {
      * ausdrücklich gewählt wurde, und nur bei klarer Evidenz im Transkript ([AutoTemplate]).
      */
     private fun autoTemplate(id: String, segments: List<de.protokollki.data.Segment>) {
-        val st = AppSettings.state.value
-        if (!st.autoTemplate) return
         val m = MeetingRepository.get(id) ?: return
-        if (m.templateChosen) return
-        // Erkennung anhand deutscher Stichwörter
-        if (m.lang != de.protokollki.engine.Lang.DE) return
-        val c = runCatching {
-            de.protokollki.engine.AutoTemplate.choose(segments, de.protokollki.data.TemplateStore.templates.value,
-                st.branche, m.templateChoice)
-        }.getOrNull() ?: return
+        val c = autoTemplateChoice(m, segments) ?: return
         android.util.Log.i(TAG, "Vorlage automatisch gewählt: ${c.label}")
         MeetingRepository.update(id) {
             it.copy(template = c.builtin, customTemplateId = c.customId, templateAuto = true)
         }
     }
 
-    /** „Frau Dr. Schmidt“ → „Schmidt“; „Anna Becker“ → „Anna Becker“, „Becker“ (für die Schreibkorrektur). */
-    private fun participantTerms(names: List<String>): List<String> = names.flatMap { n ->
-        val core = n.split(' ').filterNot { it.trimEnd('.').lowercase() in setOf("frau", "herr", "dr", "prof") }
-            .joinToString(" ").trim()
-        if (core.isEmpty()) emptyList() else listOf(core) + core.split(' ').drop(1).filter { it.length >= 4 }
-    }.distinct()
 
     /** [keepEdits]: von Hand geänderte Protokollteile bleiben (nur bei „Neu erstellen“, Belege passen dann noch). */
     private fun summarize(id: String, set: de.protokollki.engine.ModelSet, keepEdits: Boolean = false) {
@@ -484,38 +455,15 @@ class ProcessingService : LifecycleService() {
         if (meeting.segments.isEmpty()) return
         progress(id, MeetingStatus.SUMMARIZING, 0f, tr("Lade Sprachmodell …"))
         de.protokollki.engine.AskEngine.releaseNow()   // nie zwei Sprachmodelle gleichzeitig im RAM
+        // Vorlauf aus der Aufnahme: beenden (gibt sein Sprachmodell frei) und den eingelesenen Prompt übernehmen
+        val draft = de.protokollki.engine.LlmVorlauf.finish(id, applicationContext)
         val tSum = System.currentTimeMillis()
         val llm = LocalLlm(applicationContext, set)
         currentLlm = llm
         try {
             val lang = meeting.lang
-            val gen = ProtocolGenerator(LocalLlmModel(llm), compactJson = set.id == "kompakt", language = lang)
-            val candidates = if (AppSettings.state.value.trackTasks)
-                de.protokollki.data.TaskTracker.candidatesFor(meeting) else emptyList()
-            val openTasks = candidates.mapIndexed { i, (m, t) ->
-                ProtocolGenerator.OpenTask("A${i + 1}", t.id, m.id, t.text, t.owner)
-            } + (if (AppSettings.state.value.trackTasks) de.protokollki.data.DecisionTracker.openTasks(
-                meeting, candidates.size + 1, lang == de.protokollki.engine.Lang.EN) else emptyList())   // offene Beschlüsse
-            val result = gen.generate(
-                title = meeting.title,
-                dateMillis = meeting.createdAt,
-                segments = meeting.segments,
-                speakers = meeting.speakers,
-                wantSummary = meeting.mode == ProtocolMode.ERGEBNIS,
-                agenda = meeting.agenda,
-                openTasks = openTasks,
-                template = meeting.template,
-                custom = meeting.templateChoice.custom,
-                // eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
-                vocabulary = de.protokollki.engine.Vocabulary.forPrompt(
-                    meeting.segments.joinToString("\n") { it.text },
-                    (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
-                    if (lang == de.protokollki.engine.Lang.DE) de.protokollki.engine.Vocabulary.domainTerms() else emptyList(),
-                ),
-                participants = meeting.participants,
-                highlights = meeting.highlights,
-                notes = meeting.notes,
-            ) { f, text ->
+            val openTasks = openTasksFor(meeting)
+            val result = generateProtocol(LocalLlmModel(llm, draft), set, meeting, openTasks) { f, text ->
                 progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                 !cancelled.get()
             }
@@ -553,6 +501,7 @@ class ProcessingService : LifecycleService() {
         } finally {
             currentLlm = null
             llm.close()
+            de.protokollki.engine.LlmVorlauf.discard(id, applicationContext)
         }
     }
 
@@ -762,6 +711,99 @@ class ProcessingService : LifecycleService() {
             tr("Android hat die Hintergrundverarbeitung nach mehreren Stunden beendet (Zeitlimit des Systems). Bitte das Handy ans Ladegerät anschließen, die App geöffnet lassen und erneut versuchen.")
 
         fun process(context: Context, meetingId: String) = send(context, ACTION_PROCESS, meetingId)
+
+        /** „Frau Dr. Schmidt“ → „Schmidt“; „Anna Becker“ → „Anna Becker“, „Becker“ (für die Schreibkorrektur). */
+        internal fun participantTerms(names: List<String>): List<String> = names.flatMap { n ->
+            val core = n.split(' ').filterNot { it.trimEnd('.').lowercase() in setOf("frau", "herr", "dr", "prof") }
+                .joinToString(" ").trim()
+            if (core.isEmpty()) emptyList() else listOf(core) + core.split(' ').drop(1).filter { it.length >= 4 }
+        }.distinct()
+
+        /** Eigenes Wörterbuch und Branchen-Wortschatz: Namen und Fachbegriffe richtig schreiben (vor der Fach-Nachprüfung). */
+        internal fun correctTranscript(
+            raw: List<de.protokollki.data.Segment>, lang: de.protokollki.engine.Lang, vocab: List<String>, domain: List<String>,
+        ): List<de.protokollki.data.Segment> {
+            val corrected = if (vocab.isEmpty() && domain.isEmpty()) raw
+            else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab, domain)) }
+            // Englisch: verhörte Namen nach Anrede ("Mr Wacker") an Teilnehmerliste und Wörterbuch angleichen
+            return if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.snapNames(corrected, vocab)
+            else corrected
+        }
+
+        /** Sprecher mit Text, unbenannte mit Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“). */
+        internal fun nameSpeakers(
+            segments: List<de.protokollki.data.Segment>, speakers: List<Speaker>, participants: List<String>,
+            lang: de.protokollki.engine.Lang,
+        ): List<Speaker> {
+            val used = segments.map { it.speakerId }.toSet()
+            val guessed = runCatching {
+                if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.speakerNames(segments)
+                else de.protokollki.engine.SpeakerNaming.guess(segments, participants)
+            }.getOrDefault(emptyMap())
+            return speakers.map { s ->
+                val g = guessed[s.id]
+                if (g != null && s.profileId == null && s.name.startsWith("Person ")) s.copy(name = g) else s
+            }.filter { s -> s.id in used }
+        }
+
+        /** Automatisch gewählte Vorlage oder null (abgeschaltet, ausdrücklich gewählt, nicht Deutsch, keine klare Evidenz). */
+        internal fun autoTemplateChoice(
+            m: de.protokollki.data.Meeting, segments: List<de.protokollki.data.Segment>,
+        ): de.protokollki.data.TemplateChoice? {
+            val st = AppSettings.state.value
+            if (!st.autoTemplate || m.templateChosen) return null
+            // Erkennung anhand deutscher Stichwörter
+            if (m.lang != de.protokollki.engine.Lang.DE) return null
+            return runCatching {
+                de.protokollki.engine.AutoTemplate.choose(segments, de.protokollki.data.TemplateStore.templates.value,
+                    st.branche, m.templateChoice)
+            }.getOrNull()
+        }
+
+        /** Offene Aufgaben und Beschlüsse früherer Besprechungen, die im Protokoll abgeglichen werden. */
+        internal fun openTasksFor(meeting: de.protokollki.data.Meeting): List<ProtocolGenerator.OpenTask> {
+            if (!AppSettings.state.value.trackTasks) return emptyList()
+            val candidates = de.protokollki.data.TaskTracker.candidatesFor(meeting)
+            return candidates.mapIndexed { i, (m, t) ->
+                ProtocolGenerator.OpenTask("A${i + 1}", t.id, m.id, t.text, t.owner)
+            } + de.protokollki.data.DecisionTracker.openTasks(   // offene Beschlüsse
+                meeting, candidates.size + 1, meeting.lang == de.protokollki.engine.Lang.EN)
+        }
+
+        /**
+         * Protokoll für [meeting] schreiben, genau so wie die Verarbeitung es tut. Auch der Vorlauf während der
+         * Aufnahme ([de.protokollki.engine.LlmVorlauf]) baut seinen Prompt hierüber, damit beide übereinstimmen.
+         */
+        internal fun generateProtocol(
+            model: de.protokollki.engine.TextModel,
+            set: de.protokollki.engine.ModelSet,
+            meeting: de.protokollki.data.Meeting,
+            openTasks: List<ProtocolGenerator.OpenTask>,
+            progress: ProtocolGenerator.Progress,
+        ): ProtocolGenerator.Result {
+            val lang = meeting.lang
+            return ProtocolGenerator(model, compactJson = set.id == "kompakt", language = lang).generate(
+                title = meeting.title,
+                dateMillis = meeting.createdAt,
+                segments = meeting.segments,
+                speakers = meeting.speakers,
+                wantSummary = meeting.mode == ProtocolMode.ERGEBNIS,
+                agenda = meeting.agenda,
+                openTasks = openTasks,
+                template = meeting.template,
+                custom = meeting.templateChoice.custom,
+                // eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
+                vocabulary = de.protokollki.engine.Vocabulary.forPrompt(
+                    meeting.segments.joinToString("\n") { it.text },
+                    (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
+                    if (lang == de.protokollki.engine.Lang.DE) de.protokollki.engine.Vocabulary.domainTerms() else emptyList(),
+                ),
+                participants = meeting.participants,
+                highlights = meeting.highlights,
+                notes = meeting.notes,
+                progress = progress,
+            )
+        }
 
         fun regenerate(context: Context, meetingId: String) =
             send(context, ACTION_REGENERATE, meetingId)

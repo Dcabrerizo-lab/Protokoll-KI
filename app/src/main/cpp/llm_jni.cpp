@@ -243,6 +243,126 @@ std::vector<PrefixLevel> prefix_levels(const Engine &e, const std::string &promp
     return out;
 }
 
+// Vorlauf (Prompt schon während der Aufnahme eingelesen): Zustand in <datei>, dazu <datei>.tok mit
+// Kennung (Modell, KV-Typ) und den Tokens. Nur der Anfang, der mit dem jetzigen Prompt übereinstimmt, wird
+// übernommen; der Rest des gespeicherten Zustands wird verworfen.
+constexpr uint32_t DRAFT_MAGIC = 0x31564b50;   // "PKV1"
+
+bool read_draft_tokens(const Engine &e, const std::string &file, std::vector<llama_token> &out) {
+    FILE *f = fopen((file + ".tok").c_str(), "rb");
+    if (!f) return false;
+    uint32_t magic = 0;
+    uint64_t key = 0;
+    int32_t n = 0;
+    bool ok = fread(&magic, sizeof(magic), 1, f) == 1 && magic == DRAFT_MAGIC &&
+              fread(&key, sizeof(key), 1, f) == 1 && key == prefix_key(e, nullptr, 0) &&
+              fread(&n, sizeof(n), 1, f) == 1 && n > 0 && n <= (int32_t) llama_n_ctx(e.ctx);
+    if (ok) {
+        out.resize(n);
+        ok = fread(out.data(), sizeof(llama_token), n, f) == (size_t) n;
+    }
+    fclose(f);
+    return ok;
+}
+
+bool write_draft(const Engine &e, const std::string &file, const std::vector<llama_token> &tokens, int n) {
+    const std::string tmp = file + ".tmp";
+    if (llama_state_seq_save_file(e.ctx, tmp.c_str(), 0, tokens.data(), n) == 0) {
+        unlink(tmp.c_str());
+        return false;
+    }
+    const std::string tok = file + ".tok", tok_tmp = tok + ".tmp";
+    FILE *f = fopen(tok_tmp.c_str(), "wb");
+    if (!f) { unlink(tmp.c_str()); return false; }
+    const uint64_t key = prefix_key(e, nullptr, 0);
+    const int32_t cnt = n;
+    bool ok = fwrite(&DRAFT_MAGIC, sizeof(DRAFT_MAGIC), 1, f) == 1 && fwrite(&key, sizeof(key), 1, f) == 1 &&
+              fwrite(&cnt, sizeof(cnt), 1, f) == 1 && fwrite(tokens.data(), sizeof(llama_token), n, f) == (size_t) n;
+    ok = fclose(f) == 0 && ok;
+    // Erst die Tokenliste entfernen, dann den Zustand ersetzen: nie passt eine Liste zu einem fremden Zustand
+    unlink(tok.c_str());
+    ok = ok && rename(tmp.c_str(), file.c_str()) == 0 && rename(tok_tmp.c_str(), tok.c_str()) == 0;
+    if (!ok) { unlink(tmp.c_str()); unlink(tok_tmp.c_str()); }
+    return ok;
+}
+
+// Lädt den Vorlauf, wenn er mehr als [better_than] Tokens des Prompts abdeckt. Ergebnis: übernommene Tokens
+// (0 = nicht genutzt, Speicher dann leer). Das letzte Prompt-Token bleibt immer zu rechnen (für die Logits).
+int load_draft(Engine &e, const std::string &file, const std::vector<llama_token> &tokens, int better_than) {
+    if (file.empty()) return 0;
+    std::vector<llama_token> saved;
+    if (!read_draft_tokens(e, file, saved)) return 0;
+    const int n_prompt = (int) tokens.size();
+    int m = 0;
+    while (m < (int) saved.size() && m < n_prompt - 1 && saved[m] == tokens[m]) ++m;
+    if (m <= better_than) return 0;
+    std::vector<llama_token> got(saved.size());
+    size_t cnt = 0;
+    llama_memory_t mem = llama_get_memory(e.ctx);
+    const size_t r = llama_state_seq_load_file(e.ctx, file.c_str(), 0, got.data(), got.size(), &cnt);
+    if (r == 0 || cnt != saved.size() || !std::equal(got.begin(), got.begin() + m, tokens.begin()) ||
+        !llama_memory_seq_rm(mem, 0, m, -1)) {
+        llama_memory_clear(mem, true);
+        return 0;
+    }
+    return m;
+}
+
+// Ausgangsstand für einen Prompt: gleichbleibender Anweisungsteil am Anfang (einmal berechnet, als Datei
+// abgelegt und bei den nächsten Protokollen nur noch geladen, spart je Protokoll mehrere hundert Tokens;
+// mehrere Stufen: gemeinsamer Anfang aller Varianten, dann die volle Variante) oder, wenn er weiter reicht,
+// der Vorlauf [draft]. Ergebnis: bereits berechnete Tokens; [next] = erste Stufe, die beim Einlesen
+// gespeichert wird, [from_draft] = aus dem Vorlauf übernommen.
+int load_start(Engine &e, const std::vector<llama_token> &tokens, const std::vector<PrefixLevel> &levels,
+               const std::string &draft, size_t &next, int &from_draft) {
+    llama_memory_clear(llama_get_memory(e.ctx), tune_int("clr", 1) != 0);
+    next = 0;
+    from_draft = 0;
+    int best = 0;   // längste vorhandene Stufe
+    for (const PrefixLevel &lv : levels) if (access(lv.file.c_str(), R_OK) == 0) best = std::max(best, lv.n);
+    const int d = load_draft(e, draft, tokens, best);
+    if (d > 0) {
+        from_draft = d;
+        while (next < levels.size() && levels[next].n <= d) ++next;
+        return d;
+    }
+    for (int l = (int) levels.size() - 1; l >= 0; --l) {
+        const PrefixLevel &lv = levels[l];
+        if (access(lv.file.c_str(), R_OK) != 0) continue;
+        std::vector<llama_token> got(lv.n);
+        size_t cnt = 0;
+        const size_t r = llama_state_seq_load_file(e.ctx, lv.file.c_str(), 0, got.data(), got.size(), &cnt);
+        if (r > 0 && (int) cnt == lv.n && std::equal(got.begin(), got.end(), tokens.begin())) {
+            next = l + 1;
+            utime(lv.file.c_str(), nullptr);   // zuletzt benutzt: beim Aufräumen behalten
+            return lv.n;
+        }
+        llama_memory_clear(llama_get_memory(e.ctx), true);
+        unlink(lv.file.c_str());
+    }
+    return 0;
+}
+
+// Ein Block des Prompts ab [i] (höchstens [chunk] Tokens, Grenze am Ende jeder Stufe, damit sie danach
+// gespeichert werden kann). Rückgabe wie llama_process; [i] rückt bei Erfolg vor.
+int feed(Engine &e, const std::vector<llama_token> &tokens, int &i, const std::vector<PrefixLevel> &levels,
+         size_t &next, int chunk) {
+    const int n_prompt = (int) tokens.size();
+    const int limit = next < levels.size() ? levels[next].n : n_prompt;
+    const int n = std::min(chunk, limit - i);
+    const int rc = decode(e, tokens.data() + i, n, i, i + n == n_prompt);
+    if (rc != 0) return rc;
+    i += n;
+    while (next < levels.size() && i == levels[next].n) {
+        const std::string tmp = levels[next].file + ".tmp";
+        if (llama_state_seq_save_file(e.ctx, tmp.c_str(), 0, tokens.data(), levels[next].n) > 0)
+            rename(tmp.c_str(), levels[next].file.c_str());
+        else unlink(tmp.c_str());
+        ++next;
+    }
+    return 0;
+}
+
 }  // namespace
 
 extern "C" {
@@ -365,7 +485,7 @@ JNIEXPORT jstring JNICALL
 Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong handle,
                                                 jstring jsystem, jstring juser, jint max_tokens,
                                                 jfloat temperature, jstring jgrammar,
-                                                jobject callback, jstring jprefix) {
+                                                jobject callback, jstring jprefix, jstring jdraft) {
     auto *e = reinterpret_cast<Engine *>(handle);
     if (!e) return nullptr;
     e->cancel.store(false);
@@ -398,49 +518,18 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         return to_jstring(env, "\001PROMPT_TOO_LONG");
     }
 
-    llama_memory_clear(llama_get_memory(e->ctx), tune_int("clr", 1) != 0);
-
-    // Gleichbleibender Anweisungsteil am Anfang des Prompts: einmal berechnen, als Datei ablegen und bei
-    // den nächsten Protokollen nur noch laden (spart je Protokoll das Einlesen mehrerer hundert Tokens).
-    // Mehrere Stufen (gemeinsamer Anfang aller Varianten, dann die volle Variante): die längste
-    // vorhandene wird geladen, die übrigen beim Einlesen gespeichert.
     const int n_prompt = (int) tokens.size();
     const std::vector<PrefixLevel> levels = jprefix ? prefix_levels(*e, prompt, tokens, jstr(env, jprefix))
                                                     : std::vector<PrefixLevel>();
-    int start = 0;
     size_t next = 0;   // erste Stufe, die beim Einlesen gespeichert wird
-    for (int l = (int) levels.size() - 1; l >= 0; --l) {
-        const PrefixLevel &lv = levels[l];
-        if (access(lv.file.c_str(), R_OK) != 0) continue;
-        std::vector<llama_token> got(lv.n);
-        size_t cnt = 0;
-        const size_t r = llama_state_seq_load_file(e->ctx, lv.file.c_str(), 0, got.data(), got.size(), &cnt);
-        if (r > 0 && (int) cnt == lv.n && std::equal(got.begin(), got.end(), tokens.begin())) {
-            start = lv.n;
-            next = l + 1;
-            utime(lv.file.c_str(), nullptr);   // zuletzt benutzt: beim Aufräumen behalten
-            break;
-        }
-        llama_memory_clear(llama_get_memory(e->ctx), true);
-        unlink(lv.file.c_str());
-    }
+    int from_draft = 0;
+    const int start = load_start(*e, tokens, levels, jstr(env, jdraft), next, from_draft);
 
     // Prompt in Blöcken verarbeiten
     const int64_t t0 = ggml_time_us();
     for (int i = start; i < n_prompt;) {
-        // Blockgrenze am Ende jeder Stufe, damit sie danach gespeichert werden kann
-        const int limit = next < levels.size() ? levels[next].n : n_prompt;
-        const int n = std::min((int) llama_n_batch(e->ctx), limit - i);
-        if (decode(*e, tokens.data() + i, n, i, i + n == n_prompt) != 0 || e->cancel) {
+        if (feed(*e, tokens, i, levels, next, (int) llama_n_batch(e->ctx)) != 0 || e->cancel) {
             return e->cancel ? nullptr : to_jstring(env, "\001DECODE_FAILED");
-        }
-        i += n;
-        while (next < levels.size() && i == levels[next].n) {
-            const std::string tmp = levels[next].file + ".tmp";
-            if (llama_state_seq_save_file(e->ctx, tmp.c_str(), 0, tokens.data(), levels[next].n) > 0)
-                rename(tmp.c_str(), levels[next].file.c_str());
-            else unlink(tmp.c_str());
-            ++next;
         }
         if (!report(0, i, n_prompt)) return nullptr;
     }
@@ -567,12 +656,58 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         static std::atomic<int> calls{0};
         const double tp = (t1 - t0) / 1e6, tg = (ggml_time_us() - t1) / 1e6;
         LOGI("PKREPORT llm.%d=Prompt %d Tok in %.1f s (%.0f T/s), Antwort %d Tok in %.1f s (%.1f T/s), max %d, "
-             "Durchgänge %d, vorgespult %d, vorberechnet %d",
+             "Durchgänge %d, vorgespult %d, vorberechnet %d, davon Vorlauf %d (eingelesen %.0f T/s)",
              ++calls, n_prompt, tp, tp > 0 ? n_prompt / tp : 0.0, produced, tg, tg > 0 ? produced / tg : 0.0,
-             (int) max_tokens, steps, forced, start);
+             (int) max_tokens, steps, forced, start, from_draft, tp > 0 ? (n_prompt - start) / tp : 0.0);
     }
     if (e->cancel) return nullptr;
     return to_jstring(env, out);
+}
+
+// Vorlauf: Prompt nur einlesen (keine Antwort) und den Zustand in [jdraft] ablegen. Ein vorhandener Vorlauf
+// derselben Datei wird fortgesetzt (nur der Teil ab der ersten Abweichung wird neu gerechnet). Gerechnet
+// wird in kleinen Blöcken; callback.onProgress(0, fertig, gesamt) == false beendet nach dem laufenden Block,
+// das bis dahin Eingelesene bleibt gespeichert. Ergebnis: gespeicherte Tokens (-1 = Fehler).
+JNIEXPORT jint JNICALL
+Java_de_protokollki_engine_LlamaNative_prefill(JNIEnv *env, jobject, jlong handle, jstring jsystem, jstring juser,
+                                               jstring jprefix, jstring jdraft, jint chunk, jobject callback) {
+    auto *e = reinterpret_cast<Engine *>(handle);
+    if (!e || !jdraft) return -1;
+    e->cancel.store(false);
+    jmethodID on_progress = nullptr;
+    if (callback) {
+        jclass cls = env->GetObjectClass(callback);
+        on_progress = env->GetMethodID(cls, "onProgress", "(III)Z");
+        env->DeleteLocalRef(cls);
+    }
+    const std::string draft = jstr(env, jdraft);
+    const llama_vocab *vocab = llama_model_get_vocab(e->model);
+    const std::string prompt = format_chat(*e, jstr(env, jsystem), jstr(env, juser));
+    const std::vector<llama_token> tokens = tokenize(vocab, prompt, true);
+    const int n_prompt = (int) tokens.size();
+    if (n_prompt < 2 || n_prompt > (int) llama_n_ctx(e->ctx)) return -1;
+    const std::vector<PrefixLevel> levels = jprefix ? prefix_levels(*e, prompt, tokens, jstr(env, jprefix))
+                                                    : std::vector<PrefixLevel>();
+    size_t next = 0;
+    int from_draft = 0;
+    const int start = load_start(*e, tokens, levels, draft, next, from_draft);
+    const int64_t t0 = ggml_time_us();
+    int i = start;
+    bool failed = false;
+    while (i < n_prompt) {
+        if (feed(*e, tokens, i, levels, next, std::max(16, (int) chunk)) != 0 || e->cancel) { failed = true; break; }
+        if (on_progress) {
+            const bool keep = env->CallBooleanMethod(callback, on_progress, 0, i, n_prompt);
+            if (env->ExceptionCheck()) { env->ExceptionClear(); break; }
+            if (!keep) break;
+        }
+    }
+    // Nur speichern, wenn mehr berechnet ist, als der Vorlauf schon enthielt
+    const bool saved = i > from_draft && write_draft(*e, draft, tokens, i);
+    LOGI("PKREPORT vorlauf=Prompt %d Tok, übernommen %d (Vorlauf %d), neu %d in %.1f s%s%s", n_prompt, start,
+         from_draft, i - start, (ggml_time_us() - t0) / 1e6, failed ? ", abgebrochen" : "",
+         saved ? "" : ", nicht gespeichert");
+    return saved ? i : (from_draft > 0 ? from_draft : (failed ? -1 : 0));
 }
 
 // Dateien der vorberechneten Stufen für diesen Prompt (eine je Zeile; leer = keine). Für die Vorberechnung.

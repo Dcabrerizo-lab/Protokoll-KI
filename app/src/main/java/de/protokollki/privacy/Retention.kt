@@ -73,6 +73,7 @@ object Retention {
             File(f.parentFile, f.name + ".tmp").delete()
             // Zwischenstand der Live-Mitschrift (Text aus dieser Aufnahme) gleich mit
             runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
+            runCatching { de.protokollki.engine.LlmVorlauf.discard(m.id) }
             MeetingRepository.update(m.id) { it.copy(audioDeleted = true) }
         }
         return gone
@@ -80,6 +81,7 @@ object Retention {
 
     private fun deleteMeetingFiles(m: de.protokollki.data.Meeting) {
         runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
+        runCatching { de.protokollki.engine.LlmVorlauf.discard(m.id) }
     }
 
     /** Besprechung von Hand löschen (mit Eintrag im Löschprotokoll). */

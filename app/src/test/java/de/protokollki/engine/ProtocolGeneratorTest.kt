@@ -37,6 +37,55 @@ class ProtocolGeneratorTest {
         "beschluesse": [], "offene_punkte": [], "aufgaben": [{"aufgabe": "Drei Angebote einholen [0]", "verantwortlich": "Frau Becker", "frist": "Freitag"}],
         "erledigte_aufgaben": ["A1 [1]"], "sensible_daten": ["Frau Schulz", "Lindenstraße 4", "Frau Becker"]}"""
 
+    /** Stimmen, Schreibweisen und Notizen stehen hinter dem Transkript, Feststehendes davor. */
+    @Test
+    fun lateHeaderFollowsTranscript() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            agenda = listOf("Umzug"), vocabulary = listOf("Lindenstraße"), participants = listOf("Anna Becker")) { _, _ -> true }
+        val p = model.prompts[0]
+        val transcript = p.indexOf("Transkript:\n[0] Herr Wagner:")
+        assertTrue(p.indexOf("Besprechung: Team\nDatum: ") in 0 until transcript)
+        assertTrue(p.indexOf("Teilnehmende laut Einladung: Anna Becker") in 0 until transcript)
+        assertTrue(p.indexOf("TOP 1: Umzug") in 0 until transcript)
+        assertTrue(p.endsWith("[2] Herr Wagner: ${segments[2].text}\n\nTeilnehmende: Herr Wagner, Frau Becker\n" +
+            "Richtige Schreibweise von Namen und Fachbegriffen: Lindenstraße"))
+    }
+
+    /**
+     * Vorlauf während der Aufnahme: Der Prompt aus dem Anfang der Besprechung stimmt mit dem endgültigen bis ins
+     * Transkript überein, auch wenn später neue Stimmen und Begriffe dazukommen ([LlmVorlauf], [PromptCapture]).
+     */
+    @Test
+    fun earlyPromptSharesTranscriptPrefix() {
+        val later = segments + Segment(2, 12f, 15f, "Ich bin neu dabei und übernehme die Tour Nord.")
+        val sp = speakers + Speaker(2, "Person 3")
+        fun capture(segs: List<Segment>, vocab: List<String>) = PromptCapture({ it.length / 3 + 1 }, 8192).run { m ->
+            ProtocolGenerator(m).generate("Team", monday, segs, sp.filter { s -> segs.any { it.speakerId == s.id } },
+                wantSummary = true, vocabulary = vocab) { _, _ -> true }
+        }!!
+        val early = capture(segments, emptyList())
+        val full = capture(later, listOf("Tour Nord"))
+        assertEquals(early.system, full.system)
+        assertEquals(early.cacheLevels, full.cacheLevels)
+        val common = early.user.commonPrefixWith(full.user)
+        assertTrue(common.endsWith("[2] Herr Wagner: ${segments[2].text}\n"))
+        assertTrue(full.user.contains("Teilnehmende: Herr Wagner, Frau Becker, Person 3"))
+    }
+
+    @Test
+    fun promptCaptureStopsAtFirstCall() {
+        var after = false
+        val call = PromptCapture({ 1 }, 4096).run { m ->
+            m.complete("S", "U", 10, 0f, null, null)
+            after = true
+        }
+        assertEquals("U", call!!.user)
+        assertEquals(null, call.cacheLevels)
+        assertTrue(!after)
+        assertEquals(null, PromptCapture({ 1 }, 4096).run { })
+    }
+
     @Test
     fun singlePassProducesEverything() {
         val model = FakeModel { _, grammar ->

@@ -21,10 +21,13 @@ import kotlin.math.min
  * Sprechererkennung (pyannote-Segmentierung + Sprecher-Embeddings) und
  * Transkription (Whisper) über sherpa-onnx. Läuft vollständig auf dem Gerät.
  */
-class Transcriber(private val set: ModelSet, private val language: String = "de") {
+class Transcriber(
+    private val set: ModelSet,
+    private val language: String = "de",
+    private val threads: Int = min(4, max(1, Runtime.getRuntime().availableProcessors() - 2)),
+) {
 
     private val sampleRate = 16000
-    private val threads = min(4, max(1, Runtime.getRuntime().availableProcessors() - 2))
 
     /** Längste Aufnahme, die in einem Durchgang nach Sprechern getrennt wird (Sekunden). */
     var singlePassMaxSec: Float = 45f * 60f
@@ -45,6 +48,12 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
 
     /** Ergebnisse der Live-Mitschrift (nur Parakeet): passende Fenster werden übernommen statt neu erkannt. */
     var live: LiveWords.Lookup? = null
+
+    /**
+     * Nur Live-Fenster verwenden, nichts selbst erkennen (Vorlauf während der Aufnahme, [LlmVorlauf]): Fenster
+     * gelten auch bei anderer Verstärkung, fehlende Fenster bleiben leer, Namen werden nicht nachgehört.
+     */
+    var liveOnly: Boolean = false
 
     /** Nach [transcribe]: übernommene Live-Fenster und Fenster insgesamt (für Bericht und Tests). */
     var liveReused: Int = 0
@@ -358,14 +367,17 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 val b = (w.second * sampleRate).toInt().coerceIn(a, samples.size)
                 val raw = samples.floats(a, b)
                 val fromLive = live?.find(w.first, w.second, asrGain, LiveWords.hash(raw))
+                    ?: if (liveOnly) live?.findBounds(w.first, w.second) else null
                 val rec = { recognizer ?: parakeetRecognizer(threads).also { recognizer = it } }
                 val found = if (fromLive != null) {
                     reused++
                     fromLive.words
+                } else if (liveOnly) {
+                    emptyList()
                 } else {
                     recognizeWindow(rec(), raw, asrGain, w.first)
                 }
-                words += hearNamesAgain(found, samples, asrGain, rec)
+                words += if (liveOnly) found else hearNamesAgain(found, samples, asrGain, rec)
                 segments = TokenAlign.segments(words, chunks, renumber = false)
                     .map { it.copy(text = TextCleanup.clean(it.text)) }
                     .filter { it.text.isNotEmpty() }
@@ -376,9 +388,9 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         }
         liveReused = reused
         lastWords = words.toList()
-        if (live != null) Timing.report("live_fenster", "Verstärkung $asrGain, " +
+        if (live != null && !liveOnly) Timing.report("live_fenster", "Verstärkung $asrGain, " +
             windows.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.first, it.second) })
-        if (live != null) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
+        if (live != null && !liveOnly) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
         if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {
             runCatching {
