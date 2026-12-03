@@ -192,6 +192,8 @@ class ReminderReceiver : BroadcastReceiver() {
             else -> {   // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED
                 TaskReminders.schedule(app)
                 RecordWidget.updateAll(app)
+                // Vorbereitung und Wochenübersicht (AssistantReminders) ebenfalls neu planen
+                runCatching { de.protokollki.assistent.AssistantReminders.schedule(app) }
             }
         }
     }

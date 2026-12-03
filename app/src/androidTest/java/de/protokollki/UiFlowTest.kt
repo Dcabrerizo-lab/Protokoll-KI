@@ -1058,6 +1058,36 @@ class UiFlowTest {
         composeRule.waitUntil(5_000) { !exists(hasTestTag("decisionRegister")) }
     }
 
+    @Test
+    fun assistant_briefingAndWeekly_fromTasksTab_packAddsTemplates() {
+        waitFor(hasText("Aufgaben · $UI_OPEN_TASKS"))
+        composeRule.onNodeWithText("Aufgaben · $UI_OPEN_TASKS").performClick()
+        waitForOrDump(hasTestTag("briefingEntry"))
+        composeRule.onNode(hasTestTag("briefingEntry")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("briefingDialog"))
+        waitFor(hasText("Zusammengestellt auf diesem Gerät", substring = true))
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasTestTag("briefingDialog")) }
+
+        composeRule.onNode(hasTestTag("weeklyEntry")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("weeklyDialog"))
+        waitFor(hasContentDescription("Vorherige Woche"))
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasTestTag("weeklyDialog")) }
+
+        // Vorlagenpaket „Verein“ über Einstellungen → Eigene Vorlagen
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        scrollTo(hasText("Eigene Vorlagen"))
+        composeRule.onNodeWithText("Eigene Vorlagen").performClick()
+        waitForOrDump(hasTestTag("templatePacks"))
+        composeRule.onNode(hasTestTag("templatePacks")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("pack_verein"))
+        composeRule.onNode(hasTestTag("pack_verein")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(5_000) { TemplateStore.templates.value.any { it.name == "Vorstandssitzung" } }
+        assertTrue(TemplateStore.templates.value.any { it.name == "Mitgliederversammlung" && !it.locked })
+    }
+
     /** Wie [openMeeting], wartet aber auf den englischen Reiter. */
     private fun openMeetingEn(title: String) {
         waitFor(hasScrollToIndexAction())

@@ -82,6 +82,7 @@ data class TaskItem(
     val ref: Int = -1,                  // Index des Belegsegments in Meeting.segments, -1 = keiner
     val doneNote: String? = null,       // z. B. "Erledigt laut Besprechung vom 30.11.2026"
     val edited: Boolean = false,        // von Hand angelegt oder geändert: bleibt bei „Neu erstellen“ erhalten
+    val doneAt: Long = 0L,              // Zeitpunkt des Abhakens (Epoch-Millis), 0 = unbekannt bzw. offen (Wochenübersicht)
 )
 
 /** Stand einer offenen Aufgabe aus einer früheren Besprechung, erkannt in dieser Besprechung. */
@@ -298,7 +299,10 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
         tasks.forEach {
             a.put(JSONObject().put("text", it.text).put("owner", it.owner)
                 .put("due", it.due).put("done", it.done).put("id", it.id).put("ref", it.ref)
-                .put("doneNote", it.doneNote).also { o -> if (it.edited) o.put("edited", true) })
+                .put("doneNote", it.doneNote).also { o ->
+                    if (it.edited) o.put("edited", true)
+                    if (it.doneAt > 0L) o.put("doneAt", it.doneAt)   // nur wenn bekannt (ältere Dateien bleiben gleich)
+                })
         }
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
@@ -367,7 +371,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
                 id = t.optString("id").ifEmpty { "${o.getString("id")}-$it" },
                 ref = t.optInt("ref", -1),
                 doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"),
-                edited = t.optBoolean("edited", false))
+                edited = t.optBoolean("edited", false),
+                doneAt = t.optLong("doneAt", 0L).coerceAtLeast(0L))
         },
         agenda = o.optJSONArray("agenda").strings(),
         participants = o.optJSONArray("participants").strings(),

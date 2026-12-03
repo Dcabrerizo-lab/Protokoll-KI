@@ -341,6 +341,9 @@ fun SettingsScreen(
             // ------------------------------------------------ Komfort (Erinnerungen, Kalender, Einwilligung, Mikrofon)
             item(key = "comfort") { ComfortSettingsGroup() }
 
+            // ------------------------------------------------ Assistent (Vorbereitung, Wochenübersicht, Live-Hinweis)
+            item(key = "assistant") { AssistantSettingsGroup() }
+
             // ------------------------------------------------ Arbeitsfeld (Branchen-Wortschatz)
             item(key = "branche") {
                 SettingsGroup(tr("Arbeitsfeld")) {

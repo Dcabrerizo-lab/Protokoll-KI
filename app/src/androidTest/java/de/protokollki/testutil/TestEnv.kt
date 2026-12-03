@@ -68,6 +68,7 @@ object TestEnv {
             SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId, autoTemplate = false)
         }
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().clear().commit()
+        runCatching { de.protokollki.assistent.AssistantSettings.reset() }
     }
 
     /** Wartet, bis keine Besprechung mehr verarbeitet wird (z. B. nach einem abgebrochenen Test). */

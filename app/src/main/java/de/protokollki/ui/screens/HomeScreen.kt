@@ -164,6 +164,20 @@ fun HomeScreen(
     }
     val scope = rememberCoroutineScope()
 
+    // Assistent: Vorbereitung „Für die nächste Sitzung“ und Wochenübersicht (AssistantUi.kt), auch aus Benachrichtigungen
+    var showBriefing by remember { mutableStateOf(false) }
+    var briefingEvent by remember { mutableStateOf<de.protokollki.calendar.CalEvent?>(null) }
+    var showWeekly by remember { mutableStateOf(false) }
+    val assistantRequest by AssistantUi.request.collectAsStateWithLifecycle()
+    LaunchedEffect(assistantRequest) {
+        when (assistantRequest) {
+            AssistantUi.BRIEFING -> { briefingEvent = null; showBriefing = true }
+            AssistantUi.WEEKLY -> showWeekly = true
+        }
+        if (assistantRequest != null) AssistantUi.request.value = null
+    }
+    val calendarOn = de.protokollki.data.ComfortSettings.state.collectAsStateWithLifecycle().value.calendar
+
     val openTasks = remember(meetings) {
         runCatching { TaskTracker.openTasks() }.getOrDefault(emptyList())
     }
@@ -292,6 +306,11 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (calendarOn && tab == 0 && !rec.active) {
+                item(key = "nextMeeting") {
+                    NextMeetingCard(onOpen = { e -> briefingEvent = e; showBriefing = true })
+                }
+            }
             if (meetings.isNotEmpty() && tab == 0) {
                 item(key = "search") {
                     AskEntry(onClick = onOpenAsk)
@@ -321,6 +340,9 @@ fun HomeScreen(
             }
 
             if (tab == 1 && meetings.isNotEmpty()) {
+                item(key = "assistant") {
+                    AssistantEntries(onBriefing = { briefingEvent = null; showBriefing = true }, onWeekly = { showWeekly = true })
+                }
                 item(key = "decisions") { DecisionRegisterEntry() }
                 allTasksItems(
                     open = openTasks,
@@ -377,6 +399,18 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showBriefing) {
+        BriefingDialog(
+            onDismiss = { showBriefing = false },
+            event = briefingEvent,
+            onStartRecording = if (rec.active) null else ({ showBriefing = false; startRecording() }),
+            onOpenMeeting = { id -> showBriefing = false; onOpenMeeting(id) },
+        )
+    }
+    if (showWeekly) {
+        WeeklyDialog(onDismiss = { showWeekly = false }, onOpenMeeting = { id -> showWeekly = false; onOpenMeeting(id) })
     }
 
     actionsFor?.let { m ->
