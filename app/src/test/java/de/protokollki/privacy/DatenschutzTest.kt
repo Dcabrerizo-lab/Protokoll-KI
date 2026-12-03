@@ -31,7 +31,7 @@ class DatenschutzTest {
             val e = log.entries()
             assertEquals(listOf("id-1", "id-2"), e.map { it.meeting })
             assertEquals(setOf("time", "meeting", "what", "reason"),
-                org.json.JSONObject(f.readLines().first()).keySet())
+                org.json.JSONObject(f.readLines().first()).keys().asSequence().toSet())
             assertEquals(
                 "Datum;Besprechung (Kennung);Gelöscht;Grund\r\n" +
                     "03.12.2026 13:00;id-1;Aufnahme;Frist 30 Tage\r\n" +
