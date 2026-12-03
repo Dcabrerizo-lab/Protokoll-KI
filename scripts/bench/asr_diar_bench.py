@@ -63,6 +63,38 @@ def normalize(x):
     return x if 0.9 <= g <= 1.1 else np.clip(x * g, -1, 1).astype(np.float32)
 
 
+def snr_db(x):
+    """SpeechEnhancer.snrDb: Rahmenenergie lautes (90. Perzentil) zu leises (10. Perzentil) Zehntel, dB."""
+    n = len(x) // 400
+    if n < 20:
+        return 99.0
+    e = np.sort((x[: n * 400].astype(np.float64).reshape(n, 400) ** 2).mean(axis=1))
+    return float(10 * np.log10((e[int(0.9 * (n - 1))] + 1e-12) / (e[int(0.1 * (n - 1))] + 1e-12)))
+
+
+def enhance_like_app(x, model, limit=18.0, att=12.0, block=30.0, overlap=0.5):
+    """SpeechEnhancer: unter [limit] dB Störabstand pegelangeglichen blockweise mit DPDFNet entrauschen."""
+    if snr_db(x) >= limit:
+        return x, False
+    den = sherpa_onnx.OfflineSpeechDenoiser(sherpa_onnx.OfflineSpeechDenoiserConfig(
+        model=sherpa_onnx.OfflineSpeechDenoiserModelConfig(
+            dpdfnet=sherpa_onnx.OfflineSpeechDenoiserDpdfNetModelConfig(model=model, attenuation_limit_db=att),
+            num_threads=1)))
+    xn = normalize(x)
+    out = np.zeros(len(xn), dtype=np.float32)
+    b_, ov, pos = int(block * SR), int(overlap * SR), 0
+    while pos < len(xn):
+        a, b = max(0, pos - ov), min(len(xn), pos + b_)
+        y = np.asarray(den(xn[a:b], SR).samples, dtype=np.float32)[: b - a]
+        y = np.pad(y, (0, b - a - len(y)))
+        if a < pos:
+            w = (np.arange(pos - a, dtype=np.float32) + 0.5) / (pos - a)
+            out[a:pos] = out[a:pos] * (1 - w) + y[: pos - a] * w
+        out[pos:b] = y[pos - a:]
+        pos = b
+    return np.clip(out, -1, 1), True
+
+
 def quietest_point(x, a, b):
     win = SR // 10
     best, best_e = b, np.inf
@@ -436,6 +468,8 @@ def main():
     ap.add_argument("--no-asr", action="store_true", help="nur Diarisierung (Wort-Spk entfällt)")
     ap.add_argument("--no-asr-raw", action="store_true", help="ASR nicht zusätzlich auf dem Rohsignal")
     ap.add_argument("--asr-cache", default="", help="JSON-Datei: ASR-Ergebnisse wiederverwenden/speichern")
+    ap.add_argument("--enhance", default="", help="dpdfnet_baseline.onnx: ASR wie die App mit Sprachverbesserung bei Lärm "
+                    "(SpeechEnhancer, Störabstand unter 18 dB); Cache-Schlüssel bekommt „+enh“")
     ap.add_argument("--out", default="", help="Markdown zusätzlich in diese Datei schreiben")
     ap.add_argument("--json", default="", help="Rohdaten als JSON")
     ap.add_argument("--detail", action="store_true", help="Tabelle je Szenario und Modell (sonst nur Basis)")
@@ -473,17 +507,23 @@ def main():
         lo, hi = meta["expect"].get("speakers", [n_true, n_true])
         info = {"scenario": name, "dur": dur, "n_true": n_true, "range": [lo, hi], "stress": meta.get("stress", False)}
         if not a.no_asr:
-            if name not in cache:
+            key = name + ("+enh" if a.enhance else "")
+            if key not in cache:
                 asr = asr or Asr(a.models, a.threads)
-                w, txt, t = asr.run(normalize(x))
+                xa = x
+                if a.enhance:
+                    t0 = time.perf_counter()
+                    xa, on = enhance_like_app(x, a.enhance if os.path.exists(a.enhance) else f"{a.models}/{a.enhance}")
+                    info["enhanced"], info["t_enh"] = on, time.perf_counter() - t0
+                w, txt, t = asr.run(normalize(xa))
                 c = {"words": w, "text": txt, "t_asr": t}
                 if not a.no_asr_raw:
                     _, txt_r, tr = asr.run(x)
                     c.update(text_raw=txt_r, t_asr_raw=tr)
-                cache[name] = c
+                cache[key] = c
                 if a.asr_cache:
                     json.dump(cache, open(a.asr_cache, "w"))
-            c = cache[name]
+            c = cache[key]
             words = [tuple(w) for w in c["words"]]
             hyp = norm_text(" ".join(w[0] for w in words))
             info.update(wer=edit_ops(ref_words, hyp) / max(1, len(ref_words)), t_asr=c["t_asr"],
