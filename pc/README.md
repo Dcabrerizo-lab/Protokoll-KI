@@ -22,6 +22,14 @@ Danach braucht es kein Internet mehr.
    oder USB-Kabel an den PC schicken. Das Programm findet sie im Download-Ordner von selbst. Das fertige Protokoll
    kann als `… (fürs Handy).protokoll` zurück in die App.
 
+**Online-Besprechungen ohne Bot** (Teams, Zoom, Google Meet, Webex, Telefonate über ein Softphone): Knopf
+„Online-Besprechung“. Das Programm nimmt Mikrofon und Systemton (was aus Lautsprecher oder Headset kommt) als
+getrennte Spuren auf – niemand in der Besprechung sieht etwas davon. Die Mikrofonspur ist „Ich“ (eigener Name aus
+den Einstellungen), nur die Systemtonspur wird nach Sprechern getrennt. Lautsprecher-Echo im Mikrofon wird erkannt
+und entfernt, mit Kopfhörern entfällt es. Beim Start erinnert ein Hinweis an die Einwilligung der Teilnehmenden
+(optional als Zeile im Protokollkopf). Nutzt Teams/Zoom/Webex/ein Softphone gerade das Mikrofon, schlägt die
+Startseite die Aufnahme vor. Nach dem Stopp beginnt die Auswertung sofort.
+
 Ergebnisse (Word, PDF, Markdown, Kalenderdatei `.ics` mit Aufgaben und nächstem Termin, Aufgabenliste `.csv`)
 liegen in `Dokumente/Protokoll KI`. Anbindung an Kalender, Planner/Notion und KI-Assistenten (lokaler MCP-Server,
 `ProtokollKI --mcp`) ohne Cloud: siehe [docs/anbindungen.md](../docs/anbindungen.md).
@@ -39,6 +47,14 @@ mit den Kandidaten-Fachbegriffen als Prompt; die Whisper-Fassung zählt nur, wen
 (`pkpc/fach_zweitdurchgang.py`, `pkpc/whisper_prompt.py`; Messung: `scripts/bench/fach_pc_mess.py`,
 `.github/workflows/fach-pc-mess.yml`). Die Handy-App hat diesen Schritt nicht; die Paritätstests betreffen ihn nicht.
 Ohne Paket läuft alles wie bisher.
+
+**Online-Besprechung (`pkpc/online.py`, `pkpc/zweispur.py`):** Aufnahme über [soundcard](https://github.com/bastibe/SoundCard)
+(BSD-3, reines Python über cffi): Windows WASAPI-Loopback, Linux Monitorquelle von PulseAudio/PipeWire. Nach dem Stopp:
+Versatz je 30-s-Block per GCC-PHAT, Echo-Kopplung je Frequenzband, eigene Sprache = Mikrofonenergie über dem geschätzten
+Echo (auch beim Doppelsprechen), Echo-Dämpfung, Mischung für Wiedergabe/Handy-Paket. Erkannt werden beide Spuren getrennt
+(`Processor._online_transcribe`). Tests: `tests/test_online.py` (synthetische Zwei-Spur-Aufnahmen: Echo, Kopfhörer,
+Doppelsprechen, Versatz), `tests/test_online_echt.py` (echte Modelle), in CI zusätzlich echte Aufnahme über einen
+PulseAudio-Null-Sink (`PK_LOOPBACK_TEST=1`).
 
 Entwickeln: `pip install -r requirements.txt`, dann `python run.py` (Fenster) oder `python run.py --cli datei.wav`.
 Gebaut wird per GitHub Actions (`.github/workflows/pc.yml`) auf Windows und Linux (`tools/build_linux.sh`),

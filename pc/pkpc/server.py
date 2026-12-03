@@ -16,7 +16,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, branchen, catalog, core, hardware, package, recorder
+from . import __version__, branchen, catalog, core, hardware, online, package, recorder
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -31,6 +31,8 @@ class App:
         self.docs = documents_dir()
         self.proc = core.Processor(self.lib, self.settings, self.docs)
         self.rec = recorder.Recorder()
+        self.online = online.OnlineRecorder()      # Online-Besprechung: Mikrofon + Systemton
+        self.meeting_app: str | None = None         # erkanntes Besprechungsprogramm (nutzt gerade das Mikrofon)
         self.dl = catalog.Downloader()
         self.pending: list[dict] = []
         self.token = secrets.token_urlsafe(16)
@@ -38,11 +40,32 @@ class App:
         self._ids: dict[tuple[str, float], str | None] = {}
         self.last_seen = time.time()
         threading.Thread(target=self._watch_downloads, daemon=True).start()
+        threading.Thread(target=self._watch_meetings, daemon=True).start()
         hardware.warm_up()
+
+    def recording(self) -> bool:
+        """Läuft eine Aufnahme (Mikrofon oder Online-Besprechung, nicht die Pegel-Vorschau)?"""
+        return bool(self.rec.active or (self.online.active and not self.online.preview))
+
+    def recorder_state(self) -> dict:
+        if self.online.active and not self.online.preview:
+            return self.online.state()
+        return {**self.rec.state(), "online": False}
 
     def busy(self) -> bool:
         """Läuft gerade etwas, das nicht abgebrochen werden darf?"""
-        return bool(self.rec.active or self.proc.queued or self.dl.snapshot().get("running"))
+        return bool(self.recording() or self.proc.queued or self.dl.snapshot().get("running"))
+
+    def _watch_meetings(self) -> None:
+        """Besprechungsprogramm erkennen, das gerade das Mikrofon nutzt (Vorschlag „Online-Besprechung aufnehmen“)."""
+        if os.environ.get("PK_NO_MEETING_DETECT") == "1":
+            return
+        while True:
+            try:
+                self.meeting_app = None if self.recording() else online.detect_meeting()
+            except Exception:  # noqa: BLE001
+                self.meeting_app = None
+            time.sleep(5)
 
     def quit_when_idle(self, idle_sec: float = 300) -> None:
         """Im Browser-Betrieb (Linux): beenden, wenn kein Fenster mehr offen ist und nichts mehr läuft."""
@@ -108,7 +131,8 @@ class App:
         return {
             "version": __version__,
             "meetings": [self.meeting_brief(m) for m in self.lib.all()],
-            "recorder": self.rec.state(),
+            "recorder": self.recorder_state(),
+            "meetingApp": self.meeting_app,
             "pending": self.pending,
             "models": {
                 "ready": active is not None, "active": active.id if active else None,
@@ -126,7 +150,7 @@ class App:
             "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
-                         "fachGenauer": s.fach_genauer},
+                         "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note},
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
@@ -229,7 +253,33 @@ class App:
         if m and m.status == "DONE":
             self.proc.write_outputs(m)
 
+    def start_online(self, b: dict) -> dict:
+        """Online-Besprechung aufnehmen: Mikrofon (= ich) und Systemton (= die anderen) als getrennte Spuren."""
+        if self.recording():
+            raise RuntimeError("Es läuft bereits eine Aufnahme.")
+        mic, sysd = str(b.get("mic") or ""), str(b.get("system") or "")
+        kw = {"online_mic": mic, "online_system": sysd}
+        if "ownName" in b:
+            kw["own_name"] = str(b.get("ownName") or "").strip()
+        if "consentNote" in b:
+            kw["consent_note"] = bool(b.get("consentNote"))
+        self.settings.update(**kw)
+        title = (b.get("title") or "").strip() or time.strftime("Online-Besprechung %d.%m.%Y %H:%M")
+        mt = self.lib.create(title, status="RECORDING")
+        folder = self.lib.dir_for(mt.id)
+        mt = self.lib.save(mt.copy(**(self.lib.template_fields(self.settings.value.default_template) or {})),
+                           {"source": "pc-online", "consent": bool(b.get("consent", True)),
+                            "tracks": {"mic": str(folder / "mic.wav"), "system": str(folder / "system.wav")}})
+        try:
+            res = self.online.start(mt.id, folder, mic or None, sysd or None)
+        except Exception:
+            self.lib.delete(mt.id)
+            raise
+        return {"id": mt.id, **res}
+
     def stop_recording(self) -> dict:
+        if self.online.active and not self.online.preview:
+            return self._stop_online()
         mid, sec = self.rec.stop()
         if not mid:
             return {}
@@ -238,6 +288,38 @@ class App:
             return {"id": mid}
         self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec))
         return {"id": mid, "seconds": sec}
+
+    def _stop_online(self) -> dict:
+        import shutil
+        mid, sec, info = self.online.stop()
+        if not mid:
+            return {}
+        if sec < 1.0:
+            self.lib.update(mid, lambda m: m.copy(status="ERROR", error="Die Aufnahme ist leer."))
+            return {"id": mid}
+        m = self.lib.get(mid)
+        files = info.get("files", {})
+        extra: dict = {"trackOffsets": info.get("offsets", {})}
+        if len(files) < 2:
+            # nur eine Spur kam an (z. B. Systemton nicht verfügbar): wie eine normale Aufnahme auswerten
+            only = next(iter(files.values()), None)
+            if only:
+                shutil.copyfile(only, m.audio_file)
+            extra["tracks"] = {}
+            log.warning("Online-Besprechung %s: nur Spur %s aufgenommen (%s)", mid, list(files), info.get("errors"))
+        self.lib.save(m.copy(status="RECORDED", duration_sec=sec), extra)
+        auto = self.proc.model_set() is not None
+        if auto:
+            self.proc.enqueue(mid)     # gleich auswerten: bereitet die Spuren selbst vor
+        else:                          # ohne KI: wenigstens die Mischung zum Anhören erzeugen
+            threading.Thread(target=lambda: self._prepare_quiet(mid), daemon=True).start()
+        return {"id": mid, "seconds": sec, "processing": auto}
+
+    def _prepare_quiet(self, mid: str) -> None:
+        try:
+            self.proc.prepare_online(mid, progress=False)
+        except Exception:  # noqa: BLE001
+            log.exception("Zwei-Spur-Aufnahme vorbereiten")
 
     def open(self, mid: str | None, kind: str) -> None:
         if kind == "outputDir":
@@ -360,6 +442,17 @@ def make_handler(app: App):
                 return self._audio(m.group(1))
             if p == "/api/devices":
                 return self._json(recorder.devices())
+            if p == "/api/online/devices":
+                d = online.devices()
+                s = app.settings.value
+                ids = {"mic": [x["id"] for x in d.get("mics", [])], "system": [x["id"] for x in d.get("systems", [])]}
+                # zuletzt gewähltes Gerät, wenn es noch da ist; sonst der Standard
+                d["mic"] = s.online_mic if s.online_mic in ids["mic"] else d.get("defaultMic", "")
+                d["system"] = s.online_system if s.online_system in ids["system"] else d.get("defaultSystem", "")
+                d["ownName"], d["consentNote"] = s.own_name, s.consent_note
+                return self._json(d)
+            if p == "/api/online/levels":
+                return self._json(app.online.state() if app.online.active else {"active": False})
             m = re.fullmatch(r"/api/legal/(datenschutz|lizenzen|impressum)", p)
             if m:
                 return self._json({"text": legal_text(m.group(1))})
@@ -419,7 +512,7 @@ def make_handler(app: App):
                             pass
                     return self._json({})
                 if p == "/api/quit":
-                    if app.rec.active:
+                    if app.recording():
                         app.stop_recording()
                     app.proc.cancel()
                     threading.Timer(0.5, lambda: os._exit(0)).start()
@@ -428,6 +521,9 @@ def make_handler(app: App):
                     app.proc.cancel()
                     return self._json({})
                 if p == "/api/record/start":
+                    if app.recording():
+                        return self._json({"error": "Es läuft bereits eine Aufnahme."}, 400)
+                    app.online.stop_preview()
                     title = (b.get("title") or "").strip() or time.strftime("Besprechung %d.%m.%Y %H:%M")
                     mt = app.lib.create(title, status="RECORDING")
                     mt = app.lib.save(mt.copy(**(app.lib.template_fields(app.settings.value.default_template) or {})),
@@ -441,8 +537,24 @@ def make_handler(app: App):
                                                     f"Ist ein Mikrofon angeschlossen und freigegeben? ({e})"}, 400)
                     return self._json({"id": mt.id})
                 if p == "/api/record/pause":
-                    app.rec.pause(bool(b.get("paused")))
+                    (app.online if app.online.active and not app.online.preview else app.rec).pause(bool(b.get("paused")))
                     return self._json({})
+                if p == "/api/online/preview":
+                    if app.recording():
+                        return self._json({"error": "Es läuft bereits eine Aufnahme."}, 400)
+                    try:
+                        return self._json(app.online.start(None, None, b.get("mic") or None, b.get("system") or None))
+                    except Exception as e:  # noqa: BLE001
+                        return self._json({"error": str(e)}, 400)
+                if p == "/api/online/preview/stop":
+                    app.online.stop_preview()
+                    return self._json({})
+                if p == "/api/online/start":
+                    try:
+                        return self._json(app.start_online(b))
+                    except Exception as e:  # noqa: BLE001
+                        log.exception("Online-Besprechung starten")
+                        return self._json({"error": f"Die Aufnahme konnte nicht gestartet werden. {e}"}, 400)
                 if p == "/api/record/stop":
                     return self._json(app.stop_recording())
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(update|delete)", p)
@@ -493,7 +605,8 @@ def make_handler(app: App):
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
-                                    ("fachGenauer", "fach_genauer")):
+                                    ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),
+                                    ("consentNote", "consent_note")):
                         if k in b:
                             kw[attr] = b[k]
                     app.settings.update(**kw)

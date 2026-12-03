@@ -488,9 +488,10 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
 def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
                         on_progress: Callable[[int, int, list[Segment]], bool],
                         expected_speakers: int = 0, names: list[str] | None = None,
-                        words_out: list[Word] | None = None) -> list[Segment]:
+                        words_out: list[Word] | None = None, gain: float | None = None) -> list[Segment]:
     """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen.
-    [words_out] erhält die Wörter mit Zeitstempeln (für den zweiten Fachbegriff-Durchgang)."""
+    [words_out] erhält die Wörter mit Zeitstempeln (für den zweiten Fachbegriff-Durchgang).
+    [gain]: feste Verstärkung statt Pegelangleich über die ganze Aufnahme (Spur mit langen stummen Stellen)."""
     import sherpa_onnx as so
     rec = so.OfflineRecognizer.from_transducer(
         encoder=str(catalog.path("parakeet-encoder.int8.onnx")),
@@ -502,7 +503,7 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
     total = len(samples) / RATE
     wins = [w for w in windows(total, lambda a, b: _quietest(samples, a, b))
             if not chunks or any(c.end > w[0] and c.start < w[1] for c in chunks)]
-    g = audio.gain(samples)  # Pegelangleich wie in der App (leise Aufnahmen)
+    g = audio.gain(samples) if gain is None else gain  # Pegelangleich wie in der App (leise Aufnahmen)
     g = 1.0 if 0.9 <= g <= 1.1 else g
     words: list[Word] = words_out if words_out is not None else []
     segments: list[Segment] = []
@@ -555,9 +556,9 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
 def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, language: str,
                on_progress: Callable[[int, int, list[Segment]], bool],
                expected_speakers: int = 0, names: list[str] | None = None,
-               words_out: list[Word] | None = None) -> list[Segment]:
+               words_out: list[Word] | None = None, gain: float | None = None) -> list[Segment]:
     if whisper_prefix == "parakeet":
-        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers, names, words_out)
+        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers, names, words_out, gain)
     rec = Recognizer(whisper_prefix, language)
     segments: list[Segment] = []
     for i, c in enumerate(chunks):
