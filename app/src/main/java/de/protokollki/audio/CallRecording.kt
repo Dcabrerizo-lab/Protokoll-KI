@@ -10,7 +10,9 @@ object CallRecording {
         "(?i)(anrufaufnahme|anruf[ _-]?aufzeichnung|gesprächsaufnahme|gespraechsaufnahme|telefonat|" +
             "call[ _-]?record(ing)?|callrec|voice[ _-]?call|phone[ _-]?call|record[ _-]?call)",
     )
-    private val NUMBER_START = Regex("^\\s*(\\+|00)?\\d[\\d ()/-]{6,}\\d")
+    // Rufnummer am Anfang: international (+49…, 0049…) oder mit Vorwahl (030…, 0170…). Nicht: Datumsnamen
+    // wie „20261204_101530.m4a“ gewöhnlicher Sprachaufnahmen.
+    private val NUMBER_START = Regex("^\\s*(?:(?:\\+|00)[1-9]|0[1-9])[\\d ()/-]{5,}\\d")
 
     fun looksLikeCall(fileName: String?): Boolean {
         if (fileName.isNullOrBlank()) return false
