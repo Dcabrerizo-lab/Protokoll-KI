@@ -24,6 +24,8 @@
   "templateChosen": false,
   "templateAuto": false,
   "highlights": [],
+  "notes": [],
+  "phoneCall": false,
   "followUps": [],
   "segments": [
    {
@@ -829,6 +831,8 @@
    "templateChosen": false,
    "templateAuto": false,
    "highlights": [],
+   "notes": [],
+   "phoneCall": false,
    "followUps": [],
    "segments": [
     {

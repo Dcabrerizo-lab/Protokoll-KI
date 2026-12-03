@@ -120,6 +120,12 @@ data class CustomTemplate(
                 TemplateSection("Vereinbarungen"),
                 TemplateSection("Nächster Termin", "Mit Datum bzw. Zeitangabe"),
             )
+            ProtocolTemplate.TELEFONAT -> listOf(
+                TemplateSection("Anlass und Anliegen"),
+                TemplateSection("Besprochene Punkte"),
+                TemplateSection("Absprachen", "Wer hat was zugesagt"),
+                TemplateSection("Rückruf und nächste Schritte", "Mit Datum bzw. Zeitangabe"),
+            )
             ProtocolTemplate.SUPERVISION -> listOf(
                 TemplateSection("Fälle und Anliegen", "Je Fall (nur Kürzel) oder Anliegen: Fragestellung, Erkenntnisse, nächste Schritte"),
             )

@@ -84,6 +84,14 @@ class ProcessingService : LifecycleService() {
             ACTION_CANCEL -> {
                 cancelled.set(true)
                 currentLlm?.cancel()
+                de.protokollki.engine.LlmPrewarm.cancel()
+            }
+            ACTION_PREWARM -> {
+                synchronized(queued) {
+                    if (PREWARM_ID in queued) return START_NOT_STICKY
+                    queued += PREWARM_ID
+                }
+                queue.trySend(Job(PREWARM_ID, false))
             }
             ACTION_VERSIONS -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
@@ -153,6 +161,15 @@ class ProcessingService : LifecycleService() {
                     continue
                 }
                 cancelled.set(false)
+                if (job.meetingId == PREWARM_ID) {
+                    // Vorberechnung des Prompt-Anfangs: nie gleichzeitig mit einer Verarbeitung (RAM)
+                    runCatching {
+                        startInForeground(tr("Bereite Sprachmodell vor …"), 0f)
+                        withContext(Dispatchers.Default) { de.protokollki.engine.LlmPrewarm.run(applicationContext) }
+                    }
+                    synchronized(queued) { queued -= job.meetingId }
+                    continue
+                }
                 if (job.versions != null) {
                     try {
                         withContext(Dispatchers.Default) { runVersions(job.meetingId, job.versions) }
@@ -461,6 +478,8 @@ class ProcessingService : LifecycleService() {
 
     /** [keepEdits]: von Hand geänderte Protokollteile bleiben (nur bei „Neu erstellen“, Belege passen dann noch). */
     private fun summarize(id: String, set: de.protokollki.engine.ModelSet, keepEdits: Boolean = false) {
+        // Text gerade angehängter Fotos soll mit ins Protokoll: laufende Texterkennung kurz abwarten
+        de.protokollki.data.MeetingNotes.awaitRecognition()
         val meeting = MeetingRepository.get(id) ?: return
         if (meeting.segments.isEmpty()) return
         progress(id, MeetingStatus.SUMMARIZING, 0f, tr("Lade Sprachmodell …"))
@@ -494,6 +513,7 @@ class ProcessingService : LifecycleService() {
                 ),
                 participants = meeting.participants,
                 highlights = meeting.highlights,
+                notes = meeting.notes,
             ) { f, text ->
                 progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                 !cancelled.get()
@@ -725,6 +745,8 @@ class ProcessingService : LifecycleService() {
         private const val ACTION_PROCESS = "de.protokollki.PROCESS"
         private const val ACTION_REGENERATE = "de.protokollki.REGENERATE"
         private const val ACTION_CANCEL = "de.protokollki.CANCEL"
+        private const val ACTION_PREWARM = "de.protokollki.PREWARM"
+        private const val PREWARM_ID = "__vorberechnung__"
         private const val ACTION_VERSIONS = "de.protokollki.VERSIONS"
         private const val ACTION_CANCEL_VERSIONS = "de.protokollki.CANCEL_VERSIONS"
         private const val EXTRA_ID = "id"
@@ -742,6 +764,9 @@ class ProcessingService : LifecycleService() {
             send(context, ACTION_REGENERATE, meetingId)
 
         fun cancel(context: Context) = send(context, ACTION_CANCEL, null)
+
+        /** Prompt-Anfang vorberechnen ([de.protokollki.engine.LlmPrewarm]); läuft in der Warteschlange mit. */
+        fun prewarm(context: Context) = send(context, ACTION_PREWARM, null)
 
         /** Weitere Fassungen erzeugen (über [VersionJobs.start] aufrufen, dort steht der Zustand). */
         internal fun createVersions(context: Context, meetingId: String, reqs: List<de.protokollki.engine.Versions.Request>) =

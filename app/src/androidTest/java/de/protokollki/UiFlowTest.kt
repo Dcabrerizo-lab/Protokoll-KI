@@ -12,7 +12,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -287,7 +289,7 @@ class UiFlowTest {
         waitFor(hasText("Vorlage ändern"))
         composeRule.onNodeWithText("Vorlage ändern").performClick()
         waitFor(hasText("Vorlage wählen"))
-        assertEquals(10, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung und Fachvorlagen
+        assertEquals(11, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung, Fachvorlagen und Telefonat
         ProtocolTemplate.entries.forEach {
             composeRule.onNodeWithText(it.description).assertExists()
             composeRule.onAllNodesWithText(it.label).fetchSemanticsNodes().let { nodes ->
@@ -964,5 +966,124 @@ class UiFlowTest {
         scrollTo(hasText(title))
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         waitFor(tab("Tasks"))
+    }
+
+    // ================================================================ Markieren, Notizen und Fotos
+
+    /**
+     * Während einer Aufnahme (Testquelle statt Mikrofon): Stelle markieren und Notiz anlegen; beides landet
+     * mit Zeitpunkt in der Besprechung.
+     */
+    @Test
+    fun recording_markAndNote_duringRecording_endUpInMeeting() {
+        val ctx = composeRule.activity
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            .grantRuntimePermission(ctx.packageName, android.Manifest.permission.RECORD_AUDIO)
+        AppSettings.update { it.copy(autoProcess = false, liveTranscript = false) }
+        val src = java.io.File(ctx.cacheDir, "ui-aufnahme.wav")
+        TestEnv.writeWav(src, TestEnv.tone(120f, hz = 330.0))
+        de.protokollki.audio.Recorder.testSource = src
+        de.protokollki.audio.Recorder.testSpeed = 1f
+        try {
+            val id = composeRule.runOnUiThread { de.protokollki.audio.Recorder.start(ctx) }
+            waitForOrDump(hasText("Tippen, um zur Aufnahme zurückzukehren") and hasClickAction(), 15_000)
+            composeRule.onNode(hasText("Tippen, um zur Aufnahme zurückzukehren") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+            waitForOrDump(hasTestTag("markButton"), 15_000)
+            composeRule.waitUntil(15_000) { de.protokollki.audio.Recorder.state.value.elapsedMs > 2_000 }
+
+            composeRule.onNode(hasTestTag("markButton")).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitUntil(5_000) { MeetingRepository.get(id)?.highlights?.size == 1 }
+
+            composeRule.onNode(hasTestTag("recNote")).performSemanticsAction(SemanticsActions.OnClick)
+            waitForOrDump(hasTestTag("noteText"))
+            composeRule.onNode(hasTestTag("noteText")).performTextInput("Beamer defekt")
+            composeRule.onNode(hasText("Speichern") and hasClickAction() and hasAnyAncestor(isDialog())).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitUntil(5_000) { MeetingRepository.get(id)?.notes?.any { it.text == "Beamer defekt" } == true }
+
+            // Beenden wie über die Benachrichtigung (der rote Knopf hat keine eigene Beschriftung)
+            composeRule.runOnUiThread { de.protokollki.audio.Recorder.stop(ctx) }
+            TestEnv.waitUntil("Aufnahme beendet", 30_000, describe = { "${MeetingRepository.get(id)?.status}" }) {
+                MeetingRepository.get(id)?.status == de.protokollki.data.MeetingStatus.RECORDED
+            }
+            val m = MeetingRepository.get(id)!!
+            assertEquals(1, m.highlights.size)
+            assertTrue(m.highlights[0] >= 2f)
+            val note = m.notes.single()
+            assertTrue("Notiz mit Aufnahmezeit: ${note.atSec}", note.atSec >= 2f && !note.isPhoto)
+            // Besprechung zeigt die Notiz schon vor der Auswertung (unterhalb der Einstellungen zur Verarbeitung)
+            waitForOrDump(hasText("Jetzt verarbeiten"), 15_000)
+            scrollTo(hasText("Beamer defekt", substring = true))
+            waitForOrDump(hasText("Beamer defekt", substring = true))
+        } finally {
+            de.protokollki.audio.Recorder.testSource = null
+            if (de.protokollki.audio.Recorder.state.value.active) de.protokollki.audio.Recorder.stop(ctx)
+        }
+    }
+
+    /**
+     * Notiz über die Oberfläche, Foto (Tafel mit Text) über [de.protokollki.data.MeetingNotes]: der Text des
+     * Fotos wird auf dem Gerät erkannt, Notiz und Foto erscheinen in der Besprechung, das Foto steckt im
+     * Word-Export (nicht im anonymisierten).
+     */
+    @Test
+    fun meeting_noteAndPhoto_textRecognisedOnDevice_photoInExport() {
+        val ctx = composeRule.activity
+        openMeeting(UI_AUDIO_TITLE)
+        scrollTo(hasTestTag("addNote"))
+        composeRule.onNode(hasTestTag("addNote")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("noteText"))
+        composeRule.onNode(hasTestTag("noteText")).performTextInput("Raum 2 ist reserviert")
+        composeRule.onNode(hasText("Speichern") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        composeRule.waitUntil(5_000) {
+            MeetingRepository.get(seed.audio.id)?.notes?.any { it.text == "Raum 2 ist reserviert" } == true
+        }
+
+        // Foto einer „Tafel“ mit gut lesbarem Text
+        val bmp = android.graphics.Bitmap.createBitmap(1000, 360, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).apply {
+            drawColor(android.graphics.Color.WHITE)
+            val p = android.graphics.Paint().apply {
+                color = android.graphics.Color.BLACK; textSize = 96f; isAntiAlias = true
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            drawText("PROTOKOLL 2026", 60f, 210f, p)
+        }
+        val jpg = java.io.File(ctx.cacheDir, "tafel.jpg")
+        jpg.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+        val photo = de.protokollki.data.MeetingNotes.addPhotoFile(ctx, seed.audio.id, 20f, jpg, "Tafel")
+        assertTrue("Foto übernommen", photo != null)
+        TestEnv.waitUntil("Text auf dem Foto erkannt", 90_000,
+            describe = { MeetingRepository.get(seed.audio.id)?.notes?.joinToString { "${it.id}:${it.ocr}" }.orEmpty() }) {
+            MeetingRepository.get(seed.audio.id)!!.notes.first { it.id == photo!!.id }.ocr.isNotBlank()
+        }
+        val ocr = MeetingRepository.get(seed.audio.id)!!.notes.first { it.id == photo!!.id }.ocr
+        assertTrue("erkannt: $ocr", ocr.uppercase().contains("PROTOKOLL") || ocr.contains("2026"))
+        scrollTo(hasTestTag("note_${photo!!.id}"))
+        waitForOrDump(hasTestTag("note_${photo.id}"))
+
+        // Export: Foto eingebettet, anonymisiert nicht
+        val m = MeetingRepository.get(seed.audio.id)!!
+        fun mediaIn(f: java.io.File): List<String> = java.util.zip.ZipFile(f).use { z ->
+            z.entries().toList().map { it.name }.filter { it.startsWith("word/media/") }
+        }
+        val docx = de.protokollki.export.Exporter.export(ctx, m, de.protokollki.export.ExportFormat.DOCX)
+        assertEquals(listOf("word/media/image1.jpeg"), mediaIn(docx))
+        val xml = java.util.zip.ZipFile(docx).use { z -> z.getInputStream(z.getEntry("word/document.xml")).readBytes().decodeToString() }
+        assertTrue(xml.contains("Tafel") && xml.contains("Raum 2 ist reserviert"))
+        val anon = de.protokollki.export.Exporter.export(ctx, m, de.protokollki.export.ExportFormat.DOCX, anonymized = true)
+        assertEquals(emptyList<String>(), mediaIn(anon))
+        val pdf = de.protokollki.export.Exporter.export(ctx, m, de.protokollki.export.ExportFormat.PDF)
+        assertTrue(pdf.length() > 5_000)
+    }
+
+    /** Markierte Stellen erscheinen in der Zusammenfassung (mit dem Wortlaut des Beitrags). */
+    @Test
+    fun meeting_markedPassagesShownInSummary() {
+        MeetingRepository.update(seed.audio.id) { it.copy(highlights = listOf(30f)) }
+        openMeeting(UI_AUDIO_TITLE)
+        scrollTo(hasTestTag("marked_3"))
+        waitForOrDump(hasTestTag("marked_3"))
+        assertTrue(exists(hasTestTag("marked_3") and hasText("Die Tour Nord ist zu lang", substring = true)))
+        assertFalse(exists(hasTestTag("marked_2")))
     }
 }

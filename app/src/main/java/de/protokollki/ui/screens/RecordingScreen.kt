@@ -16,6 +16,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.PhotoCamera
+import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,8 +100,6 @@ import de.protokollki.engine.LiveState
 import de.protokollki.engine.LiveTranscriber
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
-import de.protokollki.data.ProtocolTemplate
-import de.protokollki.data.TemplateChoice
 import de.protokollki.export.isFormal
 import de.protokollki.ui.components.TemplateSheet
 import de.protokollki.ui.components.applyTemplate
@@ -144,10 +148,14 @@ fun RecordingScreen(
 
     fun startRecording() {
         try {
+            val phone = Recorder.requestPhoneCall
             val id = Recorder.start(context)
             meetingId = id
-            // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar)
-            runCatching { applyTemplate(context, id, AppSettings.state.value.defaultChoice, chosen = false) }
+            // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar); Telefonat: eigene Vorlage
+            runCatching {
+                applyTemplate(context, id, if (phone) TemplateChoice(ProtocolTemplate.TELEFONAT)
+                    else AppSettings.state.value.defaultChoice, chosen = phone)
+            }
             permissionDenied = false
             startError = if (Recorder.state.value.active) null
             else MeetingRepository.get(id)?.error ?: tr("Die Aufnahme konnte nicht gestartet werden.")
@@ -220,9 +228,10 @@ fun RecordingScreen(
         val sec = Recorder.mark()
         if (sec != null) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            Toast.makeText(context, "Stelle markiert (${formatClock((sec * 1000).toLong())})", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, trf("Stelle markiert ({0})", formatClock((sec * 1000).toLong())), Toast.LENGTH_SHORT).show()
         }
     }
+    val noteCtrl = remember { NoteController() }
 
     BackHandler { onBack() }   // Aufnahme läuft im Hintergrund weiter
 
@@ -357,12 +366,24 @@ fun RecordingScreen(
                     }
                 }
 
-                MarkButton(
-                    count = rec.highlights.size,
-                    enabled = rec.active,
-                    onClick = markMoment,
+                if (rec.phoneCall) PhoneModeBanner(rec.callOnDevice)
+                // Markieren (lang drücken: mit Notiz), Notiz und Foto zur aktuellen Stelle
+                Row(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MarkButton(
+                        count = rec.highlights.size,
+                        enabled = rec.active,
+                        onClick = markMoment,
+                        onLongClick = { noteCtrl.markWithText(rec.elapsedMs / 1000f) },
+                    )
+                    ContextChip(Icons.AutoMirrored.Filled.StickyNote2, tr("Notiz"), rec.active,
+                        { noteCtrl.addText(rec.elapsedMs / 1000f) }, "recNote")
+                    ContextChip(Icons.Filled.PhotoCamera, tr("Foto"), rec.active,
+                        { noteCtrl.addPhoto(rec.elapsedMs / 1000f) }, "recPhoto")
+                }
 
                 // Bedienelemente
                 Row(
@@ -393,6 +414,9 @@ fun RecordingScreen(
     }
 
     val agendaMeetingId = rec.meetingId ?: meetingId
+    NoteDialogs(noteCtrl, agendaMeetingId, onMark = { at ->
+        Recorder.mark(at)?.let { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    })
     if (showAgenda && agendaMeetingId != null) {
         AgendaSheet(meetingId = agendaMeetingId, onDismiss = { showAgenda = false })
     }
@@ -579,14 +603,18 @@ private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onC
 }
 
 /** „Markieren“: wichtige Stelle während der Aufnahme kennzeichnen (fließt ins Protokoll ein). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+                       onLongClick: (() -> Unit)? = null) {
     Row(
         modifier = modifier
             .padding(top = 4.dp)
             .clip(RoundedCornerShape(50))
             .background(Color(0xFFFFC857).copy(alpha = if (enabled) 0.95f else 0.35f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick,
+                onLongClickLabel = tr("Markieren mit Notiz"))
+            .testTag("markButton")
             .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -596,10 +624,52 @@ private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifi
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            if (count == 0) "Markieren" else "Markieren · $count",
+            if (count == 0) tr("Markieren") else tr("Markieren") + " · $count",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF2B2100),
+        )
+    }
+}
+
+/** Kleiner Knopf neben „Markieren“ (Notiz, Foto). */
+@Composable
+private fun ContextChip(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, tag: String) {
+    Row(
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = if (enabled) 0.14f else 0.06f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+    }
+}
+
+/** Telefonat-Modus: Hinweis zur Lautsprecher-Aufnahme bzw. Warnung bei Anruf auf diesem Handy. */
+@Composable
+private fun PhoneModeBanner(callOnDevice: Boolean) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background((if (callOnDevice) Color(0xFFB91C1C) else Color.White).copy(alpha = if (callOnDevice) 0.85f else 0.10f))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("phoneBanner"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (callOnDevice) tr("Auf diesem Handy läuft ein Anruf: Android lässt dabei keine Aufnahme zu. Bitte das Gespräch auf einem anderen Gerät über Lautsprecher führen oder die Anrufaufnahme der Telefon-App importieren.")
+            else tr("Telefonat (Lautsprecher): Gespräch auf einem anderen Gerät laut stellen und dieses Handy daneben legen."),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White,
         )
     }
 }

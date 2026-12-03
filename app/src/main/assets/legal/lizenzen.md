@@ -7,6 +7,7 @@ Protokoll KI verwendet die folgenden freien Komponenten und KI-Modelle. Wir dank
 - Qwen2.5 1.5B Instruct, Alibaba Cloud (Qwen Team): Apache License 2.0, huggingface.co/Qwen
 - GGUF-Umwandlungen: Qwen Team und Unsloth AI, Apache License 2.0
 - NVIDIA Parakeet TDT 0.6B v3: Creative Commons Attribution 4.0 (CC BY 4.0), huggingface.co/nvidia/parakeet-tdt-0.6b-v3. Für die App in das ONNX-Format umgewandelt (sherpa-onnx, int8).
+- PP-OCRv6 tiny (Texterkennung auf Fotos), PaddlePaddle Authors (PaddleOCR): Apache License 2.0, github.com/PaddlePaddle/PaddleOCR. ONNX-Fassung aus onnxocr, Apache License 2.0.
 - pyannote segmentation 3.0, Hervé Bredin / pyannote: MIT License, huggingface.co/pyannote/segmentation-3.0. In das ONNX-Format umgewandelt.
 - WeSpeaker ResNet34-LM (VoxCeleb), WeNet Open Source Community: Creative Commons Attribution 4.0 (CC BY 4.0), github.com/wenet-e2e/wespeaker
 - OpenAI Whisper (optional, ältere Pakete): MIT License, github.com/openai/whisper

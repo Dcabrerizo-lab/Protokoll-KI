@@ -151,7 +151,7 @@ class ApprovalExportTest {
     fun docxWithoutApprovalUnchanged() {
         val blocks = buildBlocks(meeting, utc)
         val doc = DocxWriter.document(blocks)
-        assertFalse(doc.contains("xmlns:r="))
+        assertFalse(doc.contains("rIdSig"))
         assertFalse(doc.contains("footerReference"))
         assertEquals(roles.size, 2)
     }

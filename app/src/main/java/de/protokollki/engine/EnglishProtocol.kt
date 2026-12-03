@@ -39,6 +39,8 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         participants: List<String>,
         custom: CustomTemplate?,
         progress: ProtocolGenerator.Progress,
+        highlights: List<Float> = emptyList(),
+        notes: List<de.protokollki.data.MeetingNote> = emptyList(),
     ): ProtocolGenerator.Result {
         val sections = custom?.usedSections.orEmpty()
         val base = custom?.base ?: template
@@ -49,6 +51,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
         fun nameOf(id: Int) = known[id] ?: names[id] ?: "Person ${id + 1}"
         val lines = segments.mapIndexed { i, s -> "[$i] ${nameOf(s.speakerId)}: ${s.text}" }
+        val marked = de.protokollki.data.highlightedSegments(segments, highlights)
         val invited = participants.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val voices = segments.map { nameOf(it.speakerId) }.distinct()
         val meetingDate = Instant.ofEpochMilli(dateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -67,6 +70,9 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                 append("\nOpen tasks from earlier meetings:\n")
                 openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
             }
+            // Während der Aufnahme markierte Stellen und Notizen/Fotos (hinter dem vorberechneten Anfang)
+            if (marked.isNotEmpty()) append("\n").append(MARKED_RULE.format(marked.sorted().joinToString(", ") { "[$it]" }))
+            MeetingContext.promptBlock(notes, segments, Lang.EN).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
         }.trimEnd()
         val head = ProtocolGenerator.templateHead(custom?.let { customRule(it) }, header)
 
@@ -178,6 +184,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         if (wantSummary) {
             summary = if (sections.isEmpty()) refineSummary(summary, segments, agenda)
             else alignSections(refineSummary(summary, segments, emptyList()), sections)
+            summary = MeetingContext.ensureHighlights(summary, segments, marked, finalTasks, Lang.EN)
         }
         val caseTemplate = base == ProtocolTemplate.FALLBESPRECHUNG || base == ProtocolTemplate.UEBERGABE
         val sensitive = (raws.flatMap { parseSensitive(it, voices + invited) } +
@@ -253,6 +260,9 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
     }
 
     companion object {
+        /** Hinweis auf während der Aufnahme markierte Zeilen (Kopfdaten, %s = "[3], [17]"). */
+        const val MARKED_RULE = "Marked as important by the user during the recording: lines %s. Their content must appear in the minutes, without inventing anything."
+
         const val SYSTEM = "You are an experienced, meticulous minute-taker for companies and organisations. " +
             "You write in clear, precise and correct English. You stick strictly to the transcript and invent " +
             "nothing. You silently correct obvious errors of the automatic speech recognition."
@@ -275,7 +285,7 @@ Transcript:
 
         private const val CITE_RULE = """Sources: put the number of the transcript line that supports it in square brackets at the end of EVERY point, decision, open point and task, pattern: "<statement>. [8]"."""
 
-        private const val TASK_RULES = """Rules for "tasks" (everything someone is to do or has agreed to do):
+        internal const val TASK_RULES = """Rules for "tasks" (everything someone is to do or has agreed to do):
 - "task": short and concrete, starting with the verb, pattern: "<verb> <object> [line number]".
 - "owner": name of the person taking on the task, as it is used in the conversation. If someone is addressed or mentioned as "Mr …", "Ms …" or by first name, use that name. If someone says "I'll do it" or "I'll take care of it", it is the speaker (name before the colon). Unclear: "open".
 - "due": the time EXACTLY as said in the conversation (e.g. "Friday", "end of January", "15 January", "next meeting"). Do NOT convert it into a date yourself. No time given: "open".
@@ -296,6 +306,7 @@ Rules for "sensitive_data": names of clients, patients, residents or other peopl
             ProtocolTemplate.HILFEPLANGESPRAECH -> """Template care planning meeting (§ 36 SGB VIII): topics with these titles, as far as discussed: "Background and progress", "Views of those involved", "Goals", "Agreed support", "Responsibilities", "Next appointment". Goals concrete and verifiable, support with type and extent, responsibilities with name or office, the next appointment with date or time. Name the child or young person only by first name or initials as in the conversation. Professional and respectful wording, no speculation."""
             ProtocolTemplate.TEAMSITZUNG -> """Template team meeting: one topic per item discussed, in chronological order, with a short factual title. Agreements that apply to everyone belong in "decisions". Always state dates with date or time."""
             ProtocolTemplate.ELTERNGESPRAECH -> """Template parent meeting: topics with these titles, as far as discussed: "Occasion", "Staff perspective", "Parents' perspective", "Agreements", "Next appointment". Report perspectives separately and neutrally. Every agreement also in "decisions". Respectful wording, no judgement of parents or child."""
+            ProtocolTemplate.TELEFONAT -> """Template phone call/call note: conversation between two people. Topics with these titles, as far as discussed: "Reason for the call", "Points discussed", "Agreements", "Call-back and next steps". For every statement and commitment state clearly which of the two people makes it. Take over phone numbers, dates and deadlines exactly as stated."""
             ProtocolTemplate.SUPERVISION -> """Template supervision: one topic per case or concern with the title "Case: <initials>" or "Concern: <short title>". Points, as far as discussed: "Question: …", "Insights: …", "Next steps: …". Never full names of clients, patients or residents, only initials (e.g. "Ms M."). Personal matters within the team only in substance and without judgement."""
         }
 
@@ -311,6 +322,7 @@ Rules for "sensitive_data": names of clients, patients, residents or other peopl
             ProtocolTemplate.TEAMSITZUNG -> "Team meeting"
             ProtocolTemplate.ELTERNGESPRAECH -> "Parent meeting"
             ProtocolTemplate.SUPERVISION -> "Supervision"
+            ProtocolTemplate.TELEFONAT -> "Phone call"
         }
 
         private const val CUSTOM_RULE_HEAD = """Structure "topics" exactly into these sections, in this order and with exactly these titles:"""

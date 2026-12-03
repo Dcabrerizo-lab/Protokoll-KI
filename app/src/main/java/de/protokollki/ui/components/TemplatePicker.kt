@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FamilyRestroom
@@ -116,6 +117,7 @@ fun templateIcon(t: ProtocolTemplate): ImageVector = when (t) {
     ProtocolTemplate.TEAMSITZUNG -> Icons.Filled.Forum
     ProtocolTemplate.ELTERNGESPRAECH -> Icons.Filled.FamilyRestroom
     ProtocolTemplate.SUPERVISION -> Icons.Filled.Psychology
+    ProtocolTemplate.TELEFONAT -> Icons.Filled.Call
 }
 
 fun templateIcon(t: TemplateChoice): ImageVector = t.custom?.let { if (it.locked) Icons.Filled.Lock else Icons.Filled.Tune } ?: templateIcon(t.builtin)
