@@ -599,6 +599,7 @@ internal object EnTexts {
         "Pausieren" to "Pause",
         "Beenden" to "Stop",
         "Bereite Download vor …" to "Preparing download …",
+        "Bereite Sprachmodell vor …" to "Preparing language model …",
         "Lade Modelle …" to "Downloading models …",
         "KI-Modelle werden geladen" to "Downloading AI models",
         "Akku bei {0} % ohne Ladegerät: Die Verarbeitung braucht viel Strom und kann abbrechen, wenn sich das Handy ausschaltet. Bitte Ladegerät anschließen." to "Battery at {0} % without charger: processing uses a lot of power and may stop if the phone switches off. Please connect the charger.",

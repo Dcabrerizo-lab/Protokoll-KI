@@ -45,13 +45,25 @@ def server_env(binary: Path) -> dict:
 
 
 FAST = ["-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0"]   # Flash Attention + kleiner Zwischenspeicher
+# Nur Prozessor (x86): Zwischenspeicher in 16 Bit rechnet Flash Attention deutlich schneller (Messung 03.12.,
+# gleiche ggml-Version, 4 Kerne: Einlesen 31 statt 20 T/s, Schreiben 8,7 statt 6,8 T/s). Doppelter Platz
+# (8k Kontext, 4B/8B: ca. 1,2 GB), daher nur bis 8k Kontext und ab 12 GB RAM. Auf ARM langsamer: dort 8 Bit.
+FAST_CPU16 = ["-fa", "on", "-ctk", "f16", "-ctv", "f16"]
 
 
-def attempts(on_gpu: bool) -> list[list[str]]:
+def cpu16_ok(context: int, ram_gb: float, machine: str | None = None) -> bool:
+    import platform
+    m = (machine or platform.machine()).lower()
+    return m in ("x86_64", "amd64", "x64", "i686", "x86") and context <= 8192 and ram_gb >= 12
+
+
+def attempts(on_gpu: bool, cpu16: bool = False) -> list[list[str]]:
     """Startvarianten, schnellste zuerst; wenn eine nicht startet, kommt die nächste."""
     gpu = [["-ngl", "999", *FAST], ["-ngl", "999"]]
     # ohne passende Grafikkarte: nur Prozessor (auch keine Teil-Auslagerung auf Onboard-Grafik)
     cpu = [["-ngl", "0", "-dev", "none", *FAST], ["-ngl", "0", *FAST], ["-ngl", "0"]]
+    if cpu16:
+        cpu = [["-ngl", "0", "-dev", "none", *FAST_CPU16]] + cpu
     return gpu + cpu if on_gpu else cpu
 
 
@@ -86,7 +98,7 @@ class LocalLlm:
             hw, model_path.stat().st_size if model_path.exists() else 0, context)
         self.on_gpu = False
         last_log = ""
-        for extra in attempts(on_gpu):
+        for extra in attempts(on_gpu, cpu16_ok(context, hw.ram_gb)):
             for ctx in ([context, 8192] if context > 8192 else [context]):
                 self.port = _free_port()
                 log_path = app_data() / "llama-server.log"

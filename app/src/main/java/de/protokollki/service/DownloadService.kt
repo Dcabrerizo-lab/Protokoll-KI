@@ -52,6 +52,8 @@ class DownloadService : LifecycleService() {
             try {
                 // Zusatzpaket „Fachbegriffe genauer“ oder das gewählte Modellpaket
                 if (fach) ModelManager.downloadFach() else ModelManager.downloadAll()
+                // Gleich danach den Prompt-Anfang vorberechnen: das erste Protokoll ist dann schneller fertig
+                if (!fach && ModelManager.state.value.installed) de.protokollki.engine.LlmPrewarm.maybeStart(applicationContext)
             } finally {
                 watcher.cancel()
                 stopNow()

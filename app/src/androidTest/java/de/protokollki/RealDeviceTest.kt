@@ -262,6 +262,7 @@ class RealDeviceTest {
         if (fach) downloadFach()
         if (ModelManager.isInstalled(set)) {
             report("download", "schon vorhanden")
+            prewarm()
             return
         }
         measured("download") {
@@ -279,6 +280,26 @@ class RealDeviceTest {
         val st = ModelManager.state.value
         assertTrue("Modelle „${set.id}“ nicht vollständig geladen: ${st.error}", ModelManager.isInstalled(set))
         report("download", "ok")
+        prewarm()
+    }
+
+    /**
+     * Wie der Download-Dienst nach dem Laden: Prompt-Anfang vorberechnen (LlmPrewarm) und abwarten. Echte Nutzer
+     * starten die erste Besprechung nicht in derselben Minute; ohne Warten liefe die Vorberechnung in Schritt 2.
+     */
+    private fun prewarm() {
+        val before = de.protokollki.engine.LlmPrewarm.finishedRuns
+        report("vorberechnung_noetig", de.protokollki.engine.LlmPrewarm.needed(context))
+        val t0 = SystemClock.elapsedRealtime()
+        ProcessingService.prewarm(context)
+        runCatching {
+            TestEnv.waitUntil("Vorberechnung beendet", 10 * 60_000L, pollMs = 2_000,
+                describe = { "läuft=${de.protokollki.engine.LlmPrewarm.running}" }) {
+                de.protokollki.engine.LlmPrewarm.finishedRuns > before
+            }
+        }.onFailure { TestEnv.log("Vorberechnung nicht beendet: ${it.message}") }
+        report("vorberechnung_s", (SystemClock.elapsedRealtime() - t0) / 1000)
+        report("vorberechnung_fehlt_noch", de.protokollki.engine.LlmPrewarm.needed(context))
     }
 
     /** Lädt das Zusatzpaket „Fachbegriffe genauer“ (bis zu 3 Anläufe). */

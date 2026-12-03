@@ -35,7 +35,7 @@ class LocalLlmModel(private val llm: LocalLlm) : TextModel {
         llm.complete(system, user, maxTokens, temperature, grammar, progress = progress)
     override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
                                 grammar: String?, progress: LlmProgress?, cachePrefix: String) =
-        llm.complete(system, user, maxTokens, temperature, grammar, cachePrefix, progress)
+        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), progress)
 }
 
 /**
@@ -330,7 +330,7 @@ Transkript:
 
         private const val CITE_RULE = """Quellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: "<Aussage>. [8]"."""
 
-        private const val TASK_RULES = """Regeln für "aufgaben" (alles, was jemand erledigen soll oder zugesagt hat):
+        internal const val TASK_RULES = """Regeln für "aufgaben" (alles, was jemand erledigen soll oder zugesagt hat):
 - "aufgabe": kurz und konkret, mit dem Verb am Ende, Muster: "<Gegenstand> <Verb> [Zeilennummer]".
 - "verantwortlich": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit "Frau …" oder "Herr …" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand "mache ich" oder "ich kümmere mich", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: "offen".
 - "frist": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. "Freitag", "Ende Januar", "15. Januar", "nächste Sitzung"). NICHT selbst in ein Datum umrechnen. Keine Angabe: "offen".
@@ -398,13 +398,13 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
          */
         internal fun sectionsGrammar(sections: List<TemplateSection>): String {
             val themen = SUMMARY_GRAMMAR.lines().first { it.startsWith("themen ::=") }
-            val fixed = sections.indices.joinToString(" ws \",\" ws ") { "abschnitt${it + 1}" }
+            val fixed = sections.indices.joinToString(" \",\\n    \" ") { "abschnitt${it + 1}" }
             val rule = buildString {
-                append("themen ::= \"[\" ws ").append(fixed).append(" ws (\",\" ws thema ws)* \"]\"")
+                append("themen ::= \"[\\n    \" ").append(fixed).append(" (\",\\n    \" thema)* \"\\n  ]\"")
                 sections.forEachIndexed { i, sec ->
                     append("\nabschnitt").append(i + 1)
-                    append(" ::= \"{\" ws \"\\\"titel\\\":\" ws \"\\\"").append(sec.title)
-                    append("\\\"\" ws \",\" ws \"\\\"punkte\\\":\" ws strlist ws \"}\"")
+                    append(" ::= \"{\\n      \\\"titel\\\": \\\"").append(sec.title)
+                    append("\\\",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"")
                 }
             }
             return SUMMARY_GRAMMAR.replace(themen, rule)
@@ -433,6 +433,19 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
         /** Gleichbleibender Anfang eines Prompts: Vorlagentext vor dem ersten %s plus Regeln (alles vor den Kopfdaten). */
         internal fun fixedPart(template: String, extras: String): String =
             template.substringBefore("%s") + extras
+
+        /**
+         * Stufen für den Prompt-Cache (durch \u001f getrennt): der Anfang bis zum Ende der Aufgabenregeln ist bei
+         * allen Vorlagen, Tagesordnungen und Folgesitzungen gleich und wird vorab berechnet ([LlmPrewarm]);
+         * dahinter die volle Variante. Das Modell lädt die längste vorhandene Stufe.
+         */
+        fun cacheLevels(fixed: String): String {
+            for (rules in listOf(TASK_RULES, EnglishProtocol.TASK_RULES)) {
+                val i = fixed.indexOf(rules)
+                if (i >= 0 && i + rules.length < fixed.length) return fixed.substring(0, i + rules.length) + "\u001f" + fixed
+            }
+            return fixed
+        }
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
                                 template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
@@ -472,25 +485,32 @@ Transkript:
 %s
 """.trimIndent()
 
-        private const val JSON_STRING =
-            "string ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\n" +
-                "ws ::= [ \\t\\n]{0,20}\n" +
-                "strlist ::= \"[\" ws ( string ws (\",\" ws string ws)* )? \"]\"\n" +
-                "tasks ::= \"[\" ws ( task ws (\",\" ws task ws)* )? \"]\"\n" +
-                "task ::= \"{\" ws \"\\\"aufgabe\\\":\" ws string ws \",\" ws \"\\\"verantwortlich\\\":\" ws string ws \",\" ws \"\\\"frist\\\":\" ws string ws \"}\"\n" +
-                "tail ::= \",\" ws \"\\\"erledigte_aufgaben\\\":\" ws strlist ws \",\" ws \"\\\"sensible_daten\\\":\" ws strlist ws\n"
+        /*
+         * Grammatiken mit fester Form (Einrückung zwei Leerzeichen, wie das Modell sie von sich aus meist
+         * schreibt). Feste Form heißt: Schlüssel, Einrückung und Klammern sind an fast jeder Stelle eindeutig
+         * vorgegeben, und llm_jni.cpp spult sie vor, statt sie Token für Token erzeugen zu lassen
+         * (etwa 30 % weniger Rechendurchgänge beim Schreiben). Kompakt: [compact] (eine Zeile).
+         */
+        private val JSON_STRING = """
+string ::= "\"" ( [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}) )* "\""
+strlist ::= "[]" | "[\n    " string (",\n    " string)* "\n  ]"
+punktliste ::= "[]" | "[\n        " string (",\n        " string)* "\n      ]"
+tasks ::= "[]" | "[\n    " task (",\n    " task)* "\n  ]"
+task ::= "{\n      \"aufgabe\": " string ",\n      \"verantwortlich\": " string ",\n      \"frist\": " string "\n    }"
+tail ::= ",\n  \"erledigte_aufgaben\": " strlist ",\n  \"sensible_daten\": " strlist
+""".trimIndent()
 
-        private const val WS_FULL = "ws ::= [ \\t\\n]{0,20}"
-        internal fun compact(grammar: String) = grammar.replace(WS_FULL, "ws ::= [ ]?")
+        /** Dieselbe Grammatik in einer Zeile: Komma bzw. Doppelpunkt mit einem Leerzeichen als Trenner. */
+        internal fun compact(grammar: String) = grammar.replace(Regex("""(,?)\\n *""")) { if (it.groupValues[1].isEmpty()) "" else ", " }
 
         val SUMMARY_GRAMMAR = """
-root ::= "{" ws "\"zusammenfassung\":" ws string ws "," ws "\"themen\":" ws themen ws "," ws "\"beschluesse\":" ws strlist ws "," ws "\"offene_punkte\":" ws strlist ws "," ws "\"aufgaben\":" ws tasks ws tail "}"
-themen ::= "[" ws thema ws ("," ws thema ws)* "]"
-thema ::= "{" ws "\"titel\":" ws string ws "," ws "\"punkte\":" ws strlist ws "}"
+root ::= "{\n  \"zusammenfassung\": " string ",\n  \"themen\": " themen ",\n  \"beschluesse\": " strlist ",\n  \"offene_punkte\": " strlist ",\n  \"aufgaben\": " tasks tail "\n}"
+themen ::= "[\n    " thema (",\n    " thema)* "\n  ]"
+thema ::= "{\n      \"titel\": " string ",\n      \"punkte\": " punktliste "\n    }"
 """.trimIndent() + "\n" + JSON_STRING
 
         val TASKS_GRAMMAR = """
-root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
+root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
 """.trimIndent() + "\n" + JSON_STRING
 
         private val ADDRESS = Regex("\\b(Frau|Herr|Herrn)\\s+(?:Dr\\.\\s+)?([A-ZÄÖÜ][\\p{L}-]{1,30})")

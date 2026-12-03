@@ -74,6 +74,8 @@ object Recorder {
 
         // Eine noch abschließende vorige Aufnahme kurz abwarten
         thread?.let { if (it.isAlive) runCatching { it.join(2000) } }
+        // Aufnahme hat Vorrang: Vorberechnung des Sprachmodells (Hintergrund) abbrechen
+        de.protokollki.engine.LlmPrewarm.cancel()
 
         val ctx = context.applicationContext
         appContext = ctx

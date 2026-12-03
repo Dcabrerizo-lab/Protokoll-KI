@@ -59,6 +59,13 @@ class MainActivity : ComponentActivity() {
                 isDaemon = true
                 start()
             }
+            // Fehlt der vorberechnete Prompt-Anfang (neue App-Version, Cache geleert), ihn bald nachholen, solange
+            // die App offen ist. Nicht in Test-Builds: dort soll kein Hintergrundauftrag die Abläufe stören.
+            val testBuild = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (!testBuild) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                    de.protokollki.engine.LlmPrewarm.maybeStart(app)
+            }, 15_000L)
         }
         // Bericht vom letzten Absturz (nur lokal gespeichert); in Test-Builds nicht anzeigen,
         // damit automatische Oberflächentests nicht an einem Dialog hängen bleiben.
