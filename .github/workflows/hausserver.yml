@@ -120,7 +120,9 @@ jobs:
           sudo bash mandant.sh liste
           sudo bash mandant.sh zugang kunde-a | sed 's/t=.*/t=***/'
           # Daten getrennt: eigener Benutzer je Mandant, Ordner nur für ihn
-          sudo stat -c '%n %U %a' "$RUNNER_TEMP"/pk/mandanten/*/data
+          sudo sh -c "stat -c '%n %u %a' $RUNNER_TEMP/pk/mandanten/*/data"
+          # fremde Benutzer dürfen den Mandantenordner nicht auflisten
+          if ls "$RUNNER_TEMP/pk/mandanten/kunde-a/data" 2>/dev/null; then echo "Ordner lesbar"; exit 1; fi
 
       - name: Ende-zu-Ende (Koppeln, Auftrag, Trennung, Löschen)
         working-directory: pc

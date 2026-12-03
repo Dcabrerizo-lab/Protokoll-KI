@@ -100,7 +100,9 @@ def test_public_only_and_download_only(tmp_path, monkeypatch):
     try:
         assert haus.urls == ["https://miete.example:8450"]
     finally:
-        srv.shutdown() if hasattr(srv, "shutdown") else None
+        srv.shutdown()
+        import shutil
+        shutil.rmtree(haus.work, ignore_errors=True)
     monkeypatch.setattr(catalog, "is_installed", lambda s: True)
     assert hausserver.download_only(catalog.by_id("kompakt")) == 0
     monkeypatch.setattr(catalog, "is_installed", lambda s: False)

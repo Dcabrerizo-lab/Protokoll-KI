@@ -133,6 +133,8 @@ def server(tmp_path, monkeypatch):
     srv = hausserver.serve(haus, "127.0.0.1", 0)
     yield haus, f"https://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
+    import shutil
+    shutil.rmtree(haus.work, ignore_errors=True)     # Arbeitsordner im RAM (/dev/shm) nicht liegen lassen
 
 
 def use(haus, run, clock=None):

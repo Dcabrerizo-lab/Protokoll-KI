@@ -47,6 +47,8 @@ def server(tmp_path, monkeypatch):
     url = f"https://127.0.0.1:{srv.server_address[1]}"
     yield haus, url
     srv.shutdown()
+    import shutil
+    shutil.rmtree(haus.work, ignore_errors=True)     # Arbeitsordner im RAM (/dev/shm) nicht liegen lassen
 
 
 def meeting(**kw) -> Meeting:
