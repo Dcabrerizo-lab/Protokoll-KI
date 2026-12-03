@@ -62,6 +62,7 @@ data class Segment(
     val start: Float,   // Sekunden
     val end: Float,
     val text: String,
+    val edited: Boolean = false,   // Text von Hand geändert (Bearbeiten, Ersetzen, Teilen, Zusammenführen)
 )
 
 data class Speaker(
@@ -78,6 +79,7 @@ data class TaskItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val ref: Int = -1,                  // Index des Belegsegments in Meeting.segments, -1 = keiner
     val doneNote: String? = null,       // z. B. "Erledigt laut Besprechung vom 30.11.2026"
+    val edited: Boolean = false,        // von Hand angelegt oder geändert: bleibt bei „Neu erstellen“ erhalten
 )
 
 /** Stand einer offenen Aufgabe aus einer früheren Besprechung, erkannt in dieser Besprechung. */
@@ -95,6 +97,7 @@ data class Topic(
     val title: String,
     val points: List<String>,
     val refs: List<Int> = emptyList(),  // je Punkt Index des Belegsegments, -1 = keiner
+    val edited: Boolean = false,        // Titel oder Punkte von Hand geändert
 ) {
     fun refAt(i: Int): Int = refs.getOrElse(i) { -1 }
 }
@@ -106,8 +109,14 @@ data class Summary(
     val openPoints: List<String> = emptyList(),
     val decisionRefs: List<Int> = emptyList(),
     val openPointRefs: List<Int> = emptyList(),
+    val overviewEdited: Boolean = false,    // von Hand geänderte Teile (siehe ManualEdit.keepEdited)
+    val decisionsEdited: Boolean = false,
+    val openPointsEdited: Boolean = false,
 ) {
     val isEmpty get() = overview.isBlank() && topics.isEmpty()
+
+    /** Irgendein Teil des Protokolls wurde von Hand geändert. */
+    val hasEdits get() = overviewEdited || decisionsEdited || openPointsEdited || topics.any { it.edited }
 }
 
 data class Meeting(
@@ -154,6 +163,12 @@ data class Meeting(
 
     val isBusy get() = status == MeetingStatus.QUEUED ||
         status == MeetingStatus.TRANSCRIBING || status == MeetingStatus.SUMMARIZING
+
+    /** Protokoll oder Aufgaben enthalten Handänderungen („Neu erstellen“ warnt dann). */
+    val hasProtocolEdits get() = summary.hasEdits || tasks.any { it.edited }
+
+    /** Transkript enthält Handänderungen („Neu transkribieren“ warnt dann). */
+    val hasTranscriptEdits get() = segments.any { it.edited }
 
     /** Indizes der Redebeiträge mit einer markierten Stelle, siehe [highlightedSegments]. */
     fun highlightedSegmentIndices(): Set<Int> = highlightedSegments(segments, highlights)
@@ -221,7 +236,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("segments", JSONArray().also { a ->
         segments.forEach {
             a.put(JSONObject().put("s", it.speakerId).put("a", it.start.toDouble())
-                .put("b", it.end.toDouble()).put("t", it.text))
+                .put("b", it.end.toDouble()).put("t", it.text).also { o -> if (it.edited) o.put("e", true) })
         }
     })
     put("speakers", JSONArray().also { a ->
@@ -234,19 +249,23 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
         put("topics", JSONArray().also { a ->
             summary.topics.forEach {
                 a.put(JSONObject().put("title", it.title).put("points", it.points.toJson())
-                    .put("refs", it.refs.intsToJson()))
+                    .put("refs", it.refs.intsToJson()).also { o -> if (it.edited) o.put("edited", true) })
             }
         })
         put("decisions", summary.decisions.toJson())
         put("openPoints", summary.openPoints.toJson())
         put("decisionRefs", summary.decisionRefs.intsToJson())
         put("openPointRefs", summary.openPointRefs.intsToJson())
+        // Merker für Handänderungen nur, wenn gesetzt (ältere Versionen ignorieren sie)
+        if (summary.overviewEdited) put("overviewEdited", true)
+        if (summary.decisionsEdited) put("decisionsEdited", true)
+        if (summary.openPointsEdited) put("openPointsEdited", true)
     })
     put("tasks", JSONArray().also { a ->
         tasks.forEach {
             a.put(JSONObject().put("text", it.text).put("owner", it.owner)
                 .put("due", it.due).put("done", it.done).put("id", it.id).put("ref", it.ref)
-                .put("doneNote", it.doneNote))
+                .put("doneNote", it.doneNote).also { o -> if (it.edited) o.put("edited", true) })
         }
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
@@ -275,7 +294,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         segments = (0 until seg.length()).map {
             val s = seg.getJSONObject(it)
             Segment(s.optInt("s"), s.optDouble("a").toFloat(), s.optDouble("b").toFloat(),
-                s.optString("t"))
+                s.optString("t"), edited = s.optBoolean("e", false))
         },
         speakers = (0 until spk.length()).map {
             val s = spk.getJSONObject(it)
@@ -287,12 +306,15 @@ fun meetingFromJson(o: JSONObject): Meeting {
             topics = (0 until topics.length()).map {
                 val t = topics.getJSONObject(it)
                 Topic(t.optString("title"), t.optJSONArray("points").strings(),
-                    t.optJSONArray("refs").ints())
+                    t.optJSONArray("refs").ints(), edited = t.optBoolean("edited", false))
             },
             decisions = sum.optJSONArray("decisions").strings(),
             openPoints = sum.optJSONArray("openPoints").strings(),
             decisionRefs = sum.optJSONArray("decisionRefs").ints(),
             openPointRefs = sum.optJSONArray("openPointRefs").ints(),
+            overviewEdited = sum.optBoolean("overviewEdited", false),
+            decisionsEdited = sum.optBoolean("decisionsEdited", false),
+            openPointsEdited = sum.optBoolean("openPointsEdited", false),
         ),
         tasks = (0 until tasks.length()).map {
             val t = tasks.getJSONObject(it)
@@ -300,7 +322,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
                 t.optString("due", "offen"), t.optBoolean("done"),
                 id = t.optString("id").ifEmpty { "${o.getString("id")}-$it" },
                 ref = t.optInt("ref", -1),
-                doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"))
+                doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"),
+                edited = t.optBoolean("edited", false))
         },
         agenda = o.optJSONArray("agenda").strings(),
         participants = o.optJSONArray("participants").strings(),

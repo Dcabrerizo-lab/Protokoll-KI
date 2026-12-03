@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import branchen, catalog, export, package, templates, vocabulary
+from . import branchen, catalog, edits, export, package, templates, vocabulary
 from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_json
 
 log = logging.getLogger("pkpc")
@@ -251,11 +251,13 @@ class Processor:
             self._fail(mid, "Die KI ist noch nicht eingerichtet. Bitte zuerst die KI-Modelle laden.")
             return
         try:
-            if not summary_only or not m.segments:
+            retranscribe = not summary_only or not m.segments
+            if retranscribe:
                 self._transcribe(mid, s)
             if self.cancelled.is_set():
                 return self._abort(mid)
-            self._summarize(mid, s)
+            # Nur beim Neuerstellen bleiben von Hand geänderte Teile (Belege passen dann noch)
+            self._summarize(mid, s, keep_edits=not retranscribe)
             if self.cancelled.is_set():
                 return self._abort(mid)
             m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
@@ -500,7 +502,7 @@ class Processor:
         """Fachwortschatz der gewählten Branche samt Unterbereichen."""
         return branchen.terms(self.settings.value.branche, self.settings.value.subareas)
 
-    def _summarize(self, mid: str, s: catalog.ModelSet) -> None:
+    def _summarize(self, mid: str, s: catalog.ModelSet, keep_edits: bool = False) -> None:
         from .generator import OpenTask, ProtocolGenerator
         from .llm import LocalLlm
         m = self.lib.get(mid)
@@ -557,8 +559,10 @@ class Processor:
                 if term.lower() not in seen:
                     seen.add(term.lower())
                     terms.append(term)
-            return x.copy(summary=res.summary if x.mode == "ERGEBNIS" else x.summary, tasks=tasks,
-                          follow_ups=follow, sensitive_terms=terms)
+            summary = res.summary if x.mode == "ERGEBNIS" else x.summary
+            if keep_edits:
+                summary, tasks = edits.keep_edited(x, summary, tasks)
+            return x.copy(summary=summary, tasks=tasks, follow_ups=follow, sensitive_terms=terms)
         self.lib.update(mid, apply)
         self._timing(mid, protokoll=round(time.time() - t_start, 1))
         if self.versions_after_summary:

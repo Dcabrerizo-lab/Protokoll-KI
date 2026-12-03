@@ -441,12 +441,12 @@ class HausProcessor(core.Processor):
         threading.Thread(target=self._preload, daemon=True).start()
         super()._transcribe(mid, s)
 
-    def _summarize(self, mid, s):
+    def _summarize(self, mid, s, keep_edits=False):
         from . import llm
         real_cls = llm.LocalLlm
         llm.LocalLlm = lambda path, ctx, no_think=False, **_: self._warm.get(path, ctx, no_think)
         try:
-            super()._summarize(mid, s)
+            super()._summarize(mid, s, keep_edits=keep_edits)
         finally:
             llm.LocalLlm = real_cls
         if not self.cancelled.is_set() and verify_enabled(s):

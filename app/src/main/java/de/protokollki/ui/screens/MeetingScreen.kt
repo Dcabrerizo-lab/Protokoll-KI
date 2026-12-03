@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.CalendarToday
@@ -253,6 +254,9 @@ private fun MeetingContent(
     var ttsAttempt by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val ra by ReadAloud.state.collectAsStateWithLifecycle()
+    // Bearbeiten von Hand (EditSheets.kt)
+    var editRequest by remember { mutableStateOf<EditRequest?>(null) }
+    val edits = remember(m.id) { EditController(m.id, snackbar, scope) }
 
     val busy = m.isBusy
     val recordingThis = rec.active && rec.meetingId == m.id
@@ -261,6 +265,8 @@ private fun MeetingContent(
     val canReadAloud = !m.summary.isEmpty || m.tasks.isNotEmpty()
     val canEditAgenda = !busy && (m.status == MeetingStatus.RECORDED || m.status == MeetingStatus.DONE ||
         m.status == MeetingStatus.ERROR)
+    val canEdit = !busy && m.status != MeetingStatus.RECORDING
+    val onEdit: ((EditRequest) -> Unit)? = if (canEdit) ({ r -> editRequest = r }) else null
 
     // Fehler beim Vorlesen (z. B. keine deutsche Stimme) anzeigen
     val raError = ra.error?.takeIf { it.isNotBlank() }
@@ -291,7 +297,9 @@ private fun MeetingContent(
 
     // ---------------------------------------------------------------- Aktionen
     fun regenerate() {
-        ProcessingService.regenerate(context, m.id)
+        // Handänderungen im Protokoll: erst fragen, ob sie erhalten bleiben sollen
+        if (MeetingRepository.get(m.id)?.hasProtocolEdits == true) editRequest = EditRequest.Regenerate
+        else ProcessingService.regenerate(context, m.id)
     }
 
     fun offerRegenerate(message: String) {
@@ -602,6 +610,13 @@ private fun MeetingContent(
                                         copyText(context, m)
                                     },
                                 )
+                                if (canEdit && m.segments.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(tr("Überall ersetzen")) },
+                                        leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
+                                        onClick = { menuOpen = false; editRequest = EditRequest.Replace() },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(tr("Titel ändern")) },
                                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -657,7 +672,12 @@ private fun MeetingContent(
                                     leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
                                     enabled = !busy && ms.installed && m.status != MeetingStatus.RECORDING &&
                                         m.importedFrom == null && !m.audioDeleted,
-                                    onClick = { menuOpen = false; showCountDialog = true },
+                                    onClick = {
+                                        menuOpen = false
+                                        if (m.hasTranscriptEdits || m.hasProtocolEdits) {
+                                            editRequest = EditRequest.Retranscribe { showCountDialog = true }
+                                        } else showCountDialog = true
+                                    },
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
@@ -792,6 +812,8 @@ private fun MeetingContent(
                                 onGenerate = { regenerate() },
                                 onCite = { cite(it) },
                                 onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
+                                onOpenMindmap = { showMindmap = true },
+                                onEdit = onEdit,
                             )
                         }
                     }
@@ -800,7 +822,8 @@ private fun MeetingContent(
                         activeIndex = if (highlightRef >= 0) highlightRef else activeIndex,
                         verbatim = m.mode == ProtocolMode.WORT,
                         onSeek = { seg -> player?.playFrom(seg.start) },
-                        onLongPress = { idx -> if (!busy) segmentToReassign = idx },
+                        onLongPress = { idx -> if (canEdit) editRequest = EditRequest.SegmentActions(idx) },
+                        onReplace = if (canEdit) ({ editRequest = EditRequest.Replace() }) else null,
                     )
                     else -> taskItems(
                         m = m,
@@ -813,6 +836,7 @@ private fun MeetingContent(
                         },
                         onCite = { cite(it) },
                         onOpenMeeting = onOpenMeeting,
+                        onEdit = onEdit,
                     )
                 }
             }
@@ -841,6 +865,15 @@ private fun MeetingContent(
     }
 
     // ---------------------------------------------------------------- Dialoge
+
+    EditHost(
+        m = m,
+        request = editRequest,
+        edits = edits,
+        onClose = { editRequest = null },
+        onRequest = { editRequest = it },
+        onReassign = { segmentToReassign = it },
+    )
 
     if (showTitleDialog) {
         TitleDialog(

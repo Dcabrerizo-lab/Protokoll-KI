@@ -15,9 +15,10 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from dataclasses import replace
 
-from . import __version__, branchen, catalog, core, hardware, online, package, recorder
-from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json
+from . import __version__, branchen, catalog, core, edits, hardware, online, package, recorder
+from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_from_json, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
 log = logging.getLogger("pkpc")
@@ -209,10 +210,13 @@ class App:
                 kw["language"] = body["language"]
             return m.copy(**kw)
         self.lib.update(mid, ch)
+        if body.get("keepEdits") is False:     # „Alles neu erstellen“: Handänderungen verwerfen
+            self.lib.update(mid, edits.clear_protocol_edits)
         self.proc.enqueue(mid, summary_only=bool(body.get("summaryOnly")))
 
     def update_meeting(self, mid: str, body: dict) -> None:
         def ch(m: Meeting) -> Meeting:
+            m = _apply_edits(m, body)
             kw = {}
             if "title" in body and str(body["title"]).strip():
                 kw["title"] = str(body["title"]).strip()
@@ -228,10 +232,11 @@ class App:
                             t = re.sub(rf"\b{re.escape(a)}\b", b, t)
                         return t
                     s = m.summary
-                    kw["summary"] = type(s)(r(s.overview),
-                                            [type(t)(r(t.title), [r(p) for p in t.points], t.refs) for t in s.topics],
-                                            [r(x) for x in s.decisions], [r(x) for x in s.open_points],
-                                            s.decision_refs, s.open_point_refs)
+                    kw["summary"] = replace(s, overview=r(s.overview),
+                                            topics=[replace(t, title=r(t.title), points=[r(p) for p in t.points])
+                                                    for t in s.topics],
+                                            decisions=[r(x) for x in s.decisions],
+                                            open_points=[r(x) for x in s.open_points])
                     kw["tasks"] = [type(t)(**{**t.__dict__, "text": r(t.text), "owner": r(t.owner)}) for t in m.tasks]
             if isinstance(body.get("taskDone"), dict):
                 td = body["taskDone"]
@@ -239,10 +244,21 @@ class App:
                 kw["tasks"] = [type(t)(**{**t.__dict__, "done": bool(td.get(t.id, t.done))}) for t in base]
             if isinstance(body.get("tasks"), list):
                 from .model import TaskItem
-                kw["tasks"] = [TaskItem(str(t.get("text", "")).strip(), str(t.get("owner") or "offen").strip() or "offen",
-                                        str(t.get("due") or "offen").strip() or "offen", bool(t.get("done")),
-                                        id=str(t.get("id") or "") or TaskItem("").id, ref=int(t.get("ref", -1)))
-                               for t in body["tasks"] if str(t.get("text", "")).strip()]
+                old = {t.id: t for t in m.tasks}
+                out = []
+                for t in body["tasks"]:
+                    text = str(t.get("text", "")).strip()
+                    if not text:
+                        continue
+                    n = TaskItem(text, str(t.get("owner") or "offen").strip() or "offen",
+                                 str(t.get("due") or "offen").strip() or "offen", bool(t.get("done")),
+                                 id=str(t.get("id") or "") or TaskItem("").id, ref=int(t.get("ref", -1)))
+                    o = old.get(n.id)
+                    # Inhalt geändert oder neu = von Hand bearbeitet (bleibt bei „Neu erstellen“)
+                    n.edited = o is None or o.edited or (o.text, o.owner, o.due) != (n.text, n.owner, n.due)
+                    n.done_note = o.done_note if o is not None and n.done else None
+                    out.append(n)
+                kw["tasks"] = out
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
@@ -250,6 +266,12 @@ class App:
                 kw.update(self.lib.template_fields(body.get("template")) or {})
             return m.copy(**kw)
         m = self.lib.update(mid, ch)
+        rp = body.get("replace")
+        if isinstance(rp, dict) and rp.get("vocabulary") and len(str(rp.get("repl", "")).strip()) >= 2:
+            term = str(rp["repl"]).strip()     # ins eigene Wörterbuch übernehmen
+            voc = self.settings.value.vocabulary
+            if all(v.lower() != term.lower() for v in voc):
+                self.settings.update(vocabulary=voc + [term])
         if m and m.status == "DONE":
             self.proc.write_outputs(m)
 
@@ -276,6 +298,13 @@ class App:
             self.lib.delete(mt.id)
             raise
         return {"id": mt.id, **res}
+
+    def replace_count(self, mid: str, body: dict) -> dict:
+        m = self.lib.get(mid)
+        if m is None:
+            return {"transcript": 0, "protocol": 0}
+        t, p = edits.count(m, str(body.get("find", "")), str(body.get("repl", "")), body.get("wholeWord", True) is not False)
+        return {"transcript": t, "protocol": p}
 
     def stop_recording(self) -> dict:
         if self.online.active and not self.online.preview:
@@ -343,6 +372,35 @@ class App:
             _open_file(Path(ex["files"][kind]))
         elif kind == "phone" and ex.get("files", {}).get("phone"):
             _reveal(Path(ex["files"]["phone"]), select=True)
+
+
+def _apply_edits(m: Meeting, body: dict) -> Meeting:
+    """Handänderungen aus der Weboberfläche (gleiche Regeln wie die App, siehe edits.py)."""
+    rs = body.get("restore")            # Rückgängig: früheren Inhalt wiederherstellen
+    if isinstance(rs, dict):
+        d = meeting_to_json(m)
+        d.update({k: rs[k] for k in ("segments", "speakers", "summary", "tasks", "followUps") if k in rs})
+        m = meeting_from_json(d)
+    st = body.get("segmentText")
+    if isinstance(st, dict):
+        m = edits.edit_segment_text(m, int(st.get("index", -1)), str(st.get("text", "")))
+    rp = body.get("replace")
+    if isinstance(rp, dict):
+        m = edits.replace_all(m, str(rp.get("find", "")), str(rp.get("repl", "")), rp.get("wholeWord", True) is not False)
+    sp = body.get("split")
+    if isinstance(sp, dict):
+        sid = sp.get("speaker")
+        m = edits.split_segment(m, int(sp.get("index", -1)), str(sp.get("text", "")), int(sp.get("pos", 0)),
+                                None if sid in (None, "") else int(sid))
+    if body.get("mergePrev") is not None:
+        m = edits.merge_with_previous(m, int(body["mergePrev"]))
+    tk = body.get("task")
+    if isinstance(tk, dict):
+        m = edits.set_task(m, str(tk.get("text", "")), str(tk.get("owner") or "offen"), str(tk.get("due") or "offen"),
+                           bool(tk.get("done")), str(tk.get("id") or "") or None)
+    if body.get("deleteTask"):
+        m = edits.delete_task(m, str(body["deleteTask"]))
+    return m
 
 
 def _open_file(p: Path) -> None:
@@ -557,6 +615,9 @@ def make_handler(app: App):
                         return self._json({"error": f"Die Aufnahme konnte nicht gestartet werden. {e}"}, 400)
                 if p == "/api/record/stop":
                     return self._json(app.stop_recording())
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/replace-count", p)
+                if m:
+                    return self._json(app.replace_count(m.group(1), b))
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(update|delete)", p)
                 if m:
                     if m.group(2) == "delete":
