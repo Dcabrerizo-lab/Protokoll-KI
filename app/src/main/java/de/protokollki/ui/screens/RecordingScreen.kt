@@ -426,8 +426,8 @@ fun RecordingScreen(
     val agendaMeetingId = rec.meetingId ?: meetingId
     // „Einwilligung vor jeder Aufnahme abfragen“ (Einstellungen): gleich nach dem Start einmal anbieten
     LaunchedEffect(rec.active, agendaMeetingId) {
-        if (rec.active && agendaMeetingId != null && !consentAsked && AppSettings.state.value.askConsent &&
-            MeetingRepository.get(agendaMeetingId)?.consent == null
+        if (rec.active && agendaMeetingId != null && !consentAsked &&
+            shouldAskConsent(AppSettings.state.value.askConsent, MeetingRepository.get(agendaMeetingId))
         ) {
             consentAsked = true
             showConsent = true

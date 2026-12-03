@@ -103,6 +103,12 @@ import java.util.Locale
 private fun shortStamp(ms: Long): String =
     if (ms <= 0L) "" else SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(Date(ms))
 
+/**
+ * Soll nach dem Start einer Aufnahme „Einwilligung erfassen“ angeboten werden? Einzige Stelle für die Einstellung
+ * „Einwilligung vor jeder Aufnahme abfragen“ – ein Hinweisdialog vor der Aufnahme kann sie ebenso nutzen.
+ */
+fun shouldAskConsent(askConsent: Boolean, m: Meeting?): Boolean = askConsent && m != null && m.consent == null
+
 /** Text des Einwilligungs-Chips, z. B. „Einwilligung: 5 von 5, abgehakt 03.12. 14:02“. */
 fun consentChipLabel(c: MeetingConsent?): String {
     if (c == null) return tr("Einwilligung erfassen")
@@ -154,10 +160,13 @@ fun MeetingPrivacyRow(m: Meeting, onConsent: () -> Unit, modifier: Modifier = Mo
 /**
  * „Einwilligung erfassen“: abhaken (Namen aus Teilnehmenden/Sprechern bestätigen) oder gesprochen
  * (während der Aufnahme Beginn und Ende der vorgelesenen Einwilligung markieren).
+ *
+ * Eigenständig aufrufbar, z. B. aus einem Hinweis- oder Startdialog vor der Aufnahme („Einwilligung jetzt
+ * erfassen“): Es braucht nur die Besprechung; [onSaved] meldet die gespeicherte (oder entfernte) Einwilligung.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConsentSheet(meetingId: String, onDismiss: () -> Unit) {
+fun ConsentSheet(meetingId: String, onDismiss: () -> Unit, onSaved: (MeetingConsent?) -> Unit = {}) {
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val rec by Recorder.state.collectAsStateWithLifecycle()
     val m = meetings.firstOrNull { it.id == meetingId }
@@ -179,6 +188,7 @@ fun ConsentSheet(meetingId: String, onDismiss: () -> Unit) {
 
     fun save(c: MeetingConsent?) {
         MeetingRepository.update(meetingId) { it.copy(consent = c) }
+        onSaved(c)
         onDismiss()
     }
 
