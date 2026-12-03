@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import de.protokollki.audio.Recorder
@@ -116,7 +117,7 @@ class KomfortUiTest {
         composeRule.waitUntil(10_000) { !exists(hasText("1 von 3 Besprechungen")) }
 
         // „Offene Aufgaben“: importiertes Protokoll ohne offene Aufgaben fällt weg
-        composeRule.onNode(hasText("Offene Aufgaben") and hasClickAction()).performClick()
+        composeRule.onNode(hasText("Offene Aufgaben") and hasClickAction()).performScrollTo().performClick()
         val expected = MeetingRepository.meetings.value.count { m -> m.tasks.any { !it.done } }
         waitFor(hasText("$expected von 3 Besprechungen"))
     }
