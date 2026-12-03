@@ -29,6 +29,7 @@ from .model import Approval, HistoryEntry, Meeting, _summary_json
 
 FREIGEGEBEN = "freigegeben"
 ENTWURF = "entwurf"
+ZUR_FREIGABE = "zur_freigabe"            # von der App vorgelegt, noch nicht freigegeben (sperrt nichts)
 ACTION_APPROVED = "freigegeben"
 ACTION_CHANGED = "geändert"
 NOTE_CHANGED = "nach Freigabe geändert"
@@ -68,8 +69,10 @@ def approval_valid(m: Meeting) -> bool:
 
 def was_approved(m: Meeting) -> bool:
     """Irgendwann freigegeben (auch wenn inzwischen wieder Entwurf)."""
-    return (m.approval is not None and bool(m.approval.at or m.approval.content_hash)) \
-        or any(h.action == ACTION_APPROVED for h in m.history)
+    if any(h.action == ACTION_APPROVED for h in m.history):
+        return True
+    a = m.approval
+    return a is not None and a.status != ZUR_FREIGABE and bool(a.at or a.content_hash)
 
 
 def snapshot(m: Meeting) -> str:
@@ -81,10 +84,13 @@ def snapshot(m: Meeting) -> str:
 
 
 def read_snapshot(s: str) -> dict | None:
+    """Liest einen Verlaufsstand. Die App legt weitere Felder ab (mode, location, chair, minuteTaker,
+    agenda, im Wortprotokoll segments/speakers); sie werden hier nicht geprüft."""
     try:
-        return json.loads(gzip.decompress(base64.b64decode(s)).decode("utf-8"))
+        d = json.loads(gzip.decompress(base64.b64decode(s)).decode("utf-8"))
     except Exception:  # noqa: BLE001
         return None
+    return d if isinstance(d, dict) else None
 
 
 def clean_signature(sig: str | None) -> str:
@@ -166,6 +172,8 @@ def approval_note(m: Meeting) -> str:
         return f"Freigegeben von {a.by} am {format_at(a.at)} · Prüfsumme {a.content_hash[:12]}"
     if was_approved(m):
         return "Entwurf (geändert nach Freigabe)"
+    if m.approval is not None and m.approval.status == ZUR_FREIGABE:
+        return "Zur Freigabe vorgelegt"
     return ""
 
 

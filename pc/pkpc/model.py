@@ -158,7 +158,10 @@ class ApprovalSigner:
 
 @dataclass
 class Approval:
-    """Freigabe des Protokolls (approval.py). status: "entwurf" oder "freigegeben"."""
+    """Freigabe des Protokolls (approval.py). status: "entwurf", "zur_freigabe" oder "freigegeben".
+
+    Unbekannte Werte gelten als Entwurf. Nur "freigegeben" sperrt Protokoll und Aufgaben.
+    """
     status: str = "entwurf"
     by: str = ""
     at: int = 0
@@ -496,7 +499,7 @@ def approval_to_json(a: Approval) -> dict:
 
 def approval_from_json(o: dict) -> Approval:
     return Approval(
-        status="freigegeben" if o.get("status") == "freigegeben" else "entwurf",
+        status=o["status"] if o.get("status") in ("freigegeben", "zur_freigabe") else "entwurf",
         by=_str(o.get("by")), at=_int(o.get("at")), content_hash=_str(o.get("contentHash")),
         signature=_str(o.get("signature")),
         signatures=[ApprovalSigner(_str(x.get("by")), _int(x.get("at")), _str(x.get("signature")),

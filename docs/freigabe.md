@@ -17,7 +17,7 @@ Unbekannte Felder in diesen Objekten liest der PC mit und schreibt sie unveränd
   "audioEnd": 12.0
 },
 "approval": {                      // fehlt = nie freigegeben
-  "status": "entwurf" | "freigegeben",
+  "status": "entwurf" | "zur_freigabe" | "freigegeben",
   "by": "Anna Schmidt",
   "at": 1796306400000,
   "contentHash": "<64 Hex-Zeichen>", // Prüfsumme des freigegebenen Inhalts (siehe unten)
@@ -75,6 +75,7 @@ Python: `json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(",", ":")
 ## Verhalten
 
 - Gültig freigegeben = `approval.status == "freigegeben"` und `approval.contentHash` gleich der aktuellen Prüfsumme.
+- `"zur_freigabe"` (von der App vorgelegt) sperrt nichts; der Hausserver wertet weiter aus. Unbekannte Werte gelten als Entwurf. Unterschriften können zusätzlich `place` tragen, Verlaufsstände der App weitere Felder (mode, location, chair, minuteTaker, agenda, segments, speakers); beides bleibt beim Lesen erhalten.
 - PC-Weboberfläche: „Freigeben“ (Name vorbelegt mit „Mein Name“ aus den Einstellungen, optional Unterschrift auf
   einer Zeichenfläche), Statusanzeige, Reiter „Verlauf“. API: `POST /api/meeting/<id>/approve {by, signature}`;
   `GET /api/meeting/<id>` liefert zusätzlich `contentHash` und `approvalValid`.

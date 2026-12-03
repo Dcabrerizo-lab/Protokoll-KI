@@ -68,6 +68,28 @@ def test_json_von_der_app_tolerant():
     assert m.consent.at == 0 and m.consent.participants == ["Cem"]
 
 
+def test_zur_freigabe_und_neue_app_felder():
+    import base64, gzip
+    snap = base64.b64encode(gzip.compress(json.dumps(
+        {"title": "T", "mode": "wort", "location": "Raum 2", "chair": "Anna", "minuteTaker": "Ben",
+         "agenda": ["TOP 1"], "segments": [{"text": "Hallo"}], "speakers": []}).encode())).decode()
+    d = meeting_to_json(sample())
+    d["approval"] = {"status": "zur_freigabe", "by": "Anna", "at": 5, "contentHash": "",
+                     "signatures": [{"by": "Ben", "at": 6, "signature": "", "place": "Puckenhof"}]}
+    d["history"] = [{"at": 5, "by": "Anna", "action": "vorgelegt", "contentHash": "", "note": "",
+                     "snapshot": snap}]
+    m = meeting_from_json(d)
+    assert m.approval.status == "zur_freigabe"
+    assert not approval.is_approved(m) and not approval.was_approved(m)
+    assert approval.approval_note(m) == "Zur Freigabe vorgelegt"
+    assert approval.after_edit(m, m.copy(title="Neu"), "Ben").approval.status == "zur_freigabe"
+    back = meeting_to_json(m)
+    assert back["approval"]["status"] == "zur_freigabe"
+    assert back["approval"]["signatures"][0]["place"] == "Puckenhof"
+    assert approval.read_snapshot(m.history[0].snapshot)["minuteTaker"] == "Ben"
+    assert meeting_from_json({**d, "approval": {"status": "irgendwas"}}).approval.status == "entwurf"
+
+
 # ---------------------------------------------------------------- Prüfsumme
 
 def test_pruefsumme_gleich_wie_app():
