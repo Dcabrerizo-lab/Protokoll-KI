@@ -76,7 +76,8 @@ class VersionsLogicTest {
         assertNull("nicht in die eigene Sprache", VersionsLogic.request(m, "uebersetzung", lang = "de"))
         assertNull(VersionsLogic.request(m, "uebersetzung", lang = "xx"))
         assertNull(VersionsLogic.request(m, "unbekannt"))
-        assertTrue(VersionsLogic.CREATE_KINDS.toSet() == Versions.KINDS.toSet())
+        // Dokumentationsentwürfe für Fachsysteme (Versions.FACH_KINDS) sind intern und nicht im Menü
+        assertTrue(VersionsLogic.CREATE_KINDS.toSet() == Versions.KINDS.toSet() - Versions.FACH_KINDS.toSet())
     }
 
     @Test
