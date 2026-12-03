@@ -13,13 +13,23 @@ object AskPrompt {
     const val SYSTEM = "Du beantwortest Fragen zu früheren Besprechungen. Du nutzt ausschließlich die " +
         "nummerierten Fundstellen und erfindest nichts. Du antwortest auf Deutsch, sachlich und knapp."
 
+    const val NOTHING_FOUND_EN = "I found nothing about this in your meetings."
+
+    const val SYSTEM_EN = "You answer questions about past meetings. You use only the numbered sources " +
+        "and invent nothing. You answer in English, factually and briefly."
+
+    fun nothingFound(en: Boolean) = if (en) NOTHING_FOUND_EN else NOTHING_FOUND
+
+    fun system(en: Boolean) = if (en) SYSTEM_EN else SYSTEM
+
     private val MARKER = Regex("\\[(\\d{1,2})(?:\\s*[,;]\\s*(\\d{1,2}))*]")
 
     /**
      * [strict] = false: zweiter Versuch ohne "nichts gefunden"-Ausweg. Kleine Modelle wählen den
      * Ausweg oft, obwohl die Fundstellen die Antwort enthalten.
      */
-    fun build(question: String, hits: List<SearchHit>, meetings: List<Meeting>, strict: Boolean = true): String {
+    fun build(question: String, hits: List<SearchHit>, meetings: List<Meeting>, strict: Boolean = true, en: Boolean = false): String {
+        if (en) return buildEn(question, hits, meetings, strict)
         val byId = meetings.associateBy { it.id }
         val fmt = SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.GERMAN)
         val sources = hits.mapIndexed { i, h ->
@@ -42,17 +52,40 @@ Beantworte die Frage in 1 bis 4 Sätzen nur anhand der Fundstellen. Setze hinter
 """.trim()
     }
 
+    /** Englische Fassung für die englische Oberfläche. */
+    private fun buildEn(question: String, hits: List<SearchHit>, meetings: List<Meeting>, strict: Boolean): String {
+        val byId = meetings.associateBy { it.id }
+        val fmt = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH)
+        val sources = hits.mapIndexed { i, h ->
+            val m = byId[h.meetingId]
+            val excerpt = if (m != null && h.segment >= 0) {
+                (h.segment - 1..h.segment + 1).mapNotNull { j ->
+                    m.segments.getOrNull(j)?.let { s -> "${m.speakerName(s.speakerId)}: ${s.text}" }
+                }.joinToString(" / ")
+            } else h.text
+            "[${i + 1}] Meeting “${h.title}” on ${fmt.format(Date(h.createdAt))}: $excerpt"
+        }.joinToString("\n")
+        return """
+Question: $question
+
+Sources:
+$sources
+
+Answer the question in 1 to 4 sentences using only the sources. After each statement put the number of the supporting source in square brackets, e.g. [2]. Mention the date or meeting if helpful. ${if (strict) "If the sources do not answer the question, reply exactly: \"$NOTHING_FOUND_EN\"" else "The sources contain terms from the question: report what was said about it there."}
+""".trim()
+    }
+
     /** Entfernt Denk-Tags, Vorreden und ungültige Quellenmarker. */
-    fun clean(raw: String, sourceCount: Int): String {
+    fun clean(raw: String, sourceCount: Int, en: Boolean = false): String {
         var s = raw.replace(Regex("(?s)<think>.*?</think>"), "").trim()
-        s = s.removePrefix("Antwort:").trim()
+        s = s.removePrefix("Antwort:").removePrefix("Answer:").trim()
         s = MARKER.replace(s) { m ->
             val nums = Regex("\\d{1,2}").findAll(m.value).map { it.value.toInt() }
                 .filter { it in 1..sourceCount }.distinct().toList()
             nums.joinToString("") { "[$it]" }
         }
         s = s.replace(Regex(" +([.,;:!?])"), "$1").replace(Regex(" {2,}"), " ").trim()
-        return s.ifEmpty { NOTHING_FOUND }
+        return s.ifEmpty { nothingFound(en) }
     }
 
     fun citations(answer: String): List<Int> =

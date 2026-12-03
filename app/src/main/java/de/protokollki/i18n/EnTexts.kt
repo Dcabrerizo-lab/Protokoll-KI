@@ -679,5 +679,11 @@ internal object EnTexts {
         "Originaltext (importiert)" to "Original text (imported)",
         "Untertitel" to "Subtitles",
         "Aufgaben aus der Besprechung" to "Tasks from the meeting",
+        "Durchsuche {0} Besprechungen …" to "Searching {0} meetings …",
+        "Lese Fundstellen …" to "Reading sources …",
+        "Formuliere Antwort …" to "Writing answer …",
+        "Die KI-Antwort ist verfügbar, sobald die laufende Verarbeitung fertig ist." to "The AI answer is available once the current processing has finished.",
+        "Für KI-Antworten bitte zuerst die KI-Modelle herunterladen." to "Please download the AI models first to get AI answers.",
+        "Die KI-Antwort ist fehlgeschlagen." to "The AI answer failed.",
     )
 }

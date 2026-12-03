@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "claude/**"]
-    paths: ["pc/**", ".github/workflows/pc.yml", "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt",
+    paths: ["pc/**", ".github/workflows/pc.yml", "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt", "app/src/main/java/de/protokollki/engine/EnglishProtocol.kt",
             "app/src/main/assets/legal/**"]
   pull_request:
     paths: ["pc/**", ".github/workflows/pc.yml", "app/src/main/assets/legal/**"]

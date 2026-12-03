@@ -2,6 +2,9 @@ package de.protokollki.engine
 
 import android.content.Context
 import de.protokollki.data.MeetingRepository
+import de.protokollki.i18n.Lang
+import de.protokollki.i18n.Texts
+import de.protokollki.i18n.Tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,14 +48,17 @@ object AskEngine {
         val busy = meetings.any { it.isBusy }
         val set = ModelManager.state.value.set
         val canAnswer = !busy && hits.isNotEmpty() && ModelManager.isInstalled(set)
+        // Antwortsprache = Oberflächensprache; Deutsch bleibt unverändert
+        val lang = Tr.ui
+        val en = lang == Lang.EN
         _state.value = AskState(
             question = q, hits = hits, answering = canAnswer,
-            progressText = if (canAnswer) "Lade Sprachmodell …" else "",
-            answer = if (hits.isEmpty()) AskPrompt.NOTHING_FOUND else "",
+            progressText = if (canAnswer) Texts.t(lang, "Lade Sprachmodell …") else "",
+            answer = if (hits.isEmpty()) AskPrompt.nothingFound(en) else "",
             error = when {
                 hits.isEmpty() -> null
-                busy -> BUSY_MESSAGE
-                !ModelManager.isInstalled(set) -> "Für KI-Antworten bitte zuerst die KI-Modelle herunterladen."
+                busy -> Texts.t(lang, BUSY_MESSAGE)
+                !ModelManager.isInstalled(set) -> Texts.t(lang, "Für KI-Antworten bitte zuerst die KI-Modelle herunterladen.")
                 else -> null
             },
         )
@@ -68,25 +74,25 @@ object AskEngine {
                     llm = null
                     LocalLlm(app, set).also { llm = it; llmSetId = set.id }
                 }
-                update { it.copy(progressText = "Durchsuche ${hits.distinctBy { h -> h.meetingId }.size} Besprechungen …") }
+                update { it.copy(progressText = Texts.f(lang, "Durchsuche {0} Besprechungen …", hits.distinctBy { h -> h.meetingId }.size)) }
                 val top = hits.take(AskPrompt.MAX_SOURCES)
                 fun attempt(strict: Boolean): String {
-                    val prompt = AskPrompt.build(q, top, meetings, strict)
+                    val prompt = AskPrompt.build(q, top, meetings, strict, en)
                     // Zweiter Versuch ohne Zufall: gleiche Frage, gleiche Antwort
-                    val raw = model.complete(AskPrompt.SYSTEM, prompt, 450, if (strict) 0.2f else 0.0f, null) { _, done, total ->
+                    val raw = model.complete(AskPrompt.system(en), prompt, 450, if (strict) 0.2f else 0.0f, null) { _, done, total ->
                         if (total > 0) update { s ->
-                            s.copy(progressText = if (done < total) "Lese Fundstellen …" else "Formuliere Antwort …")
+                            s.copy(progressText = Texts.t(lang, if (done < total) "Lese Fundstellen …" else "Formuliere Antwort …"))
                         }
                         _state.value.question == q
                     }
-                    return AskPrompt.clean(raw, top.size)
+                    return AskPrompt.clean(raw, top.size, en)
                 }
                 val first = attempt(strict = true)
                 // Ausweg gewählt, obwohl es Treffer gibt: einmal ohne Ausweg nachfragen
-                if (first.startsWith(AskPrompt.NOTHING_FOUND) && _state.value.question == q) {
+                if (first.startsWith(AskPrompt.nothingFound(en)) && _state.value.question == q) {
                     val second = attempt(strict = false)
                     // Auch ohne Quellennummer besser als "nichts gefunden": die Fundstellen stehen ohnehin darunter
-                    if (second.isNotBlank() && !second.startsWith(AskPrompt.NOTHING_FOUND)) second else first
+                    if (second.isNotBlank() && !second.startsWith(AskPrompt.nothingFound(en))) second else first
                 } else first
               }
             }
@@ -97,7 +103,7 @@ object AskEngine {
                 update {
                     it.copy(answering = false, progressText = "",
                         error = if (e is LlmException && e.message == "Abgebrochen") null
-                        else (e.message ?: "Die KI-Antwort ist fehlgeschlagen."))
+                        else (e.message ?: Texts.t(lang, "Die KI-Antwort ist fehlgeschlagen.")))
                 }
             }
         }
