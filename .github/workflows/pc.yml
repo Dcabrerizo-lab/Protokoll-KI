@@ -97,6 +97,38 @@ jobs:
           print("OK:", [t["text"] + " / " + t["owner"] + " / " + t["due"] for t in r["tasks"]])
           EOF
 
+      # auch wenn der Ende-zu-Ende-Test davor am Sprachmodell scheitert (bekannt, llama.cpp ungepinnt)
+      - name: Ende-zu-Ende mit „Fachbegriffe genauer“ (Zusatzpaket wie beim Kunden laden)
+        if: ${{ !cancelled() }}
+        working-directory: pc
+        env:
+          PK_MODEL_SET: kompakt
+          PK_CPU_ONLY: "1"
+          PK_FACH: "1"
+          PK_BRANCHE: PFLEGE
+        run: |
+          export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata-fach" PK_OUTPUT_DIR="$RUNNER_TEMP/out-fach"
+          export PK_CLI_OUT="$RUNNER_TEMP/result-fach.json"
+          ./dist/ProtokollKI/ProtokollKI.exe --cli ../scripts/e2e/meeting.wav DIENSTBESPRECHUNG &
+          for i in $(seq 1 240); do [ -f "$PK_CLI_OUT" ] && break; sleep 5; done
+          grep -h "Fachbegriff\|Laufzeit" "$PK_DATA_DIR/protokoll-ki.log" 2>/dev/null | tail -20 || true
+          cat "$PK_CLI_OUT"
+          python - <<'EOF'
+          import json, os
+          r = json.load(open(os.environ["PK_CLI_OUT"], encoding="utf-8"))
+          assert "error" not in r, r
+          t = r["timing"]; f = t["fach"]
+          print("Laufzeit:", t)
+          assert not f.get("fehler"), f
+          assert f["saetze"] >= 10 and f["geprueft"] >= 1, f
+          assert r["segments"] >= 3 and r["overview"].strip()
+          EOF
+
+      - name: Integrationstest Fachbegriffe (echte Modelle)
+        if: ${{ !cancelled() }}
+        working-directory: pc
+        run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py
+
       - name: Oberfläche startet (Smoke-Test)
         working-directory: pc
         run: |
@@ -237,6 +269,36 @@ jobs:
           print("OK:", [t["text"] + " / " + t["owner"] + " / " + t["due"] for t in r["tasks"]])
           EOF
           grep -h "Hardware:\|Sprachmodell gestartet" "$PK_DATA_DIR/protokoll-ki.log" || true
+
+      # auch wenn der Ende-zu-Ende-Test davor am Sprachmodell scheitert (bekannt, llama.cpp ungepinnt)
+      - name: Ende-zu-Ende mit „Fachbegriffe genauer“ (Zusatzpaket wie beim Kunden laden)
+        if: ${{ !cancelled() }}
+        working-directory: pc
+        env:
+          PK_MODEL_SET: kompakt
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          PK_FACH: "1"
+          PK_BRANCHE: PFLEGE
+        run: |
+          export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata-fach" PK_OUTPUT_DIR="$RUNNER_TEMP/out-fach"
+          export PK_CLI_OUT="$RUNNER_TEMP/result-fach.json"
+          timeout 40m ./dist/ProtokollKI-x86_64.AppImage --cli ../scripts/e2e/meeting.wav DIENSTBESPRECHUNG || true
+          grep -h "Fachbegriff\|Laufzeit" "$PK_DATA_DIR/protokoll-ki.log" | tail -20 || true
+          python - <<'EOF'
+          import json, os
+          r = json.load(open(os.environ["PK_CLI_OUT"], encoding="utf-8"))
+          assert "error" not in r, r
+          t = r["timing"]; f = t["fach"]
+          print("Laufzeit:", t)
+          assert not f.get("fehler"), f
+          assert f["saetze"] >= 10 and f["geprueft"] >= 1, f
+          assert r["segments"] >= 3 and r["overview"].strip()
+          EOF
+
+      - name: Integrationstest Fachbegriffe (echte Modelle)
+        if: ${{ !cancelled() }}
+        working-directory: pc
+        run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py
 
       - name: .deb installieren und Oberfläche prüfen (Smoke-Test)
         working-directory: pc
