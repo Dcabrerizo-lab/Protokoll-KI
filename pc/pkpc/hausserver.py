@@ -915,13 +915,14 @@ class Haus:
         self.started = time.time()
         self.downloader = catalog.Downloader()
         self.teams = teamlib.Teams(root)            # Teambereich: nur Geheimtext (pkpc/team.py)
+        self.teams.inbox = bool(self.cfg.data.get("teamInbox", True))
         self.team_only = False                      # --nur-team: ohne KI, nur Teambereich und Web-Ansicht
 
     def info(self) -> dict:
         s = self.jobs.model_set
         return {"app": "protokoll-ki-hausserver", "api": 1, "version": __version__, "name": self.cfg.data["name"],
                 "model": {"id": s.id, "label": s.label, "ready": (not self.team_only) and catalog.is_installed(s)},
-                "team": True, "teamOnly": self.team_only,
+                "team": True, "teamOnly": self.team_only, "teamInbox": self.teams.inbox,
                 "queue": len([x for x in self.jobs.snapshot() if x["status"] in ("QUEUED", "TRANSCRIBING",
                                                                                    "SUMMARIZING")])}
 
@@ -1000,6 +1001,14 @@ def make_handler(haus: Haus):
         def _body_json_large(self) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
             if n > teamlib.MAX_BLOB + 4096:
+                # Rest lesen (bis 16 MB), damit der Absender die Antwort bekommt statt eines Verbindungsabbruchs
+                left = min(n, 16 * 1024 * 1024)
+                while left > 0:
+                    chunk = self.rfile.read(min(65536, left))
+                    if not chunk:
+                        break
+                    left -= len(chunk)
+                self.close_connection = True
                 raise teamlib.TeamError(413, "Anfrage zu groß")
             try:
                 v = json.loads(self.rfile.read(n) or b"{}")
@@ -1160,6 +1169,9 @@ def make_handler(haus: Haus):
                     elif p == "/admin/settings":
                         if "retentionHours" in b:
                             haus.cfg.data["retentionHours"] = max(1, min(720, int(b["retentionHours"])))
+                        if "teamInbox" in b:
+                            haus.cfg.data["teamInbox"] = bool(b["teamInbox"])
+                            haus.teams.inbox = bool(b["teamInbox"])
                         if "logRetentionDays" in b:
                             haus.cfg.data["logRetentionDays"] = max(1, min(LOG_MAX_DAYS, int(b["logRetentionDays"])))
                             prune_log(haus.root / LOG_FILE, haus.cfg.log_retention_days)
@@ -1217,7 +1229,7 @@ def admin_state(haus: Haus) -> dict:
             "download": haus.downloader.snapshot(), "workInRam": str(haus.work).startswith("/dev/shm"),
             "templates": [tpl.to_json(t) for t in haus.cfg.org_templates()],
             "templatesUpdatedAt": haus.cfg.templates_updated_at,
-            "teams": haus.teams.overview(), "teamOnly": haus.team_only}
+            "teams": haus.teams.overview(), "teamOnly": haus.team_only, "teamInbox": haus.teams.inbox}
 
 
 def _qr_svg(text: str) -> str:
@@ -1302,7 +1314,12 @@ def _teams_section(st: dict) -> str:
 <p>Teams legt man in der App an (Einstellungen → Teambereich), Mitglieder kommen per Einladungslink dazu.
 Alles ist Ende-zu-Ende verschlüsselt: Dieser Server speichert nur Geheimtext und sieht weder Aufgaben noch
 Namen noch Protokolle. Web-Ansicht im Browser: <b>{web}</b> (Einladungslink aus der App öffnen).</p>
-<table><tr><th>Team</th><th>Mitglieder</th><th>Einträge</th><th>Zuletzt geändert</th><th></th></tr>{rows}</table></section>"""
+<table><tr><th>Team</th><th>Mitglieder</th><th>Einträge</th><th>Zuletzt geändert</th><th></th></tr>{rows}</table>
+<p><label><input type="checkbox" id="teamInbox" {"checked" if st.get("teamInbox", True) else ""}
+onchange="act('settings',{{teamInbox:this.checked}})"> Team-Postfach erlauben</label><br>
+<small>Kurze Nachrichten, Protokolle und Aufgaben an Kollegen, ebenfalls Ende-zu-Ende verschlüsselt. Jedes Gerät
+muss das Postfach zusätzlich selbst einschalten. Ausgeschaltet nimmt der Server keine Nachrichten mehr an und
+gibt keine mehr aus. Nachrichten werden nach 90 Tagen gelöscht.</small></p></section>"""
 
 
 def _templates_section(items: list[dict]) -> str:

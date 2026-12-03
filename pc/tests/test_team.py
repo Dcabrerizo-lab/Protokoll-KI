@@ -475,3 +475,80 @@ def test_team_only_mode_refuses_jobs(server, tmp_path):
     assert haus.info()["teamOnly"] is True and haus.info()["model"]["ready"] is False
     st, o = _req(haus, url, "POST", "/api/v1/team", {}, bearer=bearer)
     assert st == 200
+
+
+# ------------------------------------------------------------------ Team-Postfach
+
+def _admin(haus, url, action, body):
+    key = haus.cfg.data["adminKey"]
+    c = hausclient.HausClient(url, haus.fingerprint)
+    conn = c._conn()
+    conn.request("POST", f"/admin/{action}?t={key}", body=json.dumps(body), headers={"Content-Type": "application/json"})
+    st = conn.getresponse().status
+    conn.close()
+    return st
+
+
+def test_inbox_messages_to_all_and_to_one(server):
+    haus, url = server
+    anna = _new_team(haus, url)
+    ben = _join(haus, url, anna, name="Ben")
+    cem = _join(haus, url, anna, name="Cem")
+    t = anna.add_task("Dienstplan prüfen")
+    anna.send_message("Bitte bis Freitag ansehen", ref={"kind": "task", "id": t})
+    anna.send_message("Nur für Ben", to=[ben.m.member_id])
+    anna.sync()
+    ben.sync()
+    cem.sync()
+    assert [m["text"] for _, m in ben.messages()] == ["Bitte bis Freitag ansehen", "Nur für Ben"]
+    assert [m["text"] for _, m in cem.messages()] == ["Bitte bis Freitag ansehen"]
+    assert ben.messages()[0][1]["ref"] == {"kind": "task", "id": t}
+    assert ben.messages()[0][1]["from"] == anna.m.member_id
+    assert ben.state.inbox is True
+    # Server sieht nur Geheimtext
+    raw = (haus.root / "teams" / f"{anna.m.team_id}.json").read_text("utf-8")
+    assert "Freitag" not in raw and "Nur für Ben" not in raw
+
+
+def test_inbox_can_be_switched_off_centrally(server):
+    haus, url = server
+    anna = _new_team(haus, url)
+    ben = _join(haus, url, anna)
+    anna.send_message("Vorher geschickt")
+    anna.sync()
+    assert _admin(haus, url, "settings", {"teamInbox": False}) == 200
+    assert haus.teams.inbox is False and haus.cfg.data["teamInbox"] is False
+    ben.sync()
+    assert ben.state.inbox is False and ben.messages() == []
+    rid = anna.send_message("Nachher")
+    anna.add_task("Weiter möglich")
+    with pytest.raises(team.TeamError) as e:
+        anna.sync()
+    assert e.value.code == 403 and "abgeschaltet" in e.value.msg
+    # Nachricht verworfen, Aufgabe trotzdem angekommen, nichts hängt in der Warteschlange
+    assert anna.state.pending == [] and rid not in anna.state.records
+    ben.sync()
+    assert "Weiter möglich" in [v["text"] for _, v in ben.tasks()]
+    anna.sync()
+    assert "abgeschaltet" in hausserver.admin_page(haus) or "Team-Postfach erlauben" in hausserver.admin_page(haus)
+    # Einstellung übersteht einen Neustart
+    again = hausserver.Haus(haus.root, catalog.by_id("kompakt"), _NoProcessor)
+    assert again.teams.inbox is False
+    assert _admin(haus, url, "settings", {"teamInbox": True}) == 200
+    ben.state.seq = 0
+    ben.sync()
+    assert [m["text"] for _, m in ben.messages()] == ["Vorher geschickt"]
+
+
+def test_inbox_messages_expire_after_90_days(server, monkeypatch):
+    haus, url = server
+    anna = _new_team(haus, url)
+    anna.send_message("Alt")
+    t = anna.add_task("Bleibt")
+    anna.sync()
+    f = haus.teams._load(anna.m.team_id)
+    for rid, r in f["records"].items():
+        r["t"] -= 91 * 86400
+    res = haus.teams.sync(anna.m.team_id, anna.m.token, 0)
+    ids = [r["id"] for r in res["records"]]
+    assert t in ids and not any(i.startswith("n-") for i in ids)

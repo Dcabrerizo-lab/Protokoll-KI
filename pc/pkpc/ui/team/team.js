@@ -125,14 +125,21 @@
       for (const rec of r.records) {
         try { s.recs[rec.id] = { seq: rec.seq, obj: await openRecord(tid, rec.id, rec.blob) }; } catch (e) { console.warn('Eintrag nicht lesbar', rec.id); }
       }
-      s.seq = Math.max(s.seq, r.seq); s.members = r.members; s.role = r.role; s.memberId = r.memberId;
+      s.seq = Math.max(s.seq, r.seq); s.members = r.members; s.role = r.role; s.memberId = r.memberId; s.inbox = r.inbox !== false;
       if (t.role !== r.role) { t.role = r.role; saveStore(); }
-      let tries = 0;
+      let tries = 0; let dropped = 0;
       while ((t.pending || []).length) {
         const op = t.pending[0];
         const cur = s.recs[op.id];
         const obj = applyPatch(cur ? cur.obj : null, op.patch, t.memberId, op.ts);
-        const res = await api('PUT', '/' + tid + '/records/' + op.id, { blob: await sealRecord(tid, op.id, obj), base: cur ? cur.seq : 0 }, t);
+        let res;
+        try {
+          res = await api('PUT', '/' + tid + '/records/' + op.id, { blob: await sealRecord(tid, op.id, obj), base: cur ? cur.seq : 0 }, t);
+        } catch (e) {
+          // Team-Postfach zentral abgeschaltet: Nachricht verwerfen, der Zugang bleibt bestehen
+          if (e.status === 403 && op.id.startsWith('n-')) { t.pending.shift(); delete s.recs[op.id]; saveStore(); dropped++; continue; }
+          throw e;
+        }
         if (res.conflict) {
           if (++tries > 20) throw new Error('Zu viele gleichzeitige Änderungen');
           if (res.current) s.recs[op.id] = { seq: res.current.seq, obj: await openRecord(tid, op.id, res.current.blob) };
@@ -144,6 +151,7 @@
       }
       const team = view(tid, 'team');
       if (team && team.name && t.name !== team.name) { t.name = team.name; saveStore(); }
+      if (dropped) { setStatus('Das Team-Postfach ist auf dem Hausserver abgeschaltet. Die Nachricht wurde nicht gesendet.', true); render(); return; }
       setStatus('Stand ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
       if (e.status === 401 || e.status === 403 || e.status === 404) {
@@ -274,8 +282,15 @@
     const m = $('#main');
     const keepFocus = document.activeElement && document.activeElement.id === 'q';
     m.textContent = '';
+    const inboxOn = inboxActive();
+    const ib = $('#tabInbox');
+    ib.hidden = !inboxOn;
+    const unread = inboxOn ? unreadCount() : 0;
+    ib.textContent = 'Nachrichten' + (unread ? ' (' + unread + ')' : '');
+    if (tab === 'inbox' && !inboxOn) tab = 'tasks';
     if (tab === 'tasks') renderTasks(m);
     else if (tab === 'protocols') renderProtocols(m);
+    else if (tab === 'inbox') renderInbox(m);
     else renderMembers(m);
     if (keepFocus) { const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
   }
@@ -526,6 +541,14 @@
     }
     m.append(act);
 
+    if (s.inbox !== false) {
+      const ib = el('div', 'card noprint');
+      const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!store.inbox;
+      cb.onchange = () => { store.inbox = cb.checked; saveStore(); render(); };
+      lab.append(cb, document.createTextNode(' Team-Postfach in diesem Browser anzeigen'));
+      ib.append(el('h2', '', 'Team-Postfach'), lab, el('p', 'muted small', 'Kurze Nachrichten im Team, Ende-zu-Ende verschlüsselt. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.'));
+      m.append(ib);
+    }
     const leave = el('div', 'card noprint');
     const lo = el('button', 'b', 'In diesem Browser abmelden');
     lo.onclick = () => { if (!confirm('Zugang aus diesem Browser entfernen? Zum erneuten Öffnen braucht es eine neue Einladung.')) return; delete store.teams[current]; store.current = null; saveStore(); location.reload(); };
@@ -534,6 +557,59 @@
     leave.append(el('div', 'row', null, [lo, exit]), el('p', 'muted small', 'Zugang und Schlüssel liegen nur in diesem Browser. Auf gemeinsam genutzten Rechnern nach der Arbeit abmelden.'));
     m.append(leave);
   }
+  // ---------------------------------------------------------------- Team-Postfach
+  function inboxActive() { return !!(current && store.inbox && state(current).inbox !== false); }
+  function messages() {
+    const me = store.teams[current].memberId;
+    return allRecords(current).filter(([, v]) => v.kind === 'msg' && !v.deleted && (!(v.to || []).length || v.to.indexOf(me) >= 0 || v.from === me))
+      .sort((a, b) => (a[1].sentAt || 0) - (b[1].sentAt || 0));
+  }
+  function unreadCount() {
+    const seen = (store.seen || {})[current] || 0; const me = store.teams[current].memberId;
+    return messages().filter(([, v]) => (v.sentAt || 0) > seen && v.from !== me).length;
+  }
+  function renderInbox(m) {
+    const t = store.teams[current]; const list = messages();
+    const box = el('div', 'card');
+    box.append(el('h2', '', 'Nachrichten'));
+    if (!list.length) box.append(el('p', 'muted', 'Noch keine Nachrichten. Alles ist Ende-zu-Ende verschlüsselt, der Server kann nichts lesen.'));
+    for (const [, v] of list) {
+      const mine = v.from === t.memberId;
+      const to = (v.to || []).length ? 'an ' + v.to.map((x) => memberName(current, x)).join(', ') : 'an alle';
+      const row = el('div', 'task' + (mine ? ' mine' : ''));
+      const meta = el('div', 'meta', null, [el('span', '', mine ? 'Ich' : memberName(current, v.from)), el('span', '', to),
+        el('span', '', new Date(v.sentAt || 0).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))]);
+      const kids = [el('div', 'txt', v.text || ''), meta];
+      if (v.ref && v.ref.id) {
+        const r = view(current, v.ref.id);
+        if (r) {
+          const a = el('button', 'b', (v.ref.kind === 'protocol' ? 'Protokoll: ' + (r.title || '') : 'Aufgabe: ' + (r.text || '')));
+          a.onclick = () => { if (v.ref.kind === 'protocol') { tab = 'protocols'; openProto = v.ref.id; } else { tab = 'tasks'; query = r.text || ''; } render(); };
+          kids.push(a);
+        }
+      }
+      row.append(el('div', 't', null, kids));
+      box.append(row);
+    }
+    m.append(box);
+    store.seen = store.seen || {};
+    const last = list.length ? (list[list.length - 1][1].sentAt || 0) : 0;
+    if (last > (store.seen[current] || 0)) { store.seen[current] = last; saveStore(); setTimeout(render, 0); }
+    if (!canEdit()) { m.append(el('div', 'card', null, [el('p', 'muted', 'Mit der Rolle „Nur lesen“ kannst du keine Nachrichten schreiben.')])); return; }
+    const c = el('div', 'card noprint');
+    c.append(el('h2', '', 'Neue Nachricht'));
+    const to = el('select'); const all = el('option', '', 'An alle'); all.value = ''; to.append(all);
+    for (const mb of (state(current).members || []).filter((x) => !x.revoked && x.id !== t.memberId)) { const o = el('option', '', 'An ' + memberName(current, mb.id)); o.value = mb.id; to.append(o); }
+    const text = el('textarea'); text.maxLength = 2000; text.rows = 3; text.placeholder = 'Kurze Nachricht';
+    const send = el('button', 'b p', 'Senden');
+    send.onclick = () => {
+      const v = text.value.trim(); if (!v) return;
+      change(current, newId('n'), { kind: 'msg', text: v, to: to.value ? [to.value] : [], from: t.memberId, sentAt: nowMs() });
+    };
+    c.append(text, el('div', 'row', null, [to, send]));
+    m.append(c);
+  }
+
   function roleLabel(r) { return { admin: 'Verwalten', edit: 'Bearbeiten', read: 'Nur lesen' }[r] || r; }
 
   // ---------------------------------------------------------------- Start

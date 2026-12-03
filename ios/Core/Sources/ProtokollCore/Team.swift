@@ -196,6 +196,9 @@ public struct TeamState: Codable, Equatable, Sendable {
     public var role = "edit"
     /// Stand vom Server (entschlüsselt), Grundlage für Feldzusammenführung
     public var server: [String: [String: JValue]] = [:]
+    /// Team-Postfach vom Hausserver erlaubt (nil = ältere Server, gilt als erlaubt)
+    public var inbox: Bool?
+    public var inboxAllowed: Bool { inbox != false }
     public init() {}
 }
 
@@ -268,6 +271,30 @@ public final class TeamSession: @unchecked Sendable {
             .sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
     }
 
+    /// Nachricht ins Team-Postfach (to = Mitglieder-IDs, leer = alle; ref = {kind, id} eines Eintrags)
+    @discardableResult
+    public func sendMessage(_ text: String, to: [String] = [], ref: (kind: String, id: String)? = nil) -> String {
+        let rid = newTeamRecordId("n")
+        var p: [String: JValue] = ["kind": .string("msg"), "text": .string(text), "to": .array(to.map { .string($0) }),
+                                   "from": .string(membership.memberId), "sentAt": .num(clock())]
+        if let ref { p["ref"] = .object(["kind": .string(ref.kind), "id": .string(ref.id)]) }
+        change(rid, p)
+        return rid
+    }
+
+    /// Nachrichten an mich oder an alle, älteste zuerst (wie messages() in team.py)
+    public func messages() -> [(String, [String: JValue])] {
+        let me = membership.memberId
+        return state.records.filter { k, v in
+            guard v["kind"]?.stringValue == "msg", !(v["deleted"]?.truthy ?? false) else { return false }
+            let to = (v["to"]?.arrayValue ?? []).compactMap { $0.stringValue }
+            return to.isEmpty || to.contains(me) || v["from"]?.stringValue == me
+        }.sorted { a, b in
+            (a.value["sentAt"]?.intValue ?? 0, state.seqs[a.key] ?? Int.max, a.key)
+                < (b.value["sentAt"]?.intValue ?? 0, state.seqs[b.key] ?? Int.max, b.key)
+        }.map { ($0.key, $0.value) }
+    }
+
     public var teamName: String { state.records["team"]?["name"]?.stringValue ?? membership.name }
 
     public func memberName(_ id: String) -> String { state.records["m-\(id)"]?["name"]?.stringValue ?? "" }
@@ -277,6 +304,7 @@ public final class TeamSession: @unchecked Sendable {
     public func sync() async throws -> Int {
         let got = try await pull()
         var retries = 0
+        var dropped = 0
         while let op = state.pending.first {
             let rid = op.id
             let baseSeq = state.seqs[rid] ?? 0
@@ -296,7 +324,17 @@ public final class TeamSession: @unchecked Sendable {
                 if let cur = res["current"], !cur.isNull { accept(cur) }
                 continue
             }
+            if code == 403 && rid.hasPrefix("n-") {
+                // Postfach zentral abgeschaltet: Nachricht verwerfen, Aufgaben und Protokolle trotzdem abgleichen
+                state.pending.removeFirst()
+                state.records.removeValue(forKey: rid)
+                dropped += 1
+                continue
+            }
             throw TeamError(code, res["error"]?.stringValue ?? "Abgleich fehlgeschlagen")
+        }
+        if dropped > 0 {
+            throw TeamError(403, "Das Team-Postfach ist auf dem Hausserver abgeschaltet. Die Nachricht wurde nicht gesendet.")
         }
         return got
     }
@@ -329,6 +367,7 @@ public final class TeamSession: @unchecked Sendable {
                        revoked: $0["revoked"]?.truthy ?? false)
         }
         if let role = res["role"]?.stringValue { state.role = role; membership.role = role }
+        if let ib = res["inbox"], !ib.isNull { state.inbox = ib.truthy }
         return n
     }
 }

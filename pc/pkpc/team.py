@@ -61,6 +61,8 @@ MAX_MEMBERS = 200
 MAX_TEAMS = 500
 INVITE_MAX_HOURS = 24 * 14
 JOIN_MAX_FAILS = 10                   # Fehlversuche je Team und Stunde, danach Pause
+INBOX_PREFIX = "n-"                   # Nachrichten des Team-Postfachs (Inhalt verschlüsselt, nur die Kennung ist sichtbar)
+INBOX_DAYS = 90                       # Nachrichten werden nach 90 Tagen vom Server gelöscht
 _RID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _TID = re.compile(r"^[a-f0-9]{16}$")
 _MID = re.compile(r"^[a-f0-9]{12}$")
@@ -189,6 +191,8 @@ class Teams:
         self.lock = threading.RLock()
         self._cache: dict[str, dict] = {}
         self._fails: dict[str, list[float]] = {}
+        # Team-Postfach für die ganze Einrichtung erlaubt (Verwaltungsseite); auf den Geräten zusätzlich ein Schalter
+        self.inbox = True
 
     # ---------------------------------------------------- Dateien
     def _file(self, tid: str) -> Path:
@@ -305,13 +309,15 @@ class Teams:
     def sync(self, tid: str, token: str, since: int = 0) -> dict:
         with self.lock:
             t, mid, me = self._auth(tid, token)
+            self._purge_inbox(t)
             recs = [{"id": rid, "seq": r["seq"], "blob": r["blob"]}
-                    for rid, r in t["records"].items() if r["seq"] > since]
+                    for rid, r in t["records"].items()
+                    if r["seq"] > since and (self.inbox or not rid.startswith(INBOX_PREFIX))]
             recs.sort(key=lambda r: r["seq"])
             members = [{"id": k, "role": m["role"], "created": m["created"], "lastSeen": m["lastSeen"],
                         "revoked": bool(m.get("revoked"))} for k, m in t["members"].items()]
             return {"seq": t["seq"], "role": me["role"], "memberId": mid, "records": recs, "members": members,
-                    "full": since <= 0}
+                    "full": since <= 0, "inbox": self.inbox}
 
     def put(self, tid: str, token: str, rid: str, blob: str, base: int) -> dict:
         with self.lock:
@@ -334,6 +340,8 @@ class Teams:
                                 {"current": {"id": rid, "seq": cur["seq"], "blob": cur["blob"]} if cur else None})
             if rid.startswith("m-") and rid != f"m-{mid}" and me["role"] != "admin":
                 raise TeamError(403, "Fremdes Mitgliedsprofil")
+            if rid.startswith(INBOX_PREFIX) and not self.inbox:
+                raise TeamError(403, "Das Team-Postfach ist auf diesem Server abgeschaltet")
             size = t.get("bytes", 0) - (len(cur["blob"]) if cur else 0) + len(blob)
             if size > MAX_TEAM_BYTES:
                 raise TeamError(507, "Speicher des Teams voll")
@@ -345,6 +353,15 @@ class Teams:
             t["lastActivity"] = int(time.time())
             self._save(t)
             return {"seq": t["seq"]}
+
+    def _purge_inbox(self, t: dict) -> None:
+        """Nachrichten älter als INBOX_DAYS löschen (der Server sieht nur Kennung und Zeitpunkt)."""
+        old = time.time() - INBOX_DAYS * 86400
+        gone = [rid for rid, r in t["records"].items() if rid.startswith(INBOX_PREFIX) and r.get("t", 0) < old]
+        if gone:
+            for rid in gone:
+                t["bytes"] = t.get("bytes", 0) - len(t["records"].pop(rid)["blob"])
+            self._save(t)
 
     # ---------------------------------------------------- Verwaltung
     def remove_member(self, tid: str, token: str, target: str) -> dict:
@@ -506,6 +523,7 @@ class TeamState:
     pending: list[dict] = field(default_factory=list)           # [{id, patch}]
     members: list[dict] = field(default_factory=list)
     role: str = "edit"
+    inbox: bool = True                                          # Team-Postfach vom Server erlaubt
 
 
 def apply_patch(base: dict | None, patch: dict, by: str, ts: int) -> dict:
@@ -541,6 +559,22 @@ class TeamSession:
     def set_done(self, rid: str, done: bool, by_name: str = "") -> None:
         self.change(rid, {"done": done, "doneAt": now_ms() if done else 0, "doneBy": by_name if done else ""})
 
+    def send_message(self, text: str, to: list[str] | None = None, ref: dict | None = None) -> str:
+        """Nachricht ins Team-Postfach ([to] = Mitglieder-IDs, leer = alle; [ref] = {kind, id} eines Eintrags)."""
+        rid = INBOX_PREFIX + uuid.uuid4().hex[:20]
+        msg = {"kind": "msg", "text": text, "to": list(to or []), "from": self.m.member_id, "sentAt": now_ms()}
+        if ref:
+            msg["ref"] = ref
+        self.change(rid, msg)
+        return rid
+
+    def messages(self) -> list[tuple[str, dict]]:
+        """Nachrichten an mich oder an alle, älteste zuerst."""
+        me = self.m.member_id
+        out = [(k, v) for k, v in self.state.records.items()
+               if v.get("kind") == "msg" and not v.get("deleted") and (not v.get("to") or me in v["to"] or v.get("from") == me)]
+        return sorted(out, key=lambda x: (x[1].get("sentAt") or 0, self.state.seqs.get(x[0], 1 << 60), x[0]))
+
     def tasks(self, include_deleted: bool = False) -> list[tuple[str, dict]]:
         return [(k, v) for k, v in self.state.records.items()
                 if v.get("kind") == "task" and (include_deleted or not v.get("deleted"))]
@@ -549,6 +583,7 @@ class TeamSession:
         """Holt Neues, schickt Ausstehendes. Rückgabe: Zahl der vom Server übernommenen Einträge."""
         got = self._pull()
         retries = 0
+        dropped = 0
         while self.state.pending:
             op = self.state.pending[0]
             rid = op["id"]
@@ -568,7 +603,15 @@ class TeamSession:
                 if cur:
                     self._accept(cur)
                 continue
+            if code == 403 and rid.startswith(INBOX_PREFIX):
+                # Postfach zentral abgeschaltet: Nachricht verwerfen, Aufgaben und Protokolle trotzdem abgleichen
+                self.state.pending.pop(0)
+                self.state.records.pop(rid, None)
+                dropped += 1
+                continue
             raise TeamError(code, res.get("error", "Abgleich fehlgeschlagen"))
+        if dropped:
+            raise TeamError(403, "Das Team-Postfach ist auf dem Hausserver abgeschaltet. Die Nachricht wurde nicht gesendet.")
         return got
 
     # ---------------------------------------------------- intern
@@ -608,6 +651,7 @@ class TeamSession:
         n = sum(1 for r in res["records"] if self._accept(r))
         self.state.seq = max(self.state.seq, res["seq"])
         self.state.members = res["members"]
+        self.state.inbox = bool(res.get("inbox", True))
         self.state.role = res["role"]
         self.m.role = res["role"]
         return n

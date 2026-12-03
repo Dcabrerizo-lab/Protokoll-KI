@@ -193,6 +193,12 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     public var language: String = ""
     public var progress: Double = 0                   // nur auf dem iPhone (Fortschritt der Auswertung)
     public var progressText: String = ""
+    /// "meeting" (Standard) oder "note" (Sprachnotiz/Diktat), wie Android/PC
+    public var kind: String = "meeting"
+    /// Ordner der Dokumentation ("" = keiner), siehe Folder
+    public var folderId: String = ""
+
+    public var isNote: Bool { kind == "note" }
 
     public init(id: String = UUID().uuidString.lowercased(), title: String, createdAt: Int64) {
         self.id = id; self.title = title; self.createdAt = createdAt
@@ -205,7 +211,7 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, title, createdAt, durationSec, audioFile, status, mode, expectedSpeakers, segments, speakers, summary,
              tasks, error, agenda, followUps, sensitiveTerms, audioDeleted, template, location, chair, minuteTaker,
-             highlights, notes, participants, tags, language, progress, progressText
+             highlights, notes, participants, tags, language, progress, progressText, kind, folderId
     }
 
     public init(from d: Decoder) throws {
@@ -238,6 +244,8 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
         language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
         progress = try c.decodeIfPresent(Double.self, forKey: .progress) ?? 0
         progressText = try c.decodeIfPresent(String.self, forKey: .progressText) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "meeting"
+        folderId = try c.decodeIfPresent(String.self, forKey: .folderId) ?? ""
     }
 }
 
@@ -290,5 +298,50 @@ public enum Templates {
 
     public static func of(_ name: String?) -> ProtocolTemplate {
         all.first(where: { $0.name == name }) ?? all[0]
+    }
+}
+
+/// Ordner der Dokumentation (pro Klient, Patient, Gremium …), Format wie folders.json in Android/PC
+public struct Folder: Codable, Equatable, Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public var type: String          // klient | patient | gremium | projekt | sonstig
+    public var parentId: String
+    public var createdAt: Int64
+    public var archived: Bool
+
+    public static let types: [(String, String)] = [("klient", "Klient/in"), ("patient", "Patient/in"), ("gremium", "Gremium"),
+                                                   ("projekt", "Projekt"), ("sonstig", "Sonstiges")]
+
+    public init(id: String = UUID().uuidString.lowercased(), name: String, type: String = "sonstig", parentId: String = "",
+                createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000), archived: Bool = false) {
+        self.id = id; self.name = name; self.type = type; self.parentId = parentId; self.createdAt = createdAt; self.archived = archived
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        type = try c.decodeIfPresent(String.self, forKey: .type) ?? "sonstig"
+        parentId = try c.decodeIfPresent(String.self, forKey: .parentId) ?? ""
+        createdAt = try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
+        archived = try c.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+    }
+
+    /// Ordner, dessen Name im Diktat genannt wird ("… für Frau Meier", "Ordner Teamsitzung"): längster Treffer
+    public static func suggest(_ text: String, _ folders: [Folder]) -> Folder? {
+        let t = " " + Vocabulary.norm(text.replacingOccurrences(of: "-", with: " ")) + " "
+        let flatText = " " + text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+            .joined(separator: " ") + " "
+        var best: Folder?
+        for f in folders where !f.archived {
+            let words = f.name.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count >= 3 }
+            guard !words.isEmpty else { continue }
+            let hit = flatText.contains(" " + words.joined(separator: " ") + " ") ||
+                (words.count > 1 && words.allSatisfy { flatText.contains(" " + $0 + " ") }) ||
+                (words.count == 1 && t.contains(Vocabulary.norm(f.name)) && Vocabulary.norm(f.name).count >= 5)
+            if hit && (best == nil || f.name.count > best!.name.count) { best = f }
+        }
+        return best
     }
 }

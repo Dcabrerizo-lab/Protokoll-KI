@@ -43,6 +43,18 @@ const fs = require('fs');
         await page.getByRole('tab', { name: 'Mitglieder' }).click();
         await page.getByText('Anna').first().waitFor();
         res.steps.push('members');
+        // Team-Postfach: ist aus, bis es in diesem Browser eingeschaltet wird
+        if (!(await page.locator('#tabInbox').isHidden())) res.errors.push('Postfach sichtbar, obwohl nicht eingeschaltet');
+        await page.getByRole('checkbox', { name: 'Team-Postfach in diesem Browser anzeigen' }).check();
+        await page.getByRole('tab', { name: /^Nachrichten/ }).click();
+        await page.getByText('Bitte den Dienstplan bis Freitag prüfen').waitFor();
+        await page.getByRole('button', { name: 'Aufgabe: Dienstplan Januar erstellen' }).waitFor();
+        await page.locator('textarea').last().fill('Mache ich, danke!');
+        await page.getByRole('button', { name: 'Senden' }).click();
+        await page.getByText('Mache ich, danke!').waitFor();
+        await page.waitForTimeout(500);
+        await page.waitForFunction(() => /Stand/.test(document.querySelector('#status').textContent), null, { timeout: 15000 });
+        res.steps.push('inbox');
         fs.writeFileSync(out.replace(/\.json$/, '-handy.png'), await page.screenshot({ fullPage: true }));
         res.storage = await page.evaluate(() => localStorage.getItem('pk-team-v1'));
         await ctx.storageState({ path: out + '.state' });

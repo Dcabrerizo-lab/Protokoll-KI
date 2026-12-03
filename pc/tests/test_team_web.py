@@ -29,6 +29,7 @@ def test_web_view_end_to_end(server, tmp_path):  # noqa: F811
                       "topics": [{"title": "Dienstplan", "points": ["Januar wird bis Mitte Dezember erstellt."]}],
                       "decisions": ["Weihnachtsfeier am 19.12."], "openPoints": [], "taskIds": [rid],
                       "sharedBy": "Anna"})
+    anna.send_message("Bitte den Dienstplan bis Freitag prüfen", ref={"kind": "task", "id": rid})
     anna.sync()
     code = haus.teams.invite(anna.m.team_id, anna.m.token, "edit", 1)["code"]
     inv = team.Invite([url], haus.fingerprint, anna.m.team_id, code, anna.m.key, "Team Puckenhof")
@@ -39,7 +40,7 @@ def test_web_view_end_to_end(server, tmp_path):  # noqa: F811
                        ["npm", "root", "-g"], capture_output=True, text=True).stdout.strip()})
     res = json.loads(out.read_text())
     assert res["errors"] == [], res
-    assert res["steps"] == ["joined", "checked", "added", "protocol", "members", "revisit"], res
+    assert res["steps"] == ["joined", "checked", "added", "protocol", "members", "inbox", "revisit"], res
     # Schlüssel liegt im Browser, aber der Server bekam ihn nie
     assert anna.m.key in res["storage"]
     assert anna.m.key not in (haus.root / "teams" / f"{anna.m.team_id}.json").read_text()
@@ -49,6 +50,7 @@ def test_web_view_end_to_end(server, tmp_path):  # noqa: F811
     assert tasks["Dienstplan Januar erstellen"]["doneBy"] == "Clara Web"
     new = tasks["Getränke für die Feier bestellen"]
     assert new["owner"] == "Clara Web" and new["due"] == "2026-12-18" and not new["done"]
+    assert [v["text"] for _, v in anna.messages()] == ["Bitte den Dienstplan bis Freitag prüfen", "Mache ich, danke!"]
     names = [v.get("name") for k, v in anna.state.records.items() if k.startswith("m-")]
     assert "Clara Web" in names
     for p in tmp_path.glob("web-*.png"):
