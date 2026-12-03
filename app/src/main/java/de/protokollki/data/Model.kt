@@ -480,8 +480,8 @@ private fun Summary.versionJson(): JSONObject = JSONObject().apply {
 fun MeetingVersion.toJson(): JSONObject = JSONObject().apply {
     put("id", id); put("kind", kind); put("role", role); put("lang", lang); put("text", text)
     put("createdAt", createdAt); put("model", model)
-    if (summary != null) {
-        put("summary", summary.versionJson())
+    if (summary != null) put("summary", summary.versionJson())
+    if (summary != null || tasks.isNotEmpty()) {   // Übersetzung bzw. Fristen als Aufgaben (Branchen-Fassungen)
         put("tasks", JSONArray().also { a ->
             tasks.forEach {
                 a.put(JSONObject().put("text", it.text).put("owner", it.owner).put("due", it.due).put("done", it.done)

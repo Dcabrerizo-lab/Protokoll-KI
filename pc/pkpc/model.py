@@ -563,6 +563,7 @@ def version_to_json(v: MeetingVersion) -> dict:
            "createdAt": v.created_at, "model": v.model}
     if v.summary is not None:
         out["summary"] = _summary_json(v.summary)
+    if v.summary is not None or v.tasks:   # Übersetzung bzw. Fristen als Aufgaben (Branchen-Fassungen)
         out["tasks"] = [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
                          "ref": t.ref, "doneNote": t.done_note} for t in v.tasks]
     return out
