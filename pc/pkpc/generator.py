@@ -121,22 +121,21 @@ TASKS_PROMPT = """Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart,
 Transkript:
 %s"""
 
-JSON_STRING = (
-    'string ::= "\\"" ( [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" (["\\\\/bfnrt] | "u" [0-9a-fA-F]{4}) )* "\\""\n'
-    'ws ::= [ \\t\\n]{0,20}\n'
-    'strlist ::= "[" ws ( string ws ("," ws string ws)* )? "]"\n'
-    'tasks ::= "[" ws ( task ws ("," ws task ws)* )? "]"\n'
-    'task ::= "{" ws "\\"aufgabe\\":" ws string ws "," ws "\\"verantwortlich\\":" ws string ws "," ws "\\"frist\\":" ws string ws "}"\n'
-    'tail ::= "," ws "\\"erledigte_aufgaben\\":" ws strlist ws "," ws "\\"sensible_daten\\":" ws strlist ws\n'
-)
+# Feste Form (Einrückung zwei Leerzeichen) wie in der App: dort spult llm_jni.cpp die eindeutig vorgegebenen
+# Teile vor. llama-server kennt das Vorspulen nicht; die Form bleibt trotzdem gleich (wortgleich mit der App).
+JSON_STRING = r"""string ::= "\"" ( [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}) )* "\""
+strlist ::= "[]" | "[\n    " string (",\n    " string)* "\n  ]"
+punktliste ::= "[]" | "[\n        " string (",\n        " string)* "\n      ]"
+tasks ::= "[]" | "[\n    " task (",\n    " task)* "\n  ]"
+task ::= "{\n      \"aufgabe\": " string ",\n      \"verantwortlich\": " string ",\n      \"frist\": " string "\n    }"
+tail ::= ",\n  \"erledigte_aufgaben\": " strlist ",\n  \"sensible_daten\": " strlist"""
 
-SUMMARY_GRAMMAR = (
-    'root ::= "{" ws "\\"zusammenfassung\\":" ws string ws "," ws "\\"themen\\":" ws themen ws "," ws "\\"beschluesse\\":" ws strlist ws "," ws "\\"offene_punkte\\":" ws strlist ws "," ws "\\"aufgaben\\":" ws tasks ws tail "}"\n'
-    'themen ::= "[" ws thema ws ("," ws thema ws)* "]"\n'
-    'thema ::= "{" ws "\\"titel\\":" ws string ws "," ws "\\"punkte\\":" ws strlist ws "}"'
-) + "\n" + JSON_STRING
+SUMMARY_GRAMMAR = r"""root ::= "{\n  \"zusammenfassung\": " string ",\n  \"themen\": " themen ",\n  \"beschluesse\": " strlist ",\n  \"offene_punkte\": " strlist ",\n  \"aufgaben\": " tasks tail "\n}"
+themen ::= "[\n    " thema (",\n    " thema)* "\n  ]"
+thema ::= "{\n      \"titel\": " string ",\n      \"punkte\": " punktliste "\n    }"
+""" + JSON_STRING
 
-TASKS_GRAMMAR = 'root ::= "{" ws "\\"aufgaben\\":" ws tasks ws tail "}"' + "\n" + JSON_STRING
+TASKS_GRAMMAR = r'root ::= "{\n  \"aufgaben\": " tasks tail "\n}"' + "\n" + JSON_STRING
 
 
 def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEMEIN",
@@ -181,11 +180,11 @@ def template_head(rule: str | None, header: str) -> str:
 def sections_grammar(sections: list[Section]) -> str:
     """Abschnitte mit festem Titel in fester Reihenfolge, danach beliebig viele weitere Themen."""
     themen = next(line for line in SUMMARY_GRAMMAR.split("\n") if line.startswith("themen ::="))
-    fixed = ' ws "," ws '.join(f"abschnitt{i + 1}" for i in range(len(sections)))
-    rule = f'themen ::= "[" ws {fixed} ws ("," ws thema ws)* "]"'
+    fixed = r' ",\n    " '.join(f"abschnitt{i + 1}" for i in range(len(sections)))
+    rule = r'themen ::= "[\n    " ' + fixed + r' (",\n    " thema)* "\n  ]"'
     for i, sec in enumerate(sections):
-        rule += (f'\nabschnitt{i + 1} ::= "{{" ws "\\"titel\\":" ws "\\"{sec.title}\\"" ws "," ws '
-                 f'"\\"punkte\\":" ws strlist ws "}}"')
+        rule += (f"\nabschnitt{i + 1} ::= " + r'"{\n      \"titel\": \"' + sec.title
+                 + r'\",\n      \"punkte\": " punktliste "\n    }"')
     return SUMMARY_GRAMMAR.replace(themen, rule)
 
 
@@ -216,13 +215,10 @@ class Cancelled(LlmError):
         super().__init__("Abgebrochen")
 
 
-WS_FULL = "ws ::= [ \\t\\n]{0,20}"
-
-
 def compact(grammar: str) -> str:
-    """JSON ohne Einrückung (wie die App bei „Kompakt“): weniger Tokens, das kleine Modell
+    """Dieselbe Grammatik in einer Zeile (wie die App bei „Kompakt“): weniger Tokens, das kleine Modell
     wiederholt sich seltener (Bewertung 26.11.)."""
-    return grammar.replace(WS_FULL, "ws ::= [ ]?")
+    return re.sub(r"(,?)\\n *", lambda m: ", " if m.group(1) else "", grammar)
 
 
 class ProtocolGenerator:
