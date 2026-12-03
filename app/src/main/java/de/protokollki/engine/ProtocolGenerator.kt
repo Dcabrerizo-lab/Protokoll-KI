@@ -8,6 +8,7 @@ import de.protokollki.data.Summary
 import de.protokollki.data.TaskItem
 import de.protokollki.data.TemplateSection
 import de.protokollki.data.Topic
+import de.protokollki.data.highlightedSegments
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -84,6 +85,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         vocabulary: List<String> = emptyList(),
         participants: List<String> = emptyList(),
         custom: CustomTemplate? = null,
+        highlights: List<Float> = emptyList(),
         progress: Progress,
     ): Result {
         if (language == Lang.EN) return EnglishProtocol(model, compactJson).generate(title, dateMillis, segments, speakers,
@@ -98,7 +100,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val known = TranscriptRules.speakerNames(segments)
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
         fun nameOf(id: Int) = known[id] ?: names[id] ?: "Person ${id + 1}"
-        val lines = segments.mapIndexed { i, s -> "[$i] ${nameOf(s.speakerId)}: ${s.text}" }
+        // Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
+        val marked = highlightedSegments(segments, highlights)
+        val lines = segments.mapIndexed { i, s -> "[$i] ${if (i in marked) MARK else ""}${nameOf(s.speakerId)}: ${s.text}" }
         val invited = participants.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val voices = segments.map { nameOf(it.speakerId) }.distinct()
         val date = SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.GERMAN).format(Date(dateMillis))
@@ -138,17 +142,18 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         fun prog(text: String, inner: Float = 0f): Boolean =
             progress.update(((step + inner) / steps).coerceIn(0f, 1f), text)
 
-        val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template)
-        else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN)
+        val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template, marked.isNotEmpty())
+        else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN, marked.isNotEmpty())
         val sGrammar = if (sections.isEmpty()) summaryGrammar
         else sectionsGrammar(sections).let { if (compactJson) compact(it) else it }
+        val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
         if (wantSummary) {
             val material = if (chunks.size == 1) "Transkript:\n" + chunks[0] else {
                 chunks.mapIndexed { i, c ->
                     val label = "Fasse Abschnitt ${i + 1} von ${chunks.size} zusammen …"
                     if (!prog(label)) throw LlmException("Abgebrochen")
-                    val n = model.complete(SYSTEM, NOTES_PROMPT.format(header, i + 1, chunks.size, c),
+                    val n = model.complete(SYSTEM, NOTES_PROMPT.format(notesHeader, i + 1, chunks.size, c),
                         notesMax, 0.2f, null, llmProgress { prog(label, it) })
                     step++
                     "Notizen zu Teil ${i + 1}:\n$n"
@@ -252,11 +257,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             else alignSections(refineSummary(summary, segments, emptyList(), ProtocolTemplate.ALLGEMEIN, finalTasks, staff), sections)
         }
         val sensitive = (raws.flatMap { parseSensitive(it, voices + invited) } +
-            (if (base == ProtocolTemplate.FALLBESPRECHUNG || base == ProtocolTemplate.UEBERGABE)
+            (if (base.concernsClients)
                 addressedClients(segments, finalTasks) else emptyList()) +
             TranscriptRules.addressesAndPhones(segments) +
             TranscriptRules.clientsByContext(segments, staff + doers(segments)) +
-            (if (base == ProtocolTemplate.FALLBESPRECHUNG || base == ProtocolTemplate.UEBERGABE)
+            (if (base.concernsClients)
                 TranscriptRules.healthData(segments) else emptyList()))
             .filterNot { term -> term.lowercase().split(' ').filter { it.length >= 3 }.let { w -> w.isNotEmpty() && w.all { it in staff || it in setOf("frau", "herr", "herrn") } } }
             .distinctBy { it.lowercase() }
@@ -334,6 +339,14 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
 
         private const val AGENDA_RULE = """Tagesordnung: Gliedere "themen" nach der Tagesordnung, Titel jeweils "TOP 1: …", "TOP 2: …". Nicht besprochene TOPs trotzdem aufführen mit dem einzigen Punkt "Nicht besprochen.". Zusätzliche Themen danach unter "Sonstiges"."""
 
+        /** Kennzeichnung einer während der Aufnahme markierten Transkriptzeile. */
+        const val MARK = "[MARKIERT] "
+        private val MARK_TAG = Regex("\\s*\\[MARKIERT]")
+
+        private const val HIGHLIGHT_RULE = """Markierte Stellen: Mit "[MARKIERT]" gekennzeichnete Stellen hat die Nutzerin oder der Nutzer während der Aufnahme als besonders wichtig markiert. Ihr Inhalt muss im Protokoll berücksichtigt werden, ohne etwas hinzuzuerfinden."""
+
+        private const val HIGHLIGHT_NOTES_RULE = """Mit "[MARKIERT]" gekennzeichnete Zeilen wurden als besonders wichtig markiert: Beginne Stichpunkte, die darauf beruhen, ebenfalls mit "[MARKIERT]"."""
+
         private const val FOLLOWUP_RULE = """Regeln für "erledigte_aufgaben": Kennungen (z. B. "A2 [14]") der offenen Aufgaben aus früheren Besprechungen, von denen im Gespräch gesagt wird, dass sie erledigt sind, jeweils mit der belegenden Zeilennummer. Nur bei klarer Aussage. Leere Liste, wenn keine."""
 
         internal fun templateRule(t: ProtocolTemplate): String? = when (t) {
@@ -343,6 +356,10 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
             ProtocolTemplate.UEBERGABE -> """Vorlage Übergabe: Je Person (Klient, Patient, Bewohner) ein Thema mit dem Namen als Titel. Punkte, soweit genannt: "Befinden: …", "Besonderheiten: …", "Pflege/Medikation: …", "Für den nächsten Dienst: …". Allgemeine Informationen unter dem Titel "Allgemein". Kurz und eindeutig."""
             ProtocolTemplate.VEREINSSITZUNG -> """Vorlage Vereinssitzung: Formales Sitzungsprotokoll. Erstes Thema "Eröffnung und Formalien" (Begrüßung, Beschlussfähigkeit, Genehmigung der Tagesordnung und des letzten Protokolls), soweit erwähnt. Jede Abstimmung gehört in "beschluesse" im Format "<Beschlusstext> – Abstimmung: X Ja, Y Nein, Z Enthaltungen, angenommen." bzw. "… einstimmig angenommen." oder "… abgelehnt.". Zahlen nur, wenn sie genannt wurden."""
             ProtocolTemplate.GREMIENSITZUNG -> """Vorlage Betriebsrats-/MAV-Sitzung: Formale Sitzungsniederschrift. Erstes Thema "Eröffnung und Formalien" (ordnungsgemäße Ladung, Anwesenheit, Beschlussfähigkeit, Genehmigung der Tagesordnung und der letzten Niederschrift), soweit erwähnt. Danach je Tagesordnungspunkt ein Thema. Jeder Beschluss gehört in "beschluesse" im Format "<Beschlusstext> – Abstimmung: X Ja, Y Nein, Z Enthaltungen, angenommen." bzw. "… einstimmig angenommen." oder "… abgelehnt.". Bei beteiligungspflichtigen Maßnahmen (z. B. Einstellung, Versetzung, Kündigung, Betriebs- oder Dienstvereinbarung) die Entscheidung des Gremiums nennen: Zustimmung, Zustimmungsverweigerung mit Grund oder Einwendungen. Zahlen und Gründe nur, wenn sie genannt wurden."""
+            ProtocolTemplate.HILFEPLANGESPRAECH -> """Vorlage Hilfeplangespräch (§ 36 SGB VIII): Themen mit diesen Titeln, soweit besprochen: "Ausgangslage und Verlauf", "Sichtweisen der Beteiligten", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin". Ziele konkret und überprüfbar, Hilfen mit Art und Umfang, Zuständigkeiten mit Name oder Stelle, den nächsten Termin mit Datum bzw. Zeitangabe. Das Kind bzw. die jugendliche Person nur mit Vornamen oder Kürzel wie im Gespräch nennen. Fachlich und wertschätzend formulieren, keine Vermutungen."""
+            ProtocolTemplate.TEAMSITZUNG -> """Vorlage Teamsitzung: Ein Thema je besprochenem Punkt, in zeitlicher Reihenfolge, mit kurzem sachlichem Titel. Absprachen, die für alle gelten, gehören in "beschluesse". Termine immer mit Datum bzw. Zeitangabe nennen."""
+            ProtocolTemplate.ELTERNGESPRAECH -> """Vorlage Elterngespräch: Themen mit diesen Titeln, soweit besprochen: "Anlass", "Sichtweise der Fachkräfte", "Sichtweise der Eltern", "Vereinbarungen", "Nächster Termin". Sichtweisen getrennt und neutral wiedergeben. Jede Vereinbarung auch in "beschluesse". Wertschätzend formulieren, keine Bewertung von Eltern oder Kind."""
+            ProtocolTemplate.SUPERVISION -> """Vorlage Supervision: Je Fall oder Anliegen ein Thema mit dem Titel "Fall: <Kürzel>" bzw. "Anliegen: <kurzer Titel>". Punkte, soweit besprochen: "Fragestellung: …", "Erkenntnisse: …", "Nächste Schritte: …". Klienten, Patienten und Bewohner nie mit vollem Namen, nur mit Kürzel (z. B. "Frau M."). Persönliches aus dem Team nur sinngemäß und ohne Wertung."""
         }
 
         private const val CUSTOM_RULE_HEAD = """Gliedere "themen" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:"""
@@ -418,11 +435,13 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
             template.substringBefore("%s") + extras
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
-                                template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN): String = buildString {
+                                template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
+                                hasHighlights: Boolean = false): String = buildString {
             append(TASK_RULES)
             templateRule(template)?.let { append("\n").append(it) }
             if (hasAgenda) append("\n").append(AGENDA_RULE)
             append("\n").append(if (hasOpenTasks) FOLLOWUP_RULE else "\"erledigte_aufgaben\": immer leere Liste.")
+            if (hasHighlights) append("\n").append(HIGHLIGHT_RULE)
             append("\n").append(CITE_RULE)
         }
 
@@ -715,7 +734,8 @@ root ::= "{" ws "\"aufgaben\":" ws tasks ws tail "}"
                 val idx = m.groupValues[1].toInt()
                 if (ref < 0 && idx in 0 until segmentCount) ref = idx
             }
-            val text = raw.replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
+            // Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
+            val text = raw.replace(MARK_TAG, "").replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
             return text to ref
         }
 

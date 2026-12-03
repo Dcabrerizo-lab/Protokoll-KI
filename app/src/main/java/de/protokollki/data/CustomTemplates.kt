@@ -86,6 +86,29 @@ data class CustomTemplate(
                 TemplateSection("Beteiligungspflichtige Maßnahmen", "Je Maßnahme: Zustimmung, Zustimmungsverweigerung mit Grund oder Einwendungen"),
                 TemplateSection("Verschiedenes"),
             )
+            ProtocolTemplate.HILFEPLANGESPRAECH -> listOf(
+                TemplateSection("Ausgangslage und Verlauf"),
+                TemplateSection("Sichtweisen der Beteiligten"),
+                TemplateSection("Ziele", "Konkret und überprüfbar"),
+                TemplateSection("Vereinbarte Hilfen", "Art und Umfang"),
+                TemplateSection("Zuständigkeiten", "Name oder Stelle"),
+                TemplateSection("Nächster Termin", "Mit Datum bzw. Zeitangabe"),
+            )
+            ProtocolTemplate.TEAMSITZUNG -> listOf(
+                TemplateSection("Besprochene Punkte", "Je Punkt die wesentlichen Ergebnisse"),
+                TemplateSection("Absprachen"),
+                TemplateSection("Termine", "Je Termin mit Datum bzw. Zeitangabe"),
+            )
+            ProtocolTemplate.ELTERNGESPRAECH -> listOf(
+                TemplateSection("Anlass"),
+                TemplateSection("Sichtweise der Fachkräfte"),
+                TemplateSection("Sichtweise der Eltern"),
+                TemplateSection("Vereinbarungen"),
+                TemplateSection("Nächster Termin", "Mit Datum bzw. Zeitangabe"),
+            )
+            ProtocolTemplate.SUPERVISION -> listOf(
+                TemplateSection("Fälle und Anliegen", "Je Fall (nur Kürzel) oder Anliegen: Fragestellung, Erkenntnisse, nächste Schritte"),
+            )
         }
 
         /** Kopie einer eingebauten Vorlage als Ausgangspunkt für eine eigene. */

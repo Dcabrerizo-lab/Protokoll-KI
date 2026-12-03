@@ -19,6 +19,8 @@ import java.util.zip.ZipOutputStream
  *
  * ZIP mit `protokoll.json` (Besprechung im JSON-Format von Model.kt plus Wörterbuch, Einrichtung
  * und offenen Aufgaben für den Abgleich, ggf. der eigenen Vorlage unter `templates`) und `audio.wav`. Gleiches Format wie pc/pkpc/package.py.
+ * An den Hausserver geht statt `audio.wav` die komprimierte `audio.m4a` (AAC, ~15 statt 115 MB je
+ * Stunde); ältere Leser übergehen den Eintrag, der Server macht daraus wieder WAV.
  * Keine android.*-Abhängigkeiten (per JVM-Unit-Test prüfbar).
  */
 object PcPackage {
@@ -26,6 +28,9 @@ object PcPackage {
     const val FORMAT = "protokoll-ki"
     const val VERSION = 1
     const val MIME = "application/octet-stream"
+    const val AUDIO_WAV = "audio.wav"
+    /** Komprimierte Tonspur (AAC-LC .m4a) für den Hausserver, siehe AudioCompressor. */
+    const val AUDIO_M4A = "audio.m4a"
 
     data class OpenTaskRef(val taskId: String, val meetingId: String, val text: String, val owner: String)
 
@@ -66,15 +71,19 @@ object PcPackage {
         put("meeting", m.copy(audioFile = "audio.wav", progress = 0f, progressText = "").toJson())
     }
 
-    /** Schreibt das Paket. [audio] wird gestreamt (lange Aufnahmen: über 100 MB). */
-    fun write(out: OutputStream, info: JSONObject, audio: InputStream?) {
+    /**
+     * Schreibt das Paket. [audio] wird gestreamt (lange Aufnahmen: über 100 MB).
+     * [audioName]: [AUDIO_WAV] oder [AUDIO_M4A] (schon komprimiert, wird nur gespeichert).
+     */
+    fun write(out: OutputStream, info: JSONObject, audio: InputStream?, audioName: String = AUDIO_WAV) {
         ZipOutputStream(out.buffered()).use { z ->
             z.setLevel(1)
             z.putNextEntry(ZipEntry("protokoll.json"))
             z.write(info.toString(1).toByteArray(Charsets.UTF_8))
             z.closeEntry()
             if (audio != null) {
-                z.putNextEntry(ZipEntry("audio.wav"))
+                if (audioName != AUDIO_WAV) z.setLevel(0)   // AAC lässt sich nicht weiter packen
+                z.putNextEntry(ZipEntry(audioName))
                 audio.copyTo(z, 1 shl 16)
                 z.closeEntry()
             }
@@ -140,6 +149,8 @@ object PcPackage {
             agenda = incoming.agenda,
             sensitiveTerms = (local.sensitiveTerms + incoming.sensitiveTerms).distinctBy { it.lowercase() },
             location = incoming.location, chair = incoming.chair, minuteTaker = incoming.minuteTaker,
+            // Markierungen entstehen bei der Aufnahme: beide Seiten zusammenführen (ältere PC-Versionen kennen sie nicht)
+            highlights = (local.highlights + incoming.highlights).distinct().sorted(),
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

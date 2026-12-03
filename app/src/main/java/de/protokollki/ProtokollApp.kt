@@ -15,6 +15,7 @@ class ProtokollApp : Application() {
         de.protokollki.data.TemplateStore.init(filesDir)
         MeetingRepository.init(this)
         ModelManager.init(this)
+        de.protokollki.transfer.HouseServer.init(this)
         de.protokollki.engine.VoiceProfiles.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(

@@ -293,6 +293,10 @@ Rules for "sensitive_data": names of clients, patients, residents or other peopl
             ProtocolTemplate.UEBERGABE -> """Template handover: one topic per person (client, patient, resident) with the name as title. Points, as far as mentioned: "Condition: …", "Particulars: …", "Care/medication: …", "For the next shift: …". General information under the title "General". Short and unambiguous."""
             ProtocolTemplate.VEREINSSITZUNG -> """Template association meeting: formal minutes. First topic "Opening and formalities" (welcome, quorum, approval of the agenda and of the last minutes), as far as mentioned. Every vote belongs in "decisions" in the format "<resolution> – Vote: X in favour, Y against, Z abstentions, carried." or "… carried unanimously." or "… rejected.". Numbers only if they were stated."""
             ProtocolTemplate.GREMIENSITZUNG -> """Template works council meeting: formal minutes. First topic "Opening and formalities" (proper notice, attendance, quorum, approval of the agenda and of the last minutes), as far as mentioned. Then one topic per agenda item. Every resolution belongs in "decisions" in the format "<resolution> – Vote: X in favour, Y against, Z abstentions, carried." or "… carried unanimously." or "… rejected.". For measures requiring co-determination (e.g. hiring, transfer, dismissal, works agreement) state the body's decision: consent, refusal of consent with reason, or objections. Numbers and reasons only if they were stated."""
+            ProtocolTemplate.HILFEPLANGESPRAECH -> """Template care planning meeting (§ 36 SGB VIII): topics with these titles, as far as discussed: "Background and progress", "Views of those involved", "Goals", "Agreed support", "Responsibilities", "Next appointment". Goals concrete and verifiable, support with type and extent, responsibilities with name or office, the next appointment with date or time. Name the child or young person only by first name or initials as in the conversation. Professional and respectful wording, no speculation."""
+            ProtocolTemplate.TEAMSITZUNG -> """Template team meeting: one topic per item discussed, in chronological order, with a short factual title. Agreements that apply to everyone belong in "decisions". Always state dates with date or time."""
+            ProtocolTemplate.ELTERNGESPRAECH -> """Template parent meeting: topics with these titles, as far as discussed: "Occasion", "Staff perspective", "Parents' perspective", "Agreements", "Next appointment". Report perspectives separately and neutrally. Every agreement also in "decisions". Respectful wording, no judgement of parents or child."""
+            ProtocolTemplate.SUPERVISION -> """Template supervision: one topic per case or concern with the title "Case: <initials>" or "Concern: <short title>". Points, as far as discussed: "Question: …", "Insights: …", "Next steps: …". Never full names of clients, patients or residents, only initials (e.g. "Ms M."). Personal matters within the team only in substance and without judgement."""
         }
 
         /** Englische Bezeichnung der eingebauten Vorlagen (Kopfdaten des Prompts). */
@@ -303,6 +307,10 @@ Rules for "sensitive_data": names of clients, patients, residents or other peopl
             ProtocolTemplate.UEBERGABE -> "Handover"
             ProtocolTemplate.VEREINSSITZUNG -> "Association meeting"
             ProtocolTemplate.GREMIENSITZUNG -> "Works council meeting"
+            ProtocolTemplate.HILFEPLANGESPRAECH -> "Care planning meeting"
+            ProtocolTemplate.TEAMSITZUNG -> "Team meeting"
+            ProtocolTemplate.ELTERNGESPRAECH -> "Parent meeting"
+            ProtocolTemplate.SUPERVISION -> "Supervision"
         }
 
         private const val CUSTOM_RULE_HEAD = """Structure "topics" exactly into these sections, in this order and with exactly these titles:"""

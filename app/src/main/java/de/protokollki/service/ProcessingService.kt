@@ -148,6 +148,7 @@ class ProcessingService : LifecycleService() {
             fail(id, tr("Die KI-Modelle sind noch nicht heruntergeladen. Bitte in den Einstellungen herunterladen."))
             return
         }
+        if (tryHouseServer(id, meeting)) return
         try {
             if (!job.summaryOnly || meeting.segments.isEmpty()) {
                 transcribe(id, meeting.expectedSpeakers, set)
@@ -167,6 +168,30 @@ class ProcessingService : LifecycleService() {
         } catch (e: Throwable) {
             fail(id, if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE
                 else trf("Verarbeitung fehlgeschlagen: {0}", e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    /**
+     * Optional: Auswertung auf dem gekoppelten Hausserver (große Modelle, Daten bleiben im Haus).
+     * true = erledigt (fertig oder abgebrochen). false = Handy rechnet selbst (kein Server, nicht
+     * erreichbar oder Fehler).
+     */
+    private fun tryHouseServer(id: String, meeting: de.protokollki.data.Meeting): Boolean {
+        val audio = java.io.File(meeting.audioFile)
+        if (meeting.audioDeleted || !audio.exists() || audio.length() <= 44) return false
+        if (!de.protokollki.transfer.HouseServer.isReady(this)) return false
+        return try {
+            val done = de.protokollki.transfer.HouseServer.process(this, meeting) { f, text, writing ->
+                progress(id, if (writing) MeetingStatus.SUMMARIZING else MeetingStatus.TRANSCRIBING, f, text)
+                !cancelled.get()
+            }
+            notifyDone(done.id, done.title)
+            true
+        } catch (e: Throwable) {
+            if (cancelled.get()) { abort(id); return true }
+            android.util.Log.w(TAG, "Hausserver nicht nutzbar, werte auf dem Handy aus: ${e.message}")
+            progress(id, MeetingStatus.TRANSCRIBING, 0f, "Hausserver nicht verfügbar, werte auf dem Handy aus …")
+            false
         }
     }
 
@@ -417,6 +442,7 @@ class ProcessingService : LifecycleService() {
                     if (lang == de.protokollki.engine.Lang.DE) de.protokollki.engine.Vocabulary.domainTerms() else emptyList(),
                 ),
                 participants = meeting.participants,
+                highlights = meeting.highlights,
             ) { f, text ->
                 progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                 !cancelled.get()

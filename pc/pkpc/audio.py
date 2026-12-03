@@ -37,6 +37,37 @@ def read_mono16k(path: str | Path) -> np.ndarray:
     return np.clip(np.concatenate(chunks).astype(np.float32), -1, 1)
 
 
+def convert_to_wav16k(src: str | Path, dst: str | Path) -> int:
+    """Wandelt Audio (z. B. AAC/Opus vom Handy) stückweise in 16 kHz mono PCM16 WAV um, ohne die
+    ganze Aufnahme im Speicher zu halten. Rückgabe: Anzahl Samples. Bei Fehlern bleibt kein dst zurück."""
+    import av
+
+    dst = Path(dst)
+    n = 0
+    try:
+        with av.open(str(src)) as c, wave.open(str(dst), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            stream = next((s for s in c.streams if s.type == "audio"), None)
+            if stream is None:
+                raise ValueError("Die Datei enthält keine Tonspur.")
+            res = av.AudioResampler(format="s16", layout="mono", rate=RATE)
+            for frame in c.decode(stream):
+                for f in res.resample(frame):
+                    pcm = f.to_ndarray().reshape(-1).astype("<i2", copy=False)
+                    w.writeframes(pcm.tobytes())
+                    n += len(pcm)
+            for f in res.resample(None):
+                pcm = f.to_ndarray().reshape(-1).astype("<i2", copy=False)
+                w.writeframes(pcm.tobytes())
+                n += len(pcm)
+    except Exception:
+        dst.unlink(missing_ok=True)
+        raise
+    return n
+
+
 def _read_wav(path: Path) -> np.ndarray:
     with wave.open(str(path), "rb") as w:
         if w.getsampwidth() != 2:

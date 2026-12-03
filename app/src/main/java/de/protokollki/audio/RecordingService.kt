@@ -34,6 +34,7 @@ class RecordingService : Service() {
         const val ACTION_PAUSE = "de.protokollki.audio.PAUSE"
         const val ACTION_RESUME = "de.protokollki.audio.RESUME"
         const val ACTION_STOP = "de.protokollki.audio.STOP"
+        const val ACTION_MARK = "de.protokollki.audio.MARK"
         private const val NOTIFICATION_ID = 4201
         private const val TAG = "RecordingService"
         private const val WAKELOCK_TIMEOUT_MS = 6L * 60 * 60 * 1000 // 6 h Sicherheitsgrenze
@@ -67,6 +68,12 @@ class RecordingService : Service() {
             }
             ACTION_RESUME -> {
                 Recorder.resume()
+                updateNotification()
+                if (!foreground) stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_MARK -> {
+                Recorder.mark()
                 updateNotification()
                 if (!foreground) stopSelf()
                 return START_NOT_STICKY
@@ -139,7 +146,12 @@ class RecordingService : Service() {
         val s = Recorder.state.value
         val time = formatHms(s.elapsedMs)
         val title = if (s.paused) trf("Aufnahme pausiert · {0}", time) else trf("Aufnahme läuft · {0}", time)
-        val meetingTitle = s.meetingId?.let { MeetingRepository.get(it)?.title } ?: tr("Protokoll KI")
+        val meetingTitle = (s.meetingId?.let { MeetingRepository.get(it)?.title } ?: tr("Protokoll KI")) +
+            when (s.highlights.size) {
+                0 -> ""
+                1 -> tr(" · 1 Stelle markiert")
+                else -> trf(" · {0} Stellen markiert", s.highlights.size)
+            }
 
         val immutable = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val contentIntent = PendingIntent.getActivity(
@@ -155,6 +167,9 @@ class RecordingService : Service() {
         val stopPi = PendingIntent.getService(
             this, 2, Intent(this, RecordingService::class.java).setAction(ACTION_STOP), immutable,
         )
+        val markPi = PendingIntent.getService(
+            this, 3, Intent(this, RecordingService::class.java).setAction(ACTION_MARK), immutable,
+        )
 
         return NotificationCompat.Builder(this, ProtokollApp.CHANNEL_RECORDING)
             .setSmallIcon(R.drawable.ic_notification)
@@ -169,6 +184,7 @@ class RecordingService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .addAction(0, tr("Markieren"), markPi)
             .addAction(0, if (s.paused) tr("Fortsetzen") else tr("Pausieren"), togglePi)
             .addAction(0, tr("Beenden"), stopPi)
             .build()

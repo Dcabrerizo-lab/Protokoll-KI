@@ -10,6 +10,7 @@ import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
 import de.protokollki.i18n.Texts
 import de.protokollki.i18n.tr
+import de.protokollki.engine.MindMap
 import de.protokollki.privacy.Redactor
 import java.io.File
 import java.io.FileOutputStream
@@ -68,7 +69,7 @@ object Exporter {
                 ExportFormat.PDF -> ProtocolPdf.write(blocks, src.title.ifBlank { Texts.t(src.lang, "Protokoll") }, tmp,
                     Texts.t(src.lang, "Seite {0} von {1}"))
                 ExportFormat.DOCX -> FileOutputStream(tmp).use { DocxWriter.write(blocks, it) }
-                ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks), Charsets.UTF_8)
+                ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks, MindMap.mermaidOrNull(src)), Charsets.UTF_8)
                 ExportFormat.TEXT -> tmp.writeText(renderPlainText(blocks), Charsets.UTF_8)
             }
             moveInto(tmp, file)

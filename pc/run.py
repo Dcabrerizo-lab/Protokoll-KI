@@ -3,6 +3,7 @@
   ProtokollKI.exe                 Programmfenster öffnen
   ProtokollKI.exe datei.protokoll Datei übernehmen (auch per Doppelklick / „Öffnen mit“)
   ProtokollKI.exe --cli AUDIO     ohne Fenster auswerten (für automatische Tests)
+  ProtokollKI --hausserver        als Hausserver für Handys und PCs im eigenen Netz (pkpc/hausserver.py)
 """
 from __future__ import annotations
 
@@ -162,6 +163,9 @@ def main() -> int:
     _setup_logging()
     if args and args[0] == "--cli":
         return cli(args[1:])
+    if args and args[0] == "--hausserver":           # Server im eigenen Haus, siehe pkpc/hausserver.py
+        from pkpc import hausserver
+        return hausserver.main(args[1:])
     files = [a for a in args if not a.startswith("--") and Path(a).exists()]
     info = _running_instance()
     if info:

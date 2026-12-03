@@ -22,11 +22,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FamilyRestroom
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FolderShared
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -107,6 +111,10 @@ fun templateIcon(t: ProtocolTemplate): ImageVector = when (t) {
     ProtocolTemplate.UEBERGABE -> Icons.Filled.SwapHoriz
     ProtocolTemplate.VEREINSSITZUNG -> Icons.Filled.Gavel
     ProtocolTemplate.GREMIENSITZUNG -> Icons.Filled.HowToVote
+    ProtocolTemplate.HILFEPLANGESPRAECH -> Icons.Filled.Flag
+    ProtocolTemplate.TEAMSITZUNG -> Icons.Filled.Forum
+    ProtocolTemplate.ELTERNGESPRAECH -> Icons.Filled.FamilyRestroom
+    ProtocolTemplate.SUPERVISION -> Icons.Filled.Psychology
 }
 
 fun templateIcon(t: TemplateChoice): ImageVector = if (t.custom != null) Icons.Filled.Tune else templateIcon(t.builtin)

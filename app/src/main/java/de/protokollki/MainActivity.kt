@@ -201,6 +201,12 @@ class MainActivity : ComponentActivity() {
         val type = intent.type.orEmpty()
         // .protokoll-Datei vom PC geöffnet (Dateimanager) oder geteilt
         val isPcFile = type == "application/octet-stream" || type == "application/zip"
+        // Kopplungslink des Hausservers (QR-Code auf dessen Verwaltungsseite)
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "protokollki") {
+            de.protokollki.transfer.HouseServer.pendingLink.value = intent.data.toString()
+            android.widget.Toast.makeText(this, "Hausserver erkannt: Einstellungen → Hausserver öffnen", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         if (intent.action == Intent.ACTION_VIEW) {
             intent.data?.let { sharedUri.value = it }
             return

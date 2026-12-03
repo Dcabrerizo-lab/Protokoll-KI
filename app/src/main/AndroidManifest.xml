@@ -3,6 +3,8 @@
 
     <!-- Internet NUR für den einmaligen Modell-Download. Besprechungsdaten verlassen nie das Gerät. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Hausserver: erkennen, ob WLAN oder Mobilfunk (Einstellung „auch über mobile Daten“) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
@@ -59,6 +61,13 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- Kopplungslink des optionalen Hausservers (QR-Code) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="protokollki" android:host="pair" />
             </intent-filter>
             <!-- Alte Protokolle (PDF, Word, Text) importieren -->
             <intent-filter>

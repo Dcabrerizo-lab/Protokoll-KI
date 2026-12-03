@@ -138,3 +138,68 @@ def test_placeholder_from_prompt_pattern_is_dropped():
     assert g.split_ref("Angebote bis Freitag einholen [Zeilennummer]", 10) == ("Angebote bis Freitag einholen", -1)
     assert g.split_ref("Angebote einholen [Nr.] [3]", 10) == ("Angebote einholen", 3)
     assert g.split_ref("Zitat [sic]", 10) == ("Zitat [sic]", -1)
+
+
+def test_social_templates():
+    from pkpc.model import TEMPLATES, template_of
+    for name, label in [("HILFEPLANGESPRAECH", "Hilfeplangespräch"), ("TEAMSITZUNG", "Teamsitzung"),
+                        ("ELTERNGESPRAECH", "Elterngespräch"), ("SUPERVISION", "Supervision")]:
+        assert template_of(name).label == label
+        assert f"Vorlage {label}" in g.extra_rules(False, False, name), name
+        m = FakeModel()
+        g.ProtocolGenerator(m).generate("Runde", 1795392000000, [Segment(0, 0, 3, "Hallo")], [Speaker(0, "Anna")], True,
+                                        template=name)
+        assert f"Art: {label}" in m.calls[-1]
+    assert {n for n, t in TEMPLATES.items() if t.concerns_clients} == {
+        "FALLBESPRECHUNG", "UEBERGABE", "HILFEPLANGESPRAECH", "SUPERVISION"}
+    assert "nur mit Kürzel" in g.TEMPLATE_RULES["SUPERVISION"]
+    assert export.chair_role("SUPERVISION") == "Supervisionsleitung"
+
+
+def test_client_templates_mark_addressed_persons_sensitive():
+    segs = [Segment(0, 0, 4, "Bei Herrn Kühn gab es seit dem Umzug Schlafprobleme."),
+            Segment(1, 4, 8, "Das sehe ich auch so.")]
+    speakers = [Speaker(0, "Anna"), Speaker(1, "Ben")]
+    for name, expected in [("SUPERVISION", True), ("HILFEPLANGESPRAECH", True), ("TEAMSITZUNG", False)]:
+        res = g.ProtocolGenerator(FakeModel()).generate("Runde", 1795392000000, segs, speakers, True, template=name)
+        assert any("Kühn" in s for s in res.sensitive_terms) == expected, name
+
+
+def test_social_template_export(tmp_path):
+    m = Meeting(id="m2", title="HPG Lena", created_at=1795392000000, duration_sec=1800,
+                segments=[Segment(0, 0, 3, "Hallo")], speakers=[Speaker(0, "Anna")],
+                summary=Summary("Fortschreibung des Hilfeplans.",
+                                [Topic("Ziele", ["Lena besucht regelmäßig die Schule."], [0])]),
+                template="HILFEPLANGESPRAECH", chair="Anna", minute_taker="Ben")
+    md = export.export_all(m, tmp_path)["md"].read_text("utf-8")
+    assert "Protokoll des Hilfeplangesprächs" in md and "Fallführende Fachkraft" in md
+
+
+def test_markdown_mindmap(tmp_path):
+    long = "Die Fahrzeugflotte wird bis zum Sommer schrittweise auf Elektroantrieb umgestellt und geprüft"
+    m = Meeting(id="m2", title="Teamsitzung (Dezember)", created_at=1795392000000,
+                summary=Summary("Kurz.", [Topic("Budget", ["Freigabe erteilt", " ", "Q3 prüfen"]),
+                                          Topic("Fuhrpark", [long]), Topic("", [])],
+                                ["Budget steht [final]"], ["Raumfrage"]),
+                tasks=[TaskItem("Bericht schreiben", "Anna"), TaskItem("Termin finden", "offen"), TaskItem(" ")])
+    mm = export.mindmap_mermaid(m)
+    lines = mm.rstrip().split("\n")
+    assert lines[:4] == ["mindmap", "  root((Teamsitzung Dezember))", "    Budget", "      Freigabe erteilt"]
+    assert "      Budget steht final" in lines and "      Anna: Bericht schreiben" in lines
+    assert "      Termin finden" in lines and "    Offene Punkte" in lines and "      Raumfrage" in lines
+    assert [l.strip() for l in lines if l.startswith("    ") and not l.startswith("      ")] == \
+        ["Budget", "Fuhrpark", "Beschlüsse", "Aufgaben", "Offene Punkte"]
+    leaf = next(l.strip() for l in lines if l.strip().startswith("Die Fahrzeugflotte"))
+    assert len(leaf) <= 60 and leaf.endswith("…") and long.startswith(leaf[:-1])
+    for l in lines[2:]:
+        assert not any(c in l for c in "()[]{}\"`")
+
+    # Markdown: Abschnitt vor dem Fußhinweis, andere Formate unverändert
+    files = export.export_all(m, tmp_path)
+    md = files["md"].read_text("utf-8")
+    start = md.index("## Mindmap\n\n```mermaid\nmindmap\n")
+    assert start < md.index(export.FOOTER_NOTE)
+    assert "mermaid" not in export.render_markdown(export.build_blocks(m))
+    assert export.mindmap_mermaid(m.copy(mode="WORT")) is None
+    assert export.mindmap_mermaid(m.copy(summary=Summary("nur Text"), tasks=[])) is None
+    assert export.shorten("x" * 50, 10) == "x" * 9 + "…"

@@ -264,7 +264,7 @@ class UiFlowTest {
         waitFor(hasText("Vorlage ändern"))
         composeRule.onNodeWithText("Vorlage ändern").performClick()
         waitFor(hasText("Vorlage wählen"))
-        assertEquals(6, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung
+        assertEquals(10, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung und Fachvorlagen
         ProtocolTemplate.entries.forEach {
             composeRule.onNodeWithText(it.description).assertExists()
             composeRule.onAllNodesWithText(it.label).fetchSemanticsNodes().let { nodes ->

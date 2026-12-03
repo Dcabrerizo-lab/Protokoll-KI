@@ -160,6 +160,69 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun socialTemplatesReachThePrompt() {
+        val expected = mapOf(
+            ProtocolTemplate.HILFEPLANGESPRAECH to "\"Vereinbarte Hilfen\", \"Zuständigkeiten\", \"Nächster Termin\"",
+            ProtocolTemplate.TEAMSITZUNG to "Vorlage Teamsitzung",
+            ProtocolTemplate.ELTERNGESPRAECH to "\"Anlass\", \"Sichtweise der Fachkräfte\", \"Sichtweise der Eltern\", \"Vereinbarungen\"",
+            ProtocolTemplate.SUPERVISION to "nur mit Kürzel",
+        )
+        expected.forEach { (t, phrase) ->
+            val model = FakeModel { _, _ -> summaryJson }
+            ProtocolGenerator(model).generate("Runde", monday, segments, speakers, wantSummary = true, template = t) { _, _ -> true }
+            val prompt = model.prompts.single()
+            assertTrue("Art fehlt: $t", prompt.contains("Art: ${t.label}"))
+            assertTrue("Regel fehlt: $t", prompt.contains(phrase))
+        }
+    }
+
+    @Test
+    fun clientTemplatesTreatAddressedPersonsAsSensitive() {
+        assertEquals(
+            setOf(ProtocolTemplate.FALLBESPRECHUNG, ProtocolTemplate.UEBERGABE,
+                ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.SUPERVISION),
+            ProtocolTemplate.entries.filter { it.concernsClients }.toSet(),
+        )
+        val segs = listOf(
+            Segment(0, 0f, 4f, "Bei Herrn Kühn gab es seit dem Umzug Schlafprobleme."),
+            Segment(1, 4f, 8f, "Das sehe ich auch so."),
+        )
+        val empty = summaryJson.replace("[\"Frau Schulz\", \"Lindenstraße 4\", \"Frau Becker\"]", "[]")
+            // ohne Aufgaben: deren Beleg [0] wäre hier der Satz über Herrn Kühn und machte ihn zum Verantwortlichen
+            .replace("[{\"aufgabe\": \"Drei Angebote einholen [0]\", \"verantwortlich\": \"Frau Becker\", \"frist\": \"Freitag\"}]", "[]")
+        listOf(ProtocolTemplate.FALLBESPRECHUNG, ProtocolTemplate.HILFEPLANGESPRAECH, ProtocolTemplate.SUPERVISION).forEach { t ->
+            val r = ProtocolGenerator(FakeModel { _, _ -> empty }).generate(
+                "Runde", monday, segs, speakers, wantSummary = true, template = t) { _, _ -> true }
+            assertTrue("$t: ${r.sensitiveTerms}", r.sensitiveTerms.any { it.contains("Kühn") })
+        }
+    }
+
+    @Test
+    fun highlightsMarkLinesAndAddRule() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            highlights = listOf(6f)) { _, _ -> true }
+        val prompt = model.prompts.single()
+        assertTrue(prompt.contains("[1] [MARKIERT] Frau Becker: Ja, mache ich."))
+        assertTrue(prompt.contains("[0] Herr Wagner: Frau Becker"))          // nicht markierte Zeile unverändert
+        assertTrue(prompt.contains("während der Aufnahme als besonders wichtig markiert"))
+        // Kennzeichnung, die das Modell in die Antwort übernimmt, wird entfernt
+        assertEquals("Text." to 5, ProtocolGenerator.splitRef("[MARKIERT] Text. [5]", 10))
+    }
+
+    @Test
+    fun noHighlightsKeepPromptByteIdentical() {
+        val a = FakeModel { _, _ -> summaryJson }
+        val b = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(a).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        ProtocolGenerator(b).generate("Team", monday, segments, speakers, wantSummary = true,
+            highlights = emptyList()) { _, _ -> true }
+        assertEquals(a.prompts, b.prompts)
+        assertTrue(!a.prompts.single().contains("MARKIERT"))
+        assertEquals(ProtocolGenerator.extraRules(false, false), ProtocolGenerator.extraRules(false, false, ProtocolTemplate.ALLGEMEIN, false))
+    }
+
+    @Test
     fun generalTemplateKeepsPromptUnchanged() {
         val model = FakeModel { _, _ -> summaryJson }
         ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }

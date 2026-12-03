@@ -60,7 +60,7 @@ def _const(name: str) -> str:
 
 def test_prompts_identical():
     for name in ["SYSTEM", "NOTES_PROMPT", "CITE_RULE", "TASK_RULES", "AGENDA_RULE", "FOLLOWUP_RULE",
-                 "SUMMARY_PROMPT", "TASKS_PROMPT"]:
+                 "SUMMARY_PROMPT", "TASKS_PROMPT", "MARK", "HIGHLIGHT_RULE", "HIGHLIGHT_NOTES_RULE"]:
         assert getattr(g, name) == _const(name), name
 
 
@@ -128,3 +128,19 @@ def test_vorlagen_identisch():
         t = TEMPLATES[name]
         assert (t.label, t.description, t.document_title) == (label, desc, title), name
         assert list(t.signatures) == re.findall(r'"([^"]*)"', sig), name
+
+
+
+def test_templates_identical():
+    """Vorlagen (Name, Beschriftung, Titel, Unterschriften, Klientenbezug) wie in data/Model.kt."""
+    from pkpc.model import TEMPLATES
+    model = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/data/Model.kt").read_text("utf-8")
+    body = re.search(r"enum class ProtocolTemplate\(.*?\) \{(.*?);", model, re.S).group(1)
+    kt = {}
+    for m in re.finditer(r"(\w+)\(\"(.*?)\", \"(.*?)\", \"(.*?)\",\s*(?:emptyList\(\)|listOf\((.*?)\))\)", body, re.S):
+        kt[m.group(1)] = (m.group(2), m.group(3), m.group(4), tuple(re.findall(r'"(.*?)"', m.group(5) or "")))
+    assert list(kt) == list(TEMPLATES)
+    for name, t in TEMPLATES.items():
+        assert kt[name] == (t.label, t.description, t.document_title, t.signatures), name
+    clients = re.search(r"val concernsClients: Boolean\s*get\(\) = (.*?)\n", model).group(1)
+    assert set(re.findall(r"\b([A-Z_]{4,})\b", clients)) == {n for n, t in TEMPLATES.items() if t.concerns_clients}

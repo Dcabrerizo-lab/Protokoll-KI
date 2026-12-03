@@ -17,6 +17,8 @@ class Template:
     description: str
     document_title: str
     signatures: tuple[str, ...]
+    # Hier wird über Klienten gesprochen: angesprochene Personen gelten als sensibel
+    concerns_clients: bool = False
 
 
 TEMPLATES: dict[str, Template] = {t.name: t for t in [
@@ -24,13 +26,21 @@ TEMPLATES: dict[str, Template] = {t.name: t for t in [
     Template("DIENSTBESPRECHUNG", "Dienstbesprechung", "Team, Organisation, Termine",
              "Protokoll der Dienstbesprechung", ("Protokollführung", "Leitung")),
     Template("FALLBESPRECHUNG", "Fallbesprechung", "Je Fall: Lage, Einschätzung, Maßnahmen",
-             "Protokoll der Fallbesprechung", ("Protokollführung", "Fallverantwortliche Fachkraft")),
+             "Protokoll der Fallbesprechung", ("Protokollführung", "Fallverantwortliche Fachkraft"), True),
     Template("UEBERGABE", "Übergabe", "Schicht- oder Dienstübergabe je Person", "Übergabeprotokoll",
-             ("Übergebende Fachkraft", "Übernehmende Fachkraft")),
+             ("Übergebende Fachkraft", "Übernehmende Fachkraft"), True),
     Template("VEREINSSITZUNG", "Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit",
              "Sitzungsprotokoll", ("Sitzungsleitung", "Protokollführung")),
     Template("GREMIENSITZUNG", "Betriebsrats-/MAV-Sitzung", "Beschlüsse mit Abstimmung, Mitbestimmung",
              "Sitzungsniederschrift", ("Vorsitz", "Protokollführung")),
+    Template("HILFEPLANGESPRAECH", "Hilfeplangespräch", "Ziele, Hilfen, Zuständigkeiten (§ 36 SGB VIII)",
+             "Protokoll des Hilfeplangesprächs", ("Fallführende Fachkraft", "Protokollführung"), True),
+    Template("TEAMSITZUNG", "Teamsitzung", "Themen, Absprachen, Aufgaben im Team",
+             "Protokoll der Teamsitzung", ("Moderation", "Protokollführung")),
+    Template("ELTERNGESPRAECH", "Elterngespräch", "Anlass, Sichtweisen, Vereinbarungen",
+             "Protokoll des Elterngesprächs", ("Gesprächsführung", "Protokollführung")),
+    Template("SUPERVISION", "Supervision", "Fall- oder Teamsupervision, anonymisiert",
+             "Protokoll der Supervision", ("Supervisionsleitung", "Protokollführung"), True),
 ]}
 
 
@@ -123,6 +133,7 @@ class Meeting:
     template_chosen: bool = False             # Vorlage ausdrücklich gewählt (keine automatische Wahl)
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
+    highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -132,6 +143,38 @@ class Meeting:
 
     def copy(self, **kw) -> "Meeting":
         return replace(self, **kw)
+
+    def highlighted_segment_indices(self) -> set[int]:
+        return highlighted_segments(self.segments, self.highlights)
+
+
+def highlighted_segments(segments: list[Segment], highlights: list[float]) -> set[int]:
+    """Redebeiträge, in die eine während der Aufnahme markierte Stelle fällt (wie Model.kt).
+
+    In einer Sprechpause zählt der Beitrag direkt davor (bis 10 s zurück), sonst der direkt
+    danach (bis 3 s).
+    """
+    out: set[int] = set()
+    if not highlights or not segments:
+        return out
+    idx = range(len(segments))
+    for h in highlights:
+        inside = [i for i in idx if segments[i].start <= h <= segments[i].end]
+        if inside:
+            out.update(inside)
+            continue
+        before = [i for i in idx if segments[i].end <= h]
+        if before:
+            b = max(before, key=lambda i: segments[i].end)
+            if h - segments[b].end <= 10.0:
+                out.add(b)
+                continue
+        after = [i for i in idx if segments[i].start >= h]
+        if after:
+            a = min(after, key=lambda i: segments[i].start)
+            if segments[a].start - h <= 3.0:
+                out.add(a)
+    return out
 
 
 # ---------------------------------------------------------------- JSON (wie Model.kt)
@@ -156,6 +199,7 @@ def _meeting_json(m: Meeting) -> dict:
         "customTemplateId": m.custom_template_id,
         "templateChosen": m.template_chosen,
         "templateAuto": m.template_auto,
+        "highlights": [float(h) for h in m.highlights],
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
         "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
@@ -184,6 +228,16 @@ def _ints(v) -> list[int]:
             out.append(int(x))
         except (TypeError, ValueError):
             out.append(-1)
+    return out
+
+
+def _floats(v) -> list[float]:
+    out = []
+    for x in v or []:
+        try:
+            out.append(float(x))
+        except (TypeError, ValueError):
+            pass
     return out
 
 
@@ -230,6 +284,7 @@ def meeting_from_json(o: dict) -> Meeting:
         template_chosen=bool(o.get("templateChosen")),
         template_auto=bool(o.get("templateAuto")),
         language=str(o.get("language") or ""),
+        highlights=_floats(o.get("highlights")),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

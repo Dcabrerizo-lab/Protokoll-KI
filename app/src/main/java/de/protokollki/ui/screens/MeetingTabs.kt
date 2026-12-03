@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
@@ -338,6 +339,7 @@ fun LazyListScope.transcriptItems(
         return
     }
     val imported = m.importedFrom != null
+    val marked = m.highlightedSegmentIndices()
     item(key = "trHint") {
         Row(
             modifier = ItemPadding.padding(bottom = 4.dp),
@@ -351,7 +353,13 @@ fun LazyListScope.transcriptItems(
             Spacer(Modifier.width(6.dp))
             Text(
                 if (imported) trf("Originaltext · {0} Absätze · importiert aus {1}", m.segments.size, m.importedFrom)
-                else (if (verbatim) tr("Wortprotokoll · ") else "") + trf("{0} Redebeiträge · Tippen zum Abspielen, lange drücken zum Ändern des Sprechers", m.segments.size),
+                else (if (verbatim) tr("Wortprotokoll · ") else "") + trf("{0} Redebeiträge · ", m.segments.size) +
+                    (when (marked.size) {
+                        0 -> ""
+                        1 -> tr("1 markierte Stelle · ")
+                        else -> trf("{0} markierte Stellen · ", marked.size)
+                    }) +
+                    tr("Tippen zum Abspielen, lange drücken zum Ändern des Sprechers"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -369,6 +377,7 @@ fun LazyListScope.transcriptItems(
                 showHeader = newSpeaker,
                 active = i == activeIndex,
                 verbatim = verbatim,
+                marked = i in marked,
                 onClick = { onSeek(seg) },
                 onLongClick = { onLongPress(i) },
             )
@@ -404,6 +413,7 @@ private fun SegmentRow(
     showHeader: Boolean,
     active: Boolean,
     verbatim: Boolean,
+    marked: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -448,6 +458,15 @@ private fun SegmentRow(
                 segment.text.trim(),
                 style = if (verbatim) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
                 color = if (active) cs.onSurface else cs.onSurface.copy(alpha = 0.92f),
+            )
+        }
+        if (marked) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                Icons.Filled.Bookmark,
+                contentDescription = "Während der Aufnahme markiert",
+                tint = WarningAmber,
+                modifier = Modifier.padding(top = 2.dp).size(18.dp),
             )
         }
     }

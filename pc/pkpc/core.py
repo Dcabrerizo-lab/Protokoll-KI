@@ -433,6 +433,7 @@ class Processor:
                 # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
                 vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain())
                 if lang == "de" else self.vocab(mid),
+                highlights=m.highlights,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
         finally:

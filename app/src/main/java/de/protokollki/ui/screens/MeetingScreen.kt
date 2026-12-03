@@ -130,6 +130,7 @@ import de.protokollki.ui.components.TemplateSheet
 import de.protokollki.ui.components.applyTemplate
 import de.protokollki.ui.components.templateIcon
 import de.protokollki.data.Segment
+import de.protokollki.engine.MindMap
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.VoiceProfiles
 import de.protokollki.export.AudioExport
@@ -440,6 +441,9 @@ private fun MeetingContent(
     }
     val openTasks = m.tasks.count { !it.done }
     val hasContent = m.segments.isNotEmpty() || m.status == MeetingStatus.DONE
+    // Mindmap als Alternative zur Listenansicht der Zusammenfassung (ohne weiteren KI-Aufruf)
+    val mindMapAvailable = remember(m.mode, m.title, m.summary, m.tasks) { MindMap.available(m) }
+    var showMindMap by rememberSaveable(m.id) { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -771,14 +775,26 @@ private fun MeetingContent(
                 item(key = "tabSpacer") { Spacer(Modifier.height(4.dp)) }
 
                 when (selectedTab) {
-                    TAB_SUMMARY -> summaryItems(
-                        m = m,
-                        canGenerate = canRegenerate,
-                        onGenerate = { regenerate() },
-                        onCite = { cite(it) },
-                        onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
-                        onOpenMindmap = { showMindmap = true },
-                    )
+                    TAB_SUMMARY -> {
+                        if (mindMapAvailable) {
+                            item(key = "summaryView") {
+                                SummaryViewToggle(mindMap = showMindMap, onChange = { showMindMap = it })
+                            }
+                        }
+                        if (mindMapAvailable && showMindMap) {
+                            item(key = "mindmap") {
+                                MindMapView(m = m, onJump = { cite(it) })
+                            }
+                        } else {
+                            summaryItems(
+                                m = m,
+                                canGenerate = canRegenerate,
+                                onGenerate = { regenerate() },
+                                onCite = { cite(it) },
+                                onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
+                            )
+                        }
+                    }
                     TAB_TRANSCRIPT -> transcriptItems(
                         m = m,
                         activeIndex = if (highlightRef >= 0) highlightRef else activeIndex,
