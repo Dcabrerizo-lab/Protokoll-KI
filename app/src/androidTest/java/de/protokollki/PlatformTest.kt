@@ -395,8 +395,9 @@ class PlatformTest {
                 assertFalse(m.title, MeetingRepository.get(m.id)!!.audioDeleted)
             }
             val added = log.entries().drop(before)
-            assertEquals(listOf(old.id to "Besprechung", approved.id to "Aufnahme"), added.map { it.meeting to it.what })
-            assertEquals(listOf("Frist 365 Tage", "Frist 30 Tage"), added.map { it.reason })
+            // Reihenfolge folgt der Besprechungsliste (gleich alt): nur der Inhalt zählt
+            assertEquals(setOf(Triple(old.id, "Besprechung", "Frist 365 Tage"), Triple(approved.id, "Aufnahme", "Frist 30 Tage")),
+                added.map { Triple(it.meeting, it.what, it.reason) }.toSet())
             val raw = File(context.filesDir, "loeschprotokoll.jsonl").readText()
             assertFalse("keine Titel im Löschprotokoll", raw.contains("Lena") || raw.contains("Fallbesprechung"))
             assertTrue(log.csv().startsWith("Datum;Besprechung (Kennung);Gelöscht;Grund"))
