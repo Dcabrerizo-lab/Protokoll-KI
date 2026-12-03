@@ -14,24 +14,35 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.TimeZone
 import java.util.zip.ZipInputStream
-import javax.imageio.ImageIO
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** Export freigegebener Protokolle: Unterschriftsbilder, Freigabevermerk mit Prüfsumme, Fußzeile. */
 class ApprovalExportTest {
     private val utc = TimeZone.getTimeZone("UTC")
 
+    /** Gültiges PNG 60 × 20 (Graustufen) ohne Bildbibliothek: Signatur, IHDR, IDAT (zlib), IEND. */
     private val png: String = run {
-        val img = BufferedImage(60, 20, BufferedImage.TYPE_INT_ARGB)
-        img.setRGB(5, 5, 0xFF000000.toInt())
         val out = ByteArrayOutputStream()
-        ImageIO.write(img, "png", out)
+        fun chunk(type: String, data: ByteArray) {
+            val t = type.toByteArray(Charsets.US_ASCII)
+            val len = data.size
+            out.write(byteArrayOf((len ushr 24).toByte(), (len ushr 16).toByte(), (len ushr 8).toByte(), len.toByte()))
+            out.write(t); out.write(data)
+            val crc = java.util.zip.CRC32().apply { update(t); update(data) }.value
+            out.write(byteArrayOf((crc ushr 24).toByte(), (crc ushr 16).toByte(), (crc ushr 8).toByte(), crc.toByte()))
+        }
+        out.write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
+        chunk("IHDR", byteArrayOf(0, 0, 0, 60, 0, 0, 0, 20, 8, 0, 0, 0, 0))
+        val raw = ByteArray(20 * 61) { if (it % 61 == 0) 0 else 0xFF.toByte() }
+        val z = ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(z).use { it.write(raw) }
+        chunk("IDAT", z.toByteArray())
+        chunk("IEND", ByteArray(0))
         Base64.getEncoder().encodeToString(out.toByteArray())
     }
 
