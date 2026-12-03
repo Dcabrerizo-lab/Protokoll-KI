@@ -353,8 +353,8 @@ class ProcessingService : LifecycleService() {
         progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Verbessere Sprache bei Lärm …"))
         val out = File(File(cacheDir, "audio").apply { mkdirs() }, "entrauscht-$id.wav")
         return runCatching {
-            val threads = minOf(4, maxOf(1, Runtime.getRuntime().availableProcessors() - 2))
-            val ok = enh.enhanceToFile(samples, out, threads) { f ->
+            // Ein Thread: das Modell rechnet Rahmen für Rahmen, mehr Threads machten es langsamer (Messung 03.12.)
+            val ok = enh.enhanceToFile(samples, out, threads = 1) { f ->
                 progress(id, MeetingStatus.TRANSCRIBING, 0.2f, trf("Verbessere Sprache bei Lärm … {0} %", (100 * f).toInt()))
                 !cancelled.get()
             }

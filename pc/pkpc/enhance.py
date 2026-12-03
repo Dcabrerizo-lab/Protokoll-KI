@@ -15,7 +15,7 @@ from . import audio, catalog
 RATE = 16000
 MODEL = catalog.ENHANCER
 FRAME = 400
-SNR_LIMIT = 19.0
+SNR_LIMIT = 18.0
 BLOCK_SEC = 30.0
 OVERLAP_SEC = 0.5
 ATTENUATION_LIMIT_DB = 12.0   # volle Dämpfung hinterließ Filterspuren, die die Erkennung störten
@@ -53,10 +53,11 @@ def _denoiser(threads: int):
     return so.OfflineSpeechDenoiser(so.OfflineSpeechDenoiserConfig(model=mc))
 
 
-def enhance(samples: np.ndarray, threads: int = 2,
+def enhance(samples: np.ndarray, threads: int = 1,
             on_progress: Callable[[float], bool] | None = None) -> np.ndarray:
     """Pegelangleich, dann blockweise entrauschen (Blöcke [BLOCK_SEC] mit [OVERLAP_SEC] Überblendung).
-    Ergebnis gleich lang, float32 -1..1."""
+    Ergebnis gleich lang, float32 -1..1. Ein Thread: das Modell rechnet Rahmen für Rahmen, mit zwei Threads
+    war es mehr als doppelt so langsam (Messung 03.12.: 30 s Audio in 2,7 s statt 6,4 s)."""
     x = audio.normalize(samples.astype(np.float32))
     den = _denoiser(threads)
     block, ov = int(BLOCK_SEC * RATE), int(OVERLAP_SEC * RATE)
@@ -82,7 +83,7 @@ def enhance(samples: np.ndarray, threads: int = 2,
     return np.clip(out, -1, 1)
 
 
-def prepare(samples: np.ndarray, threads: int = 2) -> tuple[np.ndarray, dict]:
+def prepare(samples: np.ndarray, threads: int = 1) -> tuple[np.ndarray, dict]:
     """Audio für die Spracherkennung: entrauscht, wenn nötig und das Modell vorhanden ist."""
     snr = snr_db(samples)
     info = {"snr": round(snr, 1), "enhanced": False}

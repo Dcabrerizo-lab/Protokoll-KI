@@ -604,7 +604,7 @@ class Processor:
             from . import enhance
             if enhance.needed(samples) and enhance.available():
                 self._prog(mid, "TRANSCRIBING", 0.2, "Verbessere Sprache bei Lärm …")
-            asr_samples, _ = enhance.prepare(samples, tr._threads())
+            asr_samples, _ = enhance.prepare(samples)
             raw = tr.transcribe(asr_samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
                                 m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():

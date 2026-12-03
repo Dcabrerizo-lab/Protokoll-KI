@@ -17,7 +17,7 @@ import kotlin.math.log10
 object SpeechEnhancer {
     /** Modelldatei unter models/ (optional: fehlt sie, wird nicht entrauscht). */
     const val MODEL = ModelCatalog.ENHANCER
-    const val SNR_LIMIT = 19f
+    const val SNR_LIMIT = 18f
     const val BLOCK_SEC = 30f
     const val OVERLAP_SEC = 0.5f
     /** Höchste Dämpfung des Störgeräuschs (dB). Volle Dämpfung hinterließ Filterspuren, die die Erkennung störten. */
