@@ -22,6 +22,7 @@ struct ProtokollApp: App {
                 .environmentObject(teams)
                 .environmentObject(nav)
                 .onAppear {
+                    if DemoMode.active { DemoMode.seed(store: store, teams: teams, nav: nav) }
                     processor.attach(store)
                     AppDelegate.teams = teams
                     AppDelegate.inboxEnabled = { store.settings.teamInbox }
@@ -83,6 +84,8 @@ final class AppNavigation: ObservableObject {
     @Published var openTeam: String?
     @Published var openInbox = false
     @Published var startNote = false
+    @Published var openMeeting: String?
+    @Published var openFolder: String?
 
     func open(_ url: URL) {
         let s = url.absoluteString

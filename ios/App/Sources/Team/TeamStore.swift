@@ -49,6 +49,9 @@ final class TeamStore: ObservableObject {
     func join(_ link: String, name: String) async throws -> String {
         let inv = try TeamInvite.parse(link)
         if entry(inv.teamId) != nil { return inv.teamId }
+        guard !inv.fingerprint.isEmpty else {
+            throw TeamError(0, "Dieser Link ist für den Browser. Bitte den QR-Code „für die App“ verwenden.")
+        }
         let m = try await TeamClient.join(inv, name: name)
         let s = TeamSession(m, transport: TeamClient(m))
         sessions[m.teamId] = s
@@ -58,6 +61,14 @@ final class TeamStore: ObservableObject {
         persist()
         await sync(m.teamId)
         return m.teamId
+    }
+
+    /// Nur für Bildschirmfotos (DemoMode): Team ohne Hausserver einhängen
+    func addLocal(_ m: TeamMembership, state: TeamState, transport: TeamTransport) {
+        sessions[m.teamId] = TeamSession(m, state: state, transport: transport)
+        teams.removeAll { $0.membership.teamId == m.teamId }
+        teams.append(Entry(membership: m, state: state))
+        persist()
     }
 
     func leave(_ teamId: String) {

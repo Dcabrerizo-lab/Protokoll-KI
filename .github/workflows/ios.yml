@@ -88,23 +88,35 @@ jobs:
             echo "=== $L"; grep -E "error:|Undefined symbol|ld: " "$L" | sort -u | head -150 || true
           done
 
-      - name: App im Simulator starten und Bildschirmfotos machen
+      - name: App im Simulator starten und Bildschirmfotos machen (App Store 6,9")
         working-directory: ios/App
         run: |
-          set -x
-          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? Max|iPhone 1[5-7] Pro" | head -1 | grep -oE "[0-9A-F-]{36}")
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[6-7] Pro Max" | head -1 | grep -oE "[0-9A-F-]{36}")
+          [ -n "$DEV" ] || DEV=$(xcrun simctl list devices available | grep -E "iPhone.*Pro Max" | head -1 | grep -oE "[0-9A-F-]{36}")
           [ -n "$DEV" ] || DEV=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl list devices available | grep "$DEV"
           xcrun simctl boot "$DEV" || true
           xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl ui "$DEV" appearance light || true
           APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/ProtokollKI.app"
           xcrun simctl install "$DEV" "$APP"
-          xcrun simctl launch "$DEV" de.protokollki
-          sleep 8
           mkdir -p "$RUNNER_TEMP/shots"
-          xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/start.png"
-          xcrun simctl spawn "$DEV" log show --last 1m --predicate 'process == "ProtokollKI"' --style compact | tail -40 || true
-          # läuft die App noch?
-          xcrun simctl spawn "$DEV" launchctl list | grep -i protokollki
+          # erster Start ohne Beispieldaten: läuft die App?
+          xcrun simctl launch "$DEV" de.protokollki; sleep 8
+          xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/00-erster-start.png"
+          i=1
+          for s in "meetings" "detail 0" "detail 1" "detail 2" "note 0" "folder" "tasks" "team" "inbox" "settings"; do
+            set -- $s
+            xcrun simctl terminate "$DEV" de.protokollki 2>/dev/null || true
+            xcrun simctl launch "$DEV" de.protokollki -pkdemo -pkscreen "$1" -pksection "${2:-0}"
+            sleep 7
+            n=$(printf "%02d" $i)
+            xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/$n-$1${2:+-$2}.png"
+            i=$((i+1))
+          done
+          xcrun simctl spawn "$DEV" log show --last 3m --predicate 'process == "ProtokollKI" AND messageType == fault' --style compact | tail -20 || true
+          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP"/shots/01-*.png
 
       - uses: actions/upload-artifact@v4
         if: always()

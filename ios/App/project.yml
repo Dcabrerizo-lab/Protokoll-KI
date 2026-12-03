@@ -26,6 +26,8 @@ targets:
       - path: Resources/Assets.xcassets
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - path: Resources/Demo/store-demo.json
+        buildPhase: resources
     dependencies:
       - package: ProtokollCore
       - framework: ../vendor/sherpa-onnx.xcframework

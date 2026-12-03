@@ -76,6 +76,8 @@ struct MeetingsView: View {
                 Button("OK", role: .cancel) {}
             } message: { Text(importError ?? "") }
             .onChange(of: nav.startNote) { _, v in if v { recording = .note; nav.startNote = false } }
+            .onChange(of: nav.openMeeting) { _, v in if let v { path = [v]; nav.openMeeting = nil } }
+            .onAppear { if let v = nav.openMeeting { path = [v]; nav.openMeeting = nil } }
         }
     }
 

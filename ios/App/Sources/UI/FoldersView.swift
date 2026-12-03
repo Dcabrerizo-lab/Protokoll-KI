@@ -4,13 +4,15 @@ import SwiftUI
 /// Dokumentation: eigene Ordnerstruktur (pro Klient/in, Patient/in, Gremium, Projekt) mit Sprachnotizen und Protokollen
 struct FoldersView: View {
     @EnvironmentObject var store: MeetingStore
+    @EnvironmentObject var nav: AppNavigation
     @State private var newFolder = false
+    @State private var path = NavigationPath()
     @State private var showArchived = false
 
     var visible: [Folder] { store.folders.filter { $0.parentId.isEmpty && (showArchived || !$0.archived) }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending } }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 let unsorted = store.meetings.filter { $0.isNote && $0.folderId.isEmpty }
                 if !unsorted.isEmpty {
@@ -58,6 +60,7 @@ struct FoldersView: View {
                 }
             }
             .sheet(isPresented: $newFolder) { NewFolderSheet { _ in } }
+            .onAppear { if let f = nav.openFolder { path.append(FolderRoute.folder(f)); nav.openFolder = nil } }
         }
     }
 

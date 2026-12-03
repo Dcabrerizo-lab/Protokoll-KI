@@ -1,6 +1,7 @@
 package de.protokollki.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -124,6 +125,7 @@ fun TeamScreen(onBack: () -> Unit, initialTeam: String? = null, initialInbox: Bo
     }
 
     val current = open?.let { TeamRepository.entry(it) }
+    BackHandler(enabled = current != null) { open = null }
     if (current != null) {
         TeamDetail(current.session, initialInbox, onBack = { open = null })
         return
@@ -226,6 +228,7 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(name, rev) { if (name == "Nachrichten") TeamRepository.markSeen(tid) }
+    BackHandler(enabled = openProto != null) { openProto = null }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(s.teamName, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = {

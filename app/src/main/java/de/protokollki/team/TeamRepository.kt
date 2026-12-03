@@ -133,6 +133,12 @@ object TeamRepository {
         TeamInvite(m.urls, m.fingerprint, teamId, res.getString("code"), m.key, e.session.teamName).appLink
     }
 
+    /** Nur für Bildschirmfotos/Tests: Team ohne Server einhängen */
+    internal fun addLocal(session: TeamSession) {
+        synchronized(entries) { entries.removeAll { it.teamId == session.membership.teamId }; entries.add(Entry(session)) }
+        persist()
+    }
+
     fun leave(teamId: String) {
         synchronized(entries) { entries.removeAll { it.teamId == teamId } }
         persist()

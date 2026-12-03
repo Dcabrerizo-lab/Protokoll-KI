@@ -9,7 +9,7 @@ struct MeetingDetailView: View {
     @EnvironmentObject var processor: Processor
     @EnvironmentObject var teams: TeamStore
     @Environment(\.dismiss) private var dismiss
-    @State private var section = 0
+    @State private var section = DemoMode.active ? DemoMode.section : 0
     @State private var share: ShareItem?
     @State private var shareError: String?
     @State private var pickFolder = false
