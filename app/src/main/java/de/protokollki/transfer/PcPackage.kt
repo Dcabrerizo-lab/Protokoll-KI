@@ -6,6 +6,7 @@ import de.protokollki.data.MeetingStatus
 import de.protokollki.data.customTemplateFromJson
 import de.protokollki.data.meetingFromJson
 import de.protokollki.data.toJson
+import de.protokollki.engine.Versions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -41,6 +42,8 @@ object PcPackage {
         val vocabulary: List<String> = emptyList(),
         val organization: String = "",
         val templates: List<CustomTemplate> = emptyList(),
+        /** Gewünschte weitere Fassungen (settings.versions), siehe [Versions]. */
+        val versions: List<Versions.Request> = emptyList(),
     )
 
     fun infoJson(
@@ -50,6 +53,7 @@ object PcPackage {
         organization: String,
         openTasks: List<OpenTaskRef>,
         templates: List<CustomTemplate> = emptyList(),
+        versions: List<Versions.Request> = emptyList(),
     ): JSONObject = JSONObject().apply {
         put("format", FORMAT)
         put("version", VERSION)
@@ -58,6 +62,8 @@ object PcPackage {
             put("language", language)
             put("vocabulary", JSONArray(vocabulary))
             put("organization", organization)
+            // Weitere Fassungen, die PC/Hausserver gleich mit erzeugen sollen (ältere Versionen ignorieren den Eintrag)
+            if (versions.isNotEmpty()) put("versions", Versions.requestsToJson(versions))
         })
         put("openTasks", JSONArray().also { a ->
             openTasks.forEach {
@@ -122,6 +128,7 @@ object PcPackage {
             templates = (o.optJSONArray("templates") ?: JSONArray()).let { a ->
                 (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { customTemplateFromJson(it) } }
             },
+            versions = Versions.requestsFromJson(s.optJSONArray("versions"), s.optString("language", "de")),
         )
     }
 
@@ -151,6 +158,8 @@ object PcPackage {
             location = incoming.location, chair = incoming.chair, minuteTaker = incoming.minuteTaker,
             // Markierungen entstehen bei der Aufnahme: beide Seiten zusammenführen (ältere PC-Versionen kennen sie nicht)
             highlights = (local.highlights + incoming.highlights).distinct().sorted(),
+            // Fassungen vom PC/Hausserver ersetzen ältere gleicher Art; nur auf dem Handy erzeugte bleiben
+            versions = Versions.merge(local.versions, incoming.versions),
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

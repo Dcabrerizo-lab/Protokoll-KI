@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingVersion
 import de.protokollki.i18n.Texts
 import de.protokollki.i18n.tr
 import de.protokollki.engine.MindMap
@@ -153,6 +154,39 @@ object Exporter {
         // Betreff ebenfalls aus dem (ggf. geschwärzten) Titel – sonst stünde der Name doch in der Mail
         shareFile(context, file, f.mime, src.title, tr("Protokoll teilen"))
     }
+
+    /**
+     * Schreibt eine weitere Fassung ([MeetingVersion]) als eigenes Dokument nach cacheDir/exports/,
+     * z. B. „Teamsitzung (Englisch).docx“ oder „Teamsitzung (Kurzfassung).md“.
+     */
+    fun exportVersion(context: Context, m: Meeting, v: MeetingVersion, f: ExportFormat): File {
+        val dir = exportDir(context)
+        cleanup(dir)
+        val file = File(dir, versionFileBase(m, v) + "." + f.ext)
+        val blocks = versionBlocks(m, v)
+        val tmp = File(dir, file.name + ".tmp")
+        try {
+            when (f) {
+                ExportFormat.PDF -> ProtocolPdf.write(blocks, m.title.ifBlank { "Protokoll" }, tmp, "Seite {0} von {1}")
+                ExportFormat.DOCX -> FileOutputStream(tmp).use { DocxWriter.write(blocks, it) }
+                ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks), Charsets.UTF_8)
+                ExportFormat.TEXT -> tmp.writeText(renderPlainText(blocks), Charsets.UTF_8)
+            }
+            moveInto(tmp, file)
+        } catch (e: Exception) {
+            tmp.delete()
+            throw IllegalStateException("Export als ${f.label} fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", e)
+        }
+        return file
+    }
+
+    fun shareVersion(context: Context, m: Meeting, v: MeetingVersion, f: ExportFormat) {
+        val file = exportVersion(context, m, v, f)
+        shareFile(context, file, f.mime, "${m.title} – ${de.protokollki.engine.Versions.label(v)}", tr("Teilen"))
+    }
+
+    /** Fassung als Klartext (z. B. für die Zwischenablage oder als E-Mail-Text). */
+    fun versionPlainText(m: Meeting, v: MeetingVersion): String = renderPlainText(versionBlocks(m, v))
 
     /** Protokoll als Klartext (z. B. für die Zwischenablage), optional anonymisiert. */
     fun plainText(m: Meeting, anonymized: Boolean = false): String =

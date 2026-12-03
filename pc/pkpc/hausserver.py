@@ -449,8 +449,22 @@ class HausProcessor(core.Processor):
             super()._summarize(mid, s)
         finally:
             llm.LocalLlm = real_cls
-        if self.cancelled.is_set() or not verify_enabled(s):
-            return
+        if not self.cancelled.is_set() and verify_enabled(s):
+            self._verify(mid, s)
+        if not self.cancelled.is_set():
+            self._versions(mid, s)
+
+    versions_after_summary = False     # weitere Fassungen erst nach der Gegenprüfung (auf dem Server immer erlaubt)
+
+    def _versions(self, mid, s):
+        if not self.lib.extra.get(mid, {}).get("versions"):
+            return                      # nichts erbeten: kein Aufruf des Sprachmodells
+        try:
+            self.make_versions(mid, s, self._warm.get(catalog.path(s.llm.name), s.context, s.no_think))
+        except Exception:  # noqa: BLE001  Protokoll ist fertig, nur die Fassungen fehlen
+            log.warning("Weitere Fassungen übersprungen", exc_info=True)
+
+    def _verify(self, mid, s):
         from . import gegenpruefung
         self._prog(mid, "SUMMARIZING", 0.99, "Gegenprüfung …")
         try:

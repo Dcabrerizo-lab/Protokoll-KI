@@ -603,6 +603,65 @@ def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) ->
     if m.tasks:
         # Aufgabenliste für Excel, Planner oder Notion (nur Datei, nichts verlässt den PC)
         out["csv"] = write_tasks_csv(m, folder / f"{base} (Aufgaben).csv")
+    if m.versions:                      # weitere Fassungen: je eine eigene Datei (ohne Fassungen: nichts Neues)
+        out.update(export_versions(m, folder))
+    return out
+
+
+# ------------------------------------------------------------------ weitere Fassungen
+
+def version_file_base(m: Meeting, v) -> str:
+    """Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ oder „Teamsitzung (Kurzfassung)“."""
+    from . import versions
+    return sanitize_file_name(f"{sanitize_file_name(m.title)} ({versions.label(v)})")
+
+
+_MD_NUM = re.compile(r"^(\d{1,3})[.)]\s+(.*)$")
+
+
+def version_blocks(m: Meeting, v) -> list[Block]:
+    """Fassung als Abschnitte: Titel, Datum, Text (Überschriften „##“, Listen „-“/„1.“), Hinweis."""
+    from . import versions
+    lines = v.text.strip().split("\n")
+    first = lines[0].strip() if lines else ""
+    if first.startswith("# ") and ": " in first:        # Übersetzung: übersetzte Art und Titel
+        kind, title = first[2:].split(": ", 1)
+        lines = lines[1:]
+    else:
+        kind, title = versions.label(v), m.title or "Besprechung"
+    b = [Block("title", title, kind), Block("meta", f"{_dt(m.created_at):%d.%m.%Y}", "Datum"), Block("divider")]
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        num = _MD_NUM.match(line)
+        if line.startswith("### "):
+            b.append(Block("sub", line[4:].strip()))
+        elif line.startswith("## ") or line.startswith("# "):
+            b.append(Block("heading", line.lstrip("#").strip()))
+        elif line[:2] in ("- ", "* ", "• "):
+            b.append(Block("bullet", line[2:].strip()))
+        elif num:
+            b.append(Block("num", num.group(2).strip(), number=int(num.group(1))))
+        else:
+            b.append(Block("para", line))
+    b.append(Block("note", FOOTER_NOTE))
+    return b
+
+
+def export_versions(m: Meeting, folder: Path) -> dict[str, Path]:
+    """Je Fassung eine Markdown-Datei, Übersetzungen zusätzlich als Word-Dokument."""
+    out: dict[str, Path] = {}
+    for i, v in enumerate(m.versions):
+        if not v.text.strip():
+            continue
+        base = version_file_base(m, v)
+        blocks = version_blocks(m, v)
+        md = folder / f"{base}.md"
+        md.write_text(render_markdown(blocks), encoding="utf-8")
+        out[f"version{i + 1}-md"] = md
+        if v.kind == "uebersetzung":
+            out[f"version{i + 1}-docx"] = write_docx(blocks, folder / f"{base}.docx")
     return out
 
 

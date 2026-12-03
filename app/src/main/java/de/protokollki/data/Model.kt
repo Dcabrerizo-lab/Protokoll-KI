@@ -141,6 +141,7 @@ data class Meeting(
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
     val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
+    val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
 ) {
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
     val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
@@ -248,6 +249,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
                 .put("doneNote", it.doneNote))
         }
     })
+    // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
+    if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -321,6 +324,90 @@ fun meetingFromJson(o: JSONObject): Meeting {
                 val f = a.getJSONObject(it)
                 FollowUp(f.optString("taskId"), f.optString("meetingId"), f.optString("text"),
                     f.optString("owner"), f.optBoolean("done"), f.optInt("ref", -1))
+            }
+        },
+        versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
+        },
+    )
+}
+
+// ---------------------------------------------------------------- weitere Fassungen
+
+/**
+ * Weitere Fassung derselben Besprechung (engine/Versions.kt, pc/pkpc/versions.py).
+ * [kind]: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung.
+ * [role]: Zielgruppe (rolle) bzw. Name der Person (meine_aufgaben); [lang]: ISO-Code der Fassung.
+ * Nur bei uebersetzung: [summary] und [tasks] übersetzt, mit denselben Quellenbelegen und Kennungen.
+ */
+data class MeetingVersion(
+    val id: String,
+    val kind: String,
+    val role: String = "",
+    val lang: String = "de",
+    val text: String = "",
+    val createdAt: Long = 0L,
+    val model: String = "",
+    val summary: Summary? = null,
+    val tasks: List<TaskItem> = emptyList(),
+)
+
+private fun Summary.versionJson(): JSONObject = JSONObject().apply {
+    put("overview", overview)
+    put("topics", JSONArray().also { a ->
+        topics.forEach { a.put(JSONObject().put("title", it.title).put("points", it.points.toJson()).put("refs", it.refs.intsToJson())) }
+    })
+    put("decisions", decisions.toJson())
+    put("openPoints", openPoints.toJson())
+    put("decisionRefs", decisionRefs.intsToJson())
+    put("openPointRefs", openPointRefs.intsToJson())
+}
+
+fun MeetingVersion.toJson(): JSONObject = JSONObject().apply {
+    put("id", id); put("kind", kind); put("role", role); put("lang", lang); put("text", text)
+    put("createdAt", createdAt); put("model", model)
+    if (summary != null) {
+        put("summary", summary.versionJson())
+        put("tasks", JSONArray().also { a ->
+            tasks.forEach {
+                a.put(JSONObject().put("text", it.text).put("owner", it.owner).put("due", it.due).put("done", it.done)
+                    .put("id", it.id).put("ref", it.ref).put("doneNote", it.doneNote ?: JSONObject.NULL))
+            }
+        })
+    }
+}
+
+fun versionFromJson(o: JSONObject, meetingId: String = ""): MeetingVersion? {
+    val kind = o.optString("kind").trim()
+    if (kind.isEmpty()) return null
+    val sm = o.optJSONObject("summary")
+    val tasks = o.optJSONArray("tasks") ?: JSONArray()
+    return MeetingVersion(
+        id = o.optString("id").ifEmpty { "$meetingId-$kind" },
+        kind = kind,
+        role = o.optString("role"),
+        lang = o.optString("lang").ifEmpty { "de" },
+        text = o.optString("text"),
+        createdAt = o.optLong("createdAt", 0L),
+        model = o.optString("model"),
+        summary = sm?.let { s ->
+            val topics = s.optJSONArray("topics") ?: JSONArray()
+            Summary(
+                overview = s.optString("overview"),
+                topics = (0 until topics.length()).mapNotNull { i ->
+                    topics.optJSONObject(i)?.let { Topic(it.optString("title"), it.optJSONArray("points").strings(), it.optJSONArray("refs").ints()) }
+                },
+                decisions = s.optJSONArray("decisions").strings(),
+                openPoints = s.optJSONArray("openPoints").strings(),
+                decisionRefs = s.optJSONArray("decisionRefs").ints(),
+                openPointRefs = s.optJSONArray("openPointRefs").ints(),
+            )
+        },
+        tasks = (0 until tasks.length()).mapNotNull { i ->
+            tasks.optJSONObject(i)?.let { t ->
+                TaskItem(t.optString("text"), t.optString("owner", "offen"), t.optString("due", "offen"), t.optBoolean("done"),
+                    id = t.optString("id").ifEmpty { "$meetingId-$i" }, ref = t.optInt("ref", -1),
+                    doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"))
             }
         },
     )
