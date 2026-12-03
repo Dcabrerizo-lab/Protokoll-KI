@@ -140,6 +140,10 @@ class HausClient:
         Path(target).write_bytes(raw)
         return Path(target)
 
+    def templates(self) -> dict:
+        """Vorlagen der Einrichtung: {"templates": [JSON wie templates.py], "updatedAt": ms, "orgName"}."""
+        return self._json("GET", "/api/v1/templates")
+
     def delete(self, job: str) -> None:
         self._json("DELETE", f"/api/v1/jobs/{job}")
 

@@ -89,3 +89,31 @@ Administratorrechte am laufenden Server hat, könnte theoretisch mitlesen. Dageg
 organisatorische Maßnahmen: Server abgeschlossen, Administratorzugang nach Vier-Augen-Prinzip,
 Auslagerungsspeicher (Swap) aus oder verschlüsselt, Festplattenverschlüsselung. Wer diese Grenze nicht
 akzeptiert, nutzt für das Gremium den Offline-Modus am Handy (Daten verlassen das Gerät nie).
+
+## Vorlagen der Einrichtung
+
+Die Einrichtung pflegt Protokollvorlagen zentral auf der Verwaltungsseite (Abschnitt „Vorlagen der
+Einrichtung“: anlegen, bearbeiten, löschen; Name, Beschreibung, Ausgangsvorlage, Überschrift des
+Protokolls, Abschnitte mit Hinweis, Unterschriftsfelder, Teilnehmende ja/nein). Alle gekoppelten Geräte,
+auch die der Gremien, erhalten sie automatisch.
+
+- Format: dasselbe JSON wie die eigenen Vorlagen (`data/CustomTemplates.kt`, `pc/pkpc/templates.py`),
+  ergänzt um vier Felder, die nur geschrieben werden, wenn sie vom Standard abweichen (ältere Dateien
+  bleiben lesbar und unverändert):
+  `origin` (`"user"` | `"org"`, Standard `"user"`), `locked` (Standard `false`),
+  `updatedAt` (Millisekunden, Standard `0`), `orgName` (Name des Servers, Standard `""`).
+  Vorlagen der Einrichtung haben IDs `org-…`, `origin: "org"`, `locked: true`.
+- Gespeichert in `hausserver.json` unter `"templates"` (Stand der Liste: `"templatesUpdatedAt"`),
+  geprüft und bereinigt wie eigene Vorlagen (Überschriften ohne Anführungszeichen/Steuerzeichen, höchstens
+  80 Zeichen, Hinweise höchstens 300; mindestens ein und höchstens 30 Abschnitte, höchstens 6 Unterschriften).
+- Schnittstelle: `GET /api/v1/templates` (Anmeldung wie die übrigen Geräteaufrufe) →
+  `{"templates": [...], "updatedAt": <ms>, "orgName": "<Name>"}`; PC: `HausClient.templates()`.
+- App: holt die Liste nach dem Koppeln und bei der Bereitschaftsprüfung (höchstens alle 10 Minuten) und
+  gleicht sie mit den eigenen Vorlagen ab: Vorlagen der Einrichtung werden per ID eingefügt bzw.
+  ersetzt, nicht mehr vorhandene entfernt; Vorlagen des Nutzers werden nie verändert. Beim Entkoppeln
+  werden die Vorlagen der Einrichtung vom Gerät entfernt (sie gehören zu diesem Server; Besprechungen,
+  die eine davon nutzen, fallen dann auf „Allgemein“ zurück, fertige Protokolle bleiben unverändert).
+  Wer eine Vorlage der Einrichtung behalten will, dupliziert sie vorher (die Kopie ist eine eigene Vorlage).
+- Aufträge: Verweist eine Besprechung auf eine Vorlage der Einrichtung, wertet der Server immer mit
+  seiner aktuellen Fassung aus, auch wenn das Gerät eine ältere oder keine mitschickt. Eigene Vorlagen
+  des Geräts gelten in der mitgeschickten Fassung und werden mit dem letzten Auftrag wieder gelöscht.

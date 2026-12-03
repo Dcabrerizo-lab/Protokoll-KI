@@ -15,6 +15,8 @@ from pathlib import Path
 from .model import TEMPLATES, template_of
 
 ID_PREFIX = "eigen-"
+ORG_ID_PREFIX = "org-"          # Vorlagen der Einrichtung (vom Hausserver verteilt)
+ORIGIN_USER, ORIGIN_ORG = "user", "org"
 _CNTRL = re.compile(r"[\x00-\x1f\x7f]")
 _WS = re.compile(r"[ \t\n\x0b\f\r]+")
 
@@ -47,6 +49,16 @@ class CustomTemplate:
     branche: str | None = None
     keywords: list[str] = field(default_factory=list)
     base: str = "ALLGEMEIN"
+    # Vorlagen der Einrichtung (Hausserver): Herkunft, auf Geräten gesperrt, Stand für den Abgleich.
+    # Standardwerte werden beim Schreiben weggelassen (altes JSON bleibt byte-gleich).
+    origin: str = ORIGIN_USER
+    locked: bool = False
+    updated_at: int = 0
+    org_name: str = ""
+
+    @property
+    def is_org(self) -> bool:
+        return self.origin == ORIGIN_ORG
 
     @property
     def used_sections(self) -> list[Section]:
@@ -77,7 +89,28 @@ def to_json(t: CustomTemplate) -> dict:
     return {"id": t.id, "name": t.name, "description": t.description, "documentTitle": t.document_title,
             "sections": [{"title": s.title, "hint": s.hint} for s in t.sections],
             "signatures": list(t.signatures), "showParticipants": t.show_participants,
-            "branche": t.branche, "keywords": list(t.keywords), "base": t.base}
+            "branche": t.branche, "keywords": list(t.keywords), "base": t.base, **_org_fields(t)}
+
+
+def _org_fields(t: CustomTemplate) -> dict:
+    """Neue Felder nur, wenn sie vom Standard abweichen (gleiches Verhalten wie toJson der App)."""
+    out = {}
+    if t.origin != ORIGIN_USER:
+        out["origin"] = t.origin
+    if t.locked:
+        out["locked"] = True
+    if t.updated_at:
+        out["updatedAt"] = t.updated_at
+    if t.org_name:
+        out["orgName"] = t.org_name
+    return out
+
+
+def _int(v) -> int:
+    try:
+        return max(0, int(v))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _texts(v) -> list[str]:
@@ -100,6 +133,10 @@ def from_json(o: dict) -> CustomTemplate | None:
         branche=o.get("branche") or None,
         keywords=_texts(o.get("keywords")),
         base=template_of(o.get("base")).name,
+        origin=ORIGIN_ORG if o.get("origin") == ORIGIN_ORG else ORIGIN_USER,
+        locked=o.get("locked") is True,
+        updated_at=_int(o.get("updatedAt")),
+        org_name=str(o.get("orgName") or "")[:60],
     )
 
 
@@ -178,4 +215,5 @@ def look(template: str, custom: CustomTemplate | None) -> Look:
 
 
 __all__ = ["CustomTemplate", "Section", "TemplateStore", "Look", "look", "clean_title", "clean_hint",
-           "to_json", "from_json", "list_from_json", "new_id", "TEMPLATES"]
+           "to_json", "from_json", "list_from_json", "new_id", "TEMPLATES", "ORIGIN_USER", "ORIGIN_ORG",
+           "ORG_ID_PREFIX"]
