@@ -20,7 +20,8 @@ class HistoryTest {
     fun firstProcessingIsCreated_thenEditsAndRegeneration() {
         val busy = base.copy(status = MeetingStatus.SUMMARIZING, summary = Summary(), tasks = emptyList())
         // während der Verarbeitung nichts
-        assertSame(busy, track(busy, busy.copy(progress = 0.5f), 1L))
+        val progressing = busy.copy(progress = 0.5f)
+        assertSame(progressing, track(busy, progressing, 1L))
         val done = track(busy, base, 2L)
         assertEquals(listOf("erstellt"), done.history.map { it.action })
         assertEquals("Tester", done.history[0].by)
