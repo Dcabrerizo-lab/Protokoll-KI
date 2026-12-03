@@ -104,7 +104,7 @@ class VersionsTest {
         val req = golden.getJSONObject("requests")
         val got = Versions.requestsToJson(Versions.requestsFromJson(req.getJSONArray("input"), "de"))
         val want = req.getJSONArray("output")
-        assertEquals((0 until want.length()).map { want.getJSONObject(it).toMap() }, (0 until got.length()).map { got.getJSONObject(it).toMap() })
+        assertEquals((0 until want.length()).map { want.getJSONObject(it).asMap() }, (0 until got.length()).map { got.getJSONObject(it).asMap() })
     }
 
     @Test
@@ -121,10 +121,10 @@ class VersionsTest {
             assertEquals(prompts.getJSONArray(i).getString(1), u)
         }
         val parsed = Versions.parseTranslation(t.getString("answer"), lines.map { it.first })
-        assertEquals(t.getJSONObject("parsed").toMap(), parsed)
+        assertEquals(t.getJSONObject("parsed").asMap(), parsed)
         val src = lines.toMap()
         val accepted = parsed.filter { (k, v) -> Versions.checkTranslatedLine(src.getValue(k), v) }
-        assertEquals(t.getJSONObject("accepted").toMap(), accepted)
+        assertEquals(t.getJSONObject("accepted").asMap(), accepted)
         val tr = Versions.applyTranslation(meeting, accepted)
         val expected = versionFromJson(t.getJSONObject("version"))!!
         assertEquals(expected.text, tr.text)
@@ -167,9 +167,9 @@ class VersionsTest {
         val back = meetingFromJson(JSONObject(m.toJson().toString()))
         assertEquals(m.versions, back.versions)
         assertEquals(setOf("id", "kind", "role", "lang", "text", "createdAt", "model"),
-            m.toJson().getJSONArray("versions").getJSONObject(0).keySet())
+            m.toJson().getJSONArray("versions").getJSONObject(0).keyNames())
         // Format wie am PC (golden: version_to_json)
-        assertEquals(golden.getJSONObject("translation").getJSONObject("version").toMap(), v2.toJson().toMap())
+        assertEquals(golden.getJSONObject("translation").getJSONObject("version").asMap(), v2.toJson().asMap())
     }
 
     @Test
@@ -189,4 +189,16 @@ class VersionsTest {
         val incoming = meeting.copy(versions = listOf(MeetingVersion("c", "rolle", "leitung", "de", "neu")))
         assertEquals(listOf("Mail", "neu"), PcPackage.merge(local, incoming).versions.map { it.text })
     }
+}
+
+// Android-org.json (android.jar) kennt toMap()/keySet() nicht: eigene, rekursive Umwandlung
+private fun JSONObject.keyNames(): Set<String> = keys().asSequence().toSet()
+
+private fun JSONObject.asMap(): Map<String, Any?> = keyNames().associateWith { k -> plain(opt(k)) }
+
+private fun plain(v: Any?): Any? = when (v) {
+    is JSONObject -> v.asMap()
+    is org.json.JSONArray -> (0 until v.length()).map { plain(v.opt(it)) }
+    JSONObject.NULL -> null
+    else -> v
 }
