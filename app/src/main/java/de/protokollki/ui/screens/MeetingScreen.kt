@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
@@ -244,6 +245,7 @@ private fun MeetingContent(
     var showLanguage by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showSendToPc by remember { mutableStateOf(false) }
+    var showVersionSheet by remember { mutableStateOf(false) }
     var showMindmap by rememberSaveable { mutableStateOf(false) }
     var showAudioShare by remember { mutableStateOf(false) }
     var segmentHandled by rememberSaveable(m.id) { mutableStateOf(false) }
@@ -267,6 +269,9 @@ private fun MeetingContent(
         m.status == MeetingStatus.ERROR)
     val canEdit = !busy && m.status != MeetingStatus.RECORDING
     val onEdit: ((EditRequest) -> Unit)? = if (canEdit) ({ r -> editRequest = r }) else null
+    // Weitere Fassungen (VersionsSection.kt): nur aus einem fertigen Protokoll
+    val canCreateVersion = !busy && m.status == MeetingStatus.DONE && m.segments.isNotEmpty() &&
+        (!m.summary.isEmpty || m.mode == ProtocolMode.WORT)
 
     // Fehler beim Vorlesen (z. B. keine deutsche Stimme) anzeigen
     val raError = ra.error?.takeIf { it.isNotBlank() }
@@ -597,6 +602,13 @@ private fun MeetingContent(
                                     )
                                 }
                                 DropdownMenuItem(
+                                    text = { Text(tr("Weitere Fassung erstellen")) },
+                                    leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
+                                    enabled = canCreateVersion,
+                                    onClick = { menuOpen = false; showVersionSheet = true },
+                                    modifier = Modifier.testTag("versionsMenu"),
+                                )
+                                DropdownMenuItem(
                                     text = { Text(tr("Am PC auswerten")) },
                                     leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING && !busy,
@@ -815,6 +827,7 @@ private fun MeetingContent(
                                 onOpenMindmap = { showMindmap = true },
                                 onEdit = onEdit,
                             )
+                            if (!m.summary.isEmpty) versionsItems(m, canCreateVersion) { showVersionSheet = true }
                         }
                     }
                     TAB_TRANSCRIPT -> transcriptItems(
@@ -838,6 +851,10 @@ private fun MeetingContent(
                         onOpenMeeting = onOpenMeeting,
                         onEdit = onEdit,
                     )
+                }
+                // Wortprotokoll hat keine Zusammenfassung: weitere Fassungen unter den Aufgaben
+                if (selectedTab == TAB_TASKS && m.mode == ProtocolMode.WORT && m.segments.isNotEmpty()) {
+                    versionsItems(m, canCreateVersion) { showVersionSheet = true }
                 }
             }
         }
@@ -1011,6 +1028,14 @@ private fun MeetingContent(
             m = m,
             onDismiss = { showSendToPc = false },
             onResult = { msg -> scope.launch { snackbar.showSnackbar(msg, duration = SnackbarDuration.Long) } },
+        )
+    }
+
+    if (showVersionSheet) {
+        VersionCreateSheet(
+            m = m,
+            onDismiss = { showVersionSheet = false },
+            onMessage = { msg -> scope.launch { snackbar.showSnackbar(msg, duration = SnackbarDuration.Long) } },
         )
     }
 

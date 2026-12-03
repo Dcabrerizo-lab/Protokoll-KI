@@ -262,6 +262,37 @@ def test_pc_processor_makes_requested_versions(tmp_path, monkeypatch):
     assert sum(1 for k in files if k.startswith("version")) == 4
 
 
+def test_done_phone_package_with_request_makes_only_versions(tmp_path, monkeypatch):
+    """„Am PC erstellen“: fertiges Protokoll vom Handy mit Fassungswunsch → nur die Fassung, kein neues Protokoll."""
+    m = meeting().copy(status="DONE")
+    f = package.write(tmp_path / "x.protokoll", package.Package(m, versions=[{"kind": "kurzfassung", "role": "", "lang": ""}]), None)
+    lib = core.Library(tmp_path / "lib")
+    proc = core.Processor(lib, core.SettingsStore(tmp_path / "lib"), tmp_path / "docs")
+    got, done = core.import_file(lib, f, "ALLGEMEIN")
+    assert done and lib.extra[got.id]["versions"]
+    llm = FakeLlm()
+    llm.close = lambda: None
+    import pkpc.llm
+    monkeypatch.setattr(pkpc.llm, "LocalLlm", lambda *a, **k: llm)
+    monkeypatch.setattr(proc, "model_set", lambda: catalog.by_id("kompakt"))
+
+    def boom(*a, **k):
+        raise AssertionError("Transkript und Protokoll bleiben unverändert")
+    monkeypatch.setattr(proc, "_transcribe", boom)
+    monkeypatch.setattr(proc, "_summarize", boom)
+    written = []
+    monkeypatch.setattr(proc, "write_outputs", lambda x: written.append(x) or {})
+    proc._run(got.id, core.VERSIONS_ONLY)
+    after = lib.get(got.id)
+    assert [v.kind for v in after.versions] == ["kurzfassung"]
+    assert after.status == "DONE" and after.summary == m.summary
+    assert written and written[-1].versions
+    # dieselbe Besprechung ohne Wunsch erneut vom Handy: die alte Anfrage gilt nicht mehr
+    f2 = package.write(tmp_path / "y.protokoll", package.Package(after), None)
+    core.import_file(lib, f2, "ALLGEMEIN")
+    assert not lib.extra[got.id]["versions"]
+
+
 def test_requests_validation():
     out = V.requests_from_json([{"kind": "uebersetzung", "lang": "en"}], "en")
     assert out == []                                                        # nicht in die eigene Sprache

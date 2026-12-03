@@ -187,6 +187,9 @@ class App:
         self._scan()
         if done:
             self.proc.write_outputs(m)
+            # fertiges Protokoll vom Handy mit Wunsch nach weiteren Fassungen („Am PC erstellen“)
+            if self.lib.extra.get(m.id, {}).get("versions") and self.proc.model_set() is not None:
+                self.proc.enqueue_versions(m.id)
         return {"id": m.id, "done": done}
 
     def process(self, body: dict) -> None:

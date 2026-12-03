@@ -189,6 +189,10 @@ def output_folder(m: Meeting, docs: Path) -> Path:
     return docs / f"{day} {export.sanitize_file_name(m.title)}"
 
 
+# Warteschlangen-Eintrag „nur weitere Fassungen“ (statt summary_only True/False)
+VERSIONS_ONLY = "versions"
+
+
 class Processor:
     """Arbeitet Besprechungen nacheinander ab. Alles lokal."""
 
@@ -210,7 +214,11 @@ class Processor:
         inst = catalog.installed_sets()
         return inst[0] if inst else None
 
-    def enqueue(self, mid: str, summary_only: bool = False) -> None:
+    def enqueue_versions(self, mid: str) -> None:
+        """Nur die erbetenen weiteren Fassungen erzeugen (fertiges Protokoll vom Handy mit Fassungswunsch)."""
+        self.enqueue(mid, summary_only=VERSIONS_ONLY)
+
+    def enqueue(self, mid: str, summary_only: bool | str = False) -> None:
         if mid in self.queued:
             return
         self.queued.add(mid)
@@ -250,6 +258,8 @@ class Processor:
         if s is None:
             self._fail(mid, "Die KI ist noch nicht eingerichtet. Bitte zuerst die KI-Modelle laden.")
             return
+        if summary_only == VERSIONS_ONLY and m.segments:
+            return self._run_versions(mid, s)
         try:
             retranscribe = not summary_only or not m.segments
             if retranscribe:
@@ -568,6 +578,20 @@ class Processor:
         if self.versions_after_summary:
             self.make_versions(mid, s)
 
+    def _run_versions(self, mid: str, s: catalog.ModelSet) -> None:
+        """Nur weitere Fassungen: Transkript und Protokoll bleiben, wie sie sind."""
+        try:
+            self.make_versions(mid, s)
+        except Exception:  # noqa: BLE001  Protokoll ist fertig, nur die Fassungen fehlen
+            log.error("Weitere Fassungen fehlgeschlagen\n%s", traceback.format_exc())
+        if self.cancelled.is_set():
+            return self._abort(mid)
+        m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+        try:
+            self.write_outputs(m)
+        except Exception:  # noqa: BLE001
+            log.error("Export fehlgeschlagen\n%s", traceback.format_exc())
+
     versions_after_summary = True      # Hausserver: erst nach der Gegenprüfung (siehe HausProcessor)
 
     def make_versions(self, mid: str, s: catalog.ModelSet, llm=None) -> None:
@@ -658,8 +682,8 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
         m = m.copy(status="DONE" if m.status == "DONE" and m.segments else "RECORDED", error=None)
         extra = {"source": "phone", "sourceFile": str(path), "language": pkg.language,
                  "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks}
-        if pkg.versions:                 # gewünschte weitere Fassungen (versions.py)
-            extra["versions"] = pkg.versions
+        # gewünschte weitere Fassungen (versions.py); leer = keine (auch eine frühere Anfrage gilt nicht mehr)
+        extra["versions"] = pkg.versions
         lib.save(m, extra)
         return m, m.status == "DONE"
     from .audio import AUDIO_EXT

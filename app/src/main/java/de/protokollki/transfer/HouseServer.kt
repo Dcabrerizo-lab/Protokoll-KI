@@ -203,7 +203,10 @@ object HouseServer {
         var base = pickBase(c) ?: throw HouseServerException("Hausserver nicht erreichbar")
         // komprimiert (AAC, ~15 statt 115 MB je Stunde): unterwegs über 4G/5G entscheidend
         val pkg = kotlinx.coroutines.runBlocking {
-            PcTransfer.createPackage(context, m, compressAudio = true) { f ->
+            // Standard-Fassungen (Einstellungen) gleich auf dem Server mit erzeugen lassen
+            val versions = if (m.mode == de.protokollki.data.ProtocolMode.ERGEBNIS)
+                de.protokollki.data.VersionDefaults.requests(context) else emptyList()
+            PcTransfer.createPackage(context, m, compressAudio = true, versions = versions) { f ->
                 onProgress(0.01f * f, "Bereite Aufnahme vor … ${(f * 100).toInt()} %", false)
             }
         }
