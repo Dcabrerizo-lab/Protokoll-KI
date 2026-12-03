@@ -52,6 +52,7 @@ from pathlib import Path
 
 from . import __version__, catalog, core, package
 from . import templates as tpl
+from . import hausanbindung            # Anbindungen und Meeting-Bot (eigene Module)
 from .llm import LocalLlm as _RealLlm   # vor jedem Austausch in HausProcessor._summarize
 from .paths import app_data
 
@@ -474,6 +475,7 @@ class HausProcessor(core.Processor):
     def __init__(self, lib, settings, docs, model_set: catalog.ModelSet):
         self._set = model_set
         self._warm = _WarmLlm()
+        self.before_summary: dict = {}      # Besprechung → Schritt vor der Zusammenfassung (Meeting-Bot: Namen)
         super().__init__(lib, settings, docs)
 
     def model_set(self):
@@ -495,6 +497,12 @@ class HausProcessor(core.Processor):
 
     def _summarize(self, mid, s, keep_edits=False):
         from . import llm
+        hook = self.before_summary.pop(mid, None)
+        if hook is not None:
+            try:
+                hook(mid)
+            except Exception:  # noqa: BLE001  Zugabe, das Protokoll entsteht trotzdem
+                log.warning("Schritt vor der Zusammenfassung übersprungen", exc_info=True)
         real_cls = llm.LocalLlm
         llm.LocalLlm = lambda path, ctx, no_think=False, **_: self._warm.get(path, ctx, no_think)
         try:
@@ -913,6 +921,7 @@ class Haus:
         self.urls: list[str] = []
         self.started = time.time()
         self.downloader = catalog.Downloader()
+        hausanbindung.attach(self)
 
     def info(self) -> dict:
         s = self.jobs.model_set
@@ -975,6 +984,8 @@ def make_handler(haus: Haus):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "GET", p, q):
+                return
             if p in ("", "/health"):
                 return self._json(200, {"ok": True})
             if p == f"{API}/info":
@@ -1018,6 +1029,8 @@ def make_handler(haus: Haus):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "POST", p, q):
+                return
             try:
                 if p == f"{API}/pair":
                     b = self._body_json()
@@ -1112,7 +1125,10 @@ def make_handler(haus: Haus):
             return self._err(404, "Unbekannt")
 
         def do_DELETE(self):  # noqa: N802
-            p = urllib.parse.urlparse(self.path).path.rstrip("/")
+            u = urllib.parse.urlparse(self.path)
+            p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "DELETE", p, urllib.parse.parse_qs(u.query)):
+                return
             if p.startswith(f"{API}/jobs/"):
                 did = self._device()
                 if not did:
@@ -1209,6 +1225,7 @@ Verwaltung sieht nicht, welches Gerät sendet. Grenze: Während der Auswertung l
 Arbeitsspeicher des Servers.</p>{groups}
 <p><input id="gname" placeholder="Name des Gremiums"> <button onclick="act('group',{{name:document.getElementById('gname').value}})">Gremium anlegen</button></p></section>
 {templates}
+{hausanbindung.admin_section(haus)}
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
 <script>const t=new URLSearchParams(location.search).get('t');
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
