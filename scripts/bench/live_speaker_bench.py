@@ -22,6 +22,17 @@ Kennzahlen (Anteil der Sprechzeit = Summe der Wortdauern):
   =Ende*    wie =Ende, aber „Person N“ nach bester 1:1-Zuordnung (Nummern dürfen abweichen)
   Ende wahr dasselbe wie „wahr“ für das Endergebnis (Obergrenze zum Vergleich)
 
+Messung 03.12. (18 Szenarien: 9 normale, 9 Stress; nach Dauer gewichtet; normal / Stress in Klammern):
+  ohne Stimmprofile  Live richtig 94,4 % (96,9 / 91,1), Endergebnis 97,3 % (99,3 / 94,8);
+                     Live = Ende wörtlich 87,1 % (93,7 / 78,4), nach Zuordnung 94,0 % (96,4 / 91,0)
+  mit Stimmprofilen  Live = Ende wörtlich 84,6 % (88,2 / 79,8), nach Zuordnung 89,3 % (90,9 / 87,1);
+                     Name richtig Live 67,8 % (81,1 / 50,6), Endergebnis 64,4 % (77,3 / 47,6); falscher Name live 2,3 %
+  Ziel ≥ 95 % (mit Stimmprofilen) nicht erreicht → in der App nur „experimentell“, standardmäßig aus.
+  Abweichungen vor allem: Endergebnis erkennt Profile bei Lärm/Hall/leiser Aufnahme nicht (Live teils schon),
+  Durcheinanderreden, kurze Sprecher (< 5 s). Verworfen: Satz-Vektoren mit dem Stimmprofil-Modell (ohne Profile
+  nur 48–69 %, auch mit Mittelwert-Verschiebung 73 %), Profil schon je Satz (mit Profilen 74 %).
+  Rechenzeit (Host, 1 Kern): Satz-Vektoren 0,013 CPU-s je Audiosekunde, Parakeet 0,155 (2 Kerne: 0,234).
+
 Aufruf: python3 live_speaker_bench.py --models <dir> --asr-cache asr.json <Szenario-Ordner>...
   <models>/emb/wespeaker_en_voxceleb_resnet34_LM.onnx, <models>/emb/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx,
   <models>/sherpa-onnx-pyannote-segmentation-3-0/model.onnx (wie asr_diar_bench.py)

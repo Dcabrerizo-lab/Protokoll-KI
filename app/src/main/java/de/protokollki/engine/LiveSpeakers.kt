@@ -14,7 +14,9 @@ package de.protokollki.engine
  *     Sätze, zugeordnet mit derselben Regel wie nach „Fertig“ ([VoiceMath.assign]); neu geprüft, sobald der
  *     Sprecher um [Params.nameGrow] gewachsen ist.
  *
- * Gemessen mit scripts/bench/live_speaker_bench.py (Spiegel dieser Klasse). Reine Logik.
+ * Gemessen mit scripts/bench/live_speaker_bench.py (Spiegel dieser Klasse), 18 Testszenarien am 03.12.: ohne
+ * Stimmprofile 94,4 % der Sprechzeit richtig (Endergebnis 97,3 %), mit Stimmprofilen 84,6 % gleich dem Endergebnis
+ * (Ziel 95 % verfehlt, daher nur experimentell, [de.protokollki.data.LIVE_SPEAKERS_DEFAULT]). Reine Logik.
  */
 class LiveSpeakers(profiles: List<Profile>, private val p: Params = Params()) {
 
