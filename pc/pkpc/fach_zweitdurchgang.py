@@ -162,11 +162,12 @@ def treffer(text: str, domain: list[str]) -> int:
     return sum(1 for t in domain if gefunden(t, text))
 
 
-def offene_stellen(text: str, domain: list[str], schwelle: float = SCHWELLE,
+def offene_stellen(text: str, domain: list[str], schwelle: float | None = None,
                    top: int = OFFEN_TOP) -> list[tuple[str, float, tuple[int, int, str]]]:
     """Kandidaten (streng, ≥ schwelle), deren Begriff noch nicht exakt im (korrigierten) Satz steht."""
     if not domain or not text.strip():
         return []
+    schwelle = SCHWELLE if schwelle is None else schwelle
     return [c for c in kandidaten(text, domain, top=top, min_score=schwelle, strict=True)
             if not gefunden(c[0], text)]
 
@@ -233,10 +234,20 @@ def aufteilen(whisper: str, saetze_text: list[str]) -> list[str]:
 
 
 def waehle(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
-    """Auswahlregel: Whisper gewinnt nur mit mehr exakt geschriebenen Branchenbegriffen.
-    Beide Texte sind schon korrigiert. Ergebnis: (Text, Whisper gewählt)."""
-    if whisper.strip() and treffer(whisper, domain) > treffer(parakeet, domain):
+    """Auswahlregel: Whisper gewinnt nur mit mehr exakt geschriebenen Branchenbegriffen. Bei Gleichstand
+    nur, wenn Whisper jeden Parakeet-Begriff enthält oder zu einem längeren Begriff erweitert
+    („Dekubitus Risiko“ → „Dekubitusrisiko“) und dazu einen neuen hat. Beide Texte sind schon korrigiert.
+    Ergebnis: (Text, Whisper gewählt)."""
+    if not whisper.strip():
+        return parakeet, False
+    tp = {t for t in domain if gefunden(t, parakeet)}
+    tw = {t for t in domain if gefunden(t, whisper)}
+    if len(tw) > len(tp):
         return whisper, True
+    if len(tw) == len(tp) and tw != tp:
+        kw = [key(t) for t in tw]
+        if all(t in tw or any(key(t) in k and key(t) != k for k in kw) for t in tp):
+            return whisper, True
     return parakeet, False
 
 
@@ -410,8 +421,8 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
                               sl[grp[0] - 1].text if grp[0] > 0 else "",
                               sl[grp[-1] + 1].text if grp[-1] + 1 < len(sl) else "")
             parts = aufteilen(w, [sl[i].text for i in grp]) if w else []
-            for i, wpart in zip(grp, parts):
-                if not offen[i] or not _laenge_ok(wpart, sl[i].text):
+            for i, wpart in zip(grp, parts):   # Regel je Satz des Abschnitts (wie im Messaufbau je Ausschnitt)
+                if not _laenge_ok(wpart, sl[i].text):
                     continue
                 pick, won = waehle(fixed[i], v.correct(wpart, own, domain), domain)
                 if won:

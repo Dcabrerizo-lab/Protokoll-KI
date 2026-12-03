@@ -63,6 +63,18 @@ def test_whisper_gewinnt_nur_mit_mehr_exakten_begriffen():
     assert fz.waehle(p, "", SOZIAL) == (p, False)
 
 
+def test_gleichstand_nur_bei_erweitertem_begriff():
+    pflege = branchen.terms("PFLEGE", list(branchen.UNTERBEREICHE))
+    p = "Im Lagerungsplan steht wegen Dekubitus Risiko alles."
+    w = "Im Lagerungsplan steht wegen Dekubitusrisiko alles."
+    assert fz.treffer(p, pflege) == fz.treffer(w, pflege)
+    assert fz.waehle(p, w, pflege) == (w, True)              # Dekubitus → Dekubitusrisiko
+    # Gleichstand mit verlorenem Begriff: Parakeet bleibt
+    p2 = "Im Lagerungsplan steht wegen Dekubitus alles."
+    w2 = "Im Lagerplan steht wegen Dekubitusrisiko alles."
+    assert fz.waehle(p2, w2, pflege) == (p2, False)
+
+
 def test_zuschneiden_entfernt_mitgehoertes_vom_nachbarsatz():
     vor, nach = "Das ist gut.", "Wir achten auf die Hygiene."
     assert fz.zuschneiden("ist gut. Herr Engel hat einen Dauerkatheter, wir achten", vor, nach) == \

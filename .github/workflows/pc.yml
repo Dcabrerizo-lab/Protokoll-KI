@@ -97,7 +97,9 @@ jobs:
           print("OK:", [t["text"] + " / " + t["owner"] + " / " + t["due"] for t in r["tasks"]])
           EOF
 
+      # auch wenn der Ende-zu-Ende-Test davor am Sprachmodell scheitert (bekannt, llama.cpp ungepinnt)
       - name: Ende-zu-Ende mit „Fachbegriffe genauer“ (Zusatzpaket wie beim Kunden laden)
+        if: ${{ !cancelled() }}
         working-directory: pc
         env:
           PK_MODEL_SET: kompakt
@@ -123,6 +125,7 @@ jobs:
           EOF
 
       - name: Integrationstest Fachbegriffe (echte Modelle)
+        if: ${{ !cancelled() }}
         working-directory: pc
         run: PK_MODELS_DIR="$RUNNER_TEMP/models" python -m pytest -q -s tests/test_fach_echt.py
 
