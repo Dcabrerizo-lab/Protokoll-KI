@@ -1,6 +1,8 @@
 package de.protokollki.export
 
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -31,6 +33,7 @@ internal object ProtocolPdf {
     private const val CELL_PAD = 4f
     private const val SIGN_SPACE = 42f   // Platz zum Unterschreiben über der Linie
     private const val SIGN_GAP = 36f     // Abstand zwischen zwei Unterschriftsfeldern
+    private const val IMAGE_MAX_H = 300f
 
     private val ACCENT = Color.rgb(0x4F, 0x46, 0xE5)
     private val TEXT = Color.rgb(0x1F, 0x29, 0x37)
@@ -39,6 +42,7 @@ internal object ProtocolPdf {
     private val META = Color.rgb(0x37, 0x41, 0x51)
     private val LINE = Color.rgb(0xD1, 0xD5, 0xDB)
     private val HEADER_FILL = Color.rgb(0xEE, 0xF2, 0xFF)
+    private val MARK = Color.rgb(0xD9, 0x77, 0x06)
 
     // ------------------------------------------------------------------ Layout-Elemente
 
@@ -65,6 +69,9 @@ internal object ProtocolPdf {
     ) : Item(spaceBefore)
 
     private class DividerItem(val height: Float, spaceBefore: Float) : Item(spaceBefore)
+
+    /** Foto (verkleinert, höchstens [IMAGE_MAX_H] hoch), wird nicht über Seiten geteilt. */
+    private class ImageItem(val file: String, val width: Float, val height: Float, spaceBefore: Float) : Item(spaceBefore)
 
     /** Bis zu zwei Unterschriftsfelder nebeneinander: Linie, darunter „Ort, Datum“ und die Rolle. */
     private class SignatureRowItem(
@@ -196,7 +203,26 @@ internal object ProtocolPdf {
                     s.append(" [").append(b.time).append("]: ")
                     s.setSpan(ForegroundColorSpan(MUTED), t0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     s.append(b.text)
+                    if (b.marked) {
+                        s.insert(0, "$MARK_SIGN ")
+                        s.setSpan(ForegroundColorSpan(MARK), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                     items += TextItem(layout(s, p.body, CONTENT_W), MARGIN, 6f)
+                }
+                is Block.Remark -> {
+                    val s = SpannableStringBuilder()
+                    s.append(b.label).append(": ")
+                    s.setSpan(StyleSpan(Typeface.BOLD), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    s.append(b.text)
+                    items += TextItem(layout(s, p.meta, CONTENT_W - 16f), MARGIN + 16f, 4f)
+                }
+                is Block.Image -> {
+                    imageSize(b.file)?.let { (w, h) ->
+                        val scale = minOf((CONTENT_W - 16f) / w, IMAGE_MAX_H / h, 1f)
+                        items += ImageItem(b.file!!, w * scale, h * scale, 8f)
+                    }
+                    items += TextItem(layout(b.caption, p.note, CONTENT_W - 16f), MARGIN + 16f, 3f)
+                    if (b.ocr.isNotBlank()) items += TextItem(layout(b.ocr, p.note, CONTENT_W - 16f), MARGIN + 16f, 1f)
                 }
                 is Block.Note -> items += TextItem(layout(b.text, p.note, CONTENT_W), MARGIN, 24f)
                 is Block.Signatures -> {
@@ -283,6 +309,13 @@ internal object ProtocolPdf {
                     y += item.height
                     empty = false
                 }
+                is ImageItem -> {
+                    if (!empty && y + item.height > BOTTOM) newPage()
+                    val yy = y
+                    cur.add { c -> drawImage(c, item, yy) }
+                    y += item.height
+                    empty = false
+                }
                 is DividerItem -> {
                     if (!empty && y + item.height > BOTTOM) newPage()
                     val yy = y + item.height / 2f
@@ -309,6 +342,29 @@ internal object ProtocolPdf {
         val pp = item.prefixPaint
         if (from == 0 && item.prefix != null && pp != null) {
             c.drawText(item.prefix, item.prefixX, y + lay.getLineBaseline(0), pp)
+        }
+    }
+
+    /** Pixelmaße eines Bildes (null: fehlt oder unlesbar). */
+    private fun imageSize(file: String?): Pair<Float, Float>? {
+        if (file == null || !File(file).exists()) return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file, o)
+        return if (o.outWidth > 0 && o.outHeight > 0) o.outWidth.toFloat() to o.outHeight.toFloat() else null
+    }
+
+    /** Foto erst beim Zeichnen laden (verkleinert auf ~2× Druckgröße), danach sofort freigeben. */
+    private fun drawImage(c: Canvas, item: ImageItem, y: Float) {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(item.file, o)
+        var sample = 1
+        while (o.outWidth / (sample * 2) >= item.width * 2) sample *= 2
+        val bmp = BitmapFactory.decodeFile(item.file, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
+        try {
+            val dst = RectF(MARGIN + 16f, y, MARGIN + 16f + item.width, y + item.height)
+            c.drawBitmap(bmp, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+        } finally {
+            bmp.recycle()
         }
     }
 

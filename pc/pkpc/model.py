@@ -41,6 +41,8 @@ TEMPLATES: dict[str, Template] = {t.name: t for t in [
              "Protokoll des Elterngesprächs", ("Gesprächsführung", "Protokollführung")),
     Template("SUPERVISION", "Supervision", "Fall- oder Teamsupervision, anonymisiert",
              "Protokoll der Supervision", ("Supervisionsleitung", "Protokollführung"), True),
+    Template("TELEFONAT", "Telefonat / Gesprächsnotiz", "Zwei Gesprächspartner: Anliegen, Absprachen, Rückruf",
+             "Gesprächsnotiz", ()),
 ]}
 
 

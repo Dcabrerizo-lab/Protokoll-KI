@@ -37,6 +37,7 @@ TEMPLATE_RULES = {
     'HILFEPLANGESPRAECH': 'Template care planning meeting (§ 36 SGB VIII): topics with these titles, as far as discussed: "Background and progress", "Views of those involved", "Goals", "Agreed support", "Responsibilities", "Next appointment". Goals concrete and verifiable, support with type and extent, responsibilities with name or office, the next appointment with date or time. Name the child or young person only by first name or initials as in the conversation. Professional and respectful wording, no speculation.',
     'TEAMSITZUNG': 'Template team meeting: one topic per item discussed, in chronological order, with a short factual title. Agreements that apply to everyone belong in "decisions". Always state dates with date or time.',
     'ELTERNGESPRAECH': 'Template parent meeting: topics with these titles, as far as discussed: "Occasion", "Staff perspective", "Parents\' perspective", "Agreements", "Next appointment". Report perspectives separately and neutrally. Every agreement also in "decisions". Respectful wording, no judgement of parents or child.',
+    'TELEFONAT': 'Template phone call/call note: conversation between two people. Topics with these titles, as far as discussed: "Reason for the call", "Points discussed", "Agreements", "Call-back and next steps". For every statement and commitment state clearly which of the two people makes it. Take over phone numbers, dates and deadlines exactly as stated.',
     'SUPERVISION': 'Template supervision: one topic per case or concern with the title "Case: <initials>" or "Concern: <short title>". Points, as far as discussed: "Question: …", "Insights: …", "Next steps: …". Never full names of clients, patients or residents, only initials (e.g. "Ms M."). Personal matters within the team only in substance and without judgement.',
 }
 TEMPLATE_LABELS = {
@@ -50,6 +51,7 @@ TEMPLATE_LABELS = {
     'TEAMSITZUNG': 'Team meeting',
     'ELTERNGESPRAECH': 'Parent meeting',
     'SUPERVISION': 'Supervision',
+    'TELEFONAT': 'Phone call',
 }
 
 

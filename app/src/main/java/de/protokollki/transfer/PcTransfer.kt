@@ -88,13 +88,18 @@ object PcTransfer {
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
             listOfNotNull(m.templateChoice.custom))
+        // Fotos der Notizen mitnehmen (der PC zeigt sie an und exportiert sie)
+        val photos = m.notes.mapNotNull { n ->
+            val f = de.protokollki.data.MeetingNotes.imageFile(m.id, n)?.takeIf { it.exists() } ?: return@mapNotNull null
+            n.image!! to { f.inputStream() as java.io.InputStream? }
+        }.toMap()
         if (compressed != null) {
-            compressed.inputStream().use { PcPackage.write(out, info, it, PcPackage.AUDIO_M4A) }
+            compressed.inputStream().use { PcPackage.write(out, info, it, PcPackage.AUDIO_M4A, photos) }
             return
         }
         val audio = File(m.audioFile).takeIf { !m.audioDeleted && it.exists() && it.length() > 44 }
-        if (audio != null) audio.inputStream().use { PcPackage.write(out, info, it) }
-        else PcPackage.write(out, info, null)
+        if (audio != null) audio.inputStream().use { PcPackage.write(out, info, it, photos = photos) }
+        else PcPackage.write(out, info, null, photos = photos)
     }
 
     // ------------------------------------------------------------------ Import
@@ -129,7 +134,9 @@ object PcTransfer {
         val tmpAudio = File(tmpDir, "audio.wav")
         try {
             val contents = context.contentResolver.openInputStream(uri)?.use { input ->
-                PcPackage.read(input) { audio -> tmpAudio.outputStream().use { audio.copyTo(it, 1 shl 16) } }
+                PcPackage.read(input, photoSink = { name, data ->
+                    File(tmpDir, name).apply { parentFile?.mkdirs() }.outputStream().use { data.copyTo(it) }
+                }) { audio -> tmpAudio.outputStream().use { audio.copyTo(it, 1 shl 16) } }
             } ?: throw IllegalArgumentException("Die Datei konnte nicht geöffnet werden.")
             val incoming = contents.meeting
             // Eigene Vorlage aus der Datei übernehmen, falls auf dem Handy unbekannt (vorhandene bleiben)
@@ -146,6 +153,13 @@ object PcTransfer {
                 val target = File(MeetingRepository.dirFor(incoming.id), "audio.wav")
                 if (hasAudio) moveFile(tmpAudio, target)
                 PcPackage.asNew(incoming, target.absolutePath, hasAudio).also { MeetingRepository.save(it) }
+            }
+            // Fotos der Notizen in den Ordner der Besprechung (vorhandene bleiben)
+            File(tmpDir, "notes").listFiles()?.forEach { f ->
+                val dst = File(MeetingRepository.dirFor(result.id), "notes/${f.name}")
+                if (!dst.exists() && de.protokollki.data.safeNoteImage("notes/${f.name}")) {
+                    dst.parentFile?.mkdirs(); moveFile(f, dst)
+                }
             }
             applyFollowUps(result)
             result

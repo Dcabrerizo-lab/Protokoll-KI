@@ -33,15 +33,82 @@ internal object DocxWriter {
     private const val ACCENT = "4F46E5"
     private const val TEXT_WIDTH = 9638 // A4 (11906) minus 2 × 1134 Twips Rand
 
+    /** Eingebettetes Foto: Datei, Endung (jpeg/png), Maße in EMU. */
+    internal class Media(val bytes: ByteArray, val ext: String, val cx: Long, val cy: Long)
+
     fun write(blocks: List<Block>, out: OutputStream) {
         val zip = ZipOutputStream(out)
-        put(zip, "[Content_Types].xml", contentTypes())
+        val media = mutableListOf<Media>()
+        val doc = document(blocks, media)
+        put(zip, "[Content_Types].xml", contentTypes(media))
         put(zip, "_rels/.rels", rootRels())
-        put(zip, "word/_rels/document.xml.rels", documentRels())
-        put(zip, "word/document.xml", document(blocks))
+        put(zip, "word/_rels/document.xml.rels", documentRels(media))
+        put(zip, "word/document.xml", doc)
         put(zip, "word/styles.xml", styles())
+        media.forEachIndexed { i, m ->
+            zip.putNextEntry(ZipEntry("word/media/image${i + 1}.${m.ext}"))
+            zip.write(m.bytes)
+            zip.closeEntry()
+        }
         zip.finish()
         zip.flush()
+    }
+
+    /** Pixelmaße aus dem Dateikopf (PNG: IHDR, JPEG: SOF-Marker), null wenn unbekannt. */
+    internal fun imageSize(b: ByteArray): Pair<Int, Int>? {
+        fun u16(i: Int) = ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
+        fun u32(i: Int) = (u16(i).toLong() shl 16 or u16(i + 2).toLong()).toInt()
+        if (b.size > 24 && b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte()) {
+            return u32(16) to u32(20)
+        }
+        if (b.size > 4 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) {
+            var i = 2
+            while (i + 9 < b.size) {
+                if (b[i] != 0xFF.toByte()) { i++; continue }
+                val marker = b[i + 1].toInt() and 0xFF
+                if (marker == 0xD8 || marker == 0x01 || marker in 0xD0..0xD7) { i += 2; continue }
+                val len = u16(i + 2)
+                if (marker in 0xC0..0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+                    return u16(i + 7) to u16(i + 5)
+                }
+                i += 2 + len
+            }
+        }
+        return null
+    }
+
+    private const val EMU_PER_TWIP = 635L
+    private const val IMAGE_MAX_W = (TEXT_WIDTH - 284) * EMU_PER_TWIP
+    private const val IMAGE_MAX_H = 3_240_000L   // 9 cm
+
+    private fun media(file: String?): Media? {
+        if (file == null) return null
+        val f = java.io.File(file)
+        if (!f.exists() || f.length() > 20_000_000) return null
+        val bytes = f.readBytes()
+        val (w, h) = imageSize(bytes) ?: return null
+        if (w <= 0 || h <= 0) return null
+        val ext = if (bytes[0] == 0x89.toByte()) "png" else "jpeg"
+        // 96 dpi: 9525 EMU je Pixel, auf Textbreite und 9 cm Höhe begrenzt
+        val scale = minOf(1.0, IMAGE_MAX_W.toDouble() / (w * 9525L), IMAGE_MAX_H.toDouble() / (h * 9525L))
+        return Media(bytes, ext, (w * 9525L * scale).toLong(), (h * 9525L * scale).toLong())
+    }
+
+    private fun image(sb: StringBuilder, m: Media, index: Int) {
+        val id = index + 1
+        sb.append("<w:p><w:pPr><w:keepNext/><w:ind w:left=\"284\"/><w:spacing w:before=\"120\" w:after=\"40\"/></w:pPr><w:r><w:drawing>")
+        sb.append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
+        sb.append("<wp:extent cx=\"").append(m.cx).append("\" cy=\"").append(m.cy).append("\"/>")
+        sb.append("<wp:docPr id=\"").append(id).append("\" name=\"Foto ").append(id).append("\"/>")
+        sb.append("<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">")
+        sb.append("<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">")
+        sb.append("<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">")
+        sb.append("<pic:nvPicPr><pic:cNvPr id=\"").append(id).append("\" name=\"image").append(id).append('.').append(m.ext)
+            .append("\"/><pic:cNvPicPr/></pic:nvPicPr>")
+        sb.append("<pic:blipFill><a:blip r:embed=\"rIdImg").append(id).append("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>")
+        sb.append("<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"").append(m.cx).append("\" cy=\"").append(m.cy)
+            .append("\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>")
+        sb.append("</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>")
     }
 
     private fun put(zip: ZipOutputStream, name: String, content: String) {
@@ -52,10 +119,12 @@ internal object DocxWriter {
 
     private const val XML_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
 
-    private fun contentTypes() = XML_HEAD +
+    private fun contentTypes(media: List<Media> = emptyList()) = XML_HEAD +
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
         "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+        (if (media.any { it.ext == "jpeg" }) "<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>" else "") +
+        (if (media.any { it.ext == "png" }) "<Default Extension=\"png\" ContentType=\"image/png\"/>" else "") +
         "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
         "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>" +
         "</Types>"
@@ -65,17 +134,22 @@ internal object DocxWriter {
         "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
         "</Relationships>"
 
-    private fun documentRels() = XML_HEAD +
+    private fun documentRels(media: List<Media> = emptyList()) = XML_HEAD +
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
         "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+        media.mapIndexed { i, m ->
+            "<Relationship Id=\"rIdImg${i + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image${i + 1}.${m.ext}\"/>"
+        }.joinToString("") +
         "</Relationships>"
 
     // ------------------------------------------------------------------ document.xml
 
-    internal fun document(blocks: List<Block>): String {
+    internal fun document(blocks: List<Block>, media: MutableList<Media> = mutableListOf()): String {
         val sb = StringBuilder()
         sb.append(XML_HEAD)
-        sb.append("<w:document xmlns:w=\"").append(W_NS).append("\"><w:body>")
+        sb.append("<w:document xmlns:w=\"").append(W_NS)
+            .append("\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"")
+            .append(" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"><w:body>")
         for (bl in blocks) {
             when (bl) {
                 is Block.Title -> {
@@ -96,13 +170,19 @@ internal object DocxWriter {
                 is Block.Table -> table(sb, bl)
                 is Block.Utterance -> para(
                     sb, null,
-                    listOf(
+                    (if (bl.marked) listOf(Run("$MARK_SIGN ", bold = true, color = "D97706")) else emptyList()) + listOf(
                         Run(bl.speaker, bold = true, color = ACCENT),
                         Run(" [${bl.time}]: ", color = "6B7280"),
                         Run(bl.text),
                     ),
                 )
                 is Block.Note -> para(sb, "Note", listOf(Run(bl.text)))
+                is Block.Remark -> para(sb, "Remark", listOf(Run(bl.label + ": ", bold = true), Run(bl.text)))
+                is Block.Image -> {
+                    media(bl.file)?.let { m -> media += m; image(sb, m, media.size - 1) }
+                    para(sb, "Caption", listOf(Run(bl.caption)))
+                    if (bl.ocr.isNotBlank()) para(sb, "Caption", listOf(Run(bl.ocr)))
+                }
                 is Block.Signatures -> signatures(sb, bl)
             }
         }
@@ -289,6 +369,16 @@ internal object DocxWriter {
                 rPr = "<w:color w:val=\"374151\"/>",
             ) +
             pStyle("TableText", "Table Text", builtIn = false, pPr = "<w:spacing w:after=\"0\"/>") +
+            pStyle(
+                "Remark", "Remark", builtIn = false,
+                pPr = "<w:spacing w:after=\"60\"/><w:ind w:left=\"284\"/>",
+                rPr = "<w:color w:val=\"374151\"/>",
+            ) +
+            pStyle(
+                "Caption", "caption",
+                pPr = "<w:spacing w:after=\"60\"/><w:ind w:left=\"284\"/>",
+                rPr = "<w:i/><w:iCs/><w:color w:val=\"6B7280\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>",
+            ) +
             pStyle(
                 "Note", "Note", builtIn = false,
                 pPr = "<w:spacing w:before=\"480\"/>",

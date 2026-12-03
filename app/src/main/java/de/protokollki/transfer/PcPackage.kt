@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream
  * und offenen Aufgaben für den Abgleich, ggf. der eigenen Vorlage unter `templates`) und `audio.wav`. Gleiches Format wie pc/pkpc/package.py.
  * An den Hausserver geht statt `audio.wav` die komprimierte `audio.m4a` (AAC, ~15 statt 115 MB je
  * Stunde); ältere Leser übergehen den Eintrag, der Server macht daraus wieder WAV.
+ * Fotos der Notizen liegen unter ihrem Namen aus der Besprechung (`notes/<id>.jpg`); ältere Leser übergehen sie.
  * Keine android.*-Abhängigkeiten (per JVM-Unit-Test prüfbar).
  */
 object PcPackage {
@@ -75,12 +76,23 @@ object PcPackage {
      * Schreibt das Paket. [audio] wird gestreamt (lange Aufnahmen: über 100 MB).
      * [audioName]: [AUDIO_WAV] oder [AUDIO_M4A] (schon komprimiert, wird nur gespeichert).
      */
-    fun write(out: OutputStream, info: JSONObject, audio: InputStream?, audioName: String = AUDIO_WAV) {
+    fun write(out: OutputStream, info: JSONObject, audio: InputStream?, audioName: String = AUDIO_WAV,
+              photos: Map<String, () -> InputStream?> = emptyMap()) {
         ZipOutputStream(out.buffered()).use { z ->
             z.setLevel(1)
             z.putNextEntry(ZipEntry("protokoll.json"))
             z.write(info.toString(1).toByteArray(Charsets.UTF_8))
             z.closeEntry()
+            // Fotos (JPEG, schon gepackt) vor der Tonspur: Leser finden sie ohne die große Datei zu überspringen
+            for ((name, open) in photos) {
+                if (!de.protokollki.data.safeNoteImage(name)) continue
+                val inp = open() ?: continue
+                z.setLevel(0)
+                z.putNextEntry(ZipEntry(name))
+                inp.use { it.copyTo(z, 1 shl 16) }
+                z.closeEntry()
+                z.setLevel(1)
+            }
             if (audio != null) {
                 if (audioName != AUDIO_WAV) z.setLevel(0)   // AAC lässt sich nicht weiter packen
                 z.putNextEntry(ZipEntry(audioName))
@@ -94,14 +106,17 @@ object PcPackage {
      * Liest das Paket. `audio.wav` wird an [audioSink] übergeben (falls vorhanden), der Rest
      * zurückgegeben. Wirft [IllegalArgumentException] bei fremden oder zu neuen Dateien.
      */
-    fun read(input: InputStream, audioSink: (InputStream) -> Unit): Contents {
+    fun read(input: InputStream, photoSink: (String, InputStream) -> Unit = { _, _ -> },
+             audioSink: (InputStream) -> Unit): Contents {
         var info: JSONObject? = null
         ZipInputStream(input.buffered()).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break
-                when (e.name) {
-                    "protokoll.json" -> info = JSONObject(z.readBytes().toString(Charsets.UTF_8))
-                    "audio.wav" -> audioSink(NonClosing(z))
+                when {
+                    e.name == "protokoll.json" -> info = JSONObject(z.readBytes().toString(Charsets.UTF_8))
+                    e.name == "audio.wav" -> audioSink(NonClosing(z))
+                    // Nur Fotos mit sicherem Namen (kein Pfad außerhalb des Besprechungsordners)
+                    de.protokollki.data.safeNoteImage(e.name) -> photoSink(e.name, NonClosing(z))
                 }
                 z.closeEntry()
             }
@@ -151,9 +166,27 @@ object PcPackage {
             location = incoming.location, chair = incoming.chair, minuteTaker = incoming.minuteTaker,
             // Markierungen entstehen bei der Aufnahme: beide Seiten zusammenführen (ältere PC-Versionen kennen sie nicht)
             highlights = (local.highlights + incoming.highlights).distinct().sorted(),
+            notes = mergeNotes(local.notes, incoming.notes),
+            phoneCall = local.phoneCall || incoming.phoneCall,
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )
+    }
+
+    /**
+     * Notizen beider Seiten zusammenführen: gleiche Id = Text/erkannter Text von der Gegenseite (dort evtl.
+     * bearbeitet), Bild bleibt; neue Notizen kommen dazu. Auf einer Seite gelöschte Notizen bleiben erhalten
+     * (lieber eine Notiz zu viel als eine verlorene).
+     */
+    fun mergeNotes(local: List<de.protokollki.data.MeetingNote>, incoming: List<de.protokollki.data.MeetingNote>):
+        List<de.protokollki.data.MeetingNote> {
+        val byId = incoming.associateBy { it.id }
+        val merged = local.map { l ->
+            byId[l.id]?.let { i -> l.copy(text = i.text, ocr = i.ocr.ifBlank { l.ocr }, atSec = i.atSec,
+                image = l.image ?: i.image) } ?: l
+        }
+        val known = local.map { it.id }.toSet()
+        return (merged + incoming.filter { it.id !in known }).sortedBy { it.atSec }
     }
 
     /** Neue Besprechung aus dem Paket (z. B. am PC aufgenommen). */
