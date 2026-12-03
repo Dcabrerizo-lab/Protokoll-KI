@@ -9,6 +9,7 @@ internal object EnTexts {
 
     private fun common() = mapOf(
         "Entsperren nicht möglich." to "Unlock not possible.",
+        "Ins Team geben" to "Share with team",
         "Die Datei konnte nicht gelesen werden." to "The file could not be read.",
         "Datei wird importiert …" to "Importing file …",
         "Die Datei wird für die Offline-Verarbeitung vorbereitet." to "The file is being prepared for offline processing.",
