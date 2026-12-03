@@ -1,0 +1,7 @@
+# Grafikkarte für den gemeinsamen Inferenzdienst (NVIDIA Container Toolkit nötig)
+services:
+  llm:
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]

@@ -3,9 +3,9 @@ name: Hausserver
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["pc/**", ".github/workflows/hausserver.yml"]
+    paths: ["pc/**", "deploy/**", ".github/workflows/hausserver.yml"]
   pull_request:
-    paths: ["pc/**", ".github/workflows/hausserver.yml"]
+    paths: ["pc/**", "deploy/**", ".github/workflows/hausserver.yml"]
   workflow_dispatch:
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
 
       - name: Unit-Tests Hausserver, Anbindungen und Meeting-Bot (mit echtem Browser)
         working-directory: pc
-        run: python -m pytest -q -rs tests/test_hausserver.py tests/test_hausserver_anbindungen.py tests/test_meetingbot.py tests/test_pc_anbindungen.py
+        run: python -m pytest -q -rs tests/test_hausserver.py tests/test_hausserver_anbindungen.py tests/test_meetingbot.py tests/test_pc_anbindungen.py tests/test_llm_extern.py
 
       - name: llama-server und Testmodell laden
         working-directory: pc
@@ -71,3 +71,81 @@ jobs:
           export PK_LLAMA_SERVER="$PWD/build/llama/llama-server"
           timeout 50m python tools/hausserver_e2e.py ../scripts/e2e/meeting.wav
           grep -h "Gegenprüfung" "$PK_DATA_DIR/hausserver/hausserver.log" || true
+
+  # Mietserver (deploy/mietserver): echtes Abbild, echte Skripte, zwei Mandanten, gemeinsamer Inferenzdienst
+  # (llama.cpp ohne GPU, kleines Testmodell). Prüft Trennung der Mandanten und vollständiges Löschen.
+  mietserver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pc/requirements*.txt
+
+      - name: Abhängigkeiten für das Prüfprogramm
+        working-directory: pc
+        run: |
+          sudo apt-get update && sudo apt-get install -y libportaudio2 openssl
+          python -m pip install -r requirements.txt -r requirements-hausserver.txt
+
+      - name: Einrichten (einrichten.sh --weiter ohne GPU, Abbild bauen, Modelle laden, Inferenzdienst)
+        working-directory: deploy/mietserver
+        run: |
+          cat > .env <<ENV
+          PK_ROOT=$RUNNER_TEMP/pk
+          PK_PUBLIC_HOST=127.0.0.1
+          PK_MODEL_SET=kompakt
+          LLM_MODEL=qwen2.5-1.5b-instruct-q4_k_m.gguf
+          LLM_CTX=16384
+          LLM_PARALLEL=2
+          LLM_EXTRA=
+          PK_GPU=0
+          LLAMA_TAG=server
+          PK_MEM=6g
+          PK_SHM=2g
+          BOT=0
+          ENV
+          sudo PK_ROOT="$RUNNER_TEMP/pk" bash einrichten.sh --weiter
+          sudo ls -la "$RUNNER_TEMP/pk" "$RUNNER_TEMP/pk/geheim"
+
+      - name: Zwei Mandanten anlegen
+        working-directory: deploy/mietserver
+        run: |
+          sudo bash mandant.sh neu kunde-a
+          sudo bash mandant.sh neu kunde-b
+          sudo bash mandant.sh liste
+          sudo bash mandant.sh zugang kunde-a | sed 's/t=.*/t=***/'
+          # Daten getrennt: eigener Benutzer je Mandant, Ordner nur für ihn
+          sudo stat -c '%n %U %a' "$RUNNER_TEMP"/pk/mandanten/*/data
+
+      - name: Ende-zu-Ende (Koppeln, Auftrag, Trennung, Löschen)
+        working-directory: pc
+        env:
+          PYTHONPATH: ${{ github.workspace }}/pc
+        run: |
+          sudo -E env "PATH=$PATH" timeout 45m python tools/mietserver_e2e.py "$RUNNER_TEMP/pk" 127.0.0.1 \
+            ../scripts/e2e/meeting.wav kunde-a:8443 kunde-b:8444
+
+      - name: Inferenzdienst ohne Internet und ohne offenen Port
+        run: |
+          if docker port protokoll-ki-llm-1 | grep -q .; then echo "llm veröffentlicht einen Port"; exit 1; fi
+          if docker exec protokoll-ki-llm-1 curl -s -m 10 https://example.com >/dev/null; then
+            echo "Inferenzdienst erreicht das Internet"; exit 1; fi
+          echo "OK: kein Port, kein Internet"
+
+      - name: Mandant löschen
+        working-directory: deploy/mietserver
+        run: |
+          echo kunde-b | sudo bash mandant.sh loeschen kunde-b
+          test ! -e "$RUNNER_TEMP/pk/mandanten/kunde-b"
+          sudo bash mandant.sh liste
+
+      - name: Protokolle bei Fehler
+        if: failure()
+        working-directory: deploy/mietserver
+        run: |
+          sudo docker compose logs --no-color --tail 200 || true

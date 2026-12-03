@@ -1303,6 +1303,8 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     haus.urls = [f"{scheme}://{a}:{real_port}" for a in addrs]
     extra = extra_urls(haus.cfg, real_port) if tls else []
     haus.urls += [u for u in extra if u not in haus.urls]
+    if extra and os.environ.get("PK_PUBLIC_ONLY") == "1":
+        haus.urls = list(extra)       # Container/Mietserver: interne Adressen gehören nicht in den Kopplungslink
     hosts = [urllib.parse.urlparse(u).hostname for u in extra]
     addrs = addrs + [h for h in hosts if h and h not in addrs]
     if tls:
@@ -1317,12 +1319,39 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     return srv
 
 
+def download_only(s: catalog.ModelSet) -> int:
+    """Lädt das Paket in PK_MODELS_DIR (fortsetzbar). 0 = vollständig, 1 = Fehler."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if catalog.is_installed(s):
+        log.info("Modelle %s sind vollständig.", s.id)
+        return 0
+    d = catalog.Downloader()
+    d.start(s)
+    time.sleep(0.2)
+    last = ""
+    while d.running:
+        snap = d.snapshot()
+        if snap["status"] != last:
+            last = snap["status"]
+            log.info("%s", last)
+        time.sleep(2)
+    if d.error or not catalog.is_installed(s):
+        log.error("%s", d.error or "Modelle unvollständig")
+        return 1
+    log.info("Modelle %s vollständig geladen.", s.id)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="protokoll-ki-hausserver", description=__doc__.split("\n")[0])
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8443)
     ap.add_argument("--no-download", action="store_true", help="Modelle nicht automatisch laden")
+    ap.add_argument("--download-only", action="store_true",
+                    help="nur die Modelle laden und beenden (Mietserver: gemeinsamer, danach schreibgeschützter Ordner)")
     a = ap.parse_args(argv)
+    if a.download_only:
+        return download_only(server_set())
     root = app_data() / "hausserver"
     root.mkdir(parents=True, exist_ok=True)
     os.chmod(root, 0o700)
