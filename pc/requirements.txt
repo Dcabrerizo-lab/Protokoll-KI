@@ -16,3 +16,5 @@ psutil>=5.9
 pyinstaller>=6.10
 pillow>=10
 pytest>=8
+# Zeitzonen-Daten für Tests (zoneinfo unter Windows), Apache-2.0
+tzdata>=2024.1; sys_platform == "win32"
