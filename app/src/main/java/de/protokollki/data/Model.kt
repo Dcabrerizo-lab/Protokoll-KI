@@ -24,7 +24,19 @@ enum class ProtocolTemplate(
     UEBERGABE("Übergabe", "Schicht- oder Dienstübergabe je Person", "Übergabeprotokoll",
         listOf("Übergebende Fachkraft", "Übernehmende Fachkraft")),
     VEREINSSITZUNG("Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit", "Sitzungsprotokoll",
-        listOf("Sitzungsleitung", "Protokollführung"));
+        listOf("Sitzungsleitung", "Protokollführung")),
+    HILFEPLANGESPRAECH("Hilfeplangespräch", "Ziele, Hilfen, Zuständigkeiten (§ 36 SGB VIII)", "Protokoll des Hilfeplangesprächs",
+        listOf("Fallführende Fachkraft", "Protokollführung")),
+    TEAMSITZUNG("Teamsitzung", "Themen, Absprachen, Aufgaben im Team", "Protokoll der Teamsitzung",
+        listOf("Moderation", "Protokollführung")),
+    ELTERNGESPRAECH("Elterngespräch", "Anlass, Sichtweisen, Vereinbarungen", "Protokoll des Elterngesprächs",
+        listOf("Gesprächsführung", "Protokollführung")),
+    SUPERVISION("Supervision", "Fall- oder Teamsupervision, anonymisiert", "Protokoll der Supervision",
+        listOf("Supervisionsleitung", "Protokollführung"));
+
+    /** Hier wird über Klienten gesprochen: angesprochene Personen und Gesundheitsangaben gelten als sensibel. */
+    val concernsClients: Boolean
+        get() = this == FALLBESPRECHUNG || this == UEBERGABE || this == HILFEPLANGESPRAECH || this == SUPERVISION
 
     companion object {
         fun of(name: String?): ProtocolTemplate =
@@ -122,12 +134,42 @@ data class Meeting(
     val chair: String = "",                         // Sitzungsleitung / Leitung
     val minuteTaker: String = "",                   // Protokollführung
     val importedFrom: String? = null,               // Dateiname, wenn aus altem Protokoll (PDF/Word/Text) importiert
+    val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
 ) {
     fun speakerName(id: Int): String =
         speakers.firstOrNull { it.id == id }?.name ?: "Person ${id + 1}"
 
     val isBusy get() = status == MeetingStatus.QUEUED ||
         status == MeetingStatus.TRANSCRIBING || status == MeetingStatus.SUMMARIZING
+
+    /** Indizes der Redebeiträge mit einer markierten Stelle, siehe [highlightedSegments]. */
+    fun highlightedSegmentIndices(): Set<Int> = highlightedSegments(segments, highlights)
+}
+
+/**
+ * Redebeiträge, in die eine während der Aufnahme markierte Stelle ([highlights], Sekunden) fällt.
+ * Liegt die Markierung in einer Sprechpause, zählt der Beitrag direkt davor (bis 10 s zurück: man
+ * markiert meist, nachdem etwas Wichtiges gesagt wurde), sonst der direkt danach (bis 3 s).
+ * Gleiche Regel wie pc/pkpc/model.py (highlighted_segments).
+ */
+fun highlightedSegments(segments: List<Segment>, highlights: List<Float>): Set<Int> {
+    if (highlights.isEmpty() || segments.isEmpty()) return emptySet()
+    val out = sortedSetOf<Int>()
+    for (h in highlights) {
+        val inside = segments.indices.filter { segments[it].start <= h && h <= segments[it].end }
+        if (inside.isNotEmpty()) {
+            out.addAll(inside)
+            continue
+        }
+        val before = segments.indices.filter { segments[it].end <= h }.maxByOrNull { segments[it].end }
+        if (before != null && h - segments[before].end <= 10f) {
+            out.add(before)
+            continue
+        }
+        val after = segments.indices.filter { segments[it].start >= h }.minByOrNull { segments[it].start }
+        if (after != null && segments[after].start - h <= 3f) out.add(after)
+    }
+    return out
 }
 
 // ---------------------------------------------------------------- JSON
@@ -152,6 +194,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("template", template.name)
     put("location", location); put("chair", chair); put("minuteTaker", minuteTaker)
     put("importedFrom", importedFrom)
+    put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -249,6 +292,10 @@ fun meetingFromJson(o: JSONObject): Meeting {
         chair = o.optString("chair", ""),
         minuteTaker = o.optString("minuteTaker", ""),
         importedFrom = if (o.isNull("importedFrom")) null else o.optString("importedFrom"),
+        highlights = o.optJSONArray("highlights").let { a ->
+            if (a == null) emptyList()
+            else (0 until a.length()).map { a.optDouble(it, Double.NaN) }.filterNot { it.isNaN() }.map { it.toFloat() }
+        },
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)

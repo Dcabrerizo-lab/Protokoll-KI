@@ -3,7 +3,9 @@
   python tools/get_llama.py build/llama            Windows x64 (llama-server.exe + DLLs)
   python tools/get_llama.py build/llama linux      Linux x64 (llama-server + lib*.so*)
 
-Sucht in den neuesten Releases das erste mit passenden Archiven. GH_TOKEN wird genutzt, falls vorhanden.
+Nimmt die getestete Version PINNED (Ergebnisse der kleinen Modelle hängen an der llama.cpp-Version, ein
+ungeprüftes Update hat am 02.12.2026 die Aufgabenerkennung im Ende-zu-Ende-Test verschlechtert). Eine andere
+Version: PK_LLAMA_TAG=b1234, die neueste: PK_LLAMA_TAG=latest. GH_TOKEN wird genutzt, falls vorhanden.
 """
 import io
 import json
@@ -17,6 +19,8 @@ import zipfile
 from pathlib import Path
 
 REPO = "ggml-org/llama.cpp"
+PINNED = "b12900"   # zuletzt mit allen Ende-zu-Ende-Tests grün (01.12.2026)
+TAG = os.environ.get("PK_LLAMA_TAG", PINNED)
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "build/llama")
 PLATFORM = sys.argv[2] if len(sys.argv) > 2 else ("windows" if sys.platform == "win32" else "linux")
 EXE = "llama-server.exe" if PLATFORM == "windows" else "llama-server"
@@ -80,7 +84,10 @@ def extract(data: bytes, name: str) -> None:
                 shutil.copyfile(src, OUT / base)
 
 
-releases = json.loads(get(f"https://api.github.com/repos/{REPO}/releases?per_page=30"))
+if TAG == "latest":
+    releases = json.loads(get(f"https://api.github.com/repos/{REPO}/releases?per_page=30"))
+else:
+    releases = [json.loads(get(f"https://api.github.com/repos/{REPO}/releases/tags/{TAG}"))]
 for rel in releases:
     assets = rel.get("assets", [])
     cpu = pick(assets, "cpu")

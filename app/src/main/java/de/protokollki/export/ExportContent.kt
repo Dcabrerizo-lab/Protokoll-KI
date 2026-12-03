@@ -331,7 +331,13 @@ internal fun mdEscape(s: String): String {
     return sb.toString()
 }
 
-internal fun renderMarkdown(blocks: List<Block>): String {
+internal const val MINDMAP_HEADING = "Mindmap"
+
+/**
+ * Markdown-Ausgabe. Ist [mindMap] gesetzt (Mermaid-`mindmap`, siehe
+ * [de.protokollki.engine.MindMap.mermaidOrNull]), steht es als Abschnitt „Mindmap“ vor dem Fußhinweis.
+ */
+internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): String {
     val sb = StringBuilder()
     var lastWasList = false
     fun endList() {
@@ -368,7 +374,14 @@ internal fun renderMarkdown(blocks: List<Block>): String {
                 sb.append("**").append(mdEscape(bl.speaker)).append("** [").append(bl.time).append("]: ")
                     .append(mdEscape(bl.text)).append("\n\n")
             }
-            is Block.Note -> { endList(); sb.append("---\n\n*").append(mdEscape(bl.text)).append("*\n") }
+            is Block.Note -> {
+                endList()
+                if (!mindMap.isNullOrBlank()) {
+                    sb.append("## ").append(MINDMAP_HEADING).append("\n\n```mermaid\n")
+                        .append(mindMap.trimEnd()).append("\n```\n\n")
+                }
+                sb.append("---\n\n*").append(mdEscape(bl.text)).append("*\n")
+            }
             is Block.Signatures -> {
                 endList()
                 // Eine Zeile nur aus Unterstrichen wäre in Markdown eine Trennlinie – daher maskiert

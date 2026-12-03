@@ -1,0 +1,3 @@
+# Zusätzlich für den Hausserver (python -m pkpc.hausserver)
+segno>=1.6        # QR-Code zum Koppeln auf der Verwaltungsseite (reines Python, BSD)
+cryptography>=42      # geschützter Modus für Gremien (AES-256-GCM), Apache-2.0/BSD

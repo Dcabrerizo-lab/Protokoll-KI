@@ -173,6 +173,8 @@ class LocalLlm:
         }
         if grammar:
             body["grammar"] = grammar
+        if os.environ.get("PK_LLM_SEED"):       # feste Zufallsfolge: reproduzierbare Testläufe
+            body["seed"] = int(os.environ["PK_LLM_SEED"])
         c = self._conn(timeout=3600)
         c.request("POST", "/v1/chat/completions", body=json.dumps(body).encode(),
                   headers={"Content-Type": "application/json"})

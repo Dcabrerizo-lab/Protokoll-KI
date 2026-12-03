@@ -207,7 +207,7 @@ fun SettingsScreen(
                     Column(Modifier.padding(16.dp)) {
                         Text("Einrichtung", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Erscheint im Kopf formaler Protokolle (Dienst-, Fallbesprechung, Übergabe, Vereinssitzung).",
+                            "Erscheint im Kopf formaler Protokolle (alle Vorlagen außer „Allgemein“).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -366,6 +366,8 @@ fun SettingsScreen(
             }
 
             // ------------------------------------------------ Speicher & Gerät
+            item(key = "houseServer") { HouseServerGroup() }
+
             item(key = "device") {
                 SettingsGroup("Speicher & Gerät") {
                     InfoRow(Icons.Filled.Memory, "Arbeitsspeicher", formatRam(ms.ramGb))

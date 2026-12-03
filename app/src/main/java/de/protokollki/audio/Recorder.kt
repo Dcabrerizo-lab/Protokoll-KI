@@ -31,6 +31,7 @@ data class RecState(
     val paused: Boolean = false,
     val elapsedMs: Long = 0,
     val levels: List<Float> = emptyList(), // letzte ~120 Pegel 0..1
+    val highlights: List<Float> = emptyList(), // markierte Stellen dieser Aufnahme (Sekunden)
 )
 
 /**
@@ -118,6 +119,23 @@ object Recorder {
         if (!_state.value.active) return
         paused = false
         _state.update { it.copy(paused = false) }
+    }
+
+    /**
+     * Markiert die aktuelle Stelle der laufenden Aufnahme als wichtig (auch pausiert möglich) und
+     * speichert sie sofort in der Besprechung. Liefert die Sekunde oder null, wenn keine Aufnahme läuft.
+     * Ein zweites Tippen innerhalb von 1,5 s zählt nicht doppelt.
+     */
+    fun mark(): Float? {
+        val s = _state.value
+        val id = s.meetingId
+        if (!s.active || id == null) return null
+        val sec = s.elapsedMs / 1000f
+        val last = s.highlights.lastOrNull()
+        if (last != null && sec - last < 1.5f) return last
+        _state.update { if (it.meetingId == id) it.copy(highlights = it.highlights + sec) else it }
+        MeetingRepository.update(id) { m -> m.copy(highlights = (m.highlights + sec).distinct().sorted()) }
+        return sec
     }
 
     @Synchronized

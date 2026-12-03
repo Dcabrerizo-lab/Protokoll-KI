@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
+import de.protokollki.engine.MindMap
 import de.protokollki.privacy.Redactor
 import java.io.File
 import java.io.FileOutputStream
@@ -49,7 +50,7 @@ object Exporter {
             when (f) {
                 ExportFormat.PDF -> ProtocolPdf.write(blocks, src.title.ifBlank { "Protokoll" }, tmp)
                 ExportFormat.DOCX -> FileOutputStream(tmp).use { DocxWriter.write(blocks, it) }
-                ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks), Charsets.UTF_8)
+                ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks, MindMap.mermaidOrNull(src)), Charsets.UTF_8)
                 ExportFormat.TEXT -> tmp.writeText(renderPlainText(blocks), Charsets.UTF_8)
             }
             moveInto(tmp, file)

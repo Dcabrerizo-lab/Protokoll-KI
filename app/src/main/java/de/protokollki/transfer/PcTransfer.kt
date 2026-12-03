@@ -3,6 +3,8 @@ package de.protokollki.transfer
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
+import de.protokollki.audio.AudioCompressor
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingRepository
@@ -25,19 +27,46 @@ import java.util.zip.ZipInputStream
  */
 object PcTransfer {
 
-    /** Erstellt die Austauschdatei im Export-Ordner (für Teilen über den FileProvider). */
-    suspend fun createPackage(context: Context, m: Meeting): File = withContext(Dispatchers.IO) {
+    /**
+     * Erstellt die Austauschdatei im Export-Ordner (für Teilen über den FileProvider).
+     * [compressAudio]: Aufnahme als AAC statt WAV (Hausserver, ~15 statt 115 MB je Stunde); klappt
+     * das Komprimieren nicht, kommt wie bisher die WAV-Datei hinein. [onProgress] (Anteil des
+     * Komprimierens) -> false bricht ab.
+     */
+    suspend fun createPackage(
+        context: Context, m: Meeting, compressAudio: Boolean = false,
+        onProgress: (Float) -> Boolean = { true },
+    ): File = withContext(Dispatchers.IO) {
         val dir = Exporter.exportDir(context)
         val file = File(dir, sanitizeFileName(m.title) + PcPackage.EXT)
         val tmp = File(dir, file.name + ".tmp")
+        val compressed = if (compressAudio) compressForUpload(context, m, onProgress) else null
         try {
-            tmp.outputStream().use { writeTo(it, m) }
+            tmp.outputStream().use { writeTo(it, m, compressed) }
             Exporter.moveInto(tmp, file)
         } catch (e: Exception) {
             tmp.delete()
             throw IllegalStateException("Die Datei für den PC konnte nicht erstellt werden: ${e.message}", e)
+        } finally {
+            compressed?.delete()
         }
         file
+    }
+
+    /** Aufnahme als .m4a in den Cache; null = nicht möglich (dann wird WAV gesendet). Abbruch wirft. */
+    private fun compressForUpload(context: Context, m: Meeting, onProgress: (Float) -> Boolean): File? {
+        val src = File(m.audioFile).takeIf { !m.audioDeleted && it.exists() && it.length() > 44 } ?: return null
+        val dst = File(context.cacheDir, "upload-" + m.id + AudioCompressor.EXT)
+        return try {
+            if (AudioCompressor.compress(src, dst, onProgress)) dst else null
+        } catch (e: AudioCompressor.Cancelled) {
+            dst.delete()
+            throw e
+        } catch (e: Throwable) {
+            Log.w("PcTransfer", "Komprimieren fehlgeschlagen, sende WAV: ${e.message}")
+            dst.delete()
+            null
+        }
     }
 
     /** Schreibt die Austauschdatei direkt an einen vom Nutzer gewählten Ort (z. B. „Download“). */
@@ -52,12 +81,16 @@ object PcTransfer {
     fun share(context: Context, file: File, m: Meeting) =
         Exporter.shareFile(context, file, PcPackage.MIME, m.title, "An PC senden")
 
-    private fun writeTo(out: java.io.OutputStream, m: Meeting) {
+    private fun writeTo(out: java.io.OutputStream, m: Meeting, compressed: File? = null) {
         val s = AppSettings.state.value
         val open = if (s.trackTasks) TaskTracker.candidatesFor(m).map { (om, t) ->
             PcPackage.OpenTaskRef(t.id, om.id, t.text, t.owner)
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open)
+        if (compressed != null) {
+            compressed.inputStream().use { PcPackage.write(out, info, it, PcPackage.AUDIO_M4A) }
+            return
+        }
         val audio = File(m.audioFile).takeIf { !m.audioDeleted && it.exists() && it.length() > 44 }
         if (audio != null) audio.inputStream().use { PcPackage.write(out, info, it) }
         else PcPackage.write(out, info, null)
@@ -119,7 +152,7 @@ object PcTransfer {
     }
 
     /** Am PC als erledigt erkannte Aufgaben früherer Besprechungen auch auf dem Handy abhaken. */
-    private fun applyFollowUps(m: Meeting) {
+    internal fun applyFollowUps(m: Meeting) {
         val date = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN).format(Date(m.createdAt))
         m.followUps.filter { it.done }.forEach { f ->
             val origin = MeetingRepository.get(f.meetingId) ?: return@forEach

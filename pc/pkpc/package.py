@@ -6,6 +6,9 @@ Ein ZIP-Archiv mit
                    "openTasks": [{"taskId", "meetingId", "text", "owner"}],
                    "meeting": <Besprechung im JSON-Format der App>}
 - audio.wav (16 kHz mono), entfällt bei gelöschtem Audio.
+  Statt audio.wav darf audio.m4a (AAC) oder audio.opus stehen: so schickt das Handy die Aufnahme
+  an den Hausserver (rund 15 statt 115 MB je Stunde, wichtig über 4G/5G). Beim Lesen wird sie
+  wieder zu audio.wav (16 kHz mono); ältere Leser übergehen den unbekannten Eintrag.
 """
 from __future__ import annotations
 
@@ -18,6 +21,8 @@ from .model import Meeting, meeting_from_json, meeting_to_json
 
 EXT = ".protokoll"
 FORMAT = "protokoll-ki"
+# komprimierte Tonspur (vom Handy an den Hausserver); audio.wav hat Vorrang
+COMPRESSED_AUDIO = ("audio.m4a", "audio.opus", "audio.ogg")
 
 
 @dataclass
@@ -55,19 +60,35 @@ def read(path: str | Path, audio_target: Path | None) -> Package:
         if int(info.get("version", 1)) > 1:
             raise ValueError("Diese Datei stammt aus einer neueren Version. Bitte Protokoll KI aktualisieren.")
         m = meeting_from_json(info["meeting"])
-        if audio_target is not None and "audio.wav" in z.namelist():
+        names = z.namelist()
+        if audio_target is not None and "audio.wav" in names:
             audio_target.parent.mkdir(parents=True, exist_ok=True)
             with z.open("audio.wav") as src, open(audio_target, "wb") as out:
-                while True:
-                    b = src.read(1 << 20)
-                    if not b:
-                        break
-                    out.write(b)
+                _copy(src, out)
+            m.audio_file = str(audio_target)
+        elif audio_target is not None and (packed := next((n for n in COMPRESSED_AUDIO if n in names), None)):
+            audio_target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = audio_target.with_name(audio_target.stem + ".packed" + Path(packed).suffix)
+            try:
+                with z.open(packed) as src, open(tmp, "wb") as out:
+                    _copy(src, out)
+                from .audio import convert_to_wav16k
+                convert_to_wav16k(tmp, audio_target)
+            finally:
+                tmp.unlink(missing_ok=True)
             m.audio_file = str(audio_target)
         s = info.get("settings") or {}
         return Package(m, str(s.get("language") or "de"), [str(v) for v in s.get("vocabulary") or []],
                        str(s.get("organization") or ""), list(info.get("openTasks") or []),
                        str(info.get("createdBy") or ""))
+
+
+def _copy(src, out) -> None:
+    while True:
+        b = src.read(1 << 20)
+        if not b:
+            break
+        out.write(b)
 
 
 def write(path: str | Path, pkg: Package, audio: Path | None) -> Path:
