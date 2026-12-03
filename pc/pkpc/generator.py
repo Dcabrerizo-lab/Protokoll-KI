@@ -159,6 +159,9 @@ CUSTOM_RULE_TAIL = """Je Abschnitt alle passenden Punkte aus dem Gespräch als v
 
 NO_ENTRY = "Keine Angaben."
 
+# Besprechung in einer weiteren Sprache (nicht Deutsch/Englisch): Protokoll in derselben Sprache (nur PC/Hausserver)
+LANGUAGE_RULE = """Sprache: Das Gespräch wurde auf %s geführt. Schreibe alle Texte im JSON ("zusammenfassung", "titel", "punkte", "beschluesse", "offene_punkte", "aufgabe") auf %s. Namen, Zahlen und Zeitangaben unverändert übernehmen."""
+
 
 def custom_rule(t: CustomTemplate) -> str | None:
     """Regel einer eigenen Vorlage (wie customRule in der App); steht hinter dem gleichbleibenden Prompt-Anfang."""
@@ -303,6 +306,9 @@ class ProtocolGenerator:
             if sections:
                 g = sections_grammar(sections)
                 s_grammar = compact(g) if self.compact_json else g
+        if self.language not in ("de", "en", "", "auto"):
+            from .versions import language_name
+            extras += "\n" + LANGUAGE_RULE % (language_name(self.language), language_name(self.language))
         notes_header = header + "\n" + HIGHLIGHT_NOTES_RULE if marked else header
         raws: list[str] = []
         if want_summary:

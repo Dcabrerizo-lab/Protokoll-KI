@@ -1,6 +1,7 @@
 package de.protokollki.export
 
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingVersion
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.data.TemplateChoice
@@ -270,8 +271,27 @@ internal fun buildBlocks(
         }
     }
     if (formal && template.signatures.isNotEmpty()) b += Block.Signatures(signatureLines(m), t(SIGNATURE_PLACE_DATE))
+    consentNote(m, tz)?.let { b += Block.Paragraph(it) }
     b += Block.Note(t(FOOTER_NOTE))
     return b
+}
+
+/**
+ * Einwilligungsvermerk am Ende des Protokolls (gleicher Wortlaut wie pc/pkpc/approval.py, consent_note):
+ * „Einwilligung der Anwesenden eingeholt am 03.12.2026 14:05 (gesprochen, 0:00–0:12)“ bzw.
+ * „… (abgehakt: Anna, Ben)“. null = keine Einwilligung erfasst.
+ */
+internal fun consentNote(m: Meeting, tz: TimeZone = TimeZone.getDefault()): String? {
+    val c = m.consent ?: return null
+    val at = if (c.at > 0) " am " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).also { it.timeZone = tz }.format(Date(c.at)) else ""
+    val head = "Einwilligung der Anwesenden eingeholt$at"
+    fun mmss(sec: Float): String {
+        val t = if (sec.isNaN() || sec < 0f) 0 else sec.toInt()
+        return "${t / 60}:${"%02d".format(t % 60)}"
+    }
+    if (c.method == de.protokollki.data.MeetingConsent.METHOD_SPOKEN) return "$head (gesprochen, ${mmss(c.audioStart)}–${mmss(c.audioEnd)})"
+    val names = c.participants.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+    return if (names.isEmpty()) "$head (abgehakt)" else "$head (abgehakt: $names)"
 }
 
 // ------------------------------------------------------------------ Text / Markdown
@@ -422,4 +442,48 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
         }
     }
     return sb.toString()
+}
+
+// ------------------------------------------------------------------ weitere Fassungen
+
+/** Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ (wie pc/pkpc/export.py). */
+internal fun versionFileBase(m: Meeting, v: MeetingVersion): String =
+    sanitizeFileName("${sanitizeFileName(m.title)} (${de.protokollki.engine.Versions.label(v)})")
+
+private val MD_NUM = Regex("^([0-9]{1,3})[.)]\\s+(.*)$")
+
+/**
+ * Fassung als eigene Abschnitte (eigenes Dokument): Titel, Datum, Text (Überschriften „##“,
+ * Listen „-“/„1.“), Hinweis. Übersetzungen tragen Art und Titel übersetzt in der ersten Zeile.
+ */
+internal fun versionBlocks(m: Meeting, v: MeetingVersion, tz: TimeZone = TimeZone.getDefault()): List<Block> {
+    var lines = v.text.trim().split("\n")
+    val first = lines.firstOrNull()?.trim().orEmpty()
+    val kind: String
+    val title: String
+    if (first.startsWith("# ") && first.contains(": ")) {
+        kind = first.substring(2).substringBefore(": ")
+        title = first.substring(2).substringAfter(": ")
+        lines = lines.drop(1)
+    } else {
+        kind = de.protokollki.engine.Versions.label(v)
+        title = m.title.ifBlank { "Besprechung" }
+    }
+    val b = mutableListOf<Block>(Block.Title(kind, title),
+        Block.Meta("Datum", SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).apply { timeZone = tz }.format(Date(m.createdAt))),
+        Block.Divider)
+    for (raw in lines) {
+        val line = raw.trim()
+        if (line.isEmpty()) continue
+        val num = MD_NUM.find(line)
+        b += when {
+            line.startsWith("### ") -> Block.SubHeading(line.substring(4).trim())
+            line.startsWith("## ") || line.startsWith("# ") -> Block.Heading(line.trimStart('#').trim())
+            line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> Block.Bullet(line.substring(2).trim())
+            num != null -> Block.Numbered(num.groupValues[1].toInt(), num.groupValues[2].trim())
+            else -> Block.Paragraph(line)
+        }
+    }
+    b += Block.Note(FOOTER_NOTE)
+    return b
 }

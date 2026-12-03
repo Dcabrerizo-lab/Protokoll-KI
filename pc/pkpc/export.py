@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .kalender import write_tasks_csv
 from .model import PROTOCOL_MODES, Meeting, template_of
 from .paths import resource
 
@@ -30,6 +31,7 @@ class Block:
     rows: list[list[str]] = field(default_factory=list)
     weights: list[float] = field(default_factory=list)
     lines: list[tuple[str, str]] = field(default_factory=list)
+    images: list[tuple[str, bytes]] = field(default_factory=list)   # vermerk: Unterschriften (Name, PNG)
 
 
 def participants(m: Meeting) -> list[str]:
@@ -73,11 +75,36 @@ def _chair(signatures) -> str:
     return next((s for s in signatures if s != MINUTE_TAKER_ROLE), "Leitung")
 
 
-def build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block]:
+def build_blocks(m: Meeting, organization: str = "", custom=None, note: str = "") -> list[Block]:
     """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden.
-    Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben."""
+    Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben.
+    note: zusätzliche Kopfzeile „Hinweis“ (z. B. Einwilligung bei Online-Besprechungen)."""
     blocks = _build_blocks(m, organization, custom)
-    return _english(m, blocks) if m.language == "en" else blocks
+    if note.strip():
+        at = next((i for i, bl in enumerate(blocks) if bl.kind == "divider"), len(blocks))
+        blocks.insert(at, Block("meta", note.strip(), label="Hinweis"))
+    blocks = _english(m, blocks) if m.language == "en" else blocks
+    vermerke = _vermerke(m)
+    if vermerke:                        # Einwilligung und Freigabe am Ende, vor dem Hinweis zur KI
+        at = len(blocks) - 1 if blocks and blocks[-1].kind == "note" else len(blocks)
+        blocks[at:at] = vermerke
+    return blocks
+
+
+def _vermerke(m: Meeting) -> list[Block]:
+    """Einwilligungs- und Freigabevermerk (approval.py); ohne Einwilligung/Freigabe: nichts."""
+    from . import approval
+    out = []
+    c = approval.consent_note(m)
+    if c:
+        out.append(Block("vermerk", c))
+    a = approval.approval_note(m)
+    if a:
+        out.append(Block("vermerk", a, images=approval.signature_images(m)))
+        more = approval.signer_names(m)
+        if more:
+            out.append(Block("vermerk", "Unterschrieben von " + ", ".join(more)))
+    return out
 
 
 def _english(m: Meeting, blocks: list[Block]) -> list[Block]:
@@ -94,6 +121,8 @@ def _english(m: Meeting, blocks: list[Block]) -> list[Block]:
                 bl.text = f"{total} sec" if total < 60 else (f"{h} h {mi} min" if h else f"{mi} min")
             elif bl.label == "Uhrzeit":
                 bl.text = bl.text.replace(" Uhr", "")
+            elif bl.label == "Hinweis":
+                bl.text = tx(bl.text)
             bl.label = tx(bl.label)
         elif bl.kind == "title":
             bl.label = tx(bl.label)
@@ -305,6 +334,8 @@ def render_markdown(blocks: list[Block], mindmap: str | None = None) -> str:
             for role, name in bl.lines:
                 out.append(f"\n{_md(SIGNATURE_LINE)}  \n{bl.text or SIGNATURE_PLACE_DATE}  \n**{_md(role)}**"
                            + (f" ({_md(name)})" if name else "") + "\n\n")
+        elif k == "vermerk":
+            out.append(f"\n{_md(bl.text)}\n\n")
         elif k == "note":
             if mindmap and mindmap.strip():
                 out.append(f"\n## {MINDMAP_HEADING}\n\n```mermaid\n{mindmap.rstrip()}\n```\n\n")
@@ -420,6 +451,20 @@ def write_docx(blocks: list[Block], path: Path) -> Path:
                 r = p.add_run((bl.text or SIGNATURE_PLACE_DATE) + "\n")
                 r.font.size, r.font.color.rgb = Pt(9), grey
                 p.add_run(_sig_label(role, name))
+        elif k == "vermerk":
+            p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(6)
+            r = p.add_run(bl.text)
+            r.bold = True
+            for name, png in bl.images:
+                import io
+                try:
+                    doc.add_picture(io.BytesIO(png), width=Cm(5))
+                except Exception:  # noqa: BLE001  defektes Bild: Vermerk bleibt
+                    continue
+                q = doc.add_paragraph()
+                rr = q.add_run(name)
+                rr.font.size, rr.font.color.rgb = Pt(9), grey
         elif k == "note":
             doc.add_paragraph()
             p = doc.add_paragraph()
@@ -574,6 +619,22 @@ def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") 
                 pdf.set_text_color(20, 20, 20)
                 pdf.set_font(F, "", 10)
                 pdf.cell(W, 5, txt(_sig_label(role, name)), **nl)
+        elif k == "vermerk":
+            pdf.ln(3)
+            pdf.set_font(F, "B", 10)
+            pdf.multi_cell(W, 5.5, txt(bl.text), **nl)
+            for name, png in bl.images:
+                import io
+                if pdf.get_y() > pdf.h - 45:
+                    pdf.add_page()
+                try:
+                    pdf.image(io.BytesIO(png), x=pdf.l_margin, w=50)
+                except Exception:  # noqa: BLE001  defektes Bild: Vermerk bleibt
+                    continue
+                pdf.set_font(F, "", 8.5)
+                pdf.set_text_color(107, 114, 128)
+                pdf.cell(W, 4.5, txt(name), **nl)
+                pdf.set_text_color(20, 20, 20)
         elif k == "note":
             pdf.ln(5)
             pdf.set_font(F, "I", 8.5)
@@ -586,9 +647,9 @@ def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") 
     return path
 
 
-def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) -> dict[str, Path]:
+def export_all(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "") -> dict[str, Path]:
     folder.mkdir(parents=True, exist_ok=True)
-    blocks = build_blocks(m, organization, custom)
+    blocks = build_blocks(m, organization, custom, note)
     base = sanitize_file_name(m.title)
     out = {
         "docx": write_docx(blocks, folder / f"{base}.docx"),
@@ -599,6 +660,109 @@ def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) ->
     md.write_text(render_markdown(blocks, mindmap_mermaid(m)), encoding="utf-8")
     out["md"] = md
     out.update(export_extras(m, folder))
+    if m.tasks:
+        # Aufgabenliste für Excel, Planner oder Notion (nur Datei, nichts verlässt den PC)
+        out["csv"] = write_tasks_csv(m, folder / f"{base} (Aufgaben).csv")
+    if m.versions:                      # weitere Fassungen: je eine eigene Datei (ohne Fassungen: nichts Neues)
+        out.update(export_versions(m, folder))
+    return out
+
+
+# ------------------------------------------------------------------ geschwärzte Ausgabe
+
+REDACTED_SUFFIX = " (geschwärzt)"
+
+
+def export_redacted(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "",
+                    terms: list[str] | None = None, keep: list[str] | None = None,
+                    extra_terms: list[str] | None = None) -> dict[str, Path]:
+    """„Geschwärzt exportieren“: Word, PDF und Markdown mit geschwärzten Texten (redact.py, wie die App),
+    dazu die weiteren Fassungen. Dateiname aus dem geschwärzten Titel, damit auch er keinen Namen verrät.
+    Rückgabe mit Schlüsseln „redacted-…“ (stehen in den Ausgabedateien und werden mit gelöscht)."""
+    from . import redact
+    r = redact.redact(m, extra_terms, keep, terms)
+    folder.mkdir(parents=True, exist_ok=True)
+    blocks = build_blocks(r, organization, custom, note)
+    base = sanitize_file_name(sanitize_file_name(r.title) + REDACTED_SUFFIX)
+    out = {
+        "redacted-docx": write_docx(blocks, folder / f"{base}.docx"),
+        "redacted-pdf": write_pdf(blocks, folder / f"{base}.pdf", r.title or "Protokoll",
+                                  "Page" if r.language == "en" else "Seite"),
+    }
+    md = folder / f"{base}.md"
+    md.write_text(render_markdown(blocks, mindmap_mermaid(r)), encoding="utf-8")
+    out["redacted-md"] = md
+    for i, v in enumerate(r.versions):
+        if not v.text.strip():
+            continue
+        vb = version_blocks(r, v)
+        vp = folder / f"{sanitize_file_name(version_file_base(r, v) + REDACTED_SUFFIX)}.md"
+        vp.write_text(render_markdown(vb), encoding="utf-8")
+        out[f"redacted-version{i + 1}-md"] = vp
+    return out
+
+
+# ------------------------------------------------------------------ weitere Fassungen
+
+def version_file_base(m: Meeting, v) -> str:
+    """Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ oder „Teamsitzung (Kurzfassung)“."""
+    from . import versions
+    return sanitize_file_name(f"{sanitize_file_name(m.title)} ({versions.label(v)})")
+
+
+_MD_NUM = re.compile(r"^(\d{1,3})[.)]\s+(.*)$")
+
+
+def version_blocks(m: Meeting, v) -> list[Block]:
+    """Fassung als Abschnitte: Titel, Datum, Text (Überschriften „##“, Listen „-“/„1.“), Hinweis."""
+    from . import versions
+    lines = v.text.strip().split("\n")
+    first = lines[0].strip() if lines else ""
+    if first.startswith("# ") and ": " in first:        # Übersetzung: übersetzte Art und Titel
+        kind, title = first[2:].split(": ", 1)
+        lines = lines[1:]
+    else:
+        kind, title = versions.label(v), m.title or "Besprechung"
+    b = [Block("title", title, kind), Block("meta", f"{_dt(m.created_at):%d.%m.%Y}", "Datum"), Block("divider")]
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        num = _MD_NUM.match(line)
+        if line.startswith("### "):
+            b.append(Block("sub", line[4:].strip()))
+        elif line.startswith("## ") or line.startswith("# "):
+            b.append(Block("heading", line.lstrip("#").strip()))
+        elif line[:2] in ("- ", "* ", "• "):
+            b.append(Block("bullet", line[2:].strip()))
+        elif num:
+            b.append(Block("num", num.group(2).strip(), number=int(num.group(1))))
+        else:
+            b.append(Block("para", line))
+    b.append(Block("note", FOOTER_NOTE))
+    return b
+
+
+def export_versions(m: Meeting, folder: Path) -> dict[str, Path]:
+    """Je Fassung eine Markdown-Datei, Übersetzungen zusätzlich als Word-Dokument, Fachsystem-Entwürfe
+    (Pflegebericht, Hilfeplan, Arztbrief, Übergabe) zusätzlich als Text fürs Fachsystem (.txt, ohne
+    Markdown, Windows-Zeilenenden) zum Einfügen in Pflege-, Praxis- oder Jugendhilfesoftware."""
+    from . import versions
+    out: dict[str, Path] = {}
+    for i, v in enumerate(m.versions):
+        if not v.text.strip():
+            continue
+        base = version_file_base(m, v)
+        blocks = version_blocks(m, v)
+        md = folder / f"{base}.md"
+        md.write_text(render_markdown(blocks), encoding="utf-8")
+        out[f"version{i + 1}-md"] = md
+        if v.kind == "uebersetzung":
+            out[f"version{i + 1}-docx"] = write_docx(blocks, folder / f"{base}.docx")
+        if v.kind in versions.FACH_KINDS:
+            txt = folder / f"{base}.txt"
+            txt.write_bytes(versions.to_fachsystem_text(v.text, crlf=True).encode("utf-8-sig"))
+            out[f"version{i + 1}-txt"] = txt
     return out
 
 

@@ -16,7 +16,7 @@ sourceSets {
             include("de/protokollki/eval/**", "de/protokollki/hoststub/**",
                 "de/protokollki/engine/ProtocolGenerator.kt", "de/protokollki/engine/TranscriptRules.kt",
                 "de/protokollki/engine/DateResolver.kt", "de/protokollki/engine/Language.kt",
-                "de/protokollki/i18n/Texts.kt", "de/protokollki/i18n/EnTexts.kt",
+                "de/protokollki/i18n/Texts.kt", "de/protokollki/i18n/EnTexts.kt", "de/protokollki/i18n/EnEditTexts.kt",
                 "de/protokollki/engine/EnglishRules.kt", "de/protokollki/engine/EnglishProtocol.kt",
                 "de/protokollki/engine/Vocabulary.kt", "de/protokollki/engine/Fachkorrektur.kt", "de/protokollki/engine/Branchenwortschatz.kt", "de/protokollki/data/Model.kt",
                 "de/protokollki/data/CustomTemplates.kt", "de/protokollki/data/Branche.kt")

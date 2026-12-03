@@ -364,12 +364,14 @@ object TokenAlign {
 
     /**
      * Fenster je Sprecherabschnitt (für nicht deutsche Besprechungen): jeder Abschnitt der Sprechererkennung
-     * einzeln, um [pad] Sekunden in die Pausen erweitert (ohne Überlappung), lange Abschnitte in Stücke
-     * bis [maxLen]. Messung englische Szenarien: Wortfehler 17,9 % (feste Fenster 15–25 s, ganze Sätze
-     * anderer Stimmen fehlten) → 3,8 %.
+     * einzeln, um [pad] Sekunden in die Pausen erweitert (ohne Überlappung). Lange Abschnitte (Monologe) werden
+     * in Stücke bis [maxLen] geteilt, mit [quietest] an der leisesten Stelle zwischen [maxLen] - 10 s und
+     * [maxLen] (wie die festen Fenster, nicht mitten im Wort), ohne [quietest] hart. Messung englische
+     * Szenarien: Wortfehler 17,9 % (feste Fenster 15–25 s, ganze Sätze anderer Stimmen fehlten) → 3,8 %; mit
+     * Nachprüfung wortloser Lücken ([Transcriber.recognizeWindow], 03.12.) 5,5 % → 3,1 %.
      */
     fun turnWindows(turns: List<Pair<Float, Float>>, totalSec: Float, pad: Float = 0.2f,
-                    maxLen: Float = WINDOW_MAX): List<Pair<Float, Float>> {
+                    maxLen: Float = WINDOW_MAX, quietest: ((Float, Float) -> Float)? = null): List<Pair<Float, Float>> {
         val sorted = turns.filter { it.second > it.first }.sortedBy { it.first }
         val out = mutableListOf<Pair<Float, Float>>()
         for ((i, t) in sorted.withIndex()) {
@@ -378,8 +380,28 @@ object TokenAlign {
             var s = maxOf(t.first - pad, prevEnd, 0f)
             val e = minOf(t.second + pad, maxOf(t.second, (t.second + nextStart) / 2f), totalSec)
             if (e - s <= 0.05f) continue
-            while (e - s > maxLen) { out += s to s + maxLen; s += maxLen }
+            while (e - s > maxLen) {
+                val cut = quietest?.invoke(s + maxLen - 10f, s + maxLen)?.coerceIn(s + maxLen - 10f, s + maxLen) ?: (s + maxLen)
+                out += s to cut
+                s = cut
+            }
             out += s to e
+        }
+        return out
+    }
+
+    /**
+     * Sprecherabschnitte für [turnWindows]: Abschnitte, zwischen denen keine Pause von mindestens [minGap] s liegt
+     * (Durcheinanderreden; [Transcriber.planChunks] schneidet Überlappungen auf null Abstand), bleiben in einem
+     * Fenster. Ein Schnitt mitten in überlappender Sprache schneidet Wörter an: Testszenario Durcheinander
+     * (deutsch) 24,9 % Wortfehler je Abschnitt, 19,2 % zusammengefasst, englische Szenarien 3,1 % → 2,9 %.
+     */
+    fun joinOverlapping(turns: List<Transcriber.Turn>, minGap: Float = 0.1f): List<Pair<Float, Float>> {
+        val out = mutableListOf<Pair<Float, Float>>()
+        for (t in turns.sortedBy { it.start }) {
+            val last = out.lastOrNull()
+            if (last != null && t.start - last.second < minGap) out[out.size - 1] = last.first to maxOf(last.second, t.end)
+            else out += t.start to t.end
         }
         return out
     }

@@ -4,6 +4,7 @@
   ProtokollKI.exe datei.protokoll Datei übernehmen (auch per Doppelklick / „Öffnen mit“)
   ProtokollKI.exe --cli AUDIO     ohne Fenster auswerten (für automatische Tests)
   ProtokollKI --hausserver        als Hausserver für Handys und PCs im eigenen Netz (pkpc/hausserver.py)
+  ProtokollKI --mcp               lokaler MCP-Server (stdin/stdout, nur lesend) für KI-Programme (docs/anbindungen.md)
 """
 from __future__ import annotations
 
@@ -155,6 +156,9 @@ def cli(args: list[str]) -> int:
 
 def main() -> int:
     args = sys.argv[1:]
+    if args and args[0] == "--mcp":                   # MCP über stdin/stdout: stdout bleibt dem Protokoll
+        from pkpc import mcp
+        return mcp.main(args[1:])
     if sys.stdout is None or sys.stderr is None:      # Programm ohne Konsole (Windows)
         from pkpc.paths import app_data
         out = open(app_data() / "konsole.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
@@ -207,12 +211,12 @@ def main() -> int:
     app.window = win
 
     def on_closing():
-        if app.rec.active:
+        if app.recording():
             app.stop_recording()
         return True
     win.events.closing += on_closing
     webview.start(private_mode=False, storage_path=str(Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ProtokollKI" / "webview"))
-    if app.rec.active:
+    if app.recording():
         app.stop_recording()
     app.proc.cancel()
     return 0

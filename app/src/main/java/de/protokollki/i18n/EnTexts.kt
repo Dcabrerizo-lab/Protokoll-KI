@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * EnTextsTest (alle tr/trf-Schlüssel der Hauptwege). In Teilen angelegt (Methodengröße der JVM).
  */
 internal object EnTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1400).apply { putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1400).apply { putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()) } }
 
     private fun common() = mapOf(
         "Entsperren nicht möglich." to "Unlock not possible.",

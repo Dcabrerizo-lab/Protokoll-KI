@@ -15,9 +15,10 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from dataclasses import replace
 
-from . import __version__, branchen, catalog, core, hardware, package, recorder
-from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json
+from . import __version__, approval, branchen, catalog, core, edits, hardware, online, package, recorder
+from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_from_json, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
 log = logging.getLogger("pkpc")
@@ -30,7 +31,13 @@ class App:
         self.lib = core.Library(root)
         self.docs = documents_dir()
         self.proc = core.Processor(self.lib, self.settings, self.docs)
+        # Löschfristen: beim Start und danach stündlich
+        self.retention = core.Retention(self.lib, self.settings, root, rewrite=self.proc.write_outputs,
+                                        busy=lambda mid: mid in self.proc.queued or mid == self.proc.current)
+        self.retention.start()
         self.rec = recorder.Recorder()
+        self.online = online.OnlineRecorder()      # Online-Besprechung: Mikrofon + Systemton
+        self.meeting_app: str | None = None         # erkanntes Besprechungsprogramm (nutzt gerade das Mikrofon)
         self.dl = catalog.Downloader()
         self.pending: list[dict] = []
         self.token = secrets.token_urlsafe(16)
@@ -38,11 +45,32 @@ class App:
         self._ids: dict[tuple[str, float], str | None] = {}
         self.last_seen = time.time()
         threading.Thread(target=self._watch_downloads, daemon=True).start()
+        threading.Thread(target=self._watch_meetings, daemon=True).start()
         hardware.warm_up()
+
+    def recording(self) -> bool:
+        """Läuft eine Aufnahme (Mikrofon oder Online-Besprechung, nicht die Pegel-Vorschau)?"""
+        return bool(self.rec.active or (self.online.active and not self.online.preview))
+
+    def recorder_state(self) -> dict:
+        if self.online.active and not self.online.preview:
+            return self.online.state()
+        return {**self.rec.state(), "online": False}
 
     def busy(self) -> bool:
         """Läuft gerade etwas, das nicht abgebrochen werden darf?"""
-        return bool(self.rec.active or self.proc.queued or self.dl.snapshot().get("running"))
+        return bool(self.recording() or self.proc.queued or self.dl.snapshot().get("running"))
+
+    def _watch_meetings(self) -> None:
+        """Besprechungsprogramm erkennen, das gerade das Mikrofon nutzt (Vorschlag „Online-Besprechung aufnehmen“)."""
+        if os.environ.get("PK_NO_MEETING_DETECT") == "1":
+            return
+        while True:
+            try:
+                self.meeting_app = None if self.recording() else online.detect_meeting()
+            except Exception:  # noqa: BLE001
+                self.meeting_app = None
+            time.sleep(5)
 
     def quit_when_idle(self, idle_sec: float = 300) -> None:
         """Im Browser-Betrieb (Linux): beenden, wenn kein Fenster mehr offen ist und nichts mehr läuft."""
@@ -99,7 +127,8 @@ class App:
                 "mode": m.mode, "template": self.lib.template_id(m),
                 "taskCount": len(m.tasks), "openTasks": sum(1 for t in m.tasks if not t.done),
                 "speakerCount": len(m.speakers),
-                "source": self.lib.extra.get(m.id, {}).get("source", "")}
+                "source": self.lib.extra.get(m.id, {}).get("source", ""),
+                "keep": self.retention.kept(m.id), "audioDeleted": m.audio_deleted}
 
     def state(self) -> dict:
         s = self.settings.value
@@ -108,7 +137,8 @@ class App:
         return {
             "version": __version__,
             "meetings": [self.meeting_brief(m) for m in self.lib.all()],
-            "recorder": self.rec.state(),
+            "recorder": self.recorder_state(),
+            "meetingApp": self.meeting_app,
             "pending": self.pending,
             "models": {
                 "ready": active is not None, "active": active.id if active else None,
@@ -126,7 +156,9 @@ class App:
             "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
-                         "fachGenauer": s.fach_genauer},
+                         "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
+                         "audioRetentionDays": s.audio_retention_days,
+                         "meetingRetentionDays": s.meeting_retention_days},
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
@@ -151,7 +183,81 @@ class App:
         d["folder"] = self.lib.extra.get(mid, {}).get("folder", "")
         d["hasAudio"] = bool(m.audio_file) and Path(m.audio_file).exists()
         d["timing"] = self.lib.extra.get(mid, {}).get("timing", {})
+        d["contentHash"] = approval.content_hash(m)
+        d["approvalValid"] = approval.approval_valid(m)
+        d["keep"] = self.retention.kept(mid)
         return d
+
+    def editor_name(self) -> str:
+        """Name für den Verlauf bei Änderungen am PC (eigener Name aus den Einstellungen)."""
+        return (getattr(self.settings.value, "own_name", "") or "").strip() or "PC"
+
+    def approve(self, mid: str, body: dict) -> dict:
+        """Protokoll freigeben (Name, optional Unterschrift als Base64-PNG)."""
+        m = self.lib.get(mid)
+        if m is None:
+            raise ValueError("Besprechung nicht gefunden.")
+        if m.status != "DONE":
+            raise ValueError("Nur fertige Protokolle können freigegeben werden.")
+        by = str(body.get("by") or "").strip() or self.editor_name()
+        sig = str(body.get("signature") or "")
+        out = self.lib.update(mid, lambda x: approval.approve(x, by, sig))
+        self.proc.write_outputs(out)
+        return {"approval": meeting_to_json(out)["approval"], "approvalValid": approval.approval_valid(out)}
+
+    # ------------------------------------------------------------ Datenschutz
+
+    def set_keep(self, mid: str, keep: bool) -> None:
+        """„Nicht automatisch löschen“: von den Löschfristen ausgenommen."""
+        m = self.lib.get(mid)
+        if m is not None:
+            self.lib.save(m, {"keep": bool(keep)})
+
+    def delete_meeting(self, mid: str) -> None:
+        """Löschen von Hand: Aufnahme überschrieben, Eintrag im Löschprotokoll; Dateien im Ergebnisordner
+        bleiben (wie bisher, die gehören dann der Nutzerin)."""
+        if self.lib.get(mid) is not None:
+            self.retention.delete_meeting(mid, "von Hand gelöscht", outputs=False)
+
+    def redact_preview(self, mid: str, body: dict) -> dict:
+        from . import redact
+        m = self.lib.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        suggested = redact.suggested_terms(m)
+        terms = body.get("terms")
+        if not isinstance(terms, list):
+            terms = [s["term"] for s in suggested]
+        keep = [str(k) for k in body.get("keep") or []]
+        found = redact.preview(m, keep=keep, terms=[str(t) for t in terms])
+        return {"suggested": suggested, "terms": terms,
+                "findings": [{"original": o, "replacement": r} for o, r in found]}
+
+    def export_redacted(self, mid: str, body: dict) -> dict:
+        """„Geschwärzt exportieren“: <Titel> (geschwärzt).docx/.pdf/.md in den Ergebnisordner."""
+        from . import export
+        from .english import CONSENT_NOTE
+        m = self.lib.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        terms = body.get("terms")
+        terms = [str(t) for t in terms] if isinstance(terms, list) else None
+        keep = [str(k) for k in body.get("keep") or []]
+        lang = self.proc.language(mid)
+        mm = m.copy(language=lang if lang in ("de", "en") else "de")
+        ex = self.lib.extra.get(mid, {})
+        folder = Path(ex["folder"]) if ex.get("folder") else core.output_folder(m, self.docs)
+        note = CONSENT_NOTE if ex.get("consent") and self.settings.value.consent_note else ""
+        files = export.export_redacted(mm, folder, self.settings.value.organization, self.lib.custom_template(m),
+                                       note, terms=terms, keep=keep)
+        out = {k: str(v) for k, v in files.items()}
+        self.lib.save(m, {"folder": str(folder), "files": {**(ex.get("files") or {}), **out}})
+        return {"files": out, "folder": str(folder)}
+
+    def export_deletion_log(self) -> str:
+        p = self.docs / "Löschprotokoll.csv"
+        p.write_bytes(self.retention.log.csv().encode("utf-8-sig"))
+        return str(p)
 
     # ------------------------------------------------------------ Aktionen
 
@@ -162,6 +268,9 @@ class App:
         self._scan()
         if done:
             self.proc.write_outputs(m)
+            # fertiges Protokoll vom Handy mit Wunsch nach weiteren Fassungen („Am PC erstellen“)
+            if self.lib.extra.get(m.id, {}).get("versions") and self.proc.model_set() is not None:
+                self.proc.enqueue_versions(m.id)
         return {"id": m.id, "done": done}
 
     def process(self, body: dict) -> None:
@@ -185,10 +294,19 @@ class App:
                 kw["language"] = body["language"]
             return m.copy(**kw)
         self.lib.update(mid, ch)
+        if body.get("keepEdits") is False:     # „Alles neu erstellen“: Handänderungen verwerfen
+            self.lib.update(mid, edits.clear_protocol_edits)
+        # neu erstellen ändert den Inhalt: Freigabe aufheben, freigegebener Stand bleibt im Verlauf
+        self.lib.update(mid, lambda m: approval.demote(m, m, self.editor_name(), approval.NOTE_REGENERATED))
         self.proc.enqueue(mid, summary_only=bool(body.get("summaryOnly")))
 
     def update_meeting(self, mid: str, body: dict) -> None:
-        def ch(m: Meeting) -> Meeting:
+        def ch(orig: Meeting) -> Meeting:
+            # nach einer Freigabe: Änderung am Inhalt -> Verlaufseintrag, Status zurück auf Entwurf
+            return approval.after_edit(orig, change(orig), self.editor_name())
+
+        def change(m: Meeting) -> Meeting:
+            m = _apply_edits(m, body)
             kw = {}
             if "title" in body and str(body["title"]).strip():
                 kw["title"] = str(body["title"]).strip()
@@ -204,10 +322,11 @@ class App:
                             t = re.sub(rf"\b{re.escape(a)}\b", b, t)
                         return t
                     s = m.summary
-                    kw["summary"] = type(s)(r(s.overview),
-                                            [type(t)(r(t.title), [r(p) for p in t.points], t.refs) for t in s.topics],
-                                            [r(x) for x in s.decisions], [r(x) for x in s.open_points],
-                                            s.decision_refs, s.open_point_refs)
+                    kw["summary"] = replace(s, overview=r(s.overview),
+                                            topics=[replace(t, title=r(t.title), points=[r(p) for p in t.points])
+                                                    for t in s.topics],
+                                            decisions=[r(x) for x in s.decisions],
+                                            open_points=[r(x) for x in s.open_points])
                     kw["tasks"] = [type(t)(**{**t.__dict__, "text": r(t.text), "owner": r(t.owner)}) for t in m.tasks]
             if isinstance(body.get("taskDone"), dict):
                 td = body["taskDone"]
@@ -215,10 +334,21 @@ class App:
                 kw["tasks"] = [type(t)(**{**t.__dict__, "done": bool(td.get(t.id, t.done))}) for t in base]
             if isinstance(body.get("tasks"), list):
                 from .model import TaskItem
-                kw["tasks"] = [TaskItem(str(t.get("text", "")).strip(), str(t.get("owner") or "offen").strip() or "offen",
-                                        str(t.get("due") or "offen").strip() or "offen", bool(t.get("done")),
-                                        id=str(t.get("id") or "") or TaskItem("").id, ref=int(t.get("ref", -1)))
-                               for t in body["tasks"] if str(t.get("text", "")).strip()]
+                old = {t.id: t for t in m.tasks}
+                out = []
+                for t in body["tasks"]:
+                    text = str(t.get("text", "")).strip()
+                    if not text:
+                        continue
+                    n = TaskItem(text, str(t.get("owner") or "offen").strip() or "offen",
+                                 str(t.get("due") or "offen").strip() or "offen", bool(t.get("done")),
+                                 id=str(t.get("id") or "") or TaskItem("").id, ref=int(t.get("ref", -1)))
+                    o = old.get(n.id)
+                    # Inhalt geändert oder neu = von Hand bearbeitet (bleibt bei „Neu erstellen“)
+                    n.edited = o is None or o.edited or (o.text, o.owner, o.due) != (n.text, n.owner, n.due)
+                    n.done_note = o.done_note if o is not None and n.done else None
+                    out.append(n)
+                kw["tasks"] = out
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
@@ -226,10 +356,49 @@ class App:
                 kw.update(self.lib.template_fields(body.get("template")) or {})
             return m.copy(**kw)
         m = self.lib.update(mid, ch)
+        rp = body.get("replace")
+        if isinstance(rp, dict) and rp.get("vocabulary") and len(str(rp.get("repl", "")).strip()) >= 2:
+            term = str(rp["repl"]).strip()     # ins eigene Wörterbuch übernehmen
+            voc = self.settings.value.vocabulary
+            if all(v.lower() != term.lower() for v in voc):
+                self.settings.update(vocabulary=voc + [term])
         if m and m.status == "DONE":
             self.proc.write_outputs(m)
 
+    def start_online(self, b: dict) -> dict:
+        """Online-Besprechung aufnehmen: Mikrofon (= ich) und Systemton (= die anderen) als getrennte Spuren."""
+        if self.recording():
+            raise RuntimeError("Es läuft bereits eine Aufnahme.")
+        mic, sysd = str(b.get("mic") or ""), str(b.get("system") or "")
+        kw = {"online_mic": mic, "online_system": sysd}
+        if "ownName" in b:
+            kw["own_name"] = str(b.get("ownName") or "").strip()
+        if "consentNote" in b:
+            kw["consent_note"] = bool(b.get("consentNote"))
+        self.settings.update(**kw)
+        title = (b.get("title") or "").strip() or time.strftime("Online-Besprechung %d.%m.%Y %H:%M")
+        mt = self.lib.create(title, status="RECORDING")
+        folder = self.lib.dir_for(mt.id)
+        mt = self.lib.save(mt.copy(**(self.lib.template_fields(self.settings.value.default_template) or {})),
+                           {"source": "pc-online", "consent": bool(b.get("consent", True)),
+                            "tracks": {"mic": str(folder / "mic.wav"), "system": str(folder / "system.wav")}})
+        try:
+            res = self.online.start(mt.id, folder, mic or None, sysd or None)
+        except Exception:
+            self.lib.delete(mt.id)
+            raise
+        return {"id": mt.id, **res}
+
+    def replace_count(self, mid: str, body: dict) -> dict:
+        m = self.lib.get(mid)
+        if m is None:
+            return {"transcript": 0, "protocol": 0}
+        t, p = edits.count(m, str(body.get("find", "")), str(body.get("repl", "")), body.get("wholeWord", True) is not False)
+        return {"transcript": t, "protocol": p}
+
     def stop_recording(self) -> dict:
+        if self.online.active and not self.online.preview:
+            return self._stop_online()
         mid, sec = self.rec.stop()
         if not mid:
             return {}
@@ -238,6 +407,38 @@ class App:
             return {"id": mid}
         self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec))
         return {"id": mid, "seconds": sec}
+
+    def _stop_online(self) -> dict:
+        import shutil
+        mid, sec, info = self.online.stop()
+        if not mid:
+            return {}
+        if sec < 1.0:
+            self.lib.update(mid, lambda m: m.copy(status="ERROR", error="Die Aufnahme ist leer."))
+            return {"id": mid}
+        m = self.lib.get(mid)
+        files = info.get("files", {})
+        extra: dict = {"trackOffsets": info.get("offsets", {})}
+        if len(files) < 2:
+            # nur eine Spur kam an (z. B. Systemton nicht verfügbar): wie eine normale Aufnahme auswerten
+            only = next(iter(files.values()), None)
+            if only:
+                shutil.copyfile(only, m.audio_file)
+            extra["tracks"] = {}
+            log.warning("Online-Besprechung %s: nur Spur %s aufgenommen (%s)", mid, list(files), info.get("errors"))
+        self.lib.save(m.copy(status="RECORDED", duration_sec=sec), extra)
+        auto = self.proc.model_set() is not None
+        if auto:
+            self.proc.enqueue(mid)     # gleich auswerten: bereitet die Spuren selbst vor
+        else:                          # ohne KI: wenigstens die Mischung zum Anhören erzeugen
+            threading.Thread(target=lambda: self._prepare_quiet(mid), daemon=True).start()
+        return {"id": mid, "seconds": sec, "processing": auto}
+
+    def _prepare_quiet(self, mid: str) -> None:
+        try:
+            self.proc.prepare_online(mid, progress=False)
+        except Exception:  # noqa: BLE001
+            log.exception("Zwei-Spur-Aufnahme vorbereiten")
 
     def open(self, mid: str | None, kind: str) -> None:
         if kind == "outputDir":
@@ -249,12 +450,48 @@ class App:
                 _reveal(d)
             return
         ex = self.lib.extra.get(mid or "", {})
+        if kind == "csv" and not ex.get("files", {}).get(kind):
+            # Ältere Protokolle: Aufgabenliste bei Bedarf nachträglich schreiben
+            m = self.lib.get(mid or "")
+            if m and m.status == "DONE":
+                self.proc.write_outputs(m)
+                ex = self.lib.extra.get(mid or "", {})
         if kind == "folder" and ex.get("folder"):
             _reveal(Path(ex["folder"]))
-        elif kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt") and ex.get("files", {}).get(kind):
+        elif (kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt", "csv", "redacted-docx", "redacted-pdf",
+                       "redacted-md") and ex.get("files", {}).get(kind)):
             _open_file(Path(ex["files"][kind]))
         elif kind == "phone" and ex.get("files", {}).get("phone"):
             _reveal(Path(ex["files"]["phone"]), select=True)
+
+
+def _apply_edits(m: Meeting, body: dict) -> Meeting:
+    """Handänderungen aus der Weboberfläche (gleiche Regeln wie die App, siehe edits.py)."""
+    rs = body.get("restore")            # Rückgängig: früheren Inhalt wiederherstellen
+    if isinstance(rs, dict):
+        d = meeting_to_json(m)
+        d.update({k: rs[k] for k in ("segments", "speakers", "summary", "tasks", "followUps") if k in rs})
+        m = meeting_from_json(d)
+    st = body.get("segmentText")
+    if isinstance(st, dict):
+        m = edits.edit_segment_text(m, int(st.get("index", -1)), str(st.get("text", "")))
+    rp = body.get("replace")
+    if isinstance(rp, dict):
+        m = edits.replace_all(m, str(rp.get("find", "")), str(rp.get("repl", "")), rp.get("wholeWord", True) is not False)
+    sp = body.get("split")
+    if isinstance(sp, dict):
+        sid = sp.get("speaker")
+        m = edits.split_segment(m, int(sp.get("index", -1)), str(sp.get("text", "")), int(sp.get("pos", 0)),
+                                None if sid in (None, "") else int(sid))
+    if body.get("mergePrev") is not None:
+        m = edits.merge_with_previous(m, int(body["mergePrev"]))
+    tk = body.get("task")
+    if isinstance(tk, dict):
+        m = edits.set_task(m, str(tk.get("text", "")), str(tk.get("owner") or "offen"), str(tk.get("due") or "offen"),
+                           bool(tk.get("done")), str(tk.get("id") or "") or None)
+    if body.get("deleteTask"):
+        m = edits.delete_task(m, str(body["deleteTask"]))
+    return m
 
 
 def _open_file(p: Path) -> None:
@@ -354,6 +591,19 @@ def make_handler(app: App):
                 return self._audio(m.group(1))
             if p == "/api/devices":
                 return self._json(recorder.devices())
+            if p == "/api/online/devices":
+                d = online.devices()
+                s = app.settings.value
+                ids = {"mic": [x["id"] for x in d.get("mics", [])], "system": [x["id"] for x in d.get("systems", [])]}
+                # zuletzt gewähltes Gerät, wenn es noch da ist; sonst der Standard
+                d["mic"] = s.online_mic if s.online_mic in ids["mic"] else d.get("defaultMic", "")
+                d["system"] = s.online_system if s.online_system in ids["system"] else d.get("defaultSystem", "")
+                d["ownName"], d["consentNote"] = s.own_name, s.consent_note
+                return self._json(d)
+            if p == "/api/online/levels":
+                return self._json(app.online.state() if app.online.active else {"active": False})
+            if p == "/api/deletion-log":
+                return self._json({"entries": app.retention.log.entries()})
             m = re.fullmatch(r"/api/legal/(datenschutz|lizenzen|impressum)", p)
             if m:
                 return self._json({"text": legal_text(m.group(1))})
@@ -413,7 +663,7 @@ def make_handler(app: App):
                             pass
                     return self._json({})
                 if p == "/api/quit":
-                    if app.rec.active:
+                    if app.recording():
                         app.stop_recording()
                     app.proc.cancel()
                     threading.Timer(0.5, lambda: os._exit(0)).start()
@@ -422,6 +672,9 @@ def make_handler(app: App):
                     app.proc.cancel()
                     return self._json({})
                 if p == "/api/record/start":
+                    if app.recording():
+                        return self._json({"error": "Es läuft bereits eine Aufnahme."}, 400)
+                    app.online.stop_preview()
                     title = (b.get("title") or "").strip() or time.strftime("Besprechung %d.%m.%Y %H:%M")
                     mt = app.lib.create(title, status="RECORDING")
                     mt = app.lib.save(mt.copy(**(app.lib.template_fields(app.settings.value.default_template) or {})),
@@ -435,14 +688,51 @@ def make_handler(app: App):
                                                     f"Ist ein Mikrofon angeschlossen und freigegeben? ({e})"}, 400)
                     return self._json({"id": mt.id})
                 if p == "/api/record/pause":
-                    app.rec.pause(bool(b.get("paused")))
+                    (app.online if app.online.active and not app.online.preview else app.rec).pause(bool(b.get("paused")))
                     return self._json({})
+                if p == "/api/online/preview":
+                    if app.recording():
+                        return self._json({"error": "Es läuft bereits eine Aufnahme."}, 400)
+                    try:
+                        return self._json(app.online.start(None, None, b.get("mic") or None, b.get("system") or None))
+                    except Exception as e:  # noqa: BLE001
+                        return self._json({"error": str(e)}, 400)
+                if p == "/api/online/preview/stop":
+                    app.online.stop_preview()
+                    return self._json({})
+                if p == "/api/online/start":
+                    try:
+                        return self._json(app.start_online(b))
+                    except Exception as e:  # noqa: BLE001
+                        log.exception("Online-Besprechung starten")
+                        return self._json({"error": f"Die Aufnahme konnte nicht gestartet werden. {e}"}, 400)
                 if p == "/api/record/stop":
                     return self._json(app.stop_recording())
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/replace-count", p)
+                if m:
+                    return self._json(app.replace_count(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/approve", p)
+                if m:
+                    return self._json(app.approve(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/(keep|redact-preview|export-redacted)", p)
+                if m:
+                    if m.group(2) == "keep":
+                        app.set_keep(m.group(1), bool(b.get("keep")))
+                        return self._json({})
+                    if m.group(2) == "redact-preview":
+                        return self._json(app.redact_preview(m.group(1), b))
+                    return self._json(app.export_redacted(m.group(1), b))
+                if p == "/api/retention/preview":
+                    return self._json(app.retention.affected(int(b.get("audioRetentionDays") or 0),
+                                                             int(b.get("meetingRetentionDays") or 0)))
+                if p == "/api/deletion-log/export":
+                    path = app.export_deletion_log()
+                    _reveal(Path(path), select=True)
+                    return self._json({"path": path})
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(update|delete)", p)
                 if m:
                     if m.group(2) == "delete":
-                        app.lib.delete(m.group(1))
+                        app.delete_meeting(m.group(1))
                     else:
                         app.update_meeting(m.group(1), b)
                     return self._json({})
@@ -487,10 +777,20 @@ def make_handler(app: App):
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
-                                    ("fachGenauer", "fach_genauer")):
+                                    ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),
+                                    ("consentNote", "consent_note")):
                         if k in b:
                             kw[attr] = b[k]
+                    retention = False
+                    for k, attr, allowed in (("audioRetentionDays", "audio_retention_days", core.AUDIO_RETENTION_CHOICES),
+                                             ("meetingRetentionDays", "meeting_retention_days",
+                                              core.MEETING_RETENTION_CHOICES)):
+                        if k in b and int(b[k] or 0) in allowed:
+                            kw[attr] = int(b[k] or 0)
+                            retention = True
                     app.settings.update(**kw)
+                    if retention:          # neue Frist gleich anwenden (nach Rückfrage in der Oberfläche)
+                        threading.Thread(target=app.retention.apply, daemon=True).start()
                     return self._json({})
                 return self._json({"error": "not found"}, 404)
             except Exception as e:  # noqa: BLE001
