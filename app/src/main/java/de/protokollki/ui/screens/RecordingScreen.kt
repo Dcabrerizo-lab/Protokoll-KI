@@ -100,8 +100,6 @@ import de.protokollki.engine.LiveState
 import de.protokollki.engine.LiveTranscriber
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
-import de.protokollki.data.ProtocolTemplate
-import de.protokollki.data.TemplateChoice
 import de.protokollki.export.isFormal
 import de.protokollki.ui.components.TemplateSheet
 import de.protokollki.ui.components.applyTemplate
