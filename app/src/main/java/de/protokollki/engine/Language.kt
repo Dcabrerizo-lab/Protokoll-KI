@@ -51,11 +51,13 @@ enum class Lang(
     HU("hu", "Magyar", Locale("hu", "HU"), "Ungarisch", "Hungarian", accurate = false),
     SV("sv", "Svenska", Locale("sv", "SE"), "Schwedisch", "Swedish", accurate = false),
     FI("fi", "Suomi", Locale("fi", "FI"), "Finnisch", "Finnish"),
-    LV("lv", "Latviešu", Locale("lv", "LV"), "Lettisch", "Latvian"),
     ID("id", "Bahasa Indonesia", Locale("in", "ID"), "Indonesisch", "Indonesian", whisper = true),
     HI("hi", "हिन्दी", Locale.forLanguageTag("hi-IN-u-nu-latn"), "Hindi", "Hindi", whisper = true, accurate = false),
+    VI("vi", "Tiếng Việt", Locale("vi", "VN"), "Vietnamesisch", "Vietnamese", whisper = true, accurate = false),
+    ZH("zh", "中文", Locale.SIMPLIFIED_CHINESE, "Chinesisch", "Chinese", whisper = true, accurate = false),
     // nur PC (großes Modell): auf dem Handy zu ungenau
     DA("da", "Dansk", Locale("da", "DK"), "Dänisch", "Danish", phone = false),
+    LV("lv", "Latviešu", Locale("lv", "LV"), "Lettisch", "Latvian", accurate = false, phone = false),
     EL("el", "Ελληνικά", Locale("el", "GR"), "Griechisch", "Greek", accurate = false, phone = false);
 
     /** Eigene Protokoll-Prompts und Regeln (Deutsch, Englisch); andere Sprachen: [ProtocolLanguage]. */

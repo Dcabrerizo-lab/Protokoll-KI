@@ -56,10 +56,11 @@ ASR_PARAKEET = ("bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr"
                 "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk")
 # Sprachen der Grundausstattung, die mit installiertem Sprachpaket deutlich besser erkannt werden (Messung
 # scripts/bench/sprachen_bench.py): dann übernimmt das Sprachpaket
-ASR_TURBO_BETTER = ("da", "el", "sk", "sv")
+ASR_TURBO_BETTER = ("da", "el", "lv", "sk", "sv")
 # Besprechungssprachen (Auswahl, automatische Erkennung): nur Sprachen mit ausreichender Erkennungsqualität
 # (Messung scripts/bench/sprachen_bench.py); die übrigen Einträge oben dienen nur Übersetzungs-Fassungen.
-MEETING_LANGUAGES = ("de", "en", "fr", "es", "it", "pl", "ru", "uk", "tr", "ar")
+MEETING_LANGUAGES = ("de", "en", "fr", "es", "it", "nl", "pt", "pl", "cs", "sk", "ro", "hu", "sv", "da", "fi", "lv", "el",
+                     "ru", "uk", "tr", "ar", "id", "hi", "vi", "zh")
 
 SYSTEM = ("Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf "
           "Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder "

@@ -45,7 +45,7 @@ class SprachenTest {
         assertNull(Lang.onPhone("da"))                          // nur PC
         assertEquals(Lang.DA, Lang.known("da"))
         assertFalse(Lang.DA in Lang.meetingLanguages)
-        assertTrue(Lang.needsPack("tr") && Lang.needsPack("ar") && Lang.needsPack("id"))
+        assertTrue(Lang.needsPack("tr") && Lang.needsPack("ar") && Lang.needsPack("id") && Lang.needsPack("zh-CN") && Lang.needsPack("vi"))
         assertFalse(Lang.needsPack("pl") || Lang.needsPack("ru") || Lang.needsPack("auto") || Lang.needsPack("de"))
         assertEquals(listOf("de", "en", "tr", "ar", "ru", "uk", "pl"), Lang.uiLanguages.map { it.code })
         assertTrue(Lang.AR.rtl)
