@@ -429,7 +429,8 @@ class ProcessingService : LifecycleService() {
                 de.protokollki.data.TaskTracker.candidatesFor(meeting) else emptyList()
             val openTasks = candidates.mapIndexed { i, (m, t) ->
                 ProtocolGenerator.OpenTask("A${i + 1}", t.id, m.id, t.text, t.owner)
-            }
+            } + (if (AppSettings.state.value.trackTasks) de.protokollki.data.DecisionTracker.openTasks(
+                meeting, candidates.size + 1, lang == de.protokollki.engine.Lang.EN) else emptyList())   // offene Beschlüsse
             val result = gen.generate(
                 title = meeting.title,
                 dateMillis = meeting.createdAt,
@@ -458,9 +459,11 @@ class ProcessingService : LifecycleService() {
                 .format(java.util.Date(meeting.createdAt))
             val doneIds = result.completed.map { it.taskId }.toSet()
             result.completed.forEach {
-                de.protokollki.data.TaskTracker.setDone(it.meetingId, it.taskId, true,
-                    if (lang == de.protokollki.engine.Lang.EN) "Done according to meeting “${meeting.title}” on $dateText"
-                    else "Erledigt laut Besprechung „${meeting.title}“ vom $dateText")
+                val note = if (lang == de.protokollki.engine.Lang.EN) "Done according to meeting “${meeting.title}” on $dateText"
+                else "Erledigt laut Besprechung „${meeting.title}“ vom $dateText"
+                if (!de.protokollki.data.DecisionTracker.markDone(it.meetingId, it.taskId, note)) {
+                    de.protokollki.data.TaskTracker.setDone(it.meetingId, it.taskId, true, note)
+                }
             }
             val followUps = openTasks.map {
                 de.protokollki.data.FollowUp(it.taskId, it.meetingId, it.text, it.owner,

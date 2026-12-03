@@ -85,6 +85,9 @@ object PcTransfer {
         val s = AppSettings.state.value
         val open = if (s.trackTasks) TaskTracker.candidatesFor(m).map { (om, t) ->
             PcPackage.OpenTaskRef(t.id, om.id, t.text, t.owner)
+        } + de.protokollki.data.DecisionTracker.openFor(m).map { e ->        // offene Beschlüsse wie offene Aufgaben
+            PcPackage.OpenTaskRef(de.protokollki.data.DecisionRegister.taskId(e), e.meetingId,
+                de.protokollki.data.DecisionRegister.promptText(e), de.protokollki.data.DecisionRegister.promptOwner(e))
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
             listOfNotNull(m.templateChoice.custom))
@@ -158,6 +161,7 @@ object PcTransfer {
     internal fun applyFollowUps(m: Meeting) {
         val date = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN).format(Date(m.createdAt))
         m.followUps.filter { it.done }.forEach { f ->
+            if (de.protokollki.data.DecisionTracker.markDone(f.meetingId, f.taskId, "Umgesetzt laut Besprechung „${m.title}“ vom $date")) return@forEach
             val origin = MeetingRepository.get(f.meetingId) ?: return@forEach
             if (origin.tasks.any { it.id == f.taskId && !it.done }) {
                 TaskTracker.setDone(f.meetingId, f.taskId, true, "Erledigt laut Besprechung „${m.title}“ vom $date")

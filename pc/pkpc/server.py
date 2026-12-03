@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dataclasses import replace
 
-from . import __version__, branchen, catalog, core, edits, hardware, online, package, recorder
+from . import __version__, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_from_json, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -151,7 +151,12 @@ class App:
             "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
-                         "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note},
+                         "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
+                         "fachZiel": s.fach_ziel, "gdtFolder": s.gdt_folder, "gdtReceiver": s.gdt_receiver,
+                         "gdtSender": s.gdt_sender, "gdtVersion": s.gdt_version, "gdtCharset": s.gdt_charset,
+                         "gdtPdf": s.gdt_pdf},
+            "fachZiele": [{"key": z.key, "label": z.label, "hint": z.hint} for z in fachsystem.ZIELE],
+            "fachZielAuto": fachsystem.default_ziel(s.branche).key,
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
@@ -498,6 +503,17 @@ def make_handler(app: App):
             m = re.fullmatch(r"/api/audio/([\w-]+)", p)
             if m:
                 return self._audio(m.group(1))
+            q = urllib.parse.parse_qs(url.query)
+            if p == "/api/decisions":
+                return self._json(fachserver.decisions(app, q))
+            if p == "/api/decisions/open":
+                return self._json(fachserver.open_decisions(app, (q.get("id") or [""])[0], (q.get("template") or [""])[0]))
+            m = re.fullmatch(r"/api/meeting/([\w-]+)/fachsystem", p)
+            if m:
+                try:
+                    return self._json(fachserver.fach_info(app, m.group(1), q))
+                except KeyError:
+                    return self._json({"error": "not found"}, 404)
             if p == "/api/devices":
                 return self._json(recorder.devices())
             if p == "/api/online/devices":
@@ -628,6 +644,17 @@ def make_handler(app: App):
                 if p == "/api/open":
                     app.open(b.get("id"), b.get("kind", "folder"))
                     return self._json({})
+                if p == "/api/decisions/state":
+                    return self._json(fachserver.set_decision(app, b))
+                if p == "/api/decisions/export":
+                    r = fachserver.export_decisions(app, b)
+                    _reveal(Path(r["path"]), select=True)
+                    return self._json(r)
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/fachsystem", p)
+                if m:
+                    r = fachserver.fach_write(app, m.group(1), b)
+                    _reveal(Path(r["path"]), select=True)
+                    return self._json(r)
                 if p == "/api/models/download":
                     s = catalog.by_id(b.get("set")) or catalog.recommended()
                     app.settings.update(model_set=s.id)
@@ -667,7 +694,10 @@ def make_handler(app: App):
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
                                     ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),
-                                    ("consentNote", "consent_note")):
+                                    ("consentNote", "consent_note"), ("fachZiel", "fach_ziel"),
+                                    ("gdtFolder", "gdt_folder"), ("gdtReceiver", "gdt_receiver"),
+                                    ("gdtSender", "gdt_sender"), ("gdtVersion", "gdt_version"),
+                                    ("gdtCharset", "gdt_charset"), ("gdtPdf", "gdt_pdf")):
                         if k in b:
                             kw[attr] = b[k]
                     app.settings.update(**kw)
