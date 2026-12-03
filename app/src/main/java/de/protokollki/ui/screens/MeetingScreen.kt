@@ -812,6 +812,7 @@ private fun MeetingContent(
                                 onGenerate = { regenerate() },
                                 onCite = { cite(it) },
                                 onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
+                                onOpenMindmap = { showMindmap = true },
                                 onEdit = onEdit,
                             )
                         }

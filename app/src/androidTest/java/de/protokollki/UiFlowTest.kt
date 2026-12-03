@@ -420,7 +420,7 @@ class UiFlowTest {
         assertEquals("Frau Becker", own.owner)
         assertEquals("offen", own.due)
         assertTrue(own.edited)
-        waitFor(hasText("0 von ${seed.audio.tasks.size + 1} erledigt"))
+        scrollTo(hasText("0 von ${seed.audio.tasks.size + 1} erledigt"))
     }
 
     @Test

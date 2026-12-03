@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.Person
@@ -343,7 +343,7 @@ private fun SegmentActionsDialog(
                 ActionRow(Icons.Filled.Edit, tr("Text bearbeiten"), onClick = onEdit)
                 ActionRow(Icons.Filled.FindReplace, tr("Überall ersetzen"), tr("Ein Wort in der ganzen Besprechung korrigieren"), onReplace)
                 ActionRow(Icons.Filled.ContentCut, tr("Absatz teilen"), tr("Für einen übersehenen Sprecherwechsel"), onSplit)
-                if (index > 0) ActionRow(Icons.Filled.MergeType, tr("Mit vorigem zusammenführen"), onClick = onMerge)
+                if (index > 0) ActionRow(Icons.AutoMirrored.Filled.MergeType, tr("Mit vorigem zusammenführen"), onClick = onMerge)
                 if (!imported) ActionRow(Icons.Filled.Person, tr("Sprecher ändern"), onClick = onSpeaker)
             }
         },
