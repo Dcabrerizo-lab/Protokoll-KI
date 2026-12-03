@@ -138,7 +138,7 @@ class ApprovalExportTest {
             }
         }
         assertTrue(names.containsAll(listOf("word/media/unterschrift1.png", "word/media/unterschrift2.png", "word/footer1.xml")))
-        val doc = DocxWriter.document(blocks, DocxWriter.signatureImages(blocks), footer = true)
+        val doc = DocxWriter.document(blocks, images = DocxWriter.signatureImages(blocks), footer = true)
         assertTrue(doc.contains("r:embed=\"rIdSig1\""))
         assertTrue(doc.contains("r:embed=\"rIdSig2\""))
         assertTrue(doc.contains("<w:footerReference w:type=\"default\" r:id=\"rIdFtr1\"/>"))
