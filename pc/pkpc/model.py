@@ -42,6 +42,8 @@ TEMPLATES: dict[str, Template] = {t.name: t for t in [
              "Protokoll des Elterngesprächs", ("Gesprächsführung", "Protokollführung")),
     Template("SUPERVISION", "Supervision", "Fall- oder Teamsupervision, anonymisiert",
              "Protokoll der Supervision", ("Supervisionsleitung", "Protokollführung"), True),
+    Template("TELEFONAT", "Telefonat / Gesprächsnotiz", "Zwei Gesprächspartner: Anliegen, Absprachen, Rückruf",
+             "Gesprächsnotiz", ()),
 ]}
 
 
@@ -55,6 +57,7 @@ class Segment:
     start: float
     end: float
     text: str
+    edited: bool = False            # Text von Hand geändert
 
 
 @dataclass
@@ -73,6 +76,7 @@ class TaskItem:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     ref: int = -1
     done_note: str | None = None
+    edited: bool = False            # von Hand angelegt oder geändert
 
 
 @dataclass
@@ -90,6 +94,61 @@ class Topic:
     title: str
     points: list[str]
     refs: list[int] = field(default_factory=list)
+    edited: bool = False
+
+
+@dataclass
+class MeetingNote:
+    """Notiz oder Foto zu einer Stelle der Besprechung (wie MeetingNote in Model.kt).
+
+    image: Dateiname im Ordner der Besprechung ("notes/<id>.jpg"), None = reine Textnotiz;
+    ocr: auf dem Handy erkannter Text des Fotos.
+    """
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    at_sec: float = 0.0
+    text: str = ""
+    image: str | None = None
+    ocr: str = ""
+    created_at: int = 0
+
+    @property
+    def is_photo(self) -> bool:
+        return self.image is not None
+
+
+_NOTE_IMAGE = re.compile(r"notes/[A-Za-z0-9._-]{1,80}\.(jpg|jpeg|png)")
+
+
+def safe_note_image(name: str | None) -> bool:
+    """Erlaubte Bildnamen: "notes/<name>.jpg|png" ohne Pfadanteile (wie safeNoteImage in Model.kt)."""
+    return bool(name) and _NOTE_IMAGE.fullmatch(name) is not None and ".." not in name
+
+
+def notes_to_json(notes: list[MeetingNote]) -> list[dict]:
+    return [{"id": n.id, "at": float(n.at_sec), "text": n.text, "image": n.image, "ocr": n.ocr,
+             "createdAt": n.created_at} for n in notes]
+
+
+def notes_from_json(a) -> list[MeetingNote]:
+    out = []
+    for i, n in enumerate(a or []):
+        if not isinstance(n, dict):
+            continue
+        try:
+            at = float(n.get("at") or 0.0)
+        except (TypeError, ValueError):
+            at = 0.0
+        if at != at or at < 0:
+            at = 0.0
+        img = n.get("image")
+        img = str(img) if img is not None and safe_note_image(str(img)) else None
+        try:
+            created = int(n.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            created = 0
+        out.append(MeetingNote(str(n.get("id") or "") or f"note-{i}", at, str(n.get("text") or ""), img,
+                               str(n.get("ocr") or ""), created))
+    return out
 
 
 @dataclass
@@ -100,10 +159,95 @@ class Summary:
     open_points: list[str] = field(default_factory=list)
     decision_refs: list[int] = field(default_factory=list)
     open_point_refs: list[int] = field(default_factory=list)
+    overview_edited: bool = False   # von Hand geänderte Teile (edits.keep_edited)
+    decisions_edited: bool = False
+    open_points_edited: bool = False
 
     @property
     def is_empty(self) -> bool:
         return not self.overview.strip() and not self.topics
+
+
+@dataclass
+class MeetingVersion:
+    """Weitere Fassung derselben Besprechung (versions.py), z. B. für eine Zielgruppe oder übersetzt.
+
+    kind: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung,
+    dazu die Fachsystem-Entwürfe pflegebericht, hilfeplan, arztbrief, uebergabe_bericht.
+    role: Zielgruppe (rolle) bzw. Name der Person (meine_aufgaben); lang: ISO-Code der Fassung.
+    Nur bei uebersetzung: summary und tasks übersetzt, mit denselben Quellenbelegen und Kennungen.
+    """
+    id: str
+    kind: str
+    role: str = ""
+    lang: str = "de"
+    text: str = ""
+    created_at: int = 0
+    model: str = ""
+    summary: Summary | None = None
+    tasks: list[TaskItem] = field(default_factory=list)
+
+
+@dataclass
+class DecisionState:
+    """Stand eines Beschlusses (beschluesse.py, wie DecisionState in Model.kt/DecisionRegister.kt)."""
+    key: str
+    status: str = "offen"
+    due: str = ""                   # ISO „2027-01-31“, leer = Frist aus dem Text
+    note: str = ""
+    changed_at: int = 0
+
+
+@dataclass
+class MeetingConsent:
+    """Einwilligung der Anwesenden in die Aufnahme (wie MeetingConsent in Model.kt).
+
+    method: "gesprochen" (zu Beginn der Aufnahme ausgesprochen, audio_start/audio_end markieren die
+    Stelle) oder "abgehakt" (Namen in participants von Hand bestätigt).
+    """
+    method: str = "abgehakt"
+    at: int = 0                                  # Epoch-Millis
+    participants: list[str] = field(default_factory=list)
+    text: str = ""
+    audio_start: float = 0.0
+    audio_end: float = 0.0
+    extra: dict = field(default_factory=dict)    # unbekannte Felder neuerer Versionen bleiben erhalten
+
+
+@dataclass
+class ApprovalSigner:
+    """Weitere Unterschrift einer Freigabe (von der App geschrieben, hier nur gelesen und erhalten)."""
+    by: str = ""
+    at: int = 0
+    signature: str = ""                          # Base64-PNG, leer = keine
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class Approval:
+    """Freigabe des Protokolls (approval.py). status: "entwurf", "zur_freigabe" oder "freigegeben".
+
+    Unbekannte Werte gelten als Entwurf. Nur "freigegeben" sperrt Protokoll und Aufgaben.
+    """
+    status: str = "entwurf"
+    by: str = ""
+    at: int = 0
+    content_hash: str = ""                       # Prüfsumme des freigegebenen Inhalts (approval.content_hash)
+    signature: str = ""                          # Base64-PNG der Unterschrift, leer = keine
+    signatures: list[ApprovalSigner] = field(default_factory=list)
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class HistoryEntry:
+    """Eintrag im Änderungsverlauf (Freigabe, Änderung nach Freigabe …)."""
+    at: int = 0
+    by: str = ""
+    action: str = ""
+    content_hash: str = ""
+    note: str = ""
+    snapshot: str = ""                           # gzip+Base64 von {title, summary, tasks}, leer = keiner
+    extra: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -135,9 +279,16 @@ class Meeting:
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
+    notes: list[MeetingNote] = field(default_factory=list)  # Notizen und Fotos (Kontext fürs Protokoll)
+    phone_call: bool = False                                 # Telefonat (Lautsprecher/Anrufaufnahme)
+    versions: list["MeetingVersion"] = field(default_factory=list)   # weitere Fassungen (versions.py)
+    consent: MeetingConsent | None = None    # Einwilligung der Anwesenden, None = keine erfasst
+    approval: Approval | None = None         # Freigabe (approval.py), None = nie freigegeben
+    history: list[HistoryEntry] = field(default_factory=list)   # Verlauf (Freigaben, Änderungen danach)
+    decision_states: list["DecisionState"] = field(default_factory=list)   # Stand der Beschlüsse (beschluesse.py)
     participants: list[str] = field(default_factory=list)  # Namen der Teilnehmenden (vorab/aus dem Kalender, wie Model.kt)
     tags: list[str] = field(default_factory=list)          # Schlagworte/Ordner für die Liste (wie Model.kt)
-    consent_noted: bool = False                            # Satz „Alle Anwesenden wurden … informiert“ im Kopf
+    consent_noted: bool = False                            # Aufnahme-Hinweis bestätigt: Einwilligungsvermerk
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -237,6 +388,24 @@ def meeting_to_json(m: Meeting) -> dict:
     out = _meeting_json(m)
     if m.language:                      # fehlt = Deutsch (wie Model.kt), leer = aus Paket/Einstellungen
         out["language"] = m.language
+    if m.versions:                      # fehlt = keine weiteren Fassungen (ältere Dateien bleiben gleich)
+        out["versions"] = [version_to_json(v) for v in m.versions]
+    # neue Felder nur, wenn gesetzt: ältere Dateien bleiben Byte für Byte gleich
+    if m.consent is not None:
+        out["consent"] = consent_to_json(m.consent)
+    if m.approval is not None:
+        out["approval"] = approval_to_json(m.approval)
+    if m.history:
+        out["history"] = [history_to_json(h) for h in m.history]
+    if m.decision_states:               # fehlt = Beschlüsse ohne gesetzten Stand (wie Model.kt)
+        out["decisionStates"] = [{"key": d.key, "status": d.status, "due": d.due, "note": d.note,
+                                  "changedAt": d.changed_at} for d in m.decision_states]
+    if m.participants:
+        out["participants"] = list(m.participants)
+    if m.tags:
+        out["tags"] = list(m.tags)
+    if m.consent_noted:
+        out["consentNoted"] = True
     return out
 
 
@@ -254,23 +423,27 @@ def _meeting_json(m: Meeting) -> dict:
         "templateChosen": m.template_chosen,
         "templateAuto": m.template_auto,
         "highlights": [float(h) for h in m.highlights],
-        "participants": list(m.participants),
-        "tags": list(m.tags),
-        "consentNoted": bool(m.consent_noted),
+        "notes": notes_to_json(m.notes),
+        "phoneCall": m.phone_call,
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
-        "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
-                     for g in m.segments],
+        "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text,
+                      **({"e": True} if g.edited else {})} for g in m.segments],
         "speakers": [{"id": p.id, "name": p.name, "profileId": p.profile_id} for p in m.speakers],
         "summary": {
             "overview": s.overview,
-            "topics": [{"title": t.title, "points": list(t.points), "refs": list(t.refs)}
-                       for t in s.topics],
+            "topics": [{"title": t.title, "points": list(t.points), "refs": list(t.refs),
+                        **({"edited": True} if t.edited else {})} for t in s.topics],
             "decisions": list(s.decisions), "openPoints": list(s.open_points),
             "decisionRefs": list(s.decision_refs), "openPointRefs": list(s.open_point_refs),
+            # Merker für Handänderungen nur, wenn gesetzt (wie Model.kt)
+            **({"overviewEdited": True} if s.overview_edited else {}),
+            **({"decisionsEdited": True} if s.decisions_edited else {}),
+            **({"openPointsEdited": True} if s.open_points_edited else {}),
         },
         "tasks": [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
-                   "ref": t.ref, "doneNote": t.done_note} for t in m.tasks],
+                   "ref": t.ref, "doneNote": t.done_note, **({"edited": True} if t.edited else {})}
+                  for t in m.tasks],
     }
 
 
@@ -312,22 +485,25 @@ def meeting_from_json(o: dict) -> Meeting:
         expected_speakers=int(o.get("expectedSpeakers") or 0),
         error=o.get("error"),
         segments=[Segment(int(g.get("s", 0)), float(g.get("a", 0)), float(g.get("b", 0)),
-                          str(g.get("t", ""))) for g in o.get("segments") or []],
+                          str(g.get("t", "")), bool(g.get("e"))) for g in o.get("segments") or []],
         speakers=[Speaker(int(p.get("id", 0)), str(p.get("name", "")), p.get("profileId"))
                   for p in o.get("speakers") or []],
         summary=Summary(
             overview=str(sm.get("overview") or ""),
-            topics=[Topic(str(t.get("title") or ""), _strs(t.get("points")), _ints(t.get("refs")))
-                    for t in sm.get("topics") or []],
+            topics=[Topic(str(t.get("title") or ""), _strs(t.get("points")), _ints(t.get("refs")),
+                          bool(t.get("edited"))) for t in sm.get("topics") or []],
             decisions=_strs(sm.get("decisions")),
             open_points=_strs(sm.get("openPoints")),
             decision_refs=_ints(sm.get("decisionRefs")),
             open_point_refs=_ints(sm.get("openPointRefs")),
+            overview_edited=bool(sm.get("overviewEdited")),
+            decisions_edited=bool(sm.get("decisionsEdited")),
+            open_points_edited=bool(sm.get("openPointsEdited")),
         ),
         tasks=[TaskItem(str(t.get("text") or ""), str(t.get("owner") or "offen"),
                         str(t.get("due") or "offen"), bool(t.get("done")),
                         id=str(t.get("id") or f"{mid}-{i}"), ref=int(t.get("ref", -1)),
-                        done_note=t.get("doneNote"))
+                        done_note=t.get("doneNote"), edited=bool(t.get("edited")))
                for i, t in enumerate(o.get("tasks") or [])],
         agenda=_strs(o.get("agenda")),
         sensitive_terms=_strs(o.get("sensitiveTerms")),
@@ -342,6 +518,8 @@ def meeting_from_json(o: dict) -> Meeting:
         template_auto=bool(o.get("templateAuto")),
         language=str(o.get("language") or ""),
         highlights=_floats(o.get("highlights")),
+        notes=notes_from_json(o.get("notes")),
+        phone_call=bool(o.get("phoneCall")),
         participants=_strs(o.get("participants")),
         tags=[t.strip() for t in _strs(o.get("tags")) if t.strip()],
         consent_noted=bool(o.get("consentNoted")),
@@ -349,4 +527,138 @@ def meeting_from_json(o: dict) -> Meeting:
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))
                     for f in o.get("followUps") or []],
+        versions=[v for v in (version_from_json(x, mid) for x in o.get("versions") or [] if isinstance(x, dict)) if v],
+        consent=consent_from_json(o["consent"]) if isinstance(o.get("consent"), dict) else None,
+        approval=approval_from_json(o["approval"]) if isinstance(o.get("approval"), dict) else None,
+        history=[history_from_json(h) for h in o.get("history") or [] if isinstance(h, dict)],
+        decision_states=[DecisionState(str(d.get("key")).strip(), str(d.get("status") or "offen"), str(d.get("due") or ""),
+                                       str(d.get("note") or ""), int(d.get("changedAt") or 0))
+                         for d in o.get("decisionStates") or [] if isinstance(d, dict) and str(d.get("key") or "").strip()],
     )
+
+
+# ---------------------------------------------------------------- weitere Fassungen (wie Model.kt)
+
+def _summary_json(s: Summary) -> dict:
+    return {
+        "overview": s.overview,
+        "topics": [{"title": t.title, "points": list(t.points), "refs": list(t.refs)} for t in s.topics],
+        "decisions": list(s.decisions), "openPoints": list(s.open_points),
+        "decisionRefs": list(s.decision_refs), "openPointRefs": list(s.open_point_refs),
+    }
+
+
+def _summary_from(sm: dict) -> Summary:
+    return Summary(
+        overview=str(sm.get("overview") or ""),
+        topics=[Topic(str(t.get("title") or ""), _strs(t.get("points")), _ints(t.get("refs")))
+                for t in sm.get("topics") or [] if isinstance(t, dict)],
+        decisions=_strs(sm.get("decisions")), open_points=_strs(sm.get("openPoints")),
+        decision_refs=_ints(sm.get("decisionRefs")), open_point_refs=_ints(sm.get("openPointRefs")),
+    )
+
+
+def version_to_json(v: MeetingVersion) -> dict:
+    out = {"id": v.id, "kind": v.kind, "role": v.role, "lang": v.lang, "text": v.text,
+           "createdAt": v.created_at, "model": v.model}
+    if v.summary is not None:
+        out["summary"] = _summary_json(v.summary)
+        out["tasks"] = [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
+                         "ref": t.ref, "doneNote": t.done_note} for t in v.tasks]
+    return out
+
+
+def version_from_json(o: dict, mid: str = "") -> MeetingVersion | None:
+    kind = str(o.get("kind") or "").strip()
+    if not kind:
+        return None
+    sm = o.get("summary")
+    try:
+        created = int(o.get("createdAt") or 0)
+    except (TypeError, ValueError):
+        created = 0
+    return MeetingVersion(
+        id=str(o.get("id") or f"{mid}-{kind}"), kind=kind, role=str(o.get("role") or ""),
+        lang=str(o.get("lang") or "de"), text=str(o.get("text") or ""), created_at=created,
+        model=str(o.get("model") or ""),
+        summary=_summary_from(sm) if isinstance(sm, dict) else None,
+        tasks=[TaskItem(str(t.get("text") or ""), str(t.get("owner") or "offen"), str(t.get("due") or "offen"),
+                        bool(t.get("done")), id=str(t.get("id") or f"{mid}-{i}"), ref=int(t.get("ref", -1)),
+                        done_note=t.get("doneNote"))
+               for i, t in enumerate(o.get("tasks") or []) if isinstance(t, dict)],
+    )
+
+
+# ---------------------------------------------------------------- Einwilligung, Freigabe, Verlauf
+
+def _int(v, default: int = 0) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _float(v, default: float = 0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _str(v) -> str:
+    return "" if v is None else str(v)
+
+
+def _rest(o: dict, known: tuple[str, ...]) -> dict:
+    return {k: v for k, v in o.items() if k not in known}
+
+
+_CONSENT_KEYS = ("method", "at", "participants", "text", "audioStart", "audioEnd")
+_SIGNER_KEYS = ("by", "at", "signature")
+_APPROVAL_KEYS = ("status", "by", "at", "contentHash", "signature", "signatures")
+_HISTORY_KEYS = ("at", "by", "action", "contentHash", "note", "snapshot")
+
+
+def consent_to_json(c: MeetingConsent) -> dict:
+    return {"method": c.method, "at": c.at, "participants": list(c.participants), "text": c.text,
+            "audioStart": float(c.audio_start), "audioEnd": float(c.audio_end), **c.extra}
+
+
+def consent_from_json(o: dict) -> MeetingConsent:
+    return MeetingConsent(method=_str(o.get("method")) or "abgehakt", at=_int(o.get("at")),
+                          participants=_strs(o.get("participants")), text=_str(o.get("text")),
+                          audio_start=_float(o.get("audioStart")), audio_end=_float(o.get("audioEnd")),
+                          extra=_rest(o, _CONSENT_KEYS))
+
+
+def approval_to_json(a: Approval) -> dict:
+    out = {"status": a.status, "by": a.by, "at": a.at, "contentHash": a.content_hash, "signature": a.signature}
+    if a.signatures:
+        out["signatures"] = [{"by": x.by, "at": x.at, "signature": x.signature, **x.extra} for x in a.signatures]
+    out.update(a.extra)
+    return out
+
+
+def approval_from_json(o: dict) -> Approval:
+    return Approval(
+        status=o["status"] if o.get("status") in ("freigegeben", "zur_freigabe") else "entwurf",
+        by=_str(o.get("by")), at=_int(o.get("at")), content_hash=_str(o.get("contentHash")),
+        signature=_str(o.get("signature")),
+        signatures=[ApprovalSigner(_str(x.get("by")), _int(x.get("at")), _str(x.get("signature")),
+                                   _rest(x, _SIGNER_KEYS))
+                    for x in o.get("signatures") or [] if isinstance(x, dict)],
+        extra=_rest(o, _APPROVAL_KEYS))
+
+
+def history_to_json(h: HistoryEntry) -> dict:
+    out = {"at": h.at, "by": h.by, "action": h.action, "contentHash": h.content_hash, "note": h.note}
+    if h.snapshot:
+        out["snapshot"] = h.snapshot
+    out.update(h.extra)
+    return out
+
+
+def history_from_json(o: dict) -> HistoryEntry:
+    return HistoryEntry(at=_int(o.get("at")), by=_str(o.get("by")), action=_str(o.get("action")),
+                        content_hash=_str(o.get("contentHash")), note=_str(o.get("note")),
+                        snapshot=_str(o.get("snapshot")), extra=_rest(o, _HISTORY_KEYS))

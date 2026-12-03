@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingVersion
 import de.protokollki.i18n.Texts
 import de.protokollki.i18n.tr
 import de.protokollki.engine.MindMap
@@ -62,7 +63,10 @@ object Exporter {
         cleanup(dir)
         val baseName = sanitizeFileName(src.title) + if (anonymized) ANONYMIZED_SUFFIX else ""
         val file = File(dir, baseName + "." + f.ext)
-        val blocks = buildBlocks(src, organization = AppSettings.state.value.organization)
+        // Fotos lassen sich nicht schwärzen: im anonymisierten Export nur die (geschwärzte) Beschriftung
+        val blocks = buildBlocks(src, organization = AppSettings.state.value.organization, photoFile = { n ->
+            if (anonymized) null else de.protokollki.data.MeetingNotes.imageFile(src.id, n)?.takeIf { it.exists() }?.path
+        })
         val tmp = File(dir, file.name + ".tmp")
         try {
             when (f) {
@@ -154,6 +158,39 @@ object Exporter {
         shareFile(context, file, f.mime, src.title, tr("Protokoll teilen"))
     }
 
+    /**
+     * Schreibt eine weitere Fassung ([MeetingVersion]) als eigenes Dokument nach cacheDir/exports/,
+     * z. B. „Teamsitzung (Englisch).docx“ oder „Teamsitzung (Kurzfassung).md“.
+     */
+    fun exportVersion(context: Context, m: Meeting, v: MeetingVersion, f: ExportFormat): File {
+        val dir = exportDir(context)
+        cleanup(dir)
+        val file = File(dir, versionFileBase(m, v) + "." + f.ext)
+        val blocks = versionBlocks(m, v)
+        val tmp = File(dir, file.name + ".tmp")
+        try {
+            when (f) {
+                ExportFormat.PDF -> ProtocolPdf.write(blocks, m.title.ifBlank { "Protokoll" }, tmp, "Seite {0} von {1}")
+                ExportFormat.DOCX -> FileOutputStream(tmp).use { DocxWriter.write(blocks, it) }
+                ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks), Charsets.UTF_8)
+                ExportFormat.TEXT -> tmp.writeText(renderPlainText(blocks), Charsets.UTF_8)
+            }
+            moveInto(tmp, file)
+        } catch (e: Exception) {
+            tmp.delete()
+            throw IllegalStateException("Export als ${f.label} fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", e)
+        }
+        return file
+    }
+
+    fun shareVersion(context: Context, m: Meeting, v: MeetingVersion, f: ExportFormat) {
+        val file = exportVersion(context, m, v, f)
+        shareFile(context, file, f.mime, "${m.title} – ${de.protokollki.engine.Versions.label(v)}", tr("Teilen"))
+    }
+
+    /** Fassung als Klartext (z. B. für die Zwischenablage oder als E-Mail-Text). */
+    fun versionPlainText(m: Meeting, v: MeetingVersion): String = renderPlainText(versionBlocks(m, v))
+
     /** Protokoll als Klartext (z. B. für die Zwischenablage), optional anonymisiert. */
     fun plainText(m: Meeting, anonymized: Boolean = false): String =
         renderPlainText(buildBlocks(prepare(m, anonymized), organization = AppSettings.state.value.organization))
@@ -202,7 +239,11 @@ object Exporter {
         val terms = m.sensitiveTerms + custom
         val names = m.speakers.map { it.name }
         fun r(s: String) = if (s.isBlank()) s else Redactor.redactText(s, terms, names)
-        return redacted.copy(location = r(m.location), chair = r(m.chair), minuteTaker = r(m.minuteTaker))
+        // Unterschriften: Namen geschwärzt, keine Bilder (der Freigabevermerk mit Prüfsumme bleibt)
+        val a = m.approval
+        val approval = a.copy(by = r(a.by), signature = "",
+            signatures = a.signatures.map { it.copy(name = r(it.name), place = r(it.place), image = "") })
+        return redacted.copy(location = r(m.location), chair = r(m.chair), minuteTaker = r(m.minuteTaker), approval = approval)
     }
 
     private fun findActivity(context: Context): Activity? {

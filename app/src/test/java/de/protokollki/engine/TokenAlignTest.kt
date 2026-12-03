@@ -224,4 +224,29 @@ class TokenAlignTest {
         assertEquals(70.2f, w.last().second, 1e-4f)
         w.zipWithNext().forEach { (a, b) -> org.junit.Assert.assertTrue(a.second <= b.first + 1e-4f) }
     }
+
+    @Test
+    fun turnWindows_longMonologueCutAtQuietPoint() {
+        // Leisester Punkt 3 s nach Beginn des Suchbereichs (15–25 s nach Fensterbeginn)
+        val w = TokenAlign.turnWindows(listOf(0f to 60f), totalSec = 61f, quietest = { a, _ -> a + 3f })
+        assertEquals(3, w.size)
+        assertEquals(listOf(0f to 18f, 18f to 36f), w.take(2))
+        assertEquals(36f, w[2].first, 1e-4f)
+        assertEquals(60.2f, w[2].second, 1e-4f)
+        w.forEach { org.junit.Assert.assertTrue(it.second - it.first <= TokenAlign.WINDOW_MAX + 1e-3f) }
+        // leisester Punkt außerhalb des Suchbereichs wird begrenzt
+        val v = TokenAlign.turnWindows(listOf(0f to 40f), totalSec = 41f, quietest = { _, _ -> 2f })
+        assertEquals(15f, v[0].second, 1e-4f)
+    }
+
+    @Test
+    fun joinOverlapping_keepsOverlappingSpeechInOneWindow() {
+        val turns = listOf(
+            Transcriber.Turn(0f, 3f, 0), Transcriber.Turn(3f, 5f, 1),      // Überlappung (auf null Abstand geschnitten)
+            Transcriber.Turn(5.6f, 9f, 0), Transcriber.Turn(9.05f, 12f, 2), // fast ohne Pause
+            Transcriber.Turn(12.5f, 14f, 1),
+        )
+        assertEquals(listOf(0f to 5f, 5.6f to 12f, 12.5f to 14f), TokenAlign.joinOverlapping(turns))
+        assertEquals(5, TokenAlign.joinOverlapping(turns, minGap = 0f).size)
+    }
 }

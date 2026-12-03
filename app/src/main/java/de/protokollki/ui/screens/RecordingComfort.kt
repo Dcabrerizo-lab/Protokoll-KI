@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.selection.toggleable
 import de.protokollki.audio.MicChoice
+import de.protokollki.audio.Recorder
 import de.protokollki.calendar.CalEvent
 import de.protokollki.calendar.CalendarPrefill
 import de.protokollki.calendar.DeviceCalendar
@@ -63,12 +64,28 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Einwilligungs-Hinweis und -Vermerk rund um den Aufnahmestart. */
-object ConsentNotice {
-    /** Hinweis vor dem Start nötig? (Einstellung an, keine Aufnahme läuft schon) */
-    fun needed(recordingActive: Boolean): Boolean = !recordingActive && ComfortSettings.state.value.consentNotice
+/**
+ * Zusätzliche Wahl im Aufnahme-Hinweis, z. B. „Einwilligung erfassen“ (abgehakt oder gesprochen, Meeting.consent).
+ * [run] bekommt `proceed`: aufrufen, wenn die Aufnahme danach starten darf.
+ */
+data class ConsentAction(val label: String, val run: (proceed: () -> Unit) -> Unit)
 
-    /** Nach dem Start: Vermerk im Protokollkopf setzen, wenn eingestellt. */
+/**
+ * Einwilligungs-Hinweis und -Vermerk rund um den Aufnahmestart. Eigenständig gehalten: weitere Wege
+ * (etwa das Erfassen der Einwilligung) werden über [actions] in den Dialog eingehängt, ohne ihn zu ändern.
+ */
+object ConsentNotice {
+    /** Zusatz-Aktionen im Hinweis-Dialog (leer = nur „Alle sind informiert“ / „Abbrechen“). */
+    @Volatile var actions: List<ConsentAction> = emptyList()
+
+    /**
+     * Hinweis vor dem Start nötig? Einstellung an, keine Aufnahme läuft schon, und kein Telefonat
+     * (dafür gibt es den eigenen § 201-Hinweis beim Start des Telefonats).
+     */
+    fun needed(recordingActive: Boolean, phoneCall: Boolean = Recorder.requestPhoneCall): Boolean =
+        !recordingActive && !phoneCall && ComfortSettings.state.value.consentNotice
+
+    /** Nach dem Start: Einwilligungsvermerk im Protokoll setzen, wenn eingestellt. */
     fun onRecordingStarted(meetingId: String) {
         if (ComfortSettings.state.value.consentSentence) {
             MeetingRepository.update(meetingId) { it.copy(consentNoted = true) }
@@ -81,7 +98,7 @@ object ConsentNotice {
  * „Nicht mehr anzeigen“ schaltet den Hinweis ab (in den Einstellungen wieder einschaltbar).
  */
 @Composable
-fun ConsentDialog(onAccept: () -> Unit, onCancel: () -> Unit) {
+fun ConsentDialog(onAccept: () -> Unit, onCancel: () -> Unit, actions: List<ConsentAction> = ConsentNotice.actions) {
     var dontShow by rememberSaveable { mutableStateOf(false) }
     val sentence = ComfortSettings.state.collectAsStateWithLifecycle().value.consentSentence
     AlertDialog(
@@ -101,7 +118,7 @@ fun ConsentDialog(onAccept: () -> Unit, onCancel: () -> Unit) {
                 if (sentence) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        trf("Im Protokollkopf wird vermerkt: „{0}“", tr(CONSENT_SENTENCE)),
+                        trf("Im Protokoll wird vermerkt: „{0}“", tr(CONSENT_SENTENCE)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -118,6 +135,12 @@ fun ConsentDialog(onAccept: () -> Unit, onCancel: () -> Unit) {
                     Checkbox(checked = dontShow, onCheckedChange = null)
                     Spacer(Modifier.width(8.dp))
                     Text(tr("Nicht mehr anzeigen"))
+                }
+                actions.forEach { a ->
+                    TextButton(onClick = {
+                        if (dontShow) ComfortSettings.update { it.copy(consentNotice = false) }
+                        a.run(onAccept)
+                    }) { Text(a.label) }
                 }
             }
         },

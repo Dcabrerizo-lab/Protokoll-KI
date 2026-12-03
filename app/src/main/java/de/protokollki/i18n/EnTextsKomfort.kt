@@ -13,13 +13,13 @@ internal object EnTextsKomfort {
             "Before you start, please tell everyone present that you are recording and ask for their consent.",
         "Wer das nichtöffentlich gesprochene Wort ohne Einverständnis aufnimmt, macht sich strafbar (§ 201 StGB). Nach der DSGVO braucht die Aufnahme eine Rechtsgrundlage, in der Regel die Einwilligung. Protokoll KI verarbeitet alles nur auf diesem Gerät." to
             "Recording private conversations without consent is a criminal offence in Germany (Section 201 StGB). Under the GDPR, a recording needs a legal basis, usually consent. Protokoll KI processes everything on this device only.",
-        "Im Protokollkopf wird vermerkt: „{0}“" to "The minutes header will state: “{0}”",
+        "Im Protokoll wird vermerkt: „{0}“" to "The minutes will state: “{0}”",
         "Nicht mehr anzeigen" to "Don't show again",
         "Alle sind informiert" to "Everyone is informed",
         "Einwilligungs-Hinweis vor der Aufnahme" to "Consent reminder before recording",
         "Erinnert daran, alle Anwesenden zu informieren und ihre Zustimmung einzuholen (§ 201 StGB, DSGVO)." to
             "Reminds you to inform everyone present and obtain their consent (Section 201 StGB, GDPR).",
-        "Vermerk im Protokollkopf" to "Note in the minutes header",
+        "Vermerk im Protokoll" to "Note in the minutes",
         "Neue Aufnahmen erhalten den Satz „{0}“" to "New recordings get the sentence “{0}”",
         // Mikrofon
         "Mikrofon: {0}" to "Microphone: {0}",

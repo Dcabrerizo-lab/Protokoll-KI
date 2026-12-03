@@ -27,7 +27,7 @@ data class ComfortState(
     val reminderMinutes: Int = 8 * 60,      // Uhrzeit der Erinnerung (Minuten ab Mitternacht)
     val calendar: Boolean = false,          // Gerätekalender lesen (nur mit Berechtigung)
     val consentNotice: Boolean = true,      // Einwilligungs-Hinweis vor der Aufnahme zeigen
-    val consentSentence: Boolean = false,   // Satz „Alle Anwesenden wurden … informiert“ im Protokollkopf
+    val consentSentence: Boolean = false,   // Satz „Alle Anwesenden wurden … informiert“ als Einwilligungsvermerk im Protokoll
     val mic: MicPreference = MicPreference.AUTO,
     val listSort: MeetingSort = MeetingSort.NEWEST,
 )

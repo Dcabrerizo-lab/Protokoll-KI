@@ -1,0 +1,1806 @@
+{
+ "meeting": {
+  "id": "m1",
+  "title": "Teamsitzung",
+  "createdAt": 1764000000000,
+  "audioFile": "",
+  "status": "DONE",
+  "segments": [
+   {
+    "s": 0,
+    "a": 0.0,
+    "b": 8.0,
+    "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+   },
+   {
+    "s": 1,
+    "a": 8.0,
+    "b": 20.0,
+    "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+   },
+   {
+    "s": 0,
+    "a": 20.0,
+    "b": 26.0,
+    "t": "Frau maier ruft morgen an, Maierhofer nicht."
+   },
+   {
+    "s": 2,
+    "a": 26.0,
+    "b": 36.0,
+    "t": "Die Tour Nord wird ab März geteilt."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna"
+   },
+   {
+    "id": 1,
+    "name": "Ben"
+   },
+   {
+    "id": 2,
+    "name": "Cem"
+   }
+  ],
+  "summary": {
+   "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+   "topics": [
+    {
+     "title": "Telefon Anlage",
+     "points": [
+      "Drei Angebote bis Freitag",
+      "Frau Maier ruft an"
+     ],
+     "refs": [
+      1,
+      2
+     ]
+    },
+    {
+     "title": "Tour Nord",
+     "points": [
+      "Teilung ab März"
+     ],
+     "refs": [
+      3
+     ]
+    }
+   ],
+   "decisions": [
+    "Die Tour Nord wird ab März geteilt."
+   ],
+   "decisionRefs": [
+    3
+   ],
+   "openPoints": [
+    "Wer übernimmt die Tour?"
+   ],
+   "openPointRefs": [
+    1
+   ]
+  },
+  "tasks": [
+   {
+    "text": "Angebote für die Telefon Anlage einholen",
+    "owner": "Ben",
+    "due": "Freitag",
+    "done": false,
+    "id": "t1",
+    "ref": 1
+   },
+   {
+    "text": "Frau Maier anrufen",
+    "owner": "Anna",
+    "due": "offen",
+    "done": false,
+    "id": "t2",
+    "ref": 2
+   },
+   {
+    "text": "Tour Nord teilen",
+    "owner": "Cem",
+    "due": "01.03.2027",
+    "done": false,
+    "id": "t3",
+    "ref": 3
+   }
+  ],
+  "followUps": [
+   {
+    "taskId": "x",
+    "meetingId": "m0",
+    "text": "Alt",
+    "owner": "Anna",
+    "done": true,
+    "ref": 2
+   }
+  ]
+ },
+ "faelle": [
+  {
+   "name": "Ersetzen ganzes Wort",
+   "op": "replace",
+   "find": "maier",
+   "repl": "Meier",
+   "wholeWord": true,
+   "count": [
+    2,
+    3
+   ],
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Meier.",
+      "e": true
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau Meier ruft morgen an, Maierhofer nicht.",
+      "e": true
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Meier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Meier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Meier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ersetzen Teilwort",
+   "op": "replace",
+   "find": "Maier",
+   "repl": "Meyer",
+   "wholeWord": false,
+   "count": [
+    3,
+    3
+   ],
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Meyer.",
+      "e": true
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau Meyer ruft morgen an, Meyerhofer nicht.",
+      "e": true
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Meyer meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Meyer ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Meyer anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ersetzen zwei Wörter",
+   "op": "replace",
+   "find": "Telefon Anlage",
+   "repl": "Telefonanlage",
+   "wholeWord": true,
+   "count": [
+    1,
+    3
+   ],
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefonanlage von Frau Maier.",
+      "e": true
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht."
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefonanlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefonanlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefonanlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ersetzen schon richtig",
+   "op": "replace",
+   "find": "Tour",
+   "repl": "Tour",
+   "wholeWord": true,
+   "count": [
+    0,
+    0
+   ],
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht."
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Teilen Satzgrenze, neuer Sprecher",
+   "op": "split",
+   "index": 1,
+   "text": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour.",
+   "pos": 40,
+   "speaker": 3,
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 13.78,
+      "t": "Ich hole bis Freitag drei Angebote ein.",
+      "e": true
+     },
+     {
+      "s": 3,
+      "a": 13.78,
+      "b": 20.0,
+      "t": "Das passt mir gut, ich übernehme die Tour.",
+      "e": true
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht."
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     },
+     {
+      "id": 3,
+      "name": "Person 4",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        3
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        4
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      4
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 3,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 4,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "Teilen mitten im Wort",
+   "op": "split",
+   "index": 0,
+   "text": "Guten Morgen, heute geht es um die Telefonanlage.",
+   "pos": 16,
+   "speaker": null,
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 2.17,
+      "t": "Guten Morgen,",
+      "e": true
+     },
+     {
+      "s": 0,
+      "a": 2.17,
+      "b": 8.0,
+      "t": "heute geht es um die Telefonanlage.",
+      "e": true
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht."
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        2,
+        3
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        4
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      4
+     ],
+     "openPointRefs": [
+      2
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 3,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 4,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "Teilen am Ende (nichts)",
+   "op": "split",
+   "index": 3,
+   "text": "Die Tour Nord wird ab März geteilt.",
+   "pos": 99,
+   "speaker": null,
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht."
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Zusammenführen",
+   "op": "merge",
+   "index": 2,
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 26.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour. Frau maier ruft morgen an, Maierhofer nicht.",
+      "e": true
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        1
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        2
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      2
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 2,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "Zusammenführen letzter, Sprecher entfällt",
+   "op": "merge",
+   "index": 3,
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 36.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht. Die Tour Nord wird ab März geteilt.",
+      "e": true
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        2
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      2
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 2,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Zusammenführen erster (nichts)",
+   "op": "merge",
+   "index": 0,
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau maier ruft morgen an, Maierhofer nicht."
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "Text ändern",
+   "op": "edit",
+   "index": 2,
+   "text": "  Frau Meier ruft morgen an.  ",
+   "expect": {
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 8.0,
+      "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+     },
+     {
+      "s": 1,
+      "a": 8.0,
+      "b": 20.0,
+      "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+     },
+     {
+      "s": 0,
+      "a": 20.0,
+      "b": 26.0,
+      "t": "Frau Meier ruft morgen an.",
+      "e": true
+     },
+     {
+      "s": 2,
+      "a": 26.0,
+      "b": 36.0,
+      "t": "Die Tour Nord wird ab März geteilt."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     },
+     {
+      "id": 2,
+      "name": "Cem",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Telefon Anlage und Tour Nord besprochen; Frau Maier meldet sich.",
+     "topics": [
+      {
+       "title": "Telefon Anlage",
+       "points": [
+        "Drei Angebote bis Freitag",
+        "Frau Maier ruft an"
+       ],
+       "refs": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Tour Nord",
+       "points": [
+        "Teilung ab März"
+       ],
+       "refs": [
+        3
+       ]
+      }
+     ],
+     "decisions": [
+      "Die Tour Nord wird ab März geteilt."
+     ],
+     "openPoints": [
+      "Wer übernimmt die Tour?"
+     ],
+     "decisionRefs": [
+      3
+     ],
+     "openPointRefs": [
+      1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Angebote für die Telefon Anlage einholen",
+      "owner": "Ben",
+      "due": "Freitag",
+      "done": false,
+      "id": "t1",
+      "ref": 1,
+      "doneNote": null
+     },
+     {
+      "text": "Frau Maier anrufen",
+      "owner": "Anna",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": 2,
+      "doneNote": null
+     },
+     {
+      "text": "Tour Nord teilen",
+      "owner": "Cem",
+      "due": "01.03.2027",
+      "done": false,
+      "id": "t3",
+      "ref": 3,
+      "doneNote": null
+     }
+    ],
+    "followUps": [
+     {
+      "taskId": "x",
+      "meetingId": "m0",
+      "text": "Alt",
+      "owner": "Anna",
+      "done": true,
+      "ref": 2
+     }
+    ]
+   }
+  }
+ ],
+ "neuErstellen": {
+  "old": {
+   "id": "m1",
+   "title": "Teamsitzung",
+   "createdAt": 1764000000000,
+   "audioFile": "",
+   "status": "DONE",
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 8.0,
+     "t": "Guten Morgen, heute geht es um die Telefon Anlage von Frau Maier."
+    },
+    {
+     "s": 1,
+     "a": 8.0,
+     "b": 20.0,
+     "t": "Ich hole bis Freitag drei Angebote ein. Das passt mir gut, ich übernehme die Tour."
+    },
+    {
+     "s": 0,
+     "a": 20.0,
+     "b": 26.0,
+     "t": "Frau maier ruft morgen an, Maierhofer nicht."
+    },
+    {
+     "s": 2,
+     "a": 26.0,
+     "b": 36.0,
+     "t": "Die Tour Nord wird ab März geteilt."
+    }
+   ],
+   "speakers": [
+    {
+     "id": 0,
+     "name": "Anna"
+    },
+    {
+     "id": 1,
+     "name": "Ben"
+    },
+    {
+     "id": 2,
+     "name": "Cem"
+    }
+   ],
+   "summary": {
+    "overview": "Von Hand: Überblick.",
+    "topics": [
+     {
+      "title": "Telefon Anlage",
+      "points": [
+       "Drei Angebote bis Freitag",
+       "Frau Maier ruft an"
+      ],
+      "refs": [
+       1,
+       2
+      ]
+     },
+     {
+      "title": "tour nord",
+      "points": [
+       "Teilung ab März, von Hand"
+      ],
+      "refs": [
+       3
+      ],
+      "edited": true
+     },
+     {
+      "title": "Eigenes Thema",
+      "points": [
+       "Selbst ergänzt"
+      ],
+      "refs": [
+       -1
+      ],
+      "edited": true
+     }
+    ],
+    "decisions": [
+     "Die Tour Nord wird ab März geteilt."
+    ],
+    "decisionRefs": [
+     3
+    ],
+    "openPoints": [
+     "Wer übernimmt die Tour?"
+    ],
+    "openPointRefs": [
+     1
+    ],
+    "overviewEdited": true
+   },
+   "tasks": [
+    {
+     "text": "Frau Maier anrufen (von Hand)",
+     "owner": "Ben",
+     "due": "Freitag",
+     "done": false,
+     "id": "t9",
+     "ref": 1,
+     "edited": true
+    },
+    {
+     "text": "Frau Maier anrufen",
+     "owner": "Anna",
+     "due": "offen",
+     "done": false,
+     "id": "t2",
+     "ref": 2
+    },
+    {
+     "text": "Tour Nord teilen",
+     "owner": "Cem",
+     "due": "01.03.2027",
+     "done": false,
+     "id": "t3",
+     "ref": 3
+    }
+   ],
+   "followUps": [
+    {
+     "taskId": "x",
+     "meetingId": "m0",
+     "text": "Alt",
+     "owner": "Anna",
+     "done": true,
+     "ref": 2
+    }
+   ]
+  },
+  "new": {
+   "summary": {
+    "overview": "Neu.",
+    "topics": [
+     {
+      "title": "Tour Nord",
+      "points": [
+       "Neu"
+      ],
+      "refs": [
+       3
+      ]
+     },
+     {
+      "title": "Telefonanlage",
+      "points": [
+       "Neu 2"
+      ],
+      "refs": [
+       1
+      ]
+     }
+    ],
+    "decisions": [
+     "Neu beschlossen"
+    ],
+    "decisionRefs": [
+     3
+    ],
+    "openPoints": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "frau maier anrufen (von hand)",
+     "owner": "Anna",
+     "due": "offen",
+     "id": "n1",
+     "ref": 2
+    },
+    {
+     "text": "Neue Aufgabe",
+     "owner": "Ben",
+     "due": "offen",
+     "id": "n2",
+     "ref": -1
+    }
+   ]
+  },
+  "expect": {
+   "summary": {
+    "overview": "Von Hand: Überblick.",
+    "topics": [
+     {
+      "title": "tour nord",
+      "points": [
+       "Teilung ab März, von Hand"
+      ],
+      "refs": [
+       3
+      ],
+      "edited": true
+     },
+     {
+      "title": "Telefonanlage",
+      "points": [
+       "Neu 2"
+      ],
+      "refs": [
+       1
+      ]
+     },
+     {
+      "title": "Eigenes Thema",
+      "points": [
+       "Selbst ergänzt"
+      ],
+      "refs": [
+       -1
+      ],
+      "edited": true
+     }
+    ],
+    "decisions": [
+     "Neu beschlossen"
+    ],
+    "openPoints": [],
+    "decisionRefs": [
+     3
+    ],
+    "openPointRefs": [],
+    "overviewEdited": true
+   },
+   "tasks": [
+    {
+     "text": "Frau Maier anrufen (von Hand)",
+     "owner": "Ben",
+     "due": "Freitag",
+     "done": false,
+     "id": "t9",
+     "ref": 1,
+     "doneNote": null,
+     "edited": true
+    },
+    {
+     "text": "Neue Aufgabe",
+     "owner": "Ben",
+     "due": "offen",
+     "done": false,
+     "id": "n2",
+     "ref": -1,
+     "doneNote": null
+    }
+   ]
+  }
+ }
+}

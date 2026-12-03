@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <jni.h>
 #include <unistd.h>
+#include <utime.h>
 
 #include <algorithm>
 #include <cstring>
@@ -25,20 +26,21 @@ namespace {
 
 constexpr int BATCH_SIZE = 512;
 bool g_gpu = false;   // Grafikchip-Backend geladen und mit Gerät
-// Höchstens so viele Entwurfs-Tokens je Durchgang (Prompt Lookup); 0 schaltet es ab.
-// PK_LOOKUP="max:mindest-n-gramm" überschreibt es für Messläufe auf dem Host (z. B. "0" oder "4:3").
-int LOOKUP_MAX = 0;   // Messung 26.11.: auf CPUs kein Gewinn (Durchgang mit 5 Tokens kostet fast doppelt), daher aus
-int LOOKUP_MIN_NG = 2;
-void lookup_from_env() {
-    static bool done = false;
-    if (done) return;
-    done = true;
-    if (const char *v = getenv("PK_LOOKUP")) {
-        int a = 0, b = 2;
-        const int n = sscanf(v, "%d:%d", &a, &b);
-        if (n >= 1) LOOKUP_MAX = a;
-        if (n >= 2) LOOKUP_MIN_NG = b;
-    }
+// Messläufe auf dem Host: PK_TUNE="kv=f16,ub=256,b=512,tg=4,tb=4,fa=1,clr=0" überschreibt Einstellungen
+// (kv: q8 | f16 | k8v16). Ohne Variable gelten die Werte der App.
+std::string tune(const char *key) {
+    const char *v = getenv("PK_TUNE");
+    if (!v) return {};
+    const std::string all = std::string(",") + v + ",";
+    const std::string k = std::string(",") + key + "=";
+    const size_t at = all.find(k);
+    if (at == std::string::npos) return {};
+    const size_t from = at + k.size();
+    return all.substr(from, all.find(',', from) - from);
+}
+int tune_int(const char *key, int def) {
+    const std::string v = tune(key);
+    return v.empty() ? def : atoi(v.c_str());
 }
 
 struct Engine {
@@ -48,8 +50,10 @@ struct Engine {
     std::string chat_template;
     std::string model_path;
     std::string cache_dir;   // vorberechnete Anweisungsteile (leer = aus)
-    int kv_q8 = 0;           // KV-Cache in 8 Bit (1) oder 16 Bit (0): gespeicherte Zustände passen nur zum selben Typ
+    int kv_type = 0;         // KV-Typen (K*100+V): gespeicherte Zustände passen nur zum selben Typ
     std::atomic<bool> cancel{false};
+    std::vector<llama_token> ascii_tok;   // Tokens der einzelnen ASCII-Zeichen (für forced_text)
+    std::vector<char> ascii_chr;
 };
 
 // Schlüssel für einen vorberechneten Prompt-Anfang: Modell, KV-Typ und die Tokens selbst
@@ -62,7 +66,7 @@ uint64_t prefix_key(const Engine &e, const llama_token *t, int n) {
     mix(e.model_path.data(), e.model_path.size());
     const uint64_t sz = llama_model_size(e.model);
     mix(&sz, sizeof(sz));
-    mix(&e.kv_q8, sizeof(e.kv_q8));
+    mix(&e.kv_type, sizeof(e.kv_type));
     mix(t, sizeof(llama_token) * n);
     return h;
 }
@@ -99,14 +103,55 @@ jstring to_jstring(JNIEnv *env, const std::string &s) {
     return result;
 }
 
-std::vector<llama_token> tokenize(const llama_vocab *vocab, const std::string &text, bool special) {
-    int n = -llama_tokenize(vocab, text.c_str(), (int32_t) text.size(), nullptr, 0, true, special);
+std::vector<llama_token> tokenize(const llama_vocab *vocab, const std::string &text, bool special,
+                                  bool add_special = true) {
+    int n = -llama_tokenize(vocab, text.c_str(), (int32_t) text.size(), nullptr, 0, add_special, special);
     std::vector<llama_token> tokens(std::max(n, 0));
     if (n > 0) {
         llama_tokenize(vocab, text.c_str(), (int32_t) text.size(), tokens.data(),
-                       (int32_t) tokens.size(), true, special);
+                       (int32_t) tokens.size(), add_special, special);
     }
     return tokens;
+}
+
+std::string piece(const llama_vocab *vocab, llama_token t) {
+    char buf[256];
+    const int n = llama_token_to_piece(vocab, t, buf, sizeof(buf), 0, false);
+    return n > 0 ? std::string(buf, n) : std::string();
+}
+
+// Text, den die Grammatik ab hier zwingend vorschreibt: Zeichen für Zeichen prüfen, ob genau ein
+// (ASCII-)Zeichen erlaubt ist. end = danach ist nur noch das Ende der Antwort erlaubt.
+std::string forced_text(Engine &e, llama_sampler *gram, bool &end) {
+    const llama_vocab *vocab = llama_model_get_vocab(e.model);
+    if (e.ascii_tok.empty()) {
+        for (int c = 9; c < 127; ++c) {
+            if (c < 32 && c != '\t' && c != '\n') continue;
+            const std::vector<llama_token> t = tokenize(vocab, std::string(1, (char) c), false, false);
+            if (t.size() == 1) { e.ascii_tok.push_back(t[0]); e.ascii_chr.push_back((char) c); }
+        }
+    }
+    end = false;
+    std::string f;
+    llama_sampler *probe = llama_sampler_clone(gram);
+    std::vector<llama_token_data> cand(e.ascii_tok.size() + 1);
+    const llama_token eog = llama_vocab_eos(vocab);
+    while (f.size() < 64) {
+        for (size_t i = 0; i < e.ascii_tok.size(); ++i) cand[i] = {e.ascii_tok[i], 0.0f, 0.0f};
+        cand.back() = {eog, 0.0f, 0.0f};
+        llama_token_data_array arr = {cand.data(), cand.size(), -1, false};
+        llama_sampler_apply(probe, &arr);
+        int ok = 0, idx = -1;
+        for (size_t i = 0; i < arr.size; ++i) {
+            if (arr.data[i].logit != -INFINITY) { ++ok; idx = (int) i; }
+        }
+        if (ok != 1) break;
+        if (idx == (int) e.ascii_tok.size()) { end = true; break; }
+        f += e.ascii_chr[idx];
+        llama_sampler_accept(probe, e.ascii_tok[idx]);
+    }
+    llama_sampler_free(probe);
+    return f;
 }
 
 std::string format_chat(const Engine &e, const std::string &system, const std::string &user) {
@@ -136,37 +181,6 @@ int decode(Engine &e, const llama_token *tokens, int n, llama_pos pos0, bool log
     return llama_process(e.ctx, LLAMA_PROCESS_TYPE_DECODE, e.batch);
 }
 
-// Wie decode, aber Logits für jede Position (zum Prüfen vorgeschlagener Tokens)
-int decode_all(Engine &e, const llama_token *tokens, int n, llama_pos pos0) {
-    llama_batch_ext_clear(e.batch);
-    for (int i = 0; i < n; ++i) {
-        const int32_t idx = llama_batch_ext_add_token(e.batch, 0, tokens[i]);
-        const llama_pos pos = pos0 + i;
-        llama_batch_ext_set_pos(e.batch, idx, &pos);
-        llama_batch_ext_set_output_logits(e.batch, idx, true);
-    }
-    return llama_process(e.ctx, LLAMA_PROCESS_TYPE_DECODE, e.batch);
-}
-
-// Vorschlag aus dem bisherigen Text: Protokolle übernehmen viele Wortfolgen (Namen, Begriffe, Sätze)
-// wörtlich aus dem Transkript. Steht die letzte 3er-Folge schon einmal im Text, werden die Tokens,
-// die dort folgten, als Entwurf vorgeschlagen und in einem Durchgang geprüft („Prompt Lookup“).
-std::vector<llama_token> lookup_draft(const std::vector<llama_token> &hist, int max_draft) {
-    std::vector<llama_token> d;
-    const int n = (int) hist.size();
-    for (int ng = std::max(3, LOOKUP_MIN_NG); ng >= LOOKUP_MIN_NG && d.empty(); --ng) {
-        if (n <= ng) continue;
-        for (int i = n - ng - 1; i >= 0; --i) {
-            bool same = true;
-            for (int k = 0; k < ng; ++k) if (hist[i + k] != hist[n - ng + k]) { same = false; break; }
-            if (!same) continue;
-            for (int k = i + ng; k < n - ng && (int) d.size() < max_draft; ++k) d.push_back(hist[k]);
-            break;
-        }
-    }
-    return d;
-}
-
 // Anzahl der schnellen Kerne (große und mittlere). Handys haben 2–4 Sparkerne; landet auch nur ein
 // Rechen-Thread darauf, warten alle anderen bei jedem Schritt auf ihn. Erkennung über cpu_capacity
 // (Kernel-Angabe der Rechenleistung), sonst über die Höchstfrequenz. Kerne ab halber Spitzenleistung zählen.
@@ -194,6 +208,39 @@ int fast_cores(int cores) {
         if (n >= 2) return n;
     }
     return std::max(2, cores / 2);
+}
+
+// Stufen des vorberechneten Prompt-Anfangs: Anzahl Tokens und Datei. prefixes = Texte, durch \x1f getrennt.
+struct PrefixLevel {
+    int n;
+    std::string file;
+};
+
+std::vector<PrefixLevel> prefix_levels(const Engine &e, const std::string &prompt,
+                                       const std::vector<llama_token> &tokens, const std::string &prefixes) {
+    std::vector<PrefixLevel> out;
+    if (e.cache_dir.empty()) return out;
+    const llama_vocab *vocab = llama_model_get_vocab(e.model);
+    const int n_prompt = (int) tokens.size();
+    size_t from = 0;
+    while (from <= prefixes.size()) {
+        size_t to = prefixes.find('\x1f', from);
+        if (to == std::string::npos) to = prefixes.size();
+        const std::string cp = prefixes.substr(from, to - from);
+        from = to + 1;
+        const size_t at = prompt.find(cp);
+        if (cp.size() < 200 || at == std::string::npos) continue;
+        const std::vector<llama_token> pt = tokenize(vocab, prompt.substr(0, at + cp.size()), true);
+        int m = 0;
+        while (m < (int) pt.size() && m < n_prompt && pt[m] == tokens[m]) ++m;
+        // Das letzte Token kann an der Grenze mit dem Folgetext verschmelzen: nie mitzählen
+        const int n = std::min({m, (int) pt.size() - 1, n_prompt - 1});
+        if (n < 64 || (!out.empty() && n <= out.back().n)) continue;
+        char name[64];
+        snprintf(name, sizeof(name), "/pk-%016llx.kv", (unsigned long long) prefix_key(e, tokens.data(), n));
+        out.push_back({n, e.cache_dir + name});
+    }
+    return out;
 }
 
 }  // namespace
@@ -241,25 +288,27 @@ Java_de_protokollki_engine_LlamaNative_load(JNIEnv *env, jobject, jstring jpath,
     llama_context_params cp = llama_context_default_params();
     const int trained = llama_model_n_ctx_train(e->model);
     cp.n_ctx = (uint32_t) std::min<int>(n_ctx, trained > 0 ? trained : n_ctx);
-    cp.n_batch = BATCH_SIZE;
-    cp.n_ubatch = BATCH_SIZE;
+    cp.n_batch = tune_int("b", BATCH_SIZE);
+    cp.n_ubatch = tune_int("ub", BATCH_SIZE);
     // Erzeugen (Token für Token) ist speichergebunden: 4 Threads auf den großen Kernen sind am
     // schnellsten, mehr Threads landen auf den Sparkernen und bremsen. Einlesen profitiert von mehr.
     const int cores = (int) sysconf(_SC_NPROCESSORS_ONLN);
     const int fast_n = std::min(8, fast_cores(cores));
     int threads = n_threads > 0 ? n_threads : std::max(2, std::min(4, fast_n));
+    threads = tune_int("tg", threads);
     cp.n_threads = threads;
-    cp.n_threads_batch = n_threads > 0 ? n_threads : std::max(2, fast_n);
+    cp.n_threads_batch = tune_int("tb", n_threads > 0 ? n_threads : std::max(2, fast_n));
     LOGI("PKREPORT kerne=%d von %d schnell, Threads Schreiben %d, Einlesen %d", fast_n, cores, threads,
          (int) cp.n_threads_batch);
     cp.no_perf = true;
     // Speicher sparen: KV-Cache in 8 Bit (halbiert den größten RAM-Posten nach den Gewichten).
     // Quantisierter V-Cache braucht Flash Attention; klappt das nicht, Rückfall auf 16 Bit.
-    cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
-    cp.type_k = GGML_TYPE_Q8_0;
-    cp.type_v = GGML_TYPE_Q8_0;
+    cp.flash_attn_type = tune_int("fa", 1) ? LLAMA_FLASH_ATTN_TYPE_ENABLED : LLAMA_FLASH_ATTN_TYPE_DISABLED;
+    const std::string kv = tune("kv");
+    cp.type_k = kv == "f16" ? GGML_TYPE_F16 : GGML_TYPE_Q8_0;
+    cp.type_v = kv == "f16" || kv == "k8v16" ? GGML_TYPE_F16 : GGML_TYPE_Q8_0;
     e->ctx = llama_init_from_model(e->model, cp);
-    e->kv_q8 = e->ctx ? 1 : 0;
+
     if (!e->ctx) {
         LOGE("Kontext mit 8-Bit-KV nicht möglich, versuche 16 Bit");
         cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
@@ -273,11 +322,15 @@ Java_de_protokollki_engine_LlamaNative_load(JNIEnv *env, jobject, jstring jpath,
         delete e;
         return 0;
     }
+    // Altbestand: 8 Bit hieß früher 1 (Schlüssel vorhandener Dateien bleibt gleich)
+    e->kv_type = cp.type_k == GGML_TYPE_Q8_0 && cp.type_v == GGML_TYPE_Q8_0 ? 1 : (int) cp.type_k * 100 + (int) cp.type_v;
     llama_set_abort_callback(e->ctx, abort_cb, e);
     e->batch = llama_batch_ext_init(e->ctx);
     const char *tmpl = llama_model_chat_template(e->model, nullptr);
     if (tmpl) e->chat_template = tmpl;
     LOGI("Modell geladen, n_ctx=%u, Threads=%d, schnell=%d", llama_n_ctx(e->ctx), threads, (int) fast);
+    LOGI("PKREPORT kv=%s/%s fa=%d batch=%u/%u", ggml_type_name(cp.type_k), ggml_type_name(cp.type_v),
+         (int) cp.flash_attn_type, cp.n_batch, cp.n_ubatch);
     return reinterpret_cast<jlong>(e);
 }
 
@@ -345,59 +398,49 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         return to_jstring(env, "\001PROMPT_TOO_LONG");
     }
 
-    llama_memory_clear(llama_get_memory(e->ctx), true);
+    llama_memory_clear(llama_get_memory(e->ctx), tune_int("clr", 1) != 0);
 
     // Gleichbleibender Anweisungsteil am Anfang des Prompts: einmal berechnen, als Datei ablegen und bei
     // den nächsten Protokollen nur noch laden (spart je Protokoll das Einlesen mehrerer hundert Tokens).
+    // Mehrere Stufen (gemeinsamer Anfang aller Varianten, dann die volle Variante): die längste
+    // vorhandene wird geladen, die übrigen beim Einlesen gespeichert.
     const int n_prompt = (int) tokens.size();
-    int n_prefix = 0;
-    std::string cache_file;
-    if (!e->cache_dir.empty() && jprefix) {
-        const std::string cp = jstr(env, jprefix);
-        const size_t at = prompt.find(cp);
-        if (cp.size() >= 200 && at != std::string::npos) {
-            const std::vector<llama_token> pt = tokenize(vocab, prompt.substr(0, at + cp.size()), true);
-            int m = 0;
-            while (m < (int) pt.size() && m < n_prompt && pt[m] == tokens[m]) ++m;
-            n_prefix = std::max(0, std::min(m - 1, n_prompt - 1));   // letztes Token kann an der Grenze abweichen
-        }
-        if (n_prefix >= 64) {
-            char name[64];
-            snprintf(name, sizeof(name), "/pk-%016llx.kv",
-                     (unsigned long long) prefix_key(*e, tokens.data(), n_prefix));
-            cache_file = e->cache_dir + name;
-        } else n_prefix = 0;
-    }
+    const std::vector<PrefixLevel> levels = jprefix ? prefix_levels(*e, prompt, tokens, jstr(env, jprefix))
+                                                    : std::vector<PrefixLevel>();
     int start = 0;
-    bool loaded_prefix = false;
-    if (n_prefix > 0 && access(cache_file.c_str(), R_OK) == 0) {
-        std::vector<llama_token> got(n_prefix);
+    size_t next = 0;   // erste Stufe, die beim Einlesen gespeichert wird
+    for (int l = (int) levels.size() - 1; l >= 0; --l) {
+        const PrefixLevel &lv = levels[l];
+        if (access(lv.file.c_str(), R_OK) != 0) continue;
+        std::vector<llama_token> got(lv.n);
         size_t cnt = 0;
-        const size_t r = llama_state_seq_load_file(e->ctx, cache_file.c_str(), 0, got.data(), got.size(), &cnt);
-        if (r > 0 && (int) cnt == n_prefix && std::equal(got.begin(), got.end(), tokens.begin())) {
-            start = n_prefix;
-            loaded_prefix = true;
-        } else {
-            llama_memory_clear(llama_get_memory(e->ctx), true);
-            unlink(cache_file.c_str());
+        const size_t r = llama_state_seq_load_file(e->ctx, lv.file.c_str(), 0, got.data(), got.size(), &cnt);
+        if (r > 0 && (int) cnt == lv.n && std::equal(got.begin(), got.end(), tokens.begin())) {
+            start = lv.n;
+            next = l + 1;
+            utime(lv.file.c_str(), nullptr);   // zuletzt benutzt: beim Aufräumen behalten
+            break;
         }
+        llama_memory_clear(llama_get_memory(e->ctx), true);
+        unlink(lv.file.c_str());
     }
 
     // Prompt in Blöcken verarbeiten
     const int64_t t0 = ggml_time_us();
     for (int i = start; i < n_prompt;) {
-        // Blockgrenze am Ende des Anweisungsteils, damit er danach gespeichert werden kann
-        const int limit = (!loaded_prefix && n_prefix > 0 && i < n_prefix) ? n_prefix : n_prompt;
-        const int n = std::min(BATCH_SIZE, limit - i);
+        // Blockgrenze am Ende jeder Stufe, damit sie danach gespeichert werden kann
+        const int limit = next < levels.size() ? levels[next].n : n_prompt;
+        const int n = std::min((int) llama_n_batch(e->ctx), limit - i);
         if (decode(*e, tokens.data() + i, n, i, i + n == n_prompt) != 0 || e->cancel) {
             return e->cancel ? nullptr : to_jstring(env, "\001DECODE_FAILED");
         }
         i += n;
-        if (!loaded_prefix && n_prefix > 0 && i == n_prefix) {
-            const std::string tmp = cache_file + ".tmp";
-            if (llama_state_seq_save_file(e->ctx, tmp.c_str(), 0, tokens.data(), n_prefix) > 0)
-                rename(tmp.c_str(), cache_file.c_str());
+        while (next < levels.size() && i == levels[next].n) {
+            const std::string tmp = levels[next].file + ".tmp";
+            if (llama_state_seq_save_file(e->ctx, tmp.c_str(), 0, tokens.data(), levels[next].n) > 0)
+                rename(tmp.c_str(), levels[next].file.c_str());
             else unlink(tmp.c_str());
+            ++next;
         }
         if (!report(0, i, n_prompt)) return nullptr;
     }
@@ -424,7 +467,6 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
 
     const int64_t t1 = ggml_time_us();
     std::string out;
-    int n_gen = 0;
     llama_pos pos = n_prompt;
     const int n_vocab = llama_vocab_n_tokens(vocab);
     std::vector<llama_token_data> cur(n_vocab);
@@ -453,59 +495,68 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         llama_sampler_accept(smpl, tok);
         return tok;
     };
-    // Entwürfe prüfen: jedes Token wird genau so gewählt wie ohne Entwurf (gleicher Sampler, gleiche
-    // Grammatik); stimmt es mit dem Entwurf überein, ist das nächste schon berechnet. Ergebnis identisch,
-    // nur weniger Durchgänge.
-    lookup_from_env();
-    std::vector<llama_token> hist(tokens.begin(), tokens.end());
-    int drafted = 0, accepted = 0, steps = 0;
+    // Vorspulen: Was die Grammatik an dieser Stelle zwingend vorschreibt (Schlüssel, Einrückung, Klammern;
+    // etwa 30 % der Antwort), muss das Modell nicht Token für Token wählen. Diese Tokens werden zusammen mit
+    // dem zuletzt gewählten in EINEM Durchgang berechnet. Der Text ist derselbe, nur mit weniger Durchgängen.
+    const bool ff = gram && tune_int("ff", 1) != 0;
+    int steps = 0, forced = 0;
     auto emit = [&](llama_token t) -> bool {   // false = Ende (EOG)
         if (llama_vocab_is_eog(vocab, t)) return false;
-        char buf[256];
-        int n = llama_token_to_piece(vocab, t, buf, sizeof(buf), 0, false);
-        if (n > 0) out.append(buf, n);
-        hist.push_back(t);
+        out += piece(vocab, t);
         return true;
     };
     llama_token tok = sample();
     int produced = 0;
     bool done = !emit(tok);
     if (!done) ++produced;
+    std::vector<llama_token> batch;
     while (!done && produced < max_tokens && pos + 1 < n_ctx && !e->cancel) {
-        const int room = std::min({LOOKUP_MAX, max_tokens - produced, n_ctx - pos - 2});
-        std::vector<llama_token> batch{tok};
-        if (room > 0) {
-            std::vector<llama_token> d = lookup_draft(hist, room);
-            batch.insert(batch.end(), d.begin(), d.end());
-        }
-        const int nd = (int) batch.size() - 1;
-        const int rc = nd > 0 ? decode_all(*e, batch.data(), (int) batch.size(), pos)
-                              : decode(*e, batch.data(), 1, pos, true);
-        if (rc != 0 || e->cancel) break;
-        ++steps;
-        drafted += nd;
-        int ok = 0;
-        for (int j = 0; j <= nd; ++j) {
-            logit_idx = nd > 0 ? j : -1;
-            llama_token t = sample();
-            if (j < nd && t == batch[j + 1]) {
-                ++ok;
-                if (!emit(t)) { done = true; break; }
-                if (++produced >= max_tokens) { done = true; break; }
-                continue;
+        batch.assign(1, tok);
+        if (ff) {
+            bool end = false;
+            const std::string F = forced_text(*e, gram, end);
+            if (end) {   // danach nur noch das Ende erlaubt: fertig, ohne weiteren Durchgang
+                out += F;
+                produced += (int) tokenize(vocab, F, false, false).size();
+                break;
             }
-            tok = t;
-            if (!emit(t)) done = true; else ++produced;
-            break;
+            if (!F.empty()) {
+                // Gemeinsam neu zerlegt (z. B. '"' + ',\n' -> '",\n'), wie das Modell es selbst schreiben würde.
+                // Folgt eine freie Wahl der Form (',' / ']' / '[]'), wählt das Modell das LETZTE Token selbst: es
+                // verschmilzt oft mit dem, was danach kommt (' }' gegen ' },'). Vorgegeben wirkte ' }' wie „Liste
+                // zu Ende“ – erste Messung 03.12.: oft nur noch ein Thema statt mehrerer. Endet der Lauf mit dem
+                // öffnenden Anführungszeichen eines Werts, bleibt es dabei (' "' steht auch sonst allein).
+                std::vector<llama_token> joint = tokenize(vocab, piece(vocab, tok) + F, false, false);
+                const bool keep_last = F.back() == '"';
+                if (joint.size() >= (keep_last ? 2u : 3u)) {
+                    const std::string last = keep_last ? std::string() : piece(vocab, joint.back());
+                    const std::string head = last.size() < F.size() && F.compare(F.size() - last.size(), last.size(), last) == 0
+                                             ? F.substr(0, F.size() - last.size()) : std::string();
+                    if (!keep_last) joint.pop_back();
+                    std::string text;
+                    for (llama_token t : joint) text += piece(vocab, t);
+                    const int room = std::min(max_tokens - produced, n_ctx - pos - 2);
+                    if (!head.empty() && text == piece(vocab, tok) + head && (int) joint.size() <= room + 1) {
+                        for (llama_token t : tokenize(vocab, head, false, false)) {
+                            llama_sampler_accept(gram, t);
+                            llama_sampler_accept(smpl, t);
+                        }
+                        out += head;
+                        produced += (int) joint.size() - 1;
+                        forced += (int) joint.size() - 1;
+                        batch = joint;
+                    }
+                }
+            }
         }
-        accepted += ok;
-        pos += 1 + ok;
-        n_gen = pos - n_prompt;
-        // Verworfene Entwurfs-Positionen aus dem Cache entfernen
-        if (ok < nd) llama_memory_seq_rm(llama_get_memory(e->ctx), 0, pos, -1);
-        logit_idx = -1;
+        if (decode(*e, batch.data(), (int) batch.size(), pos, true) != 0 || e->cancel) break;
+        ++steps;
+        pos += (int) batch.size();
+        const int before = produced;
+        tok = sample();
+        if (!emit(tok)) done = true; else ++produced;
         // Zwischenstand für Gerätetests (zeigt, ob das Schreiben stockt, z. B. bei Speichermangel)
-        if (produced / 256 != (produced - 1 - ok) / 256)
+        if (produced / 256 != (before - (int) batch.size() + 1) / 256)
             LOGI("PKREPORT llmzwischen=%d Tok nach %.0f s", produced, (ggml_time_us() - t1) / 1e6);
         if (!report(1, produced, max_tokens)) break;
     }
@@ -516,11 +567,24 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         static std::atomic<int> calls{0};
         const double tp = (t1 - t0) / 1e6, tg = (ggml_time_us() - t1) / 1e6;
         LOGI("PKREPORT llm.%d=Prompt %d Tok in %.1f s (%.0f T/s), Antwort %d Tok in %.1f s (%.1f T/s), max %d, "
-             "Durchgänge %d, Entwurf %d/%d übernommen, vorberechnet %d",
+             "Durchgänge %d, vorgespult %d, vorberechnet %d",
              ++calls, n_prompt, tp, tp > 0 ? n_prompt / tp : 0.0, produced, tg, tg > 0 ? produced / tg : 0.0,
-             (int) max_tokens, steps, accepted, drafted, start);
+             (int) max_tokens, steps, forced, start);
     }
     if (e->cancel) return nullptr;
+    return to_jstring(env, out);
+}
+
+// Dateien der vorberechneten Stufen für diesen Prompt (eine je Zeile; leer = keine). Für die Vorberechnung.
+JNIEXPORT jstring JNICALL
+Java_de_protokollki_engine_LlamaNative_prefixFiles(JNIEnv *env, jobject, jlong handle, jstring jsystem,
+                                                   jstring juser, jstring jprefix) {
+    auto *e = reinterpret_cast<Engine *>(handle);
+    if (!e || !jprefix) return to_jstring(env, "");
+    const std::string prompt = format_chat(*e, jstr(env, jsystem), jstr(env, juser));
+    const std::vector<llama_token> tokens = tokenize(llama_model_get_vocab(e->model), prompt, true);
+    std::string out;
+    for (const PrefixLevel &lv : prefix_levels(*e, prompt, tokens, jstr(env, jprefix))) out += lv.file + "\n";
     return to_jstring(env, out);
 }
 

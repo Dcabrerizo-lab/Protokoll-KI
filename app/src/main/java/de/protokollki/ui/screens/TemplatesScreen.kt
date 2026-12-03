@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
@@ -78,6 +79,7 @@ import de.protokollki.data.CustomTemplate
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.data.TemplateSection
 import de.protokollki.data.TemplateStore
+import kotlinx.coroutines.launch
 
 /**
  * Einstellungen → Eigene Vorlagen: Liste (Bearbeiten, Duplizieren, Reihenfolge, Löschen, als Standard),
@@ -86,8 +88,11 @@ import de.protokollki.data.TemplateStore
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TemplatesScreen(onBack: () -> Unit) {
-    val templates by TemplateStore.templates.collectAsStateWithLifecycle()
+    val stored by TemplateStore.templates.collectAsStateWithLifecycle()
+    // Vorlagen der Einrichtung (vom Hausserver) zuerst
+    val templates = remember(stored) { de.protokollki.data.orgFirst(stored) }
     val settings by AppSettings.state.collectAsStateWithLifecycle()
+    var viewingLocked by remember { mutableStateOf<CustomTemplate?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by remember { mutableStateOf<CustomTemplate?>(null) }
     var isNew by remember { mutableStateOf(false) }
@@ -138,7 +143,10 @@ fun TemplatesScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
             }
-            if (templates.isEmpty()) {
+            if (templates.any { it.isOrg }) {
+                item(key = "orgInfo") { OrgTemplatesInfo(templates.filter { it.isOrg }) }
+            }
+            if (templates.none { !it.isOrg }) {
                 item(key = "empty") {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -154,12 +162,14 @@ fun TemplatesScreen(onBack: () -> Unit) {
                 }
             }
             itemsIndexed(templates, key = { _, t -> t.id }) { i, t ->
+                // Verschieben nur innerhalb der eigenen bzw. der Vorlagen der Einrichtung
+                val group = templates.filter { it.isOrg == t.isOrg }
                 TemplateRow(
                     template = t,
                     isDefault = settings.defaultCustomTemplateId == t.id,
-                    canUp = i > 0,
-                    canDown = i < templates.lastIndex,
-                    onEdit = { isNew = false; editing = t },
+                    canUp = !t.locked && group.indexOf(t) > 0,
+                    canDown = !t.locked && group.indexOf(t) in 0 until group.lastIndex,
+                    onEdit = { if (t.locked) viewingLocked = t else { isNew = false; editing = t } },
                     onDuplicate = { TemplateStore.duplicate(t.id) },
                     onMove = { d -> TemplateStore.move(t.id, d) },
                     onDefault = { AppSettings.update { it.withDefault(de.protokollki.data.TemplateChoice.of(t)) } },
@@ -204,6 +214,31 @@ fun TemplatesScreen(onBack: () -> Unit) {
         )
     }
 
+    viewingLocked?.let { t ->
+        AlertDialog(
+            onDismissRequest = { viewingLocked = null },
+            icon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+            title = { Text(t.name) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (t.orgName.isNotBlank()) trf("Diese Vorlage wird von {0} verwaltet und kann auf diesem Gerät nicht geändert oder gelöscht werden. Zum Anpassen duplizieren: Die Kopie ist eine eigene, änderbare Vorlage.", t.orgName)
+                        else tr("Diese Vorlage wird von Ihrer Einrichtung verwaltet und kann auf diesem Gerät nicht geändert oder gelöscht werden. Zum Anpassen duplizieren: Die Kopie ist eine eigene, änderbare Vorlage."),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    t.usedSections.forEachIndexed { i, s ->
+                        Text("${i + 1}. ${s.title}" + if (s.hint.isNotBlank()) " – ${s.hint}" else "",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { TemplateStore.duplicate(t.id); viewingLocked = null }) { Text(tr("Duplizieren")) }
+            },
+            dismissButton = { TextButton(onClick = { viewingLocked = null }) { Text(tr("Schließen")) } },
+        )
+    }
+
     deleting?.let { t ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -234,6 +269,68 @@ fun TemplatesScreen(onBack: () -> Unit) {
     }
 }
 
+/** Hinweis über den Vorlagen der Einrichtung: Herkunft, Stand und Abgleich mit dem Hausserver. */
+@Composable
+private fun OrgTemplatesInfo(org: List<CustomTemplate>) {
+    val cs = MaterialTheme.colorScheme
+    val updatedNow by TemplateStore.orgUpdatedAt.collectAsStateWithLifecycle()
+    val server by de.protokollki.transfer.HouseServer.config.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var syncing by remember { mutableStateOf(false) }
+    var syncResult by remember { mutableStateOf<String?>(null) }
+    // Beim Öffnen einmal abgleichen (höchstens alle 10 Minuten, siehe HouseServer.fetchTemplates)
+    androidx.compose.runtime.LaunchedEffect(server != null) {
+        if (server != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { de.protokollki.transfer.HouseServer.fetchTemplates() }
+        }
+    }
+    val names = org.map { it.orgName }.filter { it.isNotBlank() }.distinct()
+    val stand = org.maxOfOrNull { it.updatedAt } ?: 0L
+    fun fmt(ms: Long) = java.text.SimpleDateFormat("dd.MM.yyyy, HH:mm", java.util.Locale.GERMANY).format(java.util.Date(ms))
+    Surface(shape = RoundedCornerShape(18.dp), color = cs.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Lock, contentDescription = null, tint = cs.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (names.size == 1) trf("Vorlagen von {0}", names[0]) else tr("Vorlagen der Einrichtung"),
+                    style = MaterialTheme.typography.titleSmall, color = cs.onSecondaryContainer,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr("Vom Hausserver verteilt, auf diesem Gerät nicht änderbar. Duplizieren ergibt eine eigene, änderbare Vorlage."),
+                style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer,
+            )
+            val status = when {
+                syncResult != null -> syncResult!!
+                updatedNow > 0 -> trf("Gerade vom Hausserver aktualisiert ({0}).", fmt(updatedNow))
+                stand > 0 -> trf("Stand: {0}", fmt(stand))
+                else -> null
+            }
+            if (status != null) {
+                Text(status, style = MaterialTheme.typography.labelSmall, color = cs.primary,
+                    modifier = Modifier.padding(top = 4.dp).testTag("orgTemplatesStatus"))
+            }
+            if (server != null) {
+                TextButton(
+                    onClick = {
+                        syncing = true
+                        scope.launch {
+                            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { de.protokollki.transfer.HouseServer.fetchTemplates(force = true) }.getOrDefault(false)
+                            }
+                            syncResult = if (ok) null else tr("Hausserver nicht erreichbar – die Vorlagen bleiben wie sie sind.")
+                            syncing = false
+                        }
+                    },
+                    enabled = !syncing,
+                ) { Text(if (syncing) tr("Gleiche ab …") else tr("Jetzt abgleichen")) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun TemplateRow(
     template: CustomTemplate,
@@ -261,10 +358,20 @@ private fun TemplateRow(
             Box(
                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(cs.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Tune, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp)) }
+            ) {
+                if (template.locked) Icon(Icons.Filled.Lock, contentDescription = tr("Gesperrt"), tint = cs.primary, modifier = Modifier.size(20.dp))
+                else Icon(Icons.Filled.Tune, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(template.name, style = MaterialTheme.typography.titleSmall)
+                if (template.isOrg) {
+                    Text(
+                        if (template.orgName.isNotBlank()) trf("von {0}", template.orgName) else tr("von Ihrer Einrichtung"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.secondary,
+                    )
+                }
                 Text(
                     tr(template.summaryLine),
                     style = MaterialTheme.typography.bodySmall,
@@ -284,7 +391,7 @@ private fun TemplateRow(
                     Icon(Icons.Filled.MoreVert, contentDescription = trf("Aktionen für {0}", template.name))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(tr("Bearbeiten")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                    if (!template.locked) DropdownMenuItem(text = { Text(tr("Bearbeiten")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; onEdit() })
                     DropdownMenuItem(text = { Text(tr("Duplizieren")) }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
                         onClick = { menu = false; onDuplicate() })
@@ -294,7 +401,7 @@ private fun TemplateRow(
                         onClick = { menu = false; onMove(1) })
                     if (!isDefault) DropdownMenuItem(text = { Text(tr("Als Standardvorlage")) }, leadingIcon = { Icon(Icons.Filled.Star, null) },
                         onClick = { menu = false; onDefault() })
-                    DropdownMenuItem(text = { Text(tr("Löschen")) }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                    if (!template.locked) DropdownMenuItem(text = { Text(tr("Löschen")) }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
                         onClick = { menu = false; onDelete() })
                 }
             }

@@ -130,6 +130,15 @@ object MeetingSearch {
                 val text = "Aufgabe: ${t.text} (${t.owner}, bis ${t.due})" + if (t.done) " – erledigt" else ""
                 out += Doc(hit(t.ref, text), tokens("aufgabe ${t.text} ${t.owner} ${t.due}"))
             }
+            // Notizen und erkannter Text von Fotos (Tafel, Flipchart) sind ebenfalls durchsuchbar
+            m.notes.forEach { n ->
+                val body = MeetingContext.searchText(n)
+                if (body.isBlank()) return@forEach
+                val seg = MeetingContext.segmentAt(m.segments, n.atSec)
+                val label = if (n.isPhoto) "Foto" else "Notiz"
+                out += Doc(hit(seg, "$label: ${MeetingContext.clip(body, 300)}"),
+                    tokens((if (n.isPhoto) "foto bild tafel " else "notiz ") + body))
+            }
         }
         return out
     }

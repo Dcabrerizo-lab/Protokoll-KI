@@ -22,6 +22,21 @@ class HausError(Exception):
     pass
 
 
+class ProtocolApprovedError(HausError):
+    """Der Hausserver lehnt ab: das Protokoll ist freigegeben und wird nicht überschrieben (409)."""
+
+
+def package_is_approved(package_file: Path) -> bool:
+    """Freigegebenes Protokoll im Paket? Dann gar nicht erst senden."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(package_file) as z:
+            a = (json.loads(z.read("protokoll.json").decode("utf-8")).get("meeting") or {}).get("approval")
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(a, dict) and a.get("status") == "freigegeben"
+
+
 @dataclass
 class Pairing:
     url: str
@@ -122,7 +137,12 @@ class HausClient:
             extra["X-Protect"] = "1"
         st, raw = self._req("POST", "/api/v1/jobs", Path(package_file).read_bytes(), "application/zip",
                             timeout=600, headers=extra)
-        data = json.loads(raw or b"{}")
+        try:
+            data = json.loads(raw or b"{}")
+        except ValueError:
+            data = {}
+        if st == 409 and data.get("code") == "freigegeben":
+            raise ProtocolApprovedError(data.get("error") or "Protokoll ist freigegeben")
         if st != 202:
             raise HausError(data.get("error") or f"Hausserver antwortet mit Fehler {st}")
         return data["jobId"]
@@ -140,12 +160,22 @@ class HausClient:
         Path(target).write_bytes(raw)
         return Path(target)
 
+    def templates(self) -> dict:
+        """Vorlagen der Einrichtung: {"templates": [JSON wie templates.py], "updatedAt": ms, "orgName"}."""
+        return self._json("GET", "/api/v1/templates")
+
     def delete(self, job: str) -> None:
         self._json("DELETE", f"/api/v1/jobs/{job}")
 
     def run(self, package_file: Path, target: Path, on_progress: Callable[[dict], bool] | None = None,
             poll: float = 2.0, max_wait: float = 6 * 3600, protect: bool = False) -> Path:
-        """Senden, warten, abholen, auf dem Server löschen. on_progress -> False bricht ab (und löscht)."""
+        """Senden, warten, abholen, auf dem Server löschen. on_progress -> False bricht ab (und löscht).
+
+        Ein freigegebenes Protokoll wird nicht gesendet (ProtocolApprovedError), der Server lehnt es ohnehin ab.
+        """
+        if package_is_approved(package_file):
+            raise ProtocolApprovedError("Protokoll ist freigegeben. Für eine neue Auswertung zuerst die "
+                                        "Freigabe aufheben (Protokoll ändern oder neu erstellen).")
         key = self.new_key() if (protect or self.protected) else None
         job = self.submit(package_file, key=key, protect=protect)
         end = time.time() + max_wait

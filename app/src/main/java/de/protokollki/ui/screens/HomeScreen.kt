@@ -54,6 +54,10 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.PhoneInTalk
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -139,6 +143,8 @@ fun HomeScreen(
     onImport: (Uri) -> Unit,
     onOpenTask: (String) -> Unit = onOpenMeeting,
     onOpenAsk: () -> Unit = {},
+    /** Anrufaufnahme der Telefon-App importieren (zwei Sprecher, Vorlage Telefonat). */
+    onImportCall: (Uri) -> Unit = onImport,
 ) {
     val context = LocalContext.current
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
@@ -208,6 +214,21 @@ fun HomeScreen(
             arrayOf("application/octet-stream", "application/zip"))   // .protokoll vom PC
     }
 
+    // Telefonate: Hinweis zur Einwilligung beim ersten Mal, dann Lautsprecher-Aufnahme oder Import der Anrufaufnahme
+    val phoneConsent = rememberPhoneConsent()
+    val callImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportCall(uri) }
+    var importMenu by remember { mutableStateOf(false) }
+    val startPhoneCall: () -> Unit = {
+        phoneConsent {
+            Recorder.requestPhoneCall = true
+            startRecording()
+        }
+    }
+    val startCallImport: () -> Unit = { phoneConsent { callImportLauncher.launch(arrayOf("audio/*")) } }
+
+
     // Filter und Sortierung der Liste (Schlagwort, Vorlage, Person, Zeitraum, offene Aufgaben)
     val listFilter by MeetingListState.filter.collectAsStateWithLifecycle()
     val listSort = de.protokollki.data.ComfortSettings.state.collectAsStateWithLifecycle().value.listSort
@@ -232,12 +253,32 @@ fun HomeScreen(
         bottomBar = {
             Column {
                 ReadAloudBar()
-                BottomDock(
-                    recordingActive = rec.active,
-                    onRecord = startRecording,
-                    onImport = startImport,
-                    onSettings = onOpenSettings,
-                )
+                Box {
+                    BottomDock(
+                        recordingActive = rec.active,
+                        onRecord = startRecording,
+                        onImport = { importMenu = true },
+                        onSettings = onOpenSettings,
+                    )
+                    DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(tr("Datei importieren")) },
+                            leadingIcon = { Icon(Icons.Filled.UploadFile, contentDescription = null) },
+                            onClick = { importMenu = false; startImport() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Anrufaufnahme importieren")) },
+                            leadingIcon = { Icon(Icons.Filled.Call, contentDescription = null) },
+                            onClick = { importMenu = false; startCallImport() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Telefonat aufnehmen (Lautsprecher)")) },
+                            leadingIcon = { Icon(Icons.Filled.PhoneInTalk, contentDescription = null) },
+                            enabled = !rec.active,
+                            onClick = { importMenu = false; startPhoneCall() },
+                        )
+                    }
+                }
             }
         },
     ) { padding ->
@@ -280,6 +321,7 @@ fun HomeScreen(
             }
 
             if (tab == 1 && meetings.isNotEmpty()) {
+                item(key = "decisions") { DecisionRegisterEntry() }
                 allTasksItems(
                     open = openTasks,
                     done = doneTasks,

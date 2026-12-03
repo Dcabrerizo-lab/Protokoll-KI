@@ -324,10 +324,18 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         val totalSec = samples.size / sampleRate.toFloat()
         // Nur Fenster mit Sprache (laut Sprechererkennung) verarbeiten
         // Nicht deutsche Besprechungen: je Sprecherabschnitt ein Fenster (in festen 15–25-s-Fenstern ließ die
-        // Erkennung bei Englisch ganze Sätze anderer Stimmen aus). Deutsch unverändert.
+        // Erkennung bei Englisch ganze Sätze anderer Stimmen aus), überlappende Abschnitte gemeinsam.
+        // Deutsch bleibt bei festen Fenstern (die Live-Mitschrift bildet genau diese): Messung 03.12. auf 27
+        // deutschen Testszenarien mit Lückennachprüfung, ohne das unbrauchbare Fernmikrofon+Hall+Lärm (84–94 %):
+        // feste Fenster 15,1 % Wortfehler, je Sprecherabschnitt 15,5 % (normale Besprechungen 6,8 % → 6,7 %,
+        // Durcheinander 15,9 % → 24,9 %, kurze Fenster einzelner Stimmen kippten bei Straßenlärm ins Englische),
+        // Pausenfenster mit Neuschnitt bei Sprecherwechsel (live berechenbar) 15,3–16,4 %. Ohne die
+        // Lückennachprüfung war der Gewinn je Sprecherabschnitt deutlich (7,8 % → 5,8 %); sie holt die
+        // ausgelassenen Sätze inzwischen schon in den festen Fenstern zurück (scripts/bench/fenster_bench.py).
+        val quietest = { a: Float, b: Float -> quietestPoint(samples, a, b) }
         val windows = if (language != "de" && chunks.isNotEmpty()) {
-            TokenAlign.turnWindows(chunks.map { it.start to it.end }, totalSec)
-        } else TokenAlign.windows(totalSec) { a, b -> quietestPoint(samples, a, b) }
+            TokenAlign.turnWindows(TokenAlign.joinOverlapping(chunks), totalSec, quietest = quietest)
+        } else TokenAlign.windows(totalSec, quietest = quietest)
             .filter { (a, b) -> chunks.isEmpty() || chunks.any { it.end > a && it.start < b } }
         // Pegelangleich wie bei der Sprechererkennung: leise Aufnahmen (Fernmikrofon) ergaben sonst fast
         // nur Fehler oder leeren Text (Messung: 91 % → 73 % Wortfehler bei -35 dBFS). Je Fenster, damit

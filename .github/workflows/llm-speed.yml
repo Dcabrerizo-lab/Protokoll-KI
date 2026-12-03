@@ -1,31 +1,37 @@
 name: KI-Schreibtempo (A/B auf demselben Rechner)
 
-# Misst Einstellungen des Prompt Lookup (PK_LOOKUP="max:mindest-n-gramm", 0 = aus) abwechselnd auf
-# demselben Runner, damit Schwankungen zwischen Rechnern nicht das Ergebnis verfälschen.
+# Misst Einstellungen des Sprachmodells abwechselnd auf demselben Runner, damit Schwankungen zwischen
+# Rechnern nicht das Ergebnis verfälschen. Jede Einstellung ist ein Wert für PK_TUNE (siehe llm_jni.cpp),
+# z. B. "kv=f16" oder "kv=f16,ub=256"; "-" = Einstellungen der App. Je Einstellung: Einlese- und
+# Schreibtempo sowie die Trefferquote (scripts/quality/score.py) der gemessenen Szenarien.
 
 on:
   workflow_dispatch:
     inputs:
       settings:
-        description: "Einstellungen, Leerzeichen-getrennt"
-        default: "0 4:2 4:3 2:3 8:3 0 4:2 4:3"
+        description: "Einstellungen (PK_TUNE), Leerzeichen-getrennt; - = Standard"
+        default: "- kv=f16 - kv=f16"
       scenarios:
-        description: "Szenarien (PK_ONLY)"
+        description: "Szenarien (PK_ONLY), leer = alle"
         default: "drei_personen,lang"
+      runner:
+        description: "Rechner"
+        type: choice
+        options: [ubuntu-latest, ubuntu-24.04-arm]
+        default: ubuntu-latest
+      stages:
+        description: "Stufen (JSON-Liste)"
+        default: '["premium"]'
 
 jobs:
   ab:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - stage: kompakt
-            url: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
-          - stage: premium
-            url: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf
-    name: ${{ matrix.stage }}
+        stage: ${{ fromJSON(inputs.stages) }}
+    name: ${{ matrix.stage }} · ${{ inputs.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,15 +41,23 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Modelladresse
+        id: url
+        run: |
+          case "${{ matrix.stage }}" in
+            kompakt) u=https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf ;;
+            *) u=https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf ;;
+          esac
+          echo "url=$u" >> "$GITHUB_OUTPUT"
       - name: Modell aus dem Cache
         id: cache
         uses: actions/cache@v4
         with:
           path: model.gguf
-          key: gguf-${{ matrix.url }}
+          key: gguf-${{ steps.url.outputs.url }}
       - name: Modell laden
         if: steps.cache.outputs.cache-hit != 'true'
-        run: curl -fsSL --retry 3 -o model.gguf "${{ matrix.url }}"
+        run: curl -fsSL --retry 3 -o model.gguf "${{ steps.url.outputs.url }}"
       - name: JNI-Bibliothek bauen
         run: bash scripts/build_host_llm.sh > build-host.log 2>&1 || (tail -50 build-host.log; exit 1)
       - name: Szenarien exportieren
@@ -57,22 +71,52 @@ jobs:
           PK_VARIANTS: mit
           PK_ONLY: ${{ inputs.scenarios }}
         run: |
-          ./gradlew --no-daemon -q -p scripts/quality/eval installDist 2>/dev/null || true
+          set -o pipefail
+          ./gradlew --no-daemon -q -p scripts/quality/eval installDist
+          i=0
           for s in ${{ inputs.settings }}; do
-            echo "=== PK_LOOKUP=$s"
-            PK_LOOKUP=$s ./gradlew --no-daemon -q -p scripts/quality/eval run \
-              --args="$RUNNER_TEMP/scenarios.json $RUNNER_TEMP/r-$s.jsonl" 2>&1 | grep -o "PKREPORT llm.*" | tee -a "speed-$s.txt"
+            i=$((i+1))
+            name=$(printf "%02d_%s" "$i" "$s" | tr ',=' '_-')
+            echo "=== PK_TUNE=$s"
+            t="$s"; [ "$s" = "-" ] && t=""
+            PK_TUNE="$t" ./gradlew --no-daemon -q -p scripts/quality/eval run \
+              --args="$RUNNER_TEMP/scenarios.json $GITHUB_WORKSPACE/r-$name.jsonl" 2>&1 | grep -o "PKREPORT .*" | tee "speed-$name.txt"
           done
+      - name: Auswertung
+        if: always()
+        run: |
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
-          import glob, re
-          print("| Einstellung | Antwort-Tokens | Sekunden | T/s | Tokens je Durchgang |")
-          print("|---|---|---|---|---|")
+          import glob, re, subprocess
+          print("| Einstellung | Prompt-Tok | Einlesen s | Einlesen T/s | Antwort-Tok | Schreiben s | Schreiben T/s | Gesamt s |")
+          print("|---|---|---|---|---|---|---|---|")
           for f in sorted(glob.glob("speed-*.txt")):
-              tok = sec = steps = 0
+              pt = ps = tok = sec = 0.0
               for l in open(f):
-                  m = re.search(r"Antwort (\d+) Tok in ([\d.]+) s", l)
-                  if m: tok += int(m.group(1)); sec += float(m.group(2))
-                  m = re.search(r"Durchgänge (\d+)", l)
-                  if m: steps += int(m.group(1))
-              print(f"| {f[6:-4]} | {tok} | {sec:.0f} | {tok/max(sec,1e-9):.2f} | {tok/max(steps,1):.2f} |")
+                  m = re.search(r"Prompt (\d+) Tok in ([\d.]+) s.*Antwort (\d+) Tok in ([\d.]+) s.*vorberechnet (\d+)", l)
+                  if m:
+                      pt += int(m.group(1)) - int(m.group(5)); ps += float(m.group(2))
+                      tok += int(m.group(3)); sec += float(m.group(4))
+              print(f"| {f[6:-4]} | {pt:.0f} | {ps:.0f} | {pt/max(ps,1e-9):.1f} | {tok:.0f} | {sec:.0f} | {tok/max(sec,1e-9):.2f} | {ps+sec:.0f} |")
+          print()
+          import json
+          print("| Einstellung | Themen | Punkte | Zeichen in Punkten | Aufgaben | Beschlüsse |")
+          print("|---|---|---|---|---|---|")
+          for f in sorted(glob.glob("r-*.jsonl")):
+              rs = [json.loads(l) for l in open(f) if l.strip()]
+              tp = [t for r in rs for t in r.get("topics", [])]
+              print(f"| {f[2:-6]} | {len(tp)} | {sum(len(t['points']) for t in tp)} | "
+                    f"{sum(len(p) for t in tp for p in t['points'])} | {sum(len(r.get('tasks', [])) for r in rs)} | "
+                    f"{sum(len(r.get('decisions', [])) for r in rs)} |")
+          print()
+          for f in sorted(glob.glob("r-*.jsonl")):
+              print(f"#### {f[2:-6]}")
+              out = subprocess.run(["python3", "scripts/quality/score.py", f], capture_output=True, text=True).stdout
+              print(out.replace("## ", "##### "))
           PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-${{ matrix.stage }}
+          path: |
+            r-*.jsonl
+            speed-*.txt

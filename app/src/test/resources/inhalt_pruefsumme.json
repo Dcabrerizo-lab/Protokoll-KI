@@ -1,0 +1,159 @@
+{
+ "_hinweis": "Paritätstest Prüfsumme der Freigabe: pc/pkpc/approval.py und data/ContentHash.kt müssen für jede Besprechung genau canonical und contentHash liefern (docs/freigabe.md).",
+ "cases": [
+  {
+   "name": "voll",
+   "meeting": {
+    "id": "golden-1",
+    "title": "Teamsitzung „Ü50“ / Q4 – \"Planung\"",
+    "createdAt": 1796302800123,
+    "durationSec": 0.0,
+    "audioFile": "",
+    "status": "RECORDED",
+    "mode": "ERGEBNIS",
+    "expectedSpeakers": 0,
+    "error": null,
+    "agenda": [],
+    "sensitiveTerms": [],
+    "audioDeleted": false,
+    "template": "ALLGEMEIN",
+    "location": "",
+    "chair": "",
+    "minuteTaker": "",
+    "importedFrom": null,
+    "customTemplateId": null,
+    "templateChosen": false,
+    "templateAuto": false,
+    "highlights": [],
+    "followUps": [],
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 4.5,
+      "t": "Guten Morgen zusammen.\nWir fangen an."
+     },
+     {
+      "s": 1,
+      "a": 4.5,
+      "b": 9.0,
+      "t": "Pfad C:\\Daten\\Akte\ttab\r\b\f"
+     },
+     {
+      "s": 0,
+      "a": 9.0,
+      "b": 12.0,
+      "t": "Steuerzeichen \u0001 und \u001f, Emoji 🙂, </script>   "
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Anna",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Ben",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Überblick: Größe, Maß, Straße.",
+     "topics": [
+      {
+       "title": "Dienstplan",
+       "points": [
+        "Frühdienst neu",
+        "Spätdienst bleibt"
+       ],
+       "refs": [
+        0,
+        1
+       ]
+      },
+      {
+       "title": "",
+       "points": [],
+       "refs": []
+      }
+     ],
+     "decisions": [
+      "Neuer Plan ab 01.01.2027"
+     ],
+     "openPoints": [
+      "Urlaubssperre?"
+     ],
+     "decisionRefs": [
+      0
+     ],
+     "openPointRefs": [
+      -1
+     ]
+    },
+    "tasks": [
+     {
+      "text": "Plan verschicken",
+      "owner": "Anna",
+      "due": "15.12.2026",
+      "done": true,
+      "id": "t1",
+      "ref": 0,
+      "doneNote": null
+     },
+     {
+      "text": "Raum buchen",
+      "owner": "offen",
+      "due": "offen",
+      "done": false,
+      "id": "t2",
+      "ref": -1,
+      "doneNote": null
+     }
+    ]
+   },
+   "canonical": "{\"createdAt\":1796302800123,\"segments\":[\"Guten Morgen zusammen.\\nWir fangen an.\",\"Pfad C:\\\\Daten\\\\Akte\\ttab\\r\\b\\f\",\"Steuerzeichen \\u0001 und \\u001f, Emoji 🙂, </script>   \"],\"summary\":{\"decisions\":[\"Neuer Plan ab 01.01.2027\"],\"openPoints\":[\"Urlaubssperre?\"],\"overview\":\"Überblick: Größe, Maß, Straße.\",\"topics\":[{\"points\":[\"Frühdienst neu\",\"Spätdienst bleibt\"],\"title\":\"Dienstplan\"},{\"points\":[],\"title\":\"\"}]},\"tasks\":[{\"due\":\"15.12.2026\",\"owner\":\"Anna\",\"text\":\"Plan verschicken\"},{\"due\":\"offen\",\"owner\":\"offen\",\"text\":\"Raum buchen\"}],\"title\":\"Teamsitzung „Ü50“ / Q4 – \\\"Planung\\\"\"}",
+   "contentHash": "1220fbc42d5811d6b4ed911d46173c499460f2330ba503fdb4d6d7e4320f2c1b"
+  },
+  {
+   "name": "leer",
+   "meeting": {
+    "id": "golden-2",
+    "title": "",
+    "createdAt": 0,
+    "durationSec": 0.0,
+    "audioFile": "",
+    "status": "RECORDED",
+    "mode": "ERGEBNIS",
+    "expectedSpeakers": 0,
+    "error": null,
+    "agenda": [],
+    "sensitiveTerms": [],
+    "audioDeleted": false,
+    "template": "ALLGEMEIN",
+    "location": "",
+    "chair": "",
+    "minuteTaker": "",
+    "importedFrom": null,
+    "customTemplateId": null,
+    "templateChosen": false,
+    "templateAuto": false,
+    "highlights": [],
+    "followUps": [],
+    "segments": [],
+    "speakers": [],
+    "summary": {
+     "overview": "",
+     "topics": [],
+     "decisions": [],
+     "openPoints": [],
+     "decisionRefs": [],
+     "openPointRefs": []
+    },
+    "tasks": []
+   },
+   "canonical": "{\"createdAt\":0,\"segments\":[],\"summary\":{\"decisions\":[],\"openPoints\":[],\"overview\":\"\",\"topics\":[]},\"tasks\":[],\"title\":\"\"}",
+   "contentHash": "e27c871260cff03cf99f6281078e0643bee8d91971b0f3ea9a2ce79bf15e7fe8"
+  }
+ ]
+}

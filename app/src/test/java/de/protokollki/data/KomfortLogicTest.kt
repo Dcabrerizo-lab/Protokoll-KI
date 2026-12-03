@@ -145,16 +145,21 @@ class KomfortLogicTest {
     }
 
     @Test
-    fun consentSentenceInHeaderOnlyWhenNoted() {
+    fun consentSentenceOnlyWhenNoted_andRecordedConsentWins() {
         val utc = TimeZone.getTimeZone("UTC")
-        fun paragraphs(m: Meeting) = buildBlocks(m, utc).takeWhile { it !is Block.Divider }
-            .filterIsInstance<Block.Paragraph>().map { it.text }
+        fun paragraphs(m: Meeting) = buildBlocks(m, utc).filterIsInstance<Block.Paragraph>().map { it.text }
+            .filter { it == CONSENT_SENTENCE || it.startsWith("All attendees") || it.startsWith("Einwilligung der Anwesenden") }
         val m = meeting("k")
         assertEquals(emptyList<String>(), paragraphs(m))
         assertEquals(listOf(CONSENT_SENTENCE), paragraphs(m.copy(consentNoted = true)))
         assertEquals(listOf(CONSENT_SENTENCE), paragraphs(m.copy(consentNoted = true, template = ProtocolTemplate.VEREINSSITZUNG)))
         assertEquals(listOf("All attendees were informed about the recording."), paragraphs(m.copy(consentNoted = true, language = "en")))
         assertTrue(Texts.has(Lang.EN, CONSENT_SENTENCE))
+        // erfasste Einwilligung ersetzt den Hinweis-Vermerk, nichts doppelt
+        val withConsent = m.copy(consentNoted = true, consent = MeetingConsent(participants = listOf("Anna")))
+        val ps = paragraphs(withConsent)
+        assertEquals(1, ps.size)
+        assertTrue(ps[0], ps[0].startsWith("Einwilligung der Anwesenden eingeholt"))
         // Labels der Auswahllisten sind übersetzt
         (MeetingSort.entries.map { it.label } + MeetingPeriod.entries.map { it.label } + MicPreference.entries.map { it.label })
             .forEach { assertTrue("ohne Übersetzung: $it", Texts.has(Lang.EN, it)) }

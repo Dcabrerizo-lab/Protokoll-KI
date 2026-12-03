@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * EnTextsTest (alle tr/trf-Schlüssel der Hauptwege). In Teilen angelegt (Methodengröße der JVM).
  */
 internal object EnTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1500).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()) } }
 
     private fun common() = mapOf(
         "Entsperren nicht möglich." to "Unlock not possible.",
@@ -599,6 +599,7 @@ internal object EnTexts {
         "Pausieren" to "Pause",
         "Beenden" to "Stop",
         "Bereite Download vor …" to "Preparing download …",
+        "Bereite Sprachmodell vor …" to "Preparing language model …",
         "Lade Modelle …" to "Downloading models …",
         "KI-Modelle werden geladen" to "Downloading AI models",
         "Akku bei {0} % ohne Ladegerät: Die Verarbeitung braucht viel Strom und kann abbrechen, wenn sich das Handy ausschaltet. Bitte Ladegerät anschließen." to "Battery at {0} % without charger: processing uses a lot of power and may stop if the phone switches off. Please connect the charger.",
@@ -671,6 +672,9 @@ internal object EnTexts {
         "Protokoll des Elterngesprächs" to "Minutes of the parent meeting",
         "Gesprächsführung" to "Conversation lead",
         "Supervision" to "Supervision",
+        "Telefonat / Gesprächsnotiz" to "Phone call / call note",
+        "Zwei Gesprächspartner: Anliegen, Absprachen, Rückruf" to "Two parties: reason, agreements, call-back",
+        "Gesprächsnotiz" to "Call note",
         "Fall- oder Teamsupervision, anonymisiert" to "Case or team supervision, anonymised",
         "Protokoll der Supervision" to "Minutes of the supervision",
         "Supervisionsleitung" to "Supervisor",
@@ -707,5 +711,47 @@ internal object EnTexts {
         "Die KI-Antwort ist verfügbar, sobald die laufende Verarbeitung fertig ist." to "The AI answer is available once the current processing has finished.",
         "Für KI-Antworten bitte zuerst die KI-Modelle herunterladen." to "Please download the AI models first to get AI answers.",
         "Die KI-Antwort ist fehlgeschlagen." to "The AI answer failed.",
+    )
+
+    /** Notizen, Fotos, Markierungen und Telefonate. */
+    private fun notes() = mapOf(
+        "Foto ({0})" to "Photo ({0})",
+        "Notiz ({0})" to "Note ({0})",
+        "Notiz hinzufügen" to "Add note",
+        "Foto anhängen" to "Attach photo",
+        "Anrufaufnahme importieren" to "Import call recording",
+        "Telefonat aufnehmen (Lautsprecher)" to "Record phone call (speaker)",
+        "Stelle markiert ({0})" to "Moment marked ({0})",
+        "Notiz" to "Note",
+        "Foto" to "Photo",
+        "Markieren mit Notiz" to "Mark with note",
+        "Auf diesem Handy läuft ein Anruf: Android lässt dabei keine Aufnahme zu. Bitte das Gespräch auf einem anderen Gerät über Lautsprecher führen oder die Anrufaufnahme der Telefon-App importieren." to "A call is active on this phone: Android does not allow recording during it. Please hold the conversation on another device on speaker, or import the call recording of the phone app.",
+        "Telefonat (Lautsprecher): Gespräch auf einem anderen Gerät laut stellen und dieses Handy daneben legen." to "Phone call (speaker): put the call on another device on speaker and place this phone next to it.",
+        "Foto angehängt – Text wird auf dem Gerät erkannt" to "Photo attached – text is being recognised on the device",
+        "Das Foto konnte nicht übernommen werden." to "The photo could not be added.",
+        "Notiz bei {0}" to "Note at {0}",
+        "Markierung bei {0}" to "Mark at {0}",
+        "Kurzer Hinweis, was hier wichtig ist (optional)" to "Short hint what matters here (optional)",
+        "Beschriftung des Fotos" to "Photo caption",
+        "Notiz bearbeiten" to "Edit note",
+        "Zum Beispiel Tafel, Flipchart oder ein Dokument. Der Text darauf wird auf dem Gerät erkannt und fließt ins Protokoll ein." to "For example a whiteboard, flip chart or document. The text on it is recognised on the device and included in the minutes.",
+        "Keine Kamera-App gefunden." to "No camera app found.",
+        "Kamera" to "Camera",
+        "Galerie" to "Gallery",
+        "Erkannter Text" to "Recognised text",
+        "Text wird erkannt …" to "Recognising text …",
+        "Kein Text erkannt" to "No text recognised",
+        "Zur Stelle" to "Go to moment",
+        "Foto löschen?" to "Delete photo?",
+        "Notiz löschen?" to "Delete note?",
+        "Notizen und Fotos" to "Notes and photos",
+        "Ergänzen Sie Notizen oder Fotos (z. B. Tafel, Flipchart). Sie fließen beim Erstellen ins Protokoll ein." to "Add notes or photos (e.g. whiteboard, flip chart). They are included when the minutes are created.",
+        "Markierte Stellen" to "Marked passages",
+        "Telefonate aufzeichnen" to "Recording phone calls",
+        "Rechtlicher Hinweis: Das nichtöffentlich gesprochene Wort darf nur mit Einwilligung aller Beteiligten aufgenommen werden (§ 201 StGB). Bitte fragen Sie Ihr Gegenüber zu Beginn des Gesprächs und halten Sie die Zustimmung fest." to "Legal notice: private conversations may only be recorded with the consent of everyone involved (in Germany § 201 StGB). Please ask the other party at the start of the call and note their consent.",
+        "Technisch: Android erlaubt normalen Apps keinen direkten Mitschnitt des Gesprächstons. Zwei Wege funktionieren:" to "Technically: Android does not let ordinary apps record call audio directly. Two ways work:",
+        "• Lautsprecher: Führen Sie das Gespräch auf einem anderen Gerät (Festnetz, Zweithandy, Laptop) über Lautsprecher und nehmen Sie hier auf. Auf diesem Handy selbst liefert Android während eines Anrufs nur Stille." to "• Speaker: hold the call on another device (landline, second phone, laptop) on speaker and record here. On this phone itself Android only delivers silence during a call.",
+        "• Anrufaufnahme importieren: Viele Telefon-Apps (z. B. Samsung, Google Pixel) können Anrufe selbst aufnehmen. Teilen Sie die Aufnahme an Protokoll KI oder wählen Sie sie über „Anrufaufnahme importieren“." to "• Import call recording: many phone apps (e.g. Samsung, Google Pixel) can record calls themselves. Share the recording to Protokoll KI or pick it via “Import call recording”.",
+        "Verstanden" to "Got it",
     )
 }

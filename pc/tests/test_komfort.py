@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from pkpc import export
-from pkpc.model import (Meeting, Speaker, TaskItem, clean_tags, matches_filter, meeting_from_json, meeting_to_json,
+from pkpc.model import (Meeting, MeetingConsent, Speaker, TaskItem, clean_tags, matches_filter, meeting_from_json, meeting_to_json,
                         people_of)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,18 +22,19 @@ def test_json_roundtrip_and_backward_compatible():
     assert old.tags == [] and old.consent_noted is False and old.participants == []
 
 
-def test_consent_sentence_in_header_and_identical_to_app():
+def test_consent_sentence_as_note_identical_to_app_and_recorded_consent_wins():
     kt = (ROOT / "app/src/main/java/de/protokollki/export/ExportContent.kt").read_text("utf-8")
     assert re.search(r'const val CONSENT_SENTENCE = "([^"]+)"', kt).group(1) == export.CONSENT_SENTENCE
     m = Meeting(id="k3", title="Teamsitzung", created_at=1_700_000_000_000, consent_noted=True)
     blocks = export.build_blocks(m)
-    texts = [b.text for b in blocks]
-    assert export.CONSENT_SENTENCE in texts
-    # vor dem ersten Trennstrich (Kopf)
-    assert texts.index(export.CONSENT_SENTENCE) < [b.kind for b in blocks].index("divider")
+    assert [b.text for b in blocks if b.kind == "vermerk"] == [export.CONSENT_SENTENCE]
     assert export.CONSENT_SENTENCE not in [b.text for b in export.build_blocks(m.copy(consent_noted=False))]
     en = export.build_blocks(m.copy(language="en"))
     assert "All attendees were informed about the recording." in [b.text for b in en]
+    # erfasste Einwilligung ersetzt den Hinweis-Vermerk: nur ein Vermerk, nichts doppelt
+    c = m.copy(consent=MeetingConsent(method="abgehakt", participants=["Anna"]))
+    notes = [b.text for b in export.build_blocks(c) if b.kind == "vermerk"]
+    assert len(notes) == 1 and notes[0].startswith("Einwilligung der Anwesenden eingeholt")
 
 
 def test_clean_tags():

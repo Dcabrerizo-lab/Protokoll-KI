@@ -32,4 +32,8 @@ def test_gpu_fit_and_attempts():
     assert not hardware.gpu_fits(Hardware(32, 8, 16, [Gpu("GTX 1050", 2048)]), 2_497_280_000, 16384)
     assert attempts(True)[0][:2] == ["-ngl", "999"] and "-fa" in attempts(True)[0]
     assert all(a[1] == "0" for a in attempts(False))
+    from pkpc.llm import cpu16_ok
+    assert attempts(False, True)[0][-1] == "f16" and attempts(False, False)[0][-1] == "q8_0"
+    assert cpu16_ok(8192, 16, "AMD64") and not cpu16_ok(16384, 16, "x86_64")
+    assert not cpu16_ok(8192, 8, "x86_64") and not cpu16_ok(8192, 32, "arm64")
     assert hardware.llm_threads(Hardware(16, 6, 12)) == (6, 12)

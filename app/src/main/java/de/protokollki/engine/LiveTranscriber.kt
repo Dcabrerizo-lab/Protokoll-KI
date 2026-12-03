@@ -27,6 +27,11 @@ data class LiveState(
     val windows: Int = 0,
     /** Grund, falls gerade pausiert (Akku, Wärme, Speicher), sonst null. */
     val pausedReason: String? = null,
+    /**
+     * Vorschau des noch offenen Fensters (nur für die Untertitel-Ansicht, [LiveTranscriber.previewWanted]):
+     * vorläufig, wird nicht gespeichert und ersetzt, sobald das Fenster endgültig erkannt ist.
+     */
+    val preview: String = "",
 )
 
 /**
@@ -72,6 +77,18 @@ object LiveTranscriber {
     }
 
     @Volatile private var session: Session? = null
+
+    /**
+     * Untertitel-Ansicht offen: zusätzlich das noch offene Ende alle paar Sekunden vorläufig erkennen
+     * ([LiveState.preview]). Senkt die Verzögerung der Anzeige von bis zu ~30 s auf wenige Sekunden. Die
+     * Fenster für die spätere Verarbeitung bleiben unverändert (Vorschau wird nie gespeichert), es kostet
+     * nur zusätzliche Rechenzeit, solange die Ansicht offen ist.
+     */
+    @Volatile var previewWanted = false
+        set(v) { field = v; session?.wake() }
+
+    /** Abstand zwischen zwei Vorschau-Erkennungen (Sekunden neues Audio). */
+    private const val PREVIEW_STEP_SEC = 2.5f
 
     /** Nur für Tests: Gerätevoraussetzung (Arbeitsspeicher) übergehen. */
     @Volatile var ignoreDeviceLimitForTests = false
@@ -161,6 +178,7 @@ object LiveTranscriber {
         val planner = LiveWords.Planner()
         val windows = planner.windows
         var recognized = 0
+        var previewAt = 0
         val t0 = System.currentTimeMillis()
         var busyMs = 0L
         try {
@@ -191,7 +209,22 @@ object LiveTranscriber {
                 val job = planner.next(view, finished, gain)
                 if (job == null) {
                     if (finished) break   // alles erledigt
-                    s.sleep(2000); continue
+                    // Untertitel: offenes Ende vorläufig erkennen (nur Anzeige, nicht gespeichert)
+                    val tailStart = (planner.nextStart * SR).toInt().coerceIn(0, size)
+                    if (previewWanted && size - tailStart >= 2 * SR && size - previewAt >= (PREVIEW_STEP_SEC * SR).toInt()) {
+                        if (rec == null && memoryAllowsLoad(context)) rec = Transcriber.parakeetRecognizer(threads)
+                        val r = rec
+                        if (r != null) {
+                            val tw = System.currentTimeMillis()
+                            previewAt = size
+                            val words = Transcriber.recognizeWindow(r, view.floats(tailStart, size), gain, planner.nextStart)
+                            busyMs += System.currentTimeMillis() - tw
+                            val pv = TextCleanup.clean(TokenAlign.join(words))
+                            _state.update { if (it.meetingId == s.meetingId) it.copy(preview = pv) else it }
+                            continue
+                        }
+                    }
+                    s.sleep(if (previewWanted) 700 else 2000); continue
                 }
                 if (rec == null) {
                     if (!memoryAllowsLoad(context)) {
@@ -212,7 +245,8 @@ object LiveTranscriber {
                 if (!LiveWords.save(s.audioFile, LiveWords.Data(LiveWords.PARAKEET_MODEL, windows.toList()))) break
                 val text = TokenAlign.join(windows.flatMap { it.words }.takeLast(400)).takeLast(MAX_TEXT)
                 _state.update {
-                    if (it.meetingId == s.meetingId) it.copy(text = TextCleanup.clean(text), windows = windows.size) else it
+                    if (it.meetingId == s.meetingId) it.copy(text = TextCleanup.clean(text), windows = windows.size,
+                        preview = if (job.redo < 0) "" else it.preview) else it
                 }
             }
         } catch (t: Throwable) {
@@ -221,7 +255,7 @@ object LiveTranscriber {
         } finally {
             runCatching { rec?.release() }
             audio?.close()
-            _state.update { if (it.meetingId == s.meetingId) it.copy(running = false, pausedReason = null) else it }
+            _state.update { if (it.meetingId == s.meetingId) it.copy(running = false, pausedReason = null, preview = "") else it }
             Timing.report("live_mitschrift", "${windows.size} Fenster, $recognized Erkennungen, " +
                 "${busyMs / 1000.0} s Rechenzeit in ${(System.currentTimeMillis() - t0) / 1000.0} s")
         }

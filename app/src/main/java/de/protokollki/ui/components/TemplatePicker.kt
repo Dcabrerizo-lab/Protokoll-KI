@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FamilyRestroom
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HowToVote
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -115,9 +117,10 @@ fun templateIcon(t: ProtocolTemplate): ImageVector = when (t) {
     ProtocolTemplate.TEAMSITZUNG -> Icons.Filled.Forum
     ProtocolTemplate.ELTERNGESPRAECH -> Icons.Filled.FamilyRestroom
     ProtocolTemplate.SUPERVISION -> Icons.Filled.Psychology
+    ProtocolTemplate.TELEFONAT -> Icons.Filled.Call
 }
 
-fun templateIcon(t: TemplateChoice): ImageVector = if (t.custom != null) Icons.Filled.Tune else templateIcon(t.builtin)
+fun templateIcon(t: TemplateChoice): ImageVector = t.custom?.let { if (it.locked) Icons.Filled.Lock else Icons.Filled.Tune } ?: templateIcon(t.builtin)
 
 // ================================================================ Vorlagen: Oberfläche
 
@@ -136,7 +139,10 @@ fun TemplateSheet(
     onManage: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val own by TemplateStore.templates.collectAsStateWithLifecycle()
+    val all by TemplateStore.templates.collectAsStateWithLifecycle()
+    // Vorlagen der Einrichtung (Hausserver) stehen oben, eigene unter den eingebauten
+    val org = all.filter { it.isOrg }
+    val own = all.filterNot { it.isOrg }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
@@ -155,6 +161,29 @@ fun TemplateSheet(
             )
             Spacer(Modifier.height(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (org.isNotEmpty()) {
+                    val names = org.map { it.orgName }.filter { it.isNotBlank() }.distinct()
+                    Text(
+                        if (names.size == 1) trf("Vorlagen von {0}", names[0]) else tr("Vorlagen der Einrichtung"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    org.forEach { t ->
+                        val c = TemplateChoice.of(t)
+                        TemplateOption(
+                            icon = if (t.locked) Icons.Filled.Lock else Icons.Filled.Tune, label = t.name,
+                            description = tr(t.summaryLine),
+                            formalLine = if (t.orgName.isNotBlank()) trf("von {0}", t.orgName) else tr("von Ihrer Einrichtung"),
+                            selected = c.sameAs(selected), onClick = { onSelect(c) },
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tr("Eingebaute Vorlagen"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 ProtocolTemplate.entries.forEach { t ->
                     val c = TemplateChoice(t)
                     TemplateOption(

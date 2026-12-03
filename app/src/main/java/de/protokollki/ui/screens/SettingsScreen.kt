@@ -260,6 +260,8 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    AutoVersionsSetting()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Column(Modifier.padding(16.dp)) {
                         Text(tr("Einrichtung"), style = MaterialTheme.typography.titleSmall)
                         Text(
@@ -381,6 +383,8 @@ fun SettingsScreen(
                     FachPaketRow(settings, ms, onDownload = { DownloadService.startFach(context) })
                 }
             }
+
+            item(key = "fachsystem") { FachsystemSettingsGroup() }
 
             // ------------------------------------------------ Wörterbuch
             item(key = "vocabulary") {

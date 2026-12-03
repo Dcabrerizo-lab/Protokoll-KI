@@ -410,4 +410,39 @@ class ProtocolGeneratorTest {
         val segs = listOf(Segment(0, 0f, 2f, "Ich habe die Werkstatt gestern angerufen."))
         assertEquals("offen", ProtocolGenerator.checkDue(de.protokollki.data.TaskItem("Werkstatt anrufen", "offen", "gestern", ref = 0), segs, java.time.LocalDate.of(2026, 11, 23)))
     }
+
+    @Test
+    fun notesReachThePromptBehindTheFixedPart() {
+        val notes = listOf(de.protokollki.data.MeetingNote(atSec = 9f, text = "Sturz", image = "notes/x.jpg",
+            ocr = "Sturzprotokoll 22.11."))
+        val plain = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(plain).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        val withNotes = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(withNotes).generate("Team", monday, segments, speakers, wantSummary = true, notes = notes) { _, _ -> true }
+        val a = plain.prompts.single()
+        val b = withNotes.prompts.single()
+        assertTrue(!a.contains(MeetingContext.HEAD_DE))
+        assertTrue(b.contains(MeetingContext.HEAD_DE + "\n- Zu Zeile [2]: Foto „Sturz“, darauf erkannter Text: Sturzprotokoll 22.11."))
+        // gleicher Anfang bis zu den Kopfdaten: der vorberechnete Teil bleibt nutzbar
+        val common = a.commonPrefixWith(b)
+        assertTrue(common.contains("Besprechung: Team"))
+    }
+
+    @Test
+    fun markedPassageIsNotLost() {
+        // Markierung bei Sekunde 10 → Zeile [2]; die Antwort belegt nur [0]
+        val model = FakeModel { _, _ -> summaryJson }
+        val r = ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            highlights = listOf(10f)) { _, _ -> true }
+        assertTrue(r.summary.topics.flatMap { it.points }.any { it.startsWith(MeetingContext.MARKED_DE) })
+        assertTrue(r.summary.topics.flatMap { it.refs }.contains(2))
+    }
+
+    @Test
+    fun phoneCallTemplateHasRule() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model).generate("Anruf", monday, segments, speakers, wantSummary = true,
+            template = ProtocolTemplate.TELEFONAT) { _, _ -> true }
+        assertTrue(model.prompts.single().contains("Art: ${ProtocolTemplate.TELEFONAT.label}"))
+    }
 }

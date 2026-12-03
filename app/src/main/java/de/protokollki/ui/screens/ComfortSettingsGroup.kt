@@ -140,7 +140,7 @@ fun ComfortSettingsGroup() {
             onChange = { v -> ComfortSettings.update { it.copy(consentNotice = v) } },
         )
         ComfortSwitchRow(
-            title = tr("Vermerk im Protokollkopf"),
+            title = tr("Vermerk im Protokoll"),
             text = trf("Neue Aufnahmen erhalten den Satz „{0}“", tr(CONSENT_SENTENCE)),
             checked = s.consentSentence,
             tag = "switchConsentSentence",
