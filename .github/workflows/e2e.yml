@@ -135,6 +135,9 @@ jobs:
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.sel.outputs.run == 'true' && matrix.set != 'none' && steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh ${{ matrix.set }}
+      - name: Sprachverbesserung laden
+        if: steps.sel.outputs.run == 'true' && matrix.set != 'none'
+        run: bash scripts/e2e/download_models.sh laerm
       - name: Fachbegriff-Paket laden
         if: steps.sel.outputs.run == 'true' && matrix.fach
         run: bash scripts/e2e/download_models.sh fach
@@ -232,6 +235,8 @@ jobs:
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh standard
+      - name: Sprachverbesserung laden
+        run: bash scripts/e2e/download_models.sh laerm
       - name: KVM aktivieren
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
