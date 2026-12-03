@@ -368,8 +368,10 @@ object LiveTranscriber {
             Timing.report("live_mitschrift", "${windows.size} Fenster, $recognized Erkennungen, " +
                 "${busyMs / 1000.0} s Rechenzeit in ${(System.currentTimeMillis() - t0) / 1000.0} s, " +
                 "CPU ${"%.1f".format(java.util.Locale.ROOT, cpuSec)} s")
-            if (speakers != null) Timing.report("live_sprecher", "${speakers?.speakerCount} Sprecher, " +
-                "${speakers?.embedded} Sätze, ${speakers?.voiceChecks} Stimmprofil-Vergleiche, ${embedMs / 1000.0} s Rechenzeit")
+            speakers?.let { sp ->
+                Timing.report("live_sprecher", "${sp.speakerCount} Sprecher, ${sp.embedded} Sätze, " +
+                    "${sp.voiceChecks} Stimmprofil-Vergleiche, ${embedMs / 1000.0} s Rechenzeit")
+            }
         }
     }
 
