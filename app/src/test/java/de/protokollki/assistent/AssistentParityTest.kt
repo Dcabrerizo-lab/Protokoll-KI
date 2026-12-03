@@ -78,7 +78,10 @@ class AssistentParityTest {
                 eventAgenda = strings(s.optJSONArray("agenda")),
                 zone = utc,
             )
-            assertEquals(s.getString("name"), plain(s.getJSONObject("want")), plain(JSONObject(briefJson(b))))
+            val want = plain(s.getJSONObject("want")) as Map<*, *>
+            val got = plain(JSONObject(briefJson(b))) as Map<*, *>
+            for (k in want.keys) if (want[k] != got[k]) println("PARITÄT ${s.getString("name")}.$k\n  PC:  ${want[k]}\n  App: ${got[k]}")
+            assertEquals(s.getString("name"), want, got)
         }
     }
 
