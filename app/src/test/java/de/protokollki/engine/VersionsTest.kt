@@ -189,6 +189,118 @@ class VersionsTest {
         val incoming = meeting.copy(versions = listOf(MeetingVersion("c", "rolle", "leitung", "de", "neu")))
         assertEquals(listOf("Mail", "neu"), PcPackage.merge(local, incoming).versions.map { it.text })
     }
+
+    // ------------------------------------------------------------------ Fachsystem-Entwürfe
+
+    private val fach = golden.getJSONObject("fach")
+    private val pflege: Meeting = meetingFromJson(fach.getJSONObject("meeting"))
+
+    private fun JSONArray.pairs() = (0 until length()).map { getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } }
+
+    @Test
+    fun fachPromptsAndPersonFilterMatchPc() {
+        val cases = fach.getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val (system, user) = Versions.buildPrompt(pflege, c.getString("kind"), c.getString("role"), c.getString("lang"),
+                date, c.getInt("context"))
+            assertEquals(c.getString("kind"), c.getString("system"), system)
+            assertEquals(c.getString("kind") + "/" + c.getString("role") + "/" + c.getInt("context"), c.getString("user"), user)
+        }
+        val source = fach.getString("source")
+        assertEquals(source, Versions.protocolText(pflege, date) + "\n\n" + Versions.transcriptText(pflege, 60000))
+        assertEquals(fach.getJSONArray("personTerms").strings(), Versions.personTerms(pflege, source))
+        val pfs = fach.getJSONArray("personFilter")
+        for (i in 0 until pfs.length()) {
+            val x = pfs.getJSONObject(i)
+            val pf = Versions.personFilter(pflege, x.getString("role"), source)
+            if (x.isNull("filter")) {
+                assertNull(x.getString("role"), pf)
+            } else {
+                val f = x.getJSONObject("filter")
+                assertEquals(x.getString("role"), f.getJSONArray("allowed").strings(), pf!!.allowed.sorted())
+                assertEquals(x.getString("role"), f.getJSONArray("others").strings(), pf.others)
+            }
+        }
+        assertTrue(Versions.isExternalFor("rolle", "Jugendamt"))
+        assertFalse(Versions.isExternalFor("hilfeplan", "Klientin Frau Kaiser"))
+    }
+
+    @Test
+    fun fachGroundingMatchesPc() {
+        val source = fach.getString("source")
+        val cases = fach.getJSONArray("grounding")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val role = c.getString("role")
+            val g = Versions.ground(c.getString("text"), source + "\n" + role, emptyList(), c.getBoolean("medical"),
+                Versions.personFilter(pflege, role, source))
+            assertEquals(c.getString("text"), if (c.isNull("result")) null else c.getString("result"), g.text)
+            assertEquals(c.getString("text"), c.getJSONArray("dropped").strings(), g.dropped)
+        }
+        val fin = fach.getJSONArray("finish")
+        for (i in 0 until fin.length()) {
+            val x = fin.getJSONArray(i)
+            assertEquals(x.getString(2), Versions.finish(x.getString(0), x.getString(1)))
+        }
+    }
+
+    @Test
+    fun fachsystemTextAndFieldsMatchPc() {
+        val plain = fach.getJSONArray("plain")
+        for (i in 0 until plain.length()) {
+            val x = plain.getJSONObject(i)
+            val limit = if (x.isNull("maxChars")) null else x.getInt("maxChars")
+            val got = Versions.toFachsystemText(x.getString("text"), limit, x.getString("style"), x.getBoolean("crlf"))
+            assertEquals("$i/$limit/${x.getString("style")}/${x.getBoolean("crlf")}", x.getString("result"), got)
+            if (limit != null) assertTrue(got.length <= limit)
+        }
+        val fields = fach.getJSONArray("fields")
+        for (i in 0 until fields.length()) {
+            val x = fields.getJSONObject(i)
+            val v = MeetingVersion("x", x.getString("kind"), x.getString("role"), "de", x.getString("text"))
+            assertEquals(x.getString("kind"), x.getJSONArray("fields").pairs(), Versions.fieldMap(v))
+        }
+        var failed = false
+        try {
+            Versions.toFachsystemText("x", sectionsStyle = "html")
+        } catch (e: IllegalArgumentException) {
+            failed = true
+        }
+        assertTrue(failed)
+    }
+
+    @Test
+    fun generateFachVersions() {
+        // Arztbrief: Prüfvermerk, erfundene Dosis fliegt raus, Eingrenzung im Prompt
+        val ab = Fake { _, _ ->
+            "## Anlass\n- Herr Yilmaz ist im Bad gestürzt.\n## Befunde\n- Keine sichtbare Verletzung.\n" +
+                "## Procedere\n- Dr. Brandt kommt am Donnerstag.\n- Er bekommt 400 mg Ibuprofen."
+        }
+        val v = Versions.generate(pflege, Versions.Request("arztbrief", "Herr Yilmaz"), ab, "q", date)!!
+        assertTrue(v.text.startsWith(Versions.ARZTBRIEF_MARK + "\n\n## Anlass"))
+        assertFalse(v.text.contains("Ibuprofen"))
+        assertTrue(ab.calls[0].first.contains("Eingrenzung: Schreibe nur über Herr Yilmaz."))
+        assertTrue(ab.calls[0].first.startsWith(ab.prefixes[0] + "\n\n"))       // gleiches Material, Prompt-Cache
+        // Pflegebericht für eine Person: nichts über den anderen Bewohner
+        val pb = Fake { _, _ ->
+            "Datum: Montag, 23.11.2026\n## Frau Kaiser\n- Unruhige Nacht, morgens verwirrt.\n- Trinkmenge 800 ml.\n" +
+                "## Herr Yilmaz\n- Sturz im Bad."
+        }
+        val p = Versions.generate(pflege, Versions.Request("pflegebericht", "Frau Kaiser"), pb, "q", date)!!
+        assertFalse(p.text.contains("Yilmaz"))
+        assertTrue(p.text.contains("800 ml"))
+        assertEquals("Pflegebericht für Frau Kaiser", Versions.label(p))
+        assertEquals(listOf("Datum" to "Montag, 23.11.2026", "Frau Kaiser" to "– Unruhige Nacht, morgens verwirrt.\n– Trinkmenge 800 ml."),
+            Versions.fieldMap(p))
+        // Übergabe für einen Bereich: keine Personen-Eingrenzung
+        val ue = Fake { _, _ -> "## Frau Kaiser\n- Verwirrt.\n## Herr Yilmaz\n- Sturz im Bad, Dr. Brandt kommt am Donnerstag." }
+        val u = Versions.generate(pflege, Versions.Request("uebergabe_bericht", "Wohnbereich 2"), ue, "q", date)!!
+        assertTrue(u.text.contains("Herr Yilmaz") && u.text.contains("Frau Kaiser"))
+        // erfundene Namen: verworfen
+        val bad = Fake { _, _ -> "## Ziele\n- Frau Müller übernimmt.\n- Herr Schmidt prüft am 31. März." }
+        assertNull(Versions.generate(pflege, Versions.Request("hilfeplan"), bad, "q", date))
+    }
 }
 
 // Android-org.json (android.jar) kennt toMap()/keySet() nicht: eigene, rekursive Umwandlung

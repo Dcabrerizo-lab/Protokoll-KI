@@ -22,11 +22,22 @@ import java.util.UUID
  * und verwirft die Fassung, wenn zu wenig übrig bleibt. Für externe Zielgruppen werden die sensiblen
  * Begriffe der Besprechung vorher anonymisiert. „Meine Aufgaben“ entsteht ohne Sprachmodell.
  *
+ * Dokumentationsentwürfe für Fachsysteme ([FACH_KINDS]: Pflegebericht, Hilfeplan-Fortschreibung,
+ * Arztbrief-Entwurf, Dienstübergabe) sind intern. role grenzt optional auf eine Person („Frau M.“) oder
+ * einen Bereich ein; bei einer Person entfernt [ground] Sätze und Abschnitte über andere Klienten
+ * ([personFilter], Mitarbeitende ausgenommen). Pflegebericht und Arztbrief prüfen zusätzlich Medikamente,
+ * Diagnosen und Mengen mit Einheit ([medicalProblems]). [toFachsystemText] und [fieldMap] machen daraus
+ * Text ohne Markdown zum Einfügen in Pflege-, Praxis- oder Jugendhilfesoftware.
+ *
  * Wortgleich mit pc/pkpc/versions.py (Prüfung: VersionsTest gegen versionen_paritaet.json).
  * Keine android.*-Abhängigkeiten (per JVM-Unit-Test prüfbar).
  */
 object Versions {
-    val KINDS = listOf("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung")
+    /** Dokumentationsentwürfe für Fachsysteme (intern; role = optionale Person oder Bereich). */
+    val FACH_KINDS = listOf("pflegebericht", "hilfeplan", "arztbrief", "uebergabe_bericht")
+    /** Besonders strenge Prüfung: keine Medikamente, Diagnosen oder Mengen mit Einheit, die nicht im Material stehen. */
+    val STRICT_KINDS = listOf("pflegebericht", "arztbrief")
+    val KINDS = listOf("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") + FACH_KINDS
 
     /** ISO-Code → deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen). */
     val LANGUAGE_NAMES: Map<String, String> = linkedMapOf(
@@ -81,7 +92,44 @@ object Versions {
 - Sprich die Leserin oder den Leser mit „Sie“ an. Zahlen als Ziffern.
 - Jeder Satz steht in einer eigenen Zeile.
 - Abschnitte mit "## " als Überschrift: "Worum ging es?", "Was wurde beschlossen?", "Wer macht was bis wann?".""",
+        "pflegebericht" to """Schreibe einen Pflegebericht (Verlaufsbericht) für die Pflegedokumentation.
+- Erste Zeile: "Datum: <Datum der Besprechung>".
+- Sachlich, objektiv und beschreibend: Befinden, Beobachtungen, durchgeführte und vereinbarte Maßnahmen. Keine Wertungen, keine Vermutungen.
+- Betrifft die Besprechung mehrere Klienten, Bewohner oder Patienten, schreibe für jede Person einen eigenen Abschnitt mit "## <Name>" als Überschrift.
+- Gliedere nach den Themenfeldern des Strukturmodells (SIS), z. B. "Kognitive und kommunikative Fähigkeiten", "Mobilität und Beweglichkeit", "Selbstversorgung", nur wenn das Material dazu etwas enthält. Sonst Stichpunkte mit "- " ohne diese Gliederung.
+- Keine Diagnosen, die nicht ausdrücklich im Material stehen.
+- Höchstens 250 Wörter.""",
+        "hilfeplan" to """Schreibe eine Fortschreibung des Hilfeplans nach § 36 SGB VIII.
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Ausgangslage", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin".
+- Unter jeder Überschrift Stichpunkte mit "- ".
+- Ziele nur so konkret, messbar und terminiert, wie sie im Material stehen. Nichts ergänzen.
+- Zuständigkeiten: wer was bis wann übernimmt, wie besprochen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Höchstens 300 Wörter.""",
+        "arztbrief" to """Schreibe den Entwurf eines Arztbriefs bzw. Befundberichts.
+- Erste Zeile: "Entwurf – ärztlich zu prüfen".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Anlass", "Anamnese und Verlauf", "Befunde", "Beurteilung", "Procedere".
+- Anamnese, Verlauf und Befunde nur so, wie sie im Material genannt werden.
+- "Beurteilung" nur, wenn im Material eine ärztliche Einschätzung genannt wird.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Sachlich, ohne Wertungen. Höchstens 300 Wörter.""",
+        "uebergabe_bericht" to """Schreibe einen Bericht für die Schicht- bzw. Dienstübergabe.
+- Für jede Person oder jeden Bereich ein Abschnitt mit "## <Name oder Bereich>" als Überschrift.
+- Darunter Stichpunkte mit "- ": Besonderheiten (Befinden, Ereignisse, Änderungen) und offene Aufgaben mit Zuständigen und Zeitpunkt.
+- Aufgaben ohne Person oder Bereich am Ende unter "## Offene Aufgaben", nur wenn es welche gibt.
+- Knapp und stichwortartig. Höchstens 250 Wörter.""",
     )
+
+    /** Fachsystem-Entwürfe, auf eine Person oder einen Bereich eingegrenzt (%s = role). */
+    const val FILTER_RULE = "Eingrenzung: Schreibe nur über %s. Lass alles weg, was andere Klienten, Bewohner oder Patienten " +
+        "betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind."
+
+    const val MEDICAL_RULE = "Besonders streng: Nenne kein Medikament, keine Dosierung, keine Diagnose und keinen Messwert, die " +
+        "nicht wörtlich im Material stehen."
+
+    const val FACH_RULE = "Interner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft."
+
+    const val ARZTBRIEF_MARK = "Entwurf – ärztlich zu prüfen"
 
     val ROLE_HINTS: Map<String, String> = mapOf(
         "leitung" to "Schwerpunkt: Entscheidungen, Risiken, Ressourcen und Fristen sowie alles, was die Leitung entscheiden oder freigeben muss.",
@@ -99,7 +147,8 @@ object Versions {
     val EXTERNAL = setOf("angehörige", "angehoerige", "familie", "eltern", "kostenträger", "kostentraeger", "extern", "externe",
         "klient", "klientin", "klienten", "betreuer", "betreuerin", "jugendamt", "gericht", "krankenkasse")
 
-    val MAX_TOKENS = mapOf("rolle" to 700, "kurzfassung" to 350, "email" to 700, "aktenvermerk" to 900, "leichte_sprache" to 900)
+    val MAX_TOKENS = mapOf("rolle" to 700, "kurzfassung" to 350, "email" to 700, "aktenvermerk" to 900, "leichte_sprache" to 900,
+        "pflegebericht" to 800, "hilfeplan" to 900, "arztbrief" to 900, "uebergabe_bericht" to 800)
 
     const val TRANSLATE_SYSTEM = "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und " +
         "vollständig und fügst nichts hinzu."
@@ -158,6 +207,7 @@ Zeilen:
 
     /** Bezeichnung für Oberfläche und Export. */
     fun label(v: MeetingVersion): String = when (v.kind) {
+        in FACH_LABELS -> FACH_LABELS.getValue(v.kind) + if (v.role.isNotBlank()) " für ${v.role.trim()}" else ""
         "rolle" -> "Fassung für ${v.role}"
         "kurzfassung" -> "Kurzfassung"
         "email" -> "E-Mail-Entwurf"
@@ -167,6 +217,9 @@ Zeilen:
         "uebersetzung" -> languageName(v.lang)
         else -> v.kind
     }
+
+    val FACH_LABELS = mapOf("pflegebericht" to "Pflegebericht", "hilfeplan" to "Hilfeplan-Fortschreibung",
+        "arztbrief" to "Arztbrief-Entwurf", "uebergabe_bericht" to "Dienstübergabe")
 
     // ------------------------------------------------------------------ Material
 
@@ -265,15 +318,24 @@ Zeilen:
 
     /** (Material, Anweisungen) einer Fassung. Das Material steht vorn: gleicher Anfang für alle Fassungen. */
     fun promptParts(m: Meeting, kind: String, role: String, lang: String, date: String, contextSize: Int): Pair<String, String> {
-        val terms = if (isExternal(role)) redactTerms(m, role) else emptyList()
+        val external = isExternalFor(kind, role)
+        val terms = if (external) redactTerms(m, role) else emptyList()
         val head = material(m, date, contextSize, MAX_TOKENS.getValue(kind), terms)
         val rules = mutableListOf(if (kind == "rolle") PROMPTS.getValue(kind).replace("%s", role) else PROMPTS.getValue(kind))
         if (kind == "rolle") roleHint(role)?.let { rules += it }
-        if (isExternal(role)) rules += EXTERNAL_RULE
+        if (external) rules += EXTERNAL_RULE
+        if (kind in FACH_KINDS) {
+            if (role.isNotBlank()) rules += FILTER_RULE.replace("%s", role.trim())
+            if (kind in STRICT_KINDS) rules += MEDICAL_RULE
+            rules += FACH_RULE
+        }
         rules += "Schreibe den Text auf ${languageName(lang)}."
         rules += GROUND_RULE
         return head to rules.joinToString("\n")
     }
+
+    /** Externe Zielgruppe? Fachsystem-Entwürfe sind intern (role ist dort eine Person oder ein Bereich). */
+    fun isExternalFor(kind: String, role: String): Boolean = kind !in FACH_KINDS && isExternal(role)
 
     /** (System, Nutzer) für eine Fassung (nicht für meine_aufgaben und uebersetzung). */
     fun buildPrompt(m: Meeting, kind: String, role: String, lang: String, date: String, contextSize: Int): Pair<String, String> {
@@ -295,7 +357,7 @@ Zeilen:
     private val NUMBER = Regex("[0-9]+")
     /** Satzende, aber nicht nach Ordnungszahlen („15. Januar“) und Abkürzungen („z. B.“, „Dr.“). */
     private val SENTENCE = Regex("(?<=[.!?])(?<![0-9]\\.)(?<!\\s\\p{L}\\.)(?<!Dr\\.)(?<!Nr\\.)(?<!Prof\\.)(?<!bzw\\.)(?<!ca\\.)" +
-        "(?<!vgl\\.)(?<!Mr\\.)(?<!Ms\\.)(?<!Mrs\\.)\\s+")
+        "(?<!vgl\\.)(?<!Mr\\.)(?<!Ms\\.)(?<!Mrs\\.)(?<!Tbl\\.)(?<!Hr\\.)(?<!Fr\\.)\\s+")
     private val LIST_MARK = Regex("^\\s*(?:#{1,6}\\s+|[-*•]\\s+|[0-9]{1,2}[.)]\\s+)")
     private val REF_OUT = Regex("\\s*\\[[0-9]{1,5}(?:\\s*[,;–-]\\s*[0-9]{1,5})*]")
     private val ALNUM = Regex("[\\p{L}\\p{N}]+")
@@ -333,27 +395,172 @@ Zeilen:
 
     data class Grounded(val text: String?, val dropped: List<String>)
 
-    /** Entfernt Sätze mit Namen/Zahlen, die nicht im Material stehen. text == null: Fassung verwerfen. */
-    fun ground(text: String, source: String, forbidden: List<String> = emptyList()): Grounded {
+    // ---- Medizinische Angaben (Pflegebericht, Arztbrief): nur, was im Material steht
+
+    /**
+     * Medikamente, Wirkstoffgruppen und Diagnosen. Unter 5 Zeichen: ganzes Wort; 5 Zeichen: Wortanfang;
+     * ab 6 Zeichen: auch im zusammengesetzten Wort („Insulingabe“). Erlaubt, wenn der Begriff im Material steht.
+     */
+    val MEDICAL_TERMS = listOf(
+        "ibuprofen", "paracetamol", "metamizol", "novalgin", "diclofenac", "aspirin", "ass", "insulin", "marcumar",
+        "phenprocoumon", "heparin", "clexane", "metformin", "thyroxin", "cortison", "kortison", "prednisolon", "morphin",
+        "fentanyl", "oxycodon", "tilidin", "tramadol", "haloperidol", "risperidon", "quetiapin", "olanzapin", "melperon",
+        "pipamperon", "lorazepam", "tavor", "diazepam", "citalopram", "sertralin", "mirtazapin", "furosemid", "torasemid",
+        "digitoxin", "levodopa", "methylphenidat", "ritalin", "antibiotik", "schmerzmittel", "beruhigungsmittel",
+        "neuroleptik", "antidepressiv", "psychopharmak", "diabetes", "demenz", "alzheimer", "parkinson", "depression",
+        "schizophrenie", "psychose", "epilepsie", "apoplex", "schlaganfall", "herzinfarkt", "herzinsuffizienz",
+        "niereninsuffizienz", "copd", "asthma", "pneumonie", "dekubitus", "harnwegsinfekt", "sepsis", "thrombose",
+        "embolie", "hypertonie", "hypotonie", "hypoglykämie", "hyperglykämie", "delir", "adhs", "autismus", "karzinom",
+        "krebs", "tumor", "fraktur", "covid", "influenza", "hepatitis", "hiv", "mrsa", "inkontinenz", "dysphagie",
+        "exsikkose", "anämie", "arthrose", "osteoporose", "borderline", "suizidal",
+    )
+    /** Wirkstoff- und Diagnose-Endungen (Wörter ab 7 Zeichen, die so nicht im Material stehen). */
+    val MEDICAL_SUFFIXES = listOf("prazol", "olol", "pril", "sartan", "statin", "mycin", "cillin", "azepam", "oxacin", "cyclin",
+        "dipin", "setron", "parin", "xaban", "gliptin", "semid", "thiazid", "itis")
+    /** Zahl mit Einheit (auf kleingeschriebenem Text). */
+    private val DOSE = Regex("(?<![0-9.,])([0-9]+(?:[.,][0-9]+)?)\\s*(mg/dl|mmol/l|mmhg|mg|µg|mcg|ml|i\\.\\s?e\\.|ie|einheiten|" +
+        "kg|g|liter|l|tbl\\.?|tabletten|tablette|tropfen|hübe|hub|°c|%)(?!\\p{L})")
+    private val UNIT_NORM = mapOf("i.e." to "ie", "i. e." to "ie", "einheiten" to "ie", "tbl." to "tbl", "tabletten" to "tbl",
+        "tablette" to "tbl", "hübe" to "hub", "liter" to "l")
+
+    private fun doseKey(mt: MatchResult): Pair<String, String> {
+        val unit = mt.groupValues[2]
+        return mt.groupValues[1].replace(",", ".") to (UNIT_NORM[unit] ?: unit)
+    }
+
+    class MedicalIndex(val low: String, val doses: Set<Pair<String, String>>)
+
+    fun medicalIndex(source: String): MedicalIndex {
+        val low = source.lowercase()
+        return MedicalIndex(low, DOSE.findAll(low).map { doseKey(it) }.toSet())
+    }
+
+    private fun medicalTerm(word: String): String? = MEDICAL_TERMS.firstOrNull { t ->
+        (t.length < 5 && word == t) || (t.length == 5 && word.startsWith(t)) || (t.length > 5 && t in word)
+    }
+
+    /** Medikamente, Diagnosen und Mengen mit Einheit, die nicht im Material stehen. */
+    fun medicalProblems(sentence: String, words: Set<String>, med: MedicalIndex): List<String> {
+        val low = sentence.lowercase()
+        val out = DOSE.findAll(low).filter { doseKey(it) !in med.doses }.map { it.value }.toMutableList()
+        for (w in LETTERS.findAll(low).map { it.value }) {
+            val t = medicalTerm(w)
+            if (t != null) {
+                if (t !in med.low) out += w
+            } else if (w.length >= 7 && MEDICAL_SUFFIXES.any { w.endsWith(it) } && w !in words) {
+                out += w
+            }
+        }
+        return out
+    }
+
+    // ---- Eingrenzung auf eine Person: keine Angaben über andere Klienten
+
+    val CLIENT_TITLES = setOf("frau", "herr", "herrn", "fr", "hr")
+    /** „Frau Kaiser“, „Herrn Yilmaz“, „Fr. M.“ (Anrede für Klienten; Dr./Prof. gelten als Fachleute). */
+    private val CLIENT_NAME = Regex("(?<!\\p{L})(?:Frau|Herrn?|Fr\\.|Hr\\.)\\s+([A-ZÄÖÜ](?:[a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?|\\.))")
+
+    /** [allowed]: Namensteile der Person aus role und der Mitarbeitenden; [others]: sensible Begriffe anderer Personen. */
+    data class PersonFilter(val allowed: Set<String>, val others: List<String>)
+
+    private fun roleTokens(role: String) = wordsLower(role).filter { it !in TITLES && it !in CLIENT_TITLES }.toSet()
+
+    /** Namensteile der Mitarbeitenden: Sprecher und Zuständige (ohne „alle“). */
+    fun staffTokens(m: Meeting): Set<String> {
+        val names = participants(m) + m.speakers.map { it.name } + m.tasks.map { it.owner }
+        return names.flatMap { wordsLower(it) }
+            .filter { it.length >= 2 && it !in TITLES && it !in CLIENT_TITLES && it !in COMMON_OWNERS }.toSet()
+    }
+
+    /** Sensible Begriffe, die Personen bezeichnen: mit Anrede („Frau …“) oder im Material mit Anrede genannt. */
+    fun personTerms(m: Meeting, source: String): List<String> {
+        val titled = CLIENT_NAME.findAll(source).map { it.groupValues[1].trimEnd('.').lowercase() }.toSet()
+        return m.sensitiveTerms.map { it.trim() }.filter { t ->
+            val ws = wordsLower(t)
+            t.length >= 2 && ws.isNotEmpty() && (ws[0] in CLIENT_TITLES || ws.any { it in titled })
+        }.distinct().sortedWith(compareBy<String>({ -it.length }, { it }))
+    }
+
+    /** Filter für einen Entwurf über eine Person; null bei leerer role oder einem Bereich („Wohnbereich 2“). */
+    fun personFilter(m: Meeting, role: String, source: String): PersonFilter? {
+        if (role.isBlank()) return null
+        val mine = roleTokens(role)
+        val terms = personTerms(m, source)
+        val termTokens = terms.flatMap { wordsLower(it) }.filter { it !in CLIENT_TITLES }.toSet()
+        if (wordsLower(role).none { it in CLIENT_TITLES } && mine.intersect(termTokens).isEmpty()) return null
+        val allowed = mine + staffTokens(m)
+        val roleL = role.lowercase()
+        val others = terms.filter { t ->
+            t.lowercase() !in roleL && wordsLower(t).filter { it !in CLIENT_TITLES }.none { it in allowed }
+        }
+        return PersonFilter(allowed, others)
+    }
+
+    private fun hasTerm(low: String, term: String): Boolean =
+        Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(term) + "(?![\\p{L}\\p{N}])").containsMatchIn(low)
+
+    /** Andere Personen in einem Satz (leer = in Ordnung). */
+    fun personProblems(sentence: String, pf: PersonFilter): List<String> {
+        val low = sentence.lowercase()
+        val out = pf.others.filter { hasTerm(low, it.lowercase()) }.toMutableList()
+        for (mt in CLIENT_NAME.findAll(sentence)) {
+            val name = mt.groupValues[1]
+            val ok = if (name.endsWith(".")) pf.allowed.any { it.startsWith(name[0].lowercase()) } else known(name, pf.allowed)
+            if (!ok) out += mt.value
+        }
+        return out
+    }
+
+    /**
+     * Entfernt Sätze mit Namen/Zahlen, die nicht im Material stehen. text == null: Fassung verwerfen.
+     * [medical]: zusätzlich Medikamente, Diagnosen und Mengen mit Einheit prüfen (Pflegebericht, Arztbrief).
+     * [persons]: Eingrenzung auf eine Person; Sätze und ganze Abschnitte („## Herr Y.“) über andere Personen
+     * fallen weg, zählen aber nicht als Erfundenes.
+     */
+    fun ground(text: String, source: String, forbidden: List<String> = emptyList(), medical: Boolean = false,
+               persons: PersonFilter? = null): Grounded {
         val idx = sourceIndex(source)
+        val med = if (medical) medicalIndex(source) else null
         val kept = mutableListOf<String>()
         val dropped = mutableListOf<String>()
         var total = 0
+        var invented = 0
+        var skip = false
         for (line in text.split("\n")) {
             if (line.isBlank()) {
                 kept += ""
                 continue
             }
+            if (persons != null) {
+                if (line.trimStart().startsWith("#")) skip = personProblems(line, persons).isNotEmpty()
+                if (skip) {
+                    dropped += line
+                    continue
+                }
+            }
             val keep = mutableListOf<String>()
             for (p in line.split(SENTENCE)) {
-                total++
-                if (sentenceProblems(p, idx, forbidden).isNotEmpty()) dropped += p else keep += p
+                val bad = sentenceProblems(p, idx, forbidden) + (med?.let { medicalProblems(p, idx.words, it) } ?: emptyList())
+                if (bad.isNotEmpty()) {
+                    total++
+                    invented++
+                    dropped += p
+                } else if (persons != null && personProblems(p, persons).isNotEmpty()) {
+                    dropped += p
+                } else {
+                    total++
+                    keep += p
+                }
             }
             if (keep.isNotEmpty()) kept += keep.joinToString(" ")
         }
         val out = kept.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
-        return if (out.isEmpty() || dropped.size * 2 > total) Grounded(null, dropped) else Grounded(out, dropped)
+        return if (out.isEmpty() || invented * 2 > total) Grounded(null, dropped) else Grounded(out, dropped)
     }
+
+    /** Nachbearbeitung je Art: Arztbrief-Entwurf beginnt immer mit dem Prüfvermerk. */
+    fun finish(kind: String, text: String): String =
+        if (kind == "arztbrief" && !text.startsWith(ARZTBRIEF_MARK)) ARZTBRIEF_MARK + "\n\n" + text else text
 
     fun cleanOutput(raw: String): String {
         var t = Regex("(?s)<think>.*?</think>").replace(raw, "")
@@ -503,12 +710,13 @@ Zeilen:
         val (head, rules) = promptParts(m, r.kind, r.role, lang, date, model.contextSize)
         val user = head + "\n\n" + rules
         val source = head + "\n" + r.role
-        val forbidden = if (isExternal(r.role)) redactTerms(m, r.role) else emptyList()
+        val forbidden = if (isExternalFor(r.kind, r.role)) redactTerms(m, r.role) else emptyList()
+        val persons = if (r.kind in FACH_KINDS) personFilter(m, r.role, head) else null
         for (temp in listOf(0.2f, 0.0f)) {
             // Material vorn: das Handy rechnet es für mehrere Fassungen nur einmal vor
             val raw = model.completeCached(SYSTEM, user, MAX_TOKENS.getValue(r.kind), temp, null, progress, head)
-            val g = ground(cleanOutput(raw), source, forbidden)
-            if (g.text != null) return newVersion(r, lang, g.text, modelName)
+            val g = ground(cleanOutput(raw), source, forbidden, r.kind in STRICT_KINDS, persons)
+            if (g.text != null) return newVersion(r, lang, finish(r.kind, g.text), modelName)
         }
         return null
     }
@@ -545,5 +753,143 @@ Zeilen:
             if (v != null) out += v
         }
         return out
+    }
+
+    // ------------------------------------------------------------------ Text fürs Fachsystem
+
+    const val FACH_CUT = "(gekürzt)"
+    private val MD_BOLD = Regex("\\*\\*(.+?)\\*\\*|__(.+?)__")
+    private val MD_ITALIC = Regex("(?<![\\p{L}\\p{N}_*])\\*(?![\\s*])(.+?)(?<![\\s*])\\*(?![\\p{L}\\p{N}_*])")
+    private val MD_CODE = Regex("`([^`]*)`")
+    private val MD_LINK = Regex("\\[([^\\]]+)\\]\\(([^)\\s]+)\\)")
+    private val MD_HEADING = Regex("^\\s*(#{1,6})\\s+(.*)$")
+    private val MD_BULLET = Regex("^(\\s*)[-*•]\\s+(.*)$")
+    private val MD_RULE = Regex("^\\s*(?:-{3,}|\\*{3,}|_{3,})\\s*$")
+    private val MD_QUOTE = Regex("^\\s*>\\s?")
+
+    private fun inlinePlain(s: String): String {
+        var t = MD_LINK.replace(s) { "${it.groupValues[1]} (${it.groupValues[2]})" }
+        t = REF_OUT.replace(t, "")
+        t = MD_BOLD.replace(t) { it.groups[1]?.value ?: it.groupValues[2] }
+        t = MD_ITALIC.replace(t) { it.groupValues[1] }
+        return MD_CODE.replace(t) { it.groupValues[1] }.trimEnd()
+    }
+
+    /** Höchstens [budget] Zeichen, an Satz- oder Zeilenende abgeschnitten (sonst am Wortende). */
+    private fun cutAtSentence(text: String, budget: Int): String {
+        val head = text.take(budget)
+        var best = -1
+        for (i in head.indices) {
+            val c = head[i]
+            val nxt = if (i + 1 < text.length) text[i + 1].toString() else ""
+            if (c == '\n') {
+                best = i
+            } else if (c in ".!?" && (nxt == "" || nxt == " " || nxt == "\n") && !(i > 0 && head[i - 1] in '0'..'9' && nxt == " ")) {
+                best = i + 1
+            }
+        }
+        if (best <= 0) best = head.lastIndexOf(' ')
+        if (best <= 0) best = budget
+        return head.take(best).trimEnd()
+    }
+
+    /**
+     * Text einer Fassung ohne Markdown, zum Einfügen in Felder von Pflege-, Praxis- oder Jugendhilfesoftware.
+     * Überschriften werden zu „ÜBERSCHRIFT:“-Zeilen ([sectionsStyle] "plain") bzw. „Überschrift:“ ("label"),
+     * Stichpunkte zu „– “, Belegnummern [n] und Hervorhebungen fallen weg. [crlf]: Windows-Zeilenenden.
+     * [maxChars]: harte Grenze (CRLF zählt zwei Zeichen); gekürzt wird am Satzende, mit Vermerk „(gekürzt)“.
+     */
+    fun toFachsystemText(versionText: String, maxChars: Int? = null, sectionsStyle: String = "plain", crlf: Boolean = false): String {
+        require(sectionsStyle == "plain" || sectionsStyle == "label") { "sectionsStyle: $sectionsStyle" }
+        val out = mutableListOf<String>()
+        for (raw in versionText.replace("\r\n", "\n").replace("\r", "\n").split("\n")) {
+            var line = raw.trimEnd()
+            if (line.trimStart().startsWith("```") || MD_RULE.matches(line)) continue
+            line = MD_QUOTE.replaceFirst(line, "")
+            val h = MD_HEADING.matchEntire(line)
+            val b = MD_BULLET.matchEntire(line)
+            if (h != null) {
+                val title = inlinePlain(h.groupValues[2]).trim().trimEnd(':').trim()
+                if (title.isEmpty()) continue
+                if (out.isNotEmpty() && out.last() != "") out += ""
+                out += (if (sectionsStyle == "plain") title.uppercase() else title) + ":"
+            } else if (b != null) {
+                out += "${b.groupValues[1]}– ${inlinePlain(b.groupValues[2]).trim()}"
+            } else {
+                out += inlinePlain(line)
+            }
+        }
+        var text = out.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+        fun size(t: String) = t.length + if (crlf) t.count { it == '\n' } else 0
+        if (maxChars != null && size(text) > maxChars) {
+            val budget = maxChars - size("\n" + FACH_CUT)
+            var cut = if (budget > 0) cutAtSentence(text, budget) else ""
+            while (cut.isNotEmpty() && size(cut) > budget) cut = cutAtSentence(cut, cut.length - 1)   // CRLF zählt doppelt
+            val lines = cut.split("\n").toMutableList()
+            while (lines.isNotEmpty() && lines.last().endsWith(":")) lines.removeAt(lines.size - 1)   // keine Überschrift ohne Text
+            cut = lines.joinToString("\n").trimEnd()
+            text = if (cut.isNotEmpty()) cut + "\n" + FACH_CUT else FACH_CUT.take(maxOf(0, maxChars))
+        }
+        return text.replace("\n", if (crlf) "\r\n" else "\n")
+    }
+
+    /** Felder je Art für „Feld für Feld kopieren“: Bezeichnung → Überschriften im Text (kleingeschrieben). */
+    val FIELDS: Map<String, List<Pair<String, List<String>>>> = mapOf(
+        "hilfeplan" to listOf("Ausgangslage" to listOf("ausgangslage"), "Ziele" to listOf("ziele", "ziel"),
+            "Hilfen" to listOf("vereinbarte hilfen", "hilfen"),
+            "Zuständigkeiten" to listOf("zuständigkeiten", "zuständigkeit"),
+            "Nächster Termin" to listOf("nächster termin", "termin")),
+        "arztbrief" to listOf("Anlass" to listOf("anlass"),
+            "Anamnese/Verlauf" to listOf("anamnese und verlauf", "anamnese/verlauf", "anamnese", "verlauf"),
+            "Befunde" to listOf("befunde", "befund"), "Beurteilung" to listOf("beurteilung"),
+            "Procedere" to listOf("procedere", "prozedere", "weiteres vorgehen")),
+    )
+    /** Text vor der ersten Überschrift. */
+    val PREAMBLE_LABEL = mapOf("pflegebericht" to "Verlauf", "hilfeplan" to "Vorbemerkung", "arztbrief" to "Hinweis",
+        "uebergabe_bericht" to "Allgemein")
+    /** Kopfzeilen „Schlüssel: Wert“ am Anfang, die eigene Felder werden. */
+    val HEADER_FIELDS = mapOf("pflegebericht" to listOf("Datum"), "email" to listOf("Betreff"),
+        "aktenvermerk" to listOf("Datum", "Anwesend", "Betreff"))
+    private val HEADER_LINE = Regex("^\\s*([^:]{1,30}):\\s*(.*)$")
+    private val SECTION = Regex("^\\s*#{1,2}\\s+(.*)$")
+
+    /**
+     * Fassung als geordnete Felder (Bezeichnung, Text ohne Markdown) zum Kopieren ins Fachsystem.
+     * Hilfeplan und Arztbrief haben feste Felder (immer alle, leer wenn nichts dasteht, unbekannte
+     * Abschnitte dahinter); sonst wird jeder Abschnitt „## …“ ein Feld. Kopfzeilen wie „Datum: …“
+     * (Pflegebericht) werden eigene Felder, Text vor der ersten Überschrift ein Feld davor.
+     */
+    fun fieldMap(v: MeetingVersion): List<Pair<String, String>> {
+        val pre = mutableListOf<String>()
+        val secs = mutableListOf<Pair<String, MutableList<String>>>()
+        for (line in v.text.replace("\r\n", "\n").split("\n")) {
+            val h = SECTION.matchEntire(line)
+            when {
+                h != null -> secs += inlinePlain(h.groupValues[1]).trim().trimEnd(':').trim() to mutableListOf()
+                secs.isNotEmpty() -> secs.last().second += line
+                else -> pre += line
+            }
+        }
+        val out = mutableListOf<Pair<String, String>>()
+        val keys = HEADER_FIELDS[v.kind] ?: emptyList()
+        while (pre.isNotEmpty() && pre[0].isBlank()) pre.removeAt(0)
+        while (pre.isNotEmpty() && keys.isNotEmpty()) {
+            val mt = HEADER_LINE.matchEntire(pre[0]) ?: break
+            if (mt.groupValues[1].trim() !in keys) break
+            out += mt.groupValues[1].trim() to inlinePlain(mt.groupValues[2]).trim()
+            pre.removeAt(0)
+        }
+        val body = toFachsystemText(pre.joinToString("\n"))
+        if (body.isNotEmpty()) out += (PREAMBLE_LABEL[v.kind] ?: label(v)) to body
+        val fixed = FIELDS[v.kind] ?: return out + secs.map { (h, ls) -> h.ifEmpty { label(v) } to toFachsystemText(ls.joinToString("\n")) }
+        val texts = fixed.associate { it.first to mutableListOf<String>() }
+        val extra = mutableListOf<Pair<String, String>>()
+        for ((h, ls) in secs) {
+            val hl = h.lowercase()
+            val name = fixed.firstOrNull { (_, aliases) -> aliases.any { hl == it || hl.startsWith(it) } }?.first
+            val t = toFachsystemText(ls.joinToString("\n"))
+            if (name == null) extra += h to t else if (t.isNotEmpty()) texts.getValue(name) += t
+        }
+        return out + fixed.map { (name, _) -> name to texts.getValue(name).joinToString("\n") } + extra
     }
 }

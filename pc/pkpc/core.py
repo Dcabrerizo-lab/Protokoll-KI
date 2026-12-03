@@ -40,6 +40,9 @@ class Settings:
     consent_note: bool = True     # Online-Besprechung: Hinweis zur Einwilligung im Protokollkopf
     online_mic: str = ""          # zuletzt gewählte Geräte für Online-Besprechungen (leer: Standard)
     online_system: str = ""
+    # Löschfristen (wie audioRetentionDays der App; 0 = aus). Siehe Retention.
+    audio_retention_days: int = 0     # Aufnahmen löschen nach: 0, 7, 30, 90, 365 Tagen
+    meeting_retention_days: int = 0   # ganze Besprechung löschen nach: 0, 90, 365, 3650 Tagen
 
 
 class SettingsStore:
@@ -180,6 +183,244 @@ class Library:
                 tasks.append(t)
             return m.copy(tasks=tasks)
         self.update(mid, ch)
+
+
+# ------------------------------------------------------------------ Löschfristen
+
+DAY_MS = 24 * 60 * 60 * 1000
+AUDIO_RETENTION_CHOICES = (0, 7, 30, 90, 365)
+MEETING_RETENTION_CHOICES = (0, 90, 365, 3650)
+ACTIVE_STATES = ("RECORDING", "QUEUED", "TRANSCRIBING", "SUMMARIZING")
+
+
+def is_expired(created_at: int, now_ms: int, days: int) -> bool:
+    """Wie isExpired der App (RetentionRules.kt): days <= 0 = nie; Zeitstempel in der Zukunft nie."""
+    if days <= 0 or created_at <= 0 or now_ms < created_at:
+        return False
+    return now_ms - created_at >= days * DAY_MS
+
+
+def wipe_file(p: Path) -> bool:
+    """Datei einmal mit Nullen überschreiben, dann löschen (nach bestem Bemühen).
+
+    Grenze: Auf SSDs, bei Dateisystemen mit Kopie beim Schreiben (Btrfs, APFS), Schattenkopien und
+    Sicherungen kann der alte Inhalt trotzdem noch irgendwo auf dem Datenträger liegen. Wirksam dagegen
+    ist nur eine verschlüsselte Festplatte (BitLocker, FileVault, LUKS). True, wenn die Datei weg ist.
+    """
+    try:
+        size = p.stat().st_size
+    except FileNotFoundError:
+        return True
+    except OSError:
+        size = 0
+    try:
+        with open(p, "r+b", buffering=0) as f:
+            zeros = bytes(1 << 20)
+            left = size
+            while left > 0:
+                n = min(left, len(zeros))
+                f.write(zeros[:n])
+                left -= n
+            os.fsync(f.fileno())
+    except OSError:
+        pass
+    try:
+        p.unlink()
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        log.warning("Datei konnte nicht gelöscht werden (gesperrt?)")
+        return False
+
+
+class DeletionLog:
+    """Löschprotokoll ohne Inhalte: nur Zeitpunkt, Kennung der Besprechung, was gelöscht wurde, Grund.
+    Kein Titel, keine Namen, keine Dateinamen (die enthalten den Titel)."""
+
+    def __init__(self, root: Path):
+        self.file = root / "loeschprotokoll.jsonl"
+        self.lock = threading.Lock()
+
+    def add(self, mid: str, what: str, reason: str, now_ms: int | None = None) -> None:
+        e = {"time": int(now_ms if now_ms is not None else time.time() * 1000), "meeting": mid,
+             "what": what, "reason": reason}
+        with self.lock, open(self.file, "a", encoding="utf-8") as f:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+
+    def entries(self) -> list[dict]:
+        out = []
+        try:
+            lines = self.file.read_text("utf-8").splitlines()
+        except OSError:
+            return out
+        for line in lines:
+            try:
+                e = json.loads(line)
+                out.append({k: e.get(k) for k in ("time", "meeting", "what", "reason")})
+            except (ValueError, AttributeError):
+                continue
+        return out
+
+    def csv(self) -> str:
+        """CSV für Excel (Semikolon), älteste zuerst."""
+        rows = ["Datum;Besprechung (Kennung);Gelöscht;Grund"]
+        for e in self.entries():
+            day = datetime.fromtimestamp((e["time"] or 0) / 1000).strftime("%d.%m.%Y %H:%M")
+            rows.append(";".join(str(x).replace(";", ",").replace("\n", " ")
+                                 for x in (day, e["meeting"], e["what"], e["reason"])))
+        return "\r\n".join(rows) + "\r\n"
+
+
+class Retention:
+    """Löschfristen am PC (wie privacy/Retention.kt der App, erweitert um ganze Besprechungen).
+
+    - Aufnahmen: nach ``audio_retention_days`` werden die Tondateien fertig verarbeiteter Besprechungen
+      überschrieben und gelöscht; Transkript und Protokoll bleiben, ``audio_deleted`` wird gesetzt.
+    - Ganze Besprechung: nach ``meeting_retention_days`` wird die Besprechung gelöscht, dazu die Dateien
+      im Ergebnisordner, die die App selbst geschrieben hat (Liste ``extra["files"]``). Andere Dateien im
+      Ordner bleiben; der Ordner wird nur entfernt, wenn er danach leer ist.
+    - Ausgenommen: Besprechungen mit „Nicht automatisch löschen“ (``extra["keep"]``) und alles, was gerade
+      aufgenommen oder verarbeitet wird. Freigegebene Protokolle werden nie automatisch ganz gelöscht
+      (sie sind die verbindliche Fassung); ihre Aufnahme fällt aber unter die Audiofrist.
+    Läuft beim Start und danach stündlich (start()).
+    """
+
+    def __init__(self, lib: "Library", settings: SettingsStore, root: Path, rewrite=None, busy=None,
+                 clock=time.time):
+        self.lib, self.settings = lib, settings
+        self.log = DeletionLog(root)
+        self.rewrite = rewrite          # Ausgabedateien neu schreiben (Datei fürs Handy ohne Audio)
+        self.busy = busy or (lambda mid: False)
+        self.clock = clock
+        self.lock = threading.Lock()
+
+    def kept(self, mid: str) -> bool:
+        return bool(self.lib.extra.get(mid, {}).get("keep"))
+
+    def _skip(self, m: Meeting) -> bool:
+        return self.kept(m.id) or m.status in ACTIVE_STATES or self.busy(m.id)
+
+    def audio_files(self, m: Meeting) -> list[Path]:
+        """Tondateien der Besprechung, nur im eigenen Ablageordner (nie die Originaldatei des Nutzers)."""
+        home = (self.lib.root / m.id).resolve()
+        cand: list[Path] = []
+        if m.audio_file:
+            cand += [Path(m.audio_file), Path(m.audio_file + ".tmp")]
+        cand += [Path(f) for f in (self.lib.extra.get(m.id, {}).get("tracks") or {}).values() if f]
+        if home.is_dir():
+            for pat in ("*.wav", "*.wav.tmp", "*.npz"):
+                cand += list(home.glob(pat))
+        out: list[Path] = []
+        for p in cand:
+            try:
+                rp = p.resolve()
+            except OSError:
+                continue
+            if rp.parent == home and rp.is_file() and rp not in out:
+                out.append(rp)
+        return out
+
+    def should_delete_audio(self, m: Meeting, now_ms: int, days: int) -> bool:
+        """Wie shouldDeleteAudio der App: Frist abgelaufen, fertig verarbeitet, Transkript vorhanden."""
+        return (not m.audio_deleted and m.status == "DONE" and bool(m.segments)
+                and is_expired(m.created_at, now_ms, days) and not self._skip(m))
+
+    def should_delete_meeting(self, m: Meeting, now_ms: int, days: int) -> bool:
+        approved = m.approval is not None and m.approval.status == "freigegeben"
+        return is_expired(m.created_at, now_ms, days) and not approved and not self._skip(m)
+
+    def affected(self, audio_days: int, meeting_days: int, now: float | None = None) -> dict:
+        """Wie viele Besprechungen eine neue Einstellung sofort beträfe (Rückfrage in der Oberfläche)."""
+        now_ms = int((now if now is not None else self.clock()) * 1000)
+        ms = self.lib.all()
+        gone = {m.id for m in ms if self.should_delete_meeting(m, now_ms, meeting_days)}
+        audio = [m for m in ms if m.id not in gone and self.should_delete_audio(m, now_ms, audio_days)]
+        return {"meetings": len(gone), "audio": len(audio)}
+
+    def apply(self, now: float | None = None) -> dict:
+        """Fristen anwenden. Rückgabe: Anzahl gelöschter Besprechungen und Aufnahmen."""
+        with self.lock:
+            now_ms = int((now if now is not None else self.clock()) * 1000)
+            s = self.settings.value
+            res = {"meetings": 0, "audio": 0}
+            for m in self.lib.all():
+                try:
+                    if self.should_delete_meeting(m, now_ms, s.meeting_retention_days):
+                        self.delete_meeting(m.id, f"Frist {s.meeting_retention_days} Tage", now_ms)
+                        res["meetings"] += 1
+                    elif self.should_delete_audio(m, now_ms, s.audio_retention_days):
+                        if self.delete_audio(m.id, f"Frist {s.audio_retention_days} Tage", now_ms):
+                            res["audio"] += 1
+                except Exception:  # noqa: BLE001  eine Besprechung darf die anderen nicht aufhalten
+                    log.exception("Löschfrist für %s", m.id)
+            if res["meetings"] or res["audio"]:
+                log.info("Löschfristen: %(meetings)d Besprechungen, %(audio)d Aufnahmen gelöscht", res)
+            return res
+
+    def delete_audio(self, mid: str, reason: str, now_ms: int | None = None) -> bool:
+        m = self.lib.get(mid)
+        if m is None:
+            return False
+        if not all([wipe_file(p) for p in self.audio_files(m)]):
+            return False
+        m = self.lib.update(mid, lambda x: x.copy(audio_deleted=True))
+        self.log.add(mid, "Aufnahme", reason, now_ms)
+        # Die Datei fürs Handy enthält die Aufnahme: überschreiben und ohne Audio neu schreiben
+        phone = (self.lib.extra.get(mid, {}).get("files") or {}).get("phone")
+        if phone and Path(phone).exists():
+            wipe_file(Path(phone))
+            if self.rewrite and m.status == "DONE":
+                try:
+                    self.rewrite(m)
+                except Exception:  # noqa: BLE001
+                    log.exception("Ausgabedateien nach Löschen der Aufnahme")
+        return True
+
+    def delete_meeting(self, mid: str, reason: str, now_ms: int | None = None, outputs: bool = True) -> int:
+        """Besprechung löschen (Aufnahme überschrieben). outputs: auch die von der App geschriebenen Dateien
+        im Ergebnisordner. Rückgabe: Anzahl gelöschter Ausgabedateien."""
+        m = self.lib.get(mid)
+        if m is None:
+            return 0
+        ex = self.lib.extra.get(mid, {})
+        for p in self.audio_files(m):
+            wipe_file(p)
+        n = 0
+        if outputs:
+            for f in (ex.get("files") or {}).values():
+                p = Path(f)
+                if not p.is_file():
+                    continue
+                if p.suffix.lower() == package.EXT:       # enthält die Aufnahme
+                    ok = wipe_file(p)
+                else:
+                    try:
+                        p.unlink()
+                        ok = True
+                    except OSError:
+                        ok = False
+                n += ok
+            folder = ex.get("folder")
+            if folder:
+                try:
+                    Path(folder).rmdir()        # nur, wenn leer: fremde Dateien bleiben
+                except OSError:
+                    pass
+        self.lib.delete(mid)
+        what = "Besprechung" + (f" und {n} Ausgabedateien" if n else "")
+        self.log.add(mid, what, reason, now_ms)
+        return n
+
+    def start(self, interval: float = 3600) -> None:
+        def loop():
+            while True:
+                try:
+                    self.apply()
+                except Exception:  # noqa: BLE001
+                    log.exception("Löschfristen")
+                time.sleep(interval)
+        threading.Thread(target=loop, daemon=True, name="retention").start()
 
 
 # ------------------------------------------------------------------ Verarbeitung
@@ -649,6 +890,13 @@ class Processor:
         phone = package.write(folder / f"{export.sanitize_file_name(m.title)} (fürs Handy){package.EXT}",
                               pkg, audio_path)
         out = {k: str(v) for k, v in files.items()} | {"phone": str(phone)}
+        # geschwärzte Ausgaben (export_redacted) bleiben in der Liste, damit Löschfristen sie mitnehmen
+        for k, v in (ex.get("files") or {}).items():
+            if k.startswith("redacted-") and k not in out:
+                p = Path(v)
+                if old and Path(old) != folder and p.parent == Path(old):
+                    p = folder / p.name        # Ordner wurde umbenannt
+                out[k] = str(p)
         self.lib.save(keep, {"folder": str(folder), "files": out})
         return out
 
