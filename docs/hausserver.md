@@ -33,7 +33,11 @@ Getestet in `.github/workflows/hausserver.yml` (Unit-Tests und Ende-zu-Ende mit 
 - Aufträge werden nach Abholung, spätestens nach der Löschfrist (Standard 24 h), vollständig gelöscht;
   nach einem Neustart sind keine Reste mehr da.
 - Kein Abgleich mit Besprechungen anderer Geräte; offene Aufgaben kommen nur vom sendenden Gerät.
-- Das Logbuch enthält keine Inhalte, nur Zeitpunkt, Gerät und Dauer.
+- Reste ohne Auftrag (Besprechungen im Arbeitsordner, mitgeschickte Vorlagen, liegen gebliebene
+  temporäre Dateien) werden beim stündlichen Aufräumen entfernt.
+- Das Logbuch enthält keine Inhalte, nur Zeitpunkt, Gerät und Dauer. Verwaltungsseite →
+  „Logbuch aufbewahren (Tage)“ (Standard 30): ältere Einträge in `hausserver.log` werden beim Start
+  und stündlich entfernt. Siehe auch `docs/datenschutz-pc.md`.
 
 ## Unterwegs (4G/5G)
 
@@ -152,6 +156,10 @@ Der Server erzeugt sie nach Protokoll und Gegenprüfung mit dem großen Modell u
 | `leichte_sprache` | – | Leichte Sprache (kurze Sätze, kein Passiv, Fachwörter erklärt) |
 | `meine_aufgaben` | Name der Person | nur ihre Aufgaben mit Fristen (ohne Sprachmodell) |
 | `uebersetzung` | – (`lang` = Zielsprache) | ganzes Protokoll übersetzt; Belege, Kennungen, Zuständige und Daten bleiben |
+| `pflegebericht` | optional Person, z. B. „Frau M.“ | Pflegebericht/Verlaufsbericht: Datum, sachlich, je Person ein Abschnitt; SIS-Themenfelder nur, wenn das Material sie trägt |
+| `hilfeplan` | optional Person | Hilfeplan-Fortschreibung (§ 36 SGB VIII): Ausgangslage, Ziele (nur so konkret wie besprochen), Vereinbarte Hilfen, Zuständigkeiten, Nächster Termin |
+| `arztbrief` | optional Person | Arztbrief-/Befundbericht-Entwurf: Anlass, Anamnese und Verlauf, Befunde, Beurteilung (nur wenn genannt), Procedere; beginnt immer mit „Entwurf – ärztlich zu prüfen“ |
+| `uebergabe_bericht` | optional Person oder Bereich, z. B. „Wohnbereich 2“ | Schicht-/Dienstübergabe je Person oder Bereich: Besonderheiten, offene Aufgaben |
 
 Schutz vor Erfundenem: Jeder Satz wird gegen Protokoll und Transkript geprüft; Sätze mit Personennamen
 („Frau …“, „Herr …“, Vor- und Nachname) oder Zahlen, die dort nicht vorkommen, werden entfernt, bei zu
@@ -160,3 +168,16 @@ Gericht …) werden die sensiblen Begriffe der Besprechung vorher anonymisiert, 
 Zielgruppe genannten Person. Ohne Anfrage ändert sich nichts: kein zusätzlicher Modellaufruf, gleiche
 Dateien. Am PC entstehen je Fassung `<Titel> (<Fassung>).md`, Übersetzungen zusätzlich als
 `<Titel> (Englisch).docx`.
+
+Die vier Fachsystem-Entwürfe (`pflegebericht`, `hilfeplan`, `arztbrief`, `uebergabe_bericht`) sind
+interne Dokumentationsentwürfe für Pflege-, Praxis- und Jugendhilfesoftware (Vivendi, MediFox, Connext
+…) und werden nicht anonymisiert. Mit `role` wird eingegrenzt: Nennt `role` eine Person (Anrede wie
+„Frau …“/„Herr …“ oder ein im Material mit Anrede genannter sensibler Name), entfernt die Prüfung
+Sätze mit anderen als sensibel markierten Personen und mit „Frau/Herr …“, die weder diese Person noch
+Mitarbeitende (Sprecher, Zuständige) sind, und ganze Abschnitte „## <andere Person>“; ein Bereich
+(„Wohnbereich 2“) grenzt nur über die Anweisung ein. `pflegebericht` und `arztbrief` prüfen
+zusätzlich streng: Medikamente, Wirkstoffe, Diagnosen und Mengen mit Einheit (mg, ml, IE, Tbl. …), die
+nicht im Material stehen, lassen den Satz wegfallen. Am PC entsteht je Entwurf zusätzlich
+`<Titel> (<Fassung>).txt` als Text fürs Fachsystem: ohne Markdown, Überschriften als
+„ÜBERSCHRIFT:“-Zeilen, Stichpunkte mit „– “, ohne Belegnummern, Windows-Zeilenenden
+(`versions.to_fachsystem_text`, Feldaufteilung für „Feld für Feld kopieren“: `versions.field_map`).

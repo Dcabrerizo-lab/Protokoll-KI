@@ -22,6 +22,8 @@ Konsole und in hausserver.json). Dort: Kopplungscode/QR-Code, Geräte sperren, W
 
 Datenschutz: Das Logbuch enthält nie Inhalte (keine Titel, Namen, Texte), nur Zeitpunkt, Gerät, Dauer.
 Aufträge werden nach Bestätigung, spätestens nach der Löschfrist (Standard 24 h), vollständig gelöscht.
+Reste ohne Auftrag (Besprechungen, mitgeschickte Vorlagen, temporäre Dateien) räumt Jobs.sweep() ab;
+Logbuch-Einträge älter als „Logbuch aufbewahren (Tage)“ (Standard 30) entfernt prune_log().
 """
 from __future__ import annotations
 
@@ -32,6 +34,7 @@ import html
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -42,6 +45,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import zipfile
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -60,6 +64,46 @@ PAIR_MAX_FAILS = 5                    # danach neuer Code
 ORG_MAX_TEMPLATES = 100               # Vorlagen der Einrichtung
 ORG_MAX_SECTIONS = 30
 ORG_MAX_SIGNATURES = 6
+LOG_FILE = "hausserver.log"
+LOG_MAX_DAYS = 3650
+_LOG_TS = re.compile(rb"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})")
+
+
+def prune_log(path: Path, days: int, now: float | None = None) -> int:
+    """Einträge im Logbuch entfernen, die älter als ``days`` Tage sind. Zeilen ohne Zeitstempel (z. B.
+    Fehlerverläufe) gehören zum Eintrag davor. Die Datei wird an Ort und Stelle gekürzt, damit der
+    laufende FileHandler (Anhängen) weiterschreibt. Rückgabe: Anzahl entfernter Einträge."""
+    if days <= 0 or not path.exists():
+        return 0
+    limit = (now if now is not None else time.time()) - days * 86400
+    handler = next((h for h in logging.getLogger().handlers
+                    if isinstance(h, logging.FileHandler) and Path(h.baseFilename) == path.resolve()), None)
+    if handler:
+        handler.acquire()
+    try:
+        data = path.read_bytes()
+        out: list[bytes] = []
+        removed = 0
+        keep = True
+        for line in data.splitlines(keepends=True):
+            mt = _LOG_TS.match(line)
+            if mt:
+                try:
+                    t = time.mktime(time.strptime(mt.group(1).decode(), "%Y-%m-%d %H:%M:%S"))
+                except ValueError:
+                    t = limit
+                keep = t >= limit
+                removed += not keep
+            if keep:
+                out.append(line)
+        if removed:
+            with open(path, "r+b") as f:
+                f.write(b"".join(out))
+                f.truncate()
+        return removed
+    finally:
+        if handler:
+            handler.release()
 
 
 # ------------------------------------------------------------------ Modelle des Servers
@@ -113,7 +157,7 @@ class Config:
     def __init__(self, root: Path):
         self.file = root / "hausserver.json"
         self.lock = threading.Lock()
-        self.data = {"name": socket.gethostname() or "Hausserver", "retentionHours": 24,
+        self.data = {"name": socket.gethostname() or "Hausserver", "retentionHours": 24, "logRetentionDays": 30,
                      "adminKey": secrets.token_urlsafe(18), "devices": {}, "groups": {}}
         if self.file.exists():
             try:
@@ -132,6 +176,14 @@ class Config:
     @property
     def retention_sec(self) -> float:
         return max(1.0, float(self.data.get("retentionHours", 24))) * 3600
+
+    @property
+    def log_retention_days(self) -> int:
+        """Logbuch aufbewahren (Tage): ältere Einträge in hausserver.log werden automatisch entfernt."""
+        try:
+            return max(1, min(LOG_MAX_DAYS, int(self.data.get("logRetentionDays", 30))))
+        except (TypeError, ValueError):
+            return 30
 
     def add_device(self, name: str, group: str = "") -> tuple[str, str]:
         did, token = secrets.token_hex(6), secrets.token_urlsafe(32)
@@ -508,6 +560,27 @@ class Job:
     template_id: str | None = None    # Vorlage der Besprechung (wird mit dem letzten Auftrag vergessen)
 
 
+APPROVED_ERROR = "Protokoll ist freigegeben"
+
+
+class ProtocolApproved(Exception):
+    """Die geschickte Besprechung ist freigegeben: Protokoll und Aufgaben dürfen nicht überschrieben werden."""
+
+    def __init__(self):
+        super().__init__(f"{APPROVED_ERROR}. Für eine neue Auswertung zuerst die Freigabe aufheben "
+                         "(Protokoll ändern oder neu erstellen).")
+
+
+def package_is_approved(upload: Path) -> bool:
+    try:
+        with zipfile.ZipFile(upload) as z:
+            m = json.loads(z.read("protokoll.json").decode("utf-8")).get("meeting") or {}
+    except Exception:  # noqa: BLE001
+        return False
+    a = m.get("approval")
+    return isinstance(a, dict) and a.get("status") == "freigegeben"
+
+
 class Jobs:
     def __init__(self, root: Path, cfg: Config, model_set: catalog.ModelSet, make_processor=None,
                  work: Path | None = None):
@@ -515,6 +588,8 @@ class Jobs:
         self.work = work or root
         self.cfg = cfg
         self.lock = threading.Lock()
+        self.intake = threading.RLock()     # Annahme eines Auftrags gegen das Aufräumen verriegelt
+        self.last_log_prune = 0.0
         self.jobs: dict[str, Job] = {}
         self.order: list[str] = []
         self.settings = core.SettingsStore(root)
@@ -532,6 +607,8 @@ class Jobs:
     def submit(self, upload: Path, device: str, protected: bool = False, key: bytes | None = None) -> Job:
         if protected and (key is None or not crypto_available()):
             raise ValueError("Geschützter Auftrag braucht einen Schlüssel vom Gerät")
+        if package_is_approved(upload):     # freigegebenes Protokoll nie überschreiben
+            raise ProtocolApproved()
         mid = package.meeting_id(upload)
         with self.lock:
             same = [j for j in self.jobs.values() if j.meeting_id == mid]
@@ -539,12 +616,14 @@ class Jobs:
             raise PermissionError("Diese Besprechung gehört zu einem anderen Gerät")
         for j in same:                      # dasselbe Gerät schickt erneut: alter Auftrag entfällt
             self.delete(j)
-        m, _ = core.import_file(self.lib, upload, "ALLGEMEIN")
-        tid = self._use_template(m.custom_template_id, package.templates_of(upload))
-        job = Job(secrets.token_hex(8), m.id, device, time.time(), protected=protected, key=key, template_id=tid)
-        with self.lock:
-            self.jobs[job.id] = job
-            self.order.append(job.id)
+        with self.intake:
+            m, _ = core.import_file(self.lib, upload, "ALLGEMEIN")
+            tid = self._use_template(m.custom_template_id, package.templates_of(upload))
+            job = Job(secrets.token_hex(8), m.id, device, time.time(), protected=protected, key=key,
+                      template_id=tid)
+            with self.lock:
+                self.jobs[job.id] = job
+                self.order.append(job.id)
         # eine erneut geschickte Besprechung wird immer neu ausgewertet
         self.lib.update(m.id, lambda x: x.copy(status="RECORDED", segments=[], error=None))
         self.proc.enqueue(m.id)
@@ -686,7 +765,50 @@ class Jobs:
                    if now - j.created > (min(limit, PROTECTED_MAX_SEC) if j.protected else limit)]
         for j in old:
             self.delete(j)
+        try:
+            self.sweep(now)
+        except Exception:  # noqa: BLE001
+            log.exception("Reste aufräumen")
+        if now - self.last_log_prune >= 3600:        # Logbuch höchstens stündlich kürzen
+            self.last_log_prune = now
+            n = prune_log(self.root / LOG_FILE, self.cfg.log_retention_days, now)
+            if n:
+                log.info("Logbuch: %d alte Einträge entfernt", n)
         return len(old)
+
+    def sweep(self, now: float | None = None) -> int:
+        """Reste ohne Auftrag entfernen: Besprechungen und Vorlagen im Arbeitsordner, zu denen es keinen
+        Auftrag mehr gibt (z. B. weitere Vorlagen aus einem Paket, abgebrochene Annahme), und liegen
+        gebliebene temporäre Dateien. Rückgabe: Anzahl entfernter Reste."""
+        now = now or time.time()
+        n = 0
+        with self.intake:
+            with self.lock:
+                live = {j.meeting_id for j in self.jobs.values()}
+                used = {j.template_id for j in self.jobs.values() if j.template_id}
+            busy = set(self.proc.queued) | {self.proc.current}
+            for m in self.lib.all():
+                if m.id not in live and m.id not in busy:
+                    self.lib.delete(m.id)
+                    n += 1
+            for t in list(self.lib.templates.templates):
+                if t.id not in used:
+                    self.lib.templates.delete(t.id)
+                    n += 1
+            if self.work != self.root:                # nur im eigenen Arbeitsordner
+                for p in self.work.glob("tmp*"):
+                    try:
+                        if now - p.stat().st_mtime > self.cfg.retention_sec:
+                            if p.is_dir():
+                                shutil.rmtree(p, ignore_errors=True)
+                            else:
+                                p.unlink(missing_ok=True)
+                            n += 1
+                    except OSError:
+                        pass
+        if n:
+            log.info("Aufräumen: %d Reste ohne Auftrag entfernt", n)
+        return n
 
     def snapshot(self) -> list[dict]:
         with self.lock:
@@ -786,6 +908,7 @@ class Haus:
         self.work = work_dir(root)
         self.jobs = Jobs(root, self.cfg, model_set, make_processor, self.work)
         self.pairing = Pairing()
+        prune_log(root / LOG_FILE, self.cfg.log_retention_days)      # beim Start, danach stündlich
         self.fingerprint = ""
         self.urls: list[str] = []
         self.started = time.time()
@@ -940,6 +1063,8 @@ def make_handler(haus: Haus):
                             job = haus.jobs.submit(up, did, protected, key)
                         except PermissionError as e:
                             return self._err(409, str(e))
+                        except ProtocolApproved as e:
+                            return self._json(409, {"error": str(e), "code": "freigegeben"})
                     finally:
                         up.unlink(missing_ok=True)
                     return self._json(202, {"jobId": job.id, "protected": job.protected})
@@ -972,6 +1097,9 @@ def make_handler(haus: Haus):
                     elif p == "/admin/settings":
                         if "retentionHours" in b:
                             haus.cfg.data["retentionHours"] = max(1, min(720, int(b["retentionHours"])))
+                        if "logRetentionDays" in b:
+                            haus.cfg.data["logRetentionDays"] = max(1, min(LOG_MAX_DAYS, int(b["logRetentionDays"])))
+                            prune_log(haus.root / LOG_FILE, haus.cfg.log_retention_days)
                         if str(b.get("name", "")).strip():
                             haus.cfg.data["name"] = str(b["name"]).strip()[:60]
                         haus.cfg.save()
@@ -1015,6 +1143,7 @@ def admin_state(haus: Haus) -> dict:
     return {"info": haus.info(), "code": code, "codeValidSec": haus.pairing.valid_sec(""),
             "pairUri": pair_uri(haus.urls or [url], haus.fingerprint, code, haus.cfg.data["name"]), "urls": haus.urls,
             "fingerprint": haus.fingerprint, "retentionHours": haus.cfg.data["retentionHours"],
+            "logRetentionDays": haus.cfg.log_retention_days,
             "devices": devices, "groups": groups, "jobs": haus.jobs.snapshot(),
             "download": haus.downloader.snapshot(), "workInRam": str(haus.work).startswith("/dev/shm"),
             "templates": [tpl.to_json(t) for t in haus.cfg.org_templates()],
@@ -1068,7 +1197,11 @@ table{{width:100%;border-collapse:collapse}}td,th{{text-align:left;padding:6px 4
 <section><h2>Aufträge</h2><table><tr><th>Gerät</th><th>Status</th><th>Fortschritt</th><th>Alter</th></tr>{jobs}</table>
 <p>Aufträge werden gelöscht, sobald das Gerät das Ergebnis abgeholt hat, spätestens nach
 <input id="ret" type="number" min="1" max="720" value="{st['retentionHours']}" style="width:4em"> Stunden
-<button onclick="act('settings',{{retentionHours:+document.getElementById('ret').value}})">Speichern</button></p></section>
+<button onclick="act('settings',{{retentionHours:+document.getElementById('ret').value}})">Speichern</button></p>
+<p>Logbuch aufbewahren (Tage): <input id="logret" type="number" min="1" max="{LOG_MAX_DAYS}" value="{st['logRetentionDays']}" style="width:5em">
+<button onclick="act('settings',{{logRetentionDays:+document.getElementById('logret').value}})">Speichern</button>
+<br><small>Ältere Einträge in hausserver.log werden automatisch entfernt (beim Start und stündlich). Das Logbuch
+enthält keine Inhalte, nur Zeitpunkt, Gerät und Dauer.</small></p></section>
 <section><h2>Gremien mit geschütztem Bereich (z. B. MAV, Betriebsrat)</h2>
 <p>Geräte, die mit dem Code eines Gremiums gekoppelt werden, senden nur noch geschützt: Verarbeitung nur im
 Arbeitsspeicher, Ergebnis mit dem Schlüssel des Handys verschlüsselt, Klartext sofort gelöscht. Auch die

@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dataclasses import replace
 
-from . import __version__, branchen, catalog, core, edits, hardware, online, package, recorder
+from . import __version__, approval, branchen, catalog, core, edits, hardware, online, package, recorder
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_from_json, meeting_to_json
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -31,6 +31,10 @@ class App:
         self.lib = core.Library(root)
         self.docs = documents_dir()
         self.proc = core.Processor(self.lib, self.settings, self.docs)
+        # Löschfristen: beim Start und danach stündlich
+        self.retention = core.Retention(self.lib, self.settings, root, rewrite=self.proc.write_outputs,
+                                        busy=lambda mid: mid in self.proc.queued or mid == self.proc.current)
+        self.retention.start()
         self.rec = recorder.Recorder()
         self.online = online.OnlineRecorder()      # Online-Besprechung: Mikrofon + Systemton
         self.meeting_app: str | None = None         # erkanntes Besprechungsprogramm (nutzt gerade das Mikrofon)
@@ -123,7 +127,8 @@ class App:
                 "mode": m.mode, "template": self.lib.template_id(m),
                 "taskCount": len(m.tasks), "openTasks": sum(1 for t in m.tasks if not t.done),
                 "speakerCount": len(m.speakers),
-                "source": self.lib.extra.get(m.id, {}).get("source", "")}
+                "source": self.lib.extra.get(m.id, {}).get("source", ""),
+                "keep": self.retention.kept(m.id), "audioDeleted": m.audio_deleted}
 
     def state(self) -> dict:
         s = self.settings.value
@@ -151,7 +156,9 @@ class App:
             "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
-                         "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note},
+                         "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
+                         "audioRetentionDays": s.audio_retention_days,
+                         "meetingRetentionDays": s.meeting_retention_days},
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
@@ -176,7 +183,81 @@ class App:
         d["folder"] = self.lib.extra.get(mid, {}).get("folder", "")
         d["hasAudio"] = bool(m.audio_file) and Path(m.audio_file).exists()
         d["timing"] = self.lib.extra.get(mid, {}).get("timing", {})
+        d["contentHash"] = approval.content_hash(m)
+        d["approvalValid"] = approval.approval_valid(m)
+        d["keep"] = self.retention.kept(mid)
         return d
+
+    def editor_name(self) -> str:
+        """Name für den Verlauf bei Änderungen am PC (eigener Name aus den Einstellungen)."""
+        return (getattr(self.settings.value, "own_name", "") or "").strip() or "PC"
+
+    def approve(self, mid: str, body: dict) -> dict:
+        """Protokoll freigeben (Name, optional Unterschrift als Base64-PNG)."""
+        m = self.lib.get(mid)
+        if m is None:
+            raise ValueError("Besprechung nicht gefunden.")
+        if m.status != "DONE":
+            raise ValueError("Nur fertige Protokolle können freigegeben werden.")
+        by = str(body.get("by") or "").strip() or self.editor_name()
+        sig = str(body.get("signature") or "")
+        out = self.lib.update(mid, lambda x: approval.approve(x, by, sig))
+        self.proc.write_outputs(out)
+        return {"approval": meeting_to_json(out)["approval"], "approvalValid": approval.approval_valid(out)}
+
+    # ------------------------------------------------------------ Datenschutz
+
+    def set_keep(self, mid: str, keep: bool) -> None:
+        """„Nicht automatisch löschen“: von den Löschfristen ausgenommen."""
+        m = self.lib.get(mid)
+        if m is not None:
+            self.lib.save(m, {"keep": bool(keep)})
+
+    def delete_meeting(self, mid: str) -> None:
+        """Löschen von Hand: Aufnahme überschrieben, Eintrag im Löschprotokoll; Dateien im Ergebnisordner
+        bleiben (wie bisher, die gehören dann der Nutzerin)."""
+        if self.lib.get(mid) is not None:
+            self.retention.delete_meeting(mid, "von Hand gelöscht", outputs=False)
+
+    def redact_preview(self, mid: str, body: dict) -> dict:
+        from . import redact
+        m = self.lib.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        suggested = redact.suggested_terms(m)
+        terms = body.get("terms")
+        if not isinstance(terms, list):
+            terms = [s["term"] for s in suggested]
+        keep = [str(k) for k in body.get("keep") or []]
+        found = redact.preview(m, keep=keep, terms=[str(t) for t in terms])
+        return {"suggested": suggested, "terms": terms,
+                "findings": [{"original": o, "replacement": r} for o, r in found]}
+
+    def export_redacted(self, mid: str, body: dict) -> dict:
+        """„Geschwärzt exportieren“: <Titel> (geschwärzt).docx/.pdf/.md in den Ergebnisordner."""
+        from . import export
+        from .english import CONSENT_NOTE
+        m = self.lib.get(mid)
+        if m is None:
+            raise KeyError(mid)
+        terms = body.get("terms")
+        terms = [str(t) for t in terms] if isinstance(terms, list) else None
+        keep = [str(k) for k in body.get("keep") or []]
+        lang = self.proc.language(mid)
+        mm = m.copy(language=lang if lang in ("de", "en") else "de")
+        ex = self.lib.extra.get(mid, {})
+        folder = Path(ex["folder"]) if ex.get("folder") else core.output_folder(m, self.docs)
+        note = CONSENT_NOTE if ex.get("consent") and self.settings.value.consent_note else ""
+        files = export.export_redacted(mm, folder, self.settings.value.organization, self.lib.custom_template(m),
+                                       note, terms=terms, keep=keep)
+        out = {k: str(v) for k, v in files.items()}
+        self.lib.save(m, {"folder": str(folder), "files": {**(ex.get("files") or {}), **out}})
+        return {"files": out, "folder": str(folder)}
+
+    def export_deletion_log(self) -> str:
+        p = self.docs / "Löschprotokoll.csv"
+        p.write_bytes(self.retention.log.csv().encode("utf-8-sig"))
+        return str(p)
 
     # ------------------------------------------------------------ Aktionen
 
@@ -212,10 +293,16 @@ class App:
         self.lib.update(mid, ch)
         if body.get("keepEdits") is False:     # „Alles neu erstellen“: Handänderungen verwerfen
             self.lib.update(mid, edits.clear_protocol_edits)
+        # neu erstellen ändert den Inhalt: Freigabe aufheben, freigegebener Stand bleibt im Verlauf
+        self.lib.update(mid, lambda m: approval.demote(m, m, self.editor_name(), approval.NOTE_REGENERATED))
         self.proc.enqueue(mid, summary_only=bool(body.get("summaryOnly")))
 
     def update_meeting(self, mid: str, body: dict) -> None:
-        def ch(m: Meeting) -> Meeting:
+        def ch(orig: Meeting) -> Meeting:
+            # nach einer Freigabe: Änderung am Inhalt -> Verlaufseintrag, Status zurück auf Entwurf
+            return approval.after_edit(orig, change(orig), self.editor_name())
+
+        def change(m: Meeting) -> Meeting:
             m = _apply_edits(m, body)
             kw = {}
             if "title" in body and str(body["title"]).strip():
@@ -368,7 +455,8 @@ class App:
                 ex = self.lib.extra.get(mid or "", {})
         if kind == "folder" and ex.get("folder"):
             _reveal(Path(ex["folder"]))
-        elif kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt", "csv") and ex.get("files", {}).get(kind):
+        elif (kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt", "csv", "redacted-docx", "redacted-pdf",
+                       "redacted-md") and ex.get("files", {}).get(kind)):
             _open_file(Path(ex["files"][kind]))
         elif kind == "phone" and ex.get("files", {}).get("phone"):
             _reveal(Path(ex["files"]["phone"]), select=True)
@@ -511,6 +599,8 @@ def make_handler(app: App):
                 return self._json(d)
             if p == "/api/online/levels":
                 return self._json(app.online.state() if app.online.active else {"active": False})
+            if p == "/api/deletion-log":
+                return self._json({"entries": app.retention.log.entries()})
             m = re.fullmatch(r"/api/legal/(datenschutz|lizenzen|impressum)", p)
             if m:
                 return self._json({"text": legal_text(m.group(1))})
@@ -618,10 +708,28 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/replace-count", p)
                 if m:
                     return self._json(app.replace_count(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/approve", p)
+                if m:
+                    return self._json(app.approve(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/(keep|redact-preview|export-redacted)", p)
+                if m:
+                    if m.group(2) == "keep":
+                        app.set_keep(m.group(1), bool(b.get("keep")))
+                        return self._json({})
+                    if m.group(2) == "redact-preview":
+                        return self._json(app.redact_preview(m.group(1), b))
+                    return self._json(app.export_redacted(m.group(1), b))
+                if p == "/api/retention/preview":
+                    return self._json(app.retention.affected(int(b.get("audioRetentionDays") or 0),
+                                                             int(b.get("meetingRetentionDays") or 0)))
+                if p == "/api/deletion-log/export":
+                    path = app.export_deletion_log()
+                    _reveal(Path(path), select=True)
+                    return self._json({"path": path})
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(update|delete)", p)
                 if m:
                     if m.group(2) == "delete":
-                        app.lib.delete(m.group(1))
+                        app.delete_meeting(m.group(1))
                     else:
                         app.update_meeting(m.group(1), b)
                     return self._json({})
@@ -670,7 +778,16 @@ def make_handler(app: App):
                                     ("consentNote", "consent_note")):
                         if k in b:
                             kw[attr] = b[k]
+                    retention = False
+                    for k, attr, allowed in (("audioRetentionDays", "audio_retention_days", core.AUDIO_RETENTION_CHOICES),
+                                             ("meetingRetentionDays", "meeting_retention_days",
+                                              core.MEETING_RETENTION_CHOICES)):
+                        if k in b and int(b[k] or 0) in allowed:
+                            kw[attr] = int(b[k] or 0)
+                            retention = True
                     app.settings.update(**kw)
+                    if retention:          # neue Frist gleich anwenden (nach Rückfrage in der Oberfläche)
+                        threading.Thread(target=app.retention.apply, daemon=True).start()
                     return self._json({})
                 return self._json({"error": "not found"}, 404)
             except Exception as e:  # noqa: BLE001
