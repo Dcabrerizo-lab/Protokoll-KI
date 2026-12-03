@@ -226,7 +226,7 @@ internal object DocxWriter {
                     sb.append("<w:p><w:pPr><w:keepNext/><w:pBdr><w:top w:val=\"single\" w:sz=\"6\" w:space=\"2\" w:color=\"374151\"/></w:pBdr>")
                     sb.append("<w:spacing w:after=\"0\"/></w:pPr>")
                     sb.append("<w:r><w:rPr><w:color w:val=\"6B7280\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr>")
-                    sb.append("<w:t xml:space=\"preserve\">").append(xmlEscape(SIGNATURE_PLACE_DATE)).append("</w:t></w:r></w:p>")
+                    sb.append("<w:t xml:space=\"preserve\">").append(xmlEscape(s.placeDate)).append("</w:t></w:r></w:p>")
                     para(sb, "TableText", listOf(Run(line.label, bold = true)))
                 }
                 sb.append("</w:tc>")
