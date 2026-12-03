@@ -177,12 +177,14 @@ class UiFlowTest {
     }
 
     /** Öffnet eine Besprechung über ihre Karte auf der Startseite. */
-    private fun openMeeting(title: String) {
+    private fun openMeeting(title: String, waitForTabs: Boolean = true) {
         waitFor(hasScrollToIndexAction())
         scrollTo(hasText(title))
         waitFor(hasText(title))
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
-        waitFor(tab("Aufgaben"))
+        // Bei langen Kopfbereichen (Tagesordnung, Fassungen) liegt die Tab-Leiste auf 320x640
+        // unterhalb des sichtbaren Bereichs und ist dann noch nicht komponiert.
+        if (waitForTabs) waitFor(tab("Aufgaben")) else waitForOrDump(hasContentDescription("Mehr"))
     }
 
     private fun secureFlagSet(): Boolean = composeRule.runOnUiThread {
@@ -794,7 +796,7 @@ class UiFlowTest {
     @Test
     fun approval_signAndApprove_locks_revoke_andRestoreFromHistory() {
         val id = seed.formal.id
-        openMeeting(UI_FORMAL_TITLE)
+        openMeeting(UI_FORMAL_TITLE, waitForTabs = false)
         composeRule.onNodeWithContentDescription("Mehr").performClick()
         waitFor(hasText("Freigabe & Unterschrift"))
         composeRule.onNodeWithText("Freigabe & Unterschrift").performClick()
