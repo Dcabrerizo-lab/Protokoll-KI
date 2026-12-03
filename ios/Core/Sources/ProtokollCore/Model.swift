@@ -1,0 +1,294 @@
+import Foundation
+
+// Datenmodell wie in der Android-App (data/Model.kt) und im PC-Programm (pkpc/model.py), gleiches JSON.
+// So kann eine Besprechung ohne Umwandlung zwischen iPhone, Android, PC und Hausserver wechseln.
+
+public struct Segment: Codable, Equatable, Sendable {
+    public var speakerId: Int
+    public var start: Double
+    public var end: Double
+    public var text: String
+    public var edited: Bool = false
+
+    public init(speakerId: Int, start: Double, end: Double, text: String, edited: Bool = false) {
+        self.speakerId = speakerId; self.start = start; self.end = end; self.text = text; self.edited = edited
+    }
+
+    enum CodingKeys: String, CodingKey { case speakerId = "s", start = "a", end = "b", text = "t", edited = "e" }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        speakerId = try c.decodeIfPresent(Int.self, forKey: .speakerId) ?? 0
+        start = try c.decodeIfPresent(Double.self, forKey: .start) ?? 0
+        end = try c.decodeIfPresent(Double.self, forKey: .end) ?? 0
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        edited = try c.decodeIfPresent(Bool.self, forKey: .edited) ?? false
+    }
+
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(speakerId, forKey: .speakerId)
+        try c.encode(start, forKey: .start)
+        try c.encode(end, forKey: .end)
+        try c.encode(text, forKey: .text)
+        if edited { try c.encode(true, forKey: .edited) }
+    }
+}
+
+public struct Speaker: Codable, Equatable, Sendable {
+    public var id: Int
+    public var name: String
+    public var profileId: String?
+    public init(id: Int, name: String, profileId: String? = nil) { self.id = id; self.name = name; self.profileId = profileId }
+}
+
+public struct TaskItem: Codable, Equatable, Identifiable, Sendable {
+    public var text: String
+    public var owner: String = "offen"
+    public var due: String = "offen"
+    public var done: Bool = false
+    public var id: String = UUID().uuidString.lowercased()
+    public var ref: Int = -1
+    public var doneNote: String?
+    public var edited: Bool = false
+
+    public init(text: String, owner: String = "offen", due: String = "offen", done: Bool = false,
+                id: String = UUID().uuidString.lowercased(), ref: Int = -1, doneNote: String? = nil, edited: Bool = false) {
+        self.text = text; self.owner = owner; self.due = due; self.done = done; self.id = id; self.ref = ref
+        self.doneNote = doneNote; self.edited = edited
+    }
+
+    enum CodingKeys: String, CodingKey { case text, owner, due, done, id, ref, doneNote, edited }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        owner = try c.decodeIfPresent(String.self, forKey: .owner) ?? "offen"
+        due = try c.decodeIfPresent(String.self, forKey: .due) ?? "offen"
+        done = try c.decodeIfPresent(Bool.self, forKey: .done) ?? false
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString.lowercased()
+        ref = try c.decodeIfPresent(Int.self, forKey: .ref) ?? -1
+        doneNote = try c.decodeIfPresent(String.self, forKey: .doneNote)
+        edited = try c.decodeIfPresent(Bool.self, forKey: .edited) ?? false
+    }
+
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(text, forKey: .text); try c.encode(owner, forKey: .owner); try c.encode(due, forKey: .due)
+        try c.encode(done, forKey: .done); try c.encode(id, forKey: .id); try c.encode(ref, forKey: .ref)
+        try c.encode(doneNote, forKey: .doneNote)
+        if edited { try c.encode(true, forKey: .edited) }
+    }
+}
+
+public struct FollowUp: Codable, Equatable, Sendable {
+    public var taskId: String
+    public var meetingId: String
+    public var text: String
+    public var owner: String
+    public var done: Bool
+    public var ref: Int = -1
+    public init(taskId: String, meetingId: String, text: String, owner: String, done: Bool, ref: Int = -1) {
+        self.taskId = taskId; self.meetingId = meetingId; self.text = text; self.owner = owner; self.done = done; self.ref = ref
+    }
+}
+
+public struct Topic: Codable, Equatable, Sendable {
+    public var title: String
+    public var points: [String]
+    public var refs: [Int] = []
+    public init(title: String, points: [String], refs: [Int] = []) { self.title = title; self.points = points; self.refs = refs }
+
+    enum CodingKeys: String, CodingKey { case title, points, refs }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        points = try c.decodeIfPresent([String].self, forKey: .points) ?? []
+        refs = try c.decodeIfPresent([Int].self, forKey: .refs) ?? []
+    }
+}
+
+public struct Summary: Codable, Equatable, Sendable {
+    public var overview: String = ""
+    public var topics: [Topic] = []
+    public var decisions: [String] = []
+    public var openPoints: [String] = []
+    public var decisionRefs: [Int] = []
+    public var openPointRefs: [Int] = []
+
+    public init(overview: String = "", topics: [Topic] = [], decisions: [String] = [], openPoints: [String] = [],
+                decisionRefs: [Int] = [], openPointRefs: [Int] = []) {
+        self.overview = overview; self.topics = topics; self.decisions = decisions; self.openPoints = openPoints
+        self.decisionRefs = decisionRefs; self.openPointRefs = openPointRefs
+    }
+
+    public var isEmpty: Bool { overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && topics.isEmpty }
+
+    enum CodingKeys: String, CodingKey { case overview, topics, decisions, openPoints, decisionRefs, openPointRefs }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        overview = try c.decodeIfPresent(String.self, forKey: .overview) ?? ""
+        topics = try c.decodeIfPresent([Topic].self, forKey: .topics) ?? []
+        decisions = try c.decodeIfPresent([String].self, forKey: .decisions) ?? []
+        openPoints = try c.decodeIfPresent([String].self, forKey: .openPoints) ?? []
+        decisionRefs = try c.decodeIfPresent([Int].self, forKey: .decisionRefs) ?? []
+        openPointRefs = try c.decodeIfPresent([Int].self, forKey: .openPointRefs) ?? []
+    }
+}
+
+public struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
+    public var id: String = UUID().uuidString.lowercased()
+    public var atSec: Double = 0
+    public var text: String = ""
+    public var image: String?
+    public var ocr: String = ""
+    public var createdAt: Int64 = 0
+    public var isPhoto: Bool { image != nil }
+    public init(id: String = UUID().uuidString.lowercased(), atSec: Double = 0, text: String = "", image: String? = nil,
+                ocr: String = "", createdAt: Int64 = 0) {
+        self.id = id; self.atSec = atSec; self.text = text; self.image = image; self.ocr = ocr; self.createdAt = createdAt
+    }
+    enum CodingKeys: String, CodingKey { case id, atSec = "at", text, image, ocr, createdAt }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString.lowercased()
+        atSec = max(0, (try? c.decodeIfPresent(Double.self, forKey: .atSec)) ?? 0)
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        image = try c.decodeIfPresent(String.self, forKey: .image)
+        ocr = try c.decodeIfPresent(String.self, forKey: .ocr) ?? ""
+        createdAt = (try? c.decodeIfPresent(Int64.self, forKey: .createdAt)) ?? 0
+    }
+}
+
+public enum MeetingStatus: String, Codable, Sendable {
+    case RECORDING, RECORDED, QUEUED, TRANSCRIBING, SUMMARIZING, DONE, FAILED
+}
+
+public struct Meeting: Codable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var createdAt: Int64
+    public var durationSec: Double = 0
+    public var audioFile: String = ""
+    public var status: MeetingStatus = .RECORDED
+    public var mode: String = "ERGEBNIS"               // ERGEBNIS | WORT
+    public var expectedSpeakers: Int = 0
+    public var segments: [Segment] = []
+    public var speakers: [Speaker] = []
+    public var summary: Summary = Summary()
+    public var tasks: [TaskItem] = []
+    public var error: String?
+    public var agenda: [String] = []
+    public var followUps: [FollowUp] = []
+    public var sensitiveTerms: [String] = []
+    public var audioDeleted: Bool = false
+    public var template: String = "ALLGEMEIN"
+    public var location: String = ""
+    public var chair: String = ""
+    public var minuteTaker: String = ""
+    public var highlights: [Double] = []
+    public var notes: [MeetingNote] = []
+    public var participants: [String] = []
+    public var tags: [String] = []
+    public var language: String = ""
+    public var progress: Double = 0                   // nur auf dem iPhone (Fortschritt der Auswertung)
+    public var progressText: String = ""
+
+    public init(id: String = UUID().uuidString.lowercased(), title: String, createdAt: Int64) {
+        self.id = id; self.title = title; self.createdAt = createdAt
+    }
+
+    public func speakerName(_ sid: Int) -> String {
+        speakers.first(where: { $0.id == sid })?.name ?? "Person \(sid + 1)"
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, createdAt, durationSec, audioFile, status, mode, expectedSpeakers, segments, speakers, summary,
+             tasks, error, agenda, followUps, sensitiveTerms, audioDeleted, template, location, chair, minuteTaker,
+             highlights, notes, participants, tags, language, progress, progressText
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        createdAt = try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
+        durationSec = try c.decodeIfPresent(Double.self, forKey: .durationSec) ?? 0
+        audioFile = try c.decodeIfPresent(String.self, forKey: .audioFile) ?? ""
+        status = (try? c.decodeIfPresent(MeetingStatus.self, forKey: .status)) ?? .RECORDED
+        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "ERGEBNIS"
+        expectedSpeakers = try c.decodeIfPresent(Int.self, forKey: .expectedSpeakers) ?? 0
+        segments = try c.decodeIfPresent([Segment].self, forKey: .segments) ?? []
+        speakers = try c.decodeIfPresent([Speaker].self, forKey: .speakers) ?? []
+        summary = try c.decodeIfPresent(Summary.self, forKey: .summary) ?? Summary()
+        tasks = try c.decodeIfPresent([TaskItem].self, forKey: .tasks) ?? []
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        agenda = try c.decodeIfPresent([String].self, forKey: .agenda) ?? []
+        followUps = try c.decodeIfPresent([FollowUp].self, forKey: .followUps) ?? []
+        sensitiveTerms = try c.decodeIfPresent([String].self, forKey: .sensitiveTerms) ?? []
+        audioDeleted = try c.decodeIfPresent(Bool.self, forKey: .audioDeleted) ?? false
+        template = try c.decodeIfPresent(String.self, forKey: .template) ?? "ALLGEMEIN"
+        location = try c.decodeIfPresent(String.self, forKey: .location) ?? ""
+        chair = try c.decodeIfPresent(String.self, forKey: .chair) ?? ""
+        minuteTaker = try c.decodeIfPresent(String.self, forKey: .minuteTaker) ?? ""
+        highlights = try c.decodeIfPresent([Double].self, forKey: .highlights) ?? []
+        notes = try c.decodeIfPresent([MeetingNote].self, forKey: .notes) ?? []
+        participants = try c.decodeIfPresent([String].self, forKey: .participants) ?? []
+        tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+        language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
+        progress = try c.decodeIfPresent(Double.self, forKey: .progress) ?? 0
+        progressText = try c.decodeIfPresent(String.self, forKey: .progressText) ?? ""
+    }
+}
+
+/// Redebeiträge, in die eine während der Aufnahme markierte Stelle fällt (wie Model.kt/model.py).
+/// In einer Sprechpause zählt der Beitrag direkt davor (bis 10 s zurück), sonst der direkt danach (bis 3 s).
+public func highlightedSegments(_ segments: [Segment], _ highlights: [Double]) -> Set<Int> {
+    var out = Set<Int>()
+    if highlights.isEmpty || segments.isEmpty { return out }
+    for h in highlights {
+        let inside = segments.indices.filter { segments[$0].start <= h && h <= segments[$0].end }
+        if !inside.isEmpty { out.formUnion(inside); continue }
+        let before = segments.indices.filter { segments[$0].end <= h }
+        if let b = before.max(by: { segments[$0].end < segments[$1].end }), h - segments[b].end <= 10.0 {
+            out.insert(b); continue
+        }
+        let after = segments.indices.filter { segments[$0].start >= h }
+        if let a = after.min(by: { segments[$0].start < segments[$1].start }), segments[a].start - h <= 3.0 {
+            out.insert(a)
+        }
+    }
+    return out
+}
+
+// ---------------------------------------------------------------- Vorlagen
+
+public struct ProtocolTemplate: Sendable, Identifiable, Hashable {
+    public let name: String
+    public let label: String
+    public let description: String
+    public let documentTitle: String
+    public let signatures: [String]
+    public let concernsClients: Bool
+    public var id: String { name }
+}
+
+public enum Templates {
+    public static let all: [ProtocolTemplate] = [
+        .init(name: "ALLGEMEIN", label: "Allgemein", description: "Für jede Art von Besprechung", documentTitle: "Ergebnisprotokoll", signatures: [], concernsClients: false),
+        .init(name: "DIENSTBESPRECHUNG", label: "Dienstbesprechung", description: "Team, Organisation, Termine", documentTitle: "Protokoll der Dienstbesprechung", signatures: ["Protokollführung", "Leitung"], concernsClients: false),
+        .init(name: "FALLBESPRECHUNG", label: "Fallbesprechung", description: "Je Fall: Lage, Einschätzung, Maßnahmen", documentTitle: "Protokoll der Fallbesprechung", signatures: ["Protokollführung", "Fallverantwortliche Fachkraft"], concernsClients: true),
+        .init(name: "UEBERGABE", label: "Übergabe", description: "Schicht- oder Dienstübergabe je Person", documentTitle: "Übergabeprotokoll", signatures: ["Übergebende Fachkraft", "Übernehmende Fachkraft"], concernsClients: true),
+        .init(name: "VEREINSSITZUNG", label: "Vereinssitzung", description: "TOPs, Abstimmungen, Beschlussfähigkeit", documentTitle: "Sitzungsprotokoll", signatures: ["Sitzungsleitung", "Protokollführung"], concernsClients: false),
+        .init(name: "GREMIENSITZUNG", label: "Betriebsrats-/MAV-Sitzung", description: "Beschlüsse mit Abstimmung, Mitbestimmung", documentTitle: "Sitzungsniederschrift", signatures: ["Vorsitz", "Protokollführung"], concernsClients: false),
+        .init(name: "HILFEPLANGESPRAECH", label: "Hilfeplangespräch", description: "Ziele, Hilfen, Zuständigkeiten (§ 36 SGB VIII)", documentTitle: "Protokoll des Hilfeplangesprächs", signatures: ["Fallführende Fachkraft", "Protokollführung"], concernsClients: true),
+        .init(name: "TEAMSITZUNG", label: "Teamsitzung", description: "Themen, Absprachen, Aufgaben im Team", documentTitle: "Protokoll der Teamsitzung", signatures: ["Moderation", "Protokollführung"], concernsClients: false),
+        .init(name: "ELTERNGESPRAECH", label: "Elterngespräch", description: "Anlass, Sichtweisen, Vereinbarungen", documentTitle: "Protokoll des Elterngesprächs", signatures: ["Gesprächsführung", "Protokollführung"], concernsClients: false),
+        .init(name: "SUPERVISION", label: "Supervision", description: "Fall- oder Teamsupervision, anonymisiert", documentTitle: "Protokoll der Supervision", signatures: ["Supervisionsleitung", "Protokollführung"], concernsClients: true),
+        .init(name: "TELEFONAT", label: "Telefonat / Gesprächsnotiz", description: "Zwei Gesprächspartner: Anliegen, Absprachen, Rückruf", documentTitle: "Gesprächsnotiz", signatures: [], concernsClients: false),
+    ]
+
+    public static func of(_ name: String?) -> ProtocolTemplate {
+        all.first(where: { $0.name == name }) ?? all[0]
+    }
+}
