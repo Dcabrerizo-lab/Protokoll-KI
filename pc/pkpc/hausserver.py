@@ -51,6 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__, catalog, core, package
+from . import team as teamlib
 from . import templates as tpl
 from .llm import LocalLlm as _RealLlm   # vor jedem Austausch in HausProcessor._summarize
 from .paths import app_data
@@ -913,11 +914,14 @@ class Haus:
         self.urls: list[str] = []
         self.started = time.time()
         self.downloader = catalog.Downloader()
+        self.teams = teamlib.Teams(root)            # Teambereich: nur Geheimtext (pkpc/team.py)
+        self.team_only = False                      # --nur-team: ohne KI, nur Teambereich und Web-Ansicht
 
     def info(self) -> dict:
         s = self.jobs.model_set
         return {"app": "protokoll-ki-hausserver", "api": 1, "version": __version__, "name": self.cfg.data["name"],
-                "model": {"id": s.id, "label": s.label, "ready": catalog.is_installed(s)},
+                "model": {"id": s.id, "label": s.label, "ready": (not self.team_only) and catalog.is_installed(s)},
+                "team": True, "teamOnly": self.team_only,
                 "queue": len([x for x in self.jobs.snapshot() if x["status"] in ("QUEUED", "TRANSCRIBING",
                                                                                    "SUMMARIZING")])}
 
@@ -970,11 +974,61 @@ def make_handler(haus: Haus):
                 raise ValueError("zu groß")
             return json.loads(self.rfile.read(n) or b"{}")
 
+        def _team(self, method: str) -> bool:
+            """Teambereich (/api/v1/team/…) und Web-Ansicht (/team/). True = beantwortet."""
+            u = urllib.parse.urlparse(self.path)
+            p = u.path.rstrip("/")
+            if method == "GET" and (p == "/team" or p.startswith("/team/")):
+                if u.path == "/team":
+                    self._send(301, b"", "text/plain", {"Location": "/team/"})
+                    return True
+                f = teamlib.web_file(p[len("/team/"):] if p != "/team" else "")
+                if f is None:
+                    self._err(404, "Unbekannt")
+                    return True
+                self._send(200, f[0], f[1], teamlib.WEB_HEADERS)
+                return True
+            if p != teamlib.API and not p.startswith(teamlib.API + "/"):
+                return False
+            r = teamlib.handle(haus.teams, method, p, urllib.parse.parse_qs(u.query), self.headers,
+                               self._body_json_large, lambda: self._device() is not None)
+            if r is None:
+                return False
+            self._json(*r)
+            return True
+
+        def _body_json_large(self) -> dict:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > teamlib.MAX_BLOB + 4096:
+                raise teamlib.TeamError(413, "Anfrage zu groß")
+            try:
+                v = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                raise teamlib.TeamError(400, "Ungültige Anfrage")
+            if not isinstance(v, dict):
+                raise teamlib.TeamError(400, "Ungültige Anfrage")
+            return v
+
         # ---------------------------------------------------- Routen
+        def do_PUT(self):  # noqa: N802
+            try:
+                if self._team("PUT"):
+                    return
+            except Exception:  # noqa: BLE001
+                log.exception("Anfrage fehlgeschlagen")
+                return self._err(500, "Interner Fehler des Hausservers")
+            return self._err(404, "Unbekannt")
+
         def do_GET(self):  # noqa: N802
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            try:
+                if self._team("GET"):
+                    return
+            except Exception:  # noqa: BLE001
+                log.exception("Anfrage fehlgeschlagen")
+                return self._err(500, "Interner Fehler des Hausservers")
             if p in ("", "/health"):
                 return self._json(200, {"ok": True})
             if p == f"{API}/info":
@@ -1019,6 +1073,8 @@ def make_handler(haus: Haus):
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
             try:
+                if self._team("POST"):
+                    return
                 if p == f"{API}/pair":
                     b = self._body_json()
                     ok, group = haus.pairing.check(str(b.get("code", "")))
@@ -1034,6 +1090,8 @@ def make_handler(haus: Haus):
                     did = self._device()
                     if not did:
                         return self._err(401, "Gerät nicht gekoppelt")
+                    if haus.team_only:
+                        return self._err(503, "Dieser Server bietet nur den Teambereich, keine Auswertung")
                     if not catalog.is_installed(haus.jobs.model_set):
                         return self._err(503, "Die KI des Servers wird noch eingerichtet")
                     n = int(self.headers.get("Content-Length") or 0)
@@ -1090,6 +1148,11 @@ def make_handler(haus: Haus):
                             if d.get("group") == gid:
                                 d["blocked"] = True             # Geräte eines entfernten Gremiums sperren
                         haus.cfg.save()
+                    elif p == "/admin/team-remove":
+                        try:
+                            haus.teams.delete(str(b.get("teamId") or ""), admin=True)
+                        except teamlib.TeamError:
+                            pass
                     elif p == "/admin/template":
                         haus.cfg.save_org_template(b)
                     elif p == "/admin/template-remove":
@@ -1113,6 +1176,12 @@ def make_handler(haus: Haus):
 
         def do_DELETE(self):  # noqa: N802
             p = urllib.parse.urlparse(self.path).path.rstrip("/")
+            try:
+                if self._team("DELETE"):
+                    return
+            except Exception:  # noqa: BLE001
+                log.exception("Anfrage fehlgeschlagen")
+                return self._err(500, "Interner Fehler des Hausservers")
             if p.startswith(f"{API}/jobs/"):
                 did = self._device()
                 if not did:
@@ -1147,7 +1216,8 @@ def admin_state(haus: Haus) -> dict:
             "devices": devices, "groups": groups, "jobs": haus.jobs.snapshot(),
             "download": haus.downloader.snapshot(), "workInRam": str(haus.work).startswith("/dev/shm"),
             "templates": [tpl.to_json(t) for t in haus.cfg.org_templates()],
-            "templatesUpdatedAt": haus.cfg.templates_updated_at}
+            "templatesUpdatedAt": haus.cfg.templates_updated_at,
+            "teams": haus.teams.overview(), "teamOnly": haus.team_only}
 
 
 def _qr_svg(text: str) -> str:
@@ -1183,6 +1253,7 @@ def admin_page(haus: Haus) -> str:
         f"<button onclick=\"if(confirm('Gremium entfernen? Seine Geräte werden gesperrt.'))act('group-remove',{{groupId:'{g['groupId']}'}})\">Entfernen</button></div>"
         for g in st["groups"]) or "<p>Noch kein Gremium angelegt.</p>"
     templates = _templates_section(st["templates"])
+    teams = _teams_section(st)
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Protokoll KI Hausserver</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1d2433;background:#f5f6f8}}
@@ -1209,10 +1280,29 @@ Verwaltung sieht nicht, welches Gerät sendet. Grenze: Während der Auswertung l
 Arbeitsspeicher des Servers.</p>{groups}
 <p><input id="gname" placeholder="Name des Gremiums"> <button onclick="act('group',{{name:document.getElementById('gname').value}})">Gremium anlegen</button></p></section>
 {templates}
+{teams}
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
 <script>const t=new URLSearchParams(location.search).get('t');
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
 let editing=false;setTimeout(function r(){{editing?setTimeout(r,15000):location.reload()}},15000)</script></body></html>"""
+
+
+def _teams_section(st: dict) -> str:
+    """Abschnitt „Teambereiche“: nur Kennung, Mitglieder, Größe, letzte Änderung. Inhalte kann der Server nicht lesen."""
+    def size(b: int) -> str:
+        return f"{b / 1024 ** 2:.1f} MB" if b >= 1024 ** 2 else f"{max(1, b // 1024)} KB"
+    rows = "".join(
+        f"<tr><td class='fp'>{t['teamId'][:8]}…</td><td>{t['members']}</td><td>{t['records']} · {size(t['bytes'])}</td>"
+        f"<td>{time.strftime('%d.%m.%Y %H:%M', time.localtime(t['lastActivity'])) if t['lastActivity'] else '–'}</td>"
+        f"<td><button onclick=\"if(confirm('Teambereich mit allen Einträgen endgültig löschen?'))"
+        f"act('team-remove',{{teamId:'{t['teamId']}'}})\">Löschen</button></td></tr>"
+        for t in st.get("teams") or []) or "<tr><td colspan=5>Noch kein Teambereich angelegt.</td></tr>"
+    web = html.escape((st["urls"][0] if st["urls"] else "") + "/team/")
+    return f"""<section><h2>Teambereiche (gemeinsame Aufgaben und Protokolle)</h2>
+<p>Teams legt man in der App an (Einstellungen → Teambereich), Mitglieder kommen per Einladungslink dazu.
+Alles ist Ende-zu-Ende verschlüsselt: Dieser Server speichert nur Geheimtext und sieht weder Aufgaben noch
+Namen noch Protokolle. Web-Ansicht im Browser: <b>{web}</b> (Einladungslink aus der App öffnen).</p>
+<table><tr><th>Team</th><th>Mitglieder</th><th>Einträge</th><th>Zuletzt geändert</th><th></th></tr>{rows}</table></section>"""
 
 
 def _templates_section(items: list[dict]) -> str:
@@ -1305,6 +1395,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8443)
     ap.add_argument("--no-download", action="store_true", help="Modelle nicht automatisch laden")
+    ap.add_argument("--nur-team", action="store_true",
+                    help="Nur Teambereich und Web-Ansicht, ohne KI (läuft auf jedem kleinen Rechner, z. B. NAS)")
     a = ap.parse_args(argv)
     root = app_data() / "hausserver"
     root.mkdir(parents=True, exist_ok=True)
@@ -1315,11 +1407,12 @@ def main(argv: list[str] | None = None) -> int:
     s = server_set()
     tune_for_server()
     haus = Haus(root, s)
-    if not catalog.is_installed(s) and not a.no_download:
+    haus.team_only = a.nur_team
+    if not catalog.is_installed(s) and not a.no_download and not a.nur_team:
         log.info("Lade KI-Modelle %s (einmalig, %.1f GB) …", s.id, s.download_bytes / 1e9)
         haus.downloader.start(s)
     serve(haus, a.host, a.port)
-    print(f"\nProtokoll KI Hausserver läuft ({s.label}).", flush=True)
+    print(f"\nProtokoll KI Hausserver läuft ({'nur Teambereich' if a.nur_team else s.label}).", flush=True)
     for u in haus.urls:
         print(f"  Verwaltung: {u}/admin?t={haus.cfg.data['adminKey']}", flush=True)
     print(f"  Kopplungscode: {haus.pairing.current()} (10 min gültig, neuer Code auf der Verwaltungsseite)",

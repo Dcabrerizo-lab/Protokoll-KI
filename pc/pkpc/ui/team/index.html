@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Protokoll KI · Team</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--text:#1d2433;--muted:#5b6475;--line:#e4e7ee;--accent:#2457c5;--accent-soft:#e8eefb;--ok:#1d7a46;--warn:#b5481d;--chip:#eef1f6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--text:#e7eaf0;--muted:#9aa3b3;--line:#2a313d;--accent:#7aa2ff;--accent-soft:#223152;--ok:#5bc48a;--warn:#ff9a6b;--chip:#252c38;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px}
+.bar{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0}
+.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lock{font-size:12px;color:var(--ok);background:var(--chip);border-radius:99px;padding:2px 8px;white-space:nowrap}
+nav{max-width:980px;margin:8px auto 0;display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:none;color:var(--muted);padding:8px 12px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+h1{font-size:22px;margin:0 0 8px}h2{font-size:18px;margin:0 0 10px}h3{font-size:16px;margin:16px 0 6px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+input[type=search]{flex:1 1 200px}
+button.b{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.d{color:var(--warn)}
+button:disabled{opacity:.5;cursor:default}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:99px;padding:5px 12px;cursor:pointer;font:inherit;color:inherit;font-size:14px}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.task{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.task input[type=checkbox]{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--accent)}
+.task .t{flex:1;min-width:0}
+.task .txt{word-wrap:break-word}
+.task.done .txt{text-decoration:line-through;color:var(--muted)}
+.meta{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:3px}
+.overdue{color:var(--warn);font-weight:600}
+.edit{border:0;background:none;color:var(--muted);cursor:pointer;font-size:18px;padding:0 4px}
+.group{font-weight:600;margin:14px 0 2px;color:var(--muted);font-size:14px;text-transform:uppercase;letter-spacing:.03em}
+.proto{padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.proto:first-child{border-top:0}
+.proto:hover .pt{color:var(--accent)}
+.pt{font-weight:600}
+ul{padding-left:20px;margin:6px 0}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);max-width:520px;width:calc(100% - 32px);padding:18px}
+dialog::backdrop{background:#0006}
+dialog label{display:block;margin:10px 0 4px;font-size:14px;color:var(--muted)}
+dialog input,dialog select,dialog textarea{width:100%}
+.link{word-break:break-all;background:var(--chip);border-radius:8px;padding:8px;font-family:ui-monospace,monospace;font-size:12px}
+.empty{color:var(--muted);text-align:center;padding:28px 8px}
+.status{font-size:13px;color:var(--muted)}
+.err{color:var(--warn)}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff;color:#000}.card{border:0;padding:0}}
+</style>
+</head>
+<body>
+<header class="noprint">
+  <div class="bar">
+    <div class="brand"><span id="teamName">Protokoll KI · Team</span><span class="lock" title="Ende-zu-Ende verschlüsselt: der Server sieht keine Inhalte">🔒 verschlüsselt</span></div>
+    <select id="teamPick" aria-label="Team wählen" hidden></select>
+    <span class="status" id="status" aria-live="polite"></span>
+  </div>
+  <nav id="tabs" role="tablist" hidden>
+    <button role="tab" data-tab="tasks" aria-selected="true">Aufgaben</button>
+    <button role="tab" data-tab="protocols" aria-selected="false">Protokolle</button>
+    <button role="tab" data-tab="members" aria-selected="false">Mitglieder</button>
+  </nav>
+</header>
+<main id="main"><div class="card"><p class="muted">Wird geladen …</p></div></main>
+<noscript><div class="card">Die Web-Ansicht braucht JavaScript (die Entschlüsselung läuft im Browser).</div></noscript>
+<script src="team.js"></script>
+</body>
+</html>

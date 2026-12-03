@@ -29,7 +29,14 @@ jobs:
 
       - name: Unit-Tests Hausserver
         working-directory: pc
-        run: python -m pytest -q tests/test_hausserver.py
+        run: python -m pytest -q tests/test_hausserver.py tests/test_team.py
+
+      - name: Web-Ansicht des Teambereichs im echten Browser
+        working-directory: pc
+        run: |
+          npm install -g playwright@1.49.1 >/dev/null
+          npx -y playwright@1.49.1 install --with-deps chromium >/dev/null
+          python -m pytest -q -rs tests/test_team_web.py
 
       - name: llama-server und Testmodell laden
         working-directory: pc
