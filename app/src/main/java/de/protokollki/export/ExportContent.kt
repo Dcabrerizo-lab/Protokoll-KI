@@ -70,6 +70,8 @@ internal val TASK_HEADER = listOf("Nr.", "Aufgabe", "Verantwortlich", "Frist", "
 internal val TASK_WEIGHTS = listOf(0.07f, 0.45f, 0.2f, 0.16f, 0.12f)
 
 internal const val AGENDA_HEADING = "Tagesordnung"
+/** Satz im Protokollkopf, wenn bei der Aufnahme auf die Einwilligung hingewiesen wurde (wie pc/pkpc/export.py). */
+const val CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
 internal const val FOLLOWUP_HEADING = "Stand offener Aufgaben aus früheren Besprechungen"
 internal val FOLLOWUP_HEADER = listOf("Aufgabe", "Verantwortlich", "Stand")
 internal val FOLLOWUP_WEIGHTS = listOf(0.58f, 0.24f, 0.18f)
@@ -216,6 +218,8 @@ internal fun buildBlocks(
         b += Block.Meta(t("Dauer"), formatDuration(m.durationSec, lang))
         b += Block.Meta(t("Teilnehmende"), participants(m).joinToString(", ").ifBlank { "–" })
     }
+    // Einwilligungs-Vermerk (Einstellung „Hinweis im Protokollkopf“, bei der Aufnahme gesetzt)
+    if (m.consentNoted) b += Block.Paragraph(t(CONSENT_SENTENCE))
     b += Block.Divider
 
     val agenda = m.agenda.map { it.trim() }.filter { it.isNotEmpty() }

@@ -36,6 +36,7 @@ class Settings:
     watch_downloads: bool = True
     seen_files: list[str] = field(default_factory=list)   # schon angebotene Dateien im Download-Ordner
     fach_genauer: bool = True     # zweiter Fachbegriff-Durchgang, wenn das Zusatzpaket geladen ist (nur PC)
+    consent_sentence: bool = False  # neue Aufnahmen: „Alle Anwesenden wurden … informiert“ im Protokollkopf (wie die App)
 
 
 class SettingsStore:

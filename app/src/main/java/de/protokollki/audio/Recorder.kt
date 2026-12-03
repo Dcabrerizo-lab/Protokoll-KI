@@ -212,6 +212,7 @@ object Recorder {
             )
             if (minBuf <= 0) throw IllegalStateException("Das Mikrofon unterstützt 16 kHz nicht.")
             val bufBytes = maxOf(minBuf, CHUNK * 2 * 4)
+            appContext?.let { MicChoice.beginRouting(it) }   // gewähltes Mikrofon (Bluetooth: Sprechverbindung)
 
             var rec = createRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, bufBytes)
                 ?: createRecord(MediaRecorder.AudioSource.MIC, bufBytes)
@@ -244,6 +245,7 @@ object Recorder {
                     "Das Mikrofon wird gerade von einer anderen App verwendet.",
                 )
             }
+            MicChoice.noteRouted(rec)
 
             val buf = ShortArray(CHUNK)
             val levels = ArrayDeque<Float>(MAX_LEVELS + 1)
@@ -308,6 +310,7 @@ object Recorder {
             runCatching { record?.release() }
             runCatching { ns?.release() }
             runCatching { writer?.close() }
+            runCatching { MicChoice.endRouting(appContext) }
         }
         // Was tatsächlich auf der Platte steht (bei "Speicher voll" evtl. weniger als gelesen)
         writer?.let { samples = minOf(samples, it.samplesWritten) }
@@ -411,7 +414,7 @@ object Recorder {
         val r = AudioRecord(
             source, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufBytes,
         )
-        if (r.state == AudioRecord.STATE_INITIALIZED) r else {
+        if (r.state == AudioRecord.STATE_INITIALIZED) r.also { MicChoice.applyTo(appContext, it) } else {
             r.release(); null
         }
     } catch (e: Exception) {

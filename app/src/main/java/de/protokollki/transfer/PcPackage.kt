@@ -151,6 +151,9 @@ object PcPackage {
             location = incoming.location, chair = incoming.chair, minuteTaker = incoming.minuteTaker,
             // Markierungen entstehen bei der Aufnahme: beide Seiten zusammenführen (ältere PC-Versionen kennen sie nicht)
             highlights = (local.highlights + incoming.highlights).distinct().sorted(),
+            // Schlagworte von beiden Seiten; Einwilligungs-Vermerk bleibt, wenn eine Seite ihn gesetzt hat
+            tags = (local.tags + incoming.tags).distinctBy { it.lowercase() },
+            consentNoted = local.consentNoted || incoming.consentNoted,
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Shortcuts (langer Druck aufs Symbol); ausgewertet in quick/QuickStart.kt -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_record"
+        android:shortcutId="record"
+        android:shortcutLongLabel="@string/shortcut_record_long"
+        android:shortcutShortLabel="@string/shortcut_record_short">
+        <intent
+            android:action="de.protokollki.action.RECORD"
+            android:targetClass="de.protokollki.MainActivity"
+            android:targetPackage="de.protokollki" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_import"
+        android:shortcutId="import"
+        android:shortcutLongLabel="@string/shortcut_import_long"
+        android:shortcutShortLabel="@string/shortcut_import_short">
+        <intent
+            android:action="de.protokollki.action.IMPORT"
+            android:targetClass="de.protokollki.MainActivity"
+            android:targetPackage="de.protokollki" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_ask"
+        android:shortcutId="ask"
+        android:shortcutLongLabel="@string/shortcut_ask_long"
+        android:shortcutShortLabel="@string/shortcut_ask_short">
+        <intent
+            android:action="de.protokollki.action.ASK"
+            android:targetClass="de.protokollki.MainActivity"
+            android:targetPackage="de.protokollki" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tasks"
+        android:shortcutId="tasks"
+        android:shortcutLongLabel="@string/shortcut_tasks_long"
+        android:shortcutShortLabel="@string/shortcut_tasks_short">
+        <intent
+            android:action="de.protokollki.action.TASKS"
+            android:targetClass="de.protokollki.MainActivity"
+            android:targetPackage="de.protokollki" />
+    </shortcut>
+</shortcuts>

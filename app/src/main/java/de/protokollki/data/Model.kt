@@ -141,6 +141,8 @@ data class Meeting(
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
     val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
+    val tags: List<String> = emptyList(),           // Schlagworte/Ordner für die Liste (Filter)
+    val consentNoted: Boolean = false,              // Satz „Alle Anwesenden wurden … informiert“ im Protokollkopf
 ) {
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
     val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
@@ -211,6 +213,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("templateAuto", templateAuto)
     put("language", language)
     put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
+    put("tags", tags.toJson())
+    put("consentNoted", consentNoted)
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -316,6 +320,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
             if (a == null) emptyList()
             else (0 until a.length()).map { a.optDouble(it, Double.NaN) }.filterNot { it.isNaN() }.map { it.toFloat() }
         },
+        tags = o.optJSONArray("tags").strings().map { it.trim() }.filter { it.isNotEmpty() },
+        consentNoted = o.optBoolean("consentNoted", false),
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)

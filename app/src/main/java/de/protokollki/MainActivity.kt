@@ -145,6 +145,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        // Schnellstart (App-Shortcut, Kachel, Widget, Erinnerung): Navigation führt ihn aus
+        if (de.protokollki.quick.QuickStart.handle(intent)) return
         // Nur in Test-Builds (debuggable): automatischer Ende-zu-Ende-Test im Emulator
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         // Härtetest im Emulator (scripts/e2e/stress.sh): Aufnahme per adb starten/beenden

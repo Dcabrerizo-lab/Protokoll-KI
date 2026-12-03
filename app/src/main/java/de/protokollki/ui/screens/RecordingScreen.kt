@@ -146,6 +146,7 @@ fun RecordingScreen(
         try {
             val id = Recorder.start(context)
             meetingId = id
+            ConsentNotice.onRecordingStarted(id)
             // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar)
             runCatching { applyTemplate(context, id, AppSettings.state.value.defaultChoice, chosen = false) }
             permissionDenied = false
@@ -160,7 +161,10 @@ fun RecordingScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) startRecording() else permissionDenied = true }
 
-    LaunchedEffect(Unit) {
+    // Einwilligungs-Hinweis vor dem Start (abschaltbar); bis dahin wird nichts aufgenommen
+    var consentOk by rememberSaveable { mutableStateOf(!ConsentNotice.needed(Recorder.state.value.active)) }
+    LaunchedEffect(consentOk) {
+        if (!consentOk) return@LaunchedEffect
         val s = Recorder.state.value
         if (s.active) {
             meetingId = s.meetingId
@@ -342,6 +346,8 @@ fun RecordingScreen(
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showAgenda = true },
                     )
+                    Spacer(Modifier.height(10.dp))
+                    RecordingComfortRow(meetingId = rec.meetingId ?: meetingId)
                     Spacer(Modifier.height(20.dp))
                     if (showLive) {
                         LiveTranscriptPanel(live)
@@ -390,6 +396,8 @@ fun RecordingScreen(
             }
         }
     }
+
+    if (!consentOk) ConsentDialog(onAccept = { consentOk = true }, onCancel = onBack)
 
     val agendaMeetingId = rec.meetingId ?: meetingId
     if (showAgenda && agendaMeetingId != null) {

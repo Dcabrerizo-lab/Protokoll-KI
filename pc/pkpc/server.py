@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__, branchen, catalog, core, hardware, package, recorder
-from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json
+from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_to_json, people_of
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
 log = logging.getLogger("pkpc")
@@ -99,6 +99,8 @@ class App:
                 "mode": m.mode, "template": self.lib.template_id(m),
                 "taskCount": len(m.tasks), "openTasks": sum(1 for t in m.tasks if not t.done),
                 "speakerCount": len(m.speakers),
+                "tags": list(m.tags),
+                "people": people_of(m),
                 "source": self.lib.extra.get(m.id, {}).get("source", "")}
 
     def state(self) -> dict:
@@ -126,7 +128,7 @@ class App:
             "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
-                         "fachGenauer": s.fach_genauer},
+                         "fachGenauer": s.fach_genauer, "consentSentence": s.consent_sentence},
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
@@ -178,6 +180,8 @@ class App:
                 kw["expected_speakers"] = max(0, min(20, int(body.get("expectedSpeakers") or 0)))
             if isinstance(body.get("agenda"), list):
                 kw["agenda"] = [str(a).strip() for a in body["agenda"] if str(a).strip()]
+            if isinstance(body.get("tags"), list):
+                kw["tags"] = clean_tags([str(t) for t in body["tags"]])
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
@@ -236,7 +240,8 @@ class App:
         if sec < 1.0:
             self.lib.update(mid, lambda m: m.copy(status="ERROR", error="Die Aufnahme ist leer."))
             return {"id": mid}
-        self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec))
+        consent = self.settings.value.consent_sentence
+        self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec, consent_noted=m.consent_noted or consent))
         return {"id": mid, "seconds": sec}
 
     def open(self, mid: str | None, kind: str) -> None:
@@ -487,7 +492,7 @@ def make_handler(app: App):
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
-                                    ("fachGenauer", "fach_genauer")):
+                                    ("fachGenauer", "fach_genauer"), ("consentSentence", "consent_sentence")):
                         if k in b:
                             kw[attr] = b[k]
                     app.settings.update(**kw)

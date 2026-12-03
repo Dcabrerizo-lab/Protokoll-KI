@@ -14,6 +14,7 @@ FOOTER_NOTE = "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte pr�
 SIGNATURE_LINE = "______________________________"
 SIGNATURE_PLACE_DATE = "Ort, Datum"
 MINUTE_TAKER_ROLE = "Protokollführung"
+CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
 TASK_HEADER = ["Nr.", "Aufgabe", "Verantwortlich", "Frist", "Erledigt"]
 TASK_WEIGHTS = [0.07, 0.45, 0.2, 0.16, 0.12]
 FOLLOWUP_HEADER = ["Aufgabe", "Verantwortlich", "Stand"]
@@ -133,6 +134,9 @@ def _build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block
         b.append(Block("meta", format_date(m.created_at), label="Datum"))
         b.append(Block("meta", format_duration(m.duration_sec), label="Dauer"))
         b.append(Block("meta", ", ".join(participants(m)) or "–", label="Teilnehmende"))
+    # Einwilligungs-Vermerk (bei der Aufnahme gesetzt, wie ExportContent.kt)
+    if m.consent_noted:
+        b.append(Block("para", CONSENT_SENTENCE))
     b.append(Block("divider"))
 
     agenda = [a.strip() for a in m.agenda if a.strip()]

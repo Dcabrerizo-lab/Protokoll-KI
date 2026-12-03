@@ -4,6 +4,7 @@ So kann eine Besprechung ohne Umwandlung zwischen Handy und PC hin- und hergehen
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field, replace
 
@@ -134,6 +135,9 @@ class Meeting:
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
+    participants: list[str] = field(default_factory=list)  # Namen der Teilnehmenden (vorab/aus dem Kalender, wie Model.kt)
+    tags: list[str] = field(default_factory=list)          # Schlagworte/Ordner für die Liste (wie Model.kt)
+    consent_noted: bool = False                            # Satz „Alle Anwesenden wurden … informiert“ im Kopf
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -177,6 +181,56 @@ def highlighted_segments(segments: list[Segment], highlights: list[float]) -> se
     return out
 
 
+# ---------------------------------------------------------------- Ordnung der Liste (wie MeetingFilter.kt)
+
+_DEFAULT_NAME = re.compile(r"^(Person|Sprecher(in)?|Speaker)\s*\d+$", re.I)
+PERIOD_DAYS = {"ALL": 0, "WEEK": 7, "MONTH": 30, "QUARTER": 91, "YEAR": 365}
+
+
+def people_of(m: Meeting) -> list[str]:
+    """Teilnehmende, umbenannte Sprecher („Person 2“ zählt nicht) und Verantwortliche von Aufgaben."""
+    out: dict[str, str] = {}
+    for n in [*m.participants, *(s.name for s in m.speakers), *(t.owner for t in m.tasks)]:
+        n = (n or "").strip()
+        if not n or n.lower() == "offen" or _DEFAULT_NAME.match(n):
+            continue
+        out.setdefault(n.lower(), n)
+    return list(out.values())
+
+
+def clean_tags(raw: list[str]) -> list[str]:
+    """Schlagworte säubern: getrennt an Komma/Semikolon/Zeilenumbruch, ohne „#“, ohne Doppelte, höchstens 40 Zeichen."""
+    out: dict[str, str] = {}
+    for part in re.split(r"[,;\n]", ",".join(raw)):
+        t = re.sub(r"\s+", " ", part.strip().lstrip("#").strip())[:40]
+        if t:
+            out.setdefault(t.lower(), t)
+    return list(out.values())
+
+
+def template_key(m: Meeting) -> str:
+    return f"custom:{m.custom_template_id}" if m.custom_template_id else m.template
+
+
+def matches_filter(m: Meeting, tag: str | None = None, template: str | None = None, person: str | None = None,
+                   period: str = "ALL", open_tasks: bool = False, now_ms: int | None = None) -> bool:
+    """Filter der Besprechungsliste (alle gesetzten Bedingungen müssen zutreffen)."""
+    import time
+    if tag and not any(t.lower() == tag.lower() for t in m.tags):
+        return False
+    if template and template_key(m) != template:
+        return False
+    if person and not any(p.lower() == person.strip().lower() for p in people_of(m)):
+        return False
+    days = PERIOD_DAYS.get(period, 0)
+    now = now_ms if now_ms is not None else int(time.time() * 1000)
+    if days and m.created_at < now - days * 86_400_000:
+        return False
+    if open_tasks and not any(not t.done for t in m.tasks):
+        return False
+    return True
+
+
 # ---------------------------------------------------------------- JSON (wie Model.kt)
 
 def meeting_to_json(m: Meeting) -> dict:
@@ -200,6 +254,9 @@ def _meeting_json(m: Meeting) -> dict:
         "templateChosen": m.template_chosen,
         "templateAuto": m.template_auto,
         "highlights": [float(h) for h in m.highlights],
+        "participants": list(m.participants),
+        "tags": list(m.tags),
+        "consentNoted": bool(m.consent_noted),
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
         "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
@@ -285,6 +342,9 @@ def meeting_from_json(o: dict) -> Meeting:
         template_auto=bool(o.get("templateAuto")),
         language=str(o.get("language") or ""),
         highlights=_floats(o.get("highlights")),
+        participants=_strs(o.get("participants")),
+        tags=[t.strip() for t in _strs(o.get("tags")) if t.strip()],
+        consent_noted=bool(o.get("consentNoted")),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))
