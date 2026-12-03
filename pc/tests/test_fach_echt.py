@@ -47,7 +47,16 @@ def test_verhoerter_fachbegriff_wird_im_zweiten_durchgang_richtig(whisper, vad):
     raw = tr.transcribe_parakeet(samples, [], lambda d, t, s: True, words_out=words)
     t_asr = time.time() - t0
     segs = [type(g)(g.speaker_id, g.start, g.end, v.correct(g.text, [], dom)) for g in raw]
-    res = fz.pruefe(samples, words, segs, dom, [], whisper, vad)
+    calls = []
+
+    class Spy:   # Whisper-Rohausgaben fürs Protokoll
+        def transcribe(self, x, prompt=""):
+            o = whisper.transcribe(x, prompt)
+            calls.append((round(len(x) / 16000, 2), prompt[:80], o))
+            return o
+    res = fz.pruefe(samples, words, segs, dom, [], Spy(), vad)
+    print("Whisper:", calls)
+    print("Wörter:", [(w.text, round(w.start, 2), round(w.end, 2)) for w in words])
     before = " ".join(g.text for g in segs)
     after = " ".join(g.text for g in res.segments)
     print(f"Parakeet {t_asr:.1f} s, zweiter Durchgang {res.sekunden:.1f} s, {res.info()}")
