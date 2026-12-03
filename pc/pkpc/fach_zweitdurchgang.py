@@ -1,0 +1,391 @@
+"""Zweiter Erkennungsdurchgang für Fachbegriffe (nur PC, optionales Modellpaket „Fachbegriffe genauer“).
+
+Ablauf wie gemessen (scripts/bench/fach_kandidaten.py, fach_whisper.py, fach_auswertung.py):
+  1. Parakeet erkennt alles; jeder Satz wird wie bisher korrigiert (vocabulary.correct).
+  2. Nur Sätze mit „offenen“ Kandidaten – ein Fenster aus 1–4 Wörtern ähnelt einem Branchenbegriff
+     (Ähnlichkeit ≥ SCHWELLE), der Begriff steht aber nicht genau so da – gehen ein zweites Mal durch
+     Whisper, mit einem Kontext-Prompt aus den Kandidaten-Branchenbegriffe des Parakeet-Satzes.
+  3. Der Whisper-Satz (ebenfalls korrigiert) ersetzt den Parakeet-Satz nur, wenn er mehr Branchenbegriffe
+     exakt enthält. Sonst bleibt alles wie bisher.
+Vor Whisper prüfen Pegel und Sprachaktivität (VAD) den Ausschnitt, damit Whisper bei Stille oder
+Rauschen nichts erfindet. Die Handy-App hat diesen Schritt nicht (zu langsam auf dem Handy); die
+Paritätstests (test_parity.py) betreffen ihn deshalb nicht.
+"""
+from __future__ import annotations
+
+import difflib
+import logging
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Protocol
+
+import numpy as np
+
+from . import vocabulary as v
+from .fachkorrektur import key
+from .model import Segment
+
+log = logging.getLogger(__name__)
+
+RATE = 16000
+SCHWELLE = 0.72        # offene Stelle: Kandidat mindestens so ähnlich (fach_llm.THR in der Messung)
+OFFEN_TOP = 6
+PROMPT_TOP = 12        # Kandidaten im Prompt (höchstens; Mindestähnlichkeit PROMPT_MIN)
+PROMPT_MIN = 0.62
+PROMPT_ZEICHEN = 600
+RAND_VOR = 0.25        # Sekunden Audio vor dem ersten und nach dem letzten Wort des Satzes
+RAND_NACH = 0.35
+MAX_SATZ = 28.0        # längere Sätze passen nicht in ein Whisper-Fenster (30 s)
+MIN_PEGEL_DB = -55.0   # leiser Ausschnitt (RMS der lauteren Hälfte) gilt als Stille
+MIN_SPRACHE = 0.25     # Anteil Sprache laut VAD, darunter kein zweiter Durchgang
+
+_WORD = re.compile(r"[\wÄÖÜäöüß]+(?:-[\wÄÖÜäöüß]+)*")
+_STOP = {"und", "oder", "aber", "die", "der", "das", "den", "dem", "des", "ein", "eine", "einen", "einem",
+         "einer", "ist", "sind", "war", "wir", "sie", "ich", "es", "er", "zu", "in", "im", "an", "am", "auf",
+         "mit", "von", "vor", "für", "um", "so", "wie", "wenn", "dass", "nicht", "auch", "noch", "nur", "uns",
+         "sich", "hat", "haben", "wird", "werden", "kann", "muss", "müssen", "jetzt", "durch", "über", "bei"}
+
+
+# ------------------------------------------------------------------ Kandidaten (Text)
+
+try:
+    from rapidfuzz.distance import Indel as _Indel
+
+    def _sim(a: str, b: str) -> float:
+        return 1.0 - _Indel.normalized_distance(a, b)
+except ImportError:  # pragma: no cover  (rapidfuzz ist im Paket; Rückfall nur für Entwicklungsumgebungen)
+    def _sim(a: str, b: str) -> float:
+        if not a and not b:
+            return 1.0
+        prev = [0] * (len(b) + 1)
+        for ca in a:
+            cur = [0]
+            for j, cb in enumerate(b):
+                cur.append(prev[j] + 1 if ca == cb else max(prev[j + 1], cur[j]))
+            prev = cur
+        return 2.0 * prev[-1] / (len(a) + len(b))
+
+
+def _windows(text: str, kmax: int = 4):
+    toks = list(_WORD.finditer(text))
+    for i in range(len(toks)):
+        for k in range(1, min(kmax, len(toks) - i) + 1):
+            yield toks[i].start(), toks[i + k - 1].end(), text[toks[i].start():toks[i + k - 1].end()]
+
+
+_PREP: dict[tuple[str, ...], list[tuple[str, str, str]]] = {}
+
+
+def _prep(domain: list[str]) -> list[tuple[str, str, str]]:
+    k = tuple(domain)
+    out = _PREP.get(k)
+    if out is None:
+        out = [(t, key(t), v.cologne_phonetic(t)) for t in k if key(t)]
+        if len(_PREP) > 16:
+            _PREP.clear()
+        _PREP[k] = out
+    return out
+
+
+def kandidaten(text: str, domain: list[str], top: int = 8, min_score: float = PROMPT_MIN,
+               strict: bool = False) -> list[tuple[str, float, tuple[int, int, str]]]:
+    """Branchenbegriffe, deren Schreibweise oder Klang einem Fenster aus 1–4 Wörtern ähnelt (auch schon
+    richtig geschriebene): [(Begriff, Ähnlichkeit, (start, ende, Fenstertext))], beste zuerst."""
+    wins = []
+    for s, e, w in _windows(text):
+        kw = key(w)
+        if kw:
+            wins.append((s, e, w, kw, v.cologne_phonetic(w)))
+    best: dict[str, tuple[float, tuple[int, int, str]]] = {}
+    for t, kt, ct in _prep(domain):
+        short = len(kt) <= 5
+        for s, e, w, kw, cw in wins:
+            if abs(len(kw) - len(kt)) > max(3, len(kt) // 2):
+                continue
+            parts = w.split()
+            if strict and (len(kw) < 4 or w.lower() in _STOP or parts[0].lower() in _STOP
+                           or parts[-1].lower() in _STOP):
+                continue
+            sc = _sim(kw, kt)
+            if ct and cw and (not strict or (len(kt) >= 7 and len(ct) >= 4 and sc >= 0.6)):
+                sc = max(sc, 0.95 * _sim(cw, ct))
+            if short:
+                sc -= 0.1   # Abkürzungen: nur sehr nahe Fenster
+            if strict and len(kw) < len(kt) and (kt.endswith(kw) or kt.startswith(kw)) and " " not in w:
+                sc -= 0.1   # Teil eines Kompositums ("Beratung" in Fallberatung) ist meist richtig
+            if sc >= min_score and (t not in best or sc > best[t][0]):
+                best[t] = (sc, (s, e, w))
+    ranked = sorted(best.items(), key=lambda x: -x[1][0])[:top]
+    return [(t, sc, win) for t, (sc, win) in ranked]
+
+
+def prompt(text: str, domain: list[str], top: int = PROMPT_TOP, max_chars: int = PROMPT_ZEICHEN) -> str:
+    """Kontext-Prompt für Whisper: Kandidaten als Komma-Liste („Begriff, Begriff, Begriff.“)."""
+    out: list[str] = []
+    for t, _, _ in kandidaten(text, domain, top=top):
+        if len(", ".join(out + [t])) > max_chars:
+            break
+        out.append(t)
+    return ", ".join(out) + "." if out else ""
+
+
+def _same(a: str, b: str) -> bool:
+    """Gleiche Schreibweise; Groß-/Kleinschreibung nur am Wortanfang egal."""
+    return a == b or (a[1:] == b[1:] and a[:1].lower() == b[:1].lower())
+
+
+def gefunden(term: str, text: str) -> bool:
+    """Fachbegriff exakt im Text. Das letzte Wort (Kern) muss genau stimmen, vorangehende Adjektive
+    dürfen gebeugt sein („der besonderen Wohnform“ für „Besondere Wohnform“)."""
+    tw = [w.rstrip("-") for w in v.WORD.findall(term)]
+    tt = [t.rstrip("-") if not term.endswith("-") else t for t in v.WORD.findall(text)]
+    for i in range(len(tt) - len(tw) + 1):
+        ok = True
+        for j, w in enumerate(tw):
+            t = tt[i + j]
+            if j == len(tw) - 1 or w == "und":
+                ok = _same(t, w)
+            else:
+                ok = _same(t, w) or bool(v._stems(v.flat(t)) & v._stems(v.flat(w)))
+            if not ok:
+                break
+        if ok and tw:
+            return True
+    return False
+
+
+def treffer(text: str, domain: list[str]) -> int:
+    """Anzahl der Branchenbegriffe, die exakt im Text stehen."""
+    return sum(1 for t in domain if gefunden(t, text))
+
+
+def offene_stellen(text: str, domain: list[str], schwelle: float = SCHWELLE,
+                   top: int = OFFEN_TOP) -> list[tuple[str, float, tuple[int, int, str]]]:
+    """Kandidaten (streng, ≥ schwelle), deren Begriff noch nicht exakt im (korrigierten) Satz steht."""
+    if not domain or not text.strip():
+        return []
+    return [c for c in kandidaten(text, domain, top=top, min_score=schwelle, strict=True)
+            if not gefunden(c[0], text)]
+
+
+def _norm_words(s: str) -> list[str]:
+    return [w.lower() for w in _WORD.findall(s)]
+
+
+def zuschneiden(whisper: str, parakeet: str) -> str:
+    """Wörter am Rand, die Whisper aus dem Nachbarsatz mithört (Audio-Rand), wegschneiden: vorne/hinten
+    überzählige Whisper-Wörter ohne Gegenstück im Parakeet-Satz."""
+    wt = list(_WORD.finditer(whisper))
+    a, b = _norm_words(whisper), _norm_words(parakeet)
+    if not a or not b:
+        return whisper
+    blocks = [m for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks() if m.size]
+    if not blocks:
+        return whisper
+    first, last = blocks[0], blocks[-1]
+    start = wt[first.a].start() if first.a > first.b else 0
+    end = wt[last.a + last.size - 1].end() if (len(a) - last.a - last.size) > (len(b) - last.b - last.size) \
+        else len(whisper)
+    if start == 0 and end == len(whisper):
+        return whisper
+    out = whisper[start:end].strip()
+    if end < len(whisper) and parakeet.rstrip()[-1:] in ".?!" and out[-1:] not in ".?!":
+        out += parakeet.rstrip()[-1]
+    return out
+
+
+def waehle(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
+    """Auswahlregel: Whisper gewinnt nur mit mehr exakt geschriebenen Branchenbegriffen.
+    Beide Texte sind schon korrigiert. Ergebnis: (Text, Whisper gewählt)."""
+    if whisper.strip() and treffer(whisper, domain) > treffer(parakeet, domain):
+        return whisper, True
+    return parakeet, False
+
+
+# ------------------------------------------------------------------ Audio-Prüfung
+
+def pegel_db(x: np.ndarray) -> float:
+    """Pegel der lauteren Hälfte der 25-ms-Abschnitte in dBFS (wie audio.gain)."""
+    frame = 400
+    n = len(x) // frame
+    if n == 0:
+        return -120.0
+    rms = np.sqrt((x[:n * frame].astype(np.float64).reshape(n, frame) ** 2).mean(axis=1))
+    loud = rms[rms >= np.median(rms)]
+    return float(20 * np.log10(max(float(loud.mean()) if len(loud) else 0.0, 1e-6)))
+
+
+class Vad:
+    """Silero-VAD über sherpa-onnx: Anteil Sprache in einem Ausschnitt (0 … 1)."""
+
+    def __init__(self, model: str, threads: int = 1):
+        import sherpa_onnx as so
+        self._so = so
+        self.cfg = so.VadModelConfig(
+            silero_vad=so.SileroVadModelConfig(model=model, threshold=0.5, min_silence_duration=0.25,
+                                               min_speech_duration=0.15, window_size=512),
+            sample_rate=RATE, num_threads=threads)
+
+    def anteil(self, x: np.ndarray) -> float:
+        vad = self._so.VoiceActivityDetector(self.cfg, buffer_size_in_seconds=60)
+        x = np.asarray(x, dtype=np.float32)
+        speech = 0
+
+        def take():
+            nonlocal speech
+            while not vad.empty():
+                speech += len(vad.front.samples)
+                vad.pop()
+
+        for i in range(0, len(x), 512):      # in Fensterlänge füttern (am Stück erkennt sherpa nur den Anfang)
+            vad.accept_waveform(x[i:i + 512])
+            take()
+        vad.flush()
+        take()
+        return speech / max(1, len(x))
+
+
+def ist_sprache(x: np.ndarray, vad: "Vad | Callable[[np.ndarray], float] | None") -> bool:
+    """Energie- und VAD-Prüfung vor Whisper (Halluzinationen bei Stille/Rauschen vermeiden)."""
+    if len(x) < RATE // 4 or pegel_db(x) < MIN_PEGEL_DB:
+        return False
+    if vad is None:
+        return True
+    try:
+        share = vad.anteil(x) if hasattr(vad, "anteil") else vad(x)
+    except Exception as e:  # noqa: BLE001  VAD defekt: nur Energieprüfung
+        log.warning("VAD übersprungen: %s", e)
+        return True
+    return share >= MIN_SPRACHE
+
+
+# ------------------------------------------------------------------ Durchgang über ein Transkript
+
+class Erkenner(Protocol):
+    def transcribe(self, x: np.ndarray, prompt: str = "") -> str: ...
+
+
+@dataclass
+class Satz:
+    seg: int
+    start: float
+    end: float
+    text: str            # Parakeet, roh
+
+
+@dataclass
+class Ergebnis:
+    segments: list[Segment]
+    saetze: int = 0           # Sätze insgesamt
+    geprueft: int = 0         # mit offenen Kandidaten → Whisper
+    uebersprungen: int = 0    # offen, aber Stille/zu lang
+    verbessert: int = 0       # Whisper-Fassung übernommen
+    sekunden: float = 0.0     # Rechenzeit des zweiten Durchgangs
+    beispiele: list[tuple[str, str]] = field(default_factory=list)
+
+    def info(self) -> dict:
+        return {"saetze": self.saetze, "geprueft": self.geprueft, "uebersprungen": self.uebersprungen,
+                "verbessert": self.verbessert, "sekunden": round(self.sekunden, 1)}
+
+
+def saetze(words, segments: list[Segment]) -> list[Satz]:
+    """Parakeet-Wörter (mit Zeitstempeln) den Beiträgen zuordnen und an . ? ! in Sätze teilen."""
+    from .transcribe import _join, clean
+    out: list[Satz] = []
+    si = 0
+    cur: list = []
+
+    def flush():
+        if cur:
+            t = clean(_join(cur))
+            if t:
+                out.append(Satz(si, cur[0].start, cur[-1].end, t))
+            cur.clear()
+
+    eps = 1e-6
+    for w in words:
+        while si + 1 < len(segments) and w.start >= segments[si + 1].start - eps:
+            flush()
+            si += 1
+        if not (segments[si].start - eps <= w.start <= segments[si].end + eps):
+            continue   # Wort ohne Beitrag (z. B. leerer Beitrag entfernt)
+        cur.append(w)
+        if w.text[-1:] in ".?!":
+            flush()
+    flush()
+    return out
+
+
+def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str], own: list[str],
+           erkenner: Erkenner, vad=None,
+           on_progress: Callable[[int, int], bool] | None = None) -> Ergebnis:
+    """Zweiter Durchgang über ein fertiges (korrigiertes) Transkript. [words] sind die Parakeet-Wörter,
+    aus denen [segments] entstanden sind. Beiträge ohne Verbesserung bleiben unverändert."""
+    t0 = time.time()
+    res = Ergebnis(list(segments))
+    if not domain or not words or not segments:
+        return res
+    sl = saetze(words, segments)
+    res.saetze = len(sl)
+    fixed = [v.correct(s.text, own, domain) for s in sl]
+    todo = [i for i, f in enumerate(fixed) if offene_stellen(f, domain)]
+    if on_progress and not on_progress(0, len(todo)):
+        return res
+    final = list(fixed)
+    changed: set[int] = set()
+    gain = _gain(samples)
+    for n, i in enumerate(todo):
+        s = sl[i]
+        a = max(0, int((s.start - RAND_VOR) * RATE))
+        b = min(len(samples), int((s.end + RAND_NACH) * RATE))
+        clip = samples[a:b]
+        if s.end - s.start > MAX_SATZ or not ist_sprache(clip, vad):
+            res.uebersprungen += 1
+        else:
+            res.geprueft += 1
+            x = clip if gain == 1.0 else np.clip(clip * gain, -1, 1).astype(np.float32)
+            try:
+                raw = erkenner.transcribe(x, prompt(s.text, domain))
+            except Exception as e:  # noqa: BLE001  ein Satz misslingt: Parakeet-Fassung behalten
+                log.warning("Fachbegriff-Durchgang: Satz übersprungen: %s", e)
+                raw = ""
+            w = _whisper_text(raw, len(clip), s.text)
+            if w:
+                pick, won = waehle(fixed[i], v.correct(w, own, domain), domain)
+                if won:
+                    final[i] = pick
+                    changed.add(s.seg)
+                    res.verbessert += 1
+                    if len(res.beispiele) < 20:
+                        res.beispiele.append((fixed[i], pick))
+        if on_progress and not on_progress(n + 1, len(todo)):
+            break
+    if changed:
+        segs = list(segments)
+        for si in changed:
+            g = segs[si]
+            segs[si] = Segment(g.speaker_id, g.start, g.end,
+                               " ".join(final[i] for i, s in enumerate(sl) if s.seg == si))
+        res.segments = segs
+    res.sekunden = time.time() - t0
+    return res
+
+
+def _gain(samples: np.ndarray) -> float:
+    from . import audio
+    g = audio.gain(samples)
+    return 1.0 if 0.9 <= g <= 1.1 else g
+
+
+def _whisper_text(raw: str, n_samples: int, parakeet: str) -> str:
+    """Whisper-Ausgabe säubern; Halluzinationen und stark abweichende Längen verwerfen."""
+    from .transcribe import clean, is_hallucination
+    t = clean(raw)
+    if not t or is_hallucination(t, n_samples):
+        return ""
+    t = zuschneiden(t, parakeet)
+    nw, np_ = len(_WORD.findall(t)), len(_WORD.findall(parakeet))
+    if nw == 0 or nw > 2 * np_ + 3 or nw < np_ / 2 - 1:
+        return ""
+    return t

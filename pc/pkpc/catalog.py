@@ -117,6 +117,40 @@ def by_id(i: str | None) -> ModelSet | None:
     return next((s for s in SETS if s.id == i), None)
 
 
+# ------------------------------------------------------------------ Zusatzpakete (optional)
+
+@dataclass
+class ExtraPack:
+    """Optionales Modellpaket zusätzlich zur gewählten Qualität (gleiche Downloadwege wie die Pakete)."""
+    id: str
+    label: str
+    description: str
+    files: list[ModelFile]
+
+    @property
+    def download_bytes(self) -> int:
+        return sum(f.size for f in self.files)
+
+    def all_files(self) -> list[ModelFile]:
+        return list(self.files)
+
+
+SILERO_VAD = "silero_vad.onnx"
+
+# Zweiter Erkennungsdurchgang für Fachbegriffe (fach_zweitdurchgang.py): Whisper turbo (int8-ONNX aus den
+# sherpa-onnx-Releases bzw. unserem Spiegel) und Silero-VAD gegen Halluzinationen bei Stille. Nur PC.
+FACH = ExtraPack(
+    "fach", "Fachbegriffe genauer",
+    "Prüft Sätze mit möglichen Fachbegriffen ein zweites Mal mit einer zweiten Spracherkennung. "
+    "Deutlich weniger verhörte Fachbegriffe, die Auswertung dauert dafür länger.",
+    whisper_files("turbo") + [ModelFile(SILERO_VAD, [f"{GH}/asr-models/{SILERO_VAD}"], 643_854)])
+EXTRAS = [FACH]
+
+
+def extra_by_id(i: str | None) -> ExtraPack | None:
+    return next((x for x in EXTRAS if x.id == i), None)
+
+
 def total_ram_gb() -> float:
     try:
         import psutil
@@ -154,7 +188,7 @@ def path(name: str) -> Path:
     return models_dir() / name
 
 
-def is_installed(s: ModelSet) -> bool:
+def is_installed(s: "ModelSet | ExtraPack") -> bool:
     return all(path(f.name).exists() and path(f.name).stat().st_size > 0 for f in s.all_files())
 
 
@@ -176,17 +210,20 @@ class Downloader:
         self.status = ""
         self.error: str | None = None
         self.finished_set: str | None = None
+        self.pack: str | None = None          # Paket, das gerade lädt (Qualität oder Zusatzpaket)
 
     def snapshot(self) -> dict:
         with self.lock:
             return {"running": self.running, "done": self.done_bytes, "total": self.total_bytes,
-                    "status": self.status, "error": self.error, "finished": self.finished_set}
+                    "status": self.status, "error": self.error, "finished": self.finished_set,
+                    "pack": self.pack}
 
-    def start(self, s: ModelSet, on_done: Callable[[], None] | None = None) -> None:
+    def start(self, s: "ModelSet | ExtraPack", on_done: Callable[[], None] | None = None) -> None:
         with self.lock:
             if self.running:
                 return
             self.running, self.cancel, self.error, self.finished_set = True, False, None, None
+            self.pack = s.id
         threading.Thread(target=self._run, args=(s, on_done), daemon=True).start()
 
     def _run(self, s: ModelSet, on_done) -> None:
@@ -277,7 +314,7 @@ class Downloader:
         with tarfile.open(tmp, "r:bz2") as tar:
             wanted = {m.name: m for m in tar.getmembers()}
             # alle Dateien dieses Archivs übernehmen, die zu einem Paket gehören
-            for s in SETS:
+            for s in [*SETS, *EXTRAS]:
                 for mf in s.all_files():
                     if mf.archive_member in wanted and not path(mf.name).exists():
                         src = tar.extractfile(wanted[mf.archive_member])

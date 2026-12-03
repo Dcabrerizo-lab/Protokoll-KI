@@ -1,0 +1,227 @@
+"""Zweiter Fachbegriff-Durchgang (nur PC): Kandidaten, Schwelle, Auswahlregel, VAD und Ablauf mit
+gemocktem Whisper. Der echte Durchgang läuft in test_fach_echt.py (CI, mit Modell)."""
+import numpy as np
+import pytest
+
+from pkpc import branchen, catalog
+from pkpc import fach_zweitdurchgang as fz
+from pkpc import vocabulary as v
+from pkpc.model import Segment
+from pkpc.transcribe import Word
+
+SOZIAL = branchen.terms("SOZIAL", list(branchen.UNTERBEREICHE))
+RECHT = branchen.terms("RECHT", list(branchen.UNTERBEREICHE))
+
+
+# ------------------------------------------------------------------ Kandidaten und Schwelle
+
+def test_prompt_aus_kandidaten_des_parakeet_satzes():
+    p = fz.prompt("Die Schulbegleitung wird über die Eingliederungs hilfe beantragt.", SOZIAL)
+    terms = p.rstrip(".").split(", ")
+    assert p.endswith(".") and 3 <= len(terms) <= fz.PROMPT_TOP
+    assert "Schulbegleitung" in terms[:3] and "Eingliederungshilfe" in terms[:3]
+    assert len(p) <= fz.PROMPT_ZEICHEN + 1
+    assert fz.prompt("", SOZIAL) == ""
+
+
+def test_kandidaten_finden_verhoertes_und_richtiges():
+    c = dict((t, s) for t, s, _ in fz.kandidaten("Die Hilfe Plan Konferenz ist morgen.", SOZIAL, top=12))
+    assert c["Hilfeplankonferenz"] >= 0.9
+    c = dict((t, s) for t, s, _ in fz.kandidaten("Er bekommt Pflegegrad drei.", SOZIAL))
+    assert c["Pflegegrad"] == pytest.approx(1.0)
+
+
+def test_offene_stellen_nur_ueber_schwelle_und_nicht_schon_richtig():
+    # Begriff steht genau so da: keine offene Stelle für ihn
+    assert all(t != "Pflegegrad" for t, _, _ in fz.offene_stellen("Er bekommt jetzt Pflegegrad drei.", SOZIAL))
+    assert fz.offene_stellen("Wir treffen uns morgen um zehn Uhr im Büro.", SOZIAL) == []
+    assert fz.offene_stellen("", SOZIAL) == [] and fz.offene_stellen("Hilfeplan Konferenz", []) == []
+    # Fallberatung ähnelt Pflegeberatung (0,83): offen bei 0,72, nicht bei strengerer Schwelle
+    text = "Die Fallberatung ist am Freitag."
+    open72 = fz.offene_stellen(text, SOZIAL)
+    assert open72 and all(s >= fz.SCHWELLE for _, s, _ in open72)
+    assert fz.offene_stellen(text, SOZIAL, schwelle=0.9) == []
+    assert fz.SCHWELLE == 0.72
+
+
+def test_gefunden_wie_messung():
+    assert fz.gefunden("Besondere Wohnform", "in der besonderen Wohnform leben")
+    assert not fz.gefunden("Besondere Wohnform", "in der besonderen Wohnformen")
+    assert fz.gefunden("Hilfeplangespräch", "das hilfeplangespräch")     # Großschreibung am Anfang egal
+    assert not fz.gefunden("Hilfeplan", "Hilfeplankonferenz")
+    assert fz.treffer("Jobcenter und Pflegegrad", SOZIAL) == 2
+
+
+# ------------------------------------------------------------------ Auswahlregel
+
+def test_whisper_gewinnt_nur_mit_mehr_exakten_begriffen():
+    p = "Der Antrag beim Job Zentrum läuft."
+    w = "Der Antrag beim Jobcenter läuft."
+    assert fz.waehle(p, w, SOZIAL) == (w, True)
+    assert fz.waehle(w, p, SOZIAL) == (w, False)              # weniger Begriffe: Parakeet bleibt
+    assert fz.waehle(p, "Der Antrag beim Job Center läuft.", SOZIAL) == (p, False)   # gleich viele
+    assert fz.waehle(p, "", SOZIAL) == (p, False)
+
+
+def test_zuschneiden_entfernt_mitgehoerte_randwoerter():
+    p = "Der Antrag beim Jobzentrum läuft noch."
+    assert fz.zuschneiden("Okay. Der Antrag beim Jobcenter läuft noch. Und", p) == "Der Antrag beim Jobcenter läuft noch."
+    assert fz.zuschneiden("Der Antrag beim Jobcenter läuft noch.", p) == "Der Antrag beim Jobcenter läuft noch."
+
+
+def test_whisper_text_verwirft_halluzinationen_und_falsche_laengen():
+    p = "Der Antrag beim Jobzentrum läuft noch."
+    assert fz._whisper_text("Untertitel im Auftrag des ZDF", 16000 * 3, p) == ""
+    assert fz._whisper_text("Kostens, " * 30, 16000 * 3, p) == ""
+    assert fz._whisper_text("Jobcenter", 16000 * 3, "Der Antrag beim Jobzentrum läuft noch, sagt sie heute.") == ""
+    assert fz._whisper_text(" Der Antrag beim Jobcenter läuft noch.", 16000 * 3, p) == "Der Antrag beim Jobcenter läuft noch."
+
+
+# ------------------------------------------------------------------ Energie und VAD
+
+def _speech_like(sec=2.0, amp=0.1):
+    t = np.arange(int(sec * 16000)) / 16000
+    return (amp * np.sin(2 * np.pi * 220 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * t))).astype(np.float32)
+
+
+def test_stille_und_leises_rauschen_gehen_nicht_an_whisper():
+    assert not fz.ist_sprache(np.zeros(16000 * 3, np.float32), None)
+    rng = np.random.default_rng(1)
+    assert not fz.ist_sprache((rng.standard_normal(16000 * 3) * 1e-4).astype(np.float32), None)
+    assert not fz.ist_sprache(_speech_like(0.1), None)                # zu kurz
+    assert fz.ist_sprache(_speech_like(), None)                       # laut genug, ohne VAD
+    assert not fz.ist_sprache(_speech_like(), lambda x: 0.05)         # VAD: kaum Sprache
+    assert fz.ist_sprache(_speech_like(), lambda x: 0.8)
+
+    def kaputt(x):
+        raise RuntimeError("VAD defekt")
+    assert fz.ist_sprache(_speech_like(), kaputt)                     # dann nur Energieprüfung
+
+
+# ------------------------------------------------------------------ Ablauf mit gemocktem Whisper
+
+class FakeWhisper:
+    def __init__(self, answers):
+        self.answers = answers
+        self.calls = []
+
+    def transcribe(self, x, prompt=""):
+        self.calls.append((len(x) / 16000, prompt))
+        return self.answers.pop(0) if self.answers else ""
+
+
+def _words(text, start, step=0.4):
+    out = []
+    for i, w in enumerate(text.split()):
+        out.append(Word(w, start + i * step, start + i * step + 0.3))
+    return out
+
+
+def _setup():
+    s1 = "Der Antrag beim Job Zentrum läuft noch."          # offene Stelle (Jobcenter)
+    s2 = "Wir treffen uns morgen um zehn Uhr im Büro."       # keine
+    s3 = "Das klären wir später."
+    w1, w2 = _words(s1, 1.0), _words(s2, 5.0)
+    w3 = _words(s3, 12.0)
+    words = w1 + w2 + w3
+    segs = [Segment(0, w1[0].start, w2[-1].end, v.correct(s1 + " " + s2, [], SOZIAL)),
+            Segment(1, w3[0].start, w3[-1].end, s3)]
+    samples = _speech_like(16.0)
+    return words, segs, samples, (s1, s2, s3)
+
+
+def test_saetze_aus_woertern_und_beitraegen():
+    words, segs, _, (s1, s2, s3) = _setup()
+    sl = fz.saetze(words, segs)
+    assert [(x.seg, x.text) for x in sl] == [(0, s1), (0, s2), (1, s3)]
+    assert sl[0].start == pytest.approx(1.0) and sl[1].start == pytest.approx(5.0)
+
+
+def test_nur_saetze_mit_offenen_kandidaten_gehen_an_whisper():
+    words, segs, samples, (s1, s2, s3) = _setup()
+    fake = FakeWhisper(["Der Antrag beim Jobcenter läuft noch."])
+    res = fz.pruefe(samples, words, segs, SOZIAL, [], fake, vad=lambda x: 0.9)
+    assert len(fake.calls) == 1
+    dur, prompt = fake.calls[0]
+    assert "Jobcenter" in prompt
+    sent = words[6].end - words[0].start
+    assert dur == pytest.approx(sent + fz.RAND_VOR + fz.RAND_NACH, abs=0.01)   # Satz mit Rand
+    assert res.segments[0].text == "Der Antrag beim Jobcenter läuft noch. " + v.correct(s2, [], SOZIAL)
+    assert res.segments[1] is segs[1]                                  # unberührter Beitrag bleibt gleich
+    assert (res.saetze, res.geprueft, res.verbessert, res.uebersprungen) == (3, 1, 1, 0)
+    assert res.info()["verbessert"] == 1 and res.sekunden >= 0
+
+
+def test_whisper_ohne_mehr_begriffe_aendert_nichts():
+    words, segs, samples, _ = _setup()
+    fake = FakeWhisper(["Der Antrag beim Job-Zentrum läuft noch."])
+    res = fz.pruefe(samples, words, segs, SOZIAL, [], fake, vad=lambda x: 0.9)
+    assert len(fake.calls) == 1 and res.verbessert == 0
+    assert [g.text for g in res.segments] == [g.text for g in segs]
+
+
+def test_stille_ausschnitt_wird_uebersprungen():
+    words, segs, _, _ = _setup()
+    fake = FakeWhisper(["Der Antrag beim Jobcenter läuft noch."])
+    res = fz.pruefe(np.zeros(16000 * 16, np.float32), words, segs, SOZIAL, [], fake, vad=None)
+    assert fake.calls == [] and res.uebersprungen == 1 and res.segments == segs
+
+
+def test_ohne_arbeitsfeld_oder_ohne_woerter_nichts_zu_tun():
+    words, segs, samples, _ = _setup()
+    fake = FakeWhisper([])
+    assert fz.pruefe(samples, words, segs, [], [], fake).segments == segs
+    assert fz.pruefe(samples, [], segs, SOZIAL, [], fake).segments == segs
+    assert fake.calls == []
+
+
+def test_abbruch_ueber_fortschritt():
+    words, segs, samples, _ = _setup()
+    seen = []
+    fake = FakeWhisper(["Der Antrag beim Jobcenter läuft noch."])
+    fz.pruefe(samples, words, segs, SOZIAL, [], fake, vad=lambda x: 0.9,
+              on_progress=lambda d, t: (seen.append((d, t)), False)[1])
+    assert seen == [(0, 1)] and fake.calls == []
+
+
+def test_fehler_im_whisper_behaelt_parakeet():
+    words, segs, samples, _ = _setup()
+
+    class Boom:
+        def transcribe(self, x, prompt=""):
+            raise RuntimeError("kaputt")
+    res = fz.pruefe(samples, words, segs, SOZIAL, [], Boom(), vad=lambda x: 0.9)
+    assert res.segments == segs and res.geprueft == 1 and res.verbessert == 0
+
+
+# ------------------------------------------------------------------ Paket und Einbindung
+
+def test_zusatzpaket_aus_oeffentlichen_quellen():
+    f = catalog.FACH
+    names = [x.name for x in f.all_files()]
+    assert names == ["turbo-encoder.int8.onnx", "turbo-decoder.int8.onnx", "turbo-tokens.txt", "silero_vad.onnx"]
+    assert 0.9e9 < f.download_bytes < 1.2e9
+    for x in f.all_files():
+        assert x.urls and all(u.startswith(("https://github.com/k2-fsa/", "https://github.com/Dcabrerizo-lab/"))
+                              for u in x.urls)
+    assert catalog.extra_by_id("fach") is f and catalog.extra_by_id("x") is None
+
+
+def test_ohne_paket_kein_zweiter_durchgang(tmp_path, monkeypatch):
+    from pkpc import core
+    monkeypatch.setenv("PK_MODELS_DIR", str(tmp_path / "models"))
+    st = core.SettingsStore(tmp_path)
+    st.update(branche="SOZIAL")
+    proc = core.Processor.__new__(core.Processor)
+    proc.settings = st
+    s = catalog.by_id("premium")
+    assert not catalog.is_installed(catalog.FACH)
+    assert not proc.fach_aktiv(s)
+    (tmp_path / "models").mkdir(exist_ok=True)
+    for x in catalog.FACH.all_files():
+        (tmp_path / "models" / x.name).write_bytes(b"x")
+    assert proc.fach_aktiv(s)
+    st.update(fach_genauer=False)
+    assert not proc.fach_aktiv(s)
+    st.update(fach_genauer=True, branche="ALLGEMEIN")
+    assert not proc.fach_aktiv(s)                      # ohne Arbeitsfeld kein Fachwortschatz

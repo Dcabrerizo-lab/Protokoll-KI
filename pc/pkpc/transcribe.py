@@ -314,8 +314,9 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
 
 def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
                         on_progress: Callable[[int, int, list[Segment]], bool],
-                        expected_speakers: int = 0) -> list[Segment]:
-    """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen."""
+                        expected_speakers: int = 0, words_out: list[Word] | None = None) -> list[Segment]:
+    """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen.
+    [words_out] erhält die Wörter mit Zeitstempeln (für den zweiten Fachbegriff-Durchgang)."""
     import sherpa_onnx as so
     rec = so.OfflineRecognizer.from_transducer(
         encoder=str(catalog.path("parakeet-encoder.int8.onnx")),
@@ -329,7 +330,7 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
             if not chunks or any(c.end > w[0] and c.start < w[1] for c in chunks)]
     g = audio.gain(samples)  # Pegelangleich wie in der App (leise Aufnahmen)
     g = 1.0 if 0.9 <= g <= 1.1 else g
-    words: list[Word] = []
+    words: list[Word] = words_out if words_out is not None else []
     segments: list[Segment] = []
     for i, (wa, wb) in enumerate(wins):
         a = min(max(int(wa * RATE), 0), len(samples))
@@ -376,9 +377,9 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
 
 def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, language: str,
                on_progress: Callable[[int, int, list[Segment]], bool],
-               expected_speakers: int = 0) -> list[Segment]:
+               expected_speakers: int = 0, words_out: list[Word] | None = None) -> list[Segment]:
     if whisper_prefix == "parakeet":
-        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers)
+        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers, words_out)
     rec = Recognizer(whisper_prefix, language)
     segments: list[Segment] = []
     for i, c in enumerate(chunks):

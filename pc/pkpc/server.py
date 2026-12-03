@@ -119,10 +119,14 @@ class App:
                           "bytes": x.download_bytes, "installed": catalog.is_installed(x)}
                          for x in catalog.SETS if x.id != "kompakt" or os.environ.get("PK_MODEL_SET") == "kompakt"],
                 "download": self.dl.snapshot(),
+                "extras": [{"id": x.id, "label": x.label, "description": x.description,
+                            "bytes": x.download_bytes, "installed": catalog.is_installed(x)}
+                           for x in catalog.EXTRAS],
             },
             "settings": {"language": s.language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
-                         "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas},
+                         "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
+                         "fachGenauer": s.fach_genauer},
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
                           "terms": len(branchen.terms(b.name)),
                           "subareas": [{"id": u.name, "label": u.label} for u in branchen.subareas_of(b.name)]}
@@ -146,6 +150,7 @@ class App:
         d["files"] = self.lib.extra.get(mid, {}).get("files", {})
         d["folder"] = self.lib.extra.get(mid, {}).get("folder", "")
         d["hasAudio"] = bool(m.audio_file) and Path(m.audio_file).exists()
+        d["timing"] = self.lib.extra.get(mid, {}).get("timing", {})
         return d
 
     # ------------------------------------------------------------ Aktionen
@@ -447,6 +452,15 @@ def make_handler(app: App):
                     app.settings.update(model_set=s.id)
                     app.dl.start(s)
                     return self._json({})
+                if p == "/api/extras/download":
+                    x = catalog.extra_by_id(b.get("id"))
+                    if x is None:
+                        return self._json({"error": "unbekanntes Paket"}, 404)
+                    if x.id == "fach":     # nach dem Laden gleich einschalten
+                        app.dl.start(x, on_done=lambda: app.settings.update(fach_genauer=True))
+                    else:
+                        app.dl.start(x)
+                    return self._json({})
                 if p == "/api/models/cancel":
                     app.dl.cancel = True
                     return self._json({})
@@ -470,7 +484,7 @@ def make_handler(app: App):
                                 app.settings.value.default_template, app.settings.value.branche, new)
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
-                                    ("language", "language")):
+                                    ("language", "language"), ("fachGenauer", "fach_genauer")):
                         if k in b:
                             kw[attr] = b[k]
                     app.settings.update(**kw)

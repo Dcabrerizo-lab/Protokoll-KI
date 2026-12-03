@@ -34,6 +34,7 @@ class Settings:
     track_tasks: bool = True
     watch_downloads: bool = True
     seen_files: list[str] = field(default_factory=list)   # schon angebotene Dateien im Download-Ordner
+    fach_genauer: bool = True     # zweiter Fachbegriff-Durchgang, wenn das Zusatzpaket geladen ist (nur PC)
 
 
 class SettingsStore:
@@ -266,8 +267,24 @@ class Processor:
             log.error("Verarbeitung fehlgeschlagen\n%s", traceback.format_exc())
             self._fail(mid, f"Verarbeitung fehlgeschlagen: {e}")
 
+    def fach_aktiv(self, s: catalog.ModelSet) -> bool:
+        """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen, Parakeet und ein Arbeitsfeld gewählt."""
+        return (self.settings.value.fach_genauer and s.whisper == "parakeet"
+                and catalog.is_installed(catalog.FACH) and bool(self.domain()))
+
+    def _timing(self, mid: str, **kw) -> None:
+        """Laufzeiten je Schritt in den Zusatzdaten der Besprechung (Anzeige im Transkript, Protokolldatei)."""
+        t = {**self.lib.extra.get(mid, {}).get("timing", {}), **kw}
+        m = self.lib.get(mid)
+        if m:
+            self.lib.save(m, {"timing": t})
+        log.info("Laufzeit %s: %s", mid, t)
+
     def _transcribe(self, mid: str, s: catalog.ModelSet) -> None:
         from . import audio, transcribe as tr
+        t_start = time.time()
+        fach = self.fach_aktiv(s)
+        share = 0.65 if fach else 0.8      # Anteil des Mitschreibens am Fortschrittsbalken
         self._prog(mid, "TRANSCRIBING", 0.0, "Lade Aufnahme …")
         m = self.lib.get(mid)
         if not m.audio_file or not Path(m.audio_file).exists():
@@ -289,21 +306,72 @@ class Processor:
 
         def on_prog(done: int, total: int, partial) -> bool:
             self.lib.update(mid, lambda x: x.copy(segments=list(partial)), persist=False)
-            self._prog(mid, "TRANSCRIBING", 0.2 + 0.8 * done / total,
+            self._prog(mid, "TRANSCRIBING", 0.2 + share * done / total,
                        f"Schreibe mit … {int(100 * done / total)} %")
             return not self.cancelled.is_set()
 
         lang = self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
-        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers)
+        words: list = []
+        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers, words_out=words)
         if self.cancelled.is_set():
             return
         vocab, domain = self.vocab(mid), self.domain()
         segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
             if vocab or domain else raw
+        t_asr = time.time() - t_start
+        timing = {"erkennung": round(t_asr, 1), "audio": round(len(samples) / 16000, 1)}
+        if fach and segs and lang == "de":
+            self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
+            segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain, 0.2 + share)
+            timing["fachbegriffe"] = info.get("sekunden", 0.0)
+            timing["fach"] = info
+            if self.cancelled.is_set():
+                return
+        self._timing(mid, **timing)
         used = {g.speaker_id for g in segs}
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
         if not segs:
             raise RuntimeError("In der Aufnahme wurde keine Sprache erkannt.")
+
+    def _fach_pass(self, mid: str, samples, words, segs, vocab, domain, base: float):
+        """Zweiter Erkennungsdurchgang für Fachbegriffe (fach_zweitdurchgang.py). Fehler: Transkript wie bisher."""
+        from . import fach_zweitdurchgang as fz
+        from .hardware import asr_threads, info as hw_info
+        from .whisper_prompt import WhisperPrompt
+        self._prog(mid, "TRANSCRIBING", base, "Fachbegriffe prüfen …")
+        model: list = []
+
+        class Lazy:   # Whisper (~1 GB) erst laden, wenn ein Satz wirklich geprüft wird
+            def transcribe(self, x, prompt=""):
+                if not model:
+                    p = "turbo"
+                    model.append(WhisperPrompt(catalog.path(f"{p}-encoder.int8.onnx"),
+                                               catalog.path(f"{p}-decoder.int8.onnx"),
+                                               catalog.path(f"{p}-tokens.txt"), asr_threads(hw_info())))
+                return model[0].transcribe(x, prompt)
+
+        vad = None
+        try:
+            vad = fz.Vad(str(catalog.path(catalog.SILERO_VAD)))
+        except Exception as e:  # noqa: BLE001  ohne VAD nur Energieprüfung
+            log.warning("VAD nicht verfügbar: %s", e)
+
+        def prog(done: int, total: int) -> bool:
+            if total:
+                self._prog(mid, "TRANSCRIBING", base + (0.995 - base) * done / total,
+                           f"Fachbegriffe prüfen … {done} von {total} Sätzen")
+            return not self.cancelled.is_set()
+
+        try:
+            res = fz.pruefe(samples, words, segs, domain, vocab, Lazy(), vad, prog)
+        except Exception:  # noqa: BLE001
+            log.error("Fachbegriff-Durchgang fehlgeschlagen\n%s", traceback.format_exc())
+            return segs, {"fehler": True}
+        finally:
+            model.clear()
+        for a, b in res.beispiele:
+            log.info("Fachbegriffe: „%s“ → „%s“", a, b)
+        return res.segments, res.info()
 
     def vocab(self, mid: str) -> list[str]:
         ex = self.lib.extra.get(mid, {})
@@ -330,6 +398,7 @@ class Processor:
                           for i, (om, t) in enumerate(self.lib.candidates_for(m))]
         else:
             open_tasks = []
+        t_start = time.time()
         llm = LocalLlm(catalog.path(s.llm.name), s.context, s.no_think)
         self._llm = llm
         try:
@@ -365,6 +434,7 @@ class Processor:
             return x.copy(summary=res.summary if x.mode == "ERGEBNIS" else x.summary, tasks=tasks,
                           follow_ups=follow, sensitive_terms=terms)
         self.lib.update(mid, apply)
+        self._timing(mid, protokoll=round(time.time() - t_start, 1))
 
     def write_outputs(self, m: Meeting) -> dict[str, str]:
         """Word, PDF, Markdown und die Datei fürs Handy in den Ergebnisordner schreiben."""

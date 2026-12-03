@@ -1,0 +1,123 @@
+name: Messung zweiter Fachbegriff-Durchgang (PC)
+
+# Misst den zweiten Erkennungsdurchgang der PC-Version genau so, wie er im Programm läuft
+# (scripts/bench/fach_pc_mess.py → pkpc.fach_zweitdurchgang + pkpc.whisper_prompt, Modelle aus den
+# sherpa-onnx-Releases auf GitHub). Nur auf Zweigen fachbegriffe-pc*, nur mit „[mess]“ in der Commit-Nachricht.
+on:
+  push:
+    branches: ["fachbegriffe-pc*"]
+
+env:
+  GH: https://github.com/k2-fsa/sherpa-onnx/releases/download
+
+jobs:
+  audio:
+    name: Audio
+    if: contains(github.event.head_commit.message, '[mess]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: fach_wav
+          key: fach-wav-v1-${{ hashFiles('scripts/bench/fach_audio.py', 'scripts/bench/fach_saetze.py') }}
+      - name: Stimmen laden und Audio erzeugen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          mkdir -p voices
+          for v in thorsten-medium kerstin-low eva_k-x_low ramona-low karlsson-low pavoque-low; do
+            $C $GH/tts-models/vits-piper-de_DE-$v.tar.bz2 | tar xj -C voices
+          done
+          $C -o europarl_raw.zip https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/europarl_raw.zip
+          python -m venv tts && tts/bin/pip install -q sherpa-onnx==1.12.40 soundfile scipy numpy
+          tts/bin/python scripts/bench/fach_audio.py voices fach_wav 2>&1 | grep -v "Skip unknown phonemes"
+          tts/bin/python scripts/bench/fach_audio.py voices fach_wav --normal europarl_raw.zip 2>&1 | grep -v "Skip unknown phonemes"
+          ls fach_wav | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+          retention-days: 3
+
+  mess:
+    name: Zweiter Durchgang ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: fach-pc-models-v1
+      - name: Pakete und Modelle (wie das Programm sie lädt)
+        run: |
+          set -e
+          pip install -q -r pc/requirements.txt soundfile
+          mkdir -p models && cd models
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          if [ ! -f parakeet-encoder.int8.onnx ]; then
+            $C $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+            for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
+              mv sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/$f parakeet-$f; done
+          fi
+          if [ ! -f turbo-encoder.int8.onnx ]; then
+            for f in turbo-encoder.int8.onnx turbo-decoder.int8.onnx turbo-tokens.txt; do
+              $C -o $f https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1/$f; done
+          fi
+          [ -f silero_vad.onnx ] || $C -o silero_vad.onnx $GH/asr-models/silero_vad.onnx
+          ls -la
+          lscpu | grep -E "Model name|^CPU\(s\)"
+      - name: Messen
+        run: |
+          python scripts/bench/fach_pc_mess.py --wav fach_wav --models models --shard ${{ matrix.shard }} \
+            --normal-every 5 --out pcres.jsonl
+          S=$(echo "${{ matrix.shard }}" | tr / _); mv pcres.jsonl pcres-$S.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcres-${{ strategy.job-index }}
+          path: pcres-*.jsonl
+          retention-days: 7
+
+  auswertung:
+    name: Auswertung
+    needs: mess
+    if: always() && needs.mess.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pcres-*
+          path: res
+          merge-multiple: true
+      - name: Auswerten
+        run: |
+          pip install -q -r pc/requirements.txt
+          python scripts/bench/fach_pc_mess.py --eval res --wav fach_wav | tee auswertung.txt
+          cat auswertung.txt >> "$GITHUB_STEP_SUMMARY"

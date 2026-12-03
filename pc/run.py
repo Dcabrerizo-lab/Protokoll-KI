@@ -102,10 +102,14 @@ def cli(args: list[str]) -> int:
     src = Path(args[0])
     template = args[1] if len(args) > 1 else "ALLGEMEIN"
     s = catalog.recommended()
-    if not catalog.is_installed(s):
-        print(f"Lade KI-Modelle ({s.id}) …", flush=True)
+    # PK_FACH=1: auch das Zusatzpaket „Fachbegriffe genauer“ laden und nutzen; PK_BRANCHE: Arbeitsfeld
+    packs = [s] + ([catalog.FACH] if os.environ.get("PK_FACH") == "1" else [])
+    for pack in packs:
+        if catalog.is_installed(pack):
+            continue
+        print(f"Lade KI-Modelle ({pack.id}) …", flush=True)
         d = catalog.Downloader()
-        d.start(s)
+        d.start(pack)
         while d.snapshot()["running"] or not d.snapshot()["finished"]:
             if d.snapshot()["error"]:
                 print(d.snapshot()["error"])
@@ -115,6 +119,8 @@ def cli(args: list[str]) -> int:
             time.sleep(2)
     store = core.SettingsStore(app_data())
     store.update(model_set=s.id)
+    if os.environ.get("PK_BRANCHE"):
+        store.update(branche=os.environ["PK_BRANCHE"])
     lib = core.Library(app_data())
     proc = core.Processor(lib, store, documents_dir())
     m, done = core.import_file(lib, src, template)
@@ -139,7 +145,7 @@ def cli(args: list[str]) -> int:
     files = lib.extra.get(m.id, {}).get("files") or proc.write_outputs(m)
     result = {"segments": len(m.segments), "speakers": len(m.speakers), "tasks": [t.__dict__ for t in m.tasks],
                       "overview": m.summary.overview, "topics": [t.title for t in m.summary.topics],
-                      "files": files}
+                      "files": files, "timing": lib.extra.get(m.id, {}).get("timing", {})}
     print(json.dumps(result, ensure_ascii=False, indent=1))
     if os.environ.get("PK_CLI_OUT"):
         Path(os.environ["PK_CLI_OUT"]).write_text(json.dumps(result, ensure_ascii=False, indent=1), "utf-8")

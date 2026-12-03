@@ -7,7 +7,7 @@ from PyInstaller.utils.hooks import collect_all
 
 datas = [("pkpc/ui", "pkpc/ui")]
 binaries = []
-hidden = []
+hidden = ["pkpc.fach_zweitdurchgang", "pkpc.whisper_prompt", "onnxruntime", "rapidfuzz"]
 pkgs = ["sherpa_onnx", "av", "fpdf", "docx", "sounddevice"]
 if sys.platform == "win32":
     pkgs.append("webview")          # eigenes Programmfenster (Linux: Fenster über den Browser)
