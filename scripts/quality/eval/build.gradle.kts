@@ -19,7 +19,11 @@ sourceSets {
                 "de/protokollki/i18n/Texts.kt", "de/protokollki/i18n/EnTexts.kt", "de/protokollki/i18n/EnEditTexts.kt",
                 "de/protokollki/engine/EnglishRules.kt", "de/protokollki/engine/EnglishProtocol.kt",
                 "de/protokollki/engine/Vocabulary.kt", "de/protokollki/engine/Fachkorrektur.kt", "de/protokollki/engine/Branchenwortschatz.kt", "de/protokollki/data/Model.kt",
-                "de/protokollki/data/CustomTemplates.kt", "de/protokollki/data/Branche.kt")
+                "de/protokollki/data/CustomTemplates.kt", "de/protokollki/data/Branche.kt",
+                "de/protokollki/data/Approval.kt", "de/protokollki/data/DecisionRegister.kt",
+                "de/protokollki/engine/MeetingContext.kt", "de/protokollki/i18n/EnDatenschutzTexts.kt",
+                "de/protokollki/i18n/EnFachTexts.kt", "de/protokollki/i18n/EnFreigabeTexts.kt",
+                "de/protokollki/i18n/EnTextsFassungen.kt", "de/protokollki/i18n/EnTextsKomfort.kt")
         }
     }
 }
