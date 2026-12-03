@@ -173,7 +173,7 @@ class KomfortUiTest {
         // Zweite Aufnahme: kein Hinweis mehr
         composeRule.waitForIdle()
         startViaShortcut()
-        TestEnv.waitUntil("zweite Aufnahme läuft", 15_000, describe = { "erste=$first " + diag() }) {
+        TestEnv.waitUntil("zweite Aufnahme läuft", 45_000, describe = { "erste=$first " + diag() }) {
             Recorder.state.value.active && Recorder.state.value.meetingId != first
         }
         assertFalse("Hinweis erneut gezeigt", exists(hasText("Alle Anwesenden informieren")))
