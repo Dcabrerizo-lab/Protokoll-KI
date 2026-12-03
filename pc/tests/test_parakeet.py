@@ -1,7 +1,8 @@
 """Port von TokenAlignTest.kt und shortenEvenly-Test (Parakeet-Spracherkennung wie in der App)."""
 from pkpc.generator import shorten_evenly
 from pkpc.transcribe import (Turn, Word, context_pieces, fill_gap, name_from_second_hearing, silent_gaps, speaker_at,
-                             speech_seconds, tokens_to_words, unknown_addressed, windows, words_to_segments)
+                             speech_seconds, tokens_to_words, unknown_addressed, windows, words_to_segments,
+                             turn_windows, join_overlapping, parakeet_windows)
 from pkpc.vocabulary import name_for
 
 TOKENS = [" G", "uten", " Mor", "gen", ".", " Ja", ",", " gern", "e", "."]
@@ -91,3 +92,41 @@ def test_title_before_speaker_change_moves_to_next_segment():
     assert [x.text for x in segs] == ["Ersatzwagen.", "Herr Wagner, klären Sie?"]
     assert segs[1].start == 1.0
 
+
+
+def _r(w):
+    return [(round(a, 3), round(b, 3)) for a, b in w]
+
+
+def test_turn_windows_follow_speakers_like_app():
+    """Wie TokenAlignTest.turnWindowsFollowSpeakersWithoutOverlap."""
+    w = turn_windows([(0, 3), (3.5, 10), (10.1, 70)], 71)
+    assert _r(w[:3]) == [(0, 3.2), (3.3, 10.05), (10.05, 35.05)]
+    assert abs(w[-1][1] - 70.2) < 1e-4
+    assert all(a[1] <= b[0] + 1e-4 for a, b in zip(w, w[1:]))
+
+
+def test_turn_windows_long_monologue_cut_at_quiet_point_like_app():
+    """Wie TokenAlignTest.turnWindows_longMonologueCutAtQuietPoint."""
+    w = turn_windows([(0, 60)], 61, quietest=lambda a, b: a + 3)
+    assert _r(w) == [(0, 18), (18, 36), (36, 60.2)]
+    assert turn_windows([(0, 40)], 41, quietest=lambda a, b: 2)[0][1] == 15
+
+
+def test_join_overlapping_like_app():
+    """Wie TokenAlignTest.joinOverlapping_keepsOverlappingSpeechInOneWindow."""
+    turns = [Turn(0, 3, 0), Turn(3, 5, 1), Turn(5.6, 9, 0), Turn(9.05, 12, 2), Turn(12.5, 14, 1)]
+    assert join_overlapping(turns) == [(0, 5), (5.6, 12), (12.5, 14)]
+    assert len(join_overlapping(turns, min_gap=0)) == 5
+
+
+def test_parakeet_windows_german_fixed_other_languages_per_speaker():
+    import numpy as np
+    x = (np.sin(np.arange(16000 * 40) * 0.05) * 0.1).astype(np.float32)
+    chunks = [Turn(0, 12, 0), Turn(12.6, 30, 1), Turn(30.5, 39, 0)]
+    de = parakeet_windows(x, chunks, "de")
+    assert len(de) == 2 and de[0][0] == 0 and 15 <= de[0][1] <= 25
+    en = parakeet_windows(x, chunks, "en")
+    assert _r(en) == [(0, 12.2), (12.4, 30.2), (30.3, 39.2)]
+    assert parakeet_windows(x, chunks, "") == en          # „automatisch“ wie die App
+    assert len(parakeet_windows(x, [], "en")) == 2      # ohne Sprecherabschnitte feste Fenster
