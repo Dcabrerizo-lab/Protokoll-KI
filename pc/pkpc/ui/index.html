@@ -180,6 +180,11 @@ const EN = {
   "Aufnehmen": "Record", "Datei öffnen": "Open file", "Offline · bleibt auf diesem PC": "Offline · stays on this PC",
   "Alle Aufnahmen und Protokolle bleiben auf diesem PC.": "All recordings and minutes stay on this PC.",
   "Einstellungen": "Settings", "für Windows": "for Windows", "Loslassen zum Übernehmen": "Drop to import",
+  "🕶️ Geschwärzt exportieren": "🕶️ Export redacted", "Geschwärzt exportieren": "Export redacted",
+  "Nicht automatisch löschen": "Do not delete automatically", "Löschfristen": "Retention periods",
+  "Aufnahmen löschen nach": "Delete recordings after", "Ganze Besprechung löschen nach": "Delete entire meeting after",
+  "Löschprotokoll": "Deletion log", "Begriff hinzufügen": "Add term", "Als CSV speichern": "Save as CSV",
+  "Zu schwärzende Begriffe": "Terms to redact", "Exportieren": "Export",
   "Noch keine Besprechungen.": "No meetings yet.", "Nimm etwas auf oder ziehe eine Datei hierher.": "Record something or drag a file here.",
   "Abbrechen": "Cancel", "Ignorieren": "Ignore", "Übernehmen": "Import", "Neue Aufnahme vom Handy gefunden": "New recording from the phone found",
   "KI wird eingerichtet …": "Setting up the AI …", "Anhalten": "Pause", "Einmalig: KI einrichten": "One-time: set up the AI",
@@ -622,11 +627,14 @@ function renderResult(m) {
       ${files.svg ? `<button class="btn" onclick="openFile('svg')" title="Mindmap der Zusammenfassung (SVG, im Browser öffnen)">🗺️ Mindmap</button>` : ""}
       ${files.ics ? `<button class="btn" onclick="openFile('ics')" title="Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)">📅 Termine</button>` : ""}
       ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
+      <button class="btn" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">🕶️ Geschwärzt exportieren</button>
       <span class="spacer"></span>
       <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
       <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>
     </div>
     ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:12px"></audio>` : ""}
+    ${m.audioDeleted ? `<p class="muted" style="font-size:13px;margin:10px 0 0">Aufnahme per Löschfrist entfernt – Transkript und Protokoll bleiben erhalten.</p>` : ""}
+    <label class="row" style="margin:10px 0 0;font-size:13px" title="Von den Löschfristen in den Einstellungen ausgenommen"><input type="checkbox" ${m.keep ? "checked" : ""} onchange="setKeep(this.checked)"> Nicht automatisch löschen</label>
   </div>
   <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"], ["verlauf", `Verlauf (${(m.history || []).length})`]]
     .map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="tab='${k}';render()">${l}</button>`).join("")}</div>
@@ -819,6 +827,57 @@ function delMeeting() {
     <button class="btn" style="background:var(--rec);border-color:var(--rec);color:#fff" onclick="doDelete()">Löschen</button></div>`);
 }
 async function doDelete() { await api(`/api/meeting/${M.id}/delete`, {}); closeModal(); sel = null; M = null; refresh(); }
+async function setKeep(keep) {
+  await api(`/api/meeting/${M.id}/keep`, {keep}); M = await api(`/api/meeting/${M.id}`);
+  toast(keep ? "Wird nicht automatisch gelöscht." : "Löschfristen gelten wieder.");
+}
+
+// ------------------------------------------------------------------ Geschwärzt exportieren
+// Begriffe (vorgeschlagen: erkannte sensible Angaben und Teilnehmende) an-/abwählen, eigene hinzufügen;
+// Vorschau zeigt jede Fundstelle einmal, abgewählte Fundstellen bleiben stehen.
+let RD = null;
+async function redactDialog() {
+  const r = await api(`/api/meeting/${M.id}/redact-preview`, {});
+  RD = {terms: r.suggested.map(s => ({term: s.term, source: s.source, on: true})), keep: [], findings: r.findings};
+  renderRedact();
+}
+async function redactRefresh() {
+  const r = await api(`/api/meeting/${M.id}/redact-preview`, {terms: RD.terms.filter(t => t.on).map(t => t.term), keep: RD.keep});
+  RD.findings = r.findings; renderRedact();
+}
+function redactTerm(i, on) { RD.terms[i].on = on; redactRefresh(); }
+function redactKeep(orig, on) {
+  const k = orig.toLowerCase();
+  RD.keep = RD.keep.filter(x => x.toLowerCase() !== k);
+  if (!on) RD.keep.push(orig);
+  renderRedact();
+}
+function redactAdd() {
+  const v = ($("#rdNew").value || "").trim();
+  if (v.length < 2) return;
+  if (!RD.terms.some(t => t.term.toLowerCase() === v.toLowerCase())) RD.terms.push({term: v, source: "Eigener Begriff", on: true});
+  redactRefresh();
+}
+function renderRedact() {
+  const kept = new Set(RD.keep.map(x => x.toLowerCase()));
+  const shown = RD.findings.concat(RD.keep.filter(k => !RD.findings.some(f => f.original.toLowerCase() === k.toLowerCase())).map(k => ({original: k, replacement: ""})));
+  modal(`<h2>Geschwärzt exportieren</h2>
+    <p class="muted" style="font-size:13px">Erstellt „${esc(M.title)} (geschwärzt)“ als Word, PDF und Markdown im Ergebnisordner. Namen werden in allen Teilen (Protokoll, Aufgaben, Transkript, Sprecher, weitere Fassungen) einheitlich zu „Person A“, „Person B“ …; Telefonnummern, E-Mail-Adressen, IBAN, Geburtsdaten und Adressen werden immer geschwärzt.</p>
+    <div class="field"><label>Zu schwärzende Begriffe</label>
+      <div style="max-height:22vh;overflow:auto">${RD.terms.map((t, i) => `<label class="row" style="margin:3px 0"><input type="checkbox" ${t.on ? "checked" : ""} onchange="redactTerm(${i}, this.checked)"> ${esc(t.term)} <span class="muted" style="font-size:12px">${esc(t.source)}</span></label>`).join("") || `<p class="muted">Keine Begriffe erkannt.</p>`}</div>
+      <div class="row" style="margin-top:6px"><input type="text" id="rdNew" placeholder="z. B. Name, Einrichtung, Diagnose" onkeydown="if(event.key==='Enter')redactAdd()"><button class="btn small" onclick="redactAdd()">Begriff hinzufügen</button></div></div>
+    <div class="field"><label>Vorschau: wird ersetzt (${RD.findings.length})</label>
+      <div style="max-height:26vh;overflow:auto;font-size:14px">${shown.map(f => `<label class="row" style="margin:3px 0"><input type="checkbox" ${kept.has(f.original.toLowerCase()) ? "" : "checked"} onchange='redactKeep(${esc(JSON.stringify(f.original))}, this.checked)'> ${esc(f.original)} ${f.replacement ? `→ <b>${esc(f.replacement)}</b>` : `<span class="muted">(bleibt stehen)</span>`}</label>`).join("") || `<p class="muted">Nichts zu schwärzen gefunden.</p>`}</div>
+      <span class="hint">Haken entfernen, damit eine Fundstelle stehen bleibt. Bitte das Ergebnis vor der Weitergabe trotzdem lesen: Die automatische Schwärzung erkennt nicht jede Angabe.</span></div>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+    <button class="btn primary" onclick="redactExport()">Exportieren</button></div>`);
+}
+async function redactExport() {
+  const r = await api(`/api/meeting/${M.id}/export-redacted`, {terms: RD.terms.filter(t => t.on).map(t => t.term), keep: RD.keep});
+  closeModal(); M = await api(`/api/meeting/${M.id}`);
+  toast("Geschwärzte Fassung gespeichert.");
+  if (r.files && r.files["redacted-docx"]) openFile("redacted-docx");
+}
 function seek(t) { const p = $("#player"); if (!p) return; if (!p.src) p.src = `/api/audio/${M.id}?t=${TOKEN}`; p.currentTime = t; p.play(); }
 function jump(i) { tab = "transkript"; render(); const e = $("#seg" + i); if (e) { e.scrollIntoView({block: "center"}); e.style.background = "#ECEBFF"; } if (M.segments[i]) seek(M.segments[i].a); }
 
@@ -1044,6 +1103,13 @@ async function openSettings() {
       <span class="hint">Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.</span></div>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0 16px"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>
+    <div class="field"><label>Löschfristen</label>
+      <div class="grid2">
+        <div class="field"><label style="font-weight:400">Aufnahmen löschen nach</label><select id="stAudioRet">${[[0, "aus"], [7, "7 Tagen"], [30, "30 Tagen"], [90, "90 Tagen"], [365, "365 Tagen"]].map(([k, l]) => `<option value="${k}" ${(st.audioRetentionDays || 0) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label style="font-weight:400">Ganze Besprechung löschen nach</label><select id="stMeetRet">${[[0, "aus"], [90, "90 Tagen"], [365, "1 Jahr"], [3650, "10 Jahren"]].map(([k, l]) => `<option value="${k}" ${(st.meetingRetentionDays || 0) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      </div>
+      <span class="hint">Gezählt ab dem Tag der Besprechung, geprüft beim Start und stündlich. Aufnahmen: nur fertig ausgewertete, Transkript und Protokoll bleiben. Ganze Besprechung: auch die von Protokoll KI erstellten Dateien im Ergebnisordner (eigene Dateien dort bleiben). Ausgenommen sind Besprechungen mit „Nicht automatisch löschen“. Aufnahmen werden vor dem Löschen mit Nullen überschrieben.</span>
+      <div class="row" style="margin-top:6px"><button class="btn small" onclick="showDeletionLog()">Löschprotokoll</button></div></div>
     <p class="muted" style="font-size:13px">Ergebnisse: ${esc(S.outputDir)} · Version ${esc(S.version)}<br>Protokoll KI nutzt das Internet nur für das einmalige Laden der KI. Aufnahmen und Protokolle verlassen den PC nie.<br>
       <a href="#" onclick="showLegal('datenschutz');return false">Datenschutz</a> ·
       <a href="#" onclick="showLegal('lizenzen');return false">Open-Source-Lizenzen</a> ·
@@ -1096,9 +1162,37 @@ async function quitApp() {
   document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#555">Protokoll KI wurde beendet. Dieses Fenster kann geschlossen werden.</div>';
   setTimeout(() => window.close(), 300);
 }
+async function showDeletionLog() {
+  const r = await api("/api/deletion-log");
+  const rows = r.entries.slice().reverse().map(e => `<tr><td>${new Date(e.time).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})}</td><td style="font-family:monospace;font-size:12px">${esc(String(e.meeting).slice(0, 8))}…</td><td>${esc(e.what)}</td><td>${esc(e.reason)}</td></tr>`).join("");
+  modal(`<h2>Löschprotokoll</h2>
+    <p class="muted" style="font-size:13px">Nachweis, was wann gelöscht wurde – ohne Inhalte: nur Datum, Kennung der Besprechung, was gelöscht wurde und warum. Keine Titel, keine Namen.</p>
+    <div style="max-height:50vh;overflow:auto">${rows ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">Datum</th><th align="left">Besprechung</th><th align="left">Gelöscht</th><th align="left">Grund</th></tr>${rows}</table>` : `<p class="muted">Noch nichts gelöscht.</p>`}</div>
+    <div class="row" style="margin-top:14px"><button class="btn small" onclick="api('/api/deletion-log/export',{}).then(x=>toast('Gespeichert: '+x.path))" ${rows ? "" : "disabled"}>Als CSV speichern</button>
+    <span class="spacer"></span><button class="btn" onclick="openSettings()">Zurück</button></div>`);
+}
 async function useSet(id) { await api("/api/models/use", {set: id}); await refresh(); openSettings(); }
-async function saveSettings() {
-  await api("/api/settings", {vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
+async function saveSettings(confirmed) {
+  const audioRetentionDays = +$("#stAudioRet").value, meetingRetentionDays = +$("#stMeetRet").value;
+  const st = S.settings;
+  if (!confirmed && (audioRetentionDays !== (st.audioRetentionDays || 0) || meetingRetentionDays !== (st.meetingRetentionDays || 0))) {
+    const n = await api("/api/retention/preview", {audioRetentionDays, meetingRetentionDays});
+    if (n.meetings || n.audio) {
+      const parts = [n.meetings ? `${n.meetings} Besprechung${n.meetings === 1 ? "" : "en"} (mit Dateien im Ergebnisordner)` : "",
+                     n.audio ? `${n.audio} Aufnahme${n.audio === 1 ? "" : "n"}` : ""].filter(Boolean).join(" und ");
+      const box = $("#modalBox"), keep = box.innerHTML;
+      const div = document.createElement("div");
+      div.innerHTML = `<div class="card" style="border:1px solid var(--rec);margin-top:12px"><b>Sofort gelöscht werden: ${esc(parts)}.</b><br>Das lässt sich nicht rückgängig machen.
+        <div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn" id="rtNo">Zurück</button>
+        <button class="btn" style="background:var(--rec);border-color:var(--rec);color:#fff" id="rtYes">Löschen und speichern</button></div></div>`;
+      box.appendChild(div);
+      div.querySelector("#rtNo").onclick = () => div.remove();
+      div.querySelector("#rtYes").onclick = () => saveSettings(true);
+      div.scrollIntoView({block: "end"});
+      return;
+    }
+  }
+  await api("/api/settings", {audioRetentionDays, meetingRetentionDays, vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     ownName: $("#stOwn").value.trim(),
     trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,

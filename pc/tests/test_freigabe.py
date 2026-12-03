@@ -158,6 +158,7 @@ def web(tmp_path, monkeypatch):
     app.lib = core.Library(tmp_path)
     app.docs = tmp_path / "docs"
     app.proc = core.Processor(app.lib, app.settings, app.docs)
+    app.retention = core.Retention(app.lib, app.settings, tmp_path)
     app.token = "tok"
     app.lib.save(sample())
     srv = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))

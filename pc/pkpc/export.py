@@ -668,6 +668,40 @@ def export_all(m: Meeting, folder: Path, organization: str = "", custom=None, no
     return out
 
 
+# ------------------------------------------------------------------ geschwärzte Ausgabe
+
+REDACTED_SUFFIX = " (geschwärzt)"
+
+
+def export_redacted(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "",
+                    terms: list[str] | None = None, keep: list[str] | None = None,
+                    extra_terms: list[str] | None = None) -> dict[str, Path]:
+    """„Geschwärzt exportieren“: Word, PDF und Markdown mit geschwärzten Texten (redact.py, wie die App),
+    dazu die weiteren Fassungen. Dateiname aus dem geschwärzten Titel, damit auch er keinen Namen verrät.
+    Rückgabe mit Schlüsseln „redacted-…“ (stehen in den Ausgabedateien und werden mit gelöscht)."""
+    from . import redact
+    r = redact.redact(m, extra_terms, keep, terms)
+    folder.mkdir(parents=True, exist_ok=True)
+    blocks = build_blocks(r, organization, custom, note)
+    base = sanitize_file_name(sanitize_file_name(r.title) + REDACTED_SUFFIX)
+    out = {
+        "redacted-docx": write_docx(blocks, folder / f"{base}.docx"),
+        "redacted-pdf": write_pdf(blocks, folder / f"{base}.pdf", r.title or "Protokoll",
+                                  "Page" if r.language == "en" else "Seite"),
+    }
+    md = folder / f"{base}.md"
+    md.write_text(render_markdown(blocks, mindmap_mermaid(r)), encoding="utf-8")
+    out["redacted-md"] = md
+    for i, v in enumerate(r.versions):
+        if not v.text.strip():
+            continue
+        vb = version_blocks(r, v)
+        vp = folder / f"{sanitize_file_name(version_file_base(r, v) + REDACTED_SUFFIX)}.md"
+        vp.write_text(render_markdown(vb), encoding="utf-8")
+        out[f"redacted-version{i + 1}-md"] = vp
+    return out
+
+
 # ------------------------------------------------------------------ weitere Fassungen
 
 def version_file_base(m: Meeting, v) -> str:
