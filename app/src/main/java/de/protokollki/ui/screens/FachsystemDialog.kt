@@ -36,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,11 +68,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
+import de.protokollki.engine.ModelManager
+import de.protokollki.engine.Versions
 import de.protokollki.export.Exporter
 import de.protokollki.export.Fachsystem
 import de.protokollki.export.PdfA
 import de.protokollki.i18n.tr
 import de.protokollki.i18n.trf
+import de.protokollki.service.VersionJobs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -172,6 +176,9 @@ fun FachsystemDialog(m: Meeting, onDismiss: () -> Unit) {
     val doc = remember(m, kind, settings.organization) { Fachsystem.build(m, kind, settings.organization) }
     val fields = remember(doc) { Fachsystem.fields(doc) }
     val patient = Fachsystem.Patient(pid.trim(), last.trim(), first.trim(), birth.trim())
+    val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
+    val jobs by VersionJobs.jobs.collectAsStateWithLifecycle()
+    val generating = m.id in jobs
 
     fun output(f: Fachsystem.Format) {
         if (busy) return
@@ -218,10 +225,36 @@ fun FachsystemDialog(m: Meeting, onDismiss: () -> Unit) {
                 Text(
                     if (doc.fromVersion) tr("Ausformulierte Fassung vorhanden – bitte vor der Übernahme prüfen.")
                     else if (kind == "protokoll") tr("Inhalt aus dem Protokoll.")
-                    else tr("Noch keine ausformulierte Fassung dieser Art: Der Inhalt ist aus dem Protokoll zusammengestellt. Ausformulieren lässt sie sich am PC (Fassungen)."),
+                    else tr("Noch keine ausformulierte Fassung dieser Art: Der Inhalt ist aus dem Protokoll zusammengestellt. Ausformulieren lässt sie sich hier am Handy oder am PC."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Entwurf am Handy über die Fassungen (Versions.FACH_KINDS, Erzeugung in VersionJobs)
+                if (kind in Versions.FACH_KINDS && !doc.fromVersion) {
+                    if (generating) {
+                        Text(tr("Entwurf wird erstellt …"), style = MaterialTheme.typography.bodySmall)
+                        LinearProgressIndicator(progress = { jobs[m.id]?.progress ?: 0f }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        val ready = ms.installed || VersionJobs.testModel != null
+                        OutlinedButton(
+                            onClick = {
+                                val person = listOf(first.trim(), last.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+                                if (!VersionJobs.start(context, m.id, listOf(Versions.Request(kind, role = person)))) {
+                                    Toast.makeText(context, tr("Für diese Besprechung wird gerade schon eine Fassung erstellt."), Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            enabled = ready,
+                            modifier = Modifier.fillMaxWidth().testTag("fachGenerate"),
+                        ) { Text(tr("Entwurf am Handy ausformulieren")) }
+                        if (!ready) {
+                            Text(tr("Für diese Fassung bitte zuerst die KI-Modelle herunterladen – oder am PC erstellen."),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text(tr("Name der Person unten eintragen, damit der Entwurf nur sie betrifft."),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
 
                 Text(tr("Felder zum Kopieren"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {

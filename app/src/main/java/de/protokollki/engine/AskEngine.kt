@@ -44,7 +44,8 @@ object AskEngine {
         if (q.isEmpty()) { clear(); return }
         val meetings = MeetingRepository.meetings.value
         val hits = MeetingSearch.search(meetings, q, limit = 20)
-        val busy = meetings.any { it.isBusy }
+        // auch weitere Fassungen belegen das Sprachmodell (laufen im Verarbeitungsdienst)
+        val busy = meetings.any { it.isBusy } || de.protokollki.service.VersionJobs.active
         val set = ModelManager.state.value.set
         val canAnswer = !busy && hits.isNotEmpty() && ModelManager.isInstalled(set)
         // Antwortsprache = Oberflächensprache; Deutsch bleibt unverändert

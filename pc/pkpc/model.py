@@ -115,7 +115,8 @@ class Summary:
 class MeetingVersion:
     """Weitere Fassung derselben Besprechung (versions.py), z. B. für eine Zielgruppe oder übersetzt.
 
-    kind: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung.
+    kind: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung,
+    dazu die Fachsystem-Entwürfe pflegebericht, hilfeplan, arztbrief, uebergabe_bericht.
     role: Zielgruppe (rolle) bzw. Name der Person (meine_aufgaben); lang: ISO-Code der Fassung.
     Nur bei uebersetzung: summary und tasks übersetzt, mit denselben Quellenbelegen und Kennungen.
     """
@@ -138,6 +139,58 @@ class DecisionState:
     due: str = ""                   # ISO „2027-01-31“, leer = Frist aus dem Text
     note: str = ""
     changed_at: int = 0
+
+
+@dataclass
+class MeetingConsent:
+    """Einwilligung der Anwesenden in die Aufnahme (wie MeetingConsent in Model.kt).
+
+    method: "gesprochen" (zu Beginn der Aufnahme ausgesprochen, audio_start/audio_end markieren die
+    Stelle) oder "abgehakt" (Namen in participants von Hand bestätigt).
+    """
+    method: str = "abgehakt"
+    at: int = 0                                  # Epoch-Millis
+    participants: list[str] = field(default_factory=list)
+    text: str = ""
+    audio_start: float = 0.0
+    audio_end: float = 0.0
+    extra: dict = field(default_factory=dict)    # unbekannte Felder neuerer Versionen bleiben erhalten
+
+
+@dataclass
+class ApprovalSigner:
+    """Weitere Unterschrift einer Freigabe (von der App geschrieben, hier nur gelesen und erhalten)."""
+    by: str = ""
+    at: int = 0
+    signature: str = ""                          # Base64-PNG, leer = keine
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class Approval:
+    """Freigabe des Protokolls (approval.py). status: "entwurf", "zur_freigabe" oder "freigegeben".
+
+    Unbekannte Werte gelten als Entwurf. Nur "freigegeben" sperrt Protokoll und Aufgaben.
+    """
+    status: str = "entwurf"
+    by: str = ""
+    at: int = 0
+    content_hash: str = ""                       # Prüfsumme des freigegebenen Inhalts (approval.content_hash)
+    signature: str = ""                          # Base64-PNG der Unterschrift, leer = keine
+    signatures: list[ApprovalSigner] = field(default_factory=list)
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class HistoryEntry:
+    """Eintrag im Änderungsverlauf (Freigabe, Änderung nach Freigabe …)."""
+    at: int = 0
+    by: str = ""
+    action: str = ""
+    content_hash: str = ""
+    note: str = ""
+    snapshot: str = ""                           # gzip+Base64 von {title, summary, tasks}, leer = keiner
+    extra: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -170,6 +223,9 @@ class Meeting:
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
     versions: list["MeetingVersion"] = field(default_factory=list)   # weitere Fassungen (versions.py)
+    consent: MeetingConsent | None = None    # Einwilligung der Anwesenden, None = keine erfasst
+    approval: Approval | None = None         # Freigabe (approval.py), None = nie freigegeben
+    history: list[HistoryEntry] = field(default_factory=list)   # Verlauf (Freigaben, Änderungen danach)
     decision_states: list["DecisionState"] = field(default_factory=list)   # Stand der Beschlüsse (beschluesse.py)
 
     def speaker_name(self, sid: int) -> str:
@@ -222,6 +278,13 @@ def meeting_to_json(m: Meeting) -> dict:
         out["language"] = m.language
     if m.versions:                      # fehlt = keine weiteren Fassungen (ältere Dateien bleiben gleich)
         out["versions"] = [version_to_json(v) for v in m.versions]
+    # neue Felder nur, wenn gesetzt: ältere Dateien bleiben Byte für Byte gleich
+    if m.consent is not None:
+        out["consent"] = consent_to_json(m.consent)
+    if m.approval is not None:
+        out["approval"] = approval_to_json(m.approval)
+    if m.history:
+        out["history"] = [history_to_json(h) for h in m.history]
     if m.decision_states:               # fehlt = Beschlüsse ohne gesetzten Stand (wie Model.kt)
         out["decisionStates"] = [{"key": d.key, "status": d.status, "due": d.due, "note": d.note,
                                   "changedAt": d.changed_at} for d in m.decision_states]
@@ -340,6 +403,9 @@ def meeting_from_json(o: dict) -> Meeting:
                              bool(f.get("done")), int(f.get("ref", -1)))
                     for f in o.get("followUps") or []],
         versions=[v for v in (version_from_json(x, mid) for x in o.get("versions") or [] if isinstance(x, dict)) if v],
+        consent=consent_from_json(o["consent"]) if isinstance(o.get("consent"), dict) else None,
+        approval=approval_from_json(o["approval"]) if isinstance(o.get("approval"), dict) else None,
+        history=[history_from_json(h) for h in o.get("history") or [] if isinstance(h, dict)],
         decision_states=[DecisionState(str(d.get("key")).strip(), str(d.get("status") or "offen"), str(d.get("due") or ""),
                                        str(d.get("note") or ""), int(d.get("changedAt") or 0))
                          for d in o.get("decisionStates") or [] if isinstance(d, dict) and str(d.get("key") or "").strip()],
@@ -396,3 +462,78 @@ def version_from_json(o: dict, mid: str = "") -> MeetingVersion | None:
                         done_note=t.get("doneNote"))
                for i, t in enumerate(o.get("tasks") or []) if isinstance(t, dict)],
     )
+
+
+# ---------------------------------------------------------------- Einwilligung, Freigabe, Verlauf
+
+def _int(v, default: int = 0) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _float(v, default: float = 0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _str(v) -> str:
+    return "" if v is None else str(v)
+
+
+def _rest(o: dict, known: tuple[str, ...]) -> dict:
+    return {k: v for k, v in o.items() if k not in known}
+
+
+_CONSENT_KEYS = ("method", "at", "participants", "text", "audioStart", "audioEnd")
+_SIGNER_KEYS = ("by", "at", "signature")
+_APPROVAL_KEYS = ("status", "by", "at", "contentHash", "signature", "signatures")
+_HISTORY_KEYS = ("at", "by", "action", "contentHash", "note", "snapshot")
+
+
+def consent_to_json(c: MeetingConsent) -> dict:
+    return {"method": c.method, "at": c.at, "participants": list(c.participants), "text": c.text,
+            "audioStart": float(c.audio_start), "audioEnd": float(c.audio_end), **c.extra}
+
+
+def consent_from_json(o: dict) -> MeetingConsent:
+    return MeetingConsent(method=_str(o.get("method")) or "abgehakt", at=_int(o.get("at")),
+                          participants=_strs(o.get("participants")), text=_str(o.get("text")),
+                          audio_start=_float(o.get("audioStart")), audio_end=_float(o.get("audioEnd")),
+                          extra=_rest(o, _CONSENT_KEYS))
+
+
+def approval_to_json(a: Approval) -> dict:
+    out = {"status": a.status, "by": a.by, "at": a.at, "contentHash": a.content_hash, "signature": a.signature}
+    if a.signatures:
+        out["signatures"] = [{"by": x.by, "at": x.at, "signature": x.signature, **x.extra} for x in a.signatures]
+    out.update(a.extra)
+    return out
+
+
+def approval_from_json(o: dict) -> Approval:
+    return Approval(
+        status=o["status"] if o.get("status") in ("freigegeben", "zur_freigabe") else "entwurf",
+        by=_str(o.get("by")), at=_int(o.get("at")), content_hash=_str(o.get("contentHash")),
+        signature=_str(o.get("signature")),
+        signatures=[ApprovalSigner(_str(x.get("by")), _int(x.get("at")), _str(x.get("signature")),
+                                   _rest(x, _SIGNER_KEYS))
+                    for x in o.get("signatures") or [] if isinstance(x, dict)],
+        extra=_rest(o, _APPROVAL_KEYS))
+
+
+def history_to_json(h: HistoryEntry) -> dict:
+    out = {"at": h.at, "by": h.by, "action": h.action, "contentHash": h.content_hash, "note": h.note}
+    if h.snapshot:
+        out["snapshot"] = h.snapshot
+    out.update(h.extra)
+    return out
+
+
+def history_from_json(o: dict) -> HistoryEntry:
+    return HistoryEntry(at=_int(o.get("at")), by=_str(o.get("by")), action=_str(o.get("action")),
+                        content_hash=_str(o.get("contentHash")), note=_str(o.get("note")),
+                        snapshot=_str(o.get("snapshot")), extra=_rest(o, _HISTORY_KEYS))

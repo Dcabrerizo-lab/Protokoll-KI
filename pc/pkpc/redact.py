@@ -56,12 +56,30 @@ RE_PHONE = re.compile(
     r"(?:[ /-]*\d){4,12}(?!\d)")
 
 
-def apply_patterns(text: str) -> str:
-    t = RE_EMAIL.sub(EMAIL, text)
-    t = RE_IBAN.sub(IBAN, t)
-    t = RE_BIRTH.sub(lambda m: m.group(1) + BIRTHDATE, t)
-    t = RE_ADDRESS.sub(ADDRESS, t)
-    return RE_PHONE.sub(PHONE, t)
+def apply_patterns(text: str, sink=None, keep: frozenset = frozenset()) -> str:
+    """sink(original, ersatz): meldet jede Fundstelle (Vorschau); keep: normalisierte Fundstellen,
+    die stehen bleiben sollen (in der Vorschau abgewählt)."""
+    def sub(rx: re.Pattern, repl: str, t: str) -> str:
+        def f(mr: re.Match) -> str:
+            if normalize(mr.group(0)) in keep:
+                return mr.group(0)
+            if sink:
+                sink(mr.group(0).strip(), repl)
+            return repl
+        return rx.sub(f, t)
+
+    def birth(mr: re.Match) -> str:
+        if normalize(mr.group(2)) in keep:
+            return mr.group(0)
+        if sink:
+            sink(mr.group(2), BIRTHDATE)
+        return mr.group(1) + BIRTHDATE
+
+    t = sub(RE_EMAIL, EMAIL, text)
+    t = sub(RE_IBAN, IBAN, t)
+    t = RE_BIRTH.sub(birth, t)
+    t = sub(RE_ADDRESS, ADDRESS, t)
+    return sub(RE_PHONE, PHONE, t)
 
 
 # ------------------------------------------------------------------ Begriffe
@@ -151,31 +169,38 @@ def _regex_for(variants) -> re.Pattern:
 class RedactionPlan:
     def __init__(self, regex: re.Pattern | None, targets: dict[str, _Target]):
         self.regex, self.targets = regex, targets
+        self.keep: frozenset = frozenset()      # normalisierte Fundstellen, die stehen bleiben
 
-    def apply(self, text: str) -> str:
+    def apply(self, text: str, sink=None) -> str:
         if not text or not text.strip():
             return text
-        t = apply_patterns(text)
+        t = apply_patterns(text, sink, self.keep)
         if self.regex is None:
             return t
 
         def rep(mr: re.Match) -> str:
             target = self.targets.get(normalize(mr.group(2)))
-            if target is None:
+            if target is None or normalize(mr.group(2)) in self.keep:
                 return mr.group(0)
+            if sink:
+                sink(_WS.sub(" ", mr.group(2)), target.replacement)
             if target.person:
                 return target.replacement + ("s" if mr.group(3) else "")
             return mr.group(1) + target.replacement
         return self.regex.sub(rep, t)
 
-    def speaker_name(self, name: str) -> str:
+    def speaker_name(self, name: str, sink=None) -> str:
         if self.regex is None:
             return name
         mr = self.regex.search(name)
-        if not mr:
+        if not mr or normalize(name) in self.keep or normalize(mr.group(2)) in self.keep:
             return name
         target = self.targets.get(normalize(mr.group(2)))
-        return target.replacement if target else name
+        if target is None:
+            return name
+        if sink:
+            sink(name.strip(), target.replacement)
+        return target.replacement
 
     @staticmethod
     def build(terms: list[str], participant_names: list[str]) -> "RedactionPlan":
@@ -258,24 +283,88 @@ class RedactionPlan:
         return RedactionPlan(_regex_for(variants.values()), {k: v.target for k, v in variants.items()})
 
 
-def redact(m: Meeting, extra_terms: list[str] | None = None) -> Meeting:
-    """Kopie der Besprechung mit geschwärzten Texten; ``sensitive_terms`` wird geleert."""
-    plan = RedactionPlan.build(list(m.sensitive_terms) + list(extra_terms or []), [s.name for s in m.speakers])
-    r = plan.apply
-    s = m.summary
-    return m.copy(
-        title=r(m.title),
-        agenda=[r(a) for a in m.agenda],
-        speakers=[type(p)(p.id, plan.speaker_name(p.name), p.profile_id) for p in m.speakers],
-        summary=type(s)(r(s.overview),
-                        [type(t)(r(t.title), [r(p) for p in t.points], list(t.refs)) for t in s.topics],
-                        [r(d) for d in s.decisions], [r(d) for d in s.open_points],
-                        list(s.decision_refs), list(s.open_point_refs)),
-        tasks=[type(t)(**{**t.__dict__, "text": r(t.text), "owner": r(t.owner), "due": r(t.due),
-                          "done_note": r(t.done_note) if t.done_note else t.done_note}) for t in m.tasks],
-        follow_ups=[type(f)(**{**f.__dict__, "text": r(f.text), "owner": r(f.owner)}) for f in m.follow_ups],
-        segments=[type(g)(g.speaker_id, g.start, g.end, r(g.text)) for g in m.segments],
-        error=r(m.error) if m.error else m.error,
-        location=r(m.location), chair=r(m.chair), minute_taker=r(m.minute_taker),
-        sensitive_terms=[],
-    )
+def _plan(m: Meeting, extra_terms, keep, terms) -> RedactionPlan:
+    base = list(m.sensitive_terms) if terms is None else list(terms)
+    plan = RedactionPlan.build(base + list(extra_terms or []), [s.name for s in m.speakers])
+    plan.keep = frozenset(normalize(k) for k in (keep or []) if str(k).strip())
+    return plan
+
+
+def _apply_plan(m: Meeting, plan: RedactionPlan, sink=None) -> Meeting:
+    """Alle Texte der Besprechung in derselben Reihenfolge wie Redactor.applyPlan der App
+    (danach die Felder, die nur der PC hat: Ort, Leitung, Protokoll, weitere Fassungen)."""
+    def r(text):
+        return plan.apply(text, sink) if text else text
+
+    def summary(s):
+        return type(s)(r(s.overview),
+                       [type(t)(r(t.title), [r(p) for p in t.points], list(t.refs)) for t in s.topics],
+                       [r(d) for d in s.decisions], [r(d) for d in s.open_points],
+                       list(s.decision_refs), list(s.open_point_refs))
+
+    def task(t):
+        return type(t)(**{**t.__dict__, "text": r(t.text), "owner": r(t.owner), "due": r(t.due),
+                          "done_note": r(t.done_note)})
+
+    title = r(m.title)
+    agenda = [r(a) for a in m.agenda]
+    speakers = [type(p)(p.id, plan.speaker_name(p.name, sink), p.profile_id) for p in m.speakers]
+    s = summary(m.summary)
+    tasks = [task(t) for t in m.tasks]
+    follow = [type(f)(**{**f.__dict__, "text": r(f.text), "owner": r(f.owner)}) for f in m.follow_ups]
+    segments = [type(g)(**{**g.__dict__, "text": r(g.text)}) for g in m.segments]
+    error = r(m.error)
+    loc, chair, taker = r(m.location), r(m.chair), r(m.minute_taker)
+    versions = [type(v)(**{**v.__dict__, "role": r(v.role), "text": r(v.text),
+                           "summary": summary(v.summary) if v.summary is not None else None,
+                           "tasks": [task(t) for t in v.tasks]}) for v in m.versions]
+    return m.copy(title=title, agenda=agenda, speakers=speakers, summary=s, tasks=tasks, follow_ups=follow,
+                  segments=segments, error=error, location=loc, chair=chair, minute_taker=taker,
+                  versions=versions, sensitive_terms=[])
+
+
+def redact(m: Meeting, extra_terms: list[str] | None = None, keep: list[str] | None = None,
+           terms: list[str] | None = None) -> Meeting:
+    """Kopie der Besprechung mit geschwärzten Texten; ``sensitive_terms`` wird geleert.
+
+    terms: ersetzt ``m.sensitive_terms`` (Auswahl aus der Vorschau, None = Begriffe der Besprechung);
+    keep: Fundstellen, die stehen bleiben (in der Vorschau abgewählt, z. B. eine Telefonnummer der Einrichtung).
+    """
+    return _apply_plan(m, _plan(m, extra_terms, keep, terms))
+
+
+def preview(m: Meeting, extra_terms: list[str] | None = None, keep: list[str] | None = None,
+            terms: list[str] | None = None) -> list[tuple[str, str]]:
+    """Was beim Schwärzen ersetzt würde: (Original, Ersatz), je Fundstelle einmal (Groß-/Kleinschreibung
+    egal), in Reihenfolge des Auftretens (wie Redactor.preview der App)."""
+    found: dict[str, tuple[str, str]] = {}
+
+    def sink(original: str, replacement: str) -> None:
+        k = normalize(original)
+        if k and k not in found:
+            found[k] = (original, replacement)
+    _apply_plan(m, _plan(m, extra_terms, keep, terms), sink)
+    return list(found.values())
+
+
+_GENERIC_SPEAKER = re.compile(r"^(?:person|sprecher(?:in)?|speaker|teilnehmer(?:in)?)\s*\d+$|^ich$", re.I)
+
+
+def suggested_terms(m: Meeting) -> list[dict]:
+    """Vorschlag für „Geschwärzt exportieren“: erkannte sensible Begriffe und die Namen der Teilnehmenden
+    (auch Leitung und Protokollführung). Allgemeine Namen wie „Person 2“ bleiben weg."""
+    out: list[dict] = []
+    seen: set[str] = set()
+
+    def add(term: str, source: str) -> None:
+        t = _WS.sub(" ", term or "").strip()
+        if len(t) >= 2 and normalize(t) not in seen and not _GENERIC_SPEAKER.match(t):
+            seen.add(normalize(t))
+            out.append({"term": t, "source": source})
+    for t in m.sensitive_terms:
+        add(t, "Erkannt")
+    for p in m.speakers:
+        add(p.name, "Teilnehmende")
+    for t in (m.chair, m.minute_taker):
+        add(t, "Teilnehmende")
+    return out

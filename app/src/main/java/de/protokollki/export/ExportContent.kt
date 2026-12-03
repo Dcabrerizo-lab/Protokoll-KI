@@ -271,8 +271,27 @@ internal fun buildBlocks(
         }
     }
     if (formal && template.signatures.isNotEmpty()) b += Block.Signatures(signatureLines(m), t(SIGNATURE_PLACE_DATE))
+    consentNote(m, tz)?.let { b += Block.Paragraph(it) }
     b += Block.Note(t(FOOTER_NOTE))
     return b
+}
+
+/**
+ * Einwilligungsvermerk am Ende des Protokolls (gleicher Wortlaut wie pc/pkpc/approval.py, consent_note):
+ * „Einwilligung der Anwesenden eingeholt am 03.12.2026 14:05 (gesprochen, 0:00–0:12)“ bzw.
+ * „… (abgehakt: Anna, Ben)“. null = keine Einwilligung erfasst.
+ */
+internal fun consentNote(m: Meeting, tz: TimeZone = TimeZone.getDefault()): String? {
+    val c = m.consent ?: return null
+    val at = if (c.at > 0) " am " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).also { it.timeZone = tz }.format(Date(c.at)) else ""
+    val head = "Einwilligung der Anwesenden eingeholt$at"
+    fun mmss(sec: Float): String {
+        val t = if (sec.isNaN() || sec < 0f) 0 else sec.toInt()
+        return "${t / 60}:${"%02d".format(t % 60)}"
+    }
+    if (c.method == de.protokollki.data.MeetingConsent.METHOD_SPOKEN) return "$head (gesprochen, ${mmss(c.audioStart)}–${mmss(c.audioEnd)})"
+    val names = c.participants.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+    return if (names.isEmpty()) "$head (abgehakt)" else "$head (abgehakt: $names)"
 }
 
 // ------------------------------------------------------------------ Text / Markdown

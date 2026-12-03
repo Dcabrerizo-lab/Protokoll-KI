@@ -38,8 +38,11 @@ internal object EnFachTexts {
         "Ausformulierte Fassung vorhanden – bitte vor der Übernahme prüfen." to
             "A written-out version exists – please review before transferring it.",
         "Inhalt aus dem Protokoll." to "Content taken from the minutes.",
-        "Noch keine ausformulierte Fassung dieser Art: Der Inhalt ist aus dem Protokoll zusammengestellt. Ausformulieren lässt sie sich am PC (Fassungen)." to
-            "No written-out version of this type yet: the content is compiled from the minutes. It can be written out on the PC (versions).",
+        "Noch keine ausformulierte Fassung dieser Art: Der Inhalt ist aus dem Protokoll zusammengestellt. Ausformulieren lässt sie sich hier am Handy oder am PC." to
+            "No written-out version of this type yet: the content is compiled from the minutes. It can be written out here on the phone or on the PC.",
+        "Entwurf wird erstellt …" to "Creating draft …",
+        "Entwurf am Handy ausformulieren" to "Write out draft on the phone",
+        "Name der Person unten eintragen, damit der Entwurf nur sie betrifft." to "Enter the person's name below so the draft covers only them.",
         "Felder zum Kopieren" to "Fields to copy",
         "{0} kopieren" to "Copy {0}",
         "Patient/Klient (optional, wird nicht gespeichert)" to "Patient/client (optional, not stored)",

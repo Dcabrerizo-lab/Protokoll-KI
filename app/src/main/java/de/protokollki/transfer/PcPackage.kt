@@ -160,6 +160,8 @@ object PcPackage {
             highlights = (local.highlights + incoming.highlights).distinct().sorted(),
             // Fassungen vom PC/Hausserver ersetzen ältere gleicher Art; nur auf dem Handy erzeugte bleiben
             versions = Versions.merge(local.versions, incoming.versions),
+            // Einwilligung entsteht bei der Aufnahme (meist auf dem Handy): eigene behalten, sonst die vom PC
+            consent = local.consent ?: incoming.consent,
             decisionStates = de.protokollki.data.DecisionRegister.mergeStates(local.decisionStates, incoming.decisionStates),
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",

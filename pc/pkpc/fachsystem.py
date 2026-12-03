@@ -149,7 +149,7 @@ def participants(m: Meeting) -> list[str]:
 def build(m: Meeting, k: str, organization: str = "") -> Doc:
     kd = kind(k)
     v = None if kd.key == "protokoll" else version_for(m, kd.key)
-    sections = sections_from_text(v.text, kd.label) if v else fallback_sections(m, kd.key)
+    sections = version_sections(v, kd.label) if v else fallback_sections(m, kd.key)
     return Doc(kd, m.title.strip() or "Besprechung", m.created_at, m.minute_taker.strip(), organization.strip(),
                participants(m), sections, v is not None)
 
@@ -157,6 +157,16 @@ def build(m: Meeting, k: str, organization: str = "") -> Doc:
 _HEADING_MD = re.compile(r"^#{1,6}\s+(.+?)\s*#*$")
 _HEADING_COLON = re.compile(r"^([A-ZÄÖÜ][^:.!?]{1,60}):$")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
+
+
+_HEAD_KEYS = ("Datum", "Betreff")      # stehen schon im Kopf des Dokuments
+
+
+def version_sections(v: MeetingVersion, default_title: str) -> list[Section]:
+    """Felder der Fassung wie versions.field_map (ohne leere und ohne Kopfdaten), sonst nach Überschriften."""
+    from .versions import field_map
+    out = [Section(t, x) for t, x in field_map(v) if x.strip() and t not in _HEAD_KEYS]
+    return out or sections_from_text(v.text, default_title)
 
 
 def sections_from_text(text: str, default_title: str) -> list[Section]:

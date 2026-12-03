@@ -151,6 +151,7 @@ data class Meeting(
     val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
+    val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
     val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
 ) {
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
@@ -271,6 +272,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
     if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
+    // fehlt = keine Einwilligung erfasst (ältere Dateien bleiben unverändert)
+    consent?.let { put("consent", it.toJson()) }
     // fehlt = Beschlüsse ohne gesetzten Stand (ältere Dateien bleiben unverändert)
     if (decisionStates.isNotEmpty()) put("decisionStates", DecisionRegister.statesToJson(decisionStates))
 }
@@ -355,9 +358,45 @@ fun meetingFromJson(o: JSONObject): Meeting {
         versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },
+        consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
         decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
     )
 }
+
+// ---------------------------------------------------------------- Einwilligung
+
+/**
+ * Einwilligung der Anwesenden in die Aufnahme (gleiches JSON wie pc/pkpc/model.py, MeetingConsent).
+ * [method]: "gesprochen" (zu Beginn ausgesprochen, [audioStart]..[audioEnd] Sekunden der Aufnahme) oder
+ * "abgehakt" (Namen in [participants] von Hand bestätigt). [at]: Epoch-Millis.
+ */
+data class MeetingConsent(
+    val method: String = METHOD_CHECKED,
+    val at: Long = 0L,
+    val participants: List<String> = emptyList(),
+    val text: String = "",
+    val audioStart: Float = 0f,
+    val audioEnd: Float = 0f,
+) {
+    companion object {
+        const val METHOD_SPOKEN = "gesprochen"
+        const val METHOD_CHECKED = "abgehakt"
+    }
+}
+
+fun MeetingConsent.toJson(): JSONObject = JSONObject().apply {
+    put("method", method); put("at", at); put("participants", participants.toJson()); put("text", text)
+    put("audioStart", audioStart.toDouble()); put("audioEnd", audioEnd.toDouble())
+}
+
+fun consentFromJson(o: JSONObject): MeetingConsent = MeetingConsent(
+    method = o.optString("method").ifBlank { MeetingConsent.METHOD_CHECKED },
+    at = o.optLong("at", 0L),
+    participants = o.optJSONArray("participants").strings(),
+    text = o.optString("text"),
+    audioStart = o.optDouble("audioStart", 0.0).toFloat(),
+    audioEnd = o.optDouble("audioEnd", 0.0).toFloat(),
+)
 
 // ---------------------------------------------------------------- weitere Fassungen
 

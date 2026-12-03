@@ -1,11 +1,19 @@
 """Weitere Fassungen derselben Besprechung: für Zielgruppen, Kurzfassung, E-Mail, Aktenvermerk,
-Leichte Sprache, „Meine Aufgaben“ und Übersetzung.
+Leichte Sprache, „Meine Aufgaben“, Übersetzung und Dokumentationsentwürfe für Fachsysteme
+(Pflegebericht, Hilfeplan-Fortschreibung, Arztbrief-Entwurf, Dienstübergabe).
 
 Grundlage ist das fertige Protokoll samt Transkript (mit Zeilennummern). Strenge Belegpflicht:
 Eine Fassung darf keine Namen, Zahlen oder Tatsachen enthalten, die nicht im Material stehen.
 Nach dem Schreiben prüft `ground` jeden Satz; Sätze mit fremden Personennamen oder Zahlen fliegen
 raus, bleibt zu wenig übrig, wird die Fassung verworfen. Für externe Zielgruppen (Angehörige,
 Kostenträger …) werden die sensiblen Begriffe der Besprechung vorher anonymisiert.
+
+Fachsystem-Entwürfe sind interne Dokumente. Mit `role` (z. B. „Frau M.“ oder „Wohnbereich 2“) wird
+auf eine Person oder einen Bereich eingegrenzt; ist es eine Person, fliegen Sätze und Abschnitte mit
+anderen Klienten heraus (sensible Begriffe und „Frau/Herr …“, Mitarbeitende ausgenommen). Pflegebericht
+und Arztbrief prüfen zusätzlich Medikamente, Diagnosen und Mengen mit Einheit (mg, ml, IE …) gegen das
+Material. `to_fachsystem_text` und `field_map` machen daraus Text zum Einfügen in Pflege-, Praxis- oder
+Jugendhilfesoftware (ohne Markdown, auf Wunsch mit Zeichengrenze bzw. Feld für Feld).
 
 Gleiche Prompts wie engine/Versions.kt der App (Prüfung: tests/test_versions.py und
 app/src/test/resources/versionen_paritaet.json).
@@ -25,7 +33,11 @@ from .model import Meeting, MeetingVersion, Summary, TaskItem, Topic
 
 log = logging.getLogger("pkpc.versions")
 
-KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung")
+# Dokumentationsentwürfe für Fachsysteme (intern; role = optionale Person oder Bereich)
+FACH_KINDS = ("pflegebericht", "hilfeplan", "arztbrief", "uebergabe_bericht")
+# besonders strenge Prüfung: keine Medikamente, Diagnosen oder Mengen mit Einheit, die nicht im Material stehen
+STRICT_KINDS = ("pflegebericht", "arztbrief")
+KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") + FACH_KINDS
 
 # ISO-Code -> deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen, siehe ASR_PARAKEET)
 LANGUAGE_NAMES = {
@@ -83,7 +95,44 @@ PROMPTS = {
 - Sprich die Leserin oder den Leser mit „Sie“ an. Zahlen als Ziffern.
 - Jeder Satz steht in einer eigenen Zeile.
 - Abschnitte mit "## " als Überschrift: "Worum ging es?", "Was wurde beschlossen?", "Wer macht was bis wann?".""",
+    "pflegebericht": """Schreibe einen Pflegebericht (Verlaufsbericht) für die Pflegedokumentation.
+- Erste Zeile: "Datum: <Datum der Besprechung>".
+- Sachlich, objektiv und beschreibend: Befinden, Beobachtungen, durchgeführte und vereinbarte Maßnahmen. Keine Wertungen, keine Vermutungen.
+- Betrifft die Besprechung mehrere Klienten, Bewohner oder Patienten, schreibe für jede Person einen eigenen Abschnitt mit "## <Name>" als Überschrift.
+- Gliedere nach den Themenfeldern des Strukturmodells (SIS), z. B. "Kognitive und kommunikative Fähigkeiten", "Mobilität und Beweglichkeit", "Selbstversorgung", nur wenn das Material dazu etwas enthält. Sonst Stichpunkte mit "- " ohne diese Gliederung.
+- Keine Diagnosen, die nicht ausdrücklich im Material stehen.
+- Höchstens 250 Wörter.""",
+    "hilfeplan": """Schreibe eine Fortschreibung des Hilfeplans nach § 36 SGB VIII.
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Ausgangslage", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin".
+- Unter jeder Überschrift Stichpunkte mit "- ".
+- Ziele nur so konkret, messbar und terminiert, wie sie im Material stehen. Nichts ergänzen.
+- Zuständigkeiten: wer was bis wann übernimmt, wie besprochen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Höchstens 300 Wörter.""",
+    "arztbrief": """Schreibe den Entwurf eines Arztbriefs bzw. Befundberichts.
+- Erste Zeile: "Entwurf – ärztlich zu prüfen".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Anlass", "Anamnese und Verlauf", "Befunde", "Beurteilung", "Procedere".
+- Anamnese, Verlauf und Befunde nur so, wie sie im Material genannt werden.
+- "Beurteilung" nur, wenn im Material eine ärztliche Einschätzung genannt wird.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Sachlich, ohne Wertungen. Höchstens 300 Wörter.""",
+    "uebergabe_bericht": """Schreibe einen Bericht für die Schicht- bzw. Dienstübergabe.
+- Für jede Person oder jeden Bereich ein Abschnitt mit "## <Name oder Bereich>" als Überschrift.
+- Darunter Stichpunkte mit "- ": Besonderheiten (Befinden, Ereignisse, Änderungen) und offene Aufgaben mit Zuständigen und Zeitpunkt.
+- Aufgaben ohne Person oder Bereich am Ende unter "## Offene Aufgaben", nur wenn es welche gibt.
+- Knapp und stichwortartig. Höchstens 250 Wörter.""",
 }
+
+# Fachsystem-Entwürfe, auf eine Person oder einen Bereich eingegrenzt (%s = role)
+FILTER_RULE = ("Eingrenzung: Schreibe nur über %s. Lass alles weg, was andere Klienten, Bewohner oder Patienten "
+               "betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind.")
+
+MEDICAL_RULE = ("Besonders streng: Nenne kein Medikament, keine Dosierung, keine Diagnose und keinen Messwert, die "
+                "nicht wörtlich im Material stehen.")
+
+FACH_RULE = "Interner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft."
+
+ARZTBRIEF_MARK = "Entwurf – ärztlich zu prüfen"
 
 ROLE_HINTS = {
     "leitung": "Schwerpunkt: Entscheidungen, Risiken, Ressourcen und Fristen sowie alles, was die Leitung entscheiden oder freigeben muss.",
@@ -101,7 +150,8 @@ ROLE_ALIASES = {
 EXTERNAL = {"angehörige", "angehoerige", "familie", "eltern", "kostenträger", "kostentraeger", "extern", "externe",
             "klient", "klientin", "klienten", "betreuer", "betreuerin", "jugendamt", "gericht", "krankenkasse"}
 
-MAX_TOKENS = {"rolle": 700, "kurzfassung": 350, "email": 700, "aktenvermerk": 900, "leichte_sprache": 900}
+MAX_TOKENS = {"rolle": 700, "kurzfassung": 350, "email": 700, "aktenvermerk": 900, "leichte_sprache": 900,
+              "pflegebericht": 800, "hilfeplan": 900, "arztbrief": 900, "uebergabe_bericht": 800}
 
 TRANSLATE_SYSTEM = ("Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und "
                     "vollständig und fügst nichts hinzu.")
@@ -180,6 +230,8 @@ def language_name(code: str) -> str:
 
 def label(v: MeetingVersion) -> str:
     """Bezeichnung für Oberfläche und Export."""
+    if v.kind in FACH_LABELS:
+        return FACH_LABELS[v.kind] + (f" für {v.role.strip()}" if v.role.strip() else "")
     return {
         "rolle": f"Fassung für {v.role}",
         "kurzfassung": "Kurzfassung",
@@ -189,6 +241,10 @@ def label(v: MeetingVersion) -> str:
         "meine_aufgaben": f"Aufgaben von {v.role}",
         "uebersetzung": language_name(v.lang),
     }.get(v.kind, v.kind)
+
+
+FACH_LABELS = {"pflegebericht": "Pflegebericht", "hilfeplan": "Hilfeplan-Fortschreibung", "arztbrief": "Arztbrief-Entwurf",
+               "uebergabe_bericht": "Dienstübergabe"}
 
 
 # ------------------------------------------------------------------ Material
@@ -291,17 +347,29 @@ def material(m: Meeting, date: str, context_size: int, max_tokens: int, terms: l
 
 def prompt_parts(m: Meeting, kind: str, role: str, lang: str, date: str, context_size: int) -> tuple[str, str]:
     """(Material, Anweisungen) einer Fassung. Das Material steht vorn: gleicher Anfang für alle Fassungen."""
-    terms = redact_terms(m, role) if is_external(role) else []
+    external = is_external_for(kind, role)
+    terms = redact_terms(m, role) if external else []
     head = material(m, date, context_size, MAX_TOKENS[kind], terms)
     rules = [PROMPTS[kind] % role if kind == "rolle" else PROMPTS[kind]]
     hint = role_hint(role) if kind == "rolle" else None
     if hint:
         rules.append(hint)
-    if is_external(role):
+    if external:
         rules.append(EXTERNAL_RULE)
+    if kind in FACH_KINDS:
+        if role.strip():
+            rules.append(FILTER_RULE.replace("%s", role.strip()))
+        if kind in STRICT_KINDS:
+            rules.append(MEDICAL_RULE)
+        rules.append(FACH_RULE)
     rules.append(f"Schreibe den Text auf {language_name(lang)}.")
     rules.append(GROUND_RULE)
     return head, "\n".join(rules)
+
+
+def is_external_for(kind: str, role: str) -> bool:
+    """Externe Zielgruppe? Fachsystem-Entwürfe sind intern (role ist dort eine Person oder ein Bereich)."""
+    return kind not in FACH_KINDS and is_external(role)
 
 
 def build_prompt(m: Meeting, kind: str, role: str, lang: str, date: str, context_size: int) -> tuple[str, str]:
@@ -324,7 +392,7 @@ _CAP_PAIR = re.compile(r"(?<![^\s(„\"'])([A-ZÄÖÜ][a-zäöüß]+)\s+([A-ZÄ�
 _NUMBER = re.compile(r"[0-9]+")
 # Satzende, aber nicht nach Ordnungszahlen („15. Januar“) und Abkürzungen („z. B.“, „Dr.“)
 _SENTENCE = re.compile(r"(?<=[.!?])(?<![0-9]\.)(?<!\s[^\W\d_]\.)(?<!Dr\.)(?<!Nr\.)(?<!Prof\.)(?<!bzw\.)(?<!ca\.)"
-                       r"(?<!vgl\.)(?<!Mr\.)(?<!Ms\.)(?<!Mrs\.)\s+")
+                       r"(?<!vgl\.)(?<!Mr\.)(?<!Ms\.)(?<!Mrs\.)(?<!Tbl\.)(?<!Hr\.)(?<!Fr\.)\s+")
 _LIST_MARK = re.compile(r"^\s*(?:#{1,6}\s+|[-*•]\s+|[0-9]{1,2}[.)]\s+)")
 _REF_OUT = re.compile(r"\s*\[[0-9]{1,5}(?:\s*[,;–-]\s*[0-9]{1,5})*]")
 
@@ -361,31 +429,194 @@ def sentence_problems(sentence: str, words: set[str], nums: set[int], forbidden:
     return out
 
 
-def ground(text: str, source: str, forbidden: list[str] | None = None) -> tuple[str | None, list[str]]:
-    """Entfernt Sätze mit Namen/Zahlen, die nicht im Material stehen. None = Fassung verwerfen."""
+# ---- Medizinische Angaben (Pflegebericht, Arztbrief): nur, was im Material steht
+
+# Medikamente, Wirkstoffgruppen und Diagnosen. Unter 5 Zeichen: ganzes Wort; 5 Zeichen: Wortanfang;
+# ab 6 Zeichen: auch im zusammengesetzten Wort („Insulingabe“). Erlaubt, wenn der Begriff im Material steht.
+MEDICAL_TERMS = (
+    "ibuprofen", "paracetamol", "metamizol", "novalgin", "diclofenac", "aspirin", "ass", "insulin", "marcumar",
+    "phenprocoumon", "heparin", "clexane", "metformin", "thyroxin", "cortison", "kortison", "prednisolon", "morphin",
+    "fentanyl", "oxycodon", "tilidin", "tramadol", "haloperidol", "risperidon", "quetiapin", "olanzapin", "melperon",
+    "pipamperon", "lorazepam", "tavor", "diazepam", "citalopram", "sertralin", "mirtazapin", "furosemid", "torasemid",
+    "digitoxin", "levodopa", "methylphenidat", "ritalin", "antibiotik", "schmerzmittel", "beruhigungsmittel",
+    "neuroleptik", "antidepressiv", "psychopharmak", "diabetes", "demenz", "alzheimer", "parkinson", "depression",
+    "schizophrenie", "psychose", "epilepsie", "apoplex", "schlaganfall", "herzinfarkt", "herzinsuffizienz",
+    "niereninsuffizienz", "copd", "asthma", "pneumonie", "dekubitus", "harnwegsinfekt", "sepsis", "thrombose",
+    "embolie", "hypertonie", "hypotonie", "hypoglykämie", "hyperglykämie", "delir", "adhs", "autismus", "karzinom",
+    "krebs", "tumor", "fraktur", "covid", "influenza", "hepatitis", "hiv", "mrsa", "inkontinenz", "dysphagie",
+    "exsikkose", "anämie", "arthrose", "osteoporose", "borderline", "suizidal",
+)
+# Wirkstoff- und Diagnose-Endungen (Wörter ab 7 Zeichen, die so nicht im Material stehen)
+MEDICAL_SUFFIXES = ("prazol", "olol", "pril", "sartan", "statin", "mycin", "cillin", "azepam", "oxacin", "cyclin",
+                    "dipin", "setron", "parin", "xaban", "gliptin", "semid", "thiazid", "itis")
+# Zahl mit Einheit (auf kleingeschriebenem Text)
+_DOSE = re.compile(r"(?<![0-9.,])([0-9]+(?:[.,][0-9]+)?)\s*(mg/dl|mmol/l|mmhg|mg|µg|mcg|ml|i\.\s?e\.|ie|einheiten|"
+                   r"kg|g|liter|l|tbl\.?|tabletten|tablette|tropfen|hübe|hub|°c|%)(?![^\W\d_])")
+_UNIT_NORM = {"i.e.": "ie", "i. e.": "ie", "einheiten": "ie", "tbl.": "tbl", "tabletten": "tbl", "tablette": "tbl",
+              "hübe": "hub", "liter": "l"}
+_WORD = re.compile(r"[^\W\d_]+")
+
+
+def _dose_key(mt: re.Match) -> tuple[str, str]:
+    unit = mt.group(2)
+    return mt.group(1).replace(",", "."), _UNIT_NORM.get(unit, unit)
+
+
+@dataclass
+class MedicalIndex:
+    low: str
+    doses: set
+
+
+def medical_index(source: str) -> MedicalIndex:
+    low = source.lower()
+    return MedicalIndex(low, {_dose_key(mt) for mt in _DOSE.finditer(low)})
+
+
+def _medical_term(word: str) -> str | None:
+    for t in MEDICAL_TERMS:
+        if (len(t) < 5 and word == t) or (len(t) == 5 and word.startswith(t)) or (len(t) > 5 and t in word):
+            return t
+    return None
+
+
+def medical_problems(sentence: str, words: set[str], med: MedicalIndex) -> list[str]:
+    """Medikamente, Diagnosen und Mengen mit Einheit, die nicht im Material stehen."""
+    low = sentence.lower()
+    out = [mt.group(0) for mt in _DOSE.finditer(low) if _dose_key(mt) not in med.doses]
+    for w in _WORD.findall(low):
+        t = _medical_term(w)
+        if t is not None:
+            if t not in med.low:
+                out.append(w)
+        elif len(w) >= 7 and w.endswith(MEDICAL_SUFFIXES) and w not in words:
+            out.append(w)
+    return out
+
+
+# ---- Eingrenzung auf eine Person: keine Angaben über andere Klienten
+
+CLIENT_TITLES = {"frau", "herr", "herrn", "fr", "hr"}
+# „Frau Kaiser“, „Herrn Yilmaz“, „Fr. M.“ (Anrede für Klienten; Dr./Prof. gelten als Fachleute)
+_CLIENT_NAME = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?|Fr\.|Hr\.)\s+([A-ZÄÖÜ](?:[a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?|\.))")
+
+
+@dataclass
+class PersonFilter:
+    allowed: set          # Namensteile der Person aus role und der Mitarbeitenden (kleingeschrieben)
+    others: list          # sensible Begriffe, die andere Personen bezeichnen
+
+
+def _role_tokens(role: str) -> set[str]:
+    return {w for w in _words_lower(role) if w not in _TITLES and w not in CLIENT_TITLES}
+
+
+def staff_tokens(m: Meeting) -> set[str]:
+    """Namensteile der Mitarbeitenden: Sprecher und Zuständige (ohne „alle“)."""
+    names = participants(m) + [s.name for s in m.speakers] + [t.owner for t in m.tasks]
+    return {w for n in names for w in _words_lower(n)
+            if len(w) >= 2 and w not in _TITLES and w not in CLIENT_TITLES and w not in COMMON_OWNERS}
+
+
+def person_terms(m: Meeting, source: str) -> list[str]:
+    """Sensible Begriffe, die Personen bezeichnen: mit Anrede („Frau …“) oder im Material mit Anrede genannt."""
+    titled = {mt.group(1).rstrip(".").lower() for mt in _CLIENT_NAME.finditer(source)}
+    out = []
+    for t in (x.strip() for x in m.sensitive_terms):
+        ws = _words_lower(t)
+        if len(t) >= 2 and ws and (ws[0] in CLIENT_TITLES or any(w in titled for w in ws)):
+            out.append(t)
+    return sorted(dict.fromkeys(out), key=lambda t: (-len(t), t))
+
+
+def person_filter(m: Meeting, role: str, source: str) -> PersonFilter | None:
+    """Filter für einen Entwurf über eine Person; None bei leerer role oder einem Bereich („Wohnbereich 2“)."""
+    if not role.strip():
+        return None
+    mine = _role_tokens(role)
+    terms = person_terms(m, source)
+    term_tokens = {w for t in terms for w in _words_lower(t) if w not in CLIENT_TITLES}
+    if not (CLIENT_TITLES & set(_words_lower(role))) and not (mine & term_tokens):
+        return None
+    allowed = mine | staff_tokens(m)
+    role_l = role.lower()
+    others = [t for t in terms if t.lower() not in role_l
+              and not ({w for w in _words_lower(t) if w not in CLIENT_TITLES} & allowed)]
+    return PersonFilter(allowed, others)
+
+
+def _has_term(low: str, term: str) -> bool:
+    return re.search(r"(?<![^\W_])" + re.escape(term) + r"(?![^\W_])", low) is not None
+
+
+def person_problems(sentence: str, pf: PersonFilter) -> list[str]:
+    """Andere Personen in einem Satz (leer = in Ordnung)."""
+    low = sentence.lower()
+    out = [t for t in pf.others if _has_term(low, t.lower())]
+    for mt in _CLIENT_NAME.finditer(sentence):
+        name = mt.group(1)
+        if name.endswith("."):
+            ok = any(a.startswith(name[0].lower()) for a in pf.allowed)
+        else:
+            ok = _known(name, pf.allowed)
+        if not ok:
+            out.append(mt.group(0))
+    return out
+
+
+def ground(text: str, source: str, forbidden: list[str] | None = None, medical: bool = False,
+           persons: PersonFilter | None = None) -> tuple[str | None, list[str]]:
+    """Entfernt Sätze mit Namen/Zahlen, die nicht im Material stehen. None = Fassung verwerfen.
+
+    medical: zusätzlich Medikamente, Diagnosen und Mengen mit Einheit prüfen (Pflegebericht, Arztbrief).
+    persons: Eingrenzung auf eine Person; Sätze und ganze Abschnitte („## Herr Y.“) über andere Personen
+    fallen weg, zählen aber nicht als Erfundenes."""
     words, nums = source_index(source)
+    med = medical_index(source) if medical else None
     forbidden = forbidden or []
-    kept_lines, dropped, total = [], [], 0
+    kept_lines, dropped, total, invented = [], [], 0, 0
+    skip = False
     for line in text.split("\n"):
         if not line.strip():
             kept_lines.append("")
             continue
+        if persons is not None:
+            if line.lstrip().startswith("#"):
+                skip = bool(person_problems(line, persons))
+            if skip:
+                dropped.append(line)
+                log.info("Fassung: Abschnitt über andere Person entfernt")
+                continue
         parts = _SENTENCE.split(line)
         keep = []
         for p in parts:
-            total += 1
             bad = sentence_problems(p, words, nums, forbidden)
+            if med is not None:
+                bad += medical_problems(p, words, med)
             if bad:
+                total += 1
+                invented += 1
                 dropped.append(p)
                 log.info("Fassung: Satz ohne Beleg entfernt (%s)", ", ".join(bad))
+            elif persons is not None and person_problems(p, persons):
+                dropped.append(p)
+                log.info("Fassung: Satz über andere Person entfernt")
             else:
+                total += 1
                 keep.append(p)
         if keep:
             kept_lines.append(" ".join(keep))
     out = re.sub(r"\n{3,}", "\n\n", "\n".join(kept_lines)).strip()
-    if not out or len(dropped) * 2 > total:
+    if not out or invented * 2 > total:
         return None, dropped
     return out, dropped
+
+
+def finish(kind: str, text: str) -> str:
+    """Nachbearbeitung je Art: Arztbrief-Entwurf beginnt immer mit dem Prüfvermerk."""
+    if kind == "arztbrief" and not text.startswith(ARZTBRIEF_MARK):
+        return ARZTBRIEF_MARK + "\n\n" + text
+    return text
 
 
 def clean_output(raw: str) -> str:
@@ -536,12 +767,13 @@ def generate(m: Meeting, r: VersionRequest, llm, model_name: str = "", date: str
     head, rules = prompt_parts(m, r.kind, r.role, lang, date, llm.context_size)
     system, user = SYSTEM, head + "\n\n" + rules
     source = head + "\n" + r.role
-    forbidden = redact_terms(m, r.role) if is_external(r.role) else []
+    forbidden = redact_terms(m, r.role) if is_external_for(r.kind, r.role) else []
+    persons = person_filter(m, r.role, head) if r.kind in FACH_KINDS else None
     for temp in (0.2, 0.0):
         raw = llm.complete(system, user, MAX_TOKENS[r.kind], temp, None, progress)
-        text, dropped = ground(clean_output(raw), source, forbidden)
+        text, dropped = ground(clean_output(raw), source, forbidden, r.kind in STRICT_KINDS, persons)
         if text is not None:
-            return _new(m, r, lang, text, model_name)
+            return _new(m, r, lang, finish(r.kind, text), model_name)
         log.info("Fassung %s verworfen (%d Sätze ohne Beleg)", r.kind, len(dropped))
     return None
 
@@ -590,3 +822,156 @@ def generate_all(m: Meeting, reqs: list[VersionRequest], llm, model_name: str = 
             stats["erstellt"] += 1
             out.append(v)
     return out, stats
+
+
+# ------------------------------------------------------------------ Text fürs Fachsystem
+
+FACH_CUT = "(gekürzt)"
+_MD_BOLD = re.compile(r"\*\*(.+?)\*\*|__(.+?)__")
+_MD_ITALIC = re.compile(r"(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])")
+_MD_CODE = re.compile(r"`([^`]*)`")
+_MD_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+_MD_HEADING = re.compile(r"^\s*(#{1,6})\s+(.*)$")
+_MD_BULLET = re.compile(r"^(\s*)[-*•]\s+(.*)$")
+_MD_RULE = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$")
+
+
+def _inline_plain(s: str) -> str:
+    s = _MD_LINK.sub(lambda mt: f"{mt.group(1)} ({mt.group(2)})", s)
+    s = _REF_OUT.sub("", s)
+    s = _MD_BOLD.sub(lambda mt: mt.group(1) if mt.group(1) is not None else mt.group(2), s)
+    s = _MD_ITALIC.sub(lambda mt: mt.group(1), s)
+    return _MD_CODE.sub(lambda mt: mt.group(1), s).rstrip()
+
+
+def _cut_at_sentence(text: str, budget: int) -> str:
+    """Höchstens budget Zeichen, an Satz- oder Zeilenende abgeschnitten (sonst am Wortende)."""
+    head = text[:budget]
+    best = -1
+    for i, c in enumerate(head):
+        nxt = text[i + 1] if i + 1 < len(text) else ""
+        if c == "\n":
+            best = i
+        elif c in ".!?" and (nxt == "" or nxt in " \n") and not (i > 0 and head[i - 1] in "0123456789" and nxt == " "):
+            best = i + 1
+    if best <= 0:
+        best = head.rfind(" ")
+    if best <= 0:
+        best = budget
+    return head[:best].rstrip()
+
+
+def to_fachsystem_text(version_text: str, max_chars: int | None = None, sections_style: str = "plain",
+                       crlf: bool = False) -> str:
+    """Text einer Fassung ohne Markdown, zum Einfügen in Felder von Pflege-, Praxis- oder Jugendhilfesoftware.
+
+    Überschriften werden zu „ÜBERSCHRIFT:“-Zeilen (sections_style "plain") bzw. „Überschrift:“ ("label"),
+    Stichpunkte zu „– “, Belegnummern [n] und Hervorhebungen fallen weg. crlf: Windows-Zeilenenden.
+    max_chars: harte Grenze (CRLF zählt zwei Zeichen); gekürzt wird am Satzende, mit Vermerk „(gekürzt)“."""
+    if sections_style not in ("plain", "label"):
+        raise ValueError(f"sections_style: {sections_style}")
+    out: list[str] = []
+    for raw in version_text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = raw.rstrip()
+        if line.lstrip().startswith("```") or _MD_RULE.match(line):
+            continue
+        line = re.sub(r"^\s*>\s?", "", line)
+        h = _MD_HEADING.match(line)
+        b = _MD_BULLET.match(line)
+        if h:
+            title = _inline_plain(h.group(2)).strip().rstrip(":").strip()
+            if not title:
+                continue
+            if out and out[-1] != "":
+                out.append("")
+            out.append((title.upper() if sections_style == "plain" else title) + ":")
+        elif b:
+            out.append(f"{b.group(1)}– {_inline_plain(b.group(2)).strip()}")
+        else:
+            out.append(_inline_plain(line))
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+    nl = "\r\n" if crlf else "\n"
+
+    def size(t: str) -> int:
+        return len(t) + (t.count("\n") if crlf else 0)
+    if max_chars is not None and size(text) > max_chars:
+        budget = max_chars - size("\n" + FACH_CUT)
+        cut = _cut_at_sentence(text, budget) if budget > 0 else ""
+        while cut and size(cut) > budget:            # CRLF zählt doppelt: weiter kürzen
+            cut = _cut_at_sentence(cut, len(cut) - 1)
+        lines = cut.split("\n")
+        while lines and lines[-1].endswith(":"):     # keine Überschrift ohne Text am Ende
+            lines.pop()
+        cut = "\n".join(lines).rstrip()
+        text = cut + "\n" + FACH_CUT if cut else FACH_CUT[:max(0, max_chars)]
+    return text.replace("\n", nl)
+
+
+# Felder je Art für „Feld für Feld kopieren“: (Bezeichnung, Überschriften im Text, kleingeschrieben)
+FIELDS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
+    "hilfeplan": [("Ausgangslage", ("ausgangslage",)), ("Ziele", ("ziele", "ziel")),
+                  ("Hilfen", ("vereinbarte hilfen", "hilfen")),
+                  ("Zuständigkeiten", ("zuständigkeiten", "zuständigkeit")),
+                  ("Nächster Termin", ("nächster termin", "termin"))],
+    "arztbrief": [("Anlass", ("anlass",)),
+                  ("Anamnese/Verlauf", ("anamnese und verlauf", "anamnese/verlauf", "anamnese", "verlauf")),
+                  ("Befunde", ("befunde", "befund")), ("Beurteilung", ("beurteilung",)),
+                  ("Procedere", ("procedere", "prozedere", "weiteres vorgehen"))],
+}
+# Text vor der ersten Überschrift
+PREAMBLE_LABEL = {"pflegebericht": "Verlauf", "hilfeplan": "Vorbemerkung", "arztbrief": "Hinweis",
+                  "uebergabe_bericht": "Allgemein"}
+# Kopfzeilen „Schlüssel: Wert“ am Anfang, die eigene Felder werden
+HEADER_FIELDS = {"pflegebericht": ("Datum",), "email": ("Betreff",), "aktenvermerk": ("Datum", "Anwesend", "Betreff")}
+_HEADER_LINE = re.compile(r"^\s*([^:]{1,30}):\s*(.*)$")
+_SECTION = re.compile(r"^\s*#{1,2}\s+(.*)$")
+
+
+def _sections(text: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
+    pre: list[str] = []
+    secs: list[tuple[str, list[str]]] = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        h = _SECTION.match(line)
+        if h:
+            secs.append((_inline_plain(h.group(1)).strip().rstrip(":").strip(), []))
+        elif secs:
+            secs[-1][1].append(line)
+        else:
+            pre.append(line)
+    return pre, secs
+
+
+def field_map(v: MeetingVersion) -> list[tuple[str, str]]:
+    """Fassung als geordnete Felder (Bezeichnung, Text ohne Markdown) zum Kopieren ins Fachsystem.
+
+    Hilfeplan und Arztbrief haben feste Felder (immer alle, leer wenn nichts dasteht, unbekannte
+    Abschnitte dahinter); sonst wird jeder Abschnitt „## …“ ein Feld. Kopfzeilen wie „Datum: …“
+    (Pflegebericht) werden eigene Felder, Text vor der ersten Überschrift ein Feld davor."""
+    pre, secs = _sections(v.text)
+    out: list[tuple[str, str]] = []
+    keys = HEADER_FIELDS.get(v.kind, ())
+    while pre and not pre[0].strip():
+        pre.pop(0)
+    while pre and keys:
+        mt = _HEADER_LINE.match(pre[0])
+        if not mt or mt.group(1).strip() not in keys:
+            break
+        out.append((mt.group(1).strip(), _inline_plain(mt.group(2)).strip()))
+        pre.pop(0)
+    body = to_fachsystem_text("\n".join(pre))
+    if body:
+        out.append((PREAMBLE_LABEL.get(v.kind, label(v)), body))
+    fixed = FIELDS.get(v.kind)
+    if fixed is None:
+        return out + [(h or label(v), to_fachsystem_text("\n".join(ls))) for h, ls in secs]
+    texts: dict[str, list[str]] = {name: [] for name, _ in fixed}
+    extra: list[tuple[str, str]] = []
+    for h, ls in secs:
+        hl = h.lower()
+        name = next((n for n, aliases in fixed if any(hl == a or hl.startswith(a) for a in aliases)), None)
+        t = to_fachsystem_text("\n".join(ls))
+        if name is None:
+            extra.append((h, t))
+        elif t:
+            texts[name].append(t)
+    return out + [(name, "\n".join(texts[name])) for name, _ in fixed] + extra

@@ -4,6 +4,7 @@ import de.protokollki.data.Csv
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingVersion
 import de.protokollki.data.TaskItem
+import de.protokollki.engine.Versions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.charset.Charset
@@ -123,10 +124,17 @@ object Fachsystem {
     fun build(m: Meeting, kind: String, organization: String = ""): Doc {
         val k = kind(kind)
         val v = if (k.key == "protokoll") null else versionFor(m, k.key)
-        val sections = if (v != null) sectionsFromText(v.text, k.label) else fallbackSections(m, k.key)
+        val sections = if (v != null) versionSections(v, k.label) else fallbackSections(m, k.key)
         return Doc(k, m.title.trim().ifEmpty { "Besprechung" }, m.createdAt, m.minuteTaker.trim(), organization.trim(),
             participants(m), sections, v != null)
     }
+
+    private val HEAD_KEYS = setOf("Datum", "Betreff")      // stehen schon im Kopf des Dokuments
+
+    /** Felder der Fassung wie [Versions.fieldMap] (ohne leere und ohne Kopfdaten), sonst nach Überschriften. */
+    fun versionSections(v: MeetingVersion, defaultTitle: String): List<Section> =
+        Versions.fieldMap(v).filter { it.second.isNotBlank() && it.first !in HEAD_KEYS }.map { Section(it.first, it.second) }
+            .ifEmpty { sectionsFromText(v.text, defaultTitle) }
 
     private val HEADING_MD = Regex("^#{1,6}\\s+(.+?)\\s*#*$")
     private val HEADING_COLON = Regex("^([A-ZÄÖÜ][^:.!?]{1,60}):$")

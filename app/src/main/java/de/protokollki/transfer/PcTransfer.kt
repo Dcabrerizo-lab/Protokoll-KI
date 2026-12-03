@@ -31,10 +31,11 @@ object PcTransfer {
      * Erstellt die Austauschdatei im Export-Ordner (für Teilen über den FileProvider).
      * [compressAudio]: Aufnahme als AAC statt WAV (Hausserver, ~15 statt 115 MB je Stunde); klappt
      * das Komprimieren nicht, kommt wie bisher die WAV-Datei hinein. [onProgress] (Anteil des
-     * Komprimierens) -> false bricht ab.
+     * Komprimierens) -> false bricht ab. [versions]: weitere Fassungen, die PC/Hausserver mit erzeugen sollen.
      */
     suspend fun createPackage(
         context: Context, m: Meeting, compressAudio: Boolean = false,
+        versions: List<de.protokollki.engine.Versions.Request> = emptyList(),
         onProgress: (Float) -> Boolean = { true },
     ): File = withContext(Dispatchers.IO) {
         val dir = Exporter.exportDir(context)
@@ -42,7 +43,7 @@ object PcTransfer {
         val tmp = File(dir, file.name + ".tmp")
         val compressed = if (compressAudio) compressForUpload(context, m, onProgress) else null
         try {
-            tmp.outputStream().use { writeTo(it, m, compressed) }
+            tmp.outputStream().use { writeTo(it, m, compressed, versions) }
             Exporter.moveInto(tmp, file)
         } catch (e: Exception) {
             tmp.delete()
@@ -81,7 +82,8 @@ object PcTransfer {
     fun share(context: Context, file: File, m: Meeting) =
         Exporter.shareFile(context, file, PcPackage.MIME, m.title, "An PC senden")
 
-    private fun writeTo(out: java.io.OutputStream, m: Meeting, compressed: File? = null) {
+    private fun writeTo(out: java.io.OutputStream, m: Meeting, compressed: File? = null,
+                        versions: List<de.protokollki.engine.Versions.Request> = emptyList()) {
         val s = AppSettings.state.value
         val open = if (s.trackTasks) TaskTracker.candidatesFor(m).map { (om, t) ->
             PcPackage.OpenTaskRef(t.id, om.id, t.text, t.owner)
@@ -90,7 +92,7 @@ object PcTransfer {
                 de.protokollki.data.DecisionRegister.promptText(e), de.protokollki.data.DecisionRegister.promptOwner(e))
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
-            listOfNotNull(m.templateChoice.custom))
+            listOfNotNull(m.templateChoice.custom), versions)
         if (compressed != null) {
             compressed.inputStream().use { PcPackage.write(out, info, it, PcPackage.AUDIO_M4A) }
             return

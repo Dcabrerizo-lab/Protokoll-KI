@@ -25,7 +25,7 @@ TZ = "Europe/Berlin"
 DAY = 24 * 3600 * 1000
 NOON = 1795435200000          # 2026-11-23 12:00 UTC
 
-PFLEGE_TEXT = """Pflegebericht
+PFLEGE_TEXT = """Datum: 23.11.2026
 
 ## Themenfeld 3: Krankheitsbezogene Anforderungen
 - Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.
