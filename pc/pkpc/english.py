@@ -10,8 +10,9 @@ import json
 import re
 from datetime import date, datetime, timedelta
 
+from . import context
 from . import generator as g
-from .model import Segment, Speaker, Summary, TaskItem, template_of
+from .model import Segment, Speaker, Summary, TaskItem, highlighted_segments, template_of
 from .templates import CustomTemplate, clean_title
 
 # ---------------------------------------------------------------- Prompts (wortgleich mit EnglishProtocol.kt)
@@ -40,6 +41,8 @@ TEMPLATE_RULES = {
     'TELEFONAT': 'Template phone call/call note: conversation between two people. Topics with these titles, as far as discussed: "Reason for the call", "Points discussed", "Agreements", "Call-back and next steps". For every statement and commitment state clearly which of the two people makes it. Take over phone numbers, dates and deadlines exactly as stated.',
     'SUPERVISION': 'Template supervision: one topic per case or concern with the title "Case: <initials>" or "Concern: <short title>". Points, as far as discussed: "Question: …", "Insights: …", "Next steps: …". Never full names of clients, patients or residents, only initials (e.g. "Ms M."). Personal matters within the team only in substance and without judgement.',
 }
+MARKED_RULE = "Marked as important by the user during the recording: lines %s. Their content must appear in the minutes, without inventing anything."
+
 TEMPLATE_LABELS = {
     'ALLGEMEIN': 'General',
     'DIENSTBESPRECHUNG': 'Team meeting',
@@ -466,7 +469,8 @@ def clients(segments: list[Segment], staff: set[str], all_titled: bool) -> list[
 
 def generate(gen, title: str, date_millis: int, segments: list[Segment], speakers: list[Speaker],
              want_summary: bool, agenda: list[str], open_tasks: list, template: str, vocabulary: list[str],
-             custom: CustomTemplate | None, progress) -> "g.Result":
+             custom: CustomTemplate | None, progress, highlights: list[float] | None = None,
+             notes: list | None = None) -> "g.Result":
     names = {s.id: s.name for s in speakers}
     segments = [Segment(s.speaker_id, s.start, s.end, snap_names(normalize_titles(s.text), vocabulary)) for s in segments]
 
@@ -474,6 +478,7 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         return names.get(i, f"Person {i + 1}")
 
     lines = [f"[{i}] {name_of(s.speaker_id)}: {s.text}" for i, s in enumerate(segments)]
+    marked = highlighted_segments(segments, highlights or [])
     participants = list(dict.fromkeys(name_of(s.speaker_id) for s in segments))
     dt = datetime.fromtimestamp(date_millis / 1000)
     date_text = f"{_WEEKDAYS[dt.weekday()].capitalize()}, {dt.day} {_MONTHS[dt.month - 1].capitalize()} {dt.year}"
@@ -490,6 +495,12 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         header += "\nAgenda:\n" + "".join(f"Item {i + 1}: {t}\n" for i, t in enumerate(agenda))
     if open_tasks:
         header += "\nOpen tasks from earlier meetings:\n" + "".join(f"{t.key}: {t.text} ({t.owner})\n" for t in open_tasks)
+    # Während der Aufnahme markierte Stellen und Notizen/Fotos (hinter dem vorberechneten Anfang)
+    if marked:
+        header += "\n" + MARKED_RULE % ", ".join(f"[{i}]" for i in sorted(marked))
+    block = context.prompt_block(notes or [], segments, "en")
+    if block:
+        header += "\n" + block
     header = header.rstrip()
     head = g.template_head(custom_rule(custom) if custom is not None else None, header)
 
@@ -605,8 +616,11 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
     sens = g._distinct_ci(sens)
     # "Kruger" neben "Mr Kruger": nur die längere Angabe
     sens = [x for x in sens if not any(u != x and len(u) > len(x) and re.search(rf"(?<![^\W\d_]){re.escape(x.lower())}(?![^\W\d_])", u.lower()) for u in sens)]
+    final_tasks = g.dedupe(tasks)
+    if want_summary:
+        summary = context.ensure_highlights(summary, segments, marked, final_tasks, "en")
     progress(1.0, "Fertig")
-    return g.Result(summary, g.dedupe(tasks), completed, {t.task_id: done_keys.get(t.key, -1) for t in completed},
+    return g.Result(summary, final_tasks, completed, {t.task_id: done_keys.get(t.key, -1) for t in completed},
                     g._distinct_ci(sens))
 
 
@@ -620,7 +634,7 @@ TEXTS = {
     "Stand offener Aufgaben aus früheren Besprechungen": "Status of open tasks from earlier meetings",
     "Zusammenfassung": "Summary", "Noch keine Zusammenfassung vorhanden.": "No summary yet.",
     "Besprochene Themen": "Topics discussed", "Keine": "None", "Thema": "Topic", "Beschlüsse": "Decisions",
-    "Offene Punkte": "Open points", "Wortlaut": "Verbatim", "Kein Transkript vorhanden.": "No transcript available.",
+    "Offene Punkte": "Open points", "Notizen und Fotos": "Notes and photos", "Wortlaut": "Verbatim", "Kein Transkript vorhanden.": "No transcript available.",
     "Ort, Datum": "Place, date", "Einrichtung": "Organisation", "Uhrzeit": "Time", "Ort": "Place",
     "Ergebnisprotokoll": "Summary minutes", "Wortprotokoll": "Verbatim minutes",
     "Protokoll der Dienstbesprechung": "Minutes of the team meeting",

@@ -71,7 +71,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                 openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
             }
             // Während der Aufnahme markierte Stellen und Notizen/Fotos (hinter dem vorberechneten Anfang)
-            if (marked.isNotEmpty()) append("\n").append(MARKED_RULE.format(marked.joinToString(", ") { "[$it]" }))
+            if (marked.isNotEmpty()) append("\n").append(MARKED_RULE.format(marked.sorted().joinToString(", ") { "[$it]" }))
             MeetingContext.promptBlock(notes, segments, Lang.EN).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
         }.trimEnd()
         val head = ProtocolGenerator.templateHead(custom?.let { customRule(it) }, header)

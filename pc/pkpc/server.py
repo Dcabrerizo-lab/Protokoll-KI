@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__, branchen, catalog, core, hardware, package, recorder
-from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json
+from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_to_json, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
 log = logging.getLogger("pkpc")
@@ -151,6 +151,7 @@ class App:
         d["folder"] = self.lib.extra.get(mid, {}).get("folder", "")
         d["hasAudio"] = bool(m.audio_file) and Path(m.audio_file).exists()
         d["timing"] = self.lib.extra.get(mid, {}).get("timing", {})
+        d["markedSegments"] = sorted(m.highlighted_segment_indices())
         return d
 
     # ------------------------------------------------------------ Aktionen
@@ -352,12 +353,25 @@ def make_handler(app: App):
             m = re.fullmatch(r"/api/audio/([\w-]+)", p)
             if m:
                 return self._audio(m.group(1))
+            m = re.fullmatch(r"/api/photo/([\w-]+)/(notes/[A-Za-z0-9._-]{1,80})", p)
+            if m:
+                return self._photo(m.group(1), m.group(2))
             if p == "/api/devices":
                 return self._json(recorder.devices())
             m = re.fullmatch(r"/api/legal/(datenschutz|lizenzen|impressum)", p)
             if m:
                 return self._json({"text": legal_text(m.group(1))})
             return self._json({"error": "not found"}, 404)
+
+        def _photo(self, mid: str, name: str):
+            """Foto einer Notiz aus dem Ordner der Besprechung (nur notes/<name>.jpg|png)."""
+            mt = app.lib.get(mid)
+            if not mt or not safe_note_image(name) or not any(n.image == name for n in mt.notes):
+                return self._json({"error": "not found"}, 404)
+            f = app.lib.root / mid / name
+            if not f.is_file():
+                return self._json({"error": "not found"}, 404)
+            self._send(200, f.read_bytes(), "image/png" if name.endswith(".png") else "image/jpeg")
 
         def _audio(self, mid: str):
             mt = app.lib.get(mid)

@@ -10,6 +10,8 @@ Ein ZIP-Archiv mit
   Statt audio.wav darf audio.m4a (AAC) oder audio.opus stehen: so schickt das Handy die Aufnahme
   an den Hausserver (rund 15 statt 115 MB je Stunde, wichtig über 4G/5G). Beim Lesen wird sie
   wieder zu audio.wav (16 kHz mono); ältere Leser übergehen den unbekannten Eintrag.
+- notes/<id>.jpg: Fotos der Notizen (Meeting.notes[].image), vor der Tonspur; nur einfache Namen
+  unter notes/ werden gelesen (kein Pfad außerhalb des Besprechungsordners).
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import templates as tpl
-from .model import Meeting, meeting_from_json, meeting_to_json
+from .model import Meeting, meeting_from_json, meeting_to_json, safe_note_image
 
 EXT = ".protokoll"
 FORMAT = "protokoll-ki"
@@ -54,8 +56,11 @@ def meeting_id(path: str | Path) -> str | None:
         return None
 
 
-def read(path: str | Path, audio_target: Path | None) -> Package:
-    """Liest das Paket; audio.wav wird (falls vorhanden) nach audio_target entpackt."""
+def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = None) -> Package:
+    """Liest das Paket; audio.wav wird (falls vorhanden) nach audio_target entpackt.
+
+    Fotos der Notizen landen in photo_dir (Standard: Ordner von audio_target) unter notes/.
+    """
     with zipfile.ZipFile(path) as z:
         info = json.loads(z.read("protokoll.json").decode("utf-8"))
         if info.get("format") != FORMAT:
@@ -64,6 +69,13 @@ def read(path: str | Path, audio_target: Path | None) -> Package:
             raise ValueError("Diese Datei stammt aus einer neueren Version. Bitte Protokoll KI aktualisieren.")
         m = meeting_from_json(info["meeting"])
         names = z.namelist()
+        photos = photo_dir if photo_dir is not None else (audio_target.parent if audio_target is not None else None)
+        if photos is not None:
+            for n in names:
+                if safe_note_image(n):
+                    (photos / "notes").mkdir(parents=True, exist_ok=True)
+                    with z.open(n) as src, open(photos / n, "wb") as out:
+                        _copy(src, out)
         if audio_target is not None and "audio.wav" in names:
             audio_target.parent.mkdir(parents=True, exist_ok=True)
             with z.open("audio.wav") as src, open(audio_target, "wb") as out:
@@ -94,7 +106,8 @@ def _copy(src, out) -> None:
         out.write(b)
 
 
-def write(path: str | Path, pkg: Package, audio: Path | None) -> Path:
+def write(path: str | Path, pkg: Package, audio: Path | None, photo_dir: Path | None = None) -> Path:
+    """Schreibt das Paket; Fotos der Notizen aus photo_dir (Ordner der Besprechung), falls vorhanden."""
     path = Path(path)
     tmp = path.with_suffix(path.suffix + ".tmp")
     info = {
@@ -108,6 +121,11 @@ def write(path: str | Path, pkg: Package, audio: Path | None) -> Path:
         info["templates"] = [tpl.to_json(t) for t in pkg.templates]
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         z.writestr("protokoll.json", json.dumps(info, ensure_ascii=False, indent=1))
+        if photo_dir is not None:
+            for n in pkg.meeting.notes:
+                f = Path(photo_dir) / n.image if n.image and safe_note_image(n.image) else None
+                if f is not None and f.is_file():
+                    z.write(f, n.image, compress_type=zipfile.ZIP_STORED)   # JPEG ist schon gepackt
         if audio is not None and Path(audio).exists():
             z.write(audio, "audio.wav")
     tmp.replace(path)

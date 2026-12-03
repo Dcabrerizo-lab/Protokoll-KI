@@ -433,7 +433,7 @@ class Processor:
                 # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
                 vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain())
                 if lang == "de" else self.vocab(mid),
-                highlights=m.highlights,
+                highlights=m.highlights, notes=m.notes,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
         finally:
@@ -474,14 +474,14 @@ class Processor:
             except OSError:
                 pass
         custom = self.lib.custom_template(m)
-        files = export.export_all(m, folder, self.settings.value.organization, custom)
+        files = export.export_all(m, folder, self.settings.value.organization, custom, self.lib.dir_for(m.id))
         ex = self.lib.extra.get(m.id, {})
         pkg = package.Package(m, ex.get("language") or self.settings.value.language,
                               self.vocab(m.id), self.settings.value.organization, created_by="pc",
                               templates=[custom] if custom else [])
         audio_path = Path(m.audio_file) if m.audio_file and Path(m.audio_file).exists() else None
         phone = package.write(folder / f"{export.sanitize_file_name(m.title)} (fürs Handy){package.EXT}",
-                              pkg, audio_path)
+                              pkg, audio_path, self.lib.dir_for(m.id))
         out = {k: str(v) for k, v in files.items()} | {"phone": str(phone)}
         self.lib.save(m, {"folder": str(folder), "files": out})
         return out

@@ -4,6 +4,7 @@ So kann eine Besprechung ohne Umwandlung zwischen Handy und PC hin- und hergehen
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field, replace
 
@@ -94,6 +95,60 @@ class Topic:
 
 
 @dataclass
+class MeetingNote:
+    """Notiz oder Foto zu einer Stelle der Besprechung (wie MeetingNote in Model.kt).
+
+    image: Dateiname im Ordner der Besprechung ("notes/<id>.jpg"), None = reine Textnotiz;
+    ocr: auf dem Handy erkannter Text des Fotos.
+    """
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    at_sec: float = 0.0
+    text: str = ""
+    image: str | None = None
+    ocr: str = ""
+    created_at: int = 0
+
+    @property
+    def is_photo(self) -> bool:
+        return self.image is not None
+
+
+_NOTE_IMAGE = re.compile(r"notes/[A-Za-z0-9._-]{1,80}\.(jpg|jpeg|png)")
+
+
+def safe_note_image(name: str | None) -> bool:
+    """Erlaubte Bildnamen: "notes/<name>.jpg|png" ohne Pfadanteile (wie safeNoteImage in Model.kt)."""
+    return bool(name) and _NOTE_IMAGE.fullmatch(name) is not None and ".." not in name
+
+
+def notes_to_json(notes: list[MeetingNote]) -> list[dict]:
+    return [{"id": n.id, "at": float(n.at_sec), "text": n.text, "image": n.image, "ocr": n.ocr,
+             "createdAt": n.created_at} for n in notes]
+
+
+def notes_from_json(a) -> list[MeetingNote]:
+    out = []
+    for i, n in enumerate(a or []):
+        if not isinstance(n, dict):
+            continue
+        try:
+            at = float(n.get("at") or 0.0)
+        except (TypeError, ValueError):
+            at = 0.0
+        if at != at or at < 0:
+            at = 0.0
+        img = n.get("image")
+        img = str(img) if img is not None and safe_note_image(str(img)) else None
+        try:
+            created = int(n.get("createdAt") or 0)
+        except (TypeError, ValueError):
+            created = 0
+        out.append(MeetingNote(str(n.get("id") or "") or f"note-{i}", at, str(n.get("text") or ""), img,
+                               str(n.get("ocr") or ""), created))
+    return out
+
+
+@dataclass
 class Summary:
     overview: str = ""
     topics: list[Topic] = field(default_factory=list)
@@ -136,6 +191,8 @@ class Meeting:
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
+    notes: list[MeetingNote] = field(default_factory=list)  # Notizen und Fotos (Kontext fürs Protokoll)
+    phone_call: bool = False                                 # Telefonat (Lautsprecher/Anrufaufnahme)
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -202,6 +259,8 @@ def _meeting_json(m: Meeting) -> dict:
         "templateChosen": m.template_chosen,
         "templateAuto": m.template_auto,
         "highlights": [float(h) for h in m.highlights],
+        "notes": notes_to_json(m.notes),
+        "phoneCall": m.phone_call,
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
         "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
@@ -287,6 +346,8 @@ def meeting_from_json(o: dict) -> Meeting:
         template_auto=bool(o.get("templateAuto")),
         language=str(o.get("language") or ""),
         highlights=_floats(o.get("highlights")),
+        notes=notes_from_json(o.get("notes")),
+        phone_call=bool(o.get("phoneCall")),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

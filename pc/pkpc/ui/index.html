@@ -95,6 +95,11 @@ table.tasks th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:6
 table.tasks td{padding:9px 8px;border-bottom:1px solid #F0F1F4;vertical-align:top}
 table.tasks tr.done td{color:var(--muted);text-decoration:line-through}
 .utt{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:8px 6px;border-radius:8px;cursor:pointer}
+.utt.marked{background:#FFF7E6}
+.mark{color:#D97706;font-weight:700;margin-right:4px}
+.note{display:flex;gap:12px;align-items:flex-start;margin:8px 0 8px 6px;padding:8px 10px;border-left:3px solid #4F46E5;background:#F6F6FE;border-radius:6px}
+.note img{max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in;flex:none}
+.note .ocr{white-space:pre-wrap;font-size:12.5px;color:#6B7280;margin-top:4px}
 .utt:hover{background:#F6F7FA}
 .utt .who{font-weight:600;font-size:13.5px}
 .utt .who small{display:block;color:var(--muted);font-weight:400}
@@ -186,7 +191,7 @@ const EN = {
   "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
   "Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
   "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Besprochene Themen": "Topics discussed",
-  "Beschlüsse": "Decisions", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
+  "Beschlüsse": "Decisions", "Notizen und Fotos": "Notes and photos", "Markierte Stellen": "Marked passages", "Foto": "Photo", "Notiz": "Note", "Bei der Aufnahme markiert": "Marked during recording", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
   "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
   "📝 Word öffnen": "📝 Open Word", "📄 PDF öffnen": "📄 Open PDF", "📁 Ordner": "📁 Folder", "🗺️ Mindmap": "🗺️ Mind map",
   "📅 Termine": "📅 Dates", "💬 Untertitel": "💬 Subtitles", "📱 Zurück aufs Handy": "📱 Back to the phone", "↻ Neu erstellen": "↻ Recreate",
@@ -515,6 +520,7 @@ function renderResult(m) {
         <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b><ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
         <h3>Beschlüsse</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
         <h3>Offene Punkte</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
+        ${markedHtml(m)}${notesHtml(m)}
         ${followHtml(m)}</div>`;
     }
   } else if (tab === "aufgaben") content = tasksHtml(m);
@@ -537,6 +543,32 @@ function renderResult(m) {
   <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"]]
     .map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="tab='${k}';render()">${l}</button>`).join("")}</div>
   <div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">${content}</div>`;
+}
+
+// Notizen und Fotos (vom Handy) und markierte Stellen
+function segAt(m, sec) {
+  const segs = m.segments || [];
+  if (!segs.length) return -1;
+  const inside = segs.findIndex(g => g.a <= sec && sec <= g.b);
+  if (inside >= 0) return inside;
+  let best = -1;
+  segs.forEach((g, i) => { if (g.a <= sec && (best < 0 || g.a > segs[best].a)) best = i; });
+  return best >= 0 ? best : 0;
+}
+function noteHtml(m, n) {
+  const img = n.image ? `<img src="/api/photo/${m.id}/${n.image}?t=${TOKEN}" alt="Foto" loading="lazy" onclick="event.stopPropagation();window.open(this.src)">` : "";
+  return `<div class="note">${img}<div><b>${n.image ? "Foto" : "Notiz"} <button class="ref" onclick="event.stopPropagation();seek(${n.at})">▶ ${fmtTime(n.at)}</button></b>
+    ${n.text ? `<div>${esc(n.text)}</div>` : ""}${n.ocr ? `<div class="ocr">${esc(n.ocr)}</div>` : ""}</div></div>`;
+}
+function notesHtml(m) {
+  const notes = (m.notes || []).slice().sort((a, b) => a.at - b.at);
+  if (!notes.length) return "";
+  return `<h3>Notizen und Fotos</h3>${notes.map(n => noteHtml(m, n)).join("")}`;
+}
+function markedHtml(m) {
+  const mk = m.markedSegments || [];
+  if (!mk.length) return "";
+  return `<h3>Markierte Stellen</h3><ul>${mk.map(i => `<li><span class="mark">★</span>${esc(spName(m, m.segments[i].s))}: ${esc(m.segments[i].t)}${refBtn(i)}</li>`).join("")}</ul>`;
 }
 
 function followHtml(m) {
@@ -564,8 +596,16 @@ function timingHtml(m) {
   return `<p class="muted" id="timing" style="font-size:12px;margin-top:14px">Laufzeit: ${parts.join(" · ")}${t.audio ? ` · Aufnahme ${fmtDur(t.audio)}` : ""}</p>`;
 }
 function transcriptHtml(m) {
-  if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>`;
-  return timingHtml(m) + m.segments.map((s, i) => `<div class="utt" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${esc(s.t)}</div></div>`).join("");
+  if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>` + notesHtml(m);
+  const marked = new Set(m.markedSegments || []);
+  const pending = (m.notes || []).slice().sort((a, b) => a.at - b.at);
+  // Notizen und Fotos vor dem ersten Beitrag, der nach ihnen beginnt (wie im Export)
+  const rows = m.segments.map((s, i) => {
+    let before = "";
+    while (pending.length && pending[0].at < s.a) before += noteHtml(m, pending.shift());
+    return before + `<div class="utt${marked.has(i) ? " marked" : ""}" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${marked.has(i) ? `<span class="mark" title="Bei der Aufnahme markiert">★</span>` : ""}${esc(s.t)}</div></div>`;
+  });
+  return timingHtml(m) + rows.join("") + pending.map(n => noteHtml(m, n)).join("");
 }
 
 function peopleHtml(m) {
