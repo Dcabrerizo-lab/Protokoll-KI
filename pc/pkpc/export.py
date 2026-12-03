@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .kalender import write_tasks_csv
 from .model import PROTOCOL_MODES, Meeting, template_of
 from .paths import resource
 
@@ -599,6 +600,9 @@ def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) ->
     md.write_text(render_markdown(blocks, mindmap_mermaid(m)), encoding="utf-8")
     out["md"] = md
     out.update(export_extras(m, folder))
+    if m.tasks:
+        # Aufgabenliste für Excel, Planner oder Notion (nur Datei, nichts verlässt den PC)
+        out["csv"] = write_tasks_csv(m, folder / f"{base} (Aufgaben).csv")
     return out
 
 

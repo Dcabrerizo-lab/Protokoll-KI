@@ -22,7 +22,9 @@ Danach braucht es kein Internet mehr.
    oder USB-Kabel an den PC schicken. Das Programm findet sie im Download-Ordner von selbst. Das fertige Protokoll
    kann als `… (fürs Handy).protokoll` zurück in die App.
 
-Ergebnisse (Word, PDF, Markdown) liegen in `Dokumente/Protokoll KI`.
+Ergebnisse (Word, PDF, Markdown, Kalenderdatei `.ics` mit Aufgaben und nächstem Termin, Aufgabenliste `.csv`)
+liegen in `Dokumente/Protokoll KI`. Anbindung an Kalender, Planner/Notion und KI-Assistenten (lokaler MCP-Server,
+`ProtokollKI --mcp`) ohne Cloud: siehe [docs/anbindungen.md](../docs/anbindungen.md).
 
 ## Technik
 Python, [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Parakeet-Spracherkennung wie die App, pyannote, Sprecher-Embeddings) und

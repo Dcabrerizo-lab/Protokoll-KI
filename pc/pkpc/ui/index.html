@@ -524,6 +524,7 @@ function renderResult(m) {
     <div class="row">
       <button class="btn primary" onclick="openFile('docx')" ${files.docx ? "" : "disabled"}>📝 Word öffnen</button>
       <button class="btn" onclick="openFile('pdf')" ${files.pdf ? "" : "disabled"}>📄 PDF öffnen</button>
+      <button class="btn" onclick="openFile('csv')" ${files.csv || files.docx ? "" : "disabled"} title="Aufgabenliste für Excel, Planner oder Notion (CSV, Semikolon)">📊 Aufgaben (CSV)</button>
       <button class="btn" onclick="openFile('folder')">📁 Ordner</button>
       ${files.svg ? `<button class="btn" onclick="openFile('svg')" title="Mindmap der Zusammenfassung (SVG, im Browser öffnen)">🗺️ Mindmap</button>` : ""}
       ${files.ics ? `<button class="btn" onclick="openFile('ics')" title="Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)">📅 Termine</button>` : ""}

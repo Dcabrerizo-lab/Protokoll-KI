@@ -249,9 +249,15 @@ class App:
                 _reveal(d)
             return
         ex = self.lib.extra.get(mid or "", {})
+        if kind == "csv" and not ex.get("files", {}).get(kind):
+            # Ältere Protokolle: Aufgabenliste bei Bedarf nachträglich schreiben
+            m = self.lib.get(mid or "")
+            if m and m.status == "DONE":
+                self.proc.write_outputs(m)
+                ex = self.lib.extra.get(mid or "", {})
         if kind == "folder" and ex.get("folder"):
             _reveal(Path(ex["folder"]))
-        elif kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt") and ex.get("files", {}).get(kind):
+        elif kind in ("docx", "pdf", "md", "ics", "svg", "srt", "vtt", "csv") and ex.get("files", {}).get(kind):
             _open_file(Path(ex["files"][kind]))
         elif kind == "phone" and ex.get("files", {}).get("phone"):
             _reveal(Path(ex["files"]["phone"]), select=True)
