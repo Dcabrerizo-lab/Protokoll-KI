@@ -148,13 +148,17 @@ class ProcessingService : LifecycleService() {
             fail(id, tr("Die KI-Modelle sind noch nicht heruntergeladen. Bitte in den Einstellungen herunterladen."))
             return
         }
-        if (tryHouseServer(id, meeting)) return
+        // Der Hausserver wertet immer die ganze Aufnahme neu aus: Handänderungen beim Neuerstellen
+        // gingen dabei verloren, daher dann auf dem Handy rechnen.
+        val keepLocal = job.summaryOnly && (meeting.hasTranscriptEdits || meeting.hasProtocolEdits)
+        if (!keepLocal && tryHouseServer(id, meeting)) return
         try {
-            if (!job.summaryOnly || meeting.segments.isEmpty()) {
+            val retranscribe = !job.summaryOnly || meeting.segments.isEmpty()
+            if (retranscribe) {
                 transcribe(id, meeting.expectedSpeakers, set)
             }
             if (cancelled.get()) { abort(id); return }
-            summarize(id, set)
+            summarize(id, set, keepEdits = !retranscribe)
             if (cancelled.get()) { abort(id); return }
             val done = MeetingRepository.update(id) {
                 it.copy(status = MeetingStatus.DONE, progress = 1f, progressText = "")
@@ -409,7 +413,8 @@ class ProcessingService : LifecycleService() {
         if (core.isEmpty()) emptyList() else listOf(core) + core.split(' ').drop(1).filter { it.length >= 4 }
     }.distinct()
 
-    private fun summarize(id: String, set: de.protokollki.engine.ModelSet) {
+    /** [keepEdits]: von Hand geänderte Protokollteile bleiben (nur bei „Neu erstellen“, Belege passen dann noch). */
+    private fun summarize(id: String, set: de.protokollki.engine.ModelSet, keepEdits: Boolean = false) {
         // Text gerade angehängter Fotos soll mit ins Protokoll: laufende Texterkennung kurz abwarten
         de.protokollki.data.MeetingNotes.awaitRecognition()
         val meeting = MeetingRepository.get(id) ?: return
@@ -467,9 +472,13 @@ class ProcessingService : LifecycleService() {
             MeetingRepository.update(id) {
                 // Erledigt-Häkchen bei gleichem Aufgabentext beibehalten
                 val doneTexts = it.tasks.filter { t -> t.done }.map { t -> t.text }.toSet()
+                val newSummary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary
+                val newTasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
+                val (sum, tasks) = if (keepEdits) de.protokollki.data.ManualEdit.keepEdited(it, newSummary, newTasks)
+                else newSummary to newTasks
                 it.copy(
-                    summary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary,
-                    tasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t },
+                    summary = sum,
+                    tasks = tasks,
                     followUps = followUps,
                     sensitiveTerms = (it.sensitiveTerms + result.sensitiveTerms)
                         .distinctBy { t -> t.lowercase() },

@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingRepository
+import de.protokollki.data.TemplateStore
+import de.protokollki.data.orgTemplatesFromJson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -103,6 +105,7 @@ object HouseServer {
             groupProtected = o.optBoolean("protected", false), group = o.optString("group", ""))
         active = base
         save(cfg)
+        syncTemplates(base, cfg, force = true)
     }
 
     fun setEnabled(enabled: Boolean) { _config.value?.let { save(it.copy(enabled = enabled)) } }
@@ -114,6 +117,9 @@ object HouseServer {
     fun unpair() {
         prefs.edit().clear().apply()
         _config.value = null
+        // Vorlagen der Einrichtung gehören zu diesem Server: beim Entkoppeln entfernen (eigene bleiben)
+        lastTemplateSync = 0L
+        TemplateStore.removeOrgTemplates()
     }
 
     private fun save(c: Config) {
@@ -141,7 +147,38 @@ object HouseServer {
     fun isReady(context: Context? = null): Boolean {
         val c = _config.value?.takeIf { it.enabled } ?: return false
         if (context != null && !c.allowMobile && onMobileData(context)) return false
-        return pickBase(c) != null
+        val base = pickBase(c) ?: return false
+        syncTemplates(base, c)
+        return true
+    }
+
+    /** Vorlagen der Einrichtung höchstens so oft abgleichen (die Prüfung oben läuft vor jeder Auswertung). */
+    private const val TEMPLATE_SYNC_MS = 10 * 60_000L
+    @Volatile private var lastTemplateSync = 0L
+
+    /**
+     * Holt die Vorlagen der Einrichtung (GET /api/v1/templates) und gleicht sie mit den lokalen Vorlagen
+     * ab (siehe [de.protokollki.data.mergeOrgTemplates]). Netzwerk: nicht im Haupt-Thread aufrufen.
+     * true = abgeglichen. Fehler (Server nicht erreichbar, ältere Server ohne Vorlagen) ändern nichts.
+     */
+    fun fetchTemplates(force: Boolean = false): Boolean {
+        val c = _config.value ?: return false
+        val order = listOfNotNull(active?.takeIf { it in c.urls }) + c.urls.filter { it != active }
+        return order.any { syncTemplates(it, c, force) }
+    }
+
+    private fun syncTemplates(base: String, c: Config, force: Boolean = false): Boolean {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastTemplateSync < TEMPLATE_SYNC_MS) return false
+        return runCatching {
+            val r = request(base, c.fingerprint, c.token, "GET", "/api/v1/templates", null, null, timeoutMs = 5000)
+            val o = r.json()
+            lastTemplateSync = now          // auch bei älteren Servern ohne Vorlagen (404) nicht ständig fragen
+            // nur eine vollständige Antwort abgleichen, sonst würden Vorlagen fälschlich entfernt
+            if (r.code != 200 || o.optJSONArray("templates") == null) return@runCatching false
+            TemplateStore.applyOrgTemplates(orgTemplatesFromJson(o))
+            true
+        }.getOrDefault(false)
     }
 
     /** Erste Adresse, unter der der Server antwortet und bereit ist; die zuletzt erfolgreiche zuerst. */

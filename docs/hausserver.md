@@ -89,3 +89,74 @@ Administratorrechte am laufenden Server hat, könnte theoretisch mitlesen. Dageg
 organisatorische Maßnahmen: Server abgeschlossen, Administratorzugang nach Vier-Augen-Prinzip,
 Auslagerungsspeicher (Swap) aus oder verschlüsselt, Festplattenverschlüsselung. Wer diese Grenze nicht
 akzeptiert, nutzt für das Gremium den Offline-Modus am Handy (Daten verlassen das Gerät nie).
+
+## Vorlagen der Einrichtung
+
+Die Einrichtung pflegt Protokollvorlagen zentral auf der Verwaltungsseite (Abschnitt „Vorlagen der
+Einrichtung“: anlegen, bearbeiten, löschen; Name, Beschreibung, Ausgangsvorlage, Überschrift des
+Protokolls, Abschnitte mit Hinweis, Unterschriftsfelder, Teilnehmende ja/nein). Alle gekoppelten Geräte,
+auch die der Gremien, erhalten sie automatisch.
+
+- Format: dasselbe JSON wie die eigenen Vorlagen (`data/CustomTemplates.kt`, `pc/pkpc/templates.py`),
+  ergänzt um vier Felder, die nur geschrieben werden, wenn sie vom Standard abweichen (ältere Dateien
+  bleiben lesbar und unverändert):
+  `origin` (`"user"` | `"org"`, Standard `"user"`), `locked` (Standard `false`),
+  `updatedAt` (Millisekunden, Standard `0`), `orgName` (Name des Servers, Standard `""`).
+  Vorlagen der Einrichtung haben IDs `org-…`, `origin: "org"`, `locked: true`.
+- Gespeichert in `hausserver.json` unter `"templates"` (Stand der Liste: `"templatesUpdatedAt"`),
+  geprüft und bereinigt wie eigene Vorlagen (Überschriften ohne Anführungszeichen/Steuerzeichen, höchstens
+  80 Zeichen, Hinweise höchstens 300; mindestens ein und höchstens 30 Abschnitte, höchstens 6 Unterschriften).
+- Schnittstelle: `GET /api/v1/templates` (Anmeldung wie die übrigen Geräteaufrufe) →
+  `{"templates": [...], "updatedAt": <ms>, "orgName": "<Name>"}`; PC: `HausClient.templates()`.
+- App: holt die Liste nach dem Koppeln und bei der Bereitschaftsprüfung (höchstens alle 10 Minuten) und
+  gleicht sie mit den eigenen Vorlagen ab: Vorlagen der Einrichtung werden per ID eingefügt bzw.
+  ersetzt, nicht mehr vorhandene entfernt; Vorlagen des Nutzers werden nie verändert. Beim Entkoppeln
+  werden die Vorlagen der Einrichtung vom Gerät entfernt (sie gehören zu diesem Server; Besprechungen,
+  die eine davon nutzen, fallen dann auf „Allgemein“ zurück, fertige Protokolle bleiben unverändert).
+  Wer eine Vorlage der Einrichtung behalten will, dupliziert sie vorher (die Kopie ist eine eigene Vorlage).
+- Aufträge: Verweist eine Besprechung auf eine Vorlage der Einrichtung, wertet der Server immer mit
+  seiner aktuellen Fassung aus, auch wenn das Gerät eine ältere oder keine mitschickt. Eigene Vorlagen
+  des Geräts gelten in der mitgeschickten Fassung und werden mit dem letzten Auftrag wieder gelöscht.
+
+## Sprachen
+
+Die Besprechungssprache kommt aus dem Paket (`settings.language` bzw. `meeting.language`), sonst aus
+den Einstellungen. Erlaubt sind `de`, `en`, `auto` und alle ISO-Codes aus `LANGUAGE_NAMES` in
+`pc/pkpc/versions.py`; unbekannte Codes gelten als Deutsch.
+
+| Spracherkennung | Wo | Sprachen | Wirkung von `settings.language` |
+|---|---|---|---|
+| Whisper large-v3-turbo | Hausserver (`haus-gross`, `haus-mittel`) | rund 99 Sprachen | wird an Whisper übergeben; `auto` = Whisper erkennt selbst |
+| Parakeet TDT 0.6B v3 | PC (`ultra`, `premium`, `standard`) | 25 europäische: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk | Parakeet erkennt die Sprache selbst; außerhalb dieser 25 Sprachen bitte den Hausserver nutzen |
+| Whisper (Handy) | Handy | Deutsch, Englisch | wie bisher |
+
+Das Protokoll folgt der Sprache: Deutsch und Englisch mit eigenen Prompts, jede weitere Sprache (z. B.
+`fr`, `pl`, `tr`) mit den deutschen Prompts und der Regel „Schreibe alle Texte im JSON … auf
+Französisch“ (`LANGUAGE_RULE` in `generator.py`). Fachwortschatz und Fachkorrektur gelten nur für
+Deutsch. Überschriften im Word/PDF-Export sind bei weiteren Sprachen deutsch; wer das Protokoll in
+einer anderen Sprache braucht, fordert zusätzlich eine Übersetzung an (siehe unten).
+
+## Weitere Fassungen derselben Besprechung
+
+Das Gerät kann im Paket weitere Fassungen anfordern:
+`settings.versions: [{"kind": "rolle", "role": "Leitung", "lang": ""}, {"kind": "uebersetzung", "lang": "en"}]`.
+Der Server erzeugt sie nach Protokoll und Gegenprüfung mit dem großen Modell und gibt sie in
+`meeting.versions` zurück (`pc/pkpc/versions.py`, Gegenstück auf dem Handy `engine/Versions.kt`):
+
+| kind | role | Ergebnis |
+|---|---|---|
+| `rolle` | Zielgruppe, z. B. „Leitung“, „Team“, „Angehörige“, „Kostenträger“ | Fassung mit passendem Schwerpunkt und Ton |
+| `kurzfassung` | – | genau 5 Sätze |
+| `email` | – | E-Mail-Entwurf an die Teilnehmenden mit Beschlüssen und Aufgaben |
+| `aktenvermerk` | – | förmlicher Vermerk, dritte Person, Datum, Anwesende |
+| `leichte_sprache` | – | Leichte Sprache (kurze Sätze, kein Passiv, Fachwörter erklärt) |
+| `meine_aufgaben` | Name der Person | nur ihre Aufgaben mit Fristen (ohne Sprachmodell) |
+| `uebersetzung` | – (`lang` = Zielsprache) | ganzes Protokoll übersetzt; Belege, Kennungen, Zuständige und Daten bleiben |
+
+Schutz vor Erfundenem: Jeder Satz wird gegen Protokoll und Transkript geprüft; Sätze mit Personennamen
+(„Frau …“, „Herr …“, Vor- und Nachname) oder Zahlen, die dort nicht vorkommen, werden entfernt, bei zu
+vielen wird die Fassung verworfen. Für externe Zielgruppen (Angehörige, Eltern, Kostenträger, Jugendamt,
+Gericht …) werden die sensiblen Begriffe der Besprechung vorher anonymisiert, außer der in der
+Zielgruppe genannten Person. Ohne Anfrage ändert sich nichts: kein zusätzlicher Modellaufruf, gleiche
+Dateien. Am PC entstehen je Fassung `<Titel> (<Fassung>).md`, Übersetzungen zusätzlich als
+`<Titel> (Englisch).docx`.

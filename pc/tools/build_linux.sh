@@ -81,7 +81,7 @@ Section: office
 Priority: optional
 Architecture: amd64
 Installed-Size: $SIZE
-Recommends: libvulkan1, xdg-utils
+Recommends: libvulkan1, xdg-utils, libpulse0
 Maintainer: Protokoll KI <noreply@protokoll-ki.invalid>
 Homepage: https://github.com/Dcabrerizo-lab/Protokoll-KI
 Description: Besprechungen aufnehmen und offline Protokolle erstellen

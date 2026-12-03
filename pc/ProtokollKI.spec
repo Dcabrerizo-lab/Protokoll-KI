@@ -7,8 +7,10 @@ from PyInstaller.utils.hooks import collect_all
 
 datas = [("pkpc/ui", "pkpc/ui")]
 binaries = []
-hidden = ["pkpc.fach_zweitdurchgang", "pkpc.whisper_prompt", "onnxruntime", "rapidfuzz"]
-pkgs = ["sherpa_onnx", "av", "fpdf", "docx", "sounddevice"]
+hidden = ["pkpc.fach_zweitdurchgang", "pkpc.whisper_prompt", "pkpc.online", "pkpc.zweispur", "onnxruntime", "rapidfuzz",
+          "_cffi_backend"]
+# soundcard: Online-Besprechungen (liest zur Laufzeit seine .h-Dateien, daher collect_all)
+pkgs = ["sherpa_onnx", "av", "fpdf", "docx", "sounddevice", "soundcard"]
 if sys.platform == "win32":
     pkgs.append("webview")          # eigenes Programmfenster (Linux: Fenster über den Browser)
 for pkg in pkgs:

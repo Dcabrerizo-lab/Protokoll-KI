@@ -31,6 +31,7 @@ Protokoll KI verwendet die folgenden freien Komponenten und KI-Modelle. Wir dank
 - python-docx: MIT License
 - fpdf2: GNU LGPL 3.0. Liegt als eigenständiges Modul bei und kann ausgetauscht werden; Quelltext unter github.com/py-pdf/fpdf2.
 - sounddevice: MIT License; PortAudio: MIT License
+- soundcard: BSD 3-Clause License (Systemton-Aufnahme für Online-Besprechungen); cffi: MIT License
 - pywebview: BSD 3-Clause License (Windows-Fenster); Microsoft Edge WebView2
 - psutil: BSD 3-Clause License
 - PyInstaller-Bootloader: GPL 2.0 mit Ausnahme für die Weitergabe gebündelter Programme

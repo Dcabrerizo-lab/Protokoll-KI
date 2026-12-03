@@ -14,6 +14,7 @@ Ablauf und Schnittstelle (alles HTTPS mit eigenem Zertifikat, das die App beim K
   GET    /api/v1/jobs/<id>            Status, Fortschritt, Platz in der Warteschlange
   GET    /api/v1/jobs/<id>/result     fertiges Protokoll als .protokoll-Datei (ohne Audio)
   DELETE /api/v1/jobs/<id>            Empfang bestätigt: Server löscht Audio und Ergebnis sofort
+  GET    /api/v1/templates            Vorlagen der Einrichtung -> {"templates": [...], "updatedAt", "orgName"}
   Anmeldung: Kopfzeile "Authorization: Bearer <token>".
 
 Verwaltungsseite: https://<server>:<port>/admin?t=<Verwaltungsschlüssel> (Schlüssel steht beim Start in der
@@ -46,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__, catalog, core, package
+from . import templates as tpl
 from .llm import LocalLlm as _RealLlm   # vor jedem Austausch in HausProcessor._summarize
 from .paths import app_data
 
@@ -55,6 +57,9 @@ API = "/api/v1"
 MAX_UPLOAD = 4 * 1024 ** 3            # 4 GB (mehrstündige Aufnahme als WAV)
 PAIR_CODE_TTL = 600                   # Kopplungscode gilt 10 Minuten
 PAIR_MAX_FAILS = 5                    # danach neuer Code
+ORG_MAX_TEMPLATES = 100               # Vorlagen der Einrichtung
+ORG_MAX_SECTIONS = 30
+ORG_MAX_SIGNATURES = 6
 
 
 # ------------------------------------------------------------------ Modelle des Servers
@@ -163,6 +168,101 @@ class Config:
         if d and time.time() - d.get("lastSeen", 0) > 60:
             d["lastSeen"] = int(time.time())
             self.save()
+
+    # ---------------------------------------------------- Vorlagen der Einrichtung
+
+    def org_templates(self) -> list[tpl.CustomTemplate]:
+        """Gespeicherte Vorlagen der Einrichtung, immer als origin=org, locked=true."""
+        out = tpl.list_from_json(self.data.get("templates") or [])
+        return [t.copy(origin=tpl.ORIGIN_ORG, locked=True, org_name=self.data["name"]) for t in out]
+
+    def org_template(self, tid: str | None) -> tpl.CustomTemplate | None:
+        return next((t for t in self.org_templates() if t.id == tid), None) if tid else None
+
+    @property
+    def templates_updated_at(self) -> int:
+        """Stand der Vorlagenliste (ms); steigt bei jedem Anlegen, Ändern und Löschen."""
+        return int(self.data.get("templatesUpdatedAt") or 0)
+
+    def _stamp(self) -> int:
+        now = max(int(time.time() * 1000), self.templates_updated_at + 1)
+        self.data["templatesUpdatedAt"] = now
+        return now
+
+    def save_org_template(self, b: dict) -> tpl.CustomTemplate:
+        """Anlegen oder (bekannte ID) ändern; prüft und bereinigt wie templates.py. ValueError bei Fehlern."""
+        items = self.org_templates()
+        tid = str(b.get("id") or "").strip()
+        old = next((t for t in items if t.id == tid), None)
+        if old is None and len(items) >= ORG_MAX_TEMPLATES:
+            raise ValueError(f"Höchstens {ORG_MAX_TEMPLATES} Vorlagen")
+        t = clean_org_template(b, old.id if old else tpl.ORG_ID_PREFIX + secrets.token_hex(8), 0,
+                               self.data["name"])
+        t = t.copy(updated_at=self._stamp())
+        raw = [tpl.to_json(x) for x in items]
+        i = next((i for i, x in enumerate(items) if x.id == t.id), -1)
+        if i >= 0:
+            raw[i] = tpl.to_json(t)
+        else:
+            raw.append(tpl.to_json(t))
+        self.data["templates"] = raw
+        self.save()
+        return t
+
+    def delete_org_template(self, tid: str) -> bool:
+        items = self.org_templates()
+        keep = [tpl.to_json(t) for t in items if t.id != tid]
+        if len(keep) == len(items):
+            return False
+        self.data["templates"] = keep
+        self._stamp()
+        self.save()
+        return True
+
+    def templates_payload(self) -> dict:
+        """Antwort von GET /api/v1/templates."""
+        return {"templates": [tpl.to_json(t) for t in self.org_templates()],
+                "updatedAt": self.templates_updated_at, "orgName": self.data["name"]}
+
+
+def clean_org_template(b: dict, tid: str, updated_at: int, org_name: str = "") -> tpl.CustomTemplate:
+    """Eingaben der Verwaltungsseite prüfen und bereinigen (gleiche Regeln wie eigene Vorlagen der App)."""
+    if not isinstance(b, dict):
+        raise ValueError("Vorlage fehlt")
+    name = tpl.clean_title(b.get("name") or "")
+    if not name:
+        raise ValueError("Name der Vorlage fehlt")
+    sections = []
+    for s in b.get("sections") or []:
+        if isinstance(s, dict):
+            title, hint = tpl.clean_title(s.get("title") or ""), tpl.clean_hint(s.get("hint") or "")
+        else:
+            title, hint = tpl.clean_title(s), ""
+        if title:
+            sections.append(tpl.Section(title, hint))
+    if not sections:
+        raise ValueError("Mindestens ein Abschnitt mit Überschrift")
+    if len(sections) > ORG_MAX_SECTIONS:
+        raise ValueError(f"Höchstens {ORG_MAX_SECTIONS} Abschnitte")
+    sigs = b.get("signatures") or []
+    if isinstance(sigs, str):
+        sigs = sigs.splitlines()
+    signatures = [x for x in (tpl.clean_title(v) for v in sigs) if x][:ORG_MAX_SIGNATURES]
+    keywords = b.get("keywords") or []
+    if isinstance(keywords, str):
+        keywords = keywords.split(",")
+    from .branchen import BRANCHEN
+    from .model import template_of
+    branche = str(b.get("branche") or "") or None
+    return tpl.CustomTemplate(
+        id=tid, name=name, description=tpl.clean_hint(b.get("description") or ""),
+        document_title=tpl.clean_title(b.get("documentTitle") or ""),
+        sections=sections, signatures=signatures,
+        show_participants=b.get("showParticipants", True) is not False,
+        branche=branche if branche in BRANCHEN else None,
+        keywords=[x for x in (tpl.clean_title(k) for k in keywords) if x][:20],
+        base=template_of(str(b.get("base") or "")).name,
+        origin=tpl.ORIGIN_ORG, locked=True, updated_at=updated_at, org_name=org_name[:60])
 
 
 # ------------------------------------------------------------------ Zertifikat
@@ -341,16 +441,30 @@ class HausProcessor(core.Processor):
         threading.Thread(target=self._preload, daemon=True).start()
         super()._transcribe(mid, s)
 
-    def _summarize(self, mid, s):
+    def _summarize(self, mid, s, keep_edits=False):
         from . import llm
         real_cls = llm.LocalLlm
         llm.LocalLlm = lambda path, ctx, no_think=False, **_: self._warm.get(path, ctx, no_think)
         try:
-            super()._summarize(mid, s)
+            super()._summarize(mid, s, keep_edits=keep_edits)
         finally:
             llm.LocalLlm = real_cls
-        if self.cancelled.is_set() or not verify_enabled(s):
-            return
+        if not self.cancelled.is_set() and verify_enabled(s):
+            self._verify(mid, s)
+        if not self.cancelled.is_set():
+            self._versions(mid, s)
+
+    versions_after_summary = False     # weitere Fassungen erst nach der Gegenprüfung (auf dem Server immer erlaubt)
+
+    def _versions(self, mid, s):
+        if not self.lib.extra.get(mid, {}).get("versions"):
+            return                      # nichts erbeten: kein Aufruf des Sprachmodells
+        try:
+            self.make_versions(mid, s, self._warm.get(catalog.path(s.llm.name), s.context, s.no_think))
+        except Exception:  # noqa: BLE001  Protokoll ist fertig, nur die Fassungen fehlen
+            log.warning("Weitere Fassungen übersprungen", exc_info=True)
+
+    def _verify(self, mid, s):
         from . import gegenpruefung
         self._prog(mid, "SUMMARIZING", 0.99, "Gegenprüfung …")
         try:
@@ -391,6 +505,7 @@ class Job:
     key: bytes | None = None          # nur bis zur Verschlüsselung des Ergebnisses im Arbeitsspeicher
     sealed: bytes | None = None       # verschlüsseltes Ergebnis (nur das Gerät kann es öffnen)
     error: str | None = None
+    template_id: str | None = None    # Vorlage der Besprechung (wird mit dem letzten Auftrag vergessen)
 
 
 class Jobs:
@@ -425,7 +540,8 @@ class Jobs:
         for j in same:                      # dasselbe Gerät schickt erneut: alter Auftrag entfällt
             self.delete(j)
         m, _ = core.import_file(self.lib, upload, "ALLGEMEIN")
-        job = Job(secrets.token_hex(8), m.id, device, time.time(), protected=protected, key=key)
+        tid = self._use_template(m.custom_template_id, package.templates_of(upload))
+        job = Job(secrets.token_hex(8), m.id, device, time.time(), protected=protected, key=key, template_id=tid)
         with self.lock:
             self.jobs[job.id] = job
             self.order.append(job.id)
@@ -437,6 +553,30 @@ class Jobs:
         else:
             log.info("Auftrag %s von Gerät %s angenommen", job.id, device)
         return job
+
+    def _use_template(self, tid: str | None, sent: list) -> str | None:
+        """Vorlage, mit der die Besprechung ausgewertet wird.
+
+        Vorlage der Einrichtung (ID bekannt): immer die aktuelle Fassung des Servers, auch wenn das Gerät
+        eine ältere oder gar keine mitschickt. Sonst die eigene Vorlage aus dem Paket, und zwar in der
+        mitgeschickten Fassung (import_file übernimmt nur unbekannte IDs; hier zählt der Stand des Geräts).
+        """
+        if not tid:
+            return None
+        t = self.cfg.org_template(tid) or next((x for x in sent if x.id == tid), None)
+        if t is None:
+            return None                     # unbekannt: eingebaute Vorlage („Allgemein“) wie am PC
+        self.lib.templates.save(t)
+        return tid
+
+    def _forget_template(self, j: Job) -> None:
+        """Eigene Vorlage eines Geräts nicht länger als ihre Aufträge im Arbeitsordner halten."""
+        if not j.template_id:
+            return
+        with self.lock:
+            used = any(x.template_id == j.template_id for x in self.jobs.values() if x is not j)
+        if not used:
+            self.lib.templates.delete(j.template_id)
 
     # ---------------------------------------------------- geschützter Modus
 
@@ -469,6 +609,7 @@ class Jobs:
             j.key = None
             j.finished = time.time()
             self.lib.delete(j.meeting_id)
+            self._forget_template(j)
             log.info("Geschützter Auftrag %s fertig, Klartext gelöscht", j.id)
             n += 1
         return n
@@ -526,6 +667,7 @@ class Jobs:
             # der Verarbeiter räumt beim nächsten Durchlauf ab; Daten sofort löschen
         j.key, j.sealed = None, None
         self.lib.delete(j.meeting_id)
+        self._forget_template(j)
         log.info("Auftrag %s gelöscht", j.id)
 
     def _cleanup_loop(self) -> None:
@@ -722,6 +864,10 @@ def make_handler(haus: Haus):
                 if not self._admin(q):
                     return self._err(403, "Kein Zugriff")
                 return self._json(200, admin_state(haus))
+            if p == f"{API}/templates":
+                if not self._device():          # alle gekoppelten Geräte, auch die von Gremien
+                    return self._err(401, "Gerät nicht gekoppelt")
+                return self._json(200, haus.cfg.templates_payload())
             if p.startswith(f"{API}/jobs/"):
                 did = self._device()
                 if not did:
@@ -819,6 +965,10 @@ def make_handler(haus: Haus):
                             if d.get("group") == gid:
                                 d["blocked"] = True             # Geräte eines entfernten Gremiums sperren
                         haus.cfg.save()
+                    elif p == "/admin/template":
+                        haus.cfg.save_org_template(b)
+                    elif p == "/admin/template-remove":
+                        haus.cfg.delete_org_template(str(b.get("id") or ""))
                     elif p == "/admin/settings":
                         if "retentionHours" in b:
                             haus.cfg.data["retentionHours"] = max(1, min(720, int(b["retentionHours"])))
@@ -866,7 +1016,9 @@ def admin_state(haus: Haus) -> dict:
             "pairUri": pair_uri(haus.urls or [url], haus.fingerprint, code, haus.cfg.data["name"]), "urls": haus.urls,
             "fingerprint": haus.fingerprint, "retentionHours": haus.cfg.data["retentionHours"],
             "devices": devices, "groups": groups, "jobs": haus.jobs.snapshot(),
-            "download": haus.downloader.snapshot(), "workInRam": str(haus.work).startswith("/dev/shm")}
+            "download": haus.downloader.snapshot(), "workInRam": str(haus.work).startswith("/dev/shm"),
+            "templates": [tpl.to_json(t) for t in haus.cfg.org_templates()],
+            "templatesUpdatedAt": haus.cfg.templates_updated_at}
 
 
 def _qr_svg(text: str) -> str:
@@ -901,6 +1053,7 @@ def admin_page(haus: Haus) -> str:
         f"<span class='code' style='font-size:1.4em'>{g['code']}</span> {_qr_svg(g['pairUri'])}"
         f"<button onclick=\"if(confirm('Gremium entfernen? Seine Geräte werden gesperrt.'))act('group-remove',{{groupId:'{g['groupId']}'}})\">Entfernen</button></div>"
         for g in st["groups"]) or "<p>Noch kein Gremium angelegt.</p>"
+    templates = _templates_section(st["templates"])
     return f"""<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Protokoll KI Hausserver</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1d2433;background:#f5f6f8}}
@@ -922,10 +1075,65 @@ Arbeitsspeicher, Ergebnis mit dem Schlüssel des Handys verschlüsselt, Klartext
 Verwaltung sieht nicht, welches Gerät sendet. Grenze: Während der Auswertung liegen die Daten kurz im
 Arbeitsspeicher des Servers.</p>{groups}
 <p><input id="gname" placeholder="Name des Gremiums"> <button onclick="act('group',{{name:document.getElementById('gname').value}})">Gremium anlegen</button></p></section>
+{templates}
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
 <script>const t=new URLSearchParams(location.search).get('t');
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
-setTimeout(()=>location.reload(),15000)</script></body></html>"""
+let editing=false;setTimeout(function r(){{editing?setTimeout(r,15000):location.reload()}},15000)</script></body></html>"""
+
+
+def _templates_section(items: list[dict]) -> str:
+    """Abschnitt „Vorlagen der Einrichtung“: Liste, Anlegen, Bearbeiten, Löschen."""
+    from .model import TEMPLATES
+    rows = "".join(
+        f"<tr><td><b>{html.escape(t['name'])}</b><br><small>{html.escape(t.get('description') or '')}</small></td>"
+        f"<td>{len(t.get('sections') or [])}</td>"
+        f"<td>{time.strftime('%d.%m.%Y %H:%M', time.localtime(int(t.get('updatedAt') or 0) / 1000)) if t.get('updatedAt') else '–'}</td>"
+        f"<td><button onclick='tplEdit({i})'>Bearbeiten</button> "
+        f"<button onclick=\"if(confirm('Vorlage löschen? Sie verschwindet beim nächsten Abgleich von allen Geräten.'))"
+        f"act('template-remove',{{id:TPL[{i}].id}})\">Löschen</button></td></tr>"
+        for i, t in enumerate(items)) or "<tr><td colspan=4>Noch keine Vorlage der Einrichtung.</td></tr>"
+    bases = "".join(f"<option value='{k}'>{html.escape(v.label)}</option>" for k, v in TEMPLATES.items())
+    builtin = {k: {"documentTitle": v.document_title, "signatures": list(v.signatures)} for k, v in TEMPLATES.items()}
+    data = json.dumps(items, ensure_ascii=False).replace("<", "\\u003c")  # nichts im Skript beendet es
+    return f"""<section><h2>Vorlagen der Einrichtung</h2>
+<p>Diese Vorlagen erhalten alle gekoppelten Geräte (auch die der Gremien) automatisch, sobald sie den Server
+erreichen. Auf den Geräten sind sie gesperrt: Änderungen nur hier. Gelöschte Vorlagen verschwinden beim
+nächsten Abgleich von den Geräten.</p>
+<table><tr><th>Vorlage</th><th>Abschnitte</th><th>Geändert</th><th></th></tr>{rows}</table>
+<p><button onclick="tplEdit(-1)">Neue Vorlage</button></p>
+<div id="tplForm" style="display:none;border-top:1px solid #eee;margin-top:12px;padding-top:8px">
+<h3 id="tplHead">Neue Vorlage</h3><input type="hidden" id="tplId">
+<p><label>Name<br><input id="tplName" maxlength="80" style="width:100%"></label></p>
+<p><label>Beschreibung<br><input id="tplDesc" maxlength="300" style="width:100%"></label></p>
+<p><label>Ausgangsvorlage<br><select id="tplBase" onchange="tplBaseChanged()">{bases}</select></label></p>
+<p><label>Überschrift des Protokolls<br><input id="tplTitle" maxlength="80" style="width:100%"></label></p>
+<p><b>Abschnitte</b> (Überschrift und was hinein soll)</p><div id="tplSecs"></div>
+<p><button onclick="tplAddSec('','')">Abschnitt hinzufügen</button></p>
+<p><label>Unterschriftsfelder (eines je Zeile, leer = keines)<br><textarea id="tplSigs" rows="3" style="width:100%"></textarea></label></p>
+<p><label><input type="checkbox" id="tplPart" checked> Teilnehmende im Protokoll aufführen</label></p>
+<p id="tplErr" style="color:#b00020"></p>
+<p><button onclick="tplSave()">Speichern</button> <button onclick="tplCancel()">Abbrechen</button></p></div>
+<script>const TPL={data};const BUILTIN={json.dumps(builtin, ensure_ascii=False)};
+function el(id){{return document.getElementById(id)}}
+function tplAddSec(t,h){{const d=document.createElement('div');d.className='sec';d.style.margin='4px 0';
+d.innerHTML="<input class='st' maxlength='80' placeholder='Überschrift' style='width:35%'> <input class='sh' maxlength='300' placeholder='Was hinein soll (optional)' style='width:50%'> <button>✕</button>";
+d.querySelector('.st').value=t;d.querySelector('.sh').value=h;d.querySelector('button').onclick=()=>d.remove();el('tplSecs').appendChild(d)}}
+function tplEdit(i){{editing=true;const t=i>=0?TPL[i]:{{name:'',description:'',documentTitle:'',sections:[],signatures:[],showParticipants:true,base:'ALLGEMEIN'}};
+el('tplForm').style.display='block';el('tplHead').textContent=i>=0?'Vorlage bearbeiten':'Neue Vorlage';el('tplErr').textContent='';
+el('tplId').value=t.id||'';el('tplName').value=t.name;el('tplDesc').value=t.description||'';el('tplTitle').value=t.documentTitle||'';
+el('tplBase').value=t.base||'ALLGEMEIN';el('tplSigs').value=(t.signatures||[]).join('\\n');el('tplPart').checked=t.showParticipants!==false;
+el('tplSecs').innerHTML='';(t.sections||[]).forEach(s=>tplAddSec(s.title,s.hint||''));if(!(t.sections||[]).length)tplAddSec('','');
+el('tplForm').scrollIntoView()}}
+function tplBaseChanged(){{const b=BUILTIN[el('tplBase').value];if(!b)return;if(!el('tplTitle').value)el('tplTitle').value=b.documentTitle;
+if(!el('tplSigs').value)el('tplSigs').value=b.signatures.join('\\n')}}
+function tplCancel(){{editing=false;el('tplForm').style.display='none'}}
+async function tplSave(){{const secs=[...document.querySelectorAll('#tplSecs .sec')].map(d=>({{title:d.querySelector('.st').value,hint:d.querySelector('.sh').value}}));
+const b={{id:el('tplId').value,name:el('tplName').value,description:el('tplDesc').value,documentTitle:el('tplTitle').value,base:el('tplBase').value,
+sections:secs,signatures:el('tplSigs').value.split('\\n'),showParticipants:el('tplPart').checked}};
+const r=await fetch('/admin/template?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});
+if(r.ok){{editing=false;location.reload()}}else{{const e=await r.json().catch(()=>({{}}));el('tplErr').textContent=e.error||'Speichern fehlgeschlagen'}}}}
+</script></section>"""
 
 
 class _Server(ThreadingHTTPServer):

@@ -626,6 +626,9 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
 
 # ---------------------------------------------------------------- Export- und Oberflächentexte
 
+# Protokollkopf bei Online-Besprechungen (export.build_blocks, Einstellung „Hinweis zur Einwilligung“)
+CONSENT_NOTE = "Online-Besprechung, mit Einwilligung aller Teilnehmenden aufgezeichnet."
+
 TEXTS = {
     "Besprechung": "Meeting", "Datum": "Date", "Dauer": "Duration", "Teilnehmende": "Participants",
     "Tagesordnung": "Agenda", "Aufgaben": "Tasks", "Keine Aufgaben erfasst.": "No tasks recorded.",
@@ -642,6 +645,7 @@ TEXTS = {
     "Sitzungsprotokoll": "Minutes of the meeting", "Sitzungsniederschrift": "Minutes of the session",
     "Protokollführung": "Minute-taker", "Leitung": "Chair", "Fallverantwortliche Fachkraft": "Responsible case worker",
     "Übergebende Fachkraft": "Handing-over staff member", "Übernehmende Fachkraft": "Receiving staff member",
+    "Hinweis": "Note", CONSENT_NOTE: "Online meeting recorded with the consent of all participants.",
     "Sitzungsleitung": "Chair of the meeting", "Vorsitz": "Chair", "Protokoll": "Minutes", "Seite {0} von {1}": "Page {0} of {1}",
     "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf diesem Gerät verarbeitet.":
         "Created with Protokoll KI (AI-assisted, please check before passing on) – processed completely offline on this device.",

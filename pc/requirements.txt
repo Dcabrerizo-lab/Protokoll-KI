@@ -8,6 +8,8 @@ av>=12
 python-docx>=1.1
 fpdf2>=2.8
 sounddevice>=0.4.7
+# Online-Besprechungen: Systemton (WASAPI-Loopback / PulseAudio-PipeWire-Monitor) + Mikrofon, BSD-3
+soundcard>=0.4.6
 pywebview>=5.3; sys_platform == "win32"
 psutil>=5.9
 # Bau und Test

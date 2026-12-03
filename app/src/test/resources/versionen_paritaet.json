@@ -1,0 +1,737 @@
+{
+ "meeting": {
+  "id": "golden-1",
+  "title": "Fallbesprechung Wohngruppe Nord",
+  "createdAt": 1795431600000,
+  "durationSec": 0.0,
+  "audioFile": "",
+  "status": "RECORDED",
+  "mode": "ERGEBNIS",
+  "expectedSpeakers": 0,
+  "error": null,
+  "agenda": [],
+  "sensitiveTerms": [
+   "Kaiser",
+   "Diabetes"
+  ],
+  "audioDeleted": false,
+  "template": "FALLBESPRECHUNG",
+  "location": "",
+  "chair": "",
+  "minuteTaker": "",
+  "importedFrom": null,
+  "customTemplateId": null,
+  "templateChosen": false,
+  "templateAuto": false,
+  "highlights": [],
+  "notes": [],
+  "phoneCall": false,
+  "followUps": [],
+  "segments": [
+   {
+    "s": 0,
+    "a": 0.0,
+    "b": 6.0,
+    "t": "Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan."
+   },
+   {
+    "s": 1,
+    "a": 6.0,
+    "b": 14.0,
+    "t": "Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag."
+   },
+   {
+    "s": 0,
+    "a": 14.0,
+    "b": 20.0,
+    "t": "Herr Brandt stellt den Antrag beim Kostenträger bis Freitag."
+   },
+   {
+    "s": 2,
+    "a": 20.0,
+    "b": 27.0,
+    "t": "Ich mache den Dienstplan für Februar bis zum 20. Januar."
+   },
+   {
+    "s": 1,
+    "a": 27.0,
+    "b": 33.0,
+    "t": "Offen ist noch, wer die Vertretung im März übernimmt."
+   },
+   {
+    "s": 2,
+    "a": 33.0,
+    "b": 40.0,
+    "t": "Die Tour Nord wird ab März geteilt, das haben wir so beschlossen."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna Becker",
+    "profileId": null
+   },
+   {
+    "id": 1,
+    "name": "Ben Ott",
+    "profileId": null
+   },
+   {
+    "id": 2,
+    "name": "Clara Wiese",
+    "profileId": null
+   }
+  ],
+  "summary": {
+   "overview": "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.",
+   "topics": [
+    {
+     "title": "Fall: Frau Kaiser",
+     "points": [
+      "Ab 15. Januar zwei Stunden mehr Betreuung am Tag.",
+      "Antrag folgt."
+     ],
+     "refs": [
+      1,
+      2
+     ]
+    },
+    {
+     "title": "Dienstplan",
+     "points": [
+      "Dienstplan Februar bis 20. Januar."
+     ],
+     "refs": [
+      3
+     ]
+    }
+   ],
+   "decisions": [
+    "Die Tour Nord wird ab März geteilt."
+   ],
+   "openPoints": [
+    "Vertretung im März ist offen."
+   ],
+   "decisionRefs": [
+    5
+   ],
+   "openPointRefs": [
+    4
+   ]
+  },
+  "tasks": [
+   {
+    "text": "Antrag beim Kostenträger stellen",
+    "owner": "Herr Brandt",
+    "due": "Freitag",
+    "done": false,
+    "id": "t1",
+    "ref": 2,
+    "doneNote": null
+   },
+   {
+    "text": "Dienstplan Februar erstellen",
+    "owner": "Clara Wiese",
+    "due": "20.01.2027",
+    "done": false,
+    "id": "t2",
+    "ref": 3,
+    "doneNote": null
+   },
+   {
+    "text": "Vertretung klären",
+    "owner": "alle",
+    "due": "offen",
+    "done": true,
+    "id": "t3",
+    "ref": 4,
+    "doneNote": null
+   }
+  ]
+ },
+ "date": "Montag, 23.11.2026",
+ "source": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.",
+ "cases": [
+  {
+   "kind": "rolle",
+   "role": "Leitung",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Leitung.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: Entscheidungen, Risiken, Ressourcen und Fristen sowie alles, was die Leitung entscheiden oder freigeben muss.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Team",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Team.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: was sich für die tägliche Arbeit ändert, Absprachen und wer was bis wann erledigt.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Angehörige von Frau Kaiser",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Angehörige von Frau Kaiser.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: was für die betroffene Person vereinbart wurde und was als Nächstes passiert. Verständlich, ohne Fachsprache, wertschätzend. Keine internen Abläufe.\nDatenschutz: Die Zielgruppe ist extern. Nenne keine Namen, Diagnosen oder sonstigen Angaben anderer Klienten, Patienten oder Bewohner. Mit [anonym] gekennzeichnete Stellen bleiben anonym und werden nicht erraten. Keine internen Personalangelegenheiten.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Kostenträger",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau [anonym] und der Dienstplan.\nThema: Fall: Frau [anonym]\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau [anonym] und den Dienstplan.\n[1] Ben Ott: Frau [anonym] braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Kostenträger.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: Bedarf, vereinbarte Hilfen und Maßnahmen mit Umfang, Ziele, Zeitraum und nächste Überprüfung. Sachlich und nachprüfbar.\nDatenschutz: Die Zielgruppe ist extern. Nenne keine Namen, Diagnosen oder sonstigen Angaben anderer Klienten, Patienten oder Bewohner. Mit [anonym] gekennzeichnete Stellen bleiben anonym und werden nicht erraten. Keine internen Personalangelegenheiten.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Hausmeister",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Hausmeister.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "kurzfassung",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nFasse die Besprechung in genau 5 Sätzen zusammen: Anlass, wichtigste Ergebnisse, Beschlüsse, wichtigste Aufgaben mit Zuständigen und nächster Schritt.\n- Fließtext ohne Überschrift und ohne Aufzählung.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "email",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe einen E-Mail-Entwurf an die Teilnehmenden mit den Ergebnissen der Besprechung.\n- Erste Zeile: \"Betreff: \" und der Titel der Besprechung.\n- Anrede an alle Teilnehmenden und ein Satz zum Anlass.\n- Abschnitt \"Beschlüsse:\" mit Stichpunkten \"- \".\n- Abschnitt \"Aufgaben:\" mit Stichpunkten \"- <Aufgabe> – <verantwortlich>, Frist: <Frist>\".\n- Offene Punkte nur, wenn es welche gibt.\n- Kurzer Gruß am Ende ohne Namen.\n- Sachlich und freundlich, höchstens 200 Wörter.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "aktenvermerk",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe einen förmlichen Aktenvermerk über die Besprechung.\n- Erste Zeilen: \"Aktenvermerk\", \"Datum: <Datum der Besprechung>\", \"Anwesend: <Teilnehmende>\", \"Betreff: <Titel>\".\n- Danach sachlicher Fließtext in der dritten Person und im Präteritum (z. B. „Es wurde berichtet, dass …“), nach Themen gegliedert.\n- Beschlüsse und vereinbarte Aufgaben mit Zuständigen und Fristen am Ende ausdrücklich festhalten.\n- Keine Wertungen und keine Vermutungen.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "leichte_sprache",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung der Besprechung in Leichter Sprache.\n- Kurze Sätze. Jeder Satz hat nur eine Aussage.\n- Einfache und bekannte Wörter. Ein schwieriges Wort oder Fachwort erklärst du direkt im nächsten Satz.\n- Kein Passiv, kein Konjunktiv, keine Abkürzungen, keine Fremdwörter ohne Erklärung.\n- Sprich die Leserin oder den Leser mit „Sie“ an. Zahlen als Ziffern.\n- Jeder Satz steht in einer eigenen Zeile.\n- Abschnitte mit \"## \" als Überschrift: \"Worum ging es?\", \"Was wurde beschlossen?\", \"Wer macht was bis wann?\".\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "email",
+   "role": "",
+   "lang": "en",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe einen E-Mail-Entwurf an die Teilnehmenden mit den Ergebnissen der Besprechung.\n- Erste Zeile: \"Betreff: \" und der Titel der Besprechung.\n- Anrede an alle Teilnehmenden und ein Satz zum Anlass.\n- Abschnitt \"Beschlüsse:\" mit Stichpunkten \"- \".\n- Abschnitt \"Aufgaben:\" mit Stichpunkten \"- <Aufgabe> – <verantwortlich>, Frist: <Frist>\".\n- Offene Punkte nur, wenn es welche gibt.\n- Kurzer Gruß am Ende ohne Namen.\n- Sachlich und freundlich, höchstens 200 Wörter.\nSchreibe den Text auf Englisch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "kurzfassung",
+   "role": "",
+   "lang": "de",
+   "context": 2400,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nFasse die Besprechung in genau 5 Sätzen zusammen: Anlass, wichtigste Ergebnisse, Beschlüsse, wichtigste Aufgaben mit Zuständigen und nächster Schritt.\n- Fließtext ohne Überschrift und ohne Aufzählung.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "aktenvermerk",
+   "role": "",
+   "lang": "de",
+   "context": 1500,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nSchreibe einen förmlichen Aktenvermerk über die Besprechung.\n- Erste Zeilen: \"Aktenvermerk\", \"Datum: <Datum der Besprechung>\", \"Anwesend: <Teilnehmende>\", \"Betreff: <Titel>\".\n- Danach sachlicher Fließtext in der dritten Person und im Präteritum (z. B. „Es wurde berichtet, dass …“), nach Themen gegliedert.\n- Beschlüsse und vereinbarte Aufgaben mit Zuständigen und Fristen am Ende ausdrücklich festhalten.\n- Keine Wertungen und keine Vermutungen.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  }
+ ],
+ "grounding": [
+  {
+   "text": "Frau Kaiser bekommt mehr Hilfe. Frau Müller hilft auch. Ab 15. Januar gilt das.",
+   "forbidden": [],
+   "result": "Frau Kaiser bekommt mehr Hilfe. Ab 15. Januar gilt das.",
+   "dropped": [
+    "Frau Müller hilft auch."
+   ]
+  },
+  {
+   "text": "Die Tour Nord wird geteilt. Maria Schulz kommt am 27. März.",
+   "forbidden": [],
+   "result": "Die Tour Nord wird geteilt.",
+   "dropped": [
+    "Maria Schulz kommt am 27. März."
+   ]
+  },
+  {
+   "text": "Herr Brandt stellt den Antrag. Er wurde am 31. Januar abgelehnt. Das kostet 4500 Euro.",
+   "forbidden": [],
+   "result": null,
+   "dropped": [
+    "Er wurde am 31. Januar abgelehnt.",
+    "Das kostet 4500 Euro."
+   ]
+  },
+  {
+   "text": "## Worum ging es?\n- Frau Kaiser braucht mehr Hilfe.\n- Der Dienstplan kommt bis 20. Januar.\n\nBetreff: Neue Regelung Nord",
+   "forbidden": [],
+   "result": "## Worum ging es?\n- Frau Kaiser braucht mehr Hilfe.\n- Der Dienstplan kommt bis 20. Januar.\n\nBetreff: Neue Regelung Nord",
+   "dropped": []
+  },
+  {
+   "text": "Frau [anonym] braucht mehr Hilfe. Frau Kaiser hat Diabetes.",
+   "forbidden": [
+    "Kaiser",
+    "Diabetes"
+   ],
+   "result": "Frau [anonym] braucht mehr Hilfe.",
+   "dropped": [
+    "Frau Kaiser hat Diabetes."
+   ]
+  },
+  {
+   "text": "z. B. Dr. Becker meinte: Das ist gut. Ende!",
+   "forbidden": [],
+   "result": "z. B. Dr. Becker meinte: Das ist gut. Ende!",
+   "dropped": []
+  }
+ ],
+ "myTasks": [
+  {
+   "person": "Brandt",
+   "text": "Aufgaben von Brandt aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\n- Antrag beim Kostenträger stellen – Frist: Freitag\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  },
+  {
+   "person": "Clara Wiese",
+   "text": "Aufgaben von Clara Wiese aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\n- Dienstplan Februar erstellen – Frist: 20.01.2027\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  },
+  {
+   "person": "Frau Becker",
+   "text": "Aufgaben von Frau Becker aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\nFür Frau Becker wurden in dieser Besprechung keine Aufgaben vereinbart.\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  },
+  {
+   "person": "Dora",
+   "text": "Aufgaben von Dora aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\nFür Dora wurden in dieser Besprechung keine Aufgaben vereinbart.\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  }
+ ],
+ "external": {
+  "Angehörige von Frau Kaiser": true,
+  "Kostenträger": true,
+  "Leitung": false,
+  "Team": false,
+  "Eltern": true,
+  "Jugendamt": true
+ },
+ "transcriptCut": [
+  [
+   0,
+   ""
+  ],
+  [
+   200,
+   "Transkript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[…]"
+  ],
+  [
+   60000,
+   "Transkript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen."
+  ]
+ ],
+ "redacted": "Frau [anonym] hat [anonym], [anonym]lich.",
+ "budget": [
+  [
+   8192,
+   700,
+   1200,
+   19176
+  ],
+  [
+   2048,
+   900,
+   1000,
+   0
+  ],
+  [
+   4096,
+   350,
+   2000,
+   7138
+  ],
+  [
+   100000,
+   700,
+   0,
+   60000
+  ]
+ ],
+ "translation": {
+  "lines": [
+   [
+    "H0",
+    "Protokoll"
+   ],
+   [
+    "H1",
+    "Zusammenfassung"
+   ],
+   [
+    "H2",
+    "Besprochene Themen"
+   ],
+   [
+    "H3",
+    "Beschlüsse"
+   ],
+   [
+    "H4",
+    "Offene Punkte"
+   ],
+   [
+    "H5",
+    "Aufgaben"
+   ],
+   [
+    "H6",
+    "Verantwortlich"
+   ],
+   [
+    "H7",
+    "Frist"
+   ],
+   [
+    "H8",
+    "offen"
+   ],
+   [
+    "TITEL",
+    "Fallbesprechung Wohngruppe Nord"
+   ],
+   [
+    "U",
+    "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+   ],
+   [
+    "T1",
+    "Fall: Frau Kaiser"
+   ],
+   [
+    "T1.1",
+    "Ab 15. Januar zwei Stunden mehr Betreuung am Tag."
+   ],
+   [
+    "T1.2",
+    "Antrag folgt."
+   ],
+   [
+    "T2",
+    "Dienstplan"
+   ],
+   [
+    "T2.1",
+    "Dienstplan Februar bis 20. Januar."
+   ],
+   [
+    "B1",
+    "Die Tour Nord wird ab März geteilt."
+   ],
+   [
+    "O1",
+    "Vertretung im März ist offen."
+   ],
+   [
+    "A1",
+    "Antrag beim Kostenträger stellen"
+   ],
+   [
+    "A2",
+    "Dienstplan Februar erstellen"
+   ],
+   [
+    "A3",
+    "Vertretung klären"
+   ]
+  ],
+  "batchChars": 400,
+  "batches": [
+   [
+    "H0",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "H7",
+    "H8",
+    "TITEL",
+    "U",
+    "T1",
+    "T1.1",
+    "T1.2",
+    "T2"
+   ],
+   [
+    "T2.1",
+    "B1",
+    "O1",
+    "A1",
+    "A2",
+    "A3"
+   ]
+  ],
+  "prompts": [
+   [
+    "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+    "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Englisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nH0: Protokoll\nH1: Zusammenfassung\nH2: Besprochene Themen\nH3: Beschlüsse\nH4: Offene Punkte\nH5: Aufgaben\nH6: Verantwortlich\nH7: Frist\nH8: offen\nTITEL: Fallbesprechung Wohngruppe Nord\nU: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nT1: Fall: Frau Kaiser\nT1.1: Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nT1.2: Antrag folgt.\nT2: Dienstplan"
+   ],
+   [
+    "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+    "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Englisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nT2.1: Dienstplan Februar bis 20. Januar.\nB1: Die Tour Nord wird ab März geteilt.\nO1: Vertretung im März ist offen.\nA1: Antrag beim Kostenträger stellen\nA2: Dienstplan Februar erstellen\nA3: Vertretung klären"
+   ]
+  ],
+  "answer": "H0: Minutes\nH1: Summary\nH2: Topics discussed\nH3: Decisions\nH4: Open items\nH5: Tasks\nH6: Responsible\nH7: Due\nH8: open\nTITEL: Case review residential group North\nU: The additional needs of Ms Kaiser and the duty roster were discussed.\n**T1**: Case: Ms Kaiser\nT1.1: From 15 January two more hours of care per day.\nT1.2: Application to follow on 31 March.\nT2: Duty roster\nB1: The North route will be split from March.\nO1: Cover in March is open.\nA1: Submit application to the funding body\nA2: Prepare February duty roster\nA3: Clarify cover\nX9: ignored",
+  "parsed": {
+   "H0": "Minutes",
+   "H1": "Summary",
+   "H2": "Topics discussed",
+   "H3": "Decisions",
+   "H4": "Open items",
+   "H5": "Tasks",
+   "H6": "Responsible",
+   "H7": "Due",
+   "H8": "open",
+   "TITEL": "Case review residential group North",
+   "U": "The additional needs of Ms Kaiser and the duty roster were discussed.",
+   "T1": "Case: Ms Kaiser",
+   "T1.1": "From 15 January two more hours of care per day.",
+   "T1.2": "Application to follow on 31 March.",
+   "T2": "Duty roster",
+   "B1": "The North route will be split from March.",
+   "O1": "Cover in March is open.",
+   "A1": "Submit application to the funding body",
+   "A2": "Prepare February duty roster",
+   "A3": "Clarify cover"
+  },
+  "accepted": {
+   "H0": "Minutes",
+   "H1": "Summary",
+   "H2": "Topics discussed",
+   "H3": "Decisions",
+   "H4": "Open items",
+   "H5": "Tasks",
+   "H6": "Responsible",
+   "H7": "Due",
+   "H8": "open",
+   "TITEL": "Case review residential group North",
+   "U": "The additional needs of Ms Kaiser and the duty roster were discussed.",
+   "T1": "Case: Ms Kaiser",
+   "T1.1": "From 15 January two more hours of care per day.",
+   "T2": "Duty roster",
+   "B1": "The North route will be split from March.",
+   "O1": "Cover in March is open.",
+   "A1": "Submit application to the funding body",
+   "A2": "Prepare February duty roster",
+   "A3": "Clarify cover"
+  },
+  "version": {
+   "id": "v-en",
+   "kind": "uebersetzung",
+   "role": "",
+   "lang": "en",
+   "text": "# Minutes: Case review residential group North\n\n## Summary\n\nThe additional needs of Ms Kaiser and the duty roster were discussed.\n\n## Topics discussed\n\n### Case: Ms Kaiser\n\n- From 15 January two more hours of care per day.\n- Antrag folgt.\n\n### Duty roster\n\n- Dienstplan Februar bis 20. Januar.\n\n## Decisions\n\n1. The North route will be split from March.\n\n## Open items\n\n- Cover in March is open.\n\n## Tasks\n\n- Submit application to the funding body – Responsible: Herr Brandt, Due: Freitag\n- Prepare February duty roster – Responsible: Clara Wiese, Due: 20.01.2027\n- Clarify cover – Responsible: alle, Due: open",
+   "createdAt": 1795431700000,
+   "model": "test",
+   "summary": {
+    "overview": "The additional needs of Ms Kaiser and the duty roster were discussed.",
+    "topics": [
+     {
+      "title": "Case: Ms Kaiser",
+      "points": [
+       "From 15 January two more hours of care per day.",
+       "Antrag folgt."
+      ],
+      "refs": [
+       1,
+       2
+      ]
+     },
+     {
+      "title": "Duty roster",
+      "points": [
+       "Dienstplan Februar bis 20. Januar."
+      ],
+      "refs": [
+       3
+      ]
+     }
+    ],
+    "decisions": [
+     "The North route will be split from March."
+    ],
+    "openPoints": [
+     "Cover in March is open."
+    ],
+    "decisionRefs": [
+     5
+    ],
+    "openPointRefs": [
+     4
+    ]
+   },
+   "tasks": [
+    {
+     "text": "Submit application to the funding body",
+     "owner": "Herr Brandt",
+     "due": "Freitag",
+     "done": false,
+     "id": "t1",
+     "ref": 2,
+     "doneNote": null
+    },
+    {
+     "text": "Prepare February duty roster",
+     "owner": "Clara Wiese",
+     "due": "20.01.2027",
+     "done": false,
+     "id": "t2",
+     "ref": 3,
+     "doneNote": null
+    },
+    {
+     "text": "Clarify cover",
+     "owner": "alle",
+     "due": "open",
+     "done": true,
+     "id": "t3",
+     "ref": 4,
+     "doneNote": null
+    }
+   ]
+  }
+ },
+ "requests": {
+  "input": [
+   {
+    "kind": "rolle",
+    "role": " Leitung ",
+    "lang": ""
+   },
+   {
+    "kind": "rolle",
+    "role": "leitung"
+   },
+   {
+    "kind": "rolle",
+    "role": ""
+   },
+   {
+    "kind": "unbekannt"
+   },
+   {
+    "kind": "uebersetzung",
+    "lang": "EN"
+   },
+   {
+    "kind": "uebersetzung",
+    "lang": "de"
+   },
+   {
+    "kind": "uebersetzung",
+    "lang": "xx"
+   },
+   {
+    "kind": "meine_aufgaben",
+    "role": "Clara Wiese"
+   },
+   {
+    "kind": "kurzfassung",
+    "lang": "xx"
+   },
+   "kaputt"
+  ],
+  "output": [
+   {
+    "kind": "rolle",
+    "role": "Leitung",
+    "lang": ""
+   },
+   {
+    "kind": "uebersetzung",
+    "role": "",
+    "lang": "en"
+   },
+   {
+    "kind": "meine_aufgaben",
+    "role": "Clara Wiese",
+    "lang": ""
+   },
+   {
+    "kind": "kurzfassung",
+    "role": "",
+    "lang": ""
+   }
+  ]
+ },
+ "labels": [
+  [
+   "rolle",
+   "Leitung",
+   "de",
+   "Fassung für Leitung"
+  ],
+  [
+   "kurzfassung",
+   "",
+   "de",
+   "Kurzfassung"
+  ],
+  [
+   "email",
+   "",
+   "de",
+   "E-Mail-Entwurf"
+  ],
+  [
+   "aktenvermerk",
+   "",
+   "de",
+   "Aktenvermerk"
+  ],
+  [
+   "leichte_sprache",
+   "",
+   "de",
+   "Leichte Sprache"
+  ],
+  [
+   "meine_aufgaben",
+   "Anna",
+   "de",
+   "Aufgaben von Anna"
+  ],
+  [
+   "uebersetzung",
+   "",
+   "en",
+   "Englisch"
+  ],
+  [
+   "uebersetzung",
+   "",
+   "uk",
+   "Ukrainisch"
+  ]
+ ],
+ "cleaned": [
+  [
+   "```\nText [3] mit Beleg [4, 5].\n\n\n\nZweiter Absatz.   \n```",
+   "Text mit Beleg.\n\nZweiter Absatz."
+  ],
+  [
+   "<think>x</think> Kurz.",
+   "Kurz."
+  ]
+ ]
+}
