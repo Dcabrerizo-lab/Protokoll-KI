@@ -472,12 +472,12 @@ function renderRecording() {
   $("#recTimer").textContent = fmtTime(r.seconds);
   $("#recState").textContent = T(r.paused ? "❚❚ Pausiert" : r.online ? "● Online-Besprechung wird aufgenommen" : "● Aufnahme läuft");
   if (r.online) {
-    const lv = r.levels || {}, si = r.silent || {};
+    const lv = r.levels || {}, si = r.silent || {}, hd = r.heard || {};
     if ($("#lvMic")) $("#lvMic").style.width = Math.round(100 * Math.min(1, lv.mic || 0)) + "%";
     if ($("#lvSys")) $("#lvSys").style.width = Math.round(100 * Math.min(1, lv.system || 0)) + "%";
     const warn = (r.errors || {}).system ? T("Systemton") + ": " + r.errors.system : (r.errors || {}).mic ? T("Mikrofon") + ": " + r.errors.mic :
-      (si.system > 45 && r.seconds > 45) ? T("Noch kein Systemton. Läuft der Ton der Besprechung über ein anderes Gerät?") :
-      (si.mic > 60 && r.seconds > 60) ? T("Noch kein Ton vom Mikrofon. Ist es stummgeschaltet?") : "";
+      (!hd.system && si.system > 30 && r.seconds > 30) ? T("Noch kein Systemton. Läuft der Ton der Besprechung über ein anderes Gerät?") :
+      (!hd.mic && si.mic > 30 && r.seconds > 30) ? T("Noch kein Ton vom Mikrofon. Ist es stummgeschaltet?") : "";
     if ($("#recWarn")) $("#recWarn").textContent = warn;
   }
   $("#btnPause").innerHTML = r.paused ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>` :

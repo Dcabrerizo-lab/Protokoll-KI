@@ -136,6 +136,33 @@ def test_startversatz_der_aufnahmestroeme_wird_ausgeglichen(tmp_path):
     assert (a["near"] & nt).sum() / nt.sum() > 0.95
 
 
+def test_taktdrift_zwischen_den_geraeten_wird_nachgefuehrt(tmp_path):
+    """Mikrofon und Ausgabe haben verschiedene Takte (hier extrem: 300 ppm, 45 ms in 150 s)."""
+    meeting, a, _ = S._load()
+    r = 16000
+    n = 150 * r
+    sysx = np.zeros(n, np.float32)
+    near = np.zeros(n, np.float32)
+    for k in range(5):
+        seg = meeting[(k % 3) * 20 * r:((k % 3) * 20 + 20) * r] * 0.8
+        sysx[k * 30 * r:k * 30 * r + len(seg)] += seg
+        near[(k * 30 + 22) * r:(k * 30 + 22) * r + len(a)] += a * 0.9
+    t = np.arange(n) / r
+    echo = np.interp(t - (0.05 + 300e-6 * t), t, np.convolve(sysx, S.room_ir(), mode="full")[:n]) * 0.35
+    mic = (near + echo + np.random.default_rng(0).standard_normal(n) * 7e-4).astype(np.float32)
+    audio.write_wav(tmp_path / "mic.wav", mic)
+    audio.write_wav(tmp_path / "system.wav", sysx)
+    info = z.prepare(tmp_path, tmp_path / "audio.wav")
+    lags = info["lags_ms"]
+    assert lags == sorted(lags) and lags[-1] - lags[0] >= 20, lags
+    an = z.load_analysis(tmp_path)
+    nt = S.frames(S._active(near), z.HOP, len(an["near"]))
+    st = S.frames(S._active(sysx), z.HOP, len(an["near"]))
+    echo_only = st & _far_from(nt)
+    assert (an["near"] & nt).sum() / nt.sum() > 0.95
+    assert (an["near"] & echo_only).sum() / echo_only.sum() < 0.02
+
+
 def test_vorbereitung_ist_idempotent(tmp_path):
     sc = S.scene(echo=True)
     info, *_ = _prepared(tmp_path, sc)

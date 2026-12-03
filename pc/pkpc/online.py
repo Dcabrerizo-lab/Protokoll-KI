@@ -164,6 +164,7 @@ class _Track:
         self.started = threading.Event()
         self.stop = threading.Event()
         self.last_active = time.time()
+        self.heard = False                   # schon einmal Ton gehabt?
         self.thread = threading.Thread(target=self._run, name=f"aufnahme-{kind}", daemon=True)
 
     def _open(self, sc):
@@ -194,6 +195,7 @@ class _Track:
                         self.level = min(1.0, rms * 6)
                         if rms > 0.003:
                             self.last_active = time.time()
+                            self.heard = True
                         if self.owner.paused:
                             continue
                         # Liefert das Gerät eine Zeit lang nichts (Linux: Ausgabe ruht, Strom startet später),
@@ -247,6 +249,7 @@ class OnlineRecorder:
                 "levels": {"mic": round(mic.level, 3) if mic else None, "system": round(sysr.level, 3) if sysr else None},
                 # seit wann ohne Ton (Hinweis „kein Systemton“ in der Oberfläche)
                 "silent": {k: round(now - t.last_active, 1) for k, t in self.tracks.items()},
+                "heard": {k: t.heard for k, t in self.tracks.items()},
                 "errors": {k: t.error for k, t in self.tracks.items() if t.error},
                 "error": self.error}
 
