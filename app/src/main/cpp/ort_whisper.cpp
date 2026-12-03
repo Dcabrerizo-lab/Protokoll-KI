@@ -24,6 +24,8 @@
 namespace {
 
 const OrtApi *g_ort = nullptr;
+// Einstieg der geladenen Laufzeit (für die Version; RTLD_DEFAULT findet sie auf Android nicht)
+const OrtApiBase *g_base = nullptr;
 OrtEnv *g_env = nullptr;
 std::mutex g_init;
 
@@ -111,6 +113,7 @@ Java_de_protokollki_engine_OrtWhisperNative_nativeInit(JNIEnv *env, jobject, jst
         return env->NewStringUTF(msg.c_str());
     }
     g_ort = api;
+    g_base = base();
     g_env = e;
     return nullptr;
 }
@@ -118,9 +121,7 @@ Java_de_protokollki_engine_OrtWhisperNative_nativeInit(JNIEnv *env, jobject, jst
 JNIEXPORT jstring JNICALL
 Java_de_protokollki_engine_OrtWhisperNative_nativeVersion(JNIEnv *env, jobject) {
     if (!g_ort) return nullptr;
-    using GetApiBase = const OrtApiBase *(*)();
-    auto base = reinterpret_cast<GetApiBase>(dlsym(RTLD_DEFAULT, "OrtGetApiBase"));
-    return env->NewStringUTF(base ? base()->GetVersionString() : "?");
+    return env->NewStringUTF(g_base ? g_base->GetVersionString() : "?");
 }
 
 JNIEXPORT jlong JNICALL
