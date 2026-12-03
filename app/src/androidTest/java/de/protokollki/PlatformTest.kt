@@ -299,6 +299,23 @@ class PlatformTest {
         assertThrows(IllegalStateException::class.java) { Exporter.exportAudio(context, deleted, AudioFormat.WAV) }
     }
 
+    /**
+     * Fachbegriff-Nachprüfung (Zusatzpaket): die eigene JNI-Bibliothek findet die ONNX Runtime aus dem
+     * sherpa-onnx-Paket (genau eine libonnxruntime.so im APK) und meldet deren Version. Ohne Modelle.
+     */
+    @Test
+    fun fachNachpruefung_jniFindetOnnxRuntimeAusSherpa() {
+        de.protokollki.engine.OrtWhisperNative.init()
+        val v = de.protokollki.engine.OrtWhisperNative.nativeVersion()
+        TestEnv.log("ONNX Runtime für die Fachbegriff-Nachprüfung: $v")
+        assertTrue("keine Version: $v", !v.isNullOrBlank() && v.first().isDigit())
+        val libs = File(context.applicationInfo.nativeLibraryDir).list().orEmpty().toList()
+        assertEquals("genau eine ONNX Runtime im APK: $libs", 1, libs.count { it.startsWith("libonnxruntime") })
+        assertTrue("libpkfach.so fehlt: $libs", "libpkfach.so" in libs)
+        // ohne Paket: nie aktiv
+        if (!ModelManager.isFachInstalled()) assertFalse(ModelManager.fachAktiv())
+    }
+
     @Test
     fun privacyReport_isValidPdf() {
         MeetingRepository.save(Fixtures.richMeeting())

@@ -36,19 +36,21 @@ class DownloadService : LifecycleService() {
         }
         if (job?.isActive == true) return START_NOT_STICKY
         acquireLocks()
+        val fach = intent?.action == ACTION_FACH
         val watcher = lifecycleScope.launch {
             var last = 0L
             ModelManager.state.collectLatest { s ->
                 val now = System.currentTimeMillis()
-                if (s.downloading && now - last > 1000) {
+                if ((s.downloading || s.fachDownloading) && now - last > 1000) {
                     last = now
-                    startInForeground(s.status.ifEmpty { "Lade Modelle …" }, s.progress)
+                    startInForeground(s.status.ifEmpty { "Lade Modelle …" }, if (fach) s.fachProgress else s.progress)
                 }
             }
         }
         job = lifecycleScope.launch {
             try {
-                ModelManager.downloadAll()
+                // Zusatzpaket „Fachbegriffe genauer“ oder das gewählte Modellpaket
+                if (fach) ModelManager.downloadFach() else ModelManager.downloadAll()
             } finally {
                 watcher.cancel()
                 stopNow()
@@ -107,10 +109,15 @@ class DownloadService : LifecycleService() {
     companion object {
         private const val ACTION_START = "de.protokollki.DOWNLOAD"
         private const val ACTION_CANCEL = "de.protokollki.DOWNLOAD_CANCEL"
+        private const val ACTION_FACH = "de.protokollki.DOWNLOAD_FACH"
         private const val NOTIFICATION_ID = 43
 
         fun start(context: Context) = ContextCompat.startForegroundService(
             context, Intent(context, DownloadService::class.java).setAction(ACTION_START))
+
+        /** Zusatzpaket „Fachbegriffe genauer“ laden. */
+        fun startFach(context: Context) = ContextCompat.startForegroundService(
+            context, Intent(context, DownloadService::class.java).setAction(ACTION_FACH))
 
         fun cancel(context: Context) = ContextCompat.startForegroundService(
             context, Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL))

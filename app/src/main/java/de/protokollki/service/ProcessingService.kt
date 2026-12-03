@@ -195,6 +195,60 @@ class ProcessingService : LifecycleService() {
         val duration = samples.size / 16000f
         MeetingRepository.update(id) { it.copy(durationSec = duration) }
 
+        val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
+        val domain = de.protokollki.engine.Vocabulary.domainTerms()
+        // Fachbegriffe genauer (Zusatzpaket): Vorlauf auf der Live-Mitschrift parallel zur Sprechererkennung
+        val fach = runCatching { startFach(id, samples, vocab, domain, set) }
+            .onFailure { android.util.Log.w(TAG, "Fachbegriff-Nachprüfung nicht gestartet: $it") }.getOrNull()
+        try {
+            transcribeWith(id, samples, expectedSpeakers, set, participants, duration, vocab, domain, fach)
+        } finally {
+            fach?.close()   // Whisper vor dem Sprachmodell freigeben
+        }
+    }
+
+    /**
+     * Zusatzpaket „Fachbegriffe genauer“ ([ModelManager.fachAktiv]): Prüfer anlegen und, wenn die Live-Mitschrift
+     * schon Wörter hat und genug Arbeitsspeicher frei ist, den Vorlauf starten. null, wenn nicht aktiv.
+     */
+    private fun startFach(
+        id: String,
+        samples: MappedPcm16Audio,
+        vocab: List<String>,
+        domain: List<String>,
+        set: de.protokollki.engine.ModelSet,
+    ): de.protokollki.engine.FachNachpruefung? {
+        if (domain.isEmpty() || !ModelManager.fachAktiv(set)) return null
+        val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
+        val live = if (audioFile.isEmpty()) null
+        else LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.windows?.sortedBy { it.start }?.flatMap { it.words }
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+        // Vorlauf nur mit reichlich freiem Speicher (Sprechererkennung und Live-Mitschrift laufen gleichzeitig)
+        val parallel = !live.isNullOrEmpty() && !mi.lowMemory && mi.availMem > FACH_PARALLEL_FREE
+        val cores = Runtime.getRuntime().availableProcessors()
+        val threads = if (parallel) 2 else minOf(4, maxOf(1, cores - 2))
+        val gain = de.protokollki.engine.AudioLevel.gain(samples)
+        val f = de.protokollki.engine.FachNachpruefung(domain, vocab, samples, gain) {
+            de.protokollki.engine.OrtWhisper(ModelManager.modelsDir, de.protokollki.engine.ModelCatalog.FACH_PREFIX, threads)
+        }
+        if (parallel) f.vorlauf(live!!)
+        de.protokollki.engine.Timing.report("fach_start",
+            if (parallel) "Vorlauf mit ${live!!.size} Live-Wörtern, $threads Threads" else "ohne Vorlauf, $threads Threads")
+        return f
+    }
+
+    private fun transcribeWith(
+        id: String,
+        samples: MappedPcm16Audio,
+        expectedSpeakers: Int,
+        set: de.protokollki.engine.ModelSet,
+        participants: List<String>,
+        duration: Float,
+        vocab: List<String>,
+        domain: List<String>,
+        fach: de.protokollki.engine.FachNachpruefung?,
+    ) {
         val transcriber = Transcriber(set, AppSettings.state.value.language).also { it.expectedSpeakers = expectedSpeakers }
         progress(id, MeetingStatus.TRANSCRIBING, 0.01f, "Erkenne Sprecher …")
         var t0 = System.currentTimeMillis()
@@ -217,8 +271,6 @@ class ProcessingService : LifecycleService() {
         }
         MeetingRepository.update(id) { it.copy(speakers = speakers, segments = emptyList()) }
 
-        val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
-        val domain = de.protokollki.engine.Vocabulary.domainTerms()
         transcriber.names = vocab
         // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
         // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
@@ -246,8 +298,22 @@ class ProcessingService : LifecycleService() {
         // Erledigt: Zwischenergebnisse der Live-Mitschrift werden nicht mehr gebraucht
         if (audioFile.isNotEmpty()) runCatching { LiveWords.delete(audioFile) }
         // Eigenes Wörterbuch und Branchen-Wortschatz: Namen und Fachbegriffe richtig schreiben
-        val segments = if (vocab.isEmpty() && domain.isEmpty()) raw
+        val corrected = if (vocab.isEmpty() && domain.isEmpty()) raw
         else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab, domain)) }
+        // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
+        val segments = if (fach == null || transcriber.lastWords.isEmpty()) corrected else runCatching {
+            progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
+            val r = fach.anwenden(transcriber.lastWords, corrected) { done, total ->
+                if (total > 0 && done % 5 == 0) progress(id, MeetingStatus.TRANSCRIBING, 0.99f,
+                    "Prüfe Fachbegriffe … ${100 * done / total} %")
+                !cancelled.get()
+            }
+            de.protokollki.engine.Timing.report("fach_vorlauf",
+                "${fach.vorlaufSaetze} Sätze in ${"%.1f".format(java.util.Locale.ROOT, fach.vorlaufSekunden)} s")
+            de.protokollki.engine.Timing.report("fach_nachpruefung", r.bericht())
+            r.segments
+        }.onFailure { android.util.Log.w(TAG, "Fachbegriff-Nachprüfung übersprungen: $it") }.getOrDefault(corrected)
+        if (cancelled.get()) return
         // Nur Sprecher behalten, die tatsächlich Text haben
         val used = segments.map { it.speakerId }.toSet()
         // Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“) für noch unbenannte Sprecher
@@ -452,6 +518,8 @@ class ProcessingService : LifecycleService() {
         private const val EXTRA_ID = "id"
         private const val NOTIFICATION_ID = 42
         private const val TAG = "ProtokollKI-Verarbeitung"
+        /** Freier Arbeitsspeicher, ab dem der Fachbegriff-Vorlauf neben der Sprechererkennung läuft (Whisper ~0,5 GB). */
+        private const val FACH_PARALLEL_FREE = 1_500L * 1024 * 1024
         private const val TIMEOUT_MESSAGE =
             "Android hat die Hintergrundverarbeitung nach mehreren Stunden beendet (Zeitlimit des Systems). " +
                 "Bitte das Handy ans Ladegerät anschließen, die App geöffnet lassen und erneut versuchen."

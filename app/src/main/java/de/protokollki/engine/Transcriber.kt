@@ -52,6 +52,10 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     var windowCount: Int = 0
         private set
 
+    /** Nach [transcribe] (Parakeet): alle erkannten Wörter mit Zeitstempeln (für [FachNachpruefung]). */
+    var lastWords: List<TokenAlign.Word> = emptyList()
+        private set
+
     /** Raw-Sprecherabschnitte (Sekunden, Sprecher-ID). */
     data class Turn(val start: Float, val end: Float, val speaker: Int)
 
@@ -359,6 +363,7 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
             recognizer?.release()
         }
         liveReused = reused
+        lastWords = words.toList()
         if (live != null) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
         if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {

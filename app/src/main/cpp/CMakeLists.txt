@@ -53,3 +53,10 @@ target_include_directories(protokollki_llm PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/llama.cpp/include
         ${CMAKE_CURRENT_LIST_DIR}/llama.cpp/ggml/include)
 target_link_libraries(protokollki_llm llama ggml android log)
+
+# Akustische Nachprüfung von Fachbegriffen (Whisper über ONNX Runtime). Kein Linken gegen
+# libonnxruntime.so: die Bibliothek von sherpa-onnx wird zur Laufzeit gesucht (dlopen), damit nur eine
+# ONNX-Runtime im APK liegt. ort/onnxruntime_c_api.h: Kopfdatei aus onnxruntime-android 1.20.0 (MIT).
+add_library(pkfach SHARED ort_whisper.cpp)
+target_include_directories(pkfach PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(pkfach dl)

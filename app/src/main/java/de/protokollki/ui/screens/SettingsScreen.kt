@@ -371,6 +371,8 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    FachPaketRow(settings, ms, onDownload = { DownloadService.startFach(context) })
                 }
             }
 
@@ -637,6 +639,74 @@ internal fun SettingsGroup(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(content = content)
+            }
+        }
+    }
+}
+
+/**
+ * Zusatzpaket „Fachbegriffe genauer“: an/aus, Download (375 MB) mit Fortschritt. Wirkt nur bei gewählter Branche
+ * und deutscher Sprache; auf Geräten mit wenig Arbeitsspeicher nicht verfügbar.
+ */
+@Composable
+private fun FachPaketRow(
+    settings: de.protokollki.data.SettingsState,
+    ms: de.protokollki.engine.ModelState,
+    onDownload: () -> Unit,
+) {
+    val capable = remember(ms.ramGb) { ModelManager.fachGeeignet() }
+    val mb = (ModelCatalog.fach.bytes / 1_000_000L).toInt()
+    Column(Modifier.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Fachbegriffe genauer (+$mb MB)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    when {
+                        !capable -> "Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher)."
+                        settings.branche == de.protokollki.data.Branche.ALLGEMEIN ->
+                            "Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme. Wirkt erst, wenn oben " +
+                                "eine Branche gewählt ist."
+                        settings.language != "de" -> "Prüft unsichere Fachbegriffe nach – nur bei deutscher Sprache."
+                        else -> "Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme (zweite Spracherkennung). " +
+                            "Weniger falsch geschriebene Fachwörter, die Verarbeitung dauert etwas länger."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = capable && ms.fachInstalled && settings.fachGenauer,
+                enabled = capable && !ms.fachDownloading,
+                onCheckedChange = { v ->
+                    AppSettings.update { it.copy(fachGenauer = v) }
+                    if (v && !ms.fachInstalled) onDownload()
+                },
+                modifier = Modifier.testTag("fachSwitch"),
+            )
+        }
+        if (ms.fachDownloading) {
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { ms.fachProgress },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+            )
+            Text(
+                "Lade Fachbegriff-Paket … ${(ms.fachProgress * 100).toInt()} %",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (capable && !ms.fachInstalled) {
+            ms.fachError?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                AppSettings.update { it.copy(fachGenauer = true) }
+                onDownload()
+            }, modifier = Modifier.fillMaxWidth().testTag("fachDownload")) {
+                Text("Paket laden ($mb MB, einmalig, WLAN empfohlen)")
             }
         }
     }

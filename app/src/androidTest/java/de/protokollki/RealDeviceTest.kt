@@ -12,10 +12,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import de.protokollki.audio.Recorder
 import de.protokollki.audio.importAudio
+import de.protokollki.data.AppSettings
+import de.protokollki.data.Branche
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.engine.AskEngine
+import de.protokollki.engine.FachNachpruefung
 import de.protokollki.engine.LiveTranscriber
 import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
@@ -80,9 +83,28 @@ class RealDeviceTest {
             android.system.Os.setenv("PK_LOOKUP", "4:3", true)
             report("lookup_erzwungen", "4:3")
         }
+        fach = "fach" in parts
+        report("fach_erzwungen", fach)
         val id = parts.firstOrNull()
         if (id == null || id == "recommended") return ModelCatalog.recommended(context)
         return ModelCatalog.byId(id) ?: error("Unbekanntes Modellpaket „$id“")
+    }
+
+    /** "premium+fach": Zusatzpaket „Fachbegriffe genauer“ laden und mit Branche Soziales nutzen. */
+    private var fach = false
+
+    /** Setzt nach dem Zurücksetzen die Einstellungen für [fach] (echte RAM-Prüfung, kein Übergehen). */
+    private fun applyFach() {
+        if (!fach) return
+        AppSettings.update { it.copy(fachGenauer = true, branche = Branche.SOZIAL) }
+        report("fach_geeignet", ModelManager.fachGeeignet())
+    }
+
+    /** Ergebnis der Fach-Nachprüfung nach einer Verarbeitung (nur mit [fach]). */
+    private fun reportFach(label: String) {
+        if (!fach) return
+        report("$label.fach", FachNachpruefung.last?.bericht() ?: "nicht gelaufen")
+        FachNachpruefung.last = null
     }
 
     private fun ramInfo(): ActivityManager.MemoryInfo {
@@ -188,6 +210,8 @@ class RealDeviceTest {
         TestEnv.awaitNoBusyMeeting()
         TestEnv.resetAppState()
         ModelManager.selectSet(set.id)
+        applyFach()
+        FachNachpruefung.last = null
         return set
     }
 
@@ -202,6 +226,7 @@ class RealDeviceTest {
             }
         }
         val m = run.meeting
+        reportFach(label)
         report("$label.status", m.status)
         report("$label.fehler", m.error)
         report("$label.sprecher", m.speakers.size)
@@ -234,6 +259,7 @@ class RealDeviceTest {
         report("speicher_frei_gb", "%.1f".format(ModelManager.freeBytes() / 1e9))
 
         ModelManager.selectSet(set.id)
+        if (fach) downloadFach()
         if (ModelManager.isInstalled(set)) {
             report("download", "schon vorhanden")
             return
@@ -253,6 +279,21 @@ class RealDeviceTest {
         val st = ModelManager.state.value
         assertTrue("Modelle „${set.id}“ nicht vollständig geladen: ${st.error}", ModelManager.isInstalled(set))
         report("download", "ok")
+    }
+
+    /** Lädt das Zusatzpaket „Fachbegriffe genauer“ (bis zu 3 Anläufe). */
+    private fun downloadFach() {
+        if (ModelManager.isFachInstalled()) { report("fach_download", "schon vorhanden"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        runBlocking {
+            repeat(3) {
+                if (ModelManager.isFachInstalled()) return@runBlocking
+                ModelManager.downloadFach()
+                ModelManager.state.value.fachError?.let { e -> TestEnv.log("Fach-Download-Fehler: $e") }
+            }
+        }
+        assertTrue("Fachbegriff-Paket nicht geladen: ${ModelManager.state.value.fachError}", ModelManager.isFachInstalled())
+        report("fach_download", "ok in ${(SystemClock.elapsedRealtime() - t0) / 1000} s")
     }
 
     // ================================================================ 2. Kurze Besprechung
@@ -324,6 +365,7 @@ class RealDeviceTest {
             }
             val m = run.meeting
             val afterStop = (SystemClock.elapsedRealtime() - stopAt) / 1000
+            reportFach(label)
             report("$label.status", m.status)
             report("$label.fehler", m.error)
             report("$label.sekunden_nach_fertig", afterStop)

@@ -98,6 +98,10 @@ for key, label, ref in (("live_kurz", "Aufnahme 69 s mit Live-Mitschrift", "kurz
             + (f" · Transkript wie beim Import: {'ja' if g(key + '.transkript_wie_import') == 'true' else 'NEIN'}" if g(key + ".transkript_wie_import") else "")
             + f" · App-Speicher max. {g(key + '.max_app_speicher_mb')} MB, freier RAM min. {g(key + '.min_frei_ram_mb')} MB"
             + power(key))
+# Zusatzpaket „Fachbegriffe genauer“ (modelSet „…+fach“): Sätze geprüft/geändert, Sekunden nach „Fertig“
+if g("fach_erzwungen") == "true":
+    lines.append(f"- Fachbegriffe genauer: Paket {g('fach_download') or '?'}, Handy geeignet: {g('fach_geeignet') or '?'} · "
+                 + " · ".join(f"{k}: {g(k + '.fach')}" for k in ("kurz", "lang", "live_kurz", "live_lang") if g(k + ".fach")))
 # Zeitmessung je Schritt (App) und je Sprachmodell-Aufruf (nativ), in Reihenfolge des Protokolls
 timing = [m.group(1) + ": " + m.group(2).strip()
           for m in re.finditer(r"PKREPORT ((?:schritt|llm)\.\d+|kerne|cpu|llmzwischen|schnell_erzwungen|gpu_erzwungen|lookup_erzwungen|gpu)=(.*)", logcat)]

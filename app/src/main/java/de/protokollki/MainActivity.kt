@@ -183,6 +183,12 @@ class MainActivity : ComponentActivity() {
                     autoTemplate = intent.getBooleanExtra("auto_template", false),
                     branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet())
             }
+            // optional Zusatzpaket „Fachbegriffe genauer“ erzwingen (Emulator: Arbeitsspeicher-Grenze übergehen)
+            if (intent.hasExtra("fach")) {
+                val on = intent.getBooleanExtra("fach", false)
+                de.protokollki.engine.ModelManager.ignoreFachRamForTests = on
+                de.protokollki.data.AppSettings.update { it.copy(fachGenauer = on) }
+            }
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
             intent.getStringExtra("path")?.let { sharedUri.value = Uri.fromFile(java.io.File(it)) }

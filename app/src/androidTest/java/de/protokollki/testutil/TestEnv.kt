@@ -162,6 +162,18 @@ object TestEnv {
         return set
     }
 
+    /**
+     * Zusatzpaket „Fachbegriffe genauer“ (Whisper small) in filesDir/models. Fehlt es, wird der Test
+     * übersprungen (oder schlägt mit `-e requireModels true` fehl; die CI lädt es für die Modell-Tests).
+     */
+    fun requireFachModel() {
+        val ok = ModelManager.isFachInstalled()
+        val msg = "Zusatzpaket „Fachbegriffe genauer“ fehlt in ${ModelManager.modelsDir.absolutePath} " +
+            "(vorhanden: ${ModelManager.modelsDir.list()?.sorted()})"
+        if (modelsRequired() && !ok) fail(msg)
+        assumeTrue(msg, ok)
+    }
+
     /** Ein Modellpaket, dessen Dateien NICHT vorhanden sind (für Tests ohne KI). */
     fun notInstalledSet(): ModelSet {
         val set = ModelCatalog.sets.firstOrNull { !ModelManager.isInstalled(it) }

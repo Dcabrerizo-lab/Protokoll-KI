@@ -15,11 +15,15 @@ import de.protokollki.data.Segment
 import de.protokollki.data.meetingFromJson
 import de.protokollki.engine.AskEngine
 import de.protokollki.engine.AskPrompt
+import de.protokollki.engine.FachNachpruefung
 import de.protokollki.engine.LiveTranscriber
 import de.protokollki.engine.LiveWords
 import de.protokollki.engine.MeetingSearch
+import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.ModelSet
+import de.protokollki.engine.OrtWhisper
+import de.protokollki.engine.OrtWhisperNative
 import de.protokollki.engine.Transcriber
 import de.protokollki.engine.VoiceMath
 import de.protokollki.engine.VoiceProfiles
@@ -353,6 +357,75 @@ class ModelPipelineTest {
         assertTrue(MeetingSearch.search(MeetingRepository.meetings.value, "Angebote Telefonanlage").isNotEmpty())
         Documents.assertValidPdf(Exporter.export(context, m, ExportFormat.PDF))
         Documents.readDocx(Exporter.export(context, m, ExportFormat.DOCX, anonymized = true))
+    }
+
+    // ================================================================ Fachbegriffe genauer (Zusatzpaket)
+
+    /**
+     * Echtes Whisper small über die ONNX Runtime aus sherpa-onnx (eigene JNI-Brücke): Parakeet erkennt den
+     * Anfang von meeting.wav, Whisper bewertet je Satz den erkannten Text höher als denselben Satz mit einem
+     * falschen Wort. Prüft Laden, Log-Mel, Tokenizer, Encoder, Decoder und Zeit je Satz.
+     */
+    @Test
+    fun fachNachpruefung_echtesWhisper_bevorzugtGehoertenSatz() {
+        TestEnv.requireFachModel()
+        val samples = samples()
+        val rec = Transcriber.parakeetRecognizer(2)
+        val words = try {
+            Transcriber.recognizeWindow(rec, samples.copyOfRange(0, 24 * 16000), 1f, 0f)
+        } finally {
+            rec.release()
+        }
+        val sl = FachNachpruefung.saetze(words).filter { it.text.split(' ').size >= 4 }.take(3)
+        assertTrue("keine Sätze erkannt: $words", sl.isNotEmpty())
+        val tLoad = SystemClock.elapsedRealtime()
+        OrtWhisper(ModelManager.modelsDir, ModelCatalog.FACH_PREFIX, 4).use { w ->
+            TestEnv.log("Whisper geladen in ${SystemClock.elapsedRealtime() - tLoad} ms, ONNX Runtime " +
+                "${OrtWhisperNative.nativeVersion()}, ${w.nMels} Mel-Bänder")
+            assertEquals(80, w.nMels)
+            for (s in sl) {
+                val a = ((s.start - 0.25f) * 16000).toInt().coerceAtLeast(0)
+                val b = ((s.end + 0.35f) * 16000).toInt().coerceAtMost(samples.size)
+                val ws = s.text.split(' ').toMutableList()
+                ws[ws.size / 2] = "Kaffeemaschine"
+                val t0 = SystemClock.elapsedRealtime()
+                val sc = w.score(samples.copyOfRange(a, b), listOf(s.text, ws.joinToString(" ")))
+                TestEnv.log("Fach-Bewertung „${s.text}“: ${sc[0]} gegen ${sc[1]} (${SystemClock.elapsedRealtime() - t0} ms)")
+                assertTrue("Bewertung ungültig: ${sc.toList()}", sc.all { it.isFinite() && it < 0.0 })
+                assertTrue("Whisper bevorzugt den falschen Satz: ${sc.toList()} für „${s.text}“", sc[0] > sc[1] + 1.0)
+            }
+        }
+    }
+
+    /**
+     * Verarbeitung wie in der App mit Zusatzpaket und Branche: die akustische Nachprüfung läuft nach der
+     * Texterkennung, das Protokoll wird fertig, das Transkript bleibt plausibel. Zeit im Systemprotokoll
+     * („PKREPORT … fach_nachpruefung N Sätze, M geändert, X s“).
+     */
+    @Test
+    fun processingService_fachbegriffeGenauer_meetingWav() {
+        TestEnv.requireFachModel()
+        AppSettings.update { it.withBranche(de.protokollki.data.Branche.PFLEGE).copy(fachGenauer = true) }
+        ModelManager.ignoreFachRamForTests = true
+        FachNachpruefung.last = null
+        try {
+            assertTrue("Nachprüfung sollte aktiv sein", ModelManager.fachAktiv(set))
+            val imported = importMeetingWav()
+            val run = TestEnv.withAppInForeground {
+                ProcessingService.process(context, imported.id)
+                TestEnv.awaitProcessing(imported.id, timeoutMs = 15 * 60_000L)
+            }
+            val m = run.meeting
+            assertNull("Fehler: ${m.error}", m.error)
+            assertEquals(MeetingStatus.DONE, m.status)
+            val r = FachNachpruefung.last
+            assertNotNull("Fachbegriff-Nachprüfung lief nicht", r)
+            TestEnv.log("Fachbegriff-Nachprüfung: ${r!!.bericht()} ${r.beispiele}")
+            assertTrue("mehr geändert als geprüft", r.geaendert <= r.geprueft)
+            assertTranscriptSane(m.segments, m.durationSec)
+        } finally {
+            ModelManager.ignoreFachRamForTests = false
+        }
     }
 
     @Test

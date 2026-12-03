@@ -26,6 +26,7 @@ data class SettingsState(
     val liveTranscript: Boolean = true,      // Live-Mitschrift während der Aufnahme (wo das Gerät es kann)
     val defaultCustomTemplateId: String? = null, // eigene Standardvorlage (statt [defaultTemplate])
     val autoTemplate: Boolean = true,        // Vorlage nach der Texterkennung automatisch wählen
+    val fachGenauer: Boolean = true,         // Fachbegriffe akustisch nachprüfen (nur mit Zusatzpaket, Branche, Deutsch)
 ) {
     /** Standardvorlage für neue Besprechungen (eigene, falls gewählt). */
     val defaultChoice: TemplateChoice get() = TemplateChoice(defaultTemplate, defaultCustomTemplateId)
@@ -78,6 +79,7 @@ object AppSettings {
             liveTranscript = prefs.getBoolean("liveTranscript", true),
             defaultCustomTemplateId = prefs.getString("defaultCustomTemplateId", null)?.ifBlank { null },
             autoTemplate = prefs.getBoolean("autoTemplate", true),
+            fachGenauer = prefs.getBoolean("fachGenauer", true),
         )
     }
 
@@ -103,6 +105,7 @@ object AppSettings {
             .putBoolean("liveTranscript", s.liveTranscript)
             .putString("defaultCustomTemplateId", s.defaultCustomTemplateId)
             .putBoolean("autoTemplate", s.autoTemplate)
+            .putBoolean("fachGenauer", s.fachGenauer)
             .apply()
     }
 }
