@@ -289,9 +289,10 @@ internal fun buildBlocks(
     m: Meeting,
     tz: TimeZone = TimeZone.getDefault(),
     organization: String = "",
+    /** Belege je Satz als Fußnoten (Einstellung „Belege im Export“); vor [photoFile], damit es letzter Parameter bleibt. */
+    evidence: Boolean = false,
     /** Bilddatei einer Foto-Notiz (null: kein Bild, z. B. anonymisierter Export). */
     photoFile: (MeetingNote) -> String? = { null },
-    evidence: Boolean = false,
 ): List<Block> {
     if (!evidence || m.segments.isEmpty()) return buildPlainBlocks(m, tz, organization, photoFile)
     val (marked, notes) = evidenceNotes(m)
