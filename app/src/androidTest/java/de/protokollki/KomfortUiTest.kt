@@ -163,7 +163,8 @@ class KomfortUiTest {
         composeRule.onNodeWithText("Nicht mehr anzeigen").performClick()
         composeRule.onNodeWithText("Alle sind informiert").performClick()
         composeRule.waitForIdle()
-        TestEnv.waitUntil("Aufnahme läuft", 15_000, describe = ::diag) { Recorder.state.value.active }
+        // läuft wirklich (Aufnahme-Thread liefert Ton), nicht nur gestartet
+        TestEnv.waitUntil("Aufnahme läuft", 15_000, describe = ::diag) { Recorder.state.value.active && Recorder.state.value.elapsedMs > 1_000 }
         val first = Recorder.state.value.meetingId!!
         assertTrue("Vermerk im Protokollkopf fehlt", MeetingRepository.get(first)!!.consentNoted)
         assertFalse(ComfortSettings.state.value.consentNotice)
@@ -172,7 +173,9 @@ class KomfortUiTest {
         // Zweite Aufnahme: kein Hinweis mehr
         composeRule.waitForIdle()
         startViaShortcut()
-        TestEnv.waitUntil("zweite Aufnahme läuft", 15_000, describe = ::diag) { Recorder.state.value.active && Recorder.state.value.meetingId != first }
+        TestEnv.waitUntil("zweite Aufnahme läuft", 15_000, describe = { "erste=$first " + diag() }) {
+            Recorder.state.value.active && Recorder.state.value.meetingId != first && Recorder.state.value.elapsedMs > 1_000
+        }
         assertFalse("Hinweis erneut gezeigt", exists(hasText("Alle Anwesenden informieren")))
         stopAndWait()
     }
