@@ -144,6 +144,8 @@ class KomfortUiTest {
         TestEnv.waitUntil("Aufnahme beendet", 20_000) {
             !Recorder.state.value.active && (id == null || MeetingRepository.get(id)?.status != MeetingStatus.RECORDING)
         }
+        // Aufnahme-Thread und Dienst vollständig beenden lassen (ein sofortiger Neustart überschneidet sich sonst damit)
+        Thread.sleep(2_000)
     }
 
     @Test
