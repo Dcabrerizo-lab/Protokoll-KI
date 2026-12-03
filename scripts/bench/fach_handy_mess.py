@@ -161,6 +161,61 @@ def score_prompt(sc, kv, texts, prompt_tokens):
     return out
 
 
+def stellen_prompt(groups):
+    terms = list(dict.fromkeys(c[0] for g in groups for c in g["cands"]))
+    return ", ".join(terms) + "." if terms else ""
+
+
+def decode_groups(korr, decodes, dom, groups):
+    """Stellen aus freien Dekodierungen: Branchenbegriffe, die dort (korrigiert) genau stehen, im korrigierten
+    Parakeet-Satz aber nicht; per Wortabgleich der Stelle im Satz zugeordnet. Nur Stellen, die keine
+    vorhandene Stelle mit demselben Begriff schon abdeckt."""
+    import difflib
+    import re
+    from pkpc import fach_zweitdurchgang as fz
+    from pkpc.fachkorrektur import key
+    from rapidfuzz.distance import Indel
+    wre = re.compile(r"[\wÄÖÜäöüß]+(?:-[\wÄÖÜäöüß]+)*")
+    kt = list(wre.finditer(korr))
+    ka = [m.group(0).lower() for m in kt]
+    have = {t for t in dom if fz.gefunden(t, korr)}
+    known = {c[0] for g in groups for c in g["cands"]}
+    out = []
+    for d in decodes:
+        d = v.correct(d or "", [], dom)
+        dt = list(wre.finditer(d))
+        da = [m.group(0).lower() for m in dt]
+        if not dt or not kt:
+            continue
+        ops = difflib.SequenceMatcher(a=da, b=ka, autojunk=False).get_opcodes()
+        for t in dom:
+            if t in have or t in known or any(g["cands"][0][0] == t for g in out) or not fz.gefunden(t, d):
+                continue
+            n = len(wre.findall(t))
+            i = next((i for i in range(len(da) - n + 1) if fz.gefunden(t, " ".join(m.group(0) for m in dt[i:i + n]))), None)
+            if i is None:
+                continue
+            lo = hi = None
+            for op, i1, i2, j1, j2 in ops:
+                if i2 <= i or i1 >= i + n:
+                    continue
+                if op == "equal":
+                    a0, a1 = j1 + max(i, i1) - i1, j1 + min(i + n, i2) - i1
+                else:
+                    a0, a1 = j1, j2
+                lo = a0 if lo is None else min(lo, a0)
+                hi = a1 if hi is None else max(hi, a1)
+            if lo is None or hi is None or hi <= lo or hi - lo > 4:
+                continue
+            s0, e0 = kt[lo].start(), kt[hi - 1].end()
+            win = korr[s0:e0]
+            sim = round(1.0 - Indel.normalized_distance(key(win), key(t)), 3) if key(win) else 0.0
+            if any(s0 < g["end"] and e0 > g["start"] for g in out):
+                continue
+            out.append({"start": s0, "end": e0, "win": win, "cands": [[t, sim]]})
+    return sorted(out, key=lambda g: g["start"])
+
+
 def run_score(a):
     import soundfile as sf
     import fach_llm
@@ -192,7 +247,7 @@ def run_score(a):
             korr = v.correct(raw, [], dom)
             groups = fach_llm.groups(korr, dom, thr=0.62, top=8)
             rec = {"id": it["id"], "satz": i, "raw": raw, "korr": korr, "groups": groups}
-            vs = variants(korr, groups)
+            vs = variants(korr, groups, a.var_min)
             if vs:
                 if x is None:
                     x, _ = sf.read(os.path.join(a.wav, it["id"] + ".wav"), dtype="float32")
@@ -215,18 +270,29 @@ def run_score(a):
                         elif m == "kand":
                             pr = fz.prompt(raw, dom)
                             pt = sc.tok.encode(" " + pr)[-223:] if pr else []
-                        elif m == "stellen":   # nur die Vorschläge der offenen Stellen
-                            terms = list(dict.fromkeys(c[0] for g in groups for c in g["cands"]))
-                            pt = sc.tok.encode(" " + ", ".join(terms) + ".") if terms else []
+                        elif m == "stellen":   # nur die Vorschläge der offenen Stellen (FachStellen.prompt)
+                            pr = stellen_prompt(groups)
+                            pt = sc.tok.encode(" " + pr) if pr else []
                         else:
                             raise SystemExit(f"Prompt-Art {m}?")
                         rec["scores"][m] = score_prompt(sc, kv, texts, pt)
                         rec["dec_s"][m] = round(time.time() - t1, 3)
                     if a.decode:
                         t1 = time.time()
-                        rec["decode"] = fach_rescore.transcribe(sc, kv, fz.prompt(raw, dom),
-                                                                max_tokens=int(len(clip) / RATE * 6) + 8)
+                        mt = int(len(clip) / RATE * 6) + 8
+                        rec["decode"] = fach_rescore.transcribe(sc, kv, fz.prompt(raw, dom), max_tokens=mt)
                         rec["decode_s"] = round(time.time() - t1, 3)
+                        sp = stellen_prompt(groups)
+                        rec["decode_st"] = fach_rescore.transcribe(sc, kv, sp, max_tokens=mt)
+                        # Kandidaten aus der freien Dekodierung: neue Begriffe an der zugeordneten Stelle einsetzen
+                        dg = decode_groups(korr, [rec["decode"], rec["decode_st"]], dom, groups)
+                        if dg:
+                            dp = sp[:-1] + ", " + ", ".join(g["cands"][0][0] for g in dg) + "." if sp else \
+                                ", ".join(g["cands"][0][0] for g in dg) + "."
+                            dt = [korr] + [apply_pick(korr, [g], {0: 0}) for g in dg]
+                            rec["dgroups"] = dg
+                            rec["dscores"] = {"stellen": score_prompt(sc, kv, dt, sc.tok.encode(" " + dp)),
+                                              "none": score_prompt(sc, kv, dt, [])}
                     t_all += time.time() - t0
                     n += 1
             line = json.dumps(rec, ensure_ascii=False)
@@ -251,6 +317,59 @@ def decide(rec, mode, margin=0.0, thr=SCHWELLE, norm=None):
             if gi not in best or sv > best[gi][1]:
                 best[gi] = (ci, sv)
     return {gi: c for gi, (c, _) in best.items()}
+
+
+GEWICHT_OHNE = 0.1   # FachStellen.GEWICHT_OHNE
+
+
+def zulaessig(window, term, neu, vorher):
+    """Wie FachStellen.zulaessig: kein richtiger Begriff geht verloren, kein Wort nur zum Kompositum verlängert."""
+    from pkpc import fach_zweitdurchgang as fz
+    from pkpc.fachkorrektur import key
+    if any(not fz.gefunden(t, neu) for t in vorher):
+        return False
+    if any(c.isspace() for c in window):
+        return True
+    kt = key(term)
+    return not any(len(x) >= 5 and kt.startswith(x) and len(kt) > len(x) + 2 for x in v._stems(key(window)))
+
+
+def app_rule(rec, dom, mode="stellen", thr=SCHWELLE, gewicht=GEWICHT_OHNE, dekodiert=None):
+    """Regel der App (FachNachpruefung.pruefe): zulässige Varianten, Bewertung mit Prompt [mode], Gegenprobe
+    ohne Prompt (Gewinn + gewicht × Gewinn ohne Prompt > 0), je Stelle der höchste Gewinn mit Prompt.
+    dekodiert (Mindestähnlichkeit): zusätzlich Stellen aus der freien Dekodierung nach derselben Regel."""
+    from pkpc import fach_zweitdurchgang as fz
+    korr, groups = rec["korr"], rec["groups"]
+    if dekodiert is not None and rec.get("dgroups"):
+        base = app_rule(rec, dom, mode, thr, gewicht)
+        if base != korr:
+            return base   # Parakeet-Vorschlag gewonnen: so lassen
+        vorher = [t for t in dom if fz.gefunden(t, korr)]
+        ds, dn = [sum(x) for x in rec["dscores"]["stellen"]], [sum(x) for x in rec["dscores"]["none"]]
+        best = None
+        for k, g in enumerate(rec["dgroups"]):
+            term, sim = g["cands"][0]
+            neu = apply_pick(korr, [g], {0: 0})
+            if sim < dekodiert or not zulaessig(g["win"], term, neu, vorher):
+                continue
+            d, o = ds[k + 1] - ds[0], dn[k + 1] - dn[0]
+            if d > 0 and d + gewicht * o > 0 and (best is None or d > best[0]):
+                best = (d, neu)
+        return best[1] if best else korr
+    vorher = [t for t in dom if fz.gefunden(t, korr)]
+    sp = [sum(x) for x in rec["scores"][mode]]
+    sn = [sum(x) for x in rec["scores"]["none"]]
+    best = {}
+    for k, (gi, ci) in enumerate(rec["var"]):
+        term, sim = groups[gi]["cands"][ci]
+        if sim < thr:
+            continue
+        if not zulaessig(groups[gi]["win"], term, apply_pick(korr, groups, {gi: ci}), vorher):
+            continue
+        d, dn = sp[k + 1] - sp[0], sn[k + 1] - sn[0]
+        if d > 0 and d + gewicht * dn > 0 and (gi not in best or d > best[gi][1]):
+            best[gi] = (ci, d)
+    return apply_pick(korr, groups, {g: c for g, (c, _) in best.items()})
 
 
 def final_texts(res, ids, rule):
@@ -278,6 +397,18 @@ def evaluate(a):
         for margin in (0.0, 0.5, 1.0, 2.0):
             rules[f"{m} Abstand {margin}"] = (lambda m, margin: lambda r: apply_pick(
                 r["korr"], r["groups"], decide(r, m, margin)))(m, margin)
+    for m in modes:
+        if m != "none" and "none" in modes:
+            for g in (0.05, 0.1, 0.2):
+                rules[f"App-Regel {m} Gewicht {g}"] = (lambda m, g: lambda r: app_rule(
+                    r, bb.domain_terms(r["_branche"]), m, gewicht=g))(m, g)
+            for thr in (0.62, 0.67):
+                rules[f"App-Regel {m} Schwelle {thr}"] = (lambda m, thr: lambda r: app_rule(
+                    r, bb.domain_terms(r["_branche"]), m, thr=thr))(m, thr)
+            if any("dgroups" in r for r in res.values()):
+                for ds in (0.0, 0.4, 0.5, 0.6):
+                    rules[f"App-Regel {m} + Dekodier-Kandidaten ≥{ds}"] = (lambda m, ds: lambda r: app_rule(
+                        r, bb.domain_terms(r["_branche"]), m, dekodiert=ds))(m, ds)
     if "none" in modes and "kand" in modes:
         def both(r, margin=0.0):
             p0, p1 = decide(r, "none", margin), decide(r, "kand", margin)
@@ -372,7 +503,8 @@ def main():
     ap.add_argument("--conds", default="klar,laerm,fern")
     ap.add_argument("--normal-every", type=int, default=1)
     ap.add_argument("--threads", type=int, default=4)
-    ap.add_argument("--modes", default="none,kand")
+    ap.add_argument("--modes", default="none,stellen")
+    ap.add_argument("--var-min", type=float, default=SCHWELLE, help="Varianten ab dieser Ähnlichkeit bewerten")
     ap.add_argument("--decode", action="store_true")
     ap.add_argument("--log", action="store_true", help="Ergebnisse zusätzlich als HRES-Zeilen ausgeben (CI-Log)")
     ap.add_argument("--misses", help="Regelname: verfehlte Begriffe und geänderte normale Sätze ausgeben")

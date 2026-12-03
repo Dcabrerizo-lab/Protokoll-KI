@@ -282,6 +282,7 @@ class ScoringWhisper(FakeWhisper):
 
     def score(self, x, texts, prompt=""):
         self.scored.append(texts)
+        self.prompts = getattr(self, "prompts", []) + [prompt]
         return [-1.0 if self.gut in t else -4.0 for t in texts]
 
 
@@ -293,6 +294,21 @@ def test_nachpruefung_nach_whisper_ohne_gewinn():
     assert res.segments[0].text.startswith("Der Antrag beim Jobcenter läuft noch.")
     assert res.ohne_nachpruefung.startswith("Der Antrag beim Job Zentrum")
     assert fake.scored and fake.scored[0][0].startswith("Der Antrag beim Job Zentrum")
+    # erst mit den Vorschlägen als Prompt, dann Gegenprobe ohne Prompt (wie die App)
+    assert len(fake.scored) == 2 and "Jobcenter" in fake.prompts[0] and fake.prompts[1] == ""
+
+
+def test_varianten_wie_die_app_zulaessig():
+    assert not fz.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", [])
+    assert fz.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", [])
+    assert fz.zulaessig("Fallberatung", "Pflegeberatung", "die Pflegeberatung", [])
+    assert not fz.zulaessig("Haushaltssperre", "Haushaltsstelle", "Wegen der Haushaltsstelle", ["Haushaltssperre"])
+    assert fz.nach_prompt([fz.Stelle(0, 3, "x", [("A", 0.8), ("B", 0.7)]), fz.Stelle(5, 6, "y", [("A", 0.9)])]) == "A, B."
+    assert fz.nach_prompt([]) == ""
+    vs = [(0, 0, "a"), (1, 0, "b")]
+    assert fz.anwaerter(-20.0, [-18.0, -21.0]) == [0]
+    assert fz.entscheide(-20.0, vs, [-18.0, -19.5], {0: -5.0, 1: -6.0}) == {0: 0}
+    assert fz.entscheide(-20.0, vs, [-18.0, -19.5], {}) == {}
 
 
 def test_nachpruefung_aendert_nichts_wenn_original_wahrscheinlicher():

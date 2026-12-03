@@ -12,9 +12,15 @@ import java.math.RoundingMode
  *    (streng: keine Füllwörter am Rand, Teile von Komposita abgewertet), höchstens [TOP] je Satz.
  *  - Offene Stelle: Kandidat, dessen Begriff noch nicht genau so im Satz steht; überlappende Kandidaten
  *    bilden eine Stelle mit höchstens 3 Vorschlägen.
- *  - Entscheidung: Je Stelle gewinnt der Vorschlag mit der höchsten Log-Wahrscheinlichkeit (Whisper,
- *    Teacher Forcing auf derselben Audiostelle), wenn er das Original übertrifft ([ABSTAND]) und seine
- *    Text-Ähnlichkeit mindestens [SCHWELLE] beträgt. Sonst bleibt der Satz, wie er ist.
+ *  - Varianten: je Vorschlag ≥ [SCHWELLE] eine; keine, die einen schon richtig geschriebenen Begriff
+ *    verliert oder ein einzelnes Wort nur zum längeren Kompositum ergänzt („Beratungen“ → Beratungsschein).
+ *  - Entscheidung: Whisper bewertet Original und Varianten per Teacher Forcing auf derselben Audiostelle,
+ *    mit den Vorschlägen als Kontext-Prompt ([prompt]). Je Stelle gewinnt der Vorschlag mit dem höchsten
+ *    Gewinn gegenüber dem Original, wenn er positiv ist ([ABSTAND]) und auch ohne Prompt nicht deutlich
+ *    unwahrscheinlicher ist (Gewinn + [GEWICHT_OHNE] × Gewinn ohne Prompt > 0). Sonst bleibt der Satz.
+ *
+ * Messung mit Prompt und Regeln (scripts/bench/fach_handy_mess.py, Prüfsatz, Whisper small, kurzes Fenster):
+ * klar 93,8 → 96,3 %, Lärm 90,2 → 93,8 %, keine Verschlechterung, 0 von 600 normalen Sätzen geändert.
  *
  * Messung (Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes Encoder-Fenster): klar 88,4 → 93,9 %,
  * Lärm 81,9 → 90,2 %, Fernmikrofon 36,0 → 50,7 %, keine Verschlechterung; 1 von 825 geprüften normalen
@@ -31,6 +37,8 @@ object FachStellen {
     const val MAX_VORSCHLAEGE = 3
     /** Abstand der Log-Wahrscheinlichkeit, um den ein Vorschlag das Original übertreffen muss. */
     const val ABSTAND = 0.0
+    /** Gewicht des Gewinns ohne Prompt: Prompt-Gewinn + GEWICHT_OHNE × Gewinn ohne Prompt muss positiv sein. */
+    const val GEWICHT_OHNE = 0.1
 
     private val WORD = Regex("[\\p{L}\\p{N}_]+(?:-[\\p{L}\\p{N}_]+)*")
     private val SPACE = Regex("\\s+")
@@ -78,12 +86,8 @@ object FachStellen {
         return 1.0 - dist.toDouble() / total
     }
 
-    /**
-     * Kandidaten, beste zuerst; je Begriff das ähnlichste Fenster. [strict] (offene Stellen): keine Füllwörter
-     * am Rand, Klang nur bei langen Begriffen, Teile von Komposita abgewertet; ohne (Prompt): alle Fenster.
-     */
-    fun kandidaten(text: String, domain: List<String>, top: Int = TOP, minScore: Double = SUCHE,
-                   strict: Boolean = true): List<Kandidat> {
+    /** Kandidaten (streng), beste zuerst; je Begriff das ähnlichste Fenster. */
+    fun kandidaten(text: String, domain: List<String>, top: Int = TOP, minScore: Double = SUCHE): List<Kandidat> {
         val toks = WORD.findAll(text).toList()
         class Win(val s: Int, val e: Int, val w: String, val key: String, val code: String, val skip: Boolean)
         val wins = ArrayList<Win>()
@@ -106,14 +110,13 @@ object FachStellen {
             val short = kt.length <= 5
             for (w in wins) {
                 if (Math.abs(w.key.length - kt.length) > maxOf(3, kt.length / 2)) continue
-                if (strict && w.skip) continue
+                if (w.skip) continue
                 var sc = sim(w.key, kt)
-                if (t.code.isNotEmpty() && w.code.isNotEmpty() &&
-                    (!strict || (kt.length >= 7 && t.code.length >= 4 && sc >= 0.6))) {
+                if (t.code.isNotEmpty() && w.code.isNotEmpty() && kt.length >= 7 && t.code.length >= 4 && sc >= 0.6) {
                     sc = maxOf(sc, 0.95 * sim(w.code, t.code))
                 }
                 if (short) sc -= 0.1   // Abkürzungen: nur sehr nahe Fenster
-                if (strict && w.key.length < kt.length && (kt.endsWith(w.key) || kt.startsWith(w.key)) && ' ' !in w.w) {
+                if (w.key.length < kt.length && (kt.endsWith(w.key) || kt.startsWith(w.key)) && ' ' !in w.w) {
                     sc -= 0.1   // Teil eines Kompositums ("Beratung" in Fallberatung) ist meist richtig
                 }
                 val old = best[t.term]
@@ -121,23 +124,6 @@ object FachStellen {
             }
         }
         return best.values.sortedByDescending { it.score }.take(top)
-    }
-
-    /** Höchstens so viele Begriffe und Zeichen im Kontext-Prompt (wie PC: fach_zweitdurchgang.prompt). */
-    const val PROMPT_TOP = 12
-    const val PROMPT_ZEICHEN = 600
-
-    /**
-     * Kontext-Prompt für Whisper aus dem rohen Satz: Branchenbegriffe, deren Schreibweise oder Klang einem
-     * Fenster ähnelt (auch schon richtige), als Komma-Liste „Begriff, Begriff.“ (leer, wenn keine).
-     */
-    fun prompt(text: String, domain: List<String>): String {
-        val out = ArrayList<String>()
-        for (k in kandidaten(text, domain, top = PROMPT_TOP, minScore = SUCHE, strict = false)) {
-            if ((out + k.term).joinToString(", ").length > PROMPT_ZEICHEN) break
-            out += k.term
-        }
-        return if (out.isEmpty()) "" else out.joinToString(", ") + "."
     }
 
     /** Offene Stellen des Satzes (Kandidaten, deren Begriff noch nicht genau so dasteht), nach Position. */
@@ -162,24 +148,57 @@ object FachStellen {
     /** Eine Variante: Stelle [stelle] durch Vorschlag [vorschlag] ersetzt, alles andere wie im Original. */
     data class Variante(val stelle: Int, val vorschlag: Int, val text: String)
 
-    /** Varianten zum Bewerten (nur Vorschläge ≥ [SCHWELLE]; schwächere könnten ohnehin nicht gewinnen). */
-    fun varianten(text: String, stellen: List<Stelle>, min: Double = SCHWELLE): List<Variante> {
+    /**
+     * Varianten zum Bewerten (nur Vorschläge ≥ [SCHWELLE]; schwächere könnten ohnehin nicht gewinnen). Mit
+     * [domain] ohne Varianten, die einen schon richtig geschriebenen Begriff verlieren ([zulaessig]).
+     */
+    fun varianten(text: String, stellen: List<Stelle>, min: Double = SCHWELLE, domain: List<String>? = null): List<Variante> {
+        val vorher = domain?.filter { gefunden(it, text) }.orEmpty()
         val out = ArrayList<Variante>()
         for ((gi, g) in stellen.withIndex()) for ((ci, v) in g.vorschlaege.withIndex()) {
             if (v.score < min) continue
-            out += Variante(gi, ci, anwenden(text, stellen, mapOf(gi to ci)))
+            val neu = anwenden(text, stellen, mapOf(gi to ci))
+            if (domain != null && !zulaessig(g.window, v.term, neu, vorher)) continue
+            out += Variante(gi, ci, neu)
         }
         return out
     }
 
     /**
-     * Auswahlregel: je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als
-     * [ABSTAND] übertrifft (Gleichstand: der zuerst bewertete). Ergebnis: Stelle → Vorschlag.
+     * Variante zulässig: kein Begriff aus [vorher] (richtig im Original) geht verloren, und ein einzelnes Wort
+     * wird nicht nur zum längeren Kompositum ergänzt (Stamm des Worts ab 5 Buchstaben ist Anfang des Begriffs).
      */
-    fun entscheide(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>): Map<Int, Int> {
+    internal fun zulaessig(window: String, term: String, neu: String, vorher: List<String>): Boolean {
+        if (vorher.any { !gefunden(it, neu) }) return false
+        if (window.any { it.isWhitespace() }) return true
+        val kt = Fachkorrektur.key(term)
+        return Vocabulary.stems(Fachkorrektur.key(window)).none { it.length >= 5 && kt.startsWith(it) && kt.length > it.length + 2 }
+    }
+
+    /** Kontext-Prompt der Nachprüfung: alle Vorschläge der offenen Stellen als Komma-Liste („A, B, C.“). */
+    fun prompt(stellen: List<Stelle>): String {
+        val terms = stellen.flatMap { s -> s.vorschlaege.map { it.term } }.distinct()
+        return if (terms.isEmpty()) "" else terms.joinToString(", ") + "."
+    }
+
+    /** Varianten (Indizes), deren Bewertung mit Prompt das Original übertrifft: nur sie brauchen die zweite Bewertung. */
+    fun anwaerter(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>): List<Int> =
+        varianten.indices.filter { scores[it] - original > ABSTAND && stellen[varianten[it].stelle].vorschlaege[varianten[it].vorschlag].score >= SCHWELLE }
+
+    /**
+     * Auswahlregel: je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als
+     * [ABSTAND] übertrifft (Gleichstand: der zuerst bewertete). [ohne]: wenn angegeben (Bewertung mit Prompt),
+     * je Variante der Gewinn ohne Prompt; fehlt er, gewinnt die Variante nicht. Ergebnis: Stelle → Vorschlag.
+     */
+    fun entscheide(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>,
+                   ohne: Map<Int, Double>? = null): Map<Int, Int> {
         val best = HashMap<Int, Pair<Int, Double>>()
         for ((i, v) in varianten.withIndex()) {
             val s = scores[i]
+            if (ohne != null) {
+                val o = ohne[i] ?: continue
+                if (s - original + GEWICHT_OHNE * o <= 0) continue
+            }
             if (s - original > ABSTAND && stellen[v.stelle].vorschlaege[v.vorschlag].score >= SCHWELLE) {
                 val b = best[v.stelle]
                 if (b == null || s > b.second) best[v.stelle] = v.vorschlag to s

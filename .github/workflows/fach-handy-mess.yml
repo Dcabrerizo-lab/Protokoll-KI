@@ -92,7 +92,7 @@ jobs:
       - name: Nachprüfung (Whisper small)
         run: |
           python scripts/bench/fach_handy_mess.py score --wav fach_wav --asr asr.jsonl --whisper models/small \
-            --normal-every 2 --modes none,kand,stellen --decode --log --out hres.jsonl
+            --normal-every 2 --modes none,stellen --var-min 0.62 --decode --log --out hres.jsonl
           S=$(echo "${{ matrix.shard }}" | tr / _); mv hres.jsonl hres-$S.jsonl
       - uses: actions/upload-artifact@v4
         with:

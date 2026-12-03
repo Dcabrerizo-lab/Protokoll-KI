@@ -92,11 +92,29 @@ class OrtWhisper(dir: File, prefix: String, threads: Int, language: String = "de
     /** Token-Folge eines Textes wie beim Bewerten (Präfix + Text + Ende). */
     fun sequence(text: String, prompt: String = ""): IntArray = prefix(prompt) + tokenizer.encode(" " + text.trim()) + eot
 
-    override fun score(clip: FloatArray, texts: List<String>, prompt: String): DoubleArray {
+    /** Encoder-Ergebnis des zuletzt bewerteten Ausschnitts (dasselbe Array noch einmal: ohne neuen Encoder-Lauf). */
+    private var lastClip: FloatArray? = null
+    private var lastKv = 0L
+
+    private fun encode(clip: FloatArray): Long {
+        if (clip === lastClip && lastKv != 0L) return lastKv
+        freeKv()
         val x = if (clip.size > WhisperMel.MAX_FRAMES * WhisperMel.HOP) clip.copyOf(WhisperMel.MAX_FRAMES * WhisperMel.HOP) else clip
         val frames = WhisperMel.shortFrames(x.size)
         val mel = WhisperMel.logMel(x, nMels, frames)
-        val kv = OrtWhisperNative.nativeEncode(enc, mel, nMels, frames)
+        lastKv = OrtWhisperNative.nativeEncode(enc, mel, nMels, frames)
+        lastClip = clip
+        return lastKv
+    }
+
+    private fun freeKv() {
+        if (lastKv != 0L) OrtWhisperNative.nativeFreeKv(lastKv)
+        lastKv = 0L
+        lastClip = null
+    }
+
+    override fun score(clip: FloatArray, texts: List<String>, prompt: String): DoubleArray {
+        val kv = encode(clip)
         try {
             val pre = prefix(prompt).size
             val seqs = texts.map { sequence(it, prompt) }
@@ -113,8 +131,9 @@ class OrtWhisper(dir: File, prefix: String, threads: Int, language: String = "de
                 i += part.size
             }
             return out
-        } finally {
-            OrtWhisperNative.nativeFreeKv(kv)
+        } catch (t: Throwable) {
+            freeKv()
+            throw t
         }
     }
 
@@ -124,6 +143,7 @@ class OrtWhisper(dir: File, prefix: String, threads: Int, language: String = "de
     }
 
     override fun close() {
+        freeKv()
         OrtWhisperNative.nativeClose(dec)
         OrtWhisperNative.nativeClose(enc)
     }

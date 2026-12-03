@@ -38,16 +38,6 @@ class FachStellenTest {
         assertTrue(mitStellen > 150)
     }
 
-    @Test fun `kontext-prompt wie am pc (golden)`() {
-        val cases = JSONArray(javaClass.classLoader!!.getResource("fach_handy/prompts.json")!!.readText())
-        assertTrue(cases.length() >= 250)
-        for (i in 0 until cases.length()) {
-            val c = cases.getJSONObject(i)
-            val text = c.getString("text")
-            assertEquals("„$text“", c.getString("prompt"), FachStellen.prompt(text, dom(Branche.valueOf(c.getString("branche")))))
-        }
-    }
-
     @Test fun `aehnlichkeit und rundung wie python`() {
         assertEquals(1.0, FachStellen.sim("", ""), 0.0)
         assertEquals(0.0, FachStellen.sim("abc", ""), 0.0)
@@ -105,6 +95,41 @@ class FachStellenTest {
         assertEquals(text, FachStellen.anwenden(text, stellen, emptyMap()))
     }
 
+    @Test fun `mit prompt gewinnt ein vorschlag nur mit gegenprobe ohne prompt`() {
+        val v = FachStellen.varianten(text, stellen)
+        val scores = doubleArrayOf(-18.0, -19.5)   // Gewinn mit Prompt: 2 und 0,5
+        assertEquals(listOf(0, 1), FachStellen.anwaerter(-20.0, v, scores, stellen))
+        // ohne Gegenprobe kein Gewinn
+        assertTrue(FachStellen.entscheide(-20.0, v, scores, stellen, emptyMap()).isEmpty())
+        // ohne Prompt etwas schlechter: 2 + 0,1·(−5) > 0 gewinnt, 0,5 + 0,1·(−6) < 0 nicht
+        assertEquals(mapOf(0 to 0), FachStellen.entscheide(-20.0, v, scores, stellen, mapOf(0 to -5.0, 1 to -6.0)))
+        // ohne Prompt deutlich schlechter: nichts
+        assertTrue(FachStellen.entscheide(-20.0, v, scores, stellen, mapOf(0 to -25.0, 1 to -30.0)).isEmpty())
+        assertEquals(mapOf(0 to 0, 1 to 0), FachStellen.entscheide(-20.0, v, scores, stellen, mapOf(0 to 1.0, 1 to 0.0)))
+    }
+
+    @Test fun `prompt aus allen vorschlaegen`() {
+        assertEquals("Hausarzt, Hausbesuch, Hilfeplan.", FachStellen.prompt(stellen))
+        assertEquals("", FachStellen.prompt(emptyList()))
+    }
+
+    @Test fun `keine variante verliert einen richtigen begriff oder verlaengert ein wort zum kompositum`() {
+        val d = dom(Branche.SOZIAL)
+        // Kompositum aus gebeugtem Wort: „Beratungen“ → Beratungsschein nicht
+        assertFalse(FachStellen.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", emptyList()))
+        assertTrue(FachStellen.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", emptyList()))
+        assertTrue(FachStellen.zulaessig("Fallberatung", "Pflegeberatung", "die Pflegeberatung", emptyList()))
+        // richtiger Begriff im Original geht verloren: nicht
+        assertFalse(FachStellen.zulaessig("Haushaltssperre", "Haushaltsstelle", "Wegen der Haushaltsstelle gibt es",
+            listOf("Haushaltssperre")))
+        val t = "Wegen der Kindeswohlgefährdung wurde eine Gefährdungseinschätzung gemacht."
+        val st = FachStellen.stellen(t, d)
+        val alle = FachStellen.varianten(t, st, min = 0.0)
+        val gefiltert = FachStellen.varianten(t, st, min = 0.0, domain = d)
+        assertTrue(gefiltert.all { v -> FachStellen.gefunden("Gefährdungseinschätzung", v.text) || !FachStellen.gefunden("Gefährdungseinschätzung", t) })
+        assertTrue(gefiltert.size <= alle.size)
+    }
+
     // ------------------------------------------------------------------ Ablauf mit Testmodell
 
     /** Testmodell: Texte mit [lieber] sind wahrscheinlicher; zählt die Aufrufe. */
@@ -155,10 +180,11 @@ class FachStellenTest {
         assertEquals("Das Praxisverwaltungssystem sitzt ab, seit die Telematikinfrastruktur umgestellt wurde.", r.segments[0].text)
         assertEquals("Wir treffen uns um zehn.", r.segments[1].text)
         // Ausschnitt: Satz plus Rand (davor bis zum Audiobeginn, danach 0,35 s)
-        assertEquals(((4f + 0.4f + 0.35f) * 16000f).toInt(), fake.clips.single())
-        // Kontext-Prompt aus den Kandidaten des rohen Satzes (wie PC)
-        assertEquals(FachStellen.prompt(raw, d), fake.prompts.single())
-        assertTrue(fake.prompts.single(), "Praxisverwaltungssystem" in fake.prompts.single())
+        assertEquals(((4f + 0.4f + 0.35f) * 16000f).toInt(), fake.clips.distinct().single())
+        // erst mit den Vorschlägen als Kontext-Prompt, dann Gegenprobe des Gewinners ohne Prompt
+        assertEquals(2, fake.calls)
+        assertEquals(listOf(FachStellen.prompt(FachStellen.stellen(korr, d)), ""), fake.prompts)
+        assertTrue(fake.prompts[0], "Praxisverwaltungssystem" in fake.prompts[0])
         val calls = fake.calls
         // gleiche Wörter noch einmal (wie nach dem Vorlauf): Ergebnis aus dem Zwischenspeicher
         val r2 = f.anwenden(ws, segs)

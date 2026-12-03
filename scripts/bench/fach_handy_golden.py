@@ -9,11 +9,8 @@ Schreibt nach app/src/test/resources/fach_handy/:
   tokenizer.json  Texte und Token-IDs (tiktoken mit dem Muster aus fach_rescore.py)
   stellen.json    Sätze, Branche und offene Stellen (fach_llm.groups mit Suche 0,62 und 8 Kandidaten,
                   wie die Messung items62)
-  prompts.json    Kontext-Prompt je Satz (pkpc.fach_zweitdurchgang.prompt, wie am PC) für die Sätze aus
-                  stellen.json
 
 Aufruf: python3 fach_handy_golden.py --tokens <small-tokens.txt> --items <items62.json>
-        python3 fach_handy_golden.py --prompts   (nur prompts.json aus der vorhandenen stellen.json)
 """
 import argparse
 import base64
@@ -121,31 +118,13 @@ def stellen_golden(items):
     return out
 
 
-def prompts_golden():
-    import branchen_bench as bb
-    from pkpc import fach_zweitdurchgang as fz
-    cases = json.load(open(os.path.join(OUT, "stellen.json"), encoding="utf-8"))
-    out = []
-    for c in cases:
-        out.append({"branche": c["branche"], "text": c["text"],
-                    "prompt": fz.prompt(c["text"], bb.domain_terms(c["branche"]))})
-    for b, t in (("SOZIAL", "Die Hilfe Plan Konferenz ist morgen, das Job Zentrum lädt ein."),
-                 ("PFLEGE", "die die der und"), ("RECHT", "")):
-        out.append({"branche": b, "text": t, "prompt": fz.prompt(t, bb.domain_terms(b))})
-    json.dump(out, open(os.path.join(OUT, "prompts.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-    print("prompts.json", len(out))
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tokens")
-    ap.add_argument("--items")
+    ap.add_argument("--tokens", required=True)
+    ap.add_argument("--items", required=True)
     ap.add_argument("--n", type=int, default=300)
-    ap.add_argument("--prompts", action="store_true")
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
-    if a.prompts:
-        return prompts_golden()
     items = [x for x in json.load(open(a.items, encoding="utf-8")) if x["kind"] in ("pruef", "normal")]
     # gleichmäßig über den Prüfsatz verteilt, Sätze mit Stellen bevorzugt
     with_g = [x for x in items if x["groups"]]
@@ -158,7 +137,6 @@ def main():
               ensure_ascii=False, separators=(",", ":"))
     json.dump(stellen_golden(pick), open(os.path.join(OUT, "stellen.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=0)
-    prompts_golden()
     for f in sorted(os.listdir(OUT)):
         print(f, os.path.getsize(os.path.join(OUT, f)))
 

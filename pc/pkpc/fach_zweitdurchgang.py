@@ -47,11 +47,13 @@ MAX_PAUSE = 1.0
 MIN_PEGEL_DB = -55.0   # leiser Ausschnitt (RMS der lauteren Hälfte) gilt als Stille
 MIN_SPRACHE = 0.25     # Anteil Sprache laut VAD, darunter kein zweiter Durchgang
 # Akustische Nachprüfung danach (wie die Handy-App, FachStellen.kt): verbliebene offene Stellen per
-# Teacher Forcing auf demselben Ausschnitt bewerten; ein Vorschlag ersetzt nur, wenn er wahrscheinlicher ist.
+# Teacher Forcing auf demselben Ausschnitt bewerten (Vorschläge als Prompt, Gegenprobe ohne Prompt); ein
+# Vorschlag ersetzt nur nach derselben Regel wie in der App.
 NACHPRUEFUNG = True
 NACH_SUCHE = 0.62
 NACH_SCHWELLE = 0.72   # Mindest-Ähnlichkeit eines Vorschlags, der bewertet wird (FachStellen.SCHWELLE)
 NACH_ABSTAND = 0.0
+NACH_GEWICHT_OHNE = 0.1   # Gegenprobe ohne Prompt (FachStellen.GEWICHT_OHNE)
 
 _WORD = re.compile(r"[\wÄÖÜäöüß]+(?:-[\wÄÖÜäöüß]+)*")
 _STOP = {"und", "oder", "aber", "die", "der", "das", "den", "dem", "des", "ein", "eine", "einen", "einem",
@@ -221,17 +223,53 @@ def einsetzen(text: str, st: list[Stelle], wahl: dict[int, int]) -> str:
     return out
 
 
-def varianten(text: str, st: list[Stelle]) -> list[tuple[int, int, str]]:
-    """Je Vorschlag ≥ NACH_SCHWELLE eine Variante mit genau dieser einen Ersetzung: (Stelle, Vorschlag, Text)."""
-    return [(gi, ci, einsetzen(text, st, {gi: ci}))
-            for gi, g in enumerate(st) for ci, (_, sc) in enumerate(g.vorschlaege) if sc >= NACH_SCHWELLE]
+def zulaessig(window: str, term: str, neu: str, vorher: list[str]) -> bool:
+    """Wie FachStellen.zulaessig: kein im Original richtiger Begriff ([vorher]) geht verloren, und ein einzelnes
+    Wort wird nicht nur zum längeren Kompositum ergänzt („Beratungen“ → Beratungsschein)."""
+    if any(not gefunden(t, neu) for t in vorher):
+        return False
+    if any(c.isspace() for c in window):
+        return True
+    kt = key(term)
+    return not any(len(x) >= 5 and kt.startswith(x) and len(kt) > len(x) + 2 for x in v._stems(key(window)))
 
 
-def entscheide(original: float, vs: list[tuple[int, int, str]], scores: list[float]) -> dict[int, int]:
+def varianten(text: str, st: list[Stelle], domain: list[str] | None = None) -> list[tuple[int, int, str]]:
+    """Je Vorschlag ≥ NACH_SCHWELLE eine Variante mit genau dieser einen Ersetzung: (Stelle, Vorschlag, Text);
+    mit [domain] nur zulässige (wie FachStellen.varianten)."""
+    vorher = [t for t in domain if gefunden(t, text)] if domain else []
+    out = []
+    for gi, g in enumerate(st):
+        for ci, (term, sc) in enumerate(g.vorschlaege):
+            if sc < NACH_SCHWELLE:
+                continue
+            neu = einsetzen(text, st, {gi: ci})
+            if domain is None or zulaessig(g.window, term, neu, vorher):
+                out.append((gi, ci, neu))
+    return out
+
+
+def nach_prompt(st: list[Stelle]) -> str:
+    """Kontext-Prompt der Nachprüfung: alle Vorschläge der offenen Stellen („A, B, C.“), wie FachStellen.prompt."""
+    terms = list(dict.fromkeys(t for g in st for t, _ in g.vorschlaege))
+    return ", ".join(terms) + "." if terms else ""
+
+
+def anwaerter(original: float, scores: list[float]) -> list[int]:
+    """Varianten, die mit Prompt das Original übertreffen (nur sie brauchen die Gegenprobe ohne Prompt)."""
+    return [k for k, s in enumerate(scores) if s - original > NACH_ABSTAND]
+
+
+def entscheide(original: float, vs: list[tuple[int, int, str]], scores: list[float],
+               ohne: dict[int, float] | None = None) -> dict[int, int]:
     """Je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als NACH_ABSTAND
-    übertrifft (wie FachStellen.entscheide)."""
+    übertrifft und (mit [ohne], Gewinn ohne Prompt je Variante) Gewinn + NACH_GEWICHT_OHNE × Gewinn ohne
+    Prompt > 0 ist (wie FachStellen.entscheide)."""
     best: dict[int, tuple[int, float]] = {}
-    for (gi, ci, _), s in zip(vs, scores):
+    for k, ((gi, ci, _), s) in enumerate(zip(vs, scores)):
+        if ohne is not None:
+            if k not in ohne or s - original + NACH_GEWICHT_OHNE * ohne[k] <= 0:
+                continue
         if s - original > NACH_ABSTAND and (gi not in best or s > best[gi][1]):
             best[gi] = (ci, s)
     return {gi: ci for gi, (ci, _) in best.items()}
@@ -523,19 +561,21 @@ def _nachpruefen(x: np.ndarray, grp: list[int], final: list[str], domain: list[s
     bewertet den Abschnittstext mit dem Original-Satz und mit je einem eingesetzten Vorschlag."""
     for i in grp:
         st = stellen(final[i], domain)
-        vs = varianten(final[i], st)
+        vs = varianten(final[i], st, domain)
         if not vs:
             continue
 
         def mit(satz: str) -> str:
             return " ".join(satz if j == i else final[j] for j in grp)
         try:
-            scores = erkenner.score(x, [mit(final[i])] + [mit(t) for _, _, t in vs])
+            scores = erkenner.score(x, [mit(final[i])] + [mit(t) for _, _, t in vs], nach_prompt(st))
+            anw = anwaerter(scores[0], scores[1:])
+            o = erkenner.score(x, [mit(final[i])] + [mit(vs[k][2]) for k in anw]) if anw else [0.0]
         except Exception as e:  # noqa: BLE001  Bewertung misslingt: Satz bleibt
             log.warning("Fachbegriff-Nachprüfung übersprungen: %s", e)
             return
         res.nachgeprueft += 1
-        wahl = entscheide(scores[0], vs, scores[1:])
+        wahl = entscheide(scores[0], vs, scores[1:], {k: o[j + 1] - o[0] for j, k in enumerate(anw)})
         if wahl:
             neu = einsetzen(final[i], st, wahl)
             if len(res.beispiele) < 20:
