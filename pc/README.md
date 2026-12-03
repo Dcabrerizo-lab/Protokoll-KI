@@ -30,6 +30,14 @@ Python, [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Parakeet-Spracherk
 lokale Webseite im eigenen Fenster (pywebview / WebView2). `pkpc/generator.py` ist ein Port von
 `ProtocolGenerator.kt`; `tests/test_parity.py` stellt sicher, dass Prompts und Grammatiken wortgleich bleiben.
 
+**Fachbegriffe genauer (nur PC, optional, +1 GB):** In den Einstellungen lässt sich ein Zusatzpaket laden
+(Whisper turbo int8 aus den sherpa-onnx-Releases bzw. unserem Spiegel `models-v1`, dazu Silero-VAD). Ist es da und ein
+Arbeitsfeld gewählt, gehen Sätze mit möglichen, aber nicht exakt erkannten Fachbegriffen ein zweites Mal durch Whisper,
+mit den Kandidaten-Fachbegriffen als Prompt; die Whisper-Fassung zählt nur, wenn sie mehr Fachbegriffe exakt enthält
+(`pkpc/fach_zweitdurchgang.py`, `pkpc/whisper_prompt.py`; Messung: `scripts/bench/fach_pc_mess.py`,
+`.github/workflows/fach-pc-mess.yml`). Die Handy-App hat diesen Schritt nicht; die Paritätstests betreffen ihn nicht.
+Ohne Paket läuft alles wie bisher.
+
 Entwickeln: `pip install -r requirements.txt`, dann `python run.py` (Fenster) oder `python run.py --cli datei.wav`.
 Gebaut wird per GitHub Actions (`.github/workflows/pc.yml`) auf Windows und Linux (`tools/build_linux.sh`),
 jeweils mit Ende-zu-Ende-Test einer Testbesprechung.

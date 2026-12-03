@@ -344,7 +344,8 @@ function modelBanner() {
   if (md.ready && !d.running) return "";
   if (d.running) {
     const f = d.total ? d.done / d.total : 0;
-    return `<div class="card"><h2>KI wird eingerichtet …</h2>
+    const extra = (md.extras || []).find(x => x.id === d.pack);
+    return `<div class="card"><h2>${extra ? `„${esc(extra.label)}“ wird geladen …` : "KI wird eingerichtet …"}</h2>
       <p class="muted" style="margin-top:-4px">Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.</p>
       <div class="progress"><div style="width:${(f*100).toFixed(1)}%"></div></div>
       <div class="row" style="margin-top:8px"><span class="muted">${gb(d.done)} von ${gb(d.total)} · ${esc(d.status)}</span><span class="spacer"></span>
@@ -551,9 +552,20 @@ function tasksHtml(m) {
       <td>${esc(t.text)}${refBtn(t.ref)}</td><td>${esc(t.owner)}</td><td>${esc(t.due)}</td></tr>`).join("")}</table>`;
 }
 
+// Laufzeiten der Schritte (gemessen in core.Processor) über dem Transkript
+function fmtDur(sec) { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} min` : `${sec} s`; }
+function timingHtml(m) {
+  const t = m.timing || {};
+  if (t.erkennung == null) return "";
+  const parts = [`Mitschreiben ${fmtDur(t.erkennung)}`];
+  const f = t.fach;
+  if (f && !f.fehler) parts.push(`Fachbegriffe prüfen ${fmtDur(t.fachbegriffe)} (${f.geprueft} von ${f.saetze} Sätzen geprüft, ${f.verbessert} verbessert)`);
+  if (t.protokoll != null) parts.push(`Protokoll ${fmtDur(t.protokoll)}`);
+  return `<p class="muted" id="timing" style="font-size:12px;margin-top:14px">Laufzeit: ${parts.join(" · ")}${t.audio ? ` · Aufnahme ${fmtDur(t.audio)}` : ""}</p>`;
+}
 function transcriptHtml(m) {
   if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>`;
-  return m.segments.map((s, i) => `<div class="utt" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${esc(s.t)}</div></div>`).join("");
+  return timingHtml(m) + m.segments.map((s, i) => `<div class="utt" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${esc(s.t)}</div></div>`).join("");
 }
 
 function peopleHtml(m) {
@@ -708,6 +720,7 @@ async function openSettings() {
     <div class="field"><label>Arbeitsfeld</label><select id="stBranche" onchange="brancheChanged()">${S.branchen.map(b => `<option value="${b.id}" ${st.branche === b.id ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</select>
       <div id="stSubs">${subsHtml(st.branche, st.subareas)}</div>
       <span class="hint">Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor.</span></div>
+    ${fachHtml(st, md)}
     <div class="field"><label>Eigene Fachbegriffe und Namen</label><textarea id="stVocab" placeholder="Ein Begriff pro Zeile, z. B. Meier-Lüdenscheidt, SGB XI">${esc(st.vocabulary.join("\n"))}</textarea>
       <span class="hint">Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
     <div class="grid2">
@@ -725,6 +738,17 @@ async function openSettings() {
     <button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="saveSettings()">Speichern</button></div>`);
   brancheBefore = st.branche;
 }
+// Zusatzpaket „Fachbegriffe genauer“: zweiter Erkennungsdurchgang für Sätze mit möglichen Fachbegriffen
+function fachHtml(st, md) {
+  const x = (md.extras || []).find(e => e.id === "fach");
+  if (!x) return "";
+  const head = `<label>${esc(x.label)} (+${gb(x.bytes)})</label>`;
+  if (!x.installed) return `<div class="field">${head}<div class="row"><span class="muted" style="flex:1;font-size:13px">${esc(x.description)}</span>
+    <button class="btn small" id="stFachLoad" onclick="loadExtra('fach')" ${md.download.running ? "disabled" : ""}>Laden</button></div></div>`;
+  return `<div class="field">${head}<label class="row" style="margin:2px 0"><input type="checkbox" id="stFach" ${st.fachGenauer ? "checked" : ""}> Fachbegriffe ein zweites Mal prüfen</label>
+    <span class="hint">${esc(x.description)} Wirkt, sobald ein Arbeitsfeld gewählt ist.</span></div>`;
+}
+async function loadExtra(id) { await api("/api/extras/download", {id}); closeModal(); refresh(); }
 // Arbeitsfeld: Unterbereiche ankreuzen; die Standard-Vorlage folgt der Branche, solange sie nicht selbst geändert wurde
 let brancheBefore = null;
 function subsHtml(id, chosen) {
@@ -761,7 +785,8 @@ async function useSet(id) { await api("/api/models/use", {set: id}); await refre
 async function saveSettings() {
   await api("/api/settings", {vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
-    trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value});
+    trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
+    ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {})});
   closeModal(); toast("Gespeichert."); refresh();
 }
 
