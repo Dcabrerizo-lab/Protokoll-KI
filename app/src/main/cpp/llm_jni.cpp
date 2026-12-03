@@ -522,15 +522,17 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
             }
             if (!F.empty()) {
                 // Gemeinsam neu zerlegt (z. B. '"' + ',\n' -> '",\n'), wie das Modell es selbst schreiben würde.
-                // Das LETZTE Token des Laufs wählt das Modell selbst: es verschmilzt oft mit dem, was danach
-                // frei folgt (' }' gegen ' },'). Vorgegeben wirkte ' }' wie „Liste zu Ende“ – erste Messung
-                // 03.12.: oft nur noch ein Thema statt mehrerer.
+                // Folgt eine freie Wahl der Form (',' / ']' / '[]'), wählt das Modell das LETZTE Token selbst: es
+                // verschmilzt oft mit dem, was danach kommt (' }' gegen ' },'). Vorgegeben wirkte ' }' wie „Liste
+                // zu Ende“ – erste Messung 03.12.: oft nur noch ein Thema statt mehrerer. Endet der Lauf mit dem
+                // öffnenden Anführungszeichen eines Werts, bleibt es dabei (' "' steht auch sonst allein).
                 std::vector<llama_token> joint = tokenize(vocab, piece(vocab, tok) + F, false, false);
-                if (joint.size() >= 3) {
-                    const std::string last = piece(vocab, joint.back());
+                const bool keep_last = F.back() == '"';
+                if (joint.size() >= (keep_last ? 2u : 3u)) {
+                    const std::string last = keep_last ? std::string() : piece(vocab, joint.back());
                     const std::string head = last.size() < F.size() && F.compare(F.size() - last.size(), last.size(), last) == 0
                                              ? F.substr(0, F.size() - last.size()) : std::string();
-                    joint.pop_back();
+                    if (!keep_last) joint.pop_back();
                     std::string text;
                     for (llama_token t : joint) text += piece(vocab, t);
                     const int room = std::min(max_tokens - produced, n_ctx - pos - 2);
