@@ -136,7 +136,9 @@ def _read_json(h, limit: int) -> dict:
 
 def _admin(h, haus, method: str, path: str) -> None:
     c: Connect = haus.connect
-    bots: Bots = haus.bots
+    bots: Bots | None = getattr(haus, "bots", None)
+    if path.startswith("/admin/bot/") and bots is None:
+        return h._err(404, "Unbekannt")
     if method == "GET" and path == "/admin/connect/state":
         return h._json(200, admin_state(haus))
     if method == "GET" and path == "/admin/connect/ms-poll":
@@ -209,16 +211,18 @@ def admin_state(haus) -> dict:
     tl = c.store.admin_targets()
     for t in tl:
         t["missing"] = tg.ready(t["kind"], c.store.target(t["id"]))
-    return {"connect": {"enabled": c.store.enabled, "allowedMailDomains": c.store.data.get("allowedMailDomains") or [],
+    out = {"connect": {"enabled": c.store.enabled, "allowedMailDomains": c.store.data.get("allowedMailDomains") or [],
                         "targets": tl, "kinds": [{"id": k, "label": v["label"], "levels": list(v["levels"]),
                                                   "settings": v["settings"], "secrets": v["secrets"],
                                                   "ms": bool(v.get("ms"))} for k, v in cstore.KINDS.items()],
                         "microsoft": {"clientId": ms.get("clientId", ""), "tenant": ms.get("tenant") or "organizations",
                                       "connected": c.store.ms_connected(), "account": ms.get("account", ""),
                                       "login": c.login.public()}},
-            "bot": dict(haus.bots.info(), settings=_bot_settings(haus.bots.cfg()), sessions=haus.bots.snapshot()),
-            "devices": [{"deviceId": k, "name": v.get("name", ""), "protected": haus.cfg.is_protected(k)}
-                        for k, v in haus.cfg.data["devices"].items() if not v.get("blocked")]}
+           "devices": [{"deviceId": k, "name": v.get("name", ""), "protected": haus.cfg.is_protected(k)}
+                       for k, v in haus.cfg.data["devices"].items() if not v.get("blocked")]}
+    if getattr(haus, "bots", None) is not None:
+        out["bot"] = dict(haus.bots.info(), settings=_bot_settings(haus.bots.cfg()), sessions=haus.bots.snapshot())
+    return out
 
 
 def _bot_settings(c: dict) -> dict:
@@ -227,16 +231,17 @@ def _bot_settings(c: dict) -> dict:
 
 # ------------------------------------------------------------------ Verwaltungsseite
 
-def admin_section(haus) -> str:
+def admin_section(haus, with_bot: bool = True) -> str:
     """Zwei Abschnitte für die Verwaltungsseite; Inhalt wird per JavaScript aus /admin/connect/state aufgebaut."""
     if not hasattr(haus, "connect"):
         attach(haus)
     state = json.dumps(admin_state(haus), ensure_ascii=False).replace("<", "\\u003c")
     levels = json.dumps(cn.LEVEL_LABELS, ensure_ascii=False)
-    return f"""<section id="bot"><h2>Meeting-Bot (Teams, Zoom, Google Meet)</h2>
+    bot_html = """<section id="bot"><h2>Meeting-Bot (Teams, Zoom, Google Meet)</h2>
 <p>Der Bot tritt Online-Besprechungen als erkennbarer Gast bei, schreibt mit und gibt die Aufnahme direkt in die
 Auswertung dieses Servers. Ton und Protokoll bleiben im Haus. <b>Standardmäßig aus.</b> Er sendet weder Ton noch
-Bild. Bitte alle Teilnehmenden vorab informieren (Einwilligung).</p><div id="botBox"></div></section>
+Bild. Bitte alle Teilnehmenden vorab informieren (Einwilligung).</p><div id="botBox"></div></section>""" if with_bot else ""
+    return f"""{bot_html}
 <section id="anbindungen"><h2>Anbindungen (Outlook, Planner, Teams, Notion, Slack, Webhook)</h2>
 <p><b>Achtung: Anbindungen senden Inhalte an Dienste außerhalb des Hauses.</b> Standardmäßig aus. Gesendet wird
 nur, wenn jemand am Gerät ausdrücklich „Teilen an …“ wählt – nie automatisch – und höchstens in dem Umfang,
@@ -326,7 +331,7 @@ catch(e){{el('anbMsg').style.color='#b00020';el('anbMsg').textContent=e.message}
 async function msLogin(){{editing=true;try{{const j=await api('/admin/connect/ms-login',{{}});msShow(j);const iv=setInterval(async()=>{{const p=await api('/admin/connect/ms-poll');msShow(p);
 if(p.status!=='warten'){{clearInterval(iv);editing=false;const s=await api('/admin/connect/state');Object.assign(ANB,s);anbRender()}}}},4000)}}catch(e){{el('anbMsg').textContent=e.message;editing=false}}}}
 function msShow(p){{el('msLogin').innerHTML=p.status==='warten'?` Bitte <a href="${{esc(p.url)}}" target="_blank" rel="noopener">${{esc(p.url)}}</a> öffnen und den Code <b style="font-size:1.3em;letter-spacing:.1em">${{esc(p.userCode)}}</b> eingeben (noch ${{Math.floor(p.validSec/60)}} min).`:' '+esc(p.error||p.status)}}
-function anbRender(){{botRender();conRender()}}
+function anbRender(){{if(ANB.bot&&el('botBox'))botRender();conRender()}}
 document.addEventListener('focusin',e=>{{if(e.target.closest&&e.target.closest('#bot,#anbindungen'))editing=true}});
 function el(id){{return document.getElementById(id)}}
 anbRender();

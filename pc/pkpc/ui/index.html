@@ -668,6 +668,7 @@ function renderResult(m) {
       ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
       <button class="btn" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">🕶️ Geschwärzt exportieren</button>
       <button class="btn" onclick="openFach()" title="Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware">🏥 Ins Fachsystem</button>
+      <button class="btn" onclick="shareServices(M.id)" title="An Outlook, Planner, Teams, Notion, Slack, E-Mail oder Webhook senden (nur nach Einrichtung, verlässt den PC)">🔗 Teilen an …</button>
       <span class="spacer"></span>
       <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
       <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>
@@ -1431,5 +1432,6 @@ refresh();
 setInterval(() => { if (!$("#modal").classList.contains("on")) refresh(); else api("/api/state").then(x => S = x).catch(() => {}); }, 1000);
 setInterval(() => { if (S && S.recorder.active) api("/api/state").then(x => { S = x; renderRecording(); }).catch(() => {}); }, 150);
 </script>
+<script src="/anbindung.js?t=__TOKEN__"></script>
 </body>
 </html>

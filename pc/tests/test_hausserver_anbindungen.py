@@ -182,8 +182,8 @@ def test_secrets_never_leave_server_and_file_private(server, dienste):
         assert s not in pub and s not in json.dumps(adm)
     st, page = 200, hausserver.admin_page(haus)
     assert "ntn_geheim" not in page and "slack-geheim" not in page
-    mode = stat.S_IMODE(os.stat(haus.root / "anbindungen.json").st_mode)
-    assert mode == 0o600
+    if os.name != "nt":                                    # Windows kennt keine Unix-Rechte
+        assert stat.S_IMODE(os.stat(haus.root / "anbindungen.json").st_mode) == 0o600
 
 
 def test_admin_endpoints_need_key(server):
@@ -471,3 +471,40 @@ def test_markdown_escapes_and_split():
     assert "\\*fett\\*" in md and "\\[Link\\]" in md
     parts = content.split_text("wort " * 1000, 300)
     assert all(len(p) <= 300 for p in parts) and "".join(parts).replace(" ", "") == ("wort" * 1000)
+
+
+def _browser_ok():
+    from pkpc.meetingbot import browser
+    return browser.available()[0]
+
+
+@pytest.mark.skipif(not _browser_ok(), reason="Playwright/Chromium fehlt")
+def test_admin_page_scripts_work_in_browser(server, dienste):
+    """Verwaltungsseite im echten Browser: keine Skriptfehler, Ziel anlegen, Hauptschalter, Bot-Einstellungen."""
+    from playwright.sync_api import sync_playwright
+    haus, url = server
+    errors = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.environ.get("PK_BOT_CHROMIUM") or None)
+        page = b.new_page(ignore_https_errors=True)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"{url}/admin?t={haus.cfg.data['adminKey']}")
+        assert page.locator("#conBox").inner_text().strip() and page.locator("#botBox").inner_text().strip()
+        page.select_option("#conKind", "webhook")
+        page.click("text=Neues Ziel")
+        page.fill("#cfLabel", "Ablage im Haus")
+        page.check("#cfOn")
+        page.fill(".cx[data-n='url']", dienste.url + "/hook/admin")
+        page.click("#conForm >> text=Speichern")
+        page.wait_for_function("document.querySelector('#conBox').innerText.includes('Ablage im Haus')")
+        page.locator("#conBox input[type=checkbox]").first.check()        # Anbindungen erlauben (bestätigt)
+        page.wait_for_timeout(500)
+        page.locator("#botOn").check()
+        page.wait_for_timeout(500)
+        b.close()
+    assert errors == [], errors
+    st = haus.connect.store
+    assert st.enabled and st.admin_targets()[0]["label"] == "Ablage im Haus" and st.admin_targets()[0]["enabled"]
+    assert st.target(st.admin_targets()[0]["id"])["secrets"]["url"].endswith("/hook/admin")
+    assert haus.bots.enabled
