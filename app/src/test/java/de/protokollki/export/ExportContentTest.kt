@@ -337,9 +337,24 @@ class ExportContentTest {
     private fun pngFile(w: Int, h: Int): java.io.File {
         val f = java.io.File.createTempFile("foto", ".png")
         f.deleteOnExit()
-        javax.imageio.ImageIO.write(java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", f)
+        f.writeBytes(pngHeader(w, h))
         return f
     }
+
+    /** Dateikopf eines PNG (Signatur + IHDR) – mehr liest der Exporter für die Maße nicht. */
+    private fun pngHeader(w: Int, h: Int): ByteArray {
+        fun be(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+        return byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10) +
+            be(13) + "IHDR".toByteArray() + be(w) + be(h) + byteArrayOf(8, 2, 0, 0, 0) + be(0)
+    }
+
+    /** Dateikopf eines JPEG: SOI, ein APP0-Segment, SOF0 mit Höhe und Breite. */
+    private fun jpegHeader(w: Int, h: Int): ByteArray = byteArrayOf(
+        0xFF.toByte(), 0xD8.toByte(),
+        0xFF.toByte(), 0xE0.toByte(), 0, 4, 0, 0,
+        0xFF.toByte(), 0xC0.toByte(), 0, 11, 8, (h ushr 8).toByte(), h.toByte(), (w ushr 8).toByte(), w.toByte(), 1, 1, 0x11, 0,
+        0xFF.toByte(), 0xD9.toByte(),
+    )
 
     private val photo = de.protokollki.data.MeetingNote(id = "p1", atSec = 66f, text = "Flipchart", image = "notes/p1.jpg",
         ocr = "Budget 2027\nFreigabe Q3")
@@ -422,10 +437,8 @@ class ExportContentTest {
     @Test
     fun imageSizeFromHeader() {
         assertEquals(40 to 20, DocxWriter.imageSize(pngFile(40, 20).readBytes()))
-        val jpg = java.io.ByteArrayOutputStream().also {
-            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(33, 17, java.awt.image.BufferedImage.TYPE_INT_RGB), "jpg", it)
-        }.toByteArray()
-        assertEquals(33 to 17, DocxWriter.imageSize(jpg))
+        assertEquals(33 to 17, DocxWriter.imageSize(jpegHeader(33, 17)))
+        assertEquals(300 to 1200, DocxWriter.imageSize(jpegHeader(300, 1200)))
         assertEquals(null, DocxWriter.imageSize(ByteArray(30)))
     }
 }
