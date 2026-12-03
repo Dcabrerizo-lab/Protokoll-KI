@@ -139,7 +139,7 @@ fun AppNavigation(
     var importing by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
 
-    val importFile: (Uri) -> Unit = importFile@{ uri ->
+    val importFileAs: (Uri, Boolean) -> Unit = importFile@{ uri, asCall ->
         if (importing) return@importFile
         importing = true
         scope.launch {
@@ -161,8 +161,16 @@ fun AppNavigation(
                     return@launch
                 }
                 val meeting = withContext(Dispatchers.Default) { importAudio(context, uri) }
-                // Standardvorlage auch für importierte Dateien
-                runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
+                // Anrufaufnahme (ausdrücklich gewählt oder am Dateinamen erkannt): zwei Sprecher, Vorlage Telefonat
+                val call = asCall || de.protokollki.audio.CallRecording.looksLikeCall(meeting.title)
+                if (call) {
+                    MeetingRepository.update(meeting.id) { it.copy(phoneCall = true, expectedSpeakers = 2) }
+                    runCatching { applyTemplate(context, meeting.id, de.protokollki.data.TemplateChoice(
+                        de.protokollki.data.ProtocolTemplate.TELEFONAT), chosen = asCall) }
+                } else {
+                    // Standardvorlage auch für importierte Dateien
+                    runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
+                }
                 de.protokollki.DebugHooks.consumeAgenda()?.let { agenda ->
                     MeetingRepository.update(meeting.id) { it.copy(agenda = agenda) }
                 }
@@ -179,6 +187,8 @@ fun AppNavigation(
             }
         }
     }
+
+    val importFile: (Uri) -> Unit = { importFileAs(it, false) }
 
     LaunchedEffect(sharedUri) {
         val uri = sharedUri ?: return@LaunchedEffect
@@ -211,6 +221,7 @@ fun AppNavigation(
                 onStartRecording = { nav.navigate(Routes.RECORDING) { launchSingleTop = true } },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                 onImport = importFile,
+                onImportCall = { importFileAs(it, true) },
                 onOpenAsk = { nav.navigate(Routes.ASK) { launchSingleTop = true } },
             )
         }

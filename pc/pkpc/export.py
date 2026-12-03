@@ -19,11 +19,13 @@ TASK_HEADER = ["Nr.", "Aufgabe", "Verantwortlich", "Frist", "Erledigt"]
 TASK_WEIGHTS = [0.07, 0.45, 0.2, 0.16, 0.12]
 FOLLOWUP_HEADER = ["Aufgabe", "Verantwortlich", "Stand"]
 FOLLOWUP_WEIGHTS = [0.58, 0.24, 0.18]
+NOTES_HEADING = "Notizen und Fotos"
+MARK_SIGN = "★"
 
 
 @dataclass
 class Block:
-    kind: str                       # title meta divider heading sub para bullet num table utter note sign
+    kind: str                       # title meta divider heading sub para bullet num table utter note sign remark image
     text: str = ""
     label: str = ""
     number: int = 0
@@ -32,6 +34,8 @@ class Block:
     weights: list[float] = field(default_factory=list)
     lines: list[tuple[str, str]] = field(default_factory=list)
     images: list[tuple[str, bytes]] = field(default_factory=list)   # vermerk: Unterschriften (Name, PNG)
+    marked: bool = False            # utter: während der Aufnahme markiert
+    image: str | None = None        # image: Bilddatei (None = nur Beschriftung, z. B. Datei fehlt)
 
 
 def participants(m: Meeting) -> list[str]:
@@ -75,11 +79,13 @@ def _chair(signatures) -> str:
     return next((s for s in signatures if s != MINUTE_TAKER_ROLE), "Leitung")
 
 
-def build_blocks(m: Meeting, organization: str = "", custom=None, note: str = "") -> list[Block]:
+def build_blocks(m: Meeting, organization: str = "", custom=None, note: str = "",
+                 photo_dir: Path | None = None) -> list[Block]:
     """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden.
     Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben.
-    note: zusätzliche Kopfzeile „Hinweis“ (z. B. Einwilligung bei Online-Besprechungen)."""
-    blocks = _build_blocks(m, organization, custom)
+    note: zusätzliche Kopfzeile „Hinweis“ (z. B. Einwilligung bei Online-Besprechungen).
+    photo_dir: Ordner der Besprechung mit den Fotos der Notizen (notes/…), None = ohne Bilder."""
+    blocks = _build_blocks(m, organization, custom, photo_dir)
     if note.strip():
         at = next((i for i, bl in enumerate(blocks) if bl.kind == "divider"), len(blocks))
         blocks.insert(at, Block("meta", note.strip(), label="Hinweis"))
@@ -130,6 +136,10 @@ def _english(m: Meeting, blocks: list[Block]) -> list[Block]:
                 bl.text = tx("Besprechung")
         elif bl.kind in ("heading", "para", "note") or (bl.kind == "sub" and bl.text == "Thema"):
             bl.text = tx(bl.text)
+        elif bl.kind == "remark":
+            bl.label = bl.label.replace("Notiz (", "Note (", 1)
+        elif bl.kind == "image":
+            bl.text = bl.text.replace("Foto (", "Photo (", 1)
         elif bl.kind == "table":
             bl.header = [tx(h) for h in bl.header]
             bl.rows = [[tx(c) if c in ("offen", "erledigt") else c for c in r] for r in bl.rows]
@@ -139,7 +149,21 @@ def _english(m: Meeting, blocks: list[Block]) -> list[Block]:
     return blocks
 
 
-def _build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block]:
+def note_block(n, photo_dir: Path | None) -> Block:
+    """Notiz oder Foto als Block (wie noteBlock in ExportContent.kt)."""
+    from .context import clip
+    from .model import safe_note_image
+    time_ = format_timestamp(n.at_sec)
+    if n.is_photo:
+        label = f"Foto ({time_})"
+        f = Path(photo_dir) / n.image if photo_dir is not None and safe_note_image(n.image) else None
+        return Block("image", f"{label}: {n.text.strip()}" if n.text.strip() else label, label=clip(n.ocr, 600),
+                     image=str(f) if f is not None and f.is_file() else None)
+    return Block("remark", n.text.strip(), label=f"Notiz ({time_})")
+
+
+def _build_blocks(m: Meeting, organization: str = "", custom=None, photo_dir: Path | None = None) -> list[Block]:
+    from . import context
     from .templates import look
     b: list[Block] = []
     tpl = look(m.template, custom)
@@ -185,14 +209,20 @@ def _build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block
 
     if m.mode == "ERGEBNIS":
         s = m.summary
+        # Notizen und Fotos beim Thema mit den nächstgelegenen Belegen, sonst im eigenen Abschnitt
+        placed = context.place_in_topics(s, m.segments, m.notes)
         b.append(Block("heading", "Zusammenfassung"))
         b.append(Block("para", s.overview.strip() or "Noch keine Zusammenfassung vorhanden."))
         b.append(Block("heading", "Besprochene Themen"))
         if not s.topics:
             b.append(Block("para", "Keine"))
-        for t in s.topics:
+        for i, t in enumerate(s.topics):
             b.append(Block("sub", t.title or "Thema"))
             b += [Block("bullet", p.strip()) for p in t.points if p.strip()]
+            b += [note_block(n, photo_dir) for n in placed.get(i, [])]
+        if placed.get(-1):
+            b.append(Block("heading", NOTES_HEADING))
+            b += [note_block(n, photo_dir) for n in placed[-1]]
         b.append(Block("heading", "Beschlüsse"))
         dec = [d.strip() for d in s.decisions if d.strip()]
         b += [Block("num", d, number=i + 1) for i, d in enumerate(dec)] or [Block("para", "Keine")]
@@ -205,10 +235,19 @@ def _build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block
         b.append(Block("heading", "Wortlaut"))
         if not m.segments:
             b.append(Block("para", "Kein Transkript vorhanden."))
-        for seg in m.segments:
+        marked = m.highlighted_segment_indices()
+        # Notizen und Fotos an ihrer Stelle im Wortlaut (vor dem ersten Beitrag, der danach beginnt)
+        pending = sorted(m.notes, key=lambda n: n.at_sec)
+        for i, seg in enumerate(m.segments):
             if seg.text.strip():
+                while pending and pending[0].at_sec < seg.start:
+                    b.append(note_block(pending.pop(0), photo_dir))
                 b.append(Block("utter", seg.text.strip(), label=m.speaker_name(seg.speaker_id),
-                               number=int(seg.start)))
+                               number=int(seg.start), marked=i in marked))
+        if pending:
+            if not m.segments:
+                b.append(Block("heading", NOTES_HEADING))
+            b += [note_block(n, photo_dir) for n in pending]
     if formal and tpl.signatures:
         chair = _chair(tpl.signatures)
         lines = []
@@ -329,7 +368,11 @@ def render_markdown(blocks: list[Block], mindmap: str | None = None) -> str:
             out += ["| " + " | ".join(_md(c) for c in r) + " |\n" for r in bl.rows]
             out.append("\n")
         elif k == "utter":
-            out.append(f"**{_md(bl.label)}** [{format_timestamp(bl.number)}]: {_md(bl.text)}\n\n")
+            out.append(f"{MARK_SIGN + ' ' if bl.marked else ''}**{_md(bl.label)}** [{format_timestamp(bl.number)}]: {_md(bl.text)}\n\n")
+        elif k == "remark":
+            out.append(f"> **{_md(bl.label)}:** {_md(bl.text)}\n\n")
+        elif k == "image":
+            out.append(f"> *{_md(bl.text)}*" + (f"  \n> {_md(bl.label)}" if bl.label.strip() else "") + "\n\n")
         elif k == "sign":
             for role, name in bl.lines:
                 out.append(f"\n{_md(SIGNATURE_LINE)}  \n{bl.text or SIGNATURE_PLACE_DATE}  \n**{_md(role)}**"
@@ -435,8 +478,31 @@ def write_docx(blocks: list[Block], path: Path) -> Path:
                 for i, w in enumerate(bl.weights):
                     row.cells[i].width = int(width * w)
             doc.add_paragraph()
+        elif k == "remark":
+            p = doc.add_paragraph()
+            p.paragraph_format.left_indent = Cm(0.5)
+            p.add_run(bl.label + ": ").bold = True
+            p.add_run(bl.text)
+        elif k == "image":
+            if bl.image:
+                try:
+                    p = doc.add_paragraph()
+                    p.paragraph_format.left_indent = Cm(0.5)
+                    p.paragraph_format.keep_with_next = True
+                    _add_picture(p.add_run(), bl.image, width - Cm(0.5), Cm(9))
+                except Exception:  # noqa: BLE001  (beschädigtes Bild: nur Beschriftung)
+                    pass
+            for line in (bl.text, bl.label):
+                if line.strip():
+                    p = doc.add_paragraph()
+                    p.paragraph_format.left_indent = Cm(0.5)
+                    r = p.add_run(line)
+                    r.italic, r.font.size, r.font.color.rgb = True, Pt(9), grey
         elif k == "utter":
             p = doc.add_paragraph()
+            if bl.marked:
+                r = p.add_run(MARK_SIGN + " ")
+                r.bold, r.font.color.rgb = True, RGBColor(0xD9, 0x77, 0x06)
             r = p.add_run(bl.label + " ")
             r.bold = True
             r = p.add_run(f"[{format_timestamp(bl.number)}]  ")
@@ -475,6 +541,45 @@ def write_docx(blocks: list[Block], path: Path) -> Path:
     doc.save(tmp)
     tmp.replace(path)
     return path
+
+
+def _image_size(path: str) -> tuple[int, int] | None:
+    """Pixelmaße aus dem Dateikopf (PNG/JPEG), wie DocxWriter.imageSize der App."""
+    b = Path(path).read_bytes()[:1 << 20]
+    if len(b) > 24 and b[:4] == b"\x89PNG":
+        return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+    if len(b) > 4 and b[0] == 0xFF and b[1] == 0xD8:
+        i = 2
+        while i + 9 < len(b):
+            if b[i] != 0xFF:
+                i += 1
+                continue
+            mk = b[i + 1]
+            if mk == 0xD8 or mk == 0x01 or 0xD0 <= mk <= 0xD7:
+                i += 2
+                continue
+            ln = int.from_bytes(b[i + 2:i + 4], "big")
+            if 0xC0 <= mk <= 0xCF and mk not in (0xC4, 0xC8, 0xCC):
+                return int.from_bytes(b[i + 7:i + 9], "big"), int.from_bytes(b[i + 5:i + 7], "big")
+            i += 2 + ln
+    return None
+
+
+def _fit(path: str, max_w: float, max_h: float, per_px: float) -> tuple[float, float] | None:
+    """Maße für die Ausgabe: per_px Einheiten je Pixel (96 dpi), höchstens max_w × max_h, Seitenverhältnis bleibt."""
+    size = _image_size(path)
+    if not size or size[0] <= 0 or size[1] <= 0:
+        return None
+    w, h = size
+    scale = min(per_px, max_w / w, max_h / h)
+    return w * scale, h * scale
+
+
+def _add_picture(run, path: str, max_w, max_h) -> None:
+    fit = _fit(path, int(max_w), int(max_h), 9525)
+    if fit is None:
+        return
+    run.add_picture(path, width=int(fit[0]), height=int(fit[1]))
 
 
 # ------------------------------------------------------------------ PDF
@@ -595,7 +700,41 @@ def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") 
                     for v in row:
                         r.cell(txt(check if v == "✓" else v))
             pdf.ln(2)
+        elif k == "remark":
+            pdf.set_x(pdf.l_margin + 4)
+            pdf.set_font(F, "B", 10)
+            pdf.write(5.2, txt(bl.label + ": "))
+            pdf.set_font(F, "", 10)
+            pdf.write(5.2, txt(bl.text))
+            pdf.ln(7)
+        elif k == "image":
+            if bl.image:
+                fit = None
+                try:
+                    fit = _fit(bl.image, W - 4, 105.0, 25.4 / 96)     # mm; höchstens etwa 300 pt hoch
+                except OSError:
+                    pass
+                if fit is not None:
+                    if pdf.get_y() + fit[1] > pdf.h - 25:
+                        pdf.add_page()
+                    try:
+                        pdf.image(bl.image, x=pdf.l_margin + 4, y=pdf.get_y(), w=fit[0], h=fit[1])
+                        pdf.set_y(pdf.get_y() + fit[1] + 1.5)
+                    except Exception:  # noqa: BLE001
+                        pass
+            pdf.set_font(F, "I", 9)
+            pdf.set_text_color(107, 114, 128)
+            for line in (bl.text, bl.label):
+                if line.strip():
+                    pdf.set_x(pdf.l_margin + 4)
+                    pdf.multi_cell(W - 4, 4.6, txt(line), **nl)
+            pdf.ln(1.5)
         elif k == "utter":
+            if bl.marked:
+                pdf.set_font(F, "B", 10)
+                pdf.set_text_color(217, 119, 6)
+                pdf.write(5.2, MARK_SIGN + " " if fonts else "* ")
+                pdf.set_text_color(20, 20, 20)
             pdf.set_font(F, "B", 10)
             label = f"{bl.label}  "
             pdf.write(5.2, txt(label))
@@ -647,9 +786,10 @@ def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") 
     return path
 
 
-def export_all(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "") -> dict[str, Path]:
+def export_all(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "",
+               photo_dir: Path | None = None) -> dict[str, Path]:
     folder.mkdir(parents=True, exist_ok=True)
-    blocks = build_blocks(m, organization, custom, note)
+    blocks = build_blocks(m, organization, custom, note, photo_dir)
     base = sanitize_file_name(m.title)
     out = {
         "docx": write_docx(blocks, folder / f"{base}.docx"),

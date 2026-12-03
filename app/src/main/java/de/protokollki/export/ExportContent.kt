@@ -1,6 +1,8 @@
 package de.protokollki.export
 
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingNote
+import de.protokollki.engine.MeetingContext
 import de.protokollki.data.MeetingVersion
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
@@ -37,7 +39,14 @@ internal sealed class Block {
         /** Aufgaben-Tabelle (Text-Export als Liste) */
         val tasks: Boolean = false,
     ) : Block()
-    data class Utterance(val speaker: String, val time: String, val text: String) : Block()
+    data class Utterance(val speaker: String, val time: String, val text: String, val marked: Boolean = false) : Block()
+    /** Notiz der Protokollführung („Notiz (03:15): …“). */
+    data class Remark(val label: String, val text: String) : Block()
+    /**
+     * Foto zu einer Stelle: [file] = absoluter Pfad (null: Bild nicht verfügbar oder im anonymisierten Export
+     * weggelassen), [caption] = Beschriftung, [ocr] = erkannter Text (gekürzt).
+     */
+    data class Image(val file: String?, val caption: String, val ocr: String = "") : Block()
     data class Note(val text: String) : Block()
     /** Unterschriftsfeld formaler Protokolle: je Rolle eine Linie mit „Ort, Datum“ und der Rolle darunter. */
     data class Signatures(val lines: List<SignatureLine>, val placeDate: String = SIGNATURE_PLACE_DATE) : Block()
@@ -71,6 +80,8 @@ internal val TASK_HEADER = listOf("Nr.", "Aufgabe", "Verantwortlich", "Frist", "
 internal val TASK_WEIGHTS = listOf(0.07f, 0.45f, 0.2f, 0.16f, 0.12f)
 
 internal const val AGENDA_HEADING = "Tagesordnung"
+internal const val NOTES_HEADING = "Notizen und Fotos"
+internal const val MARK_SIGN = "★"
 internal const val FOLLOWUP_HEADING = "Stand offener Aufgaben aus früheren Besprechungen"
 internal val FOLLOWUP_HEADER = listOf("Aufgabe", "Verantwortlich", "Stand")
 internal val FOLLOWUP_WEIGHTS = listOf(0.58f, 0.24f, 0.18f)
@@ -179,6 +190,16 @@ internal fun formalHeader(m: Meeting, organization: String, tz: TimeZone): List<
     return meta
 }
 
+/** Notiz oder Foto als Block: Beschriftung mit Zeitpunkt in der Besprechungssprache. */
+internal fun noteBlock(n: MeetingNote, lang: Lang, photoFile: (MeetingNote) -> String?): Block {
+    val time = formatTimestamp(n.atSec)
+    return if (n.isPhoto) {
+        val label = Texts.f(lang, "Foto ({0})", time)
+        Block.Image(photoFile(n), if (n.text.isBlank()) label else "$label: ${n.text.trim()}",
+            MeetingContext.clip(n.ocr, 600))
+    } else Block.Remark(Texts.f(lang, "Notiz ({0})", time), n.text.trim())
+}
+
 /** Unterschriftszeilen der Vorlage, Namen aus Leitung/Protokollführung vorbelegt; Rollen in der Besprechungssprache. */
 internal fun signatureLines(m: Meeting): List<SignatureLine> {
     val t = m.templateChoice
@@ -201,6 +222,8 @@ internal fun buildBlocks(
     m: Meeting,
     tz: TimeZone = TimeZone.getDefault(),
     organization: String = "",
+    /** Bilddatei einer Foto-Notiz (null: kein Bild, z. B. anonymisierter Export). */
+    photoFile: (MeetingNote) -> String? = { null },
 ): List<Block> {
     val b = mutableListOf<Block>()
     val template = m.templateChoice
@@ -236,9 +259,13 @@ internal fun buildBlocks(
         }
     }
 
+    fun noteBlocks(list: List<MeetingNote>) = list.forEach { n -> b += noteBlock(n, lang, photoFile) }
+
     when (m.mode) {
         ProtocolMode.ERGEBNIS -> {
             val s = m.summary
+            // Notizen und Fotos beim Thema mit den nächstgelegenen Belegen, sonst im eigenen Abschnitt
+            val placed = MeetingContext.placeInTopics(s, m.segments, m.notes)
             b += Block.Heading(t("Zusammenfassung"))
             b += Block.Paragraph(s.overview.trim().ifBlank { t("Noch keine Zusammenfassung vorhanden.") })
 
@@ -247,6 +274,11 @@ internal fun buildBlocks(
             s.topics.forEach { tp ->
                 b += Block.SubHeading(tp.title.ifBlank { t("Thema") })
                 tp.points.filter { it.isNotBlank() }.forEach { b += Block.Bullet(it.trim()) }
+                noteBlocks(placed[s.topics.indexOf(tp)].orEmpty())
+            }
+            placed[-1]?.takeIf { it.isNotEmpty() }?.let {
+                b += Block.Heading(t(NOTES_HEADING))
+                noteBlocks(it)
             }
 
             b += Block.Heading(t("Beschlüsse"))
@@ -265,8 +297,17 @@ internal fun buildBlocks(
             tasks()
             b += Block.Heading(t("Wortlaut"))
             if (m.segments.isEmpty()) b += Block.Paragraph(t("Kein Transkript vorhanden."))
-            m.segments.filter { it.text.isNotBlank() }.forEach { seg ->
-                b += Block.Utterance(m.speakerName(seg.speakerId), formatTimestamp(seg.start), seg.text.trim())
+            val marked = m.highlightedSegmentIndices()
+            // Notizen und Fotos an ihrer Stelle im Wortlaut (vor dem ersten Beitrag, der danach beginnt)
+            val pending = m.notes.sortedBy { it.atSec }.toMutableList()
+            m.segments.forEachIndexed { i, seg ->
+                if (seg.text.isBlank()) return@forEachIndexed
+                while (pending.isNotEmpty() && pending.first().atSec < seg.start) noteBlocks(listOf(pending.removeAt(0)))
+                b += Block.Utterance(m.speakerName(seg.speakerId), formatTimestamp(seg.start), seg.text.trim(), i in marked)
+            }
+            if (pending.isNotEmpty()) {
+                if (m.segments.isEmpty()) b += Block.Heading(t(NOTES_HEADING))
+                noteBlocks(pending)
             }
         }
     }
@@ -338,8 +379,13 @@ internal fun renderPlainText(blocks: List<Block>): String {
                     sb.append('\n')
                 }
             }
-            is Block.Utterance -> sb.append(bl.speaker).append(" [").append(bl.time).append("]: ")
+            is Block.Utterance -> sb.append(if (bl.marked) "$MARK_SIGN " else "").append(bl.speaker).append(" [").append(bl.time).append("]: ")
                 .append(bl.text).append("\n\n")
+            is Block.Remark -> sb.append(bl.label).append(": ").append(bl.text).append('\n')
+            is Block.Image -> {
+                sb.append('[').append(bl.caption).append(']').append('\n')
+                if (bl.ocr.isNotBlank()) sb.append("   ").append(bl.ocr).append('\n')
+            }
             is Block.Note -> {
                 trimBlankLines(sb)
                 sb.append("\n\n---\n").append(bl.text).append('\n')
@@ -417,8 +463,19 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
             }
             is Block.Utterance -> {
                 endList()
+                if (bl.marked) sb.append(MARK_SIGN).append(' ')
                 sb.append("**").append(mdEscape(bl.speaker)).append("** [").append(bl.time).append("]: ")
                     .append(mdEscape(bl.text)).append("\n\n")
+            }
+            is Block.Remark -> {
+                endList()
+                sb.append("> **").append(mdEscape(bl.label)).append(":** ").append(mdEscape(bl.text)).append("\n\n")
+            }
+            is Block.Image -> {
+                endList()
+                sb.append("> *").append(mdEscape(bl.caption)).append('*')
+                if (bl.ocr.isNotBlank()) sb.append("  \n> ").append(mdEscape(bl.ocr))
+                sb.append("\n\n")
             }
             is Block.Note -> {
                 endList()

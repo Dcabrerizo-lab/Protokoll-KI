@@ -12,7 +12,8 @@ from datetime import datetime
 from typing import Callable, Protocol
 
 from . import dates
-from .model import Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
+from . import context
+from .model import MeetingNote, Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
 from .templates import CustomTemplate, Section, clean_title
 
 
@@ -96,6 +97,7 @@ TEMPLATE_RULES = {
     "HILFEPLANGESPRAECH": """Vorlage Hilfeplangespräch (§ 36 SGB VIII): Themen mit diesen Titeln, soweit besprochen: "Ausgangslage und Verlauf", "Sichtweisen der Beteiligten", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin". Ziele konkret und überprüfbar, Hilfen mit Art und Umfang, Zuständigkeiten mit Name oder Stelle, den nächsten Termin mit Datum bzw. Zeitangabe. Das Kind bzw. die jugendliche Person nur mit Vornamen oder Kürzel wie im Gespräch nennen. Fachlich und wertschätzend formulieren, keine Vermutungen.""",
     "TEAMSITZUNG": """Vorlage Teamsitzung: Ein Thema je besprochenem Punkt, in zeitlicher Reihenfolge, mit kurzem sachlichem Titel. Absprachen, die für alle gelten, gehören in "beschluesse". Termine immer mit Datum bzw. Zeitangabe nennen.""",
     "ELTERNGESPRAECH": """Vorlage Elterngespräch: Themen mit diesen Titeln, soweit besprochen: "Anlass", "Sichtweise der Fachkräfte", "Sichtweise der Eltern", "Vereinbarungen", "Nächster Termin". Sichtweisen getrennt und neutral wiedergeben. Jede Vereinbarung auch in "beschluesse". Wertschätzend formulieren, keine Bewertung von Eltern oder Kind.""",
+    "TELEFONAT": """Vorlage Telefonat/Gesprächsnotiz: Gespräch zwischen zwei Personen. Themen mit diesen Titeln, soweit besprochen: "Anlass und Anliegen", "Besprochene Punkte", "Absprachen", "Rückruf und nächste Schritte". Bei jeder Aussage und Zusage klar angeben, welche der beiden Personen sie macht. Telefonnummern, Termine und Fristen genau so übernehmen, wie sie genannt wurden.""",
     "SUPERVISION": """Vorlage Supervision: Je Fall oder Anliegen ein Thema mit dem Titel "Fall: <Kürzel>" bzw. "Anliegen: <kurzer Titel>". Punkte, soweit besprochen: "Fragestellung: …", "Erkenntnisse: …", "Nächste Schritte: …". Klienten, Patienten und Bewohner nie mit vollem Namen, nur mit Kürzel (z. B. "Frau M."). Persönliches aus dem Team nur sinngemäß und ohne Wertung.""",
 }
 
@@ -238,14 +240,16 @@ class ProtocolGenerator:
                  vocabulary: list[str] | None = None,
                  custom: CustomTemplate | None = None,
                  highlights: list[float] | None = None,
-                 progress: Callable[[float, str], bool] = lambda f, t: True) -> Result:
+                 progress: Callable[[float, str], bool] = lambda f, t: True,
+                 notes: list[MeetingNote] | None = None) -> Result:
         agenda = agenda or []
         open_tasks = open_tasks or []
         vocabulary = vocabulary or []
+        notes = notes or []
         if self.language == "en":
             from . import english
             return english.generate(self, title, date_millis, segments, speakers, want_summary, agenda, open_tasks,
-                                    template, vocabulary, custom, progress)
+                                    template, vocabulary, custom, progress, highlights or [], notes)
         names = {s.id: s.name for s in speakers}
 
         def name_of(i: int) -> str:
@@ -273,6 +277,10 @@ class ProtocolGenerator:
         if open_tasks:
             header += "\nOffene Aufgaben aus früheren Besprechungen:\n" + \
                 "".join(f"{t.key}: {t.text} ({t.owner})\n" for t in open_tasks)
+        # Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
+        block = context.prompt_block(notes, segments, "de")
+        if block:
+            header += "\n" + block
         header = header.rstrip()
         head = template_head(custom_rule(custom) if custom is not None else None, header)
 
@@ -389,6 +397,8 @@ class ProtocolGenerator:
                 pass
         completed = [t for t in open_tasks if t.key in done_keys]
         final_tasks = dedupe(tasks)
+        if want_summary:
+            summary = context.ensure_highlights(summary, segments, marked, final_tasks, "de")
         sens = [s for r in raws for s in parse_sensitive(r, participants)]
         if template_of(base).concerns_clients:
             sens += addressed_clients(segments, final_tasks)

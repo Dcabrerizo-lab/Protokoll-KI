@@ -137,4 +137,38 @@ class PcPackageTest {
         assertEquals(emptySet<Int>(), de.protokollki.data.highlightedSegments(segs, listOf(22f)))
         assertEquals(emptySet<Int>(), de.protokollki.data.highlightedSegments(segs, emptyList()))
     }
+
+    @Test fun `paket traegt notizen und fotos`() {
+        val notes = listOf(
+            de.protokollki.data.MeetingNote(id = "n1", atSec = 4f, text = "Rückruf Montag"),
+            de.protokollki.data.MeetingNote(id = "n2", atSec = 9f, text = "Tafel", image = "notes/n2.jpg", ocr = "TOP 1"),
+        )
+        val m = base.copy(notes = notes, phoneCall = true)
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
+        val out = ByteArrayOutputStream()
+        PcPackage.write(out, PcPackage.infoJson(m, "de", emptyList(), "", emptyList()), null,
+            photos = mapOf("notes/n2.jpg" to { ByteArrayInputStream(jpeg) }, "../evil.jpg" to { ByteArrayInputStream(jpeg) }))
+        val photos = mutableMapOf<String, ByteArray>()
+        val c = PcPackage.read(ByteArrayInputStream(out.toByteArray()), { n, s -> photos[n] = s.readBytes() }) { }
+        assertEquals(notes, c.meeting.notes)
+        assertTrue(c.meeting.phoneCall)
+        assertEquals(setOf("notes/n2.jpg"), photos.keys)      // unsichere Namen werden nicht gelesen
+        assertArrayEquals(jpeg, photos["notes/n2.jpg"])
+    }
+
+    @Test fun `notizen beider seiten zusammenfuehren`() {
+        val a = de.protokollki.data.MeetingNote(id = "a", atSec = 5f, text = "alt", image = "notes/a.jpg", ocr = "erkannt")
+        val b = de.protokollki.data.MeetingNote(id = "b", atSec = 1f, text = "nur Handy")
+        val pcA = a.copy(text = "am PC bearbeitet", ocr = "", image = null)
+        val c = de.protokollki.data.MeetingNote(id = "c", atSec = 9f, text = "am PC neu")
+        val merged = PcPackage.mergeNotes(listOf(a, b), listOf(pcA, c))
+        assertEquals(listOf("b", "a", "c"), merged.map { it.id })
+        val ma = merged[1]
+        assertEquals("am PC bearbeitet", ma.text)
+        assertEquals("erkannt", ma.ocr)          // leerer Text vom PC löscht den erkannten nicht
+        assertEquals("notes/a.jpg", ma.image)    // Bild bleibt
+        val m = PcPackage.merge(base.copy(notes = listOf(a), phoneCall = true), base.copy(notes = listOf(c)))
+        assertEquals(listOf("a", "c"), m.notes.map { it.id })
+        assertTrue(m.phoneCall)
+    }
 }

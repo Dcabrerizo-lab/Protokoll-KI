@@ -68,6 +68,8 @@ object Redactor {
             },
             followUps = m.followUps.map { it.copy(text = r(it.text), owner = r(it.owner)) },
             segments = m.segments.map { it.copy(text = r(it.text)) },
+            // Fotos selbst lassen sich nicht schwärzen: der anonymisierte Export lässt sie weg (Exporter)
+            notes = m.notes.map { it.copy(text = r(it.text), ocr = r(it.ocr)) },
             error = m.error?.let(::r),
             progressText = "",
             sensitiveTerms = emptyList(),

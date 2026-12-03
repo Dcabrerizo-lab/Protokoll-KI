@@ -34,7 +34,9 @@ enum class ProtocolTemplate(
     ELTERNGESPRAECH("Elterngespräch", "Anlass, Sichtweisen, Vereinbarungen", "Protokoll des Elterngesprächs",
         listOf("Gesprächsführung", "Protokollführung")),
     SUPERVISION("Supervision", "Fall- oder Teamsupervision, anonymisiert", "Protokoll der Supervision",
-        listOf("Supervisionsleitung", "Protokollführung"));
+        listOf("Supervisionsleitung", "Protokollführung")),
+    TELEFONAT("Telefonat / Gesprächsnotiz", "Zwei Gesprächspartner: Anliegen, Absprachen, Rückruf", "Gesprächsnotiz",
+        emptyList());
 
     /** Hier wird über Klienten gesprochen: angesprochene Personen und Gesundheitsangaben gelten als sensibel. */
     val concernsClients: Boolean
@@ -102,6 +104,23 @@ data class Topic(
     fun refAt(i: Int): Int = refs.getOrElse(i) { -1 }
 }
 
+/**
+ * Notiz oder Foto der Nutzerin/des Nutzers zu einer Stelle der Besprechung (während oder nach der Aufnahme).
+ * [image]: Dateiname im Ordner der Besprechung (z. B. "notes/<id>.jpg"), null = reine Textnotiz.
+ * [ocr]: auf dem Gerät erkannter Text des Fotos (Tafel, Flipchart, Dokument). Notiz und erkannter Text
+ * fließen als Kontext ins Protokoll ein ([de.protokollki.engine.MeetingContext]).
+ */
+data class MeetingNote(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val atSec: Float = 0f,                  // Sekunden ab Aufnahmebeginn
+    val text: String = "",
+    val image: String? = null,
+    val ocr: String = "",
+    val createdAt: Long = 0L,
+) {
+    val isPhoto get() = image != null
+}
+
 data class Summary(
     val overview: String = "",              // 3-5 Sätze
     val topics: List<Topic> = emptyList(),
@@ -150,6 +169,8 @@ data class Meeting(
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
     val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
+    val notes: List<MeetingNote> = emptyList(),     // Notizen und Fotos zu Stellen der Besprechung
+    val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
     val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
 ) {
@@ -228,6 +249,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("templateAuto", templateAuto)
     put("language", language)
     put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
+    put("notes", notesToJson(notes))
+    put("phoneCall", phoneCall)
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -352,6 +375,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
                     f.optString("owner"), f.optBoolean("done"), f.optInt("ref", -1))
             }
         },
+        notes = notesFromJson(o.optJSONArray("notes")),
+        phoneCall = o.optBoolean("phoneCall", false),
         versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },
@@ -474,3 +499,27 @@ fun versionFromJson(o: JSONObject, meetingId: String = ""): MeetingVersion? {
         },
     )
 }
+
+/** Notizen als JSON (gleiches Format wie pc/pkpc/model.py). */
+fun notesToJson(notes: List<MeetingNote>): JSONArray = JSONArray().also { a ->
+    notes.forEach {
+        a.put(JSONObject().put("id", it.id).put("at", it.atSec.toDouble()).put("text", it.text)
+            .put("image", it.image ?: JSONObject.NULL).put("ocr", it.ocr).put("createdAt", it.createdAt))
+    }
+}
+
+fun notesFromJson(a: JSONArray?): List<MeetingNote> {
+    if (a == null) return emptyList()
+    return (0 until a.length()).mapNotNull { i ->
+        val n = a.optJSONObject(i) ?: return@mapNotNull null
+        val at = n.optDouble("at", 0.0).let { if (it.isNaN() || it < 0) 0.0 else it }.toFloat()
+        // Bildpfad nur als einfacher Dateiname im Unterordner notes/ (kein Pfad nach außen, auch aus Paketen)
+        val img = if (n.isNull("image")) null else n.optString("image").takeIf { safeNoteImage(it) }
+        MeetingNote(n.optString("id").ifBlank { "note-$i" }, at, n.optString("text"), img,
+            n.optString("ocr"), n.optLong("createdAt", 0L))
+    }
+}
+
+/** Erlaubte Bildnamen: "notes/<name>.jpg|png" ohne Pfadanteile. */
+fun safeNoteImage(name: String?): Boolean =
+    name != null && Regex("notes/[A-Za-z0-9._-]{1,80}\\.(jpg|jpeg|png)").matches(name) && !name.contains("..")

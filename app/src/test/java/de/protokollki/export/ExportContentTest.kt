@@ -333,4 +333,112 @@ class ExportContentTest {
         assertEquals("00:00 Uhr", formatTimeRange(0L, 0f, utc))
         assertEquals("00:00 – 00:45 Uhr", formatTimeRange(0L, 2700f, utc))
     }
+
+    private fun pngFile(w: Int, h: Int): java.io.File {
+        val f = java.io.File.createTempFile("foto", ".png")
+        f.deleteOnExit()
+        f.writeBytes(pngHeader(w, h))
+        return f
+    }
+
+    /** Dateikopf eines PNG (Signatur + IHDR) – mehr liest der Exporter für die Maße nicht. */
+    private fun pngHeader(w: Int, h: Int): ByteArray {
+        fun be(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
+        return byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10) +
+            be(13) + "IHDR".toByteArray() + be(w) + be(h) + byteArrayOf(8, 2, 0, 0, 0) + be(0)
+    }
+
+    /** Dateikopf eines JPEG: SOI, ein APP0-Segment, SOF0 mit Höhe und Breite. */
+    private fun jpegHeader(w: Int, h: Int): ByteArray = byteArrayOf(
+        0xFF.toByte(), 0xD8.toByte(),
+        0xFF.toByte(), 0xE0.toByte(), 0, 4, 0, 0,
+        0xFF.toByte(), 0xC0.toByte(), 0, 11, 8, (h ushr 8).toByte(), h.toByte(), (w ushr 8).toByte(), w.toByte(), 1, 1, 0x11, 0,
+        0xFF.toByte(), 0xD9.toByte(),
+    )
+
+    private val photo = de.protokollki.data.MeetingNote(id = "p1", atSec = 66f, text = "Flipchart", image = "notes/p1.jpg",
+        ocr = "Budget 2027\nFreigabe Q3")
+    private val note = de.protokollki.data.MeetingNote(id = "n1", atSec = 1f, text = "Raum war zu kalt")
+
+    @Test
+    fun notesAndPhotosInResultProtocol() {
+        val png = pngFile(40, 20)
+        val m = meeting(ProtocolMode.ERGEBNIS).let {
+            it.copy(notes = listOf(photo, note), summary = it.summary.copy(topics = listOf(Topic("Budget", listOf("Freigabe"), listOf(1)))))
+        }
+        val blocks = buildBlocks(m, utc) { if (it.id == "p1") png.path else null }
+        val topic = blocks.indexOfFirst { it is Block.SubHeading && it.text == "Budget" }
+        val img = blocks.indexOfFirst { it is Block.Image }
+        val remark = blocks.indexOfFirst { it is Block.Remark }
+        assertTrue(topic in 0 until img && img < blocks.indexOfFirst { it is Block.Heading && it.text == "Beschlüsse" })
+        assertTrue(remark > topic)
+        assertEquals(Block.Image(png.path, "Foto (01:06): Flipchart", "Budget 2027 / Freigabe Q3"), blocks[img])
+        assertEquals(Block.Remark("Notiz (00:01)", "Raum war zu kalt"), blocks[remark])
+        val txt = renderPlainText(blocks)
+        assertTrue(txt.contains("[Foto (01:06): Flipchart]"))
+        assertTrue(txt.contains("Notiz (00:01): Raum war zu kalt"))
+        assertTrue(renderMarkdown(blocks).contains("> *Foto (01:06): Flipchart*"))
+
+        // DOCX bettet das Foto ein
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(blocks, out)
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z ->
+            while (true) { val e = z.nextEntry ?: break; entries[e.name] = z.readBytes() }
+        }
+        assertTrue(entries.containsKey("word/media/image1.png"))
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        entries.filterKeys { it.endsWith(".xml") || it.endsWith(".rels") }.values
+            .forEach { factory.newDocumentBuilder().parse(ByteArrayInputStream(it)) }
+        val doc = String(entries.getValue("word/document.xml"))
+        assertTrue(doc.contains("r:embed=\"rIdImg1\""))
+        assertTrue(doc.contains("<wp:extent cx=\"381000\" cy=\"190500\"/>"))   // 40×20 px bei 96 dpi
+        assertTrue(String(entries.getValue("word/_rels/document.xml.rels")).contains("media/image1.png"))
+        assertTrue(String(entries.getValue("[Content_Types].xml")).contains("image/png"))
+    }
+
+    @Test
+    fun anonymousExportHasNoImageButCaption() {
+        val m = meeting(ProtocolMode.ERGEBNIS).copy(notes = listOf(photo))
+        val blocks = buildBlocks(m, utc)          // ohne Bilddateien
+        val img = blocks.filterIsInstance<Block.Image>().single()
+        assertEquals(null, img.file)
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(blocks, out)
+        val names = mutableListOf<String>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { z -> while (true) names += (z.nextEntry ?: break).name }
+        assertFalse(names.any { it.startsWith("word/media/") })
+    }
+
+    @Test
+    fun notesWithoutTopicsGoToOwnSection() {
+        val m = meeting(ProtocolMode.ERGEBNIS).copy(segments = emptyList(), notes = listOf(note))
+        val blocks = buildBlocks(m, utc)
+        val h = blocks.indexOfFirst { it is Block.Heading && it.text == NOTES_HEADING }
+        assertTrue(h > 0)
+        assertEquals(Block.Remark("Notiz (00:01)", "Raum war zu kalt"), blocks[h + 1])
+    }
+
+    @Test
+    fun verbatimShowsNotesInPlaceAndMarks() {
+        val m = meeting(ProtocolMode.WORT).copy(notes = listOf(photo, note), highlights = listOf(66f))
+        val blocks = buildBlocks(m, utc)
+        val utt = blocks.filterIsInstance<Block.Utterance>()
+        assertEquals(listOf(false, true, false), utt.map { it.marked })
+        val order = blocks.mapNotNull {
+            when (it) { is Block.Utterance -> it.text; is Block.Remark -> "N"; is Block.Image -> "F"; else -> null }
+        }
+        // jede Notiz vor dem ersten Beitrag, der nach ihr beginnt
+        assertEquals(listOf("Guten Morgen.", "N", "Hallo zusammen.", "F", "Danke."), order)
+        assertTrue(renderPlainText(blocks).contains("$MARK_SIGN Anna [01:05]: Hallo zusammen."))
+        assertTrue(DocxWriter.document(blocks).contains(MARK_SIGN))
+    }
+
+    @Test
+    fun imageSizeFromHeader() {
+        assertEquals(40 to 20, DocxWriter.imageSize(pngFile(40, 20).readBytes()))
+        assertEquals(33 to 17, DocxWriter.imageSize(jpegHeader(33, 17)))
+        assertEquals(300 to 1200, DocxWriter.imageSize(jpegHeader(300, 1200)))
+        assertEquals(null, DocxWriter.imageSize(ByteArray(30)))
+    }
 }

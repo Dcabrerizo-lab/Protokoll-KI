@@ -478,6 +478,8 @@ class ProcessingService : LifecycleService() {
 
     /** [keepEdits]: von Hand geänderte Protokollteile bleiben (nur bei „Neu erstellen“, Belege passen dann noch). */
     private fun summarize(id: String, set: de.protokollki.engine.ModelSet, keepEdits: Boolean = false) {
+        // Text gerade angehängter Fotos soll mit ins Protokoll: laufende Texterkennung kurz abwarten
+        de.protokollki.data.MeetingNotes.awaitRecognition()
         val meeting = MeetingRepository.get(id) ?: return
         if (meeting.segments.isEmpty()) return
         progress(id, MeetingStatus.SUMMARIZING, 0f, tr("Lade Sprachmodell …"))
@@ -511,6 +513,7 @@ class ProcessingService : LifecycleService() {
                 ),
                 participants = meeting.participants,
                 highlights = meeting.highlights,
+                notes = meeting.notes,
             ) { f, text ->
                 progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                 !cancelled.get()

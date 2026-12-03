@@ -2,6 +2,7 @@ package de.protokollki.engine
 
 import de.protokollki.data.CustomTemplate
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.MeetingNote
 import de.protokollki.data.Segment
 import de.protokollki.data.Speaker
 import de.protokollki.data.Summary
@@ -86,10 +87,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         participants: List<String> = emptyList(),
         custom: CustomTemplate? = null,
         highlights: List<Float> = emptyList(),
+        notes: List<MeetingNote> = emptyList(),
         progress: Progress,
     ): Result {
         if (language == Lang.EN) return EnglishProtocol(model, compactJson).generate(title, dateMillis, segments, speakers,
-            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress)
+            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes)
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
         // „Allgemein“) und werden per Grammatik als feste Themen erzwungen. Eingebaute Vorlagen: wie bisher.
         val sections = custom?.usedSections.orEmpty()
@@ -123,6 +125,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 append("\nOffene Aufgaben aus früheren Besprechungen:\n")
                 openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
             }
+            // Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
+            MeetingContext.promptBlock(notes, segments, Lang.DE).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
         }.trimEnd()
         val head = templateHead(custom?.let { customRule(it) }, header)
 
@@ -255,6 +259,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         if (wantSummary) {
             summary = if (sections.isEmpty()) refineSummary(summary, segments, agenda, base, finalTasks, staff)
             else alignSections(refineSummary(summary, segments, emptyList(), ProtocolTemplate.ALLGEMEIN, finalTasks, staff), sections)
+            summary = MeetingContext.ensureHighlights(summary, segments, marked, finalTasks, Lang.DE)
         }
         val sensitive = (raws.flatMap { parseSensitive(it, voices + invited) } +
             (if (base.concernsClients)
@@ -359,6 +364,7 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
             ProtocolTemplate.HILFEPLANGESPRAECH -> """Vorlage Hilfeplangespräch (§ 36 SGB VIII): Themen mit diesen Titeln, soweit besprochen: "Ausgangslage und Verlauf", "Sichtweisen der Beteiligten", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin". Ziele konkret und überprüfbar, Hilfen mit Art und Umfang, Zuständigkeiten mit Name oder Stelle, den nächsten Termin mit Datum bzw. Zeitangabe. Das Kind bzw. die jugendliche Person nur mit Vornamen oder Kürzel wie im Gespräch nennen. Fachlich und wertschätzend formulieren, keine Vermutungen."""
             ProtocolTemplate.TEAMSITZUNG -> """Vorlage Teamsitzung: Ein Thema je besprochenem Punkt, in zeitlicher Reihenfolge, mit kurzem sachlichem Titel. Absprachen, die für alle gelten, gehören in "beschluesse". Termine immer mit Datum bzw. Zeitangabe nennen."""
             ProtocolTemplate.ELTERNGESPRAECH -> """Vorlage Elterngespräch: Themen mit diesen Titeln, soweit besprochen: "Anlass", "Sichtweise der Fachkräfte", "Sichtweise der Eltern", "Vereinbarungen", "Nächster Termin". Sichtweisen getrennt und neutral wiedergeben. Jede Vereinbarung auch in "beschluesse". Wertschätzend formulieren, keine Bewertung von Eltern oder Kind."""
+            ProtocolTemplate.TELEFONAT -> """Vorlage Telefonat/Gesprächsnotiz: Gespräch zwischen zwei Personen. Themen mit diesen Titeln, soweit besprochen: "Anlass und Anliegen", "Besprochene Punkte", "Absprachen", "Rückruf und nächste Schritte". Bei jeder Aussage und Zusage klar angeben, welche der beiden Personen sie macht. Telefonnummern, Termine und Fristen genau so übernehmen, wie sie genannt wurden."""
             ProtocolTemplate.SUPERVISION -> """Vorlage Supervision: Je Fall oder Anliegen ein Thema mit dem Titel "Fall: <Kürzel>" bzw. "Anliegen: <kurzer Titel>". Punkte, soweit besprochen: "Fragestellung: …", "Erkenntnisse: …", "Nächste Schritte: …". Klienten, Patienten und Bewohner nie mit vollem Namen, nur mit Kürzel (z. B. "Frau M."). Persönliches aus dem Team nur sinngemäß und ohne Wertung."""
         }
 

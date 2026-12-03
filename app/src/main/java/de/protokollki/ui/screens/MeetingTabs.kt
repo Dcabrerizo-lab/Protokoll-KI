@@ -355,6 +355,8 @@ fun LazyListScope.transcriptItems(
     verbatim: Boolean,
     onSeek: (Segment) -> Unit,
     onLongPress: (Int) -> Unit,
+    notes: Map<Int, List<de.protokollki.data.MeetingNote>> = emptyMap(),
+    noteCtrl: NoteController? = null,
     onReplace: (() -> Unit)? = null,
 ) {
     if (m.segments.isEmpty()) {
@@ -400,20 +402,26 @@ fun LazyListScope.transcriptItems(
     itemsIndexed(m.segments, key = { i, _ -> "seg_$i" }) { i, seg ->
         val prev = m.segments.getOrNull(i - 1)
         val newSpeaker = prev == null || prev.speakerId != seg.speakerId
-        if (imported) {
-            PlainParagraphRow(text = seg.text, active = i == activeIndex, edited = seg.edited, onLongClick = { onLongPress(i) })
-        } else {
-            SegmentRow(
-                segment = seg,
-                name = m.speakerName(seg.speakerId),
-                showHeader = newSpeaker,
-                active = i == activeIndex,
-                verbatim = verbatim,
-                marked = i in marked,
-                edited = seg.edited,
-                onClick = { onSeek(seg) },
-                onLongClick = { onLongPress(i) },
-            )
+        // Notizen und Fotos stehen im selben Listenelement unter ihrem Beitrag (Sprungziele zählen Elemente)
+        Column {
+            if (imported) {
+                PlainParagraphRow(text = seg.text, active = i == activeIndex, edited = seg.edited, onLongClick = { onLongPress(i) })
+            } else {
+                SegmentRow(
+                    segment = seg,
+                    name = m.speakerName(seg.speakerId),
+                    showHeader = newSpeaker,
+                    active = i == activeIndex,
+                    verbatim = verbatim,
+                    marked = i in marked,
+                    edited = seg.edited,
+                    onClick = { onSeek(seg) },
+                    onLongClick = { onLongPress(i) },
+                )
+            }
+            notes[i]?.forEach { n ->
+                NoteRow(m, n, noteCtrl, onJump = null, modifier = Modifier.padding(start = 56.dp, end = 16.dp, top = 4.dp))
+            }
         }
     }
 }

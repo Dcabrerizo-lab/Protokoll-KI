@@ -63,7 +63,10 @@ object Exporter {
         cleanup(dir)
         val baseName = sanitizeFileName(src.title) + if (anonymized) ANONYMIZED_SUFFIX else ""
         val file = File(dir, baseName + "." + f.ext)
-        val blocks = buildBlocks(src, organization = AppSettings.state.value.organization)
+        // Fotos lassen sich nicht schwärzen: im anonymisierten Export nur die (geschwärzte) Beschriftung
+        val blocks = buildBlocks(src, organization = AppSettings.state.value.organization, photoFile = { n ->
+            if (anonymized) null else de.protokollki.data.MeetingNotes.imageFile(src.id, n)?.takeIf { it.exists() }?.path
+        })
         val tmp = File(dir, file.name + ".tmp")
         try {
             when (f) {
