@@ -64,6 +64,14 @@ def run(a):
     wh = WhisperPrompt(f"{m}/turbo-encoder.int8.onnx", f"{m}/turbo-decoder.int8.onnx", f"{m}/turbo-tokens.txt", a.threads)
     print(f"Whisper geladen in {time.time() - t0:.1f} s", flush=True)
     vad = fz.Vad(f"{m}/silero_vad.onnx")
+    calls = []
+
+    class Spy:   # Whisper-Rohausgaben mitschreiben (Prompt, Ausschnittlänge, Text)
+        def transcribe(self, x, prompt=""):
+            o = wh.transcribe(x, prompt)
+            calls.append([prompt, round(len(x) / 16000, 2), o])
+            return o
+
     si, sn = map(int, a.shard.split("/"))
     items = [i for i in json.load(open(os.path.join(a.wav, "manifest.json"), encoding="utf-8")) if i["set"] == "pruef"]
     nm = os.path.join(a.wav, "normal_manifest.json")
@@ -90,13 +98,15 @@ def run(a):
         para = clean(_join(words))
         before = v.correct(para, [], dom)
         segs = [Segment(0, words[0].start, words[-1].end, before)] if words else []
-        res = fz.pruefe(x, words, segs, dom, [], wh, vad)
+        calls.clear()
+        res = fz.pruefe(x, words, segs, dom, [], Spy(), vad)
         after = " ".join(s.text for s in res.segments)
         tot_audio += len(x) / 16000
         tot_fach += res.sekunden
         emit({"id": it["id"], "parakeet": para, "vorher": before, "nachher": after, "geprueft": res.geprueft,
               "uebersprungen": res.uebersprungen, "verbessert": res.verbessert, "sec": round(res.sekunden, 2),
-              "audio": round(len(x) / 16000, 2)})
+              "audio": round(len(x) / 16000, 2), "whisper": list(calls),
+              "woerter": [[w.text, round(w.start, 2), round(w.end, 2)] for w in words]})
     for k, x in sorted(silence_clips().items())[si::sn]:
         t1 = time.time()
         ok = fz.ist_sprache(x, vad)
