@@ -55,10 +55,12 @@ class WhisperTokenizer(lines: Sequence<String>) {
     companion object {
         private val SPACE = Regex("\\s+")
 
+        /** Unicode-Leerraum (White_Space), ausgeschrieben: Android kennt UNICODE_CHARACTER_CLASS nicht. */
+        private const val WS = "\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000"
+
         /** Vorzerlegung wie tiktoken/GPT-2 (\s, \p{L}, \p{N} nach Unicode). */
         private val PRE = java.util.regex.Pattern.compile(
-            "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",
-            java.util.regex.Pattern.UNICODE_CHARACTER_CLASS,
+            "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^$WS\\p{L}\\p{N}]+|[$WS]+(?![^$WS])|[$WS]+",
         )
 
         fun load(file: File): WhisperTokenizer = file.useLines { WhisperTokenizer(it.toList().asSequence()) }
