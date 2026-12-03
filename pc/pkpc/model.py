@@ -122,6 +122,7 @@ class Meeting:
     custom_template_id: str | None = None     # eigene Vorlage (templates.py); unbekannt = template
     template_chosen: bool = False             # Vorlage ausdrücklich gewählt (keine automatische Wahl)
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
+    language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -136,6 +137,13 @@ class Meeting:
 # ---------------------------------------------------------------- JSON (wie Model.kt)
 
 def meeting_to_json(m: Meeting) -> dict:
+    out = _meeting_json(m)
+    if m.language:                      # fehlt = Deutsch (wie Model.kt), leer = aus Paket/Einstellungen
+        out["language"] = m.language
+    return out
+
+
+def _meeting_json(m: Meeting) -> dict:
     s = m.summary
     return {
         "id": m.id, "title": m.title, "createdAt": m.created_at,
@@ -221,6 +229,7 @@ def meeting_from_json(o: dict) -> Meeting:
         custom_template_id=(str(o.get("customTemplateId")).strip() or None) if o.get("customTemplateId") else None,
         template_chosen=bool(o.get("templateChosen")),
         template_auto=bool(o.get("templateAuto")),
+        language=str(o.get("language") or ""),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

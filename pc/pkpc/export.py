@@ -74,7 +74,43 @@ def _chair(signatures) -> str:
 
 
 def build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block]:
-    """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden."""
+    """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden.
+    Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben."""
+    blocks = _build_blocks(m, organization, custom)
+    return _english(m, blocks) if m.language == "en" else blocks
+
+
+def _english(m: Meeting, blocks: list[Block]) -> list[Block]:
+    from . import english
+    tx = lambda s: english.t("en", s)  # noqa: E731
+    start = _dt(m.created_at)
+    for bl in blocks:
+        if bl.kind == "meta":
+            if bl.label == "Datum":
+                bl.text = f"{start.day} {start:%b %Y, %H:%M}" if "," in bl.text else f"{start.day} {start:%b %Y}"
+            elif bl.label == "Dauer":
+                total = 0 if m.duration_sec != m.duration_sec or m.duration_sec < 0 else round(m.duration_sec)
+                h, mi = total // 3600, (total % 3600) // 60
+                bl.text = f"{total} sec" if total < 60 else (f"{h} h {mi} min" if h else f"{mi} min")
+            elif bl.label == "Uhrzeit":
+                bl.text = bl.text.replace(" Uhr", "")
+            bl.label = tx(bl.label)
+        elif bl.kind == "title":
+            bl.label = tx(bl.label)
+            if bl.text == "Besprechung" and not m.title:
+                bl.text = tx("Besprechung")
+        elif bl.kind in ("heading", "para", "note") or (bl.kind == "sub" and bl.text == "Thema"):
+            bl.text = tx(bl.text)
+        elif bl.kind == "table":
+            bl.header = [tx(h) for h in bl.header]
+            bl.rows = [[tx(c) if c in ("offen", "erledigt") else c for c in r] for r in bl.rows]
+        elif bl.kind == "sign":
+            bl.text = tx(SIGNATURE_PLACE_DATE)
+            bl.lines = [(tx(role), name) for role, name in bl.lines]
+    return blocks
+
+
+def _build_blocks(m: Meeting, organization: str = "", custom=None) -> list[Block]:
     from .templates import look
     b: list[Block] = []
     tpl = look(m.template, custom)
@@ -202,7 +238,7 @@ def render_markdown(blocks: list[Block]) -> str:
             out.append(f"**{_md(bl.label)}** [{format_timestamp(bl.number)}]: {_md(bl.text)}\n\n")
         elif k == "sign":
             for role, name in bl.lines:
-                out.append(f"\n{_md(SIGNATURE_LINE)}  \n{SIGNATURE_PLACE_DATE}  \n**{_md(role)}**"
+                out.append(f"\n{_md(SIGNATURE_LINE)}  \n{bl.text or SIGNATURE_PLACE_DATE}  \n**{_md(role)}**"
                            + (f" ({_md(name)})" if name else "") + "\n\n")
         elif k == "note":
             out.append(f"\n---\n\n*{_md(bl.text)}*\n")
@@ -314,7 +350,7 @@ def write_docx(blocks: list[Block], path: Path) -> Path:
                 doc.add_paragraph()
                 doc.add_paragraph(SIGNATURE_LINE).paragraph_format.space_after = Pt(0)
                 p = doc.add_paragraph()
-                r = p.add_run(SIGNATURE_PLACE_DATE + "\n")
+                r = p.add_run((bl.text or SIGNATURE_PLACE_DATE) + "\n")
                 r.font.size, r.font.color.rgb = Pt(9), grey
                 p.add_run(_sig_label(role, name))
         elif k == "note":
@@ -346,7 +382,7 @@ def _font_files() -> tuple[str, str, str] | None:
     return None
 
 
-def write_pdf(blocks: list[Block], path: Path, title: str) -> Path:
+def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") -> Path:
     from fpdf import FPDF, FontFace
     from fpdf.enums import XPos, YPos
 
@@ -357,7 +393,7 @@ def write_pdf(blocks: list[Block], path: Path, title: str) -> Path:
             self.set_y(-12)
             self.set_font(F, "", 8)
             self.set_text_color(120, 120, 120)
-            self.cell(0, 6, f"{title} – Seite {self.page_no()}/{{nb}}", align="C")
+            self.cell(0, 6, f"{title} – {page} {self.page_no()}/{{nb}}", align="C")
 
     pdf = Doc(format="A4")
     if fonts:
@@ -467,7 +503,7 @@ def write_pdf(blocks: list[Block], path: Path, title: str) -> Path:
                 pdf.cell(W, 5, SIGNATURE_LINE, **nl)
                 pdf.set_font(F, "", 8.5)
                 pdf.set_text_color(107, 114, 128)
-                pdf.cell(W, 4.5, SIGNATURE_PLACE_DATE, **nl)
+                pdf.cell(W, 4.5, bl.text or SIGNATURE_PLACE_DATE, **nl)
                 pdf.set_text_color(20, 20, 20)
                 pdf.set_font(F, "", 10)
                 pdf.cell(W, 5, txt(_sig_label(role, name)), **nl)
@@ -489,7 +525,8 @@ def export_all(m: Meeting, folder: Path, organization: str = "", custom=None) ->
     base = sanitize_file_name(m.title)
     out = {
         "docx": write_docx(blocks, folder / f"{base}.docx"),
-        "pdf": write_pdf(blocks, folder / f"{base}.pdf", m.title or "Protokoll"),
+        "pdf": write_pdf(blocks, folder / f"{base}.pdf", m.title or ("Minutes" if m.language == "en" else "Protokoll"),
+                         "Page" if m.language == "en" else "Seite"),
     }
     md = folder / f"{base}.md"
     md.write_text(render_markdown(blocks), encoding="utf-8")

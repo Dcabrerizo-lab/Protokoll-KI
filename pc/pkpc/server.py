@@ -120,7 +120,7 @@ class App:
                          for x in catalog.SETS if x.id != "kompakt" or os.environ.get("PK_MODEL_SET") == "kompakt"],
                 "download": self.dl.snapshot(),
             },
-            "settings": {"language": s.language, "vocabulary": s.vocabulary, "organization": s.organization,
+            "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas},
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
@@ -176,6 +176,8 @@ class App:
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
+            if body.get("language") in ("de", "en", "auto"):     # Besprechungssprache
+                kw["language"] = body["language"]
             return m.copy(**kw)
         self.lib.update(mid, ch)
         self.proc.enqueue(mid, summary_only=bool(body.get("summaryOnly")))
@@ -470,7 +472,7 @@ def make_handler(app: App):
                                 app.settings.value.default_template, app.settings.value.branche, new)
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
-                                    ("language", "language")):
+                                    ("language", "language"), ("uiLanguage", "ui_language")):
                         if k in b:
                             kw[attr] = b[k]
                     app.settings.update(**kw)
