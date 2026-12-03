@@ -131,6 +131,16 @@ class MeetingVersion:
 
 
 @dataclass
+class DecisionState:
+    """Stand eines Beschlusses (beschluesse.py, wie DecisionState in Model.kt/DecisionRegister.kt)."""
+    key: str
+    status: str = "offen"
+    due: str = ""                   # ISO „2027-01-31“, leer = Frist aus dem Text
+    note: str = ""
+    changed_at: int = 0
+
+
+@dataclass
 class Meeting:
     id: str
     title: str
@@ -160,6 +170,7 @@ class Meeting:
     language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
     versions: list["MeetingVersion"] = field(default_factory=list)   # weitere Fassungen (versions.py)
+    decision_states: list["DecisionState"] = field(default_factory=list)   # Stand der Beschlüsse (beschluesse.py)
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -211,6 +222,9 @@ def meeting_to_json(m: Meeting) -> dict:
         out["language"] = m.language
     if m.versions:                      # fehlt = keine weiteren Fassungen (ältere Dateien bleiben gleich)
         out["versions"] = [version_to_json(v) for v in m.versions]
+    if m.decision_states:               # fehlt = Beschlüsse ohne gesetzten Stand (wie Model.kt)
+        out["decisionStates"] = [{"key": d.key, "status": d.status, "due": d.due, "note": d.note,
+                                  "changedAt": d.changed_at} for d in m.decision_states]
     return out
 
 
@@ -326,6 +340,9 @@ def meeting_from_json(o: dict) -> Meeting:
                              bool(f.get("done")), int(f.get("ref", -1)))
                     for f in o.get("followUps") or []],
         versions=[v for v in (version_from_json(x, mid) for x in o.get("versions") or [] if isinstance(x, dict)) if v],
+        decision_states=[DecisionState(str(d.get("key")).strip(), str(d.get("status") or "offen"), str(d.get("due") or ""),
+                                       str(d.get("note") or ""), int(d.get("changedAt") or 0))
+                         for d in o.get("decisionStates") or [] if isinstance(d, dict) and str(d.get("key") or "").strip()],
     )
 
 

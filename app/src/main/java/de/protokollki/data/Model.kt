@@ -151,6 +151,7 @@ data class Meeting(
     val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
+    val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
 ) {
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
     val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
@@ -270,6 +271,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
     if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
+    // fehlt = Beschlüsse ohne gesetzten Stand (ältere Dateien bleiben unverändert)
+    if (decisionStates.isNotEmpty()) put("decisionStates", DecisionRegister.statesToJson(decisionStates))
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -352,6 +355,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },
+        decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
     )
 }
 

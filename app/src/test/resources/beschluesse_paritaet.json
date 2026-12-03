@@ -1,0 +1,1080 @@
+{
+ "today": "2026-11-23",
+ "meetings": [
+  {
+   "id": "g1",
+   "title": "BR-Sitzung Oktober",
+   "createdAt": 1791979200000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "GREMIENSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "followUps": [],
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 5.0,
+     "t": "Eröffnung."
+    },
+    {
+     "s": 0,
+     "a": 65.0,
+     "b": 70.0,
+     "t": "Abstimmung."
+    },
+    {
+     "s": 1,
+     "a": 3725.0,
+     "b": 3730.0,
+     "t": "Ende."
+    }
+   ],
+   "speakers": [],
+   "summary": {
+    "overview": "",
+    "topics": [],
+    "decisions": [
+     "Der Betriebsrat stimmt der Einstellung von Frau Lange zu (einstimmig, 7 Ja).",
+     "Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.",
+     "Antrag auf Sonderurlaub abgelehnt: 2 Ja, 5 Nein, 0 Enthaltungen.",
+     "  "
+    ],
+    "openPoints": [],
+    "decisionRefs": [
+     1,
+     0,
+     2
+    ],
+    "openPointRefs": []
+   },
+   "tasks": []
+  },
+  {
+   "id": "g2",
+   "title": "BR-Sitzung November",
+   "createdAt": 1794571200000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "GREMIENSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "followUps": [],
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 5.0,
+     "t": "Eröffnung."
+    },
+    {
+     "s": 0,
+     "a": 65.0,
+     "b": 70.0,
+     "t": "Abstimmung."
+    },
+    {
+     "s": 1,
+     "a": 3725.0,
+     "b": 3730.0,
+     "t": "Ende."
+    }
+   ],
+   "speakers": [],
+   "summary": {
+    "overview": "",
+    "topics": [],
+    "decisions": [
+     "Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen.",
+     "Die Überstundenregelung wird vertagt.",
+     "Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert."
+    ],
+    "openPoints": [],
+    "decisionRefs": [
+     2
+    ],
+    "openPointRefs": []
+   },
+   "tasks": [],
+   "decisionStates": [
+    {
+     "key": "die überstundenregelung wird vertagt",
+     "status": "umgesetzt",
+     "due": "",
+     "note": "erledigt im Dez.",
+     "changedAt": 5
+    },
+    {
+     "key": "ja 4 nein 3 enthaltungen 1 pausenraum wird renoviert",
+     "status": "offen",
+     "due": "2026-11-01",
+     "note": "",
+     "changedAt": 6
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "title": "Teamsitzung",
+   "createdAt": 1795003200000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "TEAMSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "followUps": [],
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 5.0,
+     "t": "Eröffnung."
+    },
+    {
+     "s": 0,
+     "a": 65.0,
+     "b": 70.0,
+     "t": "Abstimmung."
+    },
+    {
+     "s": 1,
+     "a": 3725.0,
+     "b": 3730.0,
+     "t": "Ende."
+    }
+   ],
+   "speakers": [],
+   "summary": {
+    "overview": "",
+    "topics": [],
+    "decisions": [
+     "Neuer Dienstplan gilt ab 1.12.2026."
+    ],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": []
+  },
+  {
+   "id": "c1",
+   "title": "Vorstand",
+   "createdAt": 1795176000000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "ALLGEMEIN",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": "vorstand-1",
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "followUps": [],
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 5.0,
+     "t": "Eröffnung."
+    },
+    {
+     "s": 0,
+     "a": 65.0,
+     "b": 70.0,
+     "t": "Abstimmung."
+    },
+    {
+     "s": 1,
+     "a": 3725.0,
+     "b": 3730.0,
+     "t": "Ende."
+    }
+   ],
+   "speakers": [],
+   "summary": {
+    "overview": "",
+    "topics": [],
+    "decisions": [
+     "Haushalt genehmigt."
+    ],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": []
+  },
+  {
+   "id": "g0",
+   "title": "BR-Sitzung alt",
+   "createdAt": 1752235200000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "GREMIENSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "followUps": [],
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 5.0,
+     "t": "Eröffnung."
+    },
+    {
+     "s": 0,
+     "a": 65.0,
+     "b": 70.0,
+     "t": "Abstimmung."
+    },
+    {
+     "s": 1,
+     "a": 3725.0,
+     "b": 3730.0,
+     "t": "Ende."
+    }
+   ],
+   "speakers": [],
+   "summary": {
+    "overview": "",
+    "topics": [],
+    "decisions": [
+     "Alter Beschluss bleibt offen."
+    ],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": []
+  }
+ ],
+ "new": {
+  "id": "neu",
+  "title": "BR-Sitzung Dezember",
+  "createdAt": 1795435200000,
+  "durationSec": 0.0,
+  "audioFile": "",
+  "status": "RECORDED",
+  "mode": "ERGEBNIS",
+  "expectedSpeakers": 0,
+  "error": null,
+  "agenda": [],
+  "sensitiveTerms": [],
+  "audioDeleted": false,
+  "template": "GREMIENSITZUNG",
+  "location": "",
+  "chair": "",
+  "minuteTaker": "",
+  "importedFrom": null,
+  "customTemplateId": null,
+  "templateChosen": false,
+  "templateAuto": false,
+  "highlights": [],
+  "followUps": [],
+  "segments": [],
+  "speakers": [],
+  "summary": {
+   "overview": "",
+   "topics": [],
+   "decisions": [],
+   "openPoints": [],
+   "decisionRefs": [],
+   "openPointRefs": []
+  },
+  "tasks": []
+ },
+ "votes": [
+  [
+   "Einstimmig angenommen.",
+   "einstimmig",
+   "angenommen"
+  ],
+  [
+   "Mit 5 Ja-Stimmen, 2 Nein-Stimmen und 1 Enthaltung angenommen.",
+   "5 Ja, 2 Nein, 1 Enthaltung",
+   "angenommen"
+  ],
+  [
+   "Ja: 3, Nein: 4 – der Antrag ist damit nicht angenommen.",
+   "3 Ja, 4 Nein",
+   "abgelehnt"
+  ],
+  [
+   "Ohne Gegenstimme beschlossen.",
+   "ohne Gegenstimme",
+   "angenommen"
+  ],
+  [
+   "3 dafür, 2 dagegen",
+   "3 Ja, 2 Nein",
+   "angenommen"
+  ],
+  [
+   "Der Punkt wird zurückgestellt.",
+   "",
+   "vertagt"
+  ],
+  [
+   "Frau Ja kommt morgen.",
+   "",
+   ""
+  ],
+  [
+   "12 Ja 0 Nein",
+   "12 Ja, 0 Nein",
+   "angenommen"
+  ]
+ ],
+ "dues": [
+  [
+   "Bis 31.01. umsetzen",
+   "2026-11-23",
+   "2027-01-31"
+  ],
+  [
+   "bis zum 5.3.27 erledigen",
+   "2026-11-23",
+   "2027-03-05"
+  ],
+  [
+   "Frist: 15.11.",
+   "2026-11-23",
+   "2027-11-15"
+  ],
+  [
+   "Spätestens Ende März 2027",
+   "2026-11-23",
+   "2027-03-31"
+  ],
+  [
+   "bis Oktober",
+   "2026-11-23",
+   "2027-10-31"
+  ],
+  [
+   "bis November",
+   "2026-11-23",
+   "2026-11-30"
+  ],
+  [
+   "am 31.02. prüfen",
+   "2026-11-23",
+   ""
+  ],
+  [
+   "Ohne Frist",
+   "2026-11-23",
+   ""
+  ],
+  [
+   "ab 1.12.2026 gültig",
+   "2026-11-23",
+   ""
+  ],
+  [
+   "Bis Ende Maerz",
+   "2026-11-23",
+   "2027-03-31"
+  ]
+ ],
+ "keys": [
+  [
+   "  Der Beschluss: „A“ – gilt!  ",
+   "der beschluss a gilt"
+  ],
+  [
+   "Straße 12_b",
+   "straße 12 b"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ ],
+ "register": {
+  "all": [
+   {
+    "meetingId": "c1",
+    "meetingTitle": "Vorstand",
+    "createdAt": 1795176000000,
+    "date": "20.11.2026",
+    "art": "custom:vorstand-1",
+    "artLabel": "Allgemein",
+    "number": 1,
+    "text": "Haushalt genehmigt.",
+    "key": "haushalt genehmigt",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "t1",
+    "meetingTitle": "Teamsitzung",
+    "createdAt": 1795003200000,
+    "date": "18.11.2026",
+    "art": "TEAMSITZUNG",
+    "artLabel": "Teamsitzung",
+    "number": 1,
+    "text": "Neuer Dienstplan gilt ab 1.12.2026.",
+    "key": "neuer dienstplan gilt ab 1 12 2026",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen.",
+    "key": "schulung zum arbeitsschutz bis ende januar organisieren mehrheitlich beschlossen",
+    "ref": 2,
+    "source": "1:02:05",
+    "vote": "mehrheitlich",
+    "result": "angenommen",
+    "due": "2027-01-31",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Überstundenregelung wird vertagt.",
+    "key": "die überstundenregelung wird vertagt",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "vertagt",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "erledigt im Dez.",
+    "overdue": false
+   },
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert.",
+    "key": "ja 4 nein 3 enthaltungen 1 pausenraum wird renoviert",
+    "ref": -1,
+    "source": "",
+    "vote": "4 Ja, 3 Nein, 1 Enthaltung",
+    "result": "angenommen",
+    "due": "2026-11-01",
+    "status": "offen",
+    "note": "",
+    "overdue": true
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Der Betriebsrat stimmt der Einstellung von Frau Lange zu (einstimmig, 7 Ja).",
+    "key": "der betriebsrat stimmt der einstellung von frau lange zu einstimmig 7 ja",
+    "ref": 1,
+    "source": "01:05",
+    "vote": "einstimmig (7 Ja)",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.",
+    "key": "die dienstvereinbarung homeoffice wird bis 30 11 überarbeitet",
+    "ref": 0,
+    "source": "00:00",
+    "vote": "",
+    "result": "",
+    "due": "2026-11-30",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Antrag auf Sonderurlaub abgelehnt: 2 Ja, 5 Nein, 0 Enthaltungen.",
+    "key": "antrag auf sonderurlaub abgelehnt 2 ja 5 nein 0 enthaltungen",
+    "ref": 2,
+    "source": "1:02:05",
+    "vote": "2 Ja, 5 Nein, 0 Enthaltungen",
+    "result": "abgelehnt",
+    "due": "",
+    "status": "entfällt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g0",
+    "meetingTitle": "BR-Sitzung alt",
+    "createdAt": 1752235200000,
+    "date": "11.07.2025",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Alter Beschluss bleibt offen.",
+    "key": "alter beschluss bleibt offen",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "",
+    "due": "",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   }
+  ],
+  "gremium": [
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen.",
+    "key": "schulung zum arbeitsschutz bis ende januar organisieren mehrheitlich beschlossen",
+    "ref": 2,
+    "source": "1:02:05",
+    "vote": "mehrheitlich",
+    "result": "angenommen",
+    "due": "2027-01-31",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Überstundenregelung wird vertagt.",
+    "key": "die überstundenregelung wird vertagt",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "vertagt",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "erledigt im Dez.",
+    "overdue": false
+   },
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert.",
+    "key": "ja 4 nein 3 enthaltungen 1 pausenraum wird renoviert",
+    "ref": -1,
+    "source": "",
+    "vote": "4 Ja, 3 Nein, 1 Enthaltung",
+    "result": "angenommen",
+    "due": "2026-11-01",
+    "status": "offen",
+    "note": "",
+    "overdue": true
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Der Betriebsrat stimmt der Einstellung von Frau Lange zu (einstimmig, 7 Ja).",
+    "key": "der betriebsrat stimmt der einstellung von frau lange zu einstimmig 7 ja",
+    "ref": 1,
+    "source": "01:05",
+    "vote": "einstimmig (7 Ja)",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.",
+    "key": "die dienstvereinbarung homeoffice wird bis 30 11 überarbeitet",
+    "ref": 0,
+    "source": "00:00",
+    "vote": "",
+    "result": "",
+    "due": "2026-11-30",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Antrag auf Sonderurlaub abgelehnt: 2 Ja, 5 Nein, 0 Enthaltungen.",
+    "key": "antrag auf sonderurlaub abgelehnt 2 ja 5 nein 0 enthaltungen",
+    "ref": 2,
+    "source": "1:02:05",
+    "vote": "2 Ja, 5 Nein, 0 Enthaltungen",
+    "result": "abgelehnt",
+    "due": "",
+    "status": "entfällt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g0",
+    "meetingTitle": "BR-Sitzung alt",
+    "createdAt": 1752235200000,
+    "date": "11.07.2025",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Alter Beschluss bleibt offen.",
+    "key": "alter beschluss bleibt offen",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "",
+    "due": "",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   }
+  ],
+  "custom": [
+   {
+    "meetingId": "c1",
+    "meetingTitle": "Vorstand",
+    "createdAt": 1795176000000,
+    "date": "20.11.2026",
+    "art": "custom:vorstand-1",
+    "artLabel": "Allgemein",
+    "number": 1,
+    "text": "Haushalt genehmigt.",
+    "key": "haushalt genehmigt",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   }
+  ],
+  "query": [
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.",
+    "key": "die dienstvereinbarung homeoffice wird bis 30 11 überarbeitet",
+    "ref": 0,
+    "source": "00:00",
+    "vote": "",
+    "result": "",
+    "due": "2026-11-30",
+    "status": "offen",
+    "note": "",
+    "overdue": false
+   }
+  ],
+  "overdue": [
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert.",
+    "key": "ja 4 nein 3 enthaltungen 1 pausenraum wird renoviert",
+    "ref": -1,
+    "source": "",
+    "vote": "4 Ja, 3 Nein, 1 Enthaltung",
+    "result": "angenommen",
+    "due": "2026-11-01",
+    "status": "offen",
+    "note": "",
+    "overdue": true
+   }
+  ],
+  "done": [
+   {
+    "meetingId": "c1",
+    "meetingTitle": "Vorstand",
+    "createdAt": 1795176000000,
+    "date": "20.11.2026",
+    "art": "custom:vorstand-1",
+    "artLabel": "Allgemein",
+    "number": 1,
+    "text": "Haushalt genehmigt.",
+    "key": "haushalt genehmigt",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "t1",
+    "meetingTitle": "Teamsitzung",
+    "createdAt": 1795003200000,
+    "date": "18.11.2026",
+    "art": "TEAMSITZUNG",
+    "artLabel": "Teamsitzung",
+    "number": 1,
+    "text": "Neuer Dienstplan gilt ab 1.12.2026.",
+    "key": "neuer dienstplan gilt ab 1 12 2026",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g2",
+    "meetingTitle": "BR-Sitzung November",
+    "createdAt": 1794571200000,
+    "date": "13.11.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Überstundenregelung wird vertagt.",
+    "key": "die überstundenregelung wird vertagt",
+    "ref": -1,
+    "source": "",
+    "vote": "",
+    "result": "vertagt",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "erledigt im Dez.",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Der Betriebsrat stimmt der Einstellung von Frau Lange zu (einstimmig, 7 Ja).",
+    "key": "der betriebsrat stimmt der einstellung von frau lange zu einstimmig 7 ja",
+    "ref": 1,
+    "source": "01:05",
+    "vote": "einstimmig (7 Ja)",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   }
+  ],
+  "dropped": [
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Antrag auf Sonderurlaub abgelehnt: 2 Ja, 5 Nein, 0 Enthaltungen.",
+    "key": "antrag auf sonderurlaub abgelehnt 2 ja 5 nein 0 enthaltungen",
+    "ref": 2,
+    "source": "1:02:05",
+    "vote": "2 Ja, 5 Nein, 0 Enthaltungen",
+    "result": "abgelehnt",
+    "due": "",
+    "status": "entfällt",
+    "note": "",
+    "overdue": false
+   }
+  ],
+  "afterState": [
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 1,
+    "text": "Der Betriebsrat stimmt der Einstellung von Frau Lange zu (einstimmig, 7 Ja).",
+    "key": "der betriebsrat stimmt der einstellung von frau lange zu einstimmig 7 ja",
+    "ref": 1,
+    "source": "01:05",
+    "vote": "einstimmig (7 Ja)",
+    "result": "angenommen",
+    "due": "",
+    "status": "umgesetzt",
+    "note": "",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 2,
+    "text": "Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.",
+    "key": "die dienstvereinbarung homeoffice wird bis 30 11 überarbeitet",
+    "ref": 0,
+    "source": "00:00",
+    "vote": "",
+    "result": "",
+    "due": "2026-11-30",
+    "status": "umgesetzt",
+    "note": "Unterschrieben",
+    "overdue": false
+   },
+   {
+    "meetingId": "g1",
+    "meetingTitle": "BR-Sitzung Oktober",
+    "createdAt": 1791979200000,
+    "date": "14.10.2026",
+    "art": "GREMIENSITZUNG",
+    "artLabel": "Betriebsrats-/MAV-Sitzung",
+    "number": 3,
+    "text": "Antrag auf Sonderurlaub abgelehnt: 2 Ja, 5 Nein, 0 Enthaltungen.",
+    "key": "antrag auf sonderurlaub abgelehnt 2 ja 5 nein 0 enthaltungen",
+    "ref": 2,
+    "source": "1:02:05",
+    "vote": "2 Ja, 5 Nein, 0 Enthaltungen",
+    "result": "abgelehnt",
+    "due": "",
+    "status": "entfällt",
+    "note": "",
+    "overdue": false
+   }
+  ]
+ },
+ "arts": [
+  [
+   "GREMIENSITZUNG",
+   "Betriebsrats-/MAV-Sitzung"
+  ],
+  [
+   "custom:vorstand-1",
+   "Allgemein"
+  ],
+  [
+   "TEAMSITZUNG",
+   "Teamsitzung"
+  ]
+ ],
+ "openFor": [
+  {
+   "meetingId": "g2",
+   "meetingTitle": "BR-Sitzung November",
+   "createdAt": 1794571200000,
+   "date": "13.11.2026",
+   "art": "GREMIENSITZUNG",
+   "artLabel": "Betriebsrats-/MAV-Sitzung",
+   "number": 3,
+   "text": "Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert.",
+   "key": "ja 4 nein 3 enthaltungen 1 pausenraum wird renoviert",
+   "ref": -1,
+   "source": "",
+   "vote": "4 Ja, 3 Nein, 1 Enthaltung",
+   "result": "angenommen",
+   "due": "2026-11-01",
+   "status": "offen",
+   "note": "",
+   "overdue": true
+  },
+  {
+   "meetingId": "g2",
+   "meetingTitle": "BR-Sitzung November",
+   "createdAt": 1794571200000,
+   "date": "13.11.2026",
+   "art": "GREMIENSITZUNG",
+   "artLabel": "Betriebsrats-/MAV-Sitzung",
+   "number": 1,
+   "text": "Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen.",
+   "key": "schulung zum arbeitsschutz bis ende januar organisieren mehrheitlich beschlossen",
+   "ref": 2,
+   "source": "1:02:05",
+   "vote": "mehrheitlich",
+   "result": "angenommen",
+   "due": "2027-01-31",
+   "status": "offen",
+   "note": "",
+   "overdue": false
+  },
+  {
+   "meetingId": "g1",
+   "meetingTitle": "BR-Sitzung Oktober",
+   "createdAt": 1791979200000,
+   "date": "14.10.2026",
+   "art": "GREMIENSITZUNG",
+   "artLabel": "Betriebsrats-/MAV-Sitzung",
+   "number": 2,
+   "text": "Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.",
+   "key": "die dienstvereinbarung homeoffice wird bis 30 11 überarbeitet",
+   "ref": 0,
+   "source": "00:00",
+   "vote": "",
+   "result": "",
+   "due": "2026-11-30",
+   "status": "offen",
+   "note": "",
+   "overdue": false
+  }
+ ],
+ "prompt": [
+  [
+   "Beschluss umsetzen: Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert. (Frist 01.11.2026, überschritten)",
+   "Implement decision: Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert. (due 01.11.2026, overdue)",
+   "Beschluss vom 13.11.2026",
+   "beschluss:ja 4 nein 3 enthaltungen 1 pausenraum wird renoviert"
+  ],
+  [
+   "Beschluss umsetzen: Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen. (Frist 31.01.2027)",
+   "Implement decision: Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen. (due 31.01.2027)",
+   "Beschluss vom 13.11.2026",
+   "beschluss:schulung zum arbeitsschutz bis ende januar organisieren mehrheitlich beschlossen"
+  ],
+  [
+   "Beschluss umsetzen: Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet. (Frist 30.11.2026)",
+   "Implement decision: Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet. (due 30.11.2026)",
+   "Beschluss vom 14.10.2026",
+   "beschluss:die dienstvereinbarung homeoffice wird bis 30 11 überarbeitet"
+  ]
+ ],
+ "csv": "﻿Datum;Besprechung;Art;Nr.;Beschluss;Abstimmung;Ergebnis;Frist;Status;Stelle in der Aufnahme;Notiz\r\n20.11.2026;Vorstand;Allgemein;1;Haushalt genehmigt.;;angenommen;;umgesetzt;;\r\n18.11.2026;Teamsitzung;Teamsitzung;1;Neuer Dienstplan gilt ab 1.12.2026.;;;;umgesetzt;;\r\n13.11.2026;BR-Sitzung November;Betriebsrats-/MAV-Sitzung;1;\"Schulung zum Arbeitsschutz bis Ende Januar organisieren; mehrheitlich beschlossen.\";mehrheitlich;angenommen;31.01.2027;offen;1:02:05;\r\n13.11.2026;BR-Sitzung November;Betriebsrats-/MAV-Sitzung;2;Die Überstundenregelung wird vertagt.;;vertagt;;umgesetzt;;erledigt im Dez.\r\n13.11.2026;BR-Sitzung November;Betriebsrats-/MAV-Sitzung;3;Ja: 4, Nein: 3, Enthaltungen: 1 – Pausenraum wird renoviert.;4 Ja, 3 Nein, 1 Enthaltung;angenommen;01.11.2026;offen (überfällig);;\r\n14.10.2026;BR-Sitzung Oktober;Betriebsrats-/MAV-Sitzung;1;Der Betriebsrat stimmt der Einstellung von Frau Lange zu (einstimmig, 7 Ja).;einstimmig (7 Ja);angenommen;;umgesetzt;01:05;\r\n14.10.2026;BR-Sitzung Oktober;Betriebsrats-/MAV-Sitzung;2;Die Dienstvereinbarung Homeoffice wird bis 30.11. überarbeitet.;;;30.11.2026;offen;00:00;\r\n14.10.2026;BR-Sitzung Oktober;Betriebsrats-/MAV-Sitzung;3;Antrag auf Sonderurlaub abgelehnt: 2 Ja, 5 Nein, 0 Enthaltungen.;2 Ja, 5 Nein, 0 Enthaltungen;abgelehnt;;entfällt;1:02:05;\r\n11.07.2025;BR-Sitzung alt;Betriebsrats-/MAV-Sitzung;1;Alter Beschluss bleibt offen.;;;;offen;;\r\n"
+}
