@@ -59,6 +59,100 @@ object EnglishRules {
         return "$t $name"
     }
 
+    // ------------------------------------------------------------ verhörte Namen nach Anrede
+
+    private val TITLED = Regex("\\b($TITLE)\\s+($NAME)(?:\\s+($NAME))?")
+    private val TITLE_WORDS = setOf("mr", "mrs", "ms", "miss", "dr", "mister")
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]
+            d[0] = i
+            for (j in 1..b.length) {
+                val t = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = t
+            }
+        }
+        return d[b.length]
+    }
+
+    /** Grobe englische Lautform: "Shore" und "Shaw", "Smyth" und "Smith" klingen gleich. */
+    internal fun sound(w: String): String = w.lowercase(Locale.ROOT)
+        .replace(Regex("(?<=.)e$"), "").replace(Regex("(?<=.)er$"), "a").replace(Regex("aw|ore|or|our|au|oor|oa"), "o")
+        .replace("ck", "k").replace("ph", "f").replace('y', 'i').replace(Regex("(.)\\1"), "$1")
+
+    /** Gleicher Name, nur verhört: gleicher Anfangsbuchstabe und fast gleich geschrieben oder gleich klingend. */
+    internal fun sameName(heard: String, name: String): Boolean {
+        val a = heard.lowercase(Locale.ROOT)
+        val b = name.lowercase(Locale.ROOT)
+        if (a == b || a[0] != b[0]) return a == b
+        if (sound(a) == sound(b)) return true
+        val d = lev(a, b)
+        val min = minOf(a.length, b.length)
+        return (d == 1 && min >= 4) || (d == 2 && min >= 5 && a.last() == b.last())
+    }
+
+    /**
+     * Verhörte Namen nach einer Anrede ("Mr Wacker", "Mr Pat Hell") an die Schreibweise aus Teilnehmerliste
+     * und eigenem Wörterbuch ([terms]) angleichen ("Mr Walker", "Mr Patel"). Nur eindeutige Treffer.
+     */
+    fun snapNames(text: String, terms: List<String>): String {
+        val names = terms.flatMap { it.split(Regex("\\s+")) }.map { it.trim(',', '.', ';') }
+            .filter { it.length >= 3 && it[0].isUpperCase() && it.lowercase(Locale.ROOT) !in TITLE_WORDS }.distinct()
+        if (names.isEmpty()) return text
+        val exact = names.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
+        fun best(heard: String): String? = names.filter { sameName(heard, it) }.takeIf { it.size == 1 }?.first()
+        return TITLED.replace(text) { m ->
+            val (title, first, second) = m.destructured
+            if (first.lowercase(Locale.ROOT) in exact) return@replace m.value
+            val joined = if (second.isNotEmpty() && second.lowercase(Locale.ROOT) !in exact) best(first + second.lowercase(Locale.ROOT)) else null
+            when {
+                joined != null -> "$title $joined"
+                else -> best(first)?.let { "$title $it" + if (second.isNotEmpty()) " $second" else "" } ?: m.value
+            }
+        }
+    }
+
+    fun snapNames(segments: List<Segment>, terms: List<String>): List<Segment> =
+        if (terms.isEmpty()) segments else segments.map { it.copy(text = snapNames(it.text, terms)) }
+
+    // ------------------------------------------------------------ sensible Daten
+
+    private const val NUM_WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|" +
+        "fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred"
+    private const val STREET_TYPES = "Road|Street|Lane|Avenue|Close|Way|Drive|Place|Court|Crescent|Gardens|Terrace|" +
+        "Square|Grove|Row|Walk|Rd|St|Ave"
+    private val STREET = Regex("\\b((?:\\d{1,4}[a-z]?|(?i:$NUM_WORDS)(?:[ -](?i:one|two|three|four|five|six|seven|eight|nine))?)" +
+        "\\s+(?:[A-Z][\\p{L}'-]+\\s+){1,2}(?:$STREET_TYPES|(?i:road|street|avenue|lane|crescent|terrace)))\\b")
+    private const val DIGIT = "(?:zero|oh|nought|one|two|three|four|five|six|seven|eight|nine|double|triple|\\d)"
+    private val PHONE = rx("\\b(?:number|phone|telephone|mobile|landline|reach (?:her|him|them|me) on|reachable (?:on|at))" +
+        "\\s+(?:is\\s+)?((?:$DIGIT\\b[\\s,/-]*){6,})")
+    private val CARE_CONTEXT = rx("\\broom\\s+(?:\\d+|$NUM_WORDS)\\b|\\b(?:fever|temperature|fall|fell|care level|GP|doctor|" +
+        "medication|diagnos\\w*|hospital|blood pressure|fluids|wound|dementia|diabetes|unsteady|walking frame|client|patient|resident)\\b")
+
+    /** Adressen ("twelve Linden Road") und Telefonnummern ("her number is oh seven seven …") im Transkript. */
+    fun addressesAndPhones(segments: List<Segment>): List<String> = segments.flatMap { seg ->
+        STREET.findAll(seg.text).map { it.value.trim() }.toList() +
+            PHONE.findAll(seg.text).map { it.groupValues[1].trim().trimEnd(',', ' ') }.toList()
+    }.distinctBy { it.lowercase(Locale.ROOT) }
+
+    /** Mitarbeitende laut Gespräch: übernehmen Aufgaben ("Ms Smith will …"), werden angesprochen oder bedankt. */
+    fun staffNames(segments: List<Segment>): Set<String> = segments.flatMap { seg ->
+        sentences(seg.text).flatMap { s -> listOfNotNull(assignedName(s), vocative(s)) + THANKS.findAll(s).map { it.groupValues[1] } }
+    }.flatMap { it.lowercase(Locale.ROOT).split(' ') }.filter { it.length >= 3 && it !in TITLE_WORDS }.toSet()
+
+    /**
+     * Personen, über die gesprochen wird: mit Anrede genannt in einem Satz mit Adresse oder Pflege-/Gesundheitsbezug
+     * ("Mr Baker had a slight fever"); bei Fallbesprechung und Übergabe ([allTitled]) jede mit Anrede genannte
+     * Person. Mitarbeitende ([staff], klein geschrieben) nie.
+     */
+    fun clients(segments: List<Segment>, staff: Set<String>, allTitled: Boolean): List<String> = segments.flatMap { seg ->
+        sentences(seg.text).filter { allTitled || STREET.containsMatchIn(it) || CARE_CONTEXT.containsMatchIn(it) }
+            .flatMap { sen -> ADDRESS.findAll(sen).map { formal(it.groupValues[1], it.groupValues[2]) }.toList() }
+    }.filter { it.substringAfter(' ').lowercase(Locale.ROOT) !in staff }.distinctBy { it.lowercase(Locale.ROOT) }
+
     private val SECOND_PERSON_AFTER = rx("^\\s*,?\\s*(?:could|can|would|will|please|do|are|have|what|how)\\b")
     private val NOT_NAME = setOf("Okay", "Ok", "Yes", "No", "Thanks", "Thank", "Right", "Good", "Great", "So", "Well",
         "Then", "And", "But", "Also", "Now", "Please", "Hello", "Hi", "Morning", "Sure", "Fine", "Perfect", "Agreed",
@@ -448,10 +542,24 @@ object EnglishRules {
 
     private val DECIDED = rx("\\b(?:we (?:have )?(?:decided|agreed|resolved)|we decide|we agree|it is (?:decided|agreed)|it's (?:decided|agreed)|so (?:it's|it is) agreed|the decision is)(?:\\s+(?:that|to|on))?\\s*[:,]?\\s*(.{8,})$")
 
-    /** Ausdrücklich gefasste Beschlüsse ("So we agree: from March the north round is split.") */
+    /** "Then we order from Hollis." – Festlegung der Runde (keine Verfahrensschritte wie "then we move on") */
+    private val WE_DECIDE = rx("^(?:(?:thanks|thank you|okay|ok|good|great|right|fine|perfect)\\s*[,.!]?\\s*)?(?:then|so)\\s*,?\\s+we\\s+(\\p{L}+)\\s+(.{4,})$")
+    private val PROCEDURE = setOf("look", "come", "talk", "discuss", "go", "start", "begin", "see", "hear", "vote", "close",
+        "wait", "think", "check", "do", "meet", "need", "have", "can", "could", "should", "must", "will", "would", "are",
+        "were", "move", "continue", "get", "take", "turn", "skip", "hope", "want", "may", "might", "shall", "agree",
+        "decide", "decided", "agreed", "still", "also", "just", "all", "both", "already", "only")
+
+    /** Ausdrücklich gefasste Beschlüsse ("So we agree: from March the north round is split.", "Then we order from X.") */
     fun explicitDecisions(segments: List<Segment>): List<Pair<String, Int>> = segments.flatMapIndexed { i, seg ->
         sentences(seg.text).mapNotNull { sen ->
-            val m = DECIDED.find(sen.trim()) ?: return@mapNotNull null
+            val m = DECIDED.find(sen.trim())
+            if (m == null) {
+                val we = WE_DECIDE.find(sen.trim().trimEnd('.', '!')) ?: return@mapNotNull null
+                val verb = we.groupValues[1].lowercase(Locale.ROOT)
+                val rest = we.groupValues[2].trim()
+                return@mapNotNull if (verb in PROCEDURE || rest.contains("?") || rest.startsWith("to ") ||
+                    contentWords(rest).isEmpty()) null else "We $verb $rest." to i
+            }
             val text = m.groupValues[1].trim().trimEnd('.', '!').replaceFirstChar { it.uppercase() }
             if (text.split(' ').size < 3 || text.endsWith("?")) null else "$text." to i
         }

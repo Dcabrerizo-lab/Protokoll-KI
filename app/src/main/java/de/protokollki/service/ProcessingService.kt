@@ -258,8 +258,11 @@ class ProcessingService : LifecycleService() {
         } else de.protokollki.engine.Lang.of(language)
         val domain = if (lang == de.protokollki.engine.Lang.DE) domainDe else emptyList()
         // Eigenes Wörterbuch und Branchen-Wortschatz: Namen und Fachbegriffe richtig schreiben
-        val segments = if (vocab.isEmpty() && domain.isEmpty()) raw
+        val corrected = if (vocab.isEmpty() && domain.isEmpty()) raw
         else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab, domain)) }
+        // Englisch: verhörte Namen nach Anrede ("Mr Wacker") an Teilnehmerliste und Wörterbuch angleichen
+        val segments = if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.snapNames(corrected, vocab)
+        else corrected
         // Nur Sprecher behalten, die tatsächlich Text haben
         val used = segments.map { it.speakerId }.toSet()
         // Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“) für noch unbenannte Sprecher

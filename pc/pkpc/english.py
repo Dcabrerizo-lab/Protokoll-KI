@@ -336,10 +336,118 @@ def resolve_owner(owner: str, ref: int, segments: list[Segment], name_of) -> str
 
 # ---------------------------------------------------------------- Ablauf (wie EnglishProtocol.generate, ohne Fachregeln)
 
+# ---------------------------------------------------------------- verhörte Namen, sensible Daten (wie EnglishRules)
+
+_TITLED = re.compile(rf"\b({_TITLE})\s+({_NAME})(?:\s+({_NAME}))?")
+_TITLE_WORDS = {"mr", "mrs", "ms", "miss", "dr", "mister"}
+
+
+def _lev(a: str, b: str) -> int:
+    d = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        prev, d[0] = d[0], i
+        for j in range(1, len(b) + 1):
+            cur = d[j]
+            d[j] = min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] != b[j - 1]))
+            prev = cur
+    return d[len(b)]
+
+
+def sound(w: str) -> str:
+    """Grobe englische Lautform: "Shore" und "Shaw", "Smyth" und "Smith" klingen gleich."""
+    w = re.sub(r"(?<=.)e$", "", w.lower())
+    w = re.sub(r"(?<=.)er$", "a", w)
+    w = re.sub(r"aw|ore|or|our|au|oor|oa", "o", w)
+    w = w.replace("ck", "k").replace("ph", "f").replace("y", "i")
+    return re.sub(r"(.)\1", r"\1", w)
+
+
+def same_name(heard: str, name: str) -> bool:
+    a, b = heard.lower(), name.lower()
+    if a == b or a[0] != b[0]:
+        return a == b
+    if sound(a) == sound(b):
+        return True
+    d, m = _lev(a, b), min(len(a), len(b))
+    return (d == 1 and m >= 4) or (d == 2 and m >= 5 and a[-1] == b[-1])
+
+
+def snap_names(text: str, terms: list[str]) -> str:
+    """Verhörte Namen nach Anrede ("Mr Wacker") an Teilnehmerliste/Wörterbuch angleichen ("Mr Walker")."""
+    names = list(dict.fromkeys(w.strip(",.;") for t in terms for w in t.split()))
+    names = [w for w in names if len(w) >= 3 and w[0].isupper() and w.lower() not in _TITLE_WORDS]
+    if not names:
+        return text
+    exact = {w.lower() for w in names}
+
+    def best(heard: str) -> str | None:
+        hits = [w for w in names if same_name(heard, w)]
+        return hits[0] if len(hits) == 1 else None
+
+    def repl(m: re.Match) -> str:
+        title, first, second = m.group(1), m.group(2), m.group(3) or ""
+        if first.lower() in exact:
+            return m.group(0)
+        joined = best(first + second.lower()) if second and second.lower() not in exact else None
+        if joined:
+            return f"{title} {joined}"
+        b = best(first)
+        return f"{title} {b}" + (f" {second}" if second else "") if b else m.group(0)
+    return _TITLED.sub(repl, text)
+
+
+_NUM_WORDS = ("one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
+              "seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred")
+_STREET_TYPES = "Road|Street|Lane|Avenue|Close|Way|Drive|Place|Court|Crescent|Gardens|Terrace|Square|Grove|Row|Walk|Rd|St|Ave"
+_STREET = re.compile(rf"\b((?:\d{{1,4}}[a-z]?|(?i:{_NUM_WORDS})(?:[ -](?i:one|two|three|four|five|six|seven|eight|nine))?)"
+                     rf"\s+(?:[A-Z][^\W\d_'-]*(?:['-][A-Za-z]+)?\s+){{1,2}}(?:{_STREET_TYPES}|(?i:road|street|avenue|lane|crescent|terrace)))\b")
+_DIGIT = r"(?:zero|oh|nought|one|two|three|four|five|six|seven|eight|nine|double|triple|\d)"
+_PHONE = re.compile(rf"\b(?:number|phone|telephone|mobile|landline|reach (?:her|him|them|me) on|reachable (?:on|at))"
+                    rf"\s+(?:is\s+)?((?:{_DIGIT}\b[\s,/-]*){{6,}})", re.I)
+_CARE = re.compile(rf"\broom\s+(?:\d+|{_NUM_WORDS})\b|\b(?:fever|temperature|fall|fell|care level|GP|doctor|medication|"
+                   r"diagnos\w*|hospital|blood pressure|fluids|wound|dementia|diabetes|unsteady|walking frame|client|patient|resident)\b", re.I)
+_ASSIGN = re.compile(rf"(?:^|[,:;]\s*|\b(?i:and|so|then)\s+)((?:{_TITLE}\s+)?{_NAME})\s+(?i:will|is going to|takes care of|agreed to|is to)\s")
+_THANKS = re.compile(rf"^\W*(?i:thanks|thank you|cheers|great|perfect)\s*,?\s+((?:{_TITLE}\s+)?{_NAME})\s*[.!,]")
+
+
+def sentences(text: str) -> list[str]:
+    return re.split(r"(?<=[.?!])\s+", text.replace("’", "'"))
+
+
+def addresses_and_phones(segments: list[Segment]) -> list[str]:
+    out = []
+    for seg in segments:
+        out += [m.group(0).strip() for m in _STREET.finditer(seg.text)]
+        out += [m.group(1).strip().rstrip(", ") for m in _PHONE.finditer(seg.text)]
+    return g._distinct_ci(out)
+
+
+def staff_names(segments: list[Segment]) -> set[str]:
+    found = []
+    for seg in segments:
+        for s in sentences(seg.text):
+            found += [m.group(1) for m in _ASSIGN.finditer(s)] + [m.group(1) for m in _THANKS.finditer(s)]
+            v = vocative(s)
+            if v:
+                found.append(v)
+    return {w for n in found for w in n.lower().split() if len(w) >= 3 and w not in _TITLE_WORDS}
+
+
+def clients(segments: list[Segment], staff: set[str], all_titled: bool) -> list[str]:
+    """Personen, über die gesprochen wird (Anrede in Satz mit Adresse/Pflegebezug; Fall/Übergabe: jede Anrede)."""
+    out = []
+    for seg in segments:
+        for s in sentences(seg.text):
+            if all_titled or _STREET.search(s) or _CARE.search(s):
+                out += [formal(m.group(1), m.group(2)) for m in _ADDRESS.finditer(s)]
+    return g._distinct_ci([c for c in out if c.split(" ", 1)[-1].lower() not in staff])
+
+
 def generate(gen, title: str, date_millis: int, segments: list[Segment], speakers: list[Speaker],
              want_summary: bool, agenda: list[str], open_tasks: list, template: str, vocabulary: list[str],
              custom: CustomTemplate | None, progress) -> "g.Result":
     names = {s.id: s.name for s in speakers}
+    segments = [Segment(s.speaker_id, s.start, s.end, snap_names(s.text, vocabulary)) for s in segments] if vocabulary else segments
 
     def name_of(i: int) -> str:
         return names.get(i, f"Person {i + 1}")
@@ -465,6 +573,17 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
             sens += g.parse_sensitive(to_german_keys(r), participants)
         except Exception:  # noqa: BLE001
             pass
+    staff = staff_names(segments) | {w for p in participants for w in p.lower().split() if len(w) >= 3}
+    sens += addresses_and_phones(segments) + clients(segments, staff, tpl.name in ("FALLBESPRECHUNG", "UEBERGABE"))
+    def staff_only(x: str) -> bool:
+        ws = [w for w in x.lower().split() if len(w) >= 3]
+        return bool(ws) and all(w in staff or w in _TITLE_WORDS for w in ws)
+    sens = [x for x in sens if not staff_only(x)]
+    if vocabulary:
+        sens = [snap_names(x, vocabulary) for x in sens]
+    sens = g._distinct_ci(sens)
+    # "Kruger" neben "Mr Kruger": nur die längere Angabe
+    sens = [x for x in sens if not any(u != x and len(u) > len(x) and re.search(rf"(?<![^\W\d_]){re.escape(x.lower())}(?![^\W\d_])", u.lower()) for u in sens)]
     progress(1.0, "Fertig")
     return g.Result(summary, g.dedupe(tasks), completed, {t.task_id: done_keys.get(t.key, -1) for t in completed},
                     g._distinct_ci(sens))

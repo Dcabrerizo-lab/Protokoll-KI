@@ -123,4 +123,43 @@ class EnglishProtocolTest {
         assertEquals(Lang.DE, Lang.of(null))
         assertEquals(Lang.EN, Lang.of("en-GB"))
     }
+
+    @Test
+    fun misheardTitledNamesSnapToParticipants() {
+        val terms = listOf("Mr Walker", "Ms Becker", "Mr Shaw", "Mr Patel", "Ms Smith")
+        assertEquals("Thank you, Mr Walker.", EnglishRules.snapNames("Thank you, Mr Wacker.", terms))
+        assertEquals("Ms Becker will get quotes", EnglishRules.snapNames("Ms Backer will get quotes", terms))
+        assertEquals("Thank you, Mr Shaw. Next item", EnglishRules.snapNames("Thank you, Mr Shore. Next item", terms))
+        assertEquals("And Mr Patel will organise it", EnglishRules.snapNames("And Mr Pat Hell will organise it", terms))
+        assertEquals("So Ms Smith will apply", EnglishRules.snapNames("So Ms Smyth will apply", terms))
+        // Andere Namen, Namen ohne Anrede und richtige Namen bleiben
+        assertEquals("Mr Kruger and Walter and Mr Walker Jones", EnglishRules.snapNames("Mr Kruger and Walter and Mr Walker Jones", terms))
+        assertEquals("Mr Wacker", EnglishRules.snapNames("Mr Wacker", emptyList()))
+        assertEquals("discussing Mr Kruger from", EnglishRules.snapNames("discussing Mr Kruga from", listOf("Kruger")))
+        assertTrue(EnglishRules.addressesAndPhones(listOf(Segment(0, 0f, 1f, "Mr Kruga from twelve Lyndon road."))).contains("twelve Lyndon road"))
+        val decided = EnglishRules.explicitDecisions(listOf(Segment(0, 0f, 1f, "Thanks. Then we order from Hollis."),
+            Segment(1, 1f, 2f, "Then we move on to the next item. So we need to wait.")))
+        assertEquals(listOf("We order from Hollis." to 0), decided)
+    }
+
+    @Test
+    fun sensitiveDataByRules() {
+        val segs = listOf(
+            Segment(0, 0f, 5f, "Today we are discussing Mr Kruger from twelve Linden Road. Since his fall he has been unsteady."),
+            Segment(1, 5f, 9f, "His daughter called, her number is oh seven seven zero zero, nine zero zero one two three. She would like a visit."),
+            Segment(0, 9f, 12f, "So we agree: Ms Smith will apply for the higher care level by the twentieth of December."),
+            Segment(1, 12f, 15f, "And Mr Patel will organise the walking frame, ideally this week."))
+        val found = EnglishRules.addressesAndPhones(segs)
+        assertTrue(found.toString(), found.contains("twelve Linden Road"))
+        assertTrue(found.toString(), found.any { it.startsWith("oh seven seven zero zero") && it.endsWith("three") })
+        val staff = EnglishRules.staffNames(segs)
+        assertTrue(staff.containsAll(listOf("smith", "patel")))
+        assertEquals(listOf("Mr Kruger"), EnglishRules.clients(segs, staff, allTitled = true))
+        assertEquals(listOf("Mr Kruger"), EnglishRules.clients(segs, staff, allTitled = false))
+        val handover = listOf(Segment(0, 0f, 5f, "How is Mr Baker doing?"), Segment(1, 5f, 9f, "Mrs Lewis in room three drank very little."))
+        assertEquals(listOf("Mrs Lewis"), EnglishRules.clients(handover, emptySet(), allTitled = false))
+        assertEquals(listOf("Mr Baker", "Mrs Lewis"), EnglishRules.clients(handover, emptySet(), allTitled = true))
+        // Keine Adresse: Datum und Ort
+        assertTrue(EnglishRules.addressesAndPhones(listOf(Segment(0, 0f, 1f, "On the fourteenth of June in the City Park."))).isEmpty())
+    }
 }

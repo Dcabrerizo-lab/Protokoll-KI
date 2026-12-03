@@ -114,3 +114,24 @@ def test_meeting_json_language_roundtrip():
     from pkpc.model import meeting_from_json, meeting_to_json
     assert meeting_from_json(meeting_to_json(_meeting("en"))).language == "en"
     assert "language" not in meeting_to_json(_meeting(""))
+
+
+def test_misheard_names_and_sensitive_rules():
+    from pkpc.model import Segment
+    t = ["Mr Walker", "Ms Becker", "Mr Shaw", "Mr Patel", "Ms Smith", "Kruger"]
+    assert e.snap_names("Thank you, Mr Wacker.", t) == "Thank you, Mr Walker."
+    assert e.snap_names("Thank you, Mr Shore. Next", t) == "Thank you, Mr Shaw. Next"
+    assert e.snap_names("And Mr Pat Hell will", t) == "And Mr Patel will"
+    assert e.snap_names("discussing Mr Kruga from", t) == "discussing Mr Kruger from"
+    assert e.snap_names("Mr Walker Jones and Walter", t) == "Mr Walker Jones and Walter"
+    segs = [Segment(0, 0, 1, "Today we are discussing Mr Kruger from twelve Linden Road. Since his fall he has been unsteady."),
+            Segment(1, 1, 2, "Her number is oh seven seven zero zero, nine zero zero one two three. She would like a visit."),
+            Segment(0, 2, 3, "So we agree: Ms Smith will apply for the higher care level by the twentieth of December."),
+            Segment(1, 3, 4, "And Mr Patel will organise the walking frame, ideally this week.")]
+    found = e.addresses_and_phones(segs)
+    assert "twelve Linden Road" in found
+    assert any(x.startswith("oh seven seven") and x.endswith("three") for x in found)
+    staff = e.staff_names(segs)
+    assert {"smith", "patel"} <= staff
+    assert e.clients(segs, staff, True) == ["Mr Kruger"]
+

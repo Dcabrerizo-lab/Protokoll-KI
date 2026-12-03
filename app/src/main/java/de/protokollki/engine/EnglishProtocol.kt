@@ -28,7 +28,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
     fun generate(
         title: String,
         dateMillis: Long,
-        segments: List<Segment>,
+        heard: List<Segment>,
         speakers: List<Speaker>,
         wantSummary: Boolean,
         agenda: List<String>,
@@ -41,6 +41,8 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
     ): ProtocolGenerator.Result {
         val sections = custom?.usedSections.orEmpty()
         val base = custom?.base ?: template
+        // Verhörte Namen nach Anrede an Teilnehmerliste und Wörterbuch angleichen
+        val segments = EnglishRules.snapNames(heard, participants + vocabulary)
         val names = speakers.associate { it.id to it.name }
         val known = EnglishRules.speakerNames(segments)
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
@@ -170,19 +172,22 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         val finalTasks = ProtocolGenerator.dedupe(tasks)
         val staff = (known.values + invited + finalTasks.map { it.owner }.filter { o -> known.values.any { it.equals(o, true) } } +
             commitments.mapNotNull { EnglishRules.assignedName(it.sentence) })
-            .flatMap { it.lowercase().split(' ') }.filter { it.length >= 3 && it !in TITLES }.toSet()
+            .flatMap { it.lowercase().split(' ') }.filter { it.length >= 3 && it !in TITLES }.toSet() +
+            EnglishRules.staffNames(segments)
         if (wantSummary) {
             summary = if (sections.isEmpty()) refineSummary(summary, segments, agenda)
             else alignSections(refineSummary(summary, segments, emptyList()), sections)
         }
-        val sensitive = raws.flatMap { parseSensitive(it, voices + invited) }
+        val caseTemplate = base == ProtocolTemplate.FALLBESPRECHUNG || base == ProtocolTemplate.UEBERGABE
+        val sensitive = (raws.flatMap { parseSensitive(it, voices + invited) } +
+            EnglishRules.addressesAndPhones(segments) + EnglishRules.clients(segments, staff, caseTemplate))
             .filterNot { term -> term.lowercase().split(' ').filter { it.length >= 3 }.let { w -> w.isNotEmpty() && w.all { it in staff || it in TITLES } } }
             .distinctBy { it.lowercase() }
             .let { all -> all.filterNot { t -> all.any { u -> u != t && u.length > t.length &&
                 Regex("(?<![\\p{L}])${Regex.escape(t.lowercase())}(?![\\p{L}])").containsMatchIn(u.lowercase()) } } }
         progress.update(1f, "Done")
         // Vorlagen mit Fällen/Personen (Fallbesprechung, Übergabe): Klientinnen und Klienten nie als Verantwortliche
-        val clientNames = if (base == ProtocolTemplate.FALLBESPRECHUNG || base == ProtocolTemplate.UEBERGABE)
+        val clientNames = if (caseTemplate)
             sensitive.flatMap { it.lowercase().split(' ') }.filter { it.length >= 3 && it !in staff }.toSet() else emptySet()
         val owned = finalTasks.map { t ->
             if (!GENERIC.matches(t.owner) && t.owner.substringAfterLast(' ').lowercase() in clientNames)
@@ -190,8 +195,19 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                     .takeIf { it.substringAfterLast(' ').lowercase() !in clientNames } ?: "offen")
             else t
         }
-        return ProtocolGenerator.Result(summary, owned, completed,
-            completed.associate { it.taskId to (doneKeys[it.key] ?: -1) }, sensitive)
+        // Auch im Modelltext: verhörte Namen nach Anrede angleichen (das Modell schreibt sie mitunter ab)
+        val terms = participants + vocabulary
+        if (terms.isNotEmpty()) {
+            fun fix(t: String) = EnglishRules.snapNames(t, terms)
+            summary = summary.copy(overview = fix(summary.overview), decisions = summary.decisions.map(::fix),
+                openPoints = summary.openPoints.map(::fix),
+                topics = summary.topics.map { t -> t.copy(title = fix(t.title), points = t.points.map(::fix)) })
+        }
+        return ProtocolGenerator.Result(summary, owned.map { t ->
+            if (terms.isEmpty()) t else t.copy(text = EnglishRules.snapNames(t.text, terms), owner = EnglishRules.snapNames(t.owner, terms))
+        }, completed,
+            completed.associate { it.taskId to (doneKeys[it.key] ?: -1) },
+            if (terms.isEmpty()) sensitive else sensitive.map { EnglishRules.snapNames(it, terms) }.distinctBy { it.lowercase() })
     }
 
     /** Deckt die Aufgabe die Zusage ab? (wie [ProtocolGenerator.covers]) */
