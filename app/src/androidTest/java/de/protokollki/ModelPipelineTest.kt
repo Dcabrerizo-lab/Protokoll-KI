@@ -15,9 +15,15 @@ import de.protokollki.data.Segment
 import de.protokollki.data.meetingFromJson
 import de.protokollki.engine.AskEngine
 import de.protokollki.engine.AskPrompt
+import de.protokollki.engine.FachNachpruefung
+import de.protokollki.engine.LiveTranscriber
+import de.protokollki.engine.LiveWords
 import de.protokollki.engine.MeetingSearch
+import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.ModelSet
+import de.protokollki.engine.OrtWhisper
+import de.protokollki.engine.OrtWhisperNative
 import de.protokollki.engine.Transcriber
 import de.protokollki.engine.VoiceMath
 import de.protokollki.engine.VoiceProfiles
@@ -200,6 +206,54 @@ class ModelPipelineTest {
         assertTrue("$speakers Sprecher im Transkript, erwartet 2–4", speakers in 2..4)
     }
 
+    /**
+     * Live-Mitschrift mit echtem Modell: meeting.wav wird in Echtzeit „aufgenommen“ (Testquelle statt
+     * Mikrofon), die Live-Mitschrift erkennt dabei Fenster. Die Transkription übernimmt passende Fenster –
+     * das Ergebnis muss Wort für Wort dem Lauf ohne Live-Mitschrift gleichen.
+     */
+    @Test
+    fun liveTranscript_duringRecording_reusedWindows_identicalToNormalRun() {
+        AppSettings.update { it.copy(liveTranscript = true, autoProcess = false) }
+        LiveTranscriber.ignoreDeviceLimitForTests = true
+        de.protokollki.audio.Recorder.testSource = TestEnv.meetingWav()
+        de.protokollki.audio.Recorder.testSpeed = 1f
+        val texts = mutableListOf<String>()
+        try {
+            val id = TestEnv.withAppInForeground {
+                val id = de.protokollki.audio.Recorder.start(context)
+                TestEnv.waitUntil("Aufnahme aus Datei beendet", 180_000, pollMs = 1_000,
+                    describe = { "${MeetingRepository.get(id)?.status} live=${LiveTranscriber.state.value}" }) {
+                    LiveTranscriber.state.value.text.takeIf { it.isNotEmpty() }?.let { if (texts.lastOrNull() != it) texts += it }
+                    MeetingRepository.get(id)?.status == MeetingStatus.RECORDED
+                }
+                id
+            }
+            // Ohne automatische Verarbeitung hört die Live-Mitschrift mit der Aufnahme auf (laufendes Fenster wird fertig)
+            LiveTranscriber.takeover(id)
+            TestEnv.log("Live-Text während der Aufnahme: ${texts.size} Stände, zuletzt: ${texts.lastOrNull()}")
+            assertTrue("kein Live-Text während der Aufnahme", texts.isNotEmpty())
+            val m = MeetingRepository.get(id)!!
+            val live = LiveWords.load(m.audioFile, LiveWords.PARAKEET_MODEL)
+            assertNotNull("live-words.json fehlt", live)
+            assertTrue("keine Live-Fenster", live!!.windows.isNotEmpty())
+
+            MappedPcm16Audio.open(m.audioFile, File(context.cacheDir, "audio")).use { audio ->
+                val t = Transcriber(set, "de")
+                val chunks = t.planChunks(t.diarize(audio, 0) { true }, audio)
+                val normal = t.transcribe(audio, chunks) { _, _, _ -> true }
+                t.live = LiveWords.Lookup(live)
+                val withLive = t.transcribe(audio, chunks) { _, _, _ -> true }
+                TestEnv.log("Live-Mitschrift: ${t.liveReused} von ${t.windowCount} Fenstern übernommen")
+                assertTrue("kein Fenster übernommen", t.liveReused >= 1)
+                assertEquals("Ergebnis mit Live-Mitschrift weicht ab", normal, withLive)
+                assertTranscriptSane(withLive, audio.durationSec)
+            }
+        } finally {
+            de.protokollki.audio.Recorder.testSource = null
+            LiveTranscriber.ignoreDeviceLimitForTests = false
+        }
+    }
+
     @Test
     fun transcriber_diarizationCancel_stopsCleanly_andNextRunWorks() {
         val samples = samples()
@@ -303,6 +357,75 @@ class ModelPipelineTest {
         assertTrue(MeetingSearch.search(MeetingRepository.meetings.value, "Angebote Telefonanlage").isNotEmpty())
         Documents.assertValidPdf(Exporter.export(context, m, ExportFormat.PDF))
         Documents.readDocx(Exporter.export(context, m, ExportFormat.DOCX, anonymized = true))
+    }
+
+    // ================================================================ Fachbegriffe genauer (Zusatzpaket)
+
+    /**
+     * Echtes Whisper small über die ONNX Runtime aus sherpa-onnx (eigene JNI-Brücke): Parakeet erkennt den
+     * Anfang von meeting.wav, Whisper bewertet je Satz den erkannten Text höher als denselben Satz mit einem
+     * falschen Wort. Prüft Laden, Log-Mel, Tokenizer, Encoder, Decoder und Zeit je Satz.
+     */
+    @Test
+    fun fachNachpruefung_echtesWhisper_bevorzugtGehoertenSatz() {
+        TestEnv.requireFachModel()
+        val samples = samples()
+        val rec = Transcriber.parakeetRecognizer(2)
+        val words = try {
+            Transcriber.recognizeWindow(rec, samples.copyOfRange(0, 24 * 16000), 1f, 0f)
+        } finally {
+            rec.release()
+        }
+        val sl = FachNachpruefung.saetze(words).filter { it.text.split(' ').size >= 4 }.take(3)
+        assertTrue("keine Sätze erkannt: $words", sl.isNotEmpty())
+        val tLoad = SystemClock.elapsedRealtime()
+        OrtWhisper(ModelManager.modelsDir, ModelCatalog.FACH_PREFIX, 4).use { w ->
+            TestEnv.log("Whisper geladen in ${SystemClock.elapsedRealtime() - tLoad} ms, ONNX Runtime " +
+                "${OrtWhisperNative.nativeVersion()}, ${w.nMels} Mel-Bänder")
+            assertEquals(80, w.nMels)
+            for (s in sl) {
+                val a = ((s.start - 0.25f) * 16000).toInt().coerceAtLeast(0)
+                val b = ((s.end + 0.35f) * 16000).toInt().coerceAtMost(samples.size)
+                val ws = s.text.split(' ').toMutableList()
+                ws[ws.size / 2] = "Kaffeemaschine"
+                val t0 = SystemClock.elapsedRealtime()
+                val sc = w.score(samples.copyOfRange(a, b), listOf(s.text, ws.joinToString(" ")))
+                TestEnv.log("Fach-Bewertung „${s.text}“: ${sc[0]} gegen ${sc[1]} (${SystemClock.elapsedRealtime() - t0} ms)")
+                assertTrue("Bewertung ungültig: ${sc.toList()}", sc.all { it.isFinite() && it < 0.0 })
+                assertTrue("Whisper bevorzugt den falschen Satz: ${sc.toList()} für „${s.text}“", sc[0] > sc[1] + 1.0)
+            }
+        }
+    }
+
+    /**
+     * Verarbeitung wie in der App mit Zusatzpaket und Branche: die akustische Nachprüfung läuft nach der
+     * Texterkennung, das Protokoll wird fertig, das Transkript bleibt plausibel. Zeit im Systemprotokoll
+     * („PKREPORT … fach_nachpruefung N Sätze, M geändert, X s“).
+     */
+    @Test
+    fun processingService_fachbegriffeGenauer_meetingWav() {
+        TestEnv.requireFachModel()
+        AppSettings.update { it.withBranche(de.protokollki.data.Branche.PFLEGE).copy(fachGenauer = true) }
+        ModelManager.ignoreFachRamForTests = true
+        FachNachpruefung.last = null
+        try {
+            assertTrue("Nachprüfung sollte aktiv sein", ModelManager.fachAktiv(set))
+            val imported = importMeetingWav()
+            val run = TestEnv.withAppInForeground {
+                ProcessingService.process(context, imported.id)
+                TestEnv.awaitProcessing(imported.id, timeoutMs = 15 * 60_000L)
+            }
+            val m = run.meeting
+            assertNull("Fehler: ${m.error}", m.error)
+            assertEquals(MeetingStatus.DONE, m.status)
+            val r = FachNachpruefung.last
+            assertNotNull("Fachbegriff-Nachprüfung lief nicht", r)
+            TestEnv.log("Fachbegriff-Nachprüfung: ${r!!.bericht()} ${r.beispiele}")
+            assertTrue("mehr geändert als geprüft", r.geaendert <= r.geprueft)
+            assertTranscriptSane(m.segments, m.durationSec)
+        } finally {
+            ModelManager.ignoreFachRamForTests = false
+        }
     }
 
     @Test

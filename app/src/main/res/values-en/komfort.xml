@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_record_short">New recording</string>
+    <string name="shortcut_record_long">Start a new recording</string>
+    <string name="shortcut_import_short">Import file</string>
+    <string name="shortcut_import_long">Import audio or minutes</string>
+    <string name="shortcut_ask_short">Ask</string>
+    <string name="shortcut_ask_long">Search or ask your meetings</string>
+    <string name="shortcut_tasks_short">Tasks</string>
+    <string name="shortcut_tasks_long">Open tasks</string>
+    <string name="tile_record">Recording</string>
+    <string name="widget_record">Record</string>
+    <string name="widget_description">Start a recording with one tap, see tasks due today</string>
+</resources>

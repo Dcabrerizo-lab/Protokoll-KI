@@ -118,6 +118,37 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun vocabularyStaysBehindCachedPrefix() {
+        // Fachbegriffe ändern sich je Besprechung: sie dürfen nicht im vorberechneten Präfix stehen,
+        // sonst wäre der gespeicherte KV-Zustand der Regeln nicht wiederverwendbar.
+        val prefixes = mutableListOf<String>()
+        val users = mutableListOf<String>()
+        val model = object : TextModel {
+            override val contextSize = 16384
+            override fun countTokens(text: String) = text.length / 3 + 1
+            override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                                  grammar: String?, progress: LlmProgress?) = summaryJson
+            override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
+                                        grammar: String?, progress: LlmProgress?, cachePrefix: String): String {
+                prefixes += cachePrefix
+                users += user
+                return summaryJson
+            }
+        }
+        for (vocab in listOf(listOf("Hilfeplan", "MVG-EKD"), listOf("Kowalczyk"))) {
+            ProtocolGenerator(model).generate("BR", monday, segments, speakers, wantSummary = true,
+                template = ProtocolTemplate.GREMIENSITZUNG, vocabulary = vocab) { _, _ -> true }
+        }
+        assertEquals(2, prefixes.size)
+        assertEquals(prefixes[0], prefixes[1])   // gleicher Präfix trotz anderem Wortschatz
+        assertTrue(prefixes[0].contains("Vorlage Betriebsrats-/MAV-Sitzung"))
+        assertTrue(!prefixes[0].contains("Hilfeplan") && !prefixes[0].contains("Richtige Schreibweise"))
+        users.forEach { assertTrue(it.startsWith(prefixes[0])) }
+        assertTrue(users[0].contains("Richtige Schreibweise von Namen und Fachbegriffen: Hilfeplan, MVG-EKD"))
+        assertTrue(users[0].contains("Art: Betriebsrats-/MAV-Sitzung"))
+    }
+
+    @Test
     fun everyTemplateExceptGeneralHasRules() {
         ProtocolTemplate.entries.forEach { t ->
             val rule = ProtocolGenerator.templateRule(t)
@@ -351,8 +382,67 @@ class ProtocolGeneratorTest {
     }
 
     @Test
+    fun copiedOpenTaskWithForeignRefIsDropped() {
+        // Fallbesprechung nach anderen Besprechungen: das Modell schreibt eine offene Aufgabe ab und hängt einen
+        // fremden Beleg an. Sie verdrängte bisher die Zusage in diesem Beitrag.
+        val segs = listOf(
+            Segment(0, 0f, 5f, "Wir besprechen heute Herrn Krüger aus der Lindenstraße zwölf."),
+            Segment(1, 5f, 9f, "Dann vereinbaren wir. Frau Schmidt beantragt bis zum 20. Dezember die Höherstufung bei der Pflegekasse."),
+            Segment(0, 9f, 13f, "Und Herr Yilmaz organisiert den Rollator über das Sanitätshaus, möglichst diese Woche."),
+        )
+        val json = """{"zusammenfassung": "Fall Krüger.", "themen": [], "beschluesse": [], "offene_punkte": [],
+            "aufgaben": [{"aufgabe": "Alle bis Ende der Woche einladen [2]", "verantwortlich": "Herr Yilmaz", "frist": "Ende der Woche"}],
+            "erledigte_aufgaben": [], "sensible_daten": []}"""
+        val open = listOf(ProtocolGenerator.OpenTask("A1", "t1", "m1", "Alle bis Ende der Woche einladen", "Frau Kaiser"))
+        val r = ProtocolGenerator(FakeModel { _, _ -> json }).generate("Fall", monday, segs,
+            listOf(Speaker(0, "Person 1"), Speaker(1, "Person 2")), wantSummary = true, openTasks = open,
+            template = ProtocolTemplate.FALLBESPRECHUNG) { _, _ -> true }
+        assertTrue(r.tasks.toString(), r.tasks.none { it.text.contains("einladen") })
+        assertTrue(r.tasks.toString(), r.tasks.any { it.owner == "Frau Schmidt" && it.text.contains("Höherstufung") })
+        assertTrue(r.tasks.toString(), r.tasks.any { it.owner == "Herr Yilmaz" && it.text.contains("Rollator") })
+        // Keine Themen vom Modell: die Zusammenfassung wird zum Thema (mit Fall-Gliederung)
+        assertEquals(1, r.summary.topics.size)
+        assertTrue(r.summary.topics[0].title, r.summary.topics[0].title.startsWith("Fall: Herr Krüger"))
+    }
+
+    @Test
     fun pastIsNoDeadline() {
         val segs = listOf(Segment(0, 0f, 2f, "Ich habe die Werkstatt gestern angerufen."))
         assertEquals("offen", ProtocolGenerator.checkDue(de.protokollki.data.TaskItem("Werkstatt anrufen", "offen", "gestern", ref = 0), segs, java.time.LocalDate.of(2026, 11, 23)))
+    }
+
+    @Test
+    fun notesReachThePromptBehindTheFixedPart() {
+        val notes = listOf(de.protokollki.data.MeetingNote(atSec = 9f, text = "Sturz", image = "notes/x.jpg",
+            ocr = "Sturzprotokoll 22.11."))
+        val plain = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(plain).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        val withNotes = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(withNotes).generate("Team", monday, segments, speakers, wantSummary = true, notes = notes) { _, _ -> true }
+        val a = plain.prompts.single()
+        val b = withNotes.prompts.single()
+        assertTrue(!a.contains(MeetingContext.HEAD_DE))
+        assertTrue(b.contains(MeetingContext.HEAD_DE + "\n- Zu Zeile [2]: Foto „Sturz“, darauf erkannter Text: Sturzprotokoll 22.11."))
+        // gleicher Anfang bis zu den Kopfdaten: der vorberechnete Teil bleibt nutzbar
+        val common = a.commonPrefixWith(b)
+        assertTrue(common.contains("Besprechung: Team"))
+    }
+
+    @Test
+    fun markedPassageIsNotLost() {
+        // Markierung bei Sekunde 10 → Zeile [2]; die Antwort belegt nur [0]
+        val model = FakeModel { _, _ -> summaryJson }
+        val r = ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            highlights = listOf(10f)) { _, _ -> true }
+        assertTrue(r.summary.topics.flatMap { it.points }.any { it.startsWith(MeetingContext.MARKED_DE) })
+        assertTrue(r.summary.topics.flatMap { it.refs }.contains(2))
+    }
+
+    @Test
+    fun phoneCallTemplateHasRule() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model).generate("Anruf", monday, segments, speakers, wantSummary = true,
+            template = ProtocolTemplate.TELEFONAT) { _, _ -> true }
+        assertTrue(model.prompts.single().contains("Art: ${ProtocolTemplate.TELEFONAT.label}"))
     }
 }

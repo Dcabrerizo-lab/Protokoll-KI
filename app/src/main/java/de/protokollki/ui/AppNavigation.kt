@@ -1,5 +1,6 @@
 package de.protokollki.ui
 
+import de.protokollki.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -72,6 +73,7 @@ object Routes {
     const val RECORDING = "recording"
     const val SETTINGS = "settings"
     const val VOICES = "voices"
+    const val TEMPLATES = "templates"
     const val ASK = "ask"
     const val LEGAL = "legal/{doc}"
     fun legal(doc: String) = "legal/$doc"
@@ -137,7 +139,7 @@ fun AppNavigation(
     var importing by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
 
-    val importFile: (Uri) -> Unit = importFile@{ uri ->
+    val importFileAs: (Uri, Boolean) -> Unit = importFile@{ uri, asCall ->
         if (importing) return@importFile
         importing = true
         scope.launch {
@@ -149,18 +151,26 @@ fun AppNavigation(
                     return@launch
                 }
                 val isDoc = runCatching { ProtocolImporter.isDocument(context, uri) }.getOrDefault(false)
-                val defaultTemplate = AppSettings.state.value.defaultTemplate
+                val defaultTemplate = AppSettings.state.value.defaultChoice
                 if (isDoc) {
                     // Altes Protokoll (PDF/Word/Text): Text übernehmen, KI erstellt Zusammenfassung + Aufgaben
                     val meeting = ProtocolImporter.import(context, uri, startProcessing = false)
-                    runCatching { applyTemplate(context, meeting.id, defaultTemplate) }
+                    runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
                     if (ModelManager.state.value.installed) ProcessingService.regenerate(context, meeting.id)
                     nav.navigate(Routes.meeting(meeting.id)) { launchSingleTop = true }
                     return@launch
                 }
                 val meeting = withContext(Dispatchers.Default) { importAudio(context, uri) }
-                // Standardvorlage auch für importierte Dateien
-                runCatching { applyTemplate(context, meeting.id, defaultTemplate) }
+                // Anrufaufnahme (ausdrücklich gewählt oder am Dateinamen erkannt): zwei Sprecher, Vorlage Telefonat
+                val call = asCall || de.protokollki.audio.CallRecording.looksLikeCall(meeting.title)
+                if (call) {
+                    MeetingRepository.update(meeting.id) { it.copy(phoneCall = true, expectedSpeakers = 2) }
+                    runCatching { applyTemplate(context, meeting.id, de.protokollki.data.TemplateChoice(
+                        de.protokollki.data.ProtocolTemplate.TELEFONAT), chosen = asCall) }
+                } else {
+                    // Standardvorlage auch für importierte Dateien
+                    runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
+                }
                 de.protokollki.DebugHooks.consumeAgenda()?.let { agenda ->
                     MeetingRepository.update(meeting.id) { it.copy(agenda = agenda) }
                 }
@@ -171,18 +181,23 @@ fun AppNavigation(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                importError = e.message ?: "Die Datei konnte nicht gelesen werden."
+                importError = e.message ?: tr("Die Datei konnte nicht gelesen werden.")
             } finally {
                 importing = false
             }
         }
     }
 
+    val importFile: (Uri) -> Unit = { importFileAs(it, false) }
+
     LaunchedEffect(sharedUri) {
         val uri = sharedUri ?: return@LaunchedEffect
         onSharedUriHandled()
         importFile(uri)
     }
+
+    // Schnellstart: App-Shortcut, Schnelleinstellungs-Kachel, Widget, Erinnerung
+    QuickStartEffect(nav, currentRoute, importFile)
 
     NavHost(
         navController = nav,
@@ -209,6 +224,7 @@ fun AppNavigation(
                 onStartRecording = { nav.navigate(Routes.RECORDING) { launchSingleTop = true } },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                 onImport = importFile,
+                onImportCall = { importFileAs(it, true) },
                 onOpenAsk = { nav.navigate(Routes.ASK) { launchSingleTop = true } },
             )
         }
@@ -265,6 +281,7 @@ fun AppNavigation(
             SettingsScreen(
                 onBack = { nav.popBackStack() },
                 onOpenVoices = { nav.navigate(Routes.VOICES) { launchSingleTop = true } },
+                onOpenTemplates = { nav.navigate(Routes.TEMPLATES) { launchSingleTop = true } },
                 onOpenLegal = { doc -> nav.navigate(Routes.legal(doc.id)) { launchSingleTop = true } },
             )
         }
@@ -279,6 +296,9 @@ fun AppNavigation(
         }
         composable(Routes.VOICES) {
             VoiceProfilesScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.TEMPLATES) {
+            de.protokollki.ui.screens.TemplatesScreen(onBack = { nav.popBackStack() })
         }
     }
 
@@ -298,9 +318,9 @@ fun AppNavigation(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(40.dp))
-                    Text("Datei wird importiert …", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Datei wird importiert …"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Die Datei wird für die Offline-Verarbeitung vorbereitet.",
+                        tr("Die Datei wird für die Offline-Verarbeitung vorbereitet."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -314,7 +334,7 @@ fun AppNavigation(
         AlertDialog(
             onDismissRequest = { importError = null },
             icon = { Icon(Icons.Filled.ErrorOutline, contentDescription = null) },
-            title = { Text("Import fehlgeschlagen") },
+            title = { Text(tr("Import fehlgeschlagen")) },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { importError = null }) { Text("OK") } },
         )

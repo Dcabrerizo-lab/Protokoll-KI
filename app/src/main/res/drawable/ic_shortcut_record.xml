@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Shortcut „Neue Aufnahme“ -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFE53935"
+        android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24,27c2.08,0 3.74,-1.68 3.74,-3.75L27.75,15.75C27.75,13.68 26.08,12 24,12s-3.75,1.68 -3.75,3.75v7.5C20.25,25.32 21.92,27 24,27zM30.62,23.25c0,3.75 -3.17,6.38 -6.62,6.38S17.38,27 17.38,23.25L15.25,23.25c0,4.26 3.4,7.79 7.5,8.4L22.75,36h2.5v-4.35c4.1,-0.6 7.5,-4.13 7.5,-8.4h-2.13z" />
+</vector>

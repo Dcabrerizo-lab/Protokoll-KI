@@ -31,10 +31,11 @@ object PcTransfer {
      * Erstellt die Austauschdatei im Export-Ordner (für Teilen über den FileProvider).
      * [compressAudio]: Aufnahme als AAC statt WAV (Hausserver, ~15 statt 115 MB je Stunde); klappt
      * das Komprimieren nicht, kommt wie bisher die WAV-Datei hinein. [onProgress] (Anteil des
-     * Komprimierens) -> false bricht ab.
+     * Komprimierens) -> false bricht ab. [versions]: weitere Fassungen, die PC/Hausserver mit erzeugen sollen.
      */
     suspend fun createPackage(
         context: Context, m: Meeting, compressAudio: Boolean = false,
+        versions: List<de.protokollki.engine.Versions.Request> = emptyList(),
         onProgress: (Float) -> Boolean = { true },
     ): File = withContext(Dispatchers.IO) {
         val dir = Exporter.exportDir(context)
@@ -42,7 +43,7 @@ object PcTransfer {
         val tmp = File(dir, file.name + ".tmp")
         val compressed = if (compressAudio) compressForUpload(context, m, onProgress) else null
         try {
-            tmp.outputStream().use { writeTo(it, m, compressed) }
+            tmp.outputStream().use { writeTo(it, m, compressed, versions) }
             Exporter.moveInto(tmp, file)
         } catch (e: Exception) {
             tmp.delete()
@@ -81,19 +82,29 @@ object PcTransfer {
     fun share(context: Context, file: File, m: Meeting) =
         Exporter.shareFile(context, file, PcPackage.MIME, m.title, "An PC senden")
 
-    private fun writeTo(out: java.io.OutputStream, m: Meeting, compressed: File? = null) {
+    private fun writeTo(out: java.io.OutputStream, m: Meeting, compressed: File? = null,
+                        versions: List<de.protokollki.engine.Versions.Request> = emptyList()) {
         val s = AppSettings.state.value
         val open = if (s.trackTasks) TaskTracker.candidatesFor(m).map { (om, t) ->
             PcPackage.OpenTaskRef(t.id, om.id, t.text, t.owner)
+        } + de.protokollki.data.DecisionTracker.openFor(m).map { e ->        // offene Beschlüsse wie offene Aufgaben
+            PcPackage.OpenTaskRef(de.protokollki.data.DecisionRegister.taskId(e), e.meetingId,
+                de.protokollki.data.DecisionRegister.promptText(e), de.protokollki.data.DecisionRegister.promptOwner(e))
         } else emptyList()
-        val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open)
+        val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
+            listOfNotNull(m.templateChoice.custom), versions)
+        // Fotos der Notizen mitnehmen (der PC zeigt sie an und exportiert sie)
+        val photos = m.notes.mapNotNull { n ->
+            val f = de.protokollki.data.MeetingNotes.imageFile(m.id, n)?.takeIf { it.exists() } ?: return@mapNotNull null
+            n.image!! to { f.inputStream() as java.io.InputStream? }
+        }.toMap()
         if (compressed != null) {
-            compressed.inputStream().use { PcPackage.write(out, info, it, PcPackage.AUDIO_M4A) }
+            compressed.inputStream().use { PcPackage.write(out, info, it, PcPackage.AUDIO_M4A, photos) }
             return
         }
         val audio = File(m.audioFile).takeIf { !m.audioDeleted && it.exists() && it.length() > 44 }
-        if (audio != null) audio.inputStream().use { PcPackage.write(out, info, it) }
-        else PcPackage.write(out, info, null)
+        if (audio != null) audio.inputStream().use { PcPackage.write(out, info, it, photos = photos) }
+        else PcPackage.write(out, info, null, photos = photos)
     }
 
     // ------------------------------------------------------------------ Import
@@ -128,9 +139,13 @@ object PcTransfer {
         val tmpAudio = File(tmpDir, "audio.wav")
         try {
             val contents = context.contentResolver.openInputStream(uri)?.use { input ->
-                PcPackage.read(input) { audio -> tmpAudio.outputStream().use { audio.copyTo(it, 1 shl 16) } }
+                PcPackage.read(input, photoSink = { name, data ->
+                    File(tmpDir, name).apply { parentFile?.mkdirs() }.outputStream().use { data.copyTo(it) }
+                }) { audio -> tmpAudio.outputStream().use { audio.copyTo(it, 1 shl 16) } }
             } ?: throw IllegalArgumentException("Die Datei konnte nicht geöffnet werden.")
             val incoming = contents.meeting
+            // Eigene Vorlage aus der Datei übernehmen, falls auf dem Handy unbekannt (vorhandene bleiben)
+            de.protokollki.data.TemplateStore.addMissing(contents.templates)
             val hasAudio = tmpAudio.exists() && tmpAudio.length() > 44
             val existing = MeetingRepository.get(incoming.id)
             val result = if (existing != null) {
@@ -144,6 +159,13 @@ object PcTransfer {
                 if (hasAudio) moveFile(tmpAudio, target)
                 PcPackage.asNew(incoming, target.absolutePath, hasAudio).also { MeetingRepository.save(it) }
             }
+            // Fotos der Notizen in den Ordner der Besprechung (vorhandene bleiben)
+            File(tmpDir, "notes").listFiles()?.forEach { f ->
+                val dst = File(MeetingRepository.dirFor(result.id), "notes/${f.name}")
+                if (!dst.exists() && de.protokollki.data.safeNoteImage("notes/${f.name}")) {
+                    dst.parentFile?.mkdirs(); moveFile(f, dst)
+                }
+            }
             applyFollowUps(result)
             result
         } finally {
@@ -155,6 +177,7 @@ object PcTransfer {
     internal fun applyFollowUps(m: Meeting) {
         val date = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN).format(Date(m.createdAt))
         m.followUps.filter { it.done }.forEach { f ->
+            if (de.protokollki.data.DecisionTracker.markDone(f.meetingId, f.taskId, "Umgesetzt laut Besprechung „${m.title}“ vom $date")) return@forEach
             val origin = MeetingRepository.get(f.meetingId) ?: return@forEach
             if (origin.tasks.any { it.id == f.taskId && !it.done }) {
                 TaskTracker.setDone(f.meetingId, f.taskId, true, "Erledigt laut Besprechung „${m.title}“ vom $date")

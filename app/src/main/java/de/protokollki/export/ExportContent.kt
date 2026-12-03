@@ -1,8 +1,16 @@
 package de.protokollki.export
 
+import de.protokollki.data.ApprovalStatus
+import de.protokollki.data.Freigabe
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingNote
+import de.protokollki.engine.MeetingContext
+import de.protokollki.data.MeetingVersion
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
+import de.protokollki.engine.Lang
+import de.protokollki.i18n.Texts
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,15 +38,37 @@ internal sealed class Block {
         val rows: List<List<String>>,
         /** relative Spaltenbreiten, Summe 1 */
         val weights: List<Float>,
+        /** Aufgaben-Tabelle (Text-Export als Liste) */
+        val tasks: Boolean = false,
     ) : Block()
-    data class Utterance(val speaker: String, val time: String, val text: String) : Block()
+    data class Utterance(val speaker: String, val time: String, val text: String, val marked: Boolean = false) : Block()
+    /** Notiz der Protokollführung („Notiz (03:15): …“). */
+    data class Remark(val label: String, val text: String) : Block()
+    /**
+     * Foto zu einer Stelle: [file] = absoluter Pfad (null: Bild nicht verfügbar oder im anonymisierten Export
+     * weggelassen), [caption] = Beschriftung, [ocr] = erkannter Text (gekürzt).
+     */
+    data class Image(val file: String?, val caption: String, val ocr: String = "") : Block()
     data class Note(val text: String) : Block()
     /** Unterschriftsfeld formaler Protokolle: je Rolle eine Linie mit „Ort, Datum“ und der Rolle darunter. */
-    data class Signatures(val lines: List<SignatureLine>) : Block()
+    data class Signatures(
+        val lines: List<SignatureLine>,
+        val placeDate: String = SIGNATURE_PLACE_DATE,
+        val signedMark: String = SIGNED_MARK,
+    ) : Block()
+    /** Freigabevermerk ([lines]) und Text für die Fußzeile von PDF/Word ([footer]). */
+    data class Approval(val lines: List<String>, val footer: String) : Block()
 }
 
 /** Eine Unterschriftszeile: Rolle (z. B. „Sitzungsleitung“) und, falls bekannt, der Name. */
-internal data class SignatureLine(val role: String, val name: String = "") {
+internal data class SignatureLine(
+    val role: String,
+    val name: String = "",
+    /** Unterschrift auf dem Bildschirm (Base64-PNG), leer = Linie zum Unterschreiben. */
+    val image: String = "",
+    /** „Berlin, 03.12.2026“ – Ort und Datum der Unterschrift (statt „Ort, Datum“). */
+    val signed: String = "",
+) {
     /** „Sitzungsleitung (Anna Schmidt)“ bzw. nur die Rolle. */
     val label: String get() = if (name.isBlank()) role else "$role (${name.trim()})"
 }
@@ -46,6 +76,8 @@ internal data class SignatureLine(val role: String, val name: String = "") {
 internal const val SIGNATURE_LINE = "______________________________"
 internal const val SIGNATURE_PLACE_DATE = "Ort, Datum"
 internal const val MINUTE_TAKER_ROLE = "Protokollführung"
+/** Text-/Markdown-Ausgabe: an Stelle der Linie, wenn auf dem Bildschirm unterschrieben wurde. */
+internal const val SIGNED_MARK = "[unterschrieben]"
 
 /**
  * Bezeichnung der Leitung in formalen Protokollen ([Meeting.chair]): die erste Unterschriftsrolle
@@ -54,6 +86,10 @@ internal const val MINUTE_TAKER_ROLE = "Protokollführung"
 fun chairRole(t: ProtocolTemplate): String =
     t.signatures.firstOrNull { it != MINUTE_TAKER_ROLE } ?: "Leitung"
 
+/** Wie [chairRole] für eingebaute oder eigene Vorlagen. */
+fun chairRole(c: TemplateChoice): String =
+    c.signatures.firstOrNull { it != MINUTE_TAKER_ROLE } ?: "Leitung"
+
 /** Formale Vorlagen erhalten Kopfblock und Unterschriftsfeld; „Allgemein“ bleibt wie bisher. */
 val ProtocolTemplate.isFormal: Boolean get() = this != ProtocolTemplate.ALLGEMEIN
 
@@ -61,6 +97,11 @@ internal val TASK_HEADER = listOf("Nr.", "Aufgabe", "Verantwortlich", "Frist", "
 internal val TASK_WEIGHTS = listOf(0.07f, 0.45f, 0.2f, 0.16f, 0.12f)
 
 internal const val AGENDA_HEADING = "Tagesordnung"
+internal const val NOTES_HEADING = "Notizen und Fotos"
+internal const val MARK_SIGN = "★"
+/** Vermerk, wenn bei der Aufnahme auf die Aufnahme hingewiesen wurde (wie pc/pkpc/export.py); eine erfasste
+ *  Einwilligung (Meeting.consent, [consentNote]) ersetzt ihn, damit nichts doppelt im Protokoll steht. */
+const val CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
 internal const val FOLLOWUP_HEADING = "Stand offener Aufgaben aus früheren Besprechungen"
 internal val FOLLOWUP_HEADER = listOf("Aufgabe", "Verantwortlich", "Stand")
 internal val FOLLOWUP_WEIGHTS = listOf(0.58f, 0.24f, 0.18f)
@@ -72,18 +113,25 @@ internal fun participants(m: Meeting): List<String> {
     return names.filter { it.isNotBlank() }.distinct()
 }
 
-internal fun formatDate(epochMs: Long, tz: TimeZone = TimeZone.getDefault()): String {
+internal fun formatDate(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
+    if (lang == Lang.EN) {
+        val f = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.UK)
+        f.timeZone = tz
+        return f.format(Date(epochMs))
+    }
     val f = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY)
     f.timeZone = tz
     return f.format(Date(epochMs)) + " Uhr"
 }
 
-/** Dauer lesbar: „45 Sek.“, „12 Min.“, „1 Std. 5 Min.“. */
-internal fun formatDuration(sec: Float): String {
+/** Dauer lesbar: „45 Sek.“, „12 Min.“, „1 Std. 5 Min.“ (englisch „45 sec“, „12 min“, „1 h 5 min“). */
+internal fun formatDuration(sec: Float, lang: Lang = Lang.DE): String {
     val total = if (sec.isNaN() || sec < 0f) 0 else Math.round(sec)
-    if (total < 60) return "$total Sek."
+    val en = lang == Lang.EN
+    if (total < 60) return if (en) "$total sec" else "$total Sek."
     val h = total / 3600
     val min = (total % 3600) / 60
+    if (en) return if (h > 0) "$h h $min min" else "$min min"
     return if (h > 0) "$h Std. $min Min." else "$min Min."
 }
 
@@ -108,67 +156,126 @@ internal fun sanitizeFileName(title: String): String {
     return cut.ifBlank { "Protokoll" }
 }
 
-internal fun taskRows(m: Meeting): List<List<String>> = m.tasks.mapIndexed { i, t ->
+internal fun taskRows(m: Meeting, lang: Lang = Lang.DE): List<List<String>> = m.tasks.mapIndexed { i, t ->
     listOf(
         "${i + 1}",
         t.text,
-        t.owner.ifBlank { "offen" },
-        t.due.ifBlank { "offen" },
+        Texts.openValue(t.owner.ifBlank { "offen" }, lang),
+        Texts.openValue(t.due.ifBlank { "offen" }, lang),
         if (t.done) "✓" else "",
     )
 }
 
-internal fun followUpRows(m: Meeting): List<List<String>> =
+internal fun followUpRows(m: Meeting, lang: Lang = Lang.DE): List<List<String>> =
     m.followUps.filter { it.text.isNotBlank() }.map { f ->
         listOf(
             f.text.trim(),
-            f.owner.trim().ifBlank { "offen" },
-            if (f.done) "erledigt" else "offen",
+            Texts.openValue(f.owner.trim().ifBlank { "offen" }, lang),
+            Texts.t(lang, if (f.done) "erledigt" else "offen"),
         )
     }
 
-/** „01.01.1970“ */
-internal fun formatDay(epochMs: Long, tz: TimeZone = TimeZone.getDefault()): String {
-    val f = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+/** „01.01.1970“ (englisch „1 Jan 1970“) */
+internal fun formatDay(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
+    val f = if (lang == Lang.EN) SimpleDateFormat("d MMM yyyy", Locale.UK) else SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
     f.timeZone = tz
     return f.format(Date(epochMs))
 }
 
-/** „14:00 – 15:02 Uhr“ (Beginn bis Ende der Aufnahme), ohne Dauer nur „14:00 Uhr“. */
-internal fun formatTimeRange(epochMs: Long, durationSec: Float, tz: TimeZone = TimeZone.getDefault()): String {
+/** „14:00 – 15:02 Uhr“ (Beginn bis Ende der Aufnahme), ohne Dauer nur „14:00 Uhr“; englisch ohne „Uhr“. */
+internal fun formatTimeRange(epochMs: Long, durationSec: Float, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
     val f = SimpleDateFormat("HH:mm", Locale.GERMANY)
     f.timeZone = tz
     val start = f.format(Date(epochMs))
+    val unit = if (lang == Lang.EN) "" else " Uhr"
     val dur = if (durationSec.isNaN() || durationSec < 60f) 0L else Math.round(durationSec.toDouble()) * 1000L
-    return if (dur <= 0L) "$start Uhr" else "$start – ${f.format(Date(epochMs + dur))} Uhr"
+    return if (dur <= 0L) "$start$unit" else "$start – ${f.format(Date(epochMs + dur))}$unit"
 }
 
 /** Kopf formaler Protokolle; leere Angaben entfallen. */
 internal fun formalHeader(m: Meeting, organization: String, tz: TimeZone): List<Block.Meta> {
+    val lang = m.lang
     val meta = mutableListOf<Block.Meta>()
     fun add(label: String, value: String) {
-        if (value.isNotBlank()) meta += Block.Meta(label, value.trim())
+        if (value.isNotBlank()) meta += Block.Meta(Texts.t(lang, label), value.trim())
     }
     add("Einrichtung", organization)
-    add("Datum", formatDay(m.createdAt, tz))
-    add("Uhrzeit", formatTimeRange(m.createdAt, m.durationSec, tz))
+    add("Datum", formatDay(m.createdAt, tz, lang))
+    add("Uhrzeit", formatTimeRange(m.createdAt, m.durationSec, tz, lang))
     add("Ort", m.location)
-    add(chairRole(m.template), m.chair)
+    val t = m.templateChoice
+    add(chairRole(t), m.chair)
     add(MINUTE_TAKER_ROLE, m.minuteTaker)
-    add("Teilnehmende", participants(m).joinToString(", "))
+    if (t.showParticipants) add("Teilnehmende", participants(m).joinToString(", "))
     return meta
 }
 
-/** Unterschriftszeilen der Vorlage, Namen aus Leitung/Protokollführung vorbelegt. */
-internal fun signatureLines(m: Meeting): List<SignatureLine> {
-    val chair = chairRole(m.template)
-    return m.template.signatures.map { role ->
-        val name = when (role) {
+/** Notiz oder Foto als Block: Beschriftung mit Zeitpunkt in der Besprechungssprache. */
+internal fun noteBlock(n: MeetingNote, lang: Lang, photoFile: (MeetingNote) -> String?): Block {
+    val time = formatTimestamp(n.atSec)
+    return if (n.isPhoto) {
+        val label = Texts.f(lang, "Foto ({0})", time)
+        Block.Image(photoFile(n), if (n.text.isBlank()) label else "$label: ${n.text.trim()}",
+            MeetingContext.clip(n.ocr, 600))
+    } else Block.Remark(Texts.f(lang, "Notiz ({0})", time), n.text.trim())
+}
+
+/** Unterschriftszeilen der Vorlage, Namen aus Leitung/Protokollführung vorbelegt; Rollen in der Besprechungssprache. */
+internal fun signatureLines(m: Meeting, tz: TimeZone = TimeZone.getDefault()): List<SignatureLine> {
+    val t = m.templateChoice
+    val chair = chairRole(t)
+    val roles = if (t.signatures.isEmpty() && m.approval.signatures.any { it.role == "Protokollführung" })
+        Freigabe.roles(t.signatures) else t.signatures
+    return roles.map { role ->
+        val sig = m.approval.signatureFor(role)
+        val name = sig?.name?.takeIf { it.isNotBlank() } ?: when (role) {
             MINUTE_TAKER_ROLE -> m.minuteTaker
             chair -> m.chair
             else -> ""
         }
-        SignatureLine(role, name.trim())
+        val signed = if (sig == null) "" else listOf(sig.place.trim(), formatDay(sig.at, tz, m.lang))
+            .filter { it.isNotEmpty() }.joinToString(", ")
+        SignatureLine(Texts.t(m.lang, role), name.trim(), sig?.image.orEmpty(), signed)
+    } + otherSignatures(m, roles, tz)
+}
+
+/** Unterschriften ohne passende Rolle der Vorlage (z. B. am PC freigegeben): als „Unterschrift“ mit Namen. */
+private fun otherSignatures(m: Meeting, roles: List<String>, tz: TimeZone): List<SignatureLine> {
+    val a = m.approval
+    val label = Texts.t(m.lang, "Unterschrift")
+    val extra = a.signatures.filter { it.role !in roles }.map {
+        SignatureLine(label, it.name.trim(), it.image, listOf(it.place.trim(), if (it.at > 0) formatDay(it.at, tz, m.lang) else "")
+            .filter { x -> x.isNotEmpty() }.joinToString(", "))
+    }
+    val single = if (a.signature.isNotEmpty() && a.approved)
+        listOf(SignatureLine(label, a.by.trim(), a.signature, if (a.at > 0) formatDay(a.at, tz, m.lang) else "")) else emptyList()
+    return single + extra
+}
+
+/** Freigabevermerk und Fußzeile; null im Entwurf. */
+internal fun approvalBlock(m: Meeting, tz: TimeZone = TimeZone.getDefault()): Block.Approval? {
+    val a = m.approval
+    val lang = m.lang
+    // Nach der Freigabe geändert (z. B. Datei bearbeitet): kein gültiger Freigabevermerk
+    if (a.status == ApprovalStatus.FREIGEGEBEN && a.contentHash != Freigabe.contentHash(m)) {
+        return Block.Approval(listOf(Texts.t(lang, "Entwurf (geändert nach Freigabe)")), Texts.t(lang, "Entwurf (geändert nach Freigabe)"))
+    }
+    return when (a.status) {
+        ApprovalStatus.FREIGEGEBEN -> {
+            val by = a.by.ifBlank { a.signatures.firstOrNull()?.name.orEmpty() }
+            val first = if (by.isBlank()) Texts.f(lang, "Freigegeben am {0}.", formatDate(a.at, tz, lang))
+            else Texts.f(lang, "Freigegeben am {0} durch {1}.", formatDate(a.at, tz, lang), by)
+            Block.Approval(
+                listOf(first, Texts.f(lang, "Prüfsumme (SHA-256): {0}", a.contentHash),
+                    Texts.t(lang, "Spätere Änderungen am Inhalt sind an einer anderen Prüfsumme erkennbar.")),
+                Texts.f(lang, "Freigegeben {0} · SHA-256 {1}", formatDay(a.at, tz, lang), Freigabe.shortHash(a.contentHash)),
+            )
+        }
+        ApprovalStatus.ZUR_FREIGABE -> Block.Approval(
+            listOf(Texts.t(lang, "Entwurf – zur Freigabe vorgelegt, noch nicht freigegeben.")),
+            Texts.t(lang, "Entwurf – nicht freigegeben"),
+        )
+        else -> null
     }
 }
 
@@ -180,74 +287,122 @@ internal fun buildBlocks(
     m: Meeting,
     tz: TimeZone = TimeZone.getDefault(),
     organization: String = "",
+    /** Bilddatei einer Foto-Notiz (null: kein Bild, z. B. anonymisierter Export). */
+    photoFile: (MeetingNote) -> String? = { null },
 ): List<Block> {
     val b = mutableListOf<Block>()
-    val formal = m.template.isFormal
+    val template = m.templateChoice
+    val formal = template.isFormal
+    // Überschriften in der Besprechungssprache (Deutsch: Texte unverändert)
+    val lang = m.lang
+    fun t(de: String) = Texts.t(lang, de)
     if (formal) {
-        b += Block.Title(m.template.documentTitle, m.title.ifBlank { "Besprechung" })
+        b += Block.Title(t(template.documentTitle), m.title.ifBlank { t("Besprechung") })
         b += formalHeader(m, organization, tz)
     } else {
-        b += Block.Title(m.mode.label, m.title.ifBlank { "Besprechung" })
-        b += Block.Meta("Datum", formatDate(m.createdAt, tz))
-        b += Block.Meta("Dauer", formatDuration(m.durationSec))
-        b += Block.Meta("Teilnehmende", participants(m).joinToString(", ").ifBlank { "–" })
+        b += Block.Title(t(m.mode.label), m.title.ifBlank { t("Besprechung") })
+        b += Block.Meta(t("Datum"), formatDate(m.createdAt, tz, lang))
+        b += Block.Meta(t("Dauer"), formatDuration(m.durationSec, lang))
+        b += Block.Meta(t("Teilnehmende"), participants(m).joinToString(", ").ifBlank { "–" })
     }
     b += Block.Divider
 
     val agenda = m.agenda.map { it.trim() }.filter { it.isNotEmpty() }
     if (agenda.isNotEmpty()) {
-        b += Block.Heading(AGENDA_HEADING)
+        b += Block.Heading(t(AGENDA_HEADING))
         agenda.forEachIndexed { i, a -> b += Block.Numbered(i + 1, a) }
     }
 
     fun tasks() {
-        b += Block.Heading("Aufgaben")
-        if (m.tasks.isEmpty()) b += Block.Paragraph("Keine Aufgaben erfasst.")
-        else b += Block.Table(TASK_HEADER, taskRows(m), TASK_WEIGHTS)
-        val follow = followUpRows(m)
+        b += Block.Heading(t("Aufgaben"))
+        if (m.tasks.isEmpty()) b += Block.Paragraph(t("Keine Aufgaben erfasst."))
+        else b += Block.Table(TASK_HEADER.map { t(it) }, taskRows(m, lang), TASK_WEIGHTS, tasks = true)
+        val follow = followUpRows(m, lang)
         if (follow.isNotEmpty()) {
-            b += Block.Heading(FOLLOWUP_HEADING)
-            b += Block.Table(FOLLOWUP_HEADER, follow, FOLLOWUP_WEIGHTS)
+            b += Block.Heading(t(FOLLOWUP_HEADING))
+            b += Block.Table(FOLLOWUP_HEADER.map { t(it) }, follow, FOLLOWUP_WEIGHTS)
         }
     }
+
+    fun noteBlocks(list: List<MeetingNote>) = list.forEach { n -> b += noteBlock(n, lang, photoFile) }
 
     when (m.mode) {
         ProtocolMode.ERGEBNIS -> {
             val s = m.summary
-            b += Block.Heading("Zusammenfassung")
-            b += Block.Paragraph(s.overview.trim().ifBlank { "Noch keine Zusammenfassung vorhanden." })
+            // Notizen und Fotos beim Thema mit den nächstgelegenen Belegen, sonst im eigenen Abschnitt
+            val placed = MeetingContext.placeInTopics(s, m.segments, m.notes)
+            b += Block.Heading(t("Zusammenfassung"))
+            b += Block.Paragraph(s.overview.trim().ifBlank { t("Noch keine Zusammenfassung vorhanden.") })
 
-            b += Block.Heading("Besprochene Themen")
-            if (s.topics.isEmpty()) b += Block.Paragraph("Keine")
-            s.topics.forEach { t ->
-                b += Block.SubHeading(t.title.ifBlank { "Thema" })
-                t.points.filter { it.isNotBlank() }.forEach { b += Block.Bullet(it.trim()) }
+            b += Block.Heading(t("Besprochene Themen"))
+            if (s.topics.isEmpty()) b += Block.Paragraph(t("Keine"))
+            s.topics.forEach { tp ->
+                b += Block.SubHeading(tp.title.ifBlank { t("Thema") })
+                tp.points.filter { it.isNotBlank() }.forEach { b += Block.Bullet(it.trim()) }
+                noteBlocks(placed[s.topics.indexOf(tp)].orEmpty())
+            }
+            placed[-1]?.takeIf { it.isNotEmpty() }?.let {
+                b += Block.Heading(t(NOTES_HEADING))
+                noteBlocks(it)
             }
 
-            b += Block.Heading("Beschlüsse")
+            b += Block.Heading(t("Beschlüsse"))
             val decisions = s.decisions.filter { it.isNotBlank() }
-            if (decisions.isEmpty()) b += Block.Paragraph("Keine")
+            if (decisions.isEmpty()) b += Block.Paragraph(t("Keine"))
             decisions.forEachIndexed { i, d -> b += Block.Numbered(i + 1, d.trim()) }
 
-            b += Block.Heading("Offene Punkte")
+            b += Block.Heading(t("Offene Punkte"))
             val open = s.openPoints.filter { it.isNotBlank() }
-            if (open.isEmpty()) b += Block.Paragraph("Keine")
+            if (open.isEmpty()) b += Block.Paragraph(t("Keine"))
             open.forEach { b += Block.Bullet(it.trim()) }
 
             tasks()
         }
         ProtocolMode.WORT -> {
             tasks()
-            b += Block.Heading("Wortlaut")
-            if (m.segments.isEmpty()) b += Block.Paragraph("Kein Transkript vorhanden.")
-            m.segments.filter { it.text.isNotBlank() }.forEach { seg ->
-                b += Block.Utterance(m.speakerName(seg.speakerId), formatTimestamp(seg.start), seg.text.trim())
+            b += Block.Heading(t("Wortlaut"))
+            if (m.segments.isEmpty()) b += Block.Paragraph(t("Kein Transkript vorhanden."))
+            val marked = m.highlightedSegmentIndices()
+            // Notizen und Fotos an ihrer Stelle im Wortlaut (vor dem ersten Beitrag, der danach beginnt)
+            val pending = m.notes.sortedBy { it.atSec }.toMutableList()
+            m.segments.forEachIndexed { i, seg ->
+                if (seg.text.isBlank()) return@forEachIndexed
+                while (pending.isNotEmpty() && pending.first().atSec < seg.start) noteBlocks(listOf(pending.removeAt(0)))
+                b += Block.Utterance(m.speakerName(seg.speakerId), formatTimestamp(seg.start), seg.text.trim(), i in marked)
+            }
+            if (pending.isNotEmpty()) {
+                if (m.segments.isEmpty()) b += Block.Heading(t(NOTES_HEADING))
+                noteBlocks(pending)
             }
         }
     }
-    if (formal && m.template.signatures.isNotEmpty()) b += Block.Signatures(signatureLines(m))
-    b += Block.Note(FOOTER_NOTE)
+    if ((formal && template.signatures.isNotEmpty()) || m.approval.signatures.isNotEmpty() ||
+        (m.approval.approved && m.approval.signature.isNotEmpty())) {
+        b += Block.Signatures(signatureLines(m, tz), t(SIGNATURE_PLACE_DATE), t(SIGNED_MARK))
+    }
+    // Einwilligungsvermerk: erfasste Einwilligung, sonst der Hinweis-Vermerk aus dem Aufnahme-Dialog
+    (consentNote(m, tz) ?: t(CONSENT_SENTENCE).takeIf { m.consentNoted })?.let { b += Block.Paragraph(it) }
+    approvalBlock(m, tz)?.let { b += it }
+    b += Block.Note(t(FOOTER_NOTE))
     return b
+}
+
+/**
+ * Einwilligungsvermerk am Ende des Protokolls (gleicher Wortlaut wie pc/pkpc/approval.py, consent_note):
+ * „Einwilligung der Anwesenden eingeholt am 03.12.2026 14:05 (gesprochen, 0:00–0:12)“ bzw.
+ * „… (abgehakt: Anna, Ben)“. null = keine Einwilligung erfasst.
+ */
+internal fun consentNote(m: Meeting, tz: TimeZone = TimeZone.getDefault()): String? {
+    val c = m.consent ?: return null
+    val at = if (c.at > 0) " am " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).also { it.timeZone = tz }.format(Date(c.at)) else ""
+    val head = "Einwilligung der Anwesenden eingeholt$at"
+    fun mmss(sec: Float): String {
+        val t = if (sec.isNaN() || sec < 0f) 0 else sec.toInt()
+        return "${t / 60}:${"%02d".format(t % 60)}"
+    }
+    if (c.method == de.protokollki.data.MeetingConsent.METHOD_SPOKEN) return "$head (gesprochen, ${mmss(c.audioStart)}–${mmss(c.audioEnd)})"
+    val names = c.participants.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+    return if (names.isEmpty()) "$head (abgehakt)" else "$head (abgehakt: $names)"
 }
 
 // ------------------------------------------------------------------ Text / Markdown
@@ -272,13 +427,15 @@ internal fun renderPlainText(blocks: List<Block>): String {
             is Block.Paragraph -> sb.append(bl.text).append('\n')
             is Block.Bullet -> sb.append("• ").append(bl.text).append('\n')
             is Block.Numbered -> sb.append(bl.number).append(". ").append(bl.text).append('\n')
-            is Block.Table -> if (bl.header == TASK_HEADER) {
+            is Block.Table -> if (bl.tasks || bl.header == TASK_HEADER) {
                 bl.rows.forEach { r ->
-                    // Aufgaben-Tabelle als gut lesbare Liste
+                    // Aufgaben-Tabelle als gut lesbare Liste (Beschriftungen aus dem Tabellenkopf)
                     sb.append(r.getOrElse(0) { "" }).append(". ").append(r.getOrElse(1) { "" }).append('\n')
-                    sb.append("   Verantwortlich: ").append(r.getOrElse(2) { "" })
-                        .append(" · Frist: ").append(r.getOrElse(3) { "" })
-                    if (r.getOrElse(4) { "" }.isNotBlank()) sb.append(" · erledigt ✓")
+                    sb.append("   ").append(bl.header.getOrElse(2) { "Verantwortlich" }).append(": ").append(r.getOrElse(2) { "" })
+                        .append(" · ").append(bl.header.getOrElse(3) { "Frist" }).append(": ").append(r.getOrElse(3) { "" })
+                    if (r.getOrElse(4) { "" }.isNotBlank()) {
+                        sb.append(" · ").append(bl.header.getOrElse(4) { "Erledigt" }.lowercase(Locale.GERMANY)).append(" ✓")
+                    }
                     sb.append('\n')
                 }
             } else {
@@ -292,8 +449,13 @@ internal fun renderPlainText(blocks: List<Block>): String {
                     sb.append('\n')
                 }
             }
-            is Block.Utterance -> sb.append(bl.speaker).append(" [").append(bl.time).append("]: ")
+            is Block.Utterance -> sb.append(if (bl.marked) "$MARK_SIGN " else "").append(bl.speaker).append(" [").append(bl.time).append("]: ")
                 .append(bl.text).append("\n\n")
+            is Block.Remark -> sb.append(bl.label).append(": ").append(bl.text).append('\n')
+            is Block.Image -> {
+                sb.append('[').append(bl.caption).append(']').append('\n')
+                if (bl.ocr.isNotBlank()) sb.append("   ").append(bl.ocr).append('\n')
+            }
             is Block.Note -> {
                 trimBlankLines(sb)
                 sb.append("\n\n---\n").append(bl.text).append('\n')
@@ -302,10 +464,16 @@ internal fun renderPlainText(blocks: List<Block>): String {
                 trimBlankLines(sb)
                 sb.append('\n')
                 bl.lines.forEach { l ->
-                    sb.append("\n\n\n").append(SIGNATURE_LINE).append('\n')
-                    sb.append(SIGNATURE_PLACE_DATE).append('\n')
+                    if (l.image.isNotEmpty()) sb.append("\n\n").append(bl.signedMark).append('\n')
+                    else sb.append("\n\n\n").append(SIGNATURE_LINE).append('\n')
+                    sb.append(l.signed.ifEmpty { bl.placeDate }).append('\n')
                     sb.append(l.label).append('\n')
                 }
+            }
+            is Block.Approval -> {
+                trimBlankLines(sb)
+                sb.append("\n\n")
+                bl.lines.forEach { sb.append(it).append('\n') }
             }
         }
     }
@@ -371,8 +539,19 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
             }
             is Block.Utterance -> {
                 endList()
+                if (bl.marked) sb.append(MARK_SIGN).append(' ')
                 sb.append("**").append(mdEscape(bl.speaker)).append("** [").append(bl.time).append("]: ")
                     .append(mdEscape(bl.text)).append("\n\n")
+            }
+            is Block.Remark -> {
+                endList()
+                sb.append("> **").append(mdEscape(bl.label)).append(":** ").append(mdEscape(bl.text)).append("\n\n")
+            }
+            is Block.Image -> {
+                endList()
+                sb.append("> *").append(mdEscape(bl.caption)).append('*')
+                if (bl.ocr.isNotBlank()) sb.append("  \n> ").append(mdEscape(bl.ocr))
+                sb.append("\n\n")
             }
             is Block.Note -> {
                 endList()
@@ -386,14 +565,64 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
                 endList()
                 // Eine Zeile nur aus Unterstrichen wäre in Markdown eine Trennlinie – daher maskiert
                 bl.lines.forEach { l ->
-                    sb.append("\n").append(mdEscape(SIGNATURE_LINE)).append("  \n")
-                    sb.append(mdEscape(SIGNATURE_PLACE_DATE)).append("  \n")
+                    if (l.image.isNotEmpty()) sb.append("\n*").append(mdEscape(bl.signedMark)).append("*  \n")
+                    else sb.append("\n").append(mdEscape(SIGNATURE_LINE)).append("  \n")
+                    sb.append(mdEscape(l.signed.ifEmpty { bl.placeDate })).append("  \n")
                     sb.append("**").append(mdEscape(l.role)).append("**")
                     if (l.name.isNotBlank()) sb.append(" (").append(mdEscape(l.name)).append(')')
                     sb.append("\n\n")
                 }
             }
+            is Block.Approval -> {
+                endList()
+                bl.lines.forEach { sb.append("*").append(mdEscape(it)).append("*  \n") }
+                sb.append('\n')
+            }
         }
     }
     return sb.toString()
+}
+
+// ------------------------------------------------------------------ weitere Fassungen
+
+/** Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ (wie pc/pkpc/export.py). */
+internal fun versionFileBase(m: Meeting, v: MeetingVersion): String =
+    sanitizeFileName("${sanitizeFileName(m.title)} (${de.protokollki.engine.Versions.label(v)})")
+
+private val MD_NUM = Regex("^([0-9]{1,3})[.)]\\s+(.*)$")
+
+/**
+ * Fassung als eigene Abschnitte (eigenes Dokument): Titel, Datum, Text (Überschriften „##“,
+ * Listen „-“/„1.“), Hinweis. Übersetzungen tragen Art und Titel übersetzt in der ersten Zeile.
+ */
+internal fun versionBlocks(m: Meeting, v: MeetingVersion, tz: TimeZone = TimeZone.getDefault()): List<Block> {
+    var lines = v.text.trim().split("\n")
+    val first = lines.firstOrNull()?.trim().orEmpty()
+    val kind: String
+    val title: String
+    if (first.startsWith("# ") && first.contains(": ")) {
+        kind = first.substring(2).substringBefore(": ")
+        title = first.substring(2).substringAfter(": ")
+        lines = lines.drop(1)
+    } else {
+        kind = de.protokollki.engine.Versions.label(v)
+        title = m.title.ifBlank { "Besprechung" }
+    }
+    val b = mutableListOf<Block>(Block.Title(kind, title),
+        Block.Meta("Datum", SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).apply { timeZone = tz }.format(Date(m.createdAt))),
+        Block.Divider)
+    for (raw in lines) {
+        val line = raw.trim()
+        if (line.isEmpty()) continue
+        val num = MD_NUM.find(line)
+        b += when {
+            line.startsWith("### ") -> Block.SubHeading(line.substring(4).trim())
+            line.startsWith("## ") || line.startsWith("# ") -> Block.Heading(line.trimStart('#').trim())
+            line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> Block.Bullet(line.substring(2).trim())
+            num != null -> Block.Numbered(num.groupValues[1].toInt(), num.groupValues[2].trim())
+            else -> Block.Paragraph(line)
+        }
+    }
+    b += Block.Note(FOOTER_NOTE)
+    return b
 }

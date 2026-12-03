@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,7 @@ fun SourceChip(m: Meeting, ref: Int, onCite: (Int) -> Unit, modifier: Modifier =
     ) {
         Icon(
             if (audio) Icons.Filled.PlayArrow else Icons.Filled.FormatQuote,
-            contentDescription = if (audio) "Quelle abspielen" else "Quelle anzeigen",
+            contentDescription = if (audio) tr("Quelle abspielen") else tr("Quelle anzeigen"),
             tint = cs.primary,
             modifier = Modifier.size(13.dp),
         )
@@ -96,7 +97,7 @@ fun QuoteCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (imported) "Zitat aus dem Originaltext" else "Zitat · ",
+                    if (imported) tr("Zitat aus dem Originaltext") else tr("Zitat · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = cs.inverseOnSurface.copy(alpha = 0.7f),
                 )
@@ -120,7 +121,7 @@ fun QuoteCard(
                 }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = "Schließen", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Close, contentDescription = tr("Schließen"), modifier = Modifier.size(18.dp))
                 }
             }
             Text(
@@ -134,7 +135,7 @@ fun QuoteCard(
             Row(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onShowInTranscript) {
-                    Text(if (imported) "Im Originaltext zeigen" else "Im Transkript zeigen", color = cs.inversePrimary)
+                    Text(if (imported) tr("Im Originaltext zeigen") else tr("Im Transkript zeigen"), color = cs.inversePrimary)
                 }
             }
         }

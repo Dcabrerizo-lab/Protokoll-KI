@@ -15,6 +15,7 @@ import de.protokollki.data.AppSettings
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.engine.DiskSpace
+import de.protokollki.engine.LiveTranscriber
 import de.protokollki.service.ProcessingService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,8 @@ data class RecState(
     val elapsedMs: Long = 0,
     val levels: List<Float> = emptyList(), // letzte ~120 Pegel 0..1
     val highlights: List<Float> = emptyList(), // markierte Stellen dieser Aufnahme (Sekunden)
+    val phoneCall: Boolean = false,            // Modus „Telefonat (Lautsprecher)“
+    val callOnDevice: Boolean = false,         // auf diesem Handy läuft gerade ein Anruf (Android liefert dann Stille)
 )
 
 /**
@@ -52,6 +55,23 @@ object Recorder {
     private val _state = MutableStateFlow(RecState())
     val state: StateFlow<RecState> = _state.asStateFlow()
 
+    /**
+     * Nur für Tests (Debug-Intent, Gerätetests): statt des Mikrofons wird diese WAV-Datei (16 kHz / mono /
+     * PCM16) im Takt der Echtzeit × [testSpeed] „aufgenommen“ – mit allem, was dazugehört (Pause,
+     * Live-Mitschrift, Abschluss). Am Dateiende endet die Aufnahme wie mit „Fertig“.
+     */
+    @Volatile var testSource: File? = null
+
+    /**
+     * Nächste Aufnahme als Telefonat (Lautsprecher): zwei Sprecher, Vorlage „Telefonat“, ohne Rauschunterdrückung
+     * (sie dämpft die Stimme aus dem Lautsprecher) und mit Verstärkung. Wird von [start] zurückgesetzt.
+     */
+    @Volatile var requestPhoneCall: Boolean = false
+
+    /** Verstärkung im Telefonat-Modus (Lautsprecherstimme ist leiser als Stimmen im Raum). */
+    internal const val PHONE_GAIN = 2.5f
+    @Volatile var testSpeed: Float = 1f
+
     @Volatile private var paused = false
     @Volatile private var stopRequested = false
     @Volatile private var appContext: Context? = null
@@ -65,14 +85,20 @@ object Recorder {
 
         // Eine noch abschließende vorige Aufnahme kurz abwarten
         thread?.let { if (it.isAlive) runCatching { it.join(2000) } }
+        // Aufnahme hat Vorrang: Vorberechnung des Sprachmodells (Hintergrund) abbrechen
+        de.protokollki.engine.LlmPrewarm.cancel()
 
         val ctx = context.applicationContext
         appContext = ctx
-        val title = "Besprechung " +
+        val phone = requestPhoneCall
+        requestPhoneCall = false
+        val title = (if (phone) "Telefonat " else "Besprechung ") +
             SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
         val created = MeetingRepository.create(title, MeetingStatus.RECORDING)
         val mode = AppSettings.state.value.defaultMode
-        MeetingRepository.update(created.id) { it.copy(mode = mode) }
+        MeetingRepository.update(created.id) {
+            if (phone) it.copy(mode = mode, phoneCall = true, expectedSpeakers = 2) else it.copy(mode = mode)
+        }
         val id = created.id
 
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) !=
@@ -95,7 +121,7 @@ object Recorder {
 
         paused = false
         stopRequested = false
-        _state.value = RecState(meetingId = id, active = true)
+        _state.value = RecState(meetingId = id, active = true, phoneCall = phone)
         try {
             ContextCompat.startForegroundService(
                 ctx,
@@ -126,13 +152,13 @@ object Recorder {
      * speichert sie sofort in der Besprechung. Liefert die Sekunde oder null, wenn keine Aufnahme läuft.
      * Ein zweites Tippen innerhalb von 1,5 s zählt nicht doppelt.
      */
-    fun mark(): Float? {
+    fun mark(at: Float? = null): Float? {
         val s = _state.value
         val id = s.meetingId
         if (!s.active || id == null) return null
-        val sec = s.elapsedMs / 1000f
+        val sec = at ?: (s.elapsedMs / 1000f)
         val last = s.highlights.lastOrNull()
-        if (last != null && sec - last < 1.5f) return last
+        if (last != null && kotlin.math.abs(sec - last) < 1.5f) return last
         _state.update { if (it.meetingId == id) it.copy(highlights = it.highlights + sec) else it }
         MeetingRepository.update(id) { m -> m.copy(highlights = (m.highlights + sec).distinct().sorted()) }
         return sec
@@ -163,7 +189,8 @@ object Recorder {
         if (!s.active || id == null || stopRequested) return false
         if (thread != null) return true
         if (appContext == null) appContext = service.applicationContext
-        val t = Thread({ captureLoop(id) }, "ProtokollKI-Aufnahme")
+        val source = testSource
+        val t = Thread({ if (source != null) fileCaptureLoop(id, source, testSpeed) else captureLoop(id) }, "ProtokollKI-Aufnahme")
         t.priority = Thread.MAX_PRIORITY
         thread = t
         t.start()
@@ -202,14 +229,19 @@ object Recorder {
             )
             if (minBuf <= 0) throw IllegalStateException("Das Mikrofon unterstützt 16 kHz nicht.")
             val bufBytes = maxOf(minBuf, CHUNK * 2 * 4)
+            appContext?.let { MicChoice.beginRouting(it) }   // gewähltes Mikrofon (Bluetooth: Sprechverbindung)
 
             var rec = createRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, bufBytes)
                 ?: createRecord(MediaRecorder.AudioSource.MIC, bufBytes)
                 ?: throw IllegalStateException("Das Mikrofon konnte nicht geöffnet werden.")
             record = rec
 
-            // Rauschunterdrückung an (falls vorhanden), automatische Verstärkung bleibt aus.
-            if (NoiseSuppressor.isAvailable()) {
+            // Rauschunterdrückung an (falls vorhanden), automatische Verstärkung bleibt aus. Im Telefonat-Modus
+            // aus: sie hält die Stimme aus dem Lautsprecher oft für Störgeräusch.
+            val phone = _state.value.phoneCall
+            val audioManager = appContext?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+            var nextCallCheck = 0L
+            if (!phone && NoiseSuppressor.isAvailable()) {
                 val effect: NoiseSuppressor? = try {
                     NoiseSuppressor.create(rec.audioSessionId)
                 } catch (e: Exception) {
@@ -227,12 +259,14 @@ object Recorder {
 
             val w = WavWriter(File(meeting.audioFile))
             writer = w
+            startLive(id, meeting.audioFile)
             rec.startRecording()
             if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 throw IllegalStateException(
                     "Das Mikrofon wird gerade von einer anderen App verwendet.",
                 )
             }
+            MicChoice.noteRouted(rec)
 
             val buf = ShortArray(CHUNK)
             val levels = ArrayDeque<Float>(MAX_LEVELS + 1)
@@ -276,6 +310,15 @@ object Recorder {
                 }
                 // Pausiert: weiterlesen (Puffer leeren), aber nichts schreiben – Zeit bleibt stehen.
                 if (n == 0 || paused) continue
+                if (phone) {
+                    applyGain(buf, n, PHONE_GAIN)
+                    // Etwa jede Sekunde: Anruf auf diesem Handy? Dann nimmt Android für andere Apps nur Stille auf.
+                    if (samples >= nextCallCheck) {
+                        nextCallCheck = samples + RATE
+                        val inCall = audioManager?.mode == android.media.AudioManager.MODE_IN_CALL
+                        if (inCall != _state.value.callOnDevice) _state.update { it.copy(callOnDevice = inCall) }
+                    }
+                }
                 w.write(buf, n)
                 samples += n
                 levels.addLast(levelFromPcm16(buf, n))
@@ -297,8 +340,89 @@ object Recorder {
             runCatching { record?.release() }
             runCatching { ns?.release() }
             runCatching { writer?.close() }
+            runCatching { MicChoice.endRouting(appContext) }
         }
         // Was tatsächlich auf der Platte steht (bei "Speicher voll" evtl. weniger als gelesen)
+        writer?.let { samples = minOf(samples, it.samplesWritten) }
+        finish(id, samples, error)
+    }
+
+    /** Verstärkt PCM16 mit weicher Begrenzung (keine harten Übersteuerungen). */
+    internal fun applyGain(buf: ShortArray, n: Int, gain: Float) {
+        for (i in 0 until n) {
+            val x = buf[i] * gain / 32768f
+            // tanh-ähnliche Kennlinie: bis ~0,5 nahezu linear, darüber sanft gegen 1
+            val y = if (x > 0.5f) 0.5f + (x - 0.5f) / (1f + (x - 0.5f) * 2f)
+            else if (x < -0.5f) -0.5f + (x + 0.5f) / (1f - (x + 0.5f) * 2f)
+            else x
+            buf[i] = (y.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+        }
+    }
+
+    /** Live-Mitschrift zur Aufnahme starten; darf die Aufnahme nie stören. */
+    private fun startLive(id: String, audioFile: String) {
+        val ctx = appContext ?: return
+        runCatching { LiveTranscriber.start(ctx, id, audioFile) }
+            .onFailure { Log.w(TAG, "Live-Mitschrift nicht gestartet", it) }
+    }
+
+    /** Wie [captureLoop], aber aus einer Datei statt vom Mikrofon (nur Tests, siehe [testSource]). */
+    private fun fileCaptureLoop(id: String, source: File, speed: Float) {
+        var samples = 0L
+        var error: String? = null
+        var writer: WavWriter? = null
+        try {
+            val meeting = MeetingRepository.get(id) ?: throw IllegalStateException("Besprechung nicht gefunden.")
+            val info = WavIO.checkedInfo(source)
+            if (info.format != 1 || info.channels != 1 || info.sampleRate != RATE || info.bitsPerSample != 16) {
+                throw IllegalStateException("Testquelle muss 16 kHz / mono / PCM16 sein.")
+            }
+            val w = WavWriter(File(meeting.audioFile))
+            writer = w
+            startLive(id, meeting.audioFile)
+            val levels = ArrayDeque<Float>(MAX_LEVELS + 1)
+            val buf = ShortArray(CHUNK)
+            val bytes = ByteArray(CHUNK * 2)
+            var consumed = 0L
+            val t0 = System.nanoTime()
+            val factor = speed.coerceIn(0.1f, 100f)
+            java.io.RandomAccessFile(source, "r").use { raf ->
+                raf.seek(info.dataOffset)
+                var left = info.dataSize / 2
+                while (!stopRequested && left > 0) {
+                    val n = minOf(CHUNK.toLong(), left).toInt()
+                    raf.readFully(bytes, 0, n * 2)
+                    for (i in 0 until n) {
+                        buf[i] = ((bytes[2 * i].toInt() and 0xFF) or (bytes[2 * i + 1].toInt() shl 8)).toShort()
+                    }
+                    left -= n
+                    consumed += n
+                    // Takt wie ein Mikrofon: erst liefern, wenn die Zeit dafür vergangen ist
+                    val due = t0 + (consumed * 1_000_000_000.0 / RATE / factor).toLong()
+                    val wait = (due - System.nanoTime()) / 1_000_000
+                    if (wait > 0) Thread.sleep(wait)
+                    if (paused) continue
+                    w.write(buf, n)
+                    samples += n
+                    levels.addLast(levelFromPcm16(buf, n))
+                    while (levels.size > MAX_LEVELS) levels.removeFirst()
+                    val snapshot = levels.toList()
+                    _state.update {
+                        if (it.meetingId == id && it.active) it.copy(elapsedMs = samples * 1000L / RATE, levels = snapshot) else it
+                    }
+                }
+            }
+            // Dateiende: wie „Fertig“
+            if (!stopRequested) {
+                stopRequested = true
+                _state.update { if (it.meetingId == id) it.copy(active = false, paused = false) else it }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Aufnahmefehler (Testquelle)", e)
+            error = e.message ?: "Unbekannter Fehler bei der Aufnahme."
+        } finally {
+            runCatching { writer?.close() }
+        }
         writer?.let { samples = minOf(samples, it.samplesWritten) }
         finish(id, samples, error)
     }
@@ -332,7 +456,7 @@ object Recorder {
         val r = AudioRecord(
             source, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufBytes,
         )
-        if (r.state == AudioRecord.STATE_INITIALIZED) r else {
+        if (r.state == AudioRecord.STATE_INITIALIZED) r.also { MicChoice.applyTo(appContext, it) } else {
             r.release(); null
         }
     } catch (e: Exception) {
@@ -344,6 +468,10 @@ object Recorder {
     private fun finish(id: String, samples: Long, error: String?) {
         val ctx = appContext
         val duration = samples / RATE.toFloat()
+        // Live-Mitschrift: bei anschließender Verarbeitung weiterarbeiten, bis diese übernimmt
+        runCatching {
+            LiveTranscriber.recordingFinished(id, samples, continueAfter = samples > 0L && AppSettings.state.value.autoProcess)
+        }
         if (samples <= 0L) {
             markError(id, error ?: "Die Aufnahme ist leer.")
         } else {

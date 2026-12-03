@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,7 @@ fun ModelSetCard(
             RadioButton(selected = selected, onClick = onClick, enabled = enabled)
             Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(set.label, style = MaterialTheme.typography.titleMedium)
+                    Text(tr(set.label), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         formatGb(set.downloadBytes),
@@ -76,13 +77,13 @@ fun ModelSetCard(
                     )
                 }
                 Text(
-                    "(${set.fitsFor})",
+                    "(${tr(set.fitsFor)})",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.primary,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    set.description,
+                    tr(set.description),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                 )
@@ -90,12 +91,12 @@ fun ModelSetCard(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (recommended) {
-                            TinyBadge("Empfohlen", Icons.Filled.Star, cs.tertiary)
+                            TinyBadge(tr("Empfohlen"), Icons.Filled.Star, cs.tertiary)
                         }
                         if (installed) {
-                            TinyBadge("Installiert", Icons.Filled.CheckCircle, successColor())
+                            TinyBadge(tr("Installiert"), Icons.Filled.CheckCircle, successColor())
                         } else if (selected) {
-                            TinyBadge("Download nötig", Icons.Filled.CloudDownload, cs.onSurfaceVariant)
+                            TinyBadge(tr("Download nötig"), Icons.Filled.CloudDownload, cs.onSurfaceVariant)
                         }
                     }
                 }

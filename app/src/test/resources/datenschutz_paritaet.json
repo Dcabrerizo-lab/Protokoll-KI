@@ -1,0 +1,716 @@
+{
+ "_info": "Paritätstest App/PC für Löschfristen (RetentionRules.kt / core.Retention) und Schwärzen (Redactor.kt / redact.py). Geprüft von pc/tests/test_datenschutz_paritaet.py und app/src/test/java/de/protokollki/privacy/DatenschutzParitaetTest.kt.",
+ "now": 1800000000000,
+ "retention": [
+  {
+   "name": "audio_abgelaufen",
+   "meeting": {
+    "id": "r1",
+    "title": "t",
+    "createdAt": 1796544000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 0,
+   "expect": "audio"
+  },
+  {
+   "name": "besprechung_abgelaufen",
+   "meeting": {
+    "id": "r2",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "meeting"
+  },
+  {
+   "name": "freigegeben_nur_audio",
+   "meeting": {
+    "id": "r3",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false,
+    "approval": {
+     "status": "freigegeben",
+     "by": "A",
+     "at": 1,
+     "contentHash": ""
+    }
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "audio"
+  },
+  {
+   "name": "freigegeben_audio_schon_weg",
+   "meeting": {
+    "id": "r4",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": true,
+    "approval": {
+     "status": "freigegeben",
+     "by": "A",
+     "at": 1,
+     "contentHash": ""
+    }
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "none"
+  },
+  {
+   "name": "zur_freigabe_wird_geloescht",
+   "meeting": {
+    "id": "r5",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false,
+    "approval": {
+     "status": "zur_freigabe",
+     "by": "A",
+     "at": 1,
+     "contentHash": ""
+    }
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "meeting"
+  },
+  {
+   "name": "nicht_automatisch_loeschen",
+   "meeting": {
+    "id": "r6",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false,
+    "keep": true
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "none"
+  },
+  {
+   "name": "laufende_aufnahme",
+   "meeting": {
+    "id": "r7",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "RECORDING",
+    "segments": [],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 90,
+   "expect": "none"
+  },
+  {
+   "name": "wartet_auf_verarbeitung",
+   "meeting": {
+    "id": "r8",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "QUEUED",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 90,
+   "expect": "none"
+  },
+  {
+   "name": "transkribiert_gerade",
+   "meeting": {
+    "id": "r9",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "TRANSCRIBING",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 90,
+   "expect": "none"
+  },
+  {
+   "name": "unverarbeitet_ganz",
+   "meeting": {
+    "id": "r10",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "RECORDED",
+    "segments": [],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 90,
+   "expect": "meeting"
+  },
+  {
+   "name": "unverarbeitet_audio_bleibt",
+   "meeting": {
+    "id": "r11",
+    "title": "t",
+    "createdAt": 1765440000000,
+    "audioFile": "",
+    "status": "RECORDED",
+    "segments": [],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 0,
+   "expect": "none"
+  },
+  {
+   "name": "fehler_ganz",
+   "meeting": {
+    "id": "r12",
+    "title": "t",
+    "createdAt": 1791360000000,
+    "audioFile": "",
+    "status": "ERROR",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 0,
+   "meetingDays": 90,
+   "expect": "meeting"
+  },
+  {
+   "name": "zukunft",
+   "meeting": {
+    "id": "r13",
+    "title": "t",
+    "createdAt": 1800432000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 1,
+   "meetingDays": 90,
+   "expect": "none"
+  },
+  {
+   "name": "grenze_genau",
+   "meeting": {
+    "id": "r14",
+    "title": "t",
+    "createdAt": 1792224000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 0,
+   "meetingDays": 90,
+   "expect": "meeting"
+  },
+  {
+   "name": "grenze_davor",
+   "meeting": {
+    "id": "r15",
+    "title": "t",
+    "createdAt": 1792310400000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 0,
+   "meetingDays": 90,
+   "expect": "none"
+  },
+  {
+   "name": "alles_aus",
+   "meeting": {
+    "id": "r16",
+    "title": "t",
+    "createdAt": 1454400000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 1.0,
+      "t": "Hallo"
+     }
+    ],
+    "audioDeleted": false
+   },
+   "audioDays": 0,
+   "meetingDays": 0,
+   "expect": "none"
+  },
+  {
+   "name": "ohne_transkript_audio_bleibt",
+   "meeting": {
+    "id": "r17",
+    "title": "t",
+    "createdAt": 1796544000000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [],
+    "audioDeleted": false
+   },
+   "audioDays": 30,
+   "meetingDays": 0,
+   "expect": "none"
+  }
+ ],
+ "meeting": {
+  "id": "x1",
+  "title": "Fallbesprechung Anna Müller",
+  "createdAt": 1800000000000,
+  "audioFile": "",
+  "status": "DONE",
+  "sensitiveTerms": [
+   "Anna Müller",
+   "Frau Dr. Weber",
+   "Diabetes"
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Person 1"
+   },
+   {
+    "id": 1,
+    "name": "Jonas Becker"
+   }
+  ],
+  "agenda": [
+   "Bericht zu Frau Müller"
+  ],
+  "location": "Praxis Weber",
+  "chair": "Frau Dr. Weber",
+  "minuteTaker": "Jonas Becker",
+  "segments": [
+   {
+    "s": 0,
+    "a": 0.0,
+    "b": 4.0,
+    "t": "Frau Müller rief gestern an, Tel. 0171 1234567, Mail anna.mueller@example.org."
+   },
+   {
+    "s": 1,
+    "a": 4.0,
+    "b": 8.0,
+    "t": "Müllers Diabetes ist gut eingestellt. Sie wohnt Hauptstraße 5, 10115 Berlin."
+   },
+   {
+    "s": 0,
+    "a": 8.0,
+    "b": 12.0,
+    "t": "Geb. 01.02.1950, IBAN DE89 3704 0044 0532 0130 00, Termin am 07.11.2026 um 10 Uhr."
+   },
+   {
+    "s": 1,
+    "a": 12.0,
+    "b": 15.0,
+    "t": "Jonas Becker übernimmt den Anruf bei Dr. Weber. Anna kommt am Montag."
+   }
+  ],
+  "summary": {
+   "overview": "Besprechung zu Anna Müller und ihrem Diabetes.",
+   "topics": [
+    {
+     "title": "Versorgung",
+     "points": [
+      "Frau Dr. Weber prüft die Werte",
+      "Lange Wartezeit"
+     ],
+     "refs": []
+    }
+   ],
+   "decisions": [
+    "Müller erhält Schulung"
+   ],
+   "openPoints": [
+    "Rückruf an 030/123456"
+   ]
+  },
+  "tasks": [
+   {
+    "text": "Termin mit Anna Müller vereinbaren",
+    "owner": "Jonas Becker",
+    "due": "Montag",
+    "done": false,
+    "id": "t1"
+   }
+  ],
+  "consent": {
+   "method": "abgehakt",
+   "at": 1800000000000,
+   "participants": [
+    "Anna Müller",
+    "Jonas Becker"
+   ],
+   "text": "",
+   "audioStart": 0.0,
+   "audioEnd": 0.0
+  }
+ },
+ "redaction": [
+  {
+   "name": "begriffe_der_besprechung",
+   "terms": null,
+   "extra": [],
+   "keep": [],
+   "expect": [
+    "Fallbesprechung Person A",
+    "Bericht zu Person A",
+    "Person 1",
+    "Jonas Becker",
+    "Besprechung zu Person A und ihrem [geschwärzt].",
+    "Versorgung",
+    "Person B prüft die Werte",
+    "Lange Wartezeit",
+    "Person A erhält Schulung",
+    "Rückruf an [Telefon]",
+    "Termin mit Person A vereinbaren",
+    "Jonas Becker",
+    "Montag",
+    "Person A rief gestern an, Tel. [Telefon], Mail [E-Mail].",
+    "Person As [geschwärzt] ist gut eingestellt. Sie wohnt [Adresse].",
+    "Geb. [Geburtsdatum], IBAN [IBAN], Termin am 07.11.2026 um 10 Uhr.",
+    "Jonas Becker übernimmt den Anruf bei Person B. Person A kommt am Montag.",
+    "Praxis Person B",
+    "Person B",
+    "Jonas Becker",
+    "Person A",
+    "Jonas Becker"
+   ],
+   "preview": [
+    [
+     "Anna Müller",
+     "Person A"
+    ],
+    [
+     "Müller",
+     "Person A"
+    ],
+    [
+     "Diabetes",
+     "[geschwärzt]"
+    ],
+    [
+     "Weber",
+     "Person B"
+    ],
+    [
+     "030/123456",
+     "[Telefon]"
+    ],
+    [
+     "anna.mueller@example.org",
+     "[E-Mail]"
+    ],
+    [
+     "0171 1234567",
+     "[Telefon]"
+    ],
+    [
+     "Hauptstraße 5, 10115 Berlin",
+     "[Adresse]"
+    ],
+    [
+     "DE89 3704 0044 0532 0130 00",
+     "[IBAN]"
+    ],
+    [
+     "01.02.1950",
+     "[Geburtsdatum]"
+    ],
+    [
+     "Anna",
+     "Person A"
+    ]
+   ]
+  },
+  {
+   "name": "auswahl_und_stehen_lassen",
+   "terms": [
+    "Anna Müller",
+    "Jonas Becker"
+   ],
+   "extra": [],
+   "keep": [
+    "0171 1234567",
+    "Diabetes"
+   ],
+   "expect": [
+    "Fallbesprechung Person A",
+    "Bericht zu Person A",
+    "Person 1",
+    "Person B",
+    "Besprechung zu Person A und ihrem Diabetes.",
+    "Versorgung",
+    "Frau Dr. Weber prüft die Werte",
+    "Lange Wartezeit",
+    "Person A erhält Schulung",
+    "Rückruf an [Telefon]",
+    "Termin mit Person A vereinbaren",
+    "Person B",
+    "Montag",
+    "Person A rief gestern an, Tel. 0171 1234567, Mail [E-Mail].",
+    "Person As Diabetes ist gut eingestellt. Sie wohnt [Adresse].",
+    "Geb. [Geburtsdatum], IBAN [IBAN], Termin am 07.11.2026 um 10 Uhr.",
+    "Person B übernimmt den Anruf bei Dr. Weber. Person A kommt am Montag.",
+    "Praxis Weber",
+    "Frau Dr. Weber",
+    "Person B",
+    "Person A",
+    "Person B"
+   ],
+   "preview": [
+    [
+     "Anna Müller",
+     "Person A"
+    ],
+    [
+     "Müller",
+     "Person A"
+    ],
+    [
+     "Jonas Becker",
+     "Person B"
+    ],
+    [
+     "030/123456",
+     "[Telefon]"
+    ],
+    [
+     "anna.mueller@example.org",
+     "[E-Mail]"
+    ],
+    [
+     "Hauptstraße 5, 10115 Berlin",
+     "[Adresse]"
+    ],
+    [
+     "DE89 3704 0044 0532 0130 00",
+     "[IBAN]"
+    ],
+    [
+     "01.02.1950",
+     "[Geburtsdatum]"
+    ],
+    [
+     "Anna",
+     "Person A"
+    ]
+   ]
+  },
+  {
+   "name": "mit_zusatzbegriff",
+   "terms": null,
+   "extra": [
+    "Praxis Weber"
+   ],
+   "keep": [],
+   "expect": [
+    "Fallbesprechung Person A",
+    "Bericht zu Person A",
+    "Person 1",
+    "Jonas Becker",
+    "Besprechung zu Person A und ihrem [geschwärzt].",
+    "Versorgung",
+    "Person B prüft die Werte",
+    "Lange Wartezeit",
+    "Person A erhält Schulung",
+    "Rückruf an [Telefon]",
+    "Termin mit Person A vereinbaren",
+    "Jonas Becker",
+    "Montag",
+    "Person A rief gestern an, Tel. [Telefon], Mail [E-Mail].",
+    "Person As [geschwärzt] ist gut eingestellt. Sie wohnt [Adresse].",
+    "Geb. [Geburtsdatum], IBAN [IBAN], Termin am 07.11.2026 um 10 Uhr.",
+    "Jonas Becker übernimmt den Anruf bei Person B. Person A kommt am Montag.",
+    "[geschwärzt]",
+    "Person B",
+    "Jonas Becker",
+    "Person A",
+    "Jonas Becker"
+   ],
+   "preview": [
+    [
+     "Anna Müller",
+     "Person A"
+    ],
+    [
+     "Müller",
+     "Person A"
+    ],
+    [
+     "Diabetes",
+     "[geschwärzt]"
+    ],
+    [
+     "Weber",
+     "Person B"
+    ],
+    [
+     "030/123456",
+     "[Telefon]"
+    ],
+    [
+     "anna.mueller@example.org",
+     "[E-Mail]"
+    ],
+    [
+     "0171 1234567",
+     "[Telefon]"
+    ],
+    [
+     "Hauptstraße 5, 10115 Berlin",
+     "[Adresse]"
+    ],
+    [
+     "DE89 3704 0044 0532 0130 00",
+     "[IBAN]"
+    ],
+    [
+     "01.02.1950",
+     "[Geburtsdatum]"
+    ],
+    [
+     "Anna",
+     "Person A"
+    ],
+    [
+     "Praxis Weber",
+     "[geschwärzt]"
+    ]
+   ]
+  }
+ ],
+ "suggested": [
+  [
+   "Anna Müller",
+   "Erkannt"
+  ],
+  [
+   "Frau Dr. Weber",
+   "Erkannt"
+  ],
+  [
+   "Diabetes",
+   "Erkannt"
+  ],
+  [
+   "Jonas Becker",
+   "Teilnehmende"
+  ]
+ ]
+}

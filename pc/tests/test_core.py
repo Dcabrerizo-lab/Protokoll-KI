@@ -122,6 +122,24 @@ def test_exports(tmp_path):
     assert "Sitzungsprotokoll" in md and "Sitzungsleitung" in md and "Dienstplan anpassen" in md
 
 
+def test_addressed_names_like_app():
+    own = ["Schmidt", "Yilmaz", "Krüger", "Pflegekasse", "Becker"]
+    assert v.correct("Und Herr Jemats organisiert den Rollator.", own) == "Und Herr Yilmaz organisiert den Rollator."
+    assert v.correct("Frau Böcker, können Sie das?", own) == "Frau Becker, können Sie das?"
+    assert v.correct("Herr Matz kommt morgen.", own) == "Herr Matz kommt morgen."
+    assert v.correct("Frau Jansen ruft an.", own) == "Frau Jansen ruft an."
+    assert v.correct("Herr Wart, ne?", ["Wagner"]) == "Herr Wart, ne?"
+    assert v.correct("Die Jemats kommen.", own) == "Die Jemats kommen."
+    assert v.correct("Herr Jemats", ["Yilmaz", "Jilmatz"]) == "Herr Jemats"
+    assert v.sound("Yilmaz") == "jilmats"
+
+
+def test_placeholder_from_prompt_pattern_is_dropped():
+    assert g.split_ref("Angebote bis Freitag einholen [Zeilennummer]", 10) == ("Angebote bis Freitag einholen", -1)
+    assert g.split_ref("Angebote einholen [Nr.] [3]", 10) == ("Angebote einholen", 3)
+    assert g.split_ref("Zitat [sic]", 10) == ("Zitat [sic]", -1)
+
+
 def test_social_templates():
     from pkpc.model import TEMPLATES, template_of
     for name, label in [("HILFEPLANGESPRAECH", "Hilfeplangespräch"), ("TEAMSITZUNG", "Teamsitzung"),

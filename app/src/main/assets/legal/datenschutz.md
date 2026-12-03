@@ -18,7 +18,10 @@ Alle diese Daten liegen nur im privaten Speicher der App auf Ihrem Gerät. Sie w
 
 ## Berechtigungen
 - Mikrofon: nur für Aufnahmen, die Sie selbst starten.
-- Benachrichtigungen und Vordergrunddienst: Anzeige laufender Aufnahmen, Verarbeitung und Downloads.
+- Benachrichtigungen und Vordergrunddienst: Anzeige laufender Aufnahmen, Verarbeitung und Downloads sowie (abschaltbar) Erinnerungen an fällige Aufgaben.
+- Kalender (nur lesen, optional): nur wenn Sie „Kalender lesen“ in den Einstellungen einschalten. Beim Start einer Aufnahme liest die App den laufenden oder nächsten Termin, um Titel, Namen der Teilnehmenden und Tagesordnung vorzuschlagen. Gespeichert wird nur, was Sie übernehmen, E-Mail-Adressen nie. Termine in den Kalender trägt die App nicht selbst ein: „In Kalender“ öffnet Ihre Kalender-App zum Bestätigen.
+- Bluetooth/Audio-Einstellungen: nur um ein gewähltes Headset-Mikrofon für die Dauer der Aufnahme zu verbinden.
+- Start nach Neustart des Geräts: nur um die tägliche Erinnerung neu zu planen.
 - Biometrie / Displaysperre: nur für die optionale App-Sperre; Fingerabdruck- oder Gesichtsdaten erhält die App nicht.
 - Internet: für den einmaligen Download der KI-Modelle und, nur wenn Sie selbst einen Hausserver koppeln, für die Verbindung zu diesem Server im eigenen Netz.
 

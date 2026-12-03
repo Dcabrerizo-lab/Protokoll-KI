@@ -28,16 +28,21 @@ object Redactor {
     const val ADDRESS = "[Adresse]"
 
     /** Kopie der Besprechung mit geschwärzten Texten; `sensitiveTerms` wird geleert. */
-    fun redact(m: Meeting, extraTerms: List<String>): Meeting =
-        applyPlan(m, planFor(m, extraTerms), null)
+    fun redact(m: Meeting, extraTerms: List<String>): Meeting = redact(m, RedactionChoice(extra = extraTerms))
+
+    /** Wie [redact], mit Auswahl aus der Vorschau („Geschwärzt exportieren“, wie redact.redact am PC). */
+    fun redact(m: Meeting, choice: RedactionChoice): Meeting = applyPlan(m, planFor(m, choice), null)
 
     /**
      * Was beim Schwärzen ersetzt würde: (Original → Ersatz), je Fundstelle einmal
      * (ohne Unterscheidung der Groß-/Kleinschreibung), in Reihenfolge des Auftretens.
      */
-    fun preview(m: Meeting, extraTerms: List<String>): List<Pair<String, String>> {
+    fun preview(m: Meeting, extraTerms: List<String>): List<Pair<String, String>> =
+        preview(m, RedactionChoice(extra = extraTerms))
+
+    fun preview(m: Meeting, choice: RedactionChoice): List<Pair<String, String>> {
         val found = LinkedHashMap<String, Pair<String, String>>()
-        applyPlan(m, planFor(m, extraTerms)) { original, replacement ->
+        applyPlan(m, planFor(m, choice)) { original, replacement ->
             val key = normalize(original)
             if (key.isNotEmpty() && !found.containsKey(key)) found[key] = original to replacement
         }
@@ -48,32 +53,95 @@ object Redactor {
     fun redactText(text: String, terms: List<String>, participantNames: List<String> = emptyList()): String =
         RedactionPlan.build(terms, participantNames).apply(text, null)
 
-    private fun planFor(m: Meeting, extraTerms: List<String>): RedactionPlan =
-        RedactionPlan.build(m.sensitiveTerms + extraTerms, m.speakers.map { it.name })
+    /** Schwärzt einzelne Texte mit demselben Plan wie [redact] (gleiche „Person A“ usw., z. B. für Unterschriften). */
+    fun textRedactor(m: Meeting, choice: RedactionChoice): (String) -> String {
+        val plan = planFor(m, choice)
+        return { s -> plan.apply(s, null) }
+    }
 
+    /** Herkunft eines Vorschlags für „Geschwärzt exportieren“. */
+    const val SOURCE_DETECTED = "Erkannt"
+    const val SOURCE_PARTICIPANTS = "Teilnehmende"
+
+    private val GENERIC_SPEAKER = Regex(
+        "^(?:person|sprecher(?:in)?|speaker|teilnehmer(?:in)?)\\s*\\d+$|^ich$", RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Vorschlag für „Geschwärzt exportieren“ (wie redact.suggested_terms am PC): erkannte sensible Begriffe
+     * und die Namen der Teilnehmenden (auch Leitung und Protokollführung). Allgemeine Namen wie
+     * „Person 2“ bleiben weg. Ergebnis: (Begriff, Herkunft).
+     */
+    fun suggestedTerms(m: Meeting): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        val seen = HashSet<String>()
+        fun add(term: String?, source: String) {
+            val t = (term ?: "").replace(WHITESPACE, " ").trim()
+            if (t.length >= 2 && normalize(t) !in seen && !GENERIC_SPEAKER.matches(t)) {
+                seen += normalize(t)
+                out += t to source
+            }
+        }
+        m.sensitiveTerms.forEach { add(it, SOURCE_DETECTED) }
+        m.speakers.forEach { add(it.name, SOURCE_PARTICIPANTS) }
+        add(m.chair, SOURCE_PARTICIPANTS)
+        add(m.minuteTaker, SOURCE_PARTICIPANTS)
+        return out
+    }
+
+    private fun planFor(m: Meeting, choice: RedactionChoice): RedactionPlan =
+        RedactionPlan.build((choice.terms ?: m.sensitiveTerms) + choice.extra, m.speakers.map { it.name })
+            .also { plan -> plan.keep = choice.keep.filter { it.isNotBlank() }.map(::normalize).toSet() }
+
+    /**
+     * Alle Texte in derselben Reihenfolge wie _apply_plan in pc/pkpc/redact.py (Vorschau in gleicher
+     * Reihenfolge); Notizen (am PC nicht geschwärzt) zum Schluss.
+     */
     private fun applyPlan(m: Meeting, plan: RedactionPlan, sink: ((String, String) -> Unit)?): Meeting {
         fun r(s: String): String = plan.apply(s, sink)
+        fun summary(s: de.protokollki.data.Summary) = s.copy(
+            overview = r(s.overview),
+            topics = s.topics.map { t -> t.copy(title = r(t.title), points = t.points.map(::r)) },
+            decisions = s.decisions.map(::r),
+            openPoints = s.openPoints.map(::r),
+        )
+        fun task(t: de.protokollki.data.TaskItem) =
+            t.copy(text = r(t.text), owner = r(t.owner), due = r(t.due), doneNote = t.doneNote?.let(::r))
         return m.copy(
             title = r(m.title),
             agenda = m.agenda.map(::r),
             speakers = m.speakers.map { it.copy(name = plan.speakerName(it.name, sink)) },
-            summary = m.summary.copy(
-                overview = r(m.summary.overview),
-                topics = m.summary.topics.map { t -> t.copy(title = r(t.title), points = t.points.map(::r)) },
-                decisions = m.summary.decisions.map(::r),
-                openPoints = m.summary.openPoints.map(::r),
-            ),
-            tasks = m.tasks.map {
-                it.copy(text = r(it.text), owner = r(it.owner), due = r(it.due), doneNote = it.doneNote?.let(::r))
-            },
+            summary = summary(m.summary),
+            tasks = m.tasks.map(::task),
             followUps = m.followUps.map { it.copy(text = r(it.text), owner = r(it.owner)) },
             segments = m.segments.map { it.copy(text = r(it.text)) },
             error = m.error?.let(::r),
+            location = r(m.location),
+            chair = r(m.chair),
+            minuteTaker = r(m.minuteTaker),
+            versions = m.versions.map { v ->
+                v.copy(role = r(v.role), text = r(v.text), summary = v.summary?.let(::summary), tasks = v.tasks.map(::task))
+            },
+            // Einwilligung: die Namen stünden sonst im Vermerk des Exports
+            consent = m.consent?.let { c -> c.copy(participants = c.participants.map(::r), text = r(c.text)) },
+            // Fotos selbst lassen sich nicht schwärzen: der geschwärzte Export lässt sie weg (Exporter)
+            notes = m.notes.map { it.copy(text = r(it.text), ocr = r(it.ocr)) },
             progressText = "",
             sensitiveTerms = emptyList(),
         )
     }
 }
+
+/**
+ * Auswahl für das Schwärzen: [terms] ersetzt die Begriffe der Besprechung (null = `sensitiveTerms`),
+ * [extra] kommt dazu (z. B. „Immer schwärzen“), [keep] = Fundstellen, die stehen bleiben (in der Vorschau
+ * abgewählt, z. B. die Telefonnummer der eigenen Einrichtung). Wie terms/extra_terms/keep in redact.py.
+ */
+data class RedactionChoice(
+    val terms: List<String>? = null,
+    val extra: List<String> = emptyList(),
+    val keep: Set<String> = emptySet(),
+)
 
 private val WHITESPACE = Regex("\\s+")
 
@@ -126,17 +194,23 @@ internal object PiiPatterns {
             "(?:[ /-]*\\d){4,12}(?!\\p{N})",
     )
 
-    fun apply(text: String, sink: ((String, String) -> Unit)?): String {
-        var t = text
-        t = email.replace(t) { sink?.invoke(it.value, Redactor.EMAIL); Redactor.EMAIL }
-        t = iban.replace(t) { sink?.invoke(it.value, Redactor.IBAN); Redactor.IBAN }
-        t = birthdate.replace(t) {
-            sink?.invoke(it.groupValues[2], Redactor.BIRTHDATE)
-            it.groupValues[1] + Redactor.BIRTHDATE
+    /** [keep]: normalisierte Fundstellen, die stehen bleiben (in der Vorschau abgewählt). */
+    fun apply(text: String, sink: ((String, String) -> Unit)?, keep: Set<String> = emptySet()): String {
+        fun sub(re: Regex, repl: String, t: String): String = re.replace(t) {
+            if (normalize(it.value) in keep) it.value
+            else { sink?.invoke(it.value.trim(), repl); repl }
         }
-        t = address.replace(t) { sink?.invoke(it.value.trim(), Redactor.ADDRESS); Redactor.ADDRESS }
-        t = phone.replace(t) { sink?.invoke(it.value.trim(), Redactor.PHONE); Redactor.PHONE }
-        return t
+        var t = sub(email, Redactor.EMAIL, text)
+        t = sub(iban, Redactor.IBAN, t)
+        t = birthdate.replace(t) {
+            if (normalize(it.groupValues[2]) in keep) it.value
+            else {
+                sink?.invoke(it.groupValues[2], Redactor.BIRTHDATE)
+                it.groupValues[1] + Redactor.BIRTHDATE
+            }
+        }
+        t = sub(address, Redactor.ADDRESS, t)
+        return sub(phone, Redactor.PHONE, t)
     }
 }
 
@@ -148,16 +222,19 @@ internal class RedactionPlan private constructor(
 ) {
     data class Target(val replacement: String, val person: Boolean)
 
+    /** Normalisierte Fundstellen, die stehen bleiben (in der Vorschau abgewählt). */
+    var keep: Set<String> = emptySet()
+
     fun apply(text: String, sink: ((String, String) -> Unit)?): String {
         if (text.isBlank()) return text
-        val t = PiiPatterns.apply(text, sink)
+        val t = PiiPatterns.apply(text, sink, keep)
         val re = termRegex ?: return t
         return re.replace(t) { mr ->
             val prefix = mr.groupValues[1]
             val core = mr.groupValues[2]
             val genitive = mr.groupValues[3].isNotEmpty()
             val target = targets[normalize(core)]
-            if (target == null) {
+            if (target == null || normalize(core) in keep) {
                 mr.value
             } else {
                 sink?.invoke(core.replace(WHITESPACE, " "), target.replacement)
@@ -171,6 +248,7 @@ internal class RedactionPlan private constructor(
     fun speakerName(name: String, sink: ((String, String) -> Unit)?): String {
         val re = termRegex ?: return name
         val mr = re.find(name) ?: return name
+        if (normalize(name) in keep || normalize(mr.groupValues[2]) in keep) return name
         val target = targets[normalize(mr.groupValues[2])] ?: return name
         sink?.invoke(name.trim(), target.replacement)
         return target.replacement

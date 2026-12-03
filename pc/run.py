@@ -4,6 +4,7 @@
   ProtokollKI.exe datei.protokoll Datei übernehmen (auch per Doppelklick / „Öffnen mit“)
   ProtokollKI.exe --cli AUDIO     ohne Fenster auswerten (für automatische Tests)
   ProtokollKI --hausserver        als Hausserver für Handys und PCs im eigenen Netz (pkpc/hausserver.py)
+  ProtokollKI --mcp               lokaler MCP-Server (stdin/stdout, nur lesend) für KI-Programme (docs/anbindungen.md)
 """
 from __future__ import annotations
 
@@ -103,10 +104,14 @@ def cli(args: list[str]) -> int:
     src = Path(args[0])
     template = args[1] if len(args) > 1 else "ALLGEMEIN"
     s = catalog.recommended()
-    if not catalog.is_installed(s):
-        print(f"Lade KI-Modelle ({s.id}) …", flush=True)
+    # PK_FACH=1: auch das Zusatzpaket „Fachbegriffe genauer“ laden und nutzen; PK_BRANCHE: Arbeitsfeld
+    packs = [s] + ([catalog.FACH] if os.environ.get("PK_FACH") == "1" else [])
+    for pack in packs:
+        if catalog.is_installed(pack):
+            continue
+        print(f"Lade KI-Modelle ({pack.id}) …", flush=True)
         d = catalog.Downloader()
-        d.start(s)
+        d.start(pack)
         while d.snapshot()["running"] or not d.snapshot()["finished"]:
             if d.snapshot()["error"]:
                 print(d.snapshot()["error"])
@@ -116,6 +121,8 @@ def cli(args: list[str]) -> int:
             time.sleep(2)
     store = core.SettingsStore(app_data())
     store.update(model_set=s.id)
+    if os.environ.get("PK_BRANCHE"):
+        store.update(branche=os.environ["PK_BRANCHE"])
     lib = core.Library(app_data())
     proc = core.Processor(lib, store, documents_dir())
     m, done = core.import_file(lib, src, template)
@@ -140,7 +147,7 @@ def cli(args: list[str]) -> int:
     files = lib.extra.get(m.id, {}).get("files") or proc.write_outputs(m)
     result = {"segments": len(m.segments), "speakers": len(m.speakers), "tasks": [t.__dict__ for t in m.tasks],
                       "overview": m.summary.overview, "topics": [t.title for t in m.summary.topics],
-                      "files": files}
+                      "files": files, "timing": lib.extra.get(m.id, {}).get("timing", {})}
     print(json.dumps(result, ensure_ascii=False, indent=1))
     if os.environ.get("PK_CLI_OUT"):
         Path(os.environ["PK_CLI_OUT"]).write_text(json.dumps(result, ensure_ascii=False, indent=1), "utf-8")
@@ -149,6 +156,9 @@ def cli(args: list[str]) -> int:
 
 def main() -> int:
     args = sys.argv[1:]
+    if args and args[0] == "--mcp":                   # MCP über stdin/stdout: stdout bleibt dem Protokoll
+        from pkpc import mcp
+        return mcp.main(args[1:])
     if sys.stdout is None or sys.stderr is None:      # Programm ohne Konsole (Windows)
         from pkpc.paths import app_data
         out = open(app_data() / "konsole.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
@@ -201,12 +211,12 @@ def main() -> int:
     app.window = win
 
     def on_closing():
-        if app.rec.active:
+        if app.recording():
             app.stop_recording()
         return True
     win.events.closing += on_closing
     webview.start(private_mode=False, storage_path=str(Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ProtokollKI" / "webview"))
-    if app.rec.active:
+    if app.recording():
         app.stop_recording()
     app.proc.cancel()
     return 0

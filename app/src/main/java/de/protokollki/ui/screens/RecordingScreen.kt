@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -14,6 +16,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.PhotoCamera
+import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +35,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -40,6 +51,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,15 +69,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -79,9 +97,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.AppSettings
+import de.protokollki.engine.LiveState
+import de.protokollki.engine.LiveTranscriber
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
-import de.protokollki.data.ProtocolTemplate
 import de.protokollki.export.isFormal
 import de.protokollki.ui.components.TemplateSheet
 import de.protokollki.ui.components.applyTemplate
@@ -106,6 +125,7 @@ fun RecordingScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val rec by Recorder.state.collectAsStateWithLifecycle()
+    val live by LiveTranscriber.state.collectAsStateWithLifecycle()
 
     // Bildschirm während der Aufnahme anlassen
     val view = LocalView.current
@@ -122,22 +142,29 @@ fun RecordingScreen(
     var sawActive by remember { mutableStateOf(false) }
     var showAgenda by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
+    var showConsent by remember { mutableStateOf(false) }
+    remember { ConsentCapture.install() }   // „Einwilligung erfassen“ im Aufnahme-Hinweis (DatenschutzUi.kt)
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val current = meetings.firstOrNull { it.id == (rec.meetingId ?: meetingId) }
     val agenda = current?.agenda.orEmpty()
-    val template = current?.template ?: AppSettings.state.value.defaultTemplate
+    val template = current?.templateChoice ?: AppSettings.state.value.defaultChoice
 
     fun startRecording() {
         try {
+            val phone = Recorder.requestPhoneCall
             val id = Recorder.start(context)
             meetingId = id
-            // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar)
-            runCatching { applyTemplate(context, id, AppSettings.state.value.defaultTemplate) }
+            ConsentNotice.onRecordingStarted(id)
+            // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar); Telefonat: eigene Vorlage
+            runCatching {
+                applyTemplate(context, id, if (phone) TemplateChoice(ProtocolTemplate.TELEFONAT)
+                    else AppSettings.state.value.defaultChoice, chosen = phone)
+            }
             permissionDenied = false
             startError = if (Recorder.state.value.active) null
-            else MeetingRepository.get(id)?.error ?: "Die Aufnahme konnte nicht gestartet werden."
+            else MeetingRepository.get(id)?.error ?: tr("Die Aufnahme konnte nicht gestartet werden.")
         } catch (e: Exception) {
-            startError = e.message ?: "Die Aufnahme konnte nicht gestartet werden."
+            startError = e.message ?: tr("Die Aufnahme konnte nicht gestartet werden.")
         }
     }
 
@@ -145,7 +172,10 @@ fun RecordingScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) startRecording() else permissionDenied = true }
 
-    LaunchedEffect(Unit) {
+    // Einwilligungs-Hinweis vor dem Start (abschaltbar); bis dahin wird nichts aufgenommen
+    var consentOk by rememberSaveable { mutableStateOf(!ConsentNotice.needed(Recorder.state.value.active)) }
+    LaunchedEffect(consentOk) {
+        if (!consentOk) return@LaunchedEffect
         val s = Recorder.state.value
         if (s.active) {
             meetingId = s.meetingId
@@ -205,9 +235,10 @@ fun RecordingScreen(
         val sec = Recorder.mark()
         if (sec != null) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            Toast.makeText(context, "Stelle markiert (${formatClock((sec * 1000).toLong())})", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, trf("Stelle markiert ({0})", formatClock((sec * 1000).toLong())), Toast.LENGTH_SHORT).show()
         }
     }
+    val noteCtrl = remember { NoteController() }
 
     BackHandler { onBack() }   // Aufnahme läuft im Hintergrund weiter
 
@@ -232,12 +263,12 @@ fun RecordingScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "Minimieren",
+                        contentDescription = tr("Minimieren"),
                         tint = Color.White,
                     )
                 }
                 Text(
-                    "Neue Aufnahme",
+                    tr("Neue Aufnahme"),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     modifier = Modifier.weight(1f),
@@ -256,7 +287,7 @@ fun RecordingScreen(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "Nur auf diesem Gerät",
+                        tr("Nur auf diesem Gerät"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.8f),
                     )
@@ -291,13 +322,15 @@ fun RecordingScreen(
                         fontWeight = FontWeight.Light,
                         style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
                     )
-                    Spacer(Modifier.height(40.dp))
+                    val liveId = rec.meetingId ?: meetingId
+                    val showLive = liveId != null && live.meetingId == liveId && (live.running || live.text.isNotEmpty())
+                    Spacer(Modifier.height(if (showLive) 24.dp else 40.dp))
                     Waveform(
                         levels = rec.levels,
                         paused = rec.paused || !rec.active,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(150.dp)
+                            .height(if (showLive) 100.dp else 150.dp)
                             .padding(horizontal = 24.dp),
                     )
                     Spacer(Modifier.height(24.dp))
@@ -307,28 +340,65 @@ fun RecordingScreen(
                         onClick = { showTemplates = true },
                     )
                     Spacer(Modifier.height(10.dp))
+                    // Besprechungssprache: antippen wechselt Deutsch → Englisch → automatisch
+                    val langCode = current?.language ?: AppSettings.state.value.language
+                    LanguagePill(
+                        code = langCode,
+                        enabled = current != null,
+                        onClick = {
+                            val opts = meetingLanguageOptions(true).map { it.first }
+                            val next = opts[(opts.indexOf(langCode) + 1).mod(opts.size)]
+                            current?.let { c -> MeetingRepository.update(c.id) { it.copy(language = next) } }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
                     AgendaPill(
                         agenda = agenda,
                         formal = template.isFormal,
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showAgenda = true },
                     )
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 40.dp),
+                    OpenDecisionsPill(current)
+                    Spacer(Modifier.height(10.dp))
+                    ConsentPill(
+                        consent = current?.consent,
+                        enabled = current != null,
+                        onClick = { showConsent = true },
                     )
+                    RecordingComfortRow(meetingId = rec.meetingId ?: meetingId)
+                    Spacer(Modifier.height(20.dp))
+                    if (showLive) {
+                        LiveTranscriptPanel(live)
+                        CaptionsEntry()   // Vollbild-Untertitel (CaptionsScreen.kt)
+                    } else {
+                        Text(
+                            tr("Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden."),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.6f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 40.dp),
+                        )
+                    }
                 }
 
-                MarkButton(
-                    count = rec.highlights.size,
-                    enabled = rec.active,
-                    onClick = markMoment,
+                if (rec.phoneCall) PhoneModeBanner(rec.callOnDevice)
+                // Markieren (lang drücken: mit Notiz), Notiz und Foto zur aktuellen Stelle
+                Row(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MarkButton(
+                        count = rec.highlights.size,
+                        enabled = rec.active,
+                        onClick = markMoment,
+                        onLongClick = { noteCtrl.markWithText(rec.elapsedMs / 1000f) },
+                    )
+                    ContextChip(Icons.AutoMirrored.Filled.StickyNote2, tr("Notiz"), rec.active,
+                        { noteCtrl.addText(rec.elapsedMs / 1000f) }, "recNote")
+                    ContextChip(Icons.Filled.PhotoCamera, tr("Foto"), rec.active,
+                        { noteCtrl.addPhoto(rec.elapsedMs / 1000f) }, "recPhoto")
+                }
 
                 // Bedienelemente
                 Row(
@@ -340,7 +410,7 @@ fun RecordingScreen(
                 ) {
                     RoundControl(
                         icon = Icons.Filled.Delete,
-                        label = "Verwerfen",
+                        label = tr("Verwerfen"),
                         enabled = rec.active,
                         onClick = { confirmDiscard = true },
                     )
@@ -348,7 +418,7 @@ fun RecordingScreen(
                     AnimatedContent(targetState = rec.paused, label = "pauseResume") { paused ->
                         RoundControl(
                             icon = if (paused) Icons.Filled.Mic else Icons.Filled.Pause,
-                            label = if (paused) "Fortsetzen" else "Pause",
+                            label = if (paused) tr("Fortsetzen") else tr("Pause"),
                             enabled = rec.active,
                             onClick = { if (paused) Recorder.resume() else Recorder.pause() },
                         )
@@ -358,7 +428,19 @@ fun RecordingScreen(
         }
     }
 
+    if (!consentOk) ConsentDialog(onAccept = { consentOk = true }, onCancel = onBack)
+
     val agendaMeetingId = rec.meetingId ?: meetingId
+    // Im Aufnahme-Hinweis „Einwilligung erfassen“ gewählt: nach dem Start das Blatt öffnen (gesprochen braucht die Aufnahme)
+    LaunchedEffect(rec.active, agendaMeetingId) {
+        if (rec.active && agendaMeetingId != null && ConsentCapture.takePending()) showConsent = true
+    }
+    if (showConsent && agendaMeetingId != null) {
+        ConsentSheet(meetingId = agendaMeetingId, onDismiss = { showConsent = false })
+    }
+    NoteDialogs(noteCtrl, agendaMeetingId, onMark = { at ->
+        Recorder.mark(at)?.let { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    })
     if (showAgenda && agendaMeetingId != null) {
         AgendaSheet(meetingId = agendaMeetingId, onDismiss = { showAgenda = false })
     }
@@ -377,18 +459,78 @@ fun RecordingScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text("Aufnahme verwerfen?") },
-            text = { Text("Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden.") },
+            title = { Text(tr("Aufnahme verwerfen?")) },
+            text = { Text(tr("Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden.")) },
             confirmButton = {
                 TextButton(
                     onClick = { confirmDiscard = false; discard() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Verwerfen") }
+                ) { Text(tr("Verwerfen")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Weiter aufnehmen") }
+                TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter aufnehmen")) }
             },
         )
+    }
+}
+
+/**
+ * Live-Mitschrift während der Aufnahme: dezent, ohne Sprecher, scrollt mit dem neuesten Text mit.
+ * Der endgültige Text (mit Sprechern) entsteht bei der Verarbeitung.
+ */
+@Composable
+fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
+    val scroll = rememberScrollState()
+    // Neuer Text: ans Ende scrollen
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.maxValue }.collect { scroll.animateScrollTo(it) }
+    }
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("Live-Mitschrift · vorläufig, ohne Sprecher"),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.5f),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            state.pausedReason?.let {
+                Text(
+                    trf("pausiert: {0}", it),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.5f),
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.05f))
+                // Oben weich ausblenden: älterer Text verschwindet nach oben
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Black),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(
+                state.text.ifEmpty { tr("Der Text erscheint nach etwa einer halben Minute …") },
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = if (state.text.isEmpty()) 0.45f else 0.72f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll),
+            )
+        }
     }
 }
 
@@ -421,9 +563,9 @@ private fun StatusPill(active: Boolean, paused: Boolean) {
         Spacer(Modifier.width(8.dp))
         Text(
             when {
-                !active -> "Wird gestartet …"
-                paused -> "Pausiert"
-                else -> "Aufnahme läuft"
+                !active -> tr("Wird gestartet …")
+                paused -> tr("Pausiert")
+                else -> tr("Aufnahme läuft")
             },
             style = MaterialTheme.typography.labelLarge,
             color = Color.White,
@@ -485,14 +627,18 @@ private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onC
 }
 
 /** „Markieren“: wichtige Stelle während der Aufnahme kennzeichnen (fließt ins Protokoll ein). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+                       onLongClick: (() -> Unit)? = null) {
     Row(
         modifier = modifier
             .padding(top = 4.dp)
             .clip(RoundedCornerShape(50))
             .background(Color(0xFFFFC857).copy(alpha = if (enabled) 0.95f else 0.35f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick,
+                onLongClickLabel = tr("Markieren mit Notiz"))
+            .testTag("markButton")
             .padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -502,10 +648,52 @@ private fun MarkButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifi
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            if (count == 0) "Markieren" else "Markieren · $count",
+            if (count == 0) tr("Markieren") else tr("Markieren") + " · $count",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF2B2100),
+        )
+    }
+}
+
+/** Kleiner Knopf neben „Markieren“ (Notiz, Foto). */
+@Composable
+private fun ContextChip(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, tag: String) {
+    Row(
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = if (enabled) 0.14f else 0.06f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+    }
+}
+
+/** Telefonat-Modus: Hinweis zur Lautsprecher-Aufnahme bzw. Warnung bei Anruf auf diesem Handy. */
+@Composable
+private fun PhoneModeBanner(callOnDevice: Boolean) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background((if (callOnDevice) Color(0xFFB91C1C) else Color.White).copy(alpha = if (callOnDevice) 0.85f else 0.10f))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("phoneBanner"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (callOnDevice) tr("Auf diesem Handy läuft ein Anruf: Android lässt dabei keine Aufnahme zu. Bitte das Gespräch auf einem anderen Gerät über Lautsprecher führen oder die Anrufaufnahme der Telefon-App importieren.")
+            else tr("Telefonat (Lautsprecher): Gespräch auf einem anderen Gerät laut stellen und dieses Handy daneben legen."),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White,
         )
     }
 }
@@ -532,7 +720,7 @@ private fun StopControl(enabled: Boolean, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text("Fertig", style = MaterialTheme.typography.labelLarge, color = Color.White)
+        Text(tr("Fertig"), style = MaterialTheme.typography.labelLarge, color = Color.White)
     }
 }
 
@@ -562,34 +750,33 @@ private fun PermissionOrErrorView(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            if (error != null) "Aufnahme nicht möglich" else "Mikrofon-Zugriff benötigt",
+            if (error != null) tr("Aufnahme nicht möglich") else tr("Mikrofon-Zugriff benötigt"),
             style = MaterialTheme.typography.headlineSmall,
             color = Color.White,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            error ?: ("Um Besprechungen aufzunehmen, braucht Protokoll KI Zugriff auf das Mikrofon. " +
-                "Die Aufnahme wird ausschließlich auf diesem Gerät gespeichert und verarbeitet."),
+            error ?: (tr("Um Besprechungen aufzunehmen, braucht Protokoll KI Zugriff auf das Mikrofon. Die Aufnahme wird ausschließlich auf diesem Gerät gespeichert und verarbeitet.")),
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.7f),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Erneut versuchen") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(tr("Erneut versuchen")) }
         Spacer(Modifier.height(8.dp))
         if (error == null) {
             OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("App-Einstellungen öffnen", color = Color.White)
+                Text(tr("App-Einstellungen öffnen"), color = Color.White)
             }
         }
-        TextButton(onClick = onBack) { Text("Zurück", color = Color.White.copy(alpha = 0.8f)) }
+        TextButton(onClick = onBack) { Text(tr("Zurück"), color = Color.White.copy(alpha = 0.8f)) }
     }
 }
 
 /** Vorlage der laufenden Aufnahme: „Vorlage: Allgemein ▾“, antippen öffnet die Auswahl. */
 @Composable
-private fun TemplatePill(template: ProtocolTemplate, enabled: Boolean, onClick: () -> Unit) {
+private fun TemplatePill(template: TemplateChoice, enabled: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -601,18 +788,64 @@ private fun TemplatePill(template: ProtocolTemplate, enabled: Boolean, onClick: 
         Icon(templateIcon(template), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(
-            "Vorlage: ${template.label}",
+            trf("Vorlage: {0}", tr(template.label)),
             style = MaterialTheme.typography.labelLarge,
             color = Color.White,
         )
         Icon(
-            Icons.Filled.ArrowDropDown, contentDescription = "Vorlage ändern",
+            Icons.Filled.ArrowDropDown, contentDescription = tr("Vorlage ändern"),
             tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp),
         )
     }
 }
 
+/** Besprechungssprache der laufenden Aufnahme: „Besprechungssprache: Deutsch“. */
+@Composable
+private fun LanguagePill(code: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .testTag("recordingLanguage"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Translate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            trf("Besprechungssprache: {0}", meetingLanguageLabel(code)),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White,
+        )
+    }
+}
+
 /** Tagesordnung während der Aufnahme: Knopf + kompakte Liste der TOPs. */
+/** Einwilligung während der Aufnahme erfassen (DatenschutzUi.kt). */
+@Composable
+private fun ConsentPill(consent: de.protokollki.data.MeetingConsent?, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .testTag("recConsent"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (consent == null) Icons.Filled.Add else Icons.Filled.HowToReg,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(consentChipLabel(consent), style = MaterialTheme.typography.labelLarge, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -633,9 +866,9 @@ private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, 
             Spacer(Modifier.width(8.dp))
             Text(
                 when (agenda.size) {
-                    0 -> if (formal) "Sitzungsdaten & Tagesordnung" else "Tagesordnung hinzufügen"
-                    1 -> "Tagesordnung · 1 TOP"
-                    else -> "Tagesordnung · ${agenda.size} TOPs"
+                    0 -> if (formal) tr("Sitzungsdaten & Tagesordnung") else tr("Tagesordnung hinzufügen")
+                    1 -> tr("Tagesordnung · 1 TOP")
+                    else -> trf("Tagesordnung · {0} TOPs", agenda.size)
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White,
@@ -655,7 +888,7 @@ private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, 
             }
             if (agenda.size > 3) {
                 Text(
-                    "… und ${agenda.size - 3} weitere",
+                    trf("… und {0} weitere", agenda.size - 3),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.5f),
                 )

@@ -61,7 +61,7 @@ jobs:
         id: cache
         with:
           path: e2e-models
-          key: e2e-models-v5-${{ matrix.set }}
+          key: e2e-models-v6-${{ matrix.set }}
       - uses: actions/checkout@v4
         if: steps.cache.outputs.cache-hit != 'true'
       - name: Herunterladen (mit Wiederholung)
@@ -81,6 +81,7 @@ jobs:
           - { name: "Szenarien B · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt vereinssitzung uebergabe drei_personen_laerm drei_personen_leise" }
           - { name: "Lange Besprechung · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt lang" }
           - { name: "Modell Standard · Android 14", api: 34, set: standard, ram: 8192M, cmd: "scenarios.sh standard drei_personen vereinssitzung fallbesprechung" }
+          - { name: "Englisch · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt en_two_people en_three_people" }
           - { name: "Android 9", api: 28, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
           - { name: "Android 11", api: 30, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen uebergabe" }
           - { name: "Android 13", api: 33, set: kompakt, cmd: "scenarios.sh kompakt fallbesprechung" }
@@ -93,7 +94,9 @@ jobs:
           - { name: "Zufalls-Klicktest · Android 14", api: 34, set: none, cmd: "monkey.sh" }
           - { name: "Zufalls-Klicktest · Android 9", api: 28, set: none, cmd: "monkey.sh" }
           - { name: "Gerätetests (schnell)", api: 34, set: none, cmd: "instrumented.sh fast" }
-          - { name: "Gerätetests (mit Modellen)", api: 34, set: kompakt, cmd: "instrumented.sh models" }
+          - { name: "Gerätetests (mit Modellen)", api: 34, set: kompakt, fach: true, cmd: "instrumented.sh models" }
+          # Zusatzpaket „Fachbegriffe genauer“: lange Besprechung mit Branche, Zeitmessung der akustischen Nachprüfung
+          - { name: "Fachbegriffe · Lange Besprechung · Android 14", api: 34, set: kompakt, fach: true, branche: SOZIAL, ram: 8192M, cmd: "scenarios.sh kompakt lang" }
     env:
       NUR: ${{ github.event.inputs.nur || '' }}
     steps:
@@ -127,11 +130,14 @@ jobs:
         if: steps.sel.outputs.run == 'true' && matrix.set != 'none'
         with:
           path: e2e-models
-          key: e2e-models-v5-${{ matrix.set }}
+          key: e2e-models-v6-${{ matrix.set }}
       # Cache verdrängt oder nicht lesbar (10-GB-Grenze): Modelle direkt laden statt abzubrechen
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.sel.outputs.run == 'true' && matrix.set != 'none' && steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh ${{ matrix.set }}
+      - name: Fachbegriff-Paket laden
+        if: steps.sel.outputs.run == 'true' && matrix.fach
+        run: bash scripts/e2e/download_models.sh fach
       - name: KVM aktivieren
         if: steps.sel.outputs.run == 'true'
         run: |
@@ -143,6 +149,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MODELS: e2e-models
+          PK_BRANCHE: ${{ matrix.branche || '' }}
+          PK_FACH: ${{ matrix.fach && matrix.branche && 'true' || '' }}
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
@@ -220,7 +228,7 @@ jobs:
         id: models
         with:
           path: e2e-models
-          key: e2e-models-v5-standard
+          key: e2e-models-v6-standard
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh standard

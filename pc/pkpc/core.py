@@ -11,10 +11,10 @@ import time
 import traceback
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
-from . import catalog, export, package, vocabulary
+from . import beschluesse, branchen, catalog, edits, export, package, templates, vocabulary
 from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_json
 
 log = logging.getLogger("pkpc")
@@ -24,14 +24,34 @@ log = logging.getLogger("pkpc")
 
 @dataclass
 class Settings:
-    language: str = "de"
+    language: str = "de"                                # Standard-Besprechungssprache: de, en oder auto
+    ui_language: str = "de"                             # Sprache der Oberfläche
     vocabulary: list[str] = field(default_factory=list)
     organization: str = ""
     model_set: str = ""
     default_template: str = "ALLGEMEIN"
+    branche: str = "ALLGEMEIN"                          # Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
+    subareas: list[str] = field(default_factory=list)   # angekreuzte Unterbereiche der Branche
     track_tasks: bool = True
     watch_downloads: bool = True
     seen_files: list[str] = field(default_factory=list)   # schon angebotene Dateien im Download-Ordner
+    fach_genauer: bool = True     # zweiter Fachbegriff-Durchgang, wenn das Zusatzpaket geladen ist (nur PC)
+    own_name: str = ""            # eigener Name: Sprecher der Mikrofonspur bei Online-Besprechungen
+    consent_note: bool = True     # Online-Besprechung: Hinweis zur Einwilligung im Protokollkopf
+    online_mic: str = ""          # zuletzt gewählte Geräte für Online-Besprechungen (leer: Standard)
+    online_system: str = ""
+    # Löschfristen (wie audioRetentionDays der App; 0 = aus). Siehe Retention.
+    audio_retention_days: int = 0     # Aufnahmen löschen nach: 0, 7, 30, 90, 365 Tagen
+    meeting_retention_days: int = 0   # ganze Besprechung löschen nach: 0, 90, 365, 3650 Tagen
+    # Ins Fachsystem (fachsystem.py): Zielsystem (leer = nach Branche), GDT-Ordner und -Kennungen
+    fach_ziel: str = ""
+    gdt_folder: str = ""
+    gdt_receiver: str = "PRAX"
+    gdt_sender: str = "PROTOKI"
+    gdt_version: str = "03.00"
+    gdt_charset: int = 3            # 9206: 2 = IBM CP 437, 3 = ISO 8859
+    gdt_pdf: bool = True            # PDF/A daneben ablegen und in der GDT-Datei verweisen (6305)
+    consent_sentence: bool = False  # neue Aufnahmen: „Alle Anwesenden wurden … informiert“ als Einwilligungsvermerk (wie die App)
 
 
 class SettingsStore:
@@ -64,6 +84,7 @@ class Library:
     def __init__(self, root: Path):
         self.root = root / "meetings"
         self.root.mkdir(parents=True, exist_ok=True)
+        self.templates = templates.TemplateStore(root)   # eigene Vorlagen (vom Handy mitgebracht)
         self.lock = threading.RLock()
         self.meetings: dict[str, Meeting] = {}
         self.extra: dict[str, dict] = {}      # je Besprechung: Herkunft, Paketdaten, Ausgabedateien
@@ -77,13 +98,32 @@ class Library:
                 if m.status in ("QUEUED", "TRANSCRIBING", "SUMMARIZING"):
                     m = m.copy(status="RECORDED")
                 if m.status == "RECORDING":
-                    m = m.copy(status="RECORDED" if Path(m.audio_file).exists() else "ERROR",
-                               error=None if Path(m.audio_file).exists() else "Aufnahme wurde unterbrochen.")
+                    ex = data.get("extra", {}) if "meeting" in data else {}
+                    ok = Path(m.audio_file).exists() or any(Path(f).exists() for f in (ex.get("tracks") or {}).values())
+                    m = m.copy(status="RECORDED" if ok else "ERROR",
+                               error=None if ok else "Aufnahme wurde unterbrochen.")
                 self.meetings[m.id] = m
                 self.extra[m.id] = data.get("extra", {}) if "meeting" in data else {}
             except Exception:  # noqa: BLE001
                 log.exception("Besprechung %s nicht lesbar", d)
         self.progress: dict[str, tuple[float, str]] = {}
+
+    def custom_template(self, m: Meeting):
+        """Eigene Vorlage der Besprechung oder None (unbekannte ID: eingebaute Vorlage, also „Allgemein“)."""
+        return self.templates.find(m.custom_template_id)
+
+    def template_fields(self, tid: str | None) -> dict | None:
+        """Felder für Meeting.copy: eingebaute Vorlage (Name) oder eigene (ID); None bei unbekannter Angabe."""
+        from .model import TEMPLATES
+        if tid in TEMPLATES:
+            return {"template": tid, "custom_template_id": None}
+        if self.templates.find(tid):
+            return {"template": "ALLGEMEIN", "custom_template_id": tid}
+        return None
+
+    def template_id(self, m: Meeting) -> str:
+        """Kennung der wirksamen Vorlage für die Oberfläche (eigene ID oder Name der eingebauten)."""
+        return m.custom_template_id if self.custom_template(m) else m.template
 
     def dir_for(self, mid: str) -> Path:
         d = self.root / mid
@@ -143,6 +183,18 @@ class Library:
             out += [(m, t) for t in m.tasks if not t.done]
         return out[:limit]
 
+    def mark_decision_done(self, mid: str, task_id: str, note: str) -> bool:
+        """Als umgesetzt erkannter Beschluss (Kennung beschluesse.task_id); andere Kennungen: False."""
+        k = beschluesse.key_of_task_id(task_id)
+        origin = self.get(mid) if k else None
+        if not origin:
+            return False
+        cur = next((e for e in beschluesse.entries(origin, date.today()) if e.key == k), None)
+        if not cur or cur.status != beschluesse.OPEN:
+            return False
+        self.update(mid, lambda x: beschluesse.with_state(x, k, beschluesse.DONE, note=note, now=int(time.time() * 1000)))
+        return True
+
     def set_task_done(self, mid: str, task_id: str, done: bool, note: str | None = None) -> None:
         def ch(m: Meeting) -> Meeting:
             tasks = []
@@ -154,11 +206,253 @@ class Library:
         self.update(mid, ch)
 
 
+# ------------------------------------------------------------------ Löschfristen
+
+DAY_MS = 24 * 60 * 60 * 1000
+AUDIO_RETENTION_CHOICES = (0, 7, 30, 90, 365)
+MEETING_RETENTION_CHOICES = (0, 90, 365, 3650)
+ACTIVE_STATES = ("RECORDING", "QUEUED", "TRANSCRIBING", "SUMMARIZING")
+
+
+def is_expired(created_at: int, now_ms: int, days: int) -> bool:
+    """Wie isExpired der App (RetentionRules.kt): days <= 0 = nie; Zeitstempel in der Zukunft nie."""
+    if days <= 0 or created_at <= 0 or now_ms < created_at:
+        return False
+    return now_ms - created_at >= days * DAY_MS
+
+
+def wipe_file(p: Path) -> bool:
+    """Datei einmal mit Nullen überschreiben, dann löschen (nach bestem Bemühen).
+
+    Grenze: Auf SSDs, bei Dateisystemen mit Kopie beim Schreiben (Btrfs, APFS), Schattenkopien und
+    Sicherungen kann der alte Inhalt trotzdem noch irgendwo auf dem Datenträger liegen. Wirksam dagegen
+    ist nur eine verschlüsselte Festplatte (BitLocker, FileVault, LUKS). True, wenn die Datei weg ist.
+    """
+    try:
+        size = p.stat().st_size
+    except FileNotFoundError:
+        return True
+    except OSError:
+        size = 0
+    try:
+        with open(p, "r+b", buffering=0) as f:
+            zeros = bytes(1 << 20)
+            left = size
+            while left > 0:
+                n = min(left, len(zeros))
+                f.write(zeros[:n])
+                left -= n
+            os.fsync(f.fileno())
+    except OSError:
+        pass
+    try:
+        p.unlink()
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        log.warning("Datei konnte nicht gelöscht werden (gesperrt?)")
+        return False
+
+
+class DeletionLog:
+    """Löschprotokoll ohne Inhalte: nur Zeitpunkt, Kennung der Besprechung, was gelöscht wurde, Grund.
+    Kein Titel, keine Namen, keine Dateinamen (die enthalten den Titel)."""
+
+    def __init__(self, root: Path):
+        self.file = root / "loeschprotokoll.jsonl"
+        self.lock = threading.Lock()
+
+    def add(self, mid: str, what: str, reason: str, now_ms: int | None = None) -> None:
+        e = {"time": int(now_ms if now_ms is not None else time.time() * 1000), "meeting": mid,
+             "what": what, "reason": reason}
+        with self.lock, open(self.file, "a", encoding="utf-8") as f:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+
+    def entries(self) -> list[dict]:
+        out = []
+        try:
+            lines = self.file.read_text("utf-8").splitlines()
+        except OSError:
+            return out
+        for line in lines:
+            try:
+                e = json.loads(line)
+                out.append({k: e.get(k) for k in ("time", "meeting", "what", "reason")})
+            except (ValueError, AttributeError):
+                continue
+        return out
+
+    def csv(self) -> str:
+        """CSV für Excel (Semikolon), älteste zuerst."""
+        rows = ["Datum;Besprechung (Kennung);Gelöscht;Grund"]
+        for e in self.entries():
+            day = datetime.fromtimestamp((e["time"] or 0) / 1000).strftime("%d.%m.%Y %H:%M")
+            rows.append(";".join(str(x).replace(";", ",").replace("\n", " ")
+                                 for x in (day, e["meeting"], e["what"], e["reason"])))
+        return "\r\n".join(rows) + "\r\n"
+
+
+class Retention:
+    """Löschfristen am PC (wie privacy/Retention.kt der App, erweitert um ganze Besprechungen).
+
+    - Aufnahmen: nach ``audio_retention_days`` werden die Tondateien fertig verarbeiteter Besprechungen
+      überschrieben und gelöscht; Transkript und Protokoll bleiben, ``audio_deleted`` wird gesetzt.
+    - Ganze Besprechung: nach ``meeting_retention_days`` wird die Besprechung gelöscht, dazu die Dateien
+      im Ergebnisordner, die die App selbst geschrieben hat (Liste ``extra["files"]``). Andere Dateien im
+      Ordner bleiben; der Ordner wird nur entfernt, wenn er danach leer ist.
+    - Ausgenommen: Besprechungen mit „Nicht automatisch löschen“ (``extra["keep"]``) und alles, was gerade
+      aufgenommen oder verarbeitet wird. Freigegebene Protokolle werden nie automatisch ganz gelöscht
+      (sie sind die verbindliche Fassung); ihre Aufnahme fällt aber unter die Audiofrist.
+    Läuft beim Start und danach stündlich (start()).
+    """
+
+    def __init__(self, lib: "Library", settings: SettingsStore, root: Path, rewrite=None, busy=None,
+                 clock=time.time):
+        self.lib, self.settings = lib, settings
+        self.log = DeletionLog(root)
+        self.rewrite = rewrite          # Ausgabedateien neu schreiben (Datei fürs Handy ohne Audio)
+        self.busy = busy or (lambda mid: False)
+        self.clock = clock
+        self.lock = threading.Lock()
+
+    def kept(self, mid: str) -> bool:
+        return bool(self.lib.extra.get(mid, {}).get("keep"))
+
+    def _skip(self, m: Meeting) -> bool:
+        return self.kept(m.id) or m.status in ACTIVE_STATES or self.busy(m.id)
+
+    def audio_files(self, m: Meeting) -> list[Path]:
+        """Tondateien der Besprechung, nur im eigenen Ablageordner (nie die Originaldatei des Nutzers)."""
+        home = (self.lib.root / m.id).resolve()
+        cand: list[Path] = []
+        if m.audio_file:
+            cand += [Path(m.audio_file), Path(m.audio_file + ".tmp")]
+        cand += [Path(f) for f in (self.lib.extra.get(m.id, {}).get("tracks") or {}).values() if f]
+        if home.is_dir():
+            for pat in ("*.wav", "*.wav.tmp", "*.npz"):
+                cand += list(home.glob(pat))
+        out: list[Path] = []
+        for p in cand:
+            try:
+                rp = p.resolve()
+            except OSError:
+                continue
+            if rp.parent == home and rp.is_file() and rp not in out:
+                out.append(rp)
+        return out
+
+    def should_delete_audio(self, m: Meeting, now_ms: int, days: int) -> bool:
+        """Wie shouldDeleteAudio der App: Frist abgelaufen, fertig verarbeitet, Transkript vorhanden."""
+        return (not m.audio_deleted and m.status == "DONE" and bool(m.segments)
+                and is_expired(m.created_at, now_ms, days) and not self._skip(m))
+
+    def should_delete_meeting(self, m: Meeting, now_ms: int, days: int) -> bool:
+        approved = m.approval is not None and m.approval.status == "freigegeben"
+        return is_expired(m.created_at, now_ms, days) and not approved and not self._skip(m)
+
+    def affected(self, audio_days: int, meeting_days: int, now: float | None = None) -> dict:
+        """Wie viele Besprechungen eine neue Einstellung sofort beträfe (Rückfrage in der Oberfläche)."""
+        now_ms = int((now if now is not None else self.clock()) * 1000)
+        ms = self.lib.all()
+        gone = {m.id for m in ms if self.should_delete_meeting(m, now_ms, meeting_days)}
+        audio = [m for m in ms if m.id not in gone and self.should_delete_audio(m, now_ms, audio_days)]
+        return {"meetings": len(gone), "audio": len(audio)}
+
+    def apply(self, now: float | None = None) -> dict:
+        """Fristen anwenden. Rückgabe: Anzahl gelöschter Besprechungen und Aufnahmen."""
+        with self.lock:
+            now_ms = int((now if now is not None else self.clock()) * 1000)
+            s = self.settings.value
+            res = {"meetings": 0, "audio": 0}
+            for m in self.lib.all():
+                try:
+                    if self.should_delete_meeting(m, now_ms, s.meeting_retention_days):
+                        self.delete_meeting(m.id, f"Frist {s.meeting_retention_days} Tage", now_ms)
+                        res["meetings"] += 1
+                    elif self.should_delete_audio(m, now_ms, s.audio_retention_days):
+                        if self.delete_audio(m.id, f"Frist {s.audio_retention_days} Tage", now_ms):
+                            res["audio"] += 1
+                except Exception:  # noqa: BLE001  eine Besprechung darf die anderen nicht aufhalten
+                    log.exception("Löschfrist für %s", m.id)
+            if res["meetings"] or res["audio"]:
+                log.info("Löschfristen: %(meetings)d Besprechungen, %(audio)d Aufnahmen gelöscht", res)
+            return res
+
+    def delete_audio(self, mid: str, reason: str, now_ms: int | None = None) -> bool:
+        m = self.lib.get(mid)
+        if m is None:
+            return False
+        if not all([wipe_file(p) for p in self.audio_files(m)]):
+            return False
+        m = self.lib.update(mid, lambda x: x.copy(audio_deleted=True))
+        self.log.add(mid, "Aufnahme", reason, now_ms)
+        # Die Datei fürs Handy enthält die Aufnahme: überschreiben und ohne Audio neu schreiben
+        phone = (self.lib.extra.get(mid, {}).get("files") or {}).get("phone")
+        if phone and Path(phone).exists():
+            wipe_file(Path(phone))
+            if self.rewrite and m.status == "DONE":
+                try:
+                    self.rewrite(m)
+                except Exception:  # noqa: BLE001
+                    log.exception("Ausgabedateien nach Löschen der Aufnahme")
+        return True
+
+    def delete_meeting(self, mid: str, reason: str, now_ms: int | None = None, outputs: bool = True) -> int:
+        """Besprechung löschen (Aufnahme überschrieben). outputs: auch die von der App geschriebenen Dateien
+        im Ergebnisordner. Rückgabe: Anzahl gelöschter Ausgabedateien."""
+        m = self.lib.get(mid)
+        if m is None:
+            return 0
+        ex = self.lib.extra.get(mid, {})
+        for p in self.audio_files(m):
+            wipe_file(p)
+        n = 0
+        if outputs:
+            for f in (ex.get("files") or {}).values():
+                p = Path(f)
+                if not p.is_file():
+                    continue
+                if p.suffix.lower() == package.EXT:       # enthält die Aufnahme
+                    ok = wipe_file(p)
+                else:
+                    try:
+                        p.unlink()
+                        ok = True
+                    except OSError:
+                        ok = False
+                n += ok
+            folder = ex.get("folder")
+            if folder:
+                try:
+                    Path(folder).rmdir()        # nur, wenn leer: fremde Dateien bleiben
+                except OSError:
+                    pass
+        self.lib.delete(mid)
+        what = "Besprechung" + (f" und {n} Ausgabedateien" if n else "")
+        self.log.add(mid, what, reason, now_ms)
+        return n
+
+    def start(self, interval: float = 3600) -> None:
+        def loop():
+            while True:
+                try:
+                    self.apply()
+                except Exception:  # noqa: BLE001
+                    log.exception("Löschfristen")
+                time.sleep(interval)
+        threading.Thread(target=loop, daemon=True, name="retention").start()
+
+
 # ------------------------------------------------------------------ Verarbeitung
 
 def output_folder(m: Meeting, docs: Path) -> Path:
     day = datetime.fromtimestamp(m.created_at / 1000).strftime("%Y-%m-%d %H-%M")
     return docs / f"{day} {export.sanitize_file_name(m.title)}"
+
+
+# Warteschlangen-Eintrag „nur weitere Fassungen“ (statt summary_only True/False)
+VERSIONS_ONLY = "versions"
 
 
 class Processor:
@@ -182,7 +476,11 @@ class Processor:
         inst = catalog.installed_sets()
         return inst[0] if inst else None
 
-    def enqueue(self, mid: str, summary_only: bool = False) -> None:
+    def enqueue_versions(self, mid: str) -> None:
+        """Nur die erbetenen weiteren Fassungen erzeugen (fertiges Protokoll vom Handy mit Fassungswunsch)."""
+        self.enqueue(mid, summary_only=VERSIONS_ONLY)
+
+    def enqueue(self, mid: str, summary_only: bool | str = False) -> None:
         if mid in self.queued:
             return
         self.queued.add(mid)
@@ -222,12 +520,16 @@ class Processor:
         if s is None:
             self._fail(mid, "Die KI ist noch nicht eingerichtet. Bitte zuerst die KI-Modelle laden.")
             return
+        if summary_only == VERSIONS_ONLY and m.segments:
+            return self._run_versions(mid, s)
         try:
-            if not summary_only or not m.segments:
+            retranscribe = not summary_only or not m.segments
+            if retranscribe:
                 self._transcribe(mid, s)
             if self.cancelled.is_set():
                 return self._abort(mid)
-            self._summarize(mid, s)
+            # Nur beim Neuerstellen bleiben von Hand geänderte Teile (Belege passen dann noch)
+            self._summarize(mid, s, keep_edits=not retranscribe)
             if self.cancelled.is_set():
                 return self._abort(mid)
             m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
@@ -246,10 +548,27 @@ class Processor:
             log.error("Verarbeitung fehlgeschlagen\n%s", traceback.format_exc())
             self._fail(mid, f"Verarbeitung fehlgeschlagen: {e}")
 
+    def fach_aktiv(self, s: catalog.ModelSet) -> bool:
+        """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen, Parakeet und ein Arbeitsfeld gewählt."""
+        return (self.settings.value.fach_genauer and s.whisper == "parakeet"
+                and catalog.is_installed(catalog.FACH) and bool(self.domain()))
+
+    def _timing(self, mid: str, **kw) -> None:
+        """Laufzeiten je Schritt in den Zusatzdaten der Besprechung (Anzeige im Transkript, Protokolldatei)."""
+        t = {**self.lib.extra.get(mid, {}).get("timing", {}), **kw}
+        m = self.lib.get(mid)
+        if m:
+            self.lib.save(m, {"timing": t})
+        log.info("Laufzeit %s: %s", mid, t)
+
     def _transcribe(self, mid: str, s: catalog.ModelSet) -> None:
         from . import audio, transcribe as tr
+        t_start = time.time()
+        fach = self.fach_aktiv(s)
+        share = 0.65 if fach else 0.8      # Anteil des Mitschreibens am Fortschrittsbalken
         self._prog(mid, "TRANSCRIBING", 0.0, "Lade Aufnahme …")
         m = self.lib.get(mid)
+        online = self.prepare_online(mid)       # Zwei-Spur-Aufnahme: Mischung erzeugen (einmalig)
         if not m.audio_file or not Path(m.audio_file).exists():
             raise RuntimeError("Die Aufnahme fehlt.")
         samples = audio.read_mono16k(m.audio_file)
@@ -257,38 +576,205 @@ class Processor:
             raise RuntimeError("Die Aufnahme ist zu kurz.")
         self.lib.update(mid, lambda x: x.copy(duration_sec=len(samples) / 16000))
         self._prog(mid, "TRANSCRIBING", 0.01, "Erkenne Sprecher …")
-        turns = tr.diarize(samples, m.expected_speakers,
-                           lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
-                                      not self.cancelled.is_set())[1])
+        lang = self.language(mid)
+        words: list = []
+        if online is not None:
+            res = self._online_transcribe(mid, m, s, online, lang, share, words)
+            if res is None:
+                return
+            raw, speakers = res
+        else:
+            turns = tr.diarize(samples, m.expected_speakers,
+                               lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
+                                          not self.cancelled.is_set())[1])
+            if self.cancelled.is_set():
+                return
+            chunks = tr.plan_chunks(turns, samples)
+            count = max((c.speaker for c in chunks), default=0) + 1
+            speakers = [Speaker(i, f"Person {i + 1}") for i in range(count)]
+            self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
+
+            def on_prog(done: int, total: int, partial) -> bool:
+                self.lib.update(mid, lambda x: x.copy(segments=list(partial)), persist=False)
+                self._prog(mid, "TRANSCRIBING", 0.2 + share * done / total,
+                           f"Schreibe mit … {int(100 * done / total)} %")
+                return not self.cancelled.is_set()
+
+            raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
+                                m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():
             return
-        chunks = tr.plan_chunks(turns, samples)
-        count = max((c.speaker for c in chunks), default=0) + 1
-        speakers = [Speaker(i, f"Person {i + 1}") for i in range(count)]
-        self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
-
-        def on_prog(done: int, total: int, partial) -> bool:
-            self.lib.update(mid, lambda x: x.copy(segments=list(partial)), persist=False)
-            self._prog(mid, "TRANSCRIBING", 0.2 + 0.8 * done / total,
-                       f"Schreibe mit … {int(100 * done / total)} %")
-            return not self.cancelled.is_set()
-
-        lang = self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
-        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers)
-        if self.cancelled.is_set():
-            return
-        vocab = self.vocab(mid)
-        segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab)) for g in raw] if vocab else raw
+        if lang == "auto":
+            # Sprache am erkannten Text bestimmen (Deutsch, wenn unklar)
+            from . import english
+            lang = english.detect(" ".join(g.text for g in raw[:60])) or "de"
+            self.lib.update(mid, lambda x: x.copy(language=lang))
+        # Fachwortschatz und Fachkorrektur nur für deutsche Besprechungen
+        vocab, domain = (self.vocab(mid), self.domain()) if lang == "de" else ([], [])
+        segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
+            if vocab or domain else raw
+        if lang == "en":   # buchstabierte Anrede, verhörte Namen nach Anrede (Teilnehmer/Wörterbuch)
+            from . import english
+            names = self.vocab(mid)
+            segs = [type(g)(g.speaker_id, g.start, g.end, english.snap_names(english.normalize_titles(g.text), names))
+                    for g in segs]
+        t_asr = time.time() - t_start
+        timing = {"erkennung": round(t_asr, 1), "audio": round(len(samples) / 16000, 1)}
+        if fach and segs and lang == "de":
+            self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
+            segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain, 0.2 + share)
+            timing["fachbegriffe"] = info.get("sekunden", 0.0)
+            timing["fach"] = info
+            if self.cancelled.is_set():
+                return
+        self._timing(mid, **timing)
         used = {g.speaker_id for g in segs}
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
         if not segs:
             raise RuntimeError("In der Aufnahme wurde keine Sprache erkannt.")
 
+    # -------------------------------------------------------------- Online-Besprechung (Zwei-Spur)
+
+    def prepare_online(self, mid: str, progress: bool = True) -> dict | None:
+        """Zwei-Spur-Aufnahme auswerten (Echo entfernen, ausrichten, mischen) – einmalig, danach aus dem Ordner.
+        None, wenn die Besprechung keine Zwei-Spur-Aufnahme ist (oder eine Spur fehlt)."""
+        from . import zweispur
+        m = self.lib.get(mid)
+        ex = self.lib.extra.get(mid, {})
+        tracks = ex.get("tracks") or {}
+        if not m or not tracks.get("mic") or not tracks.get("system"):
+            return None
+        if not all(Path(f).exists() for f in (tracks["mic"], tracks["system"])):
+            return None
+        folder = Path(tracks["mic"]).parent
+        if progress and (not (folder / "zweispur.npz").exists() or not Path(m.audio_file).exists()):
+            self._prog(mid, "TRANSCRIBING", 0.0, "Bereite Zwei-Spur-Aufnahme vor …")
+        info = zweispur.prepare(folder, Path(m.audio_file), ex.get("trackOffsets") or {})
+        if ex.get("online") != info:
+            self.lib.save(self.lib.get(mid), {"online": info})
+        ana = zweispur.load_analysis(folder)
+        return {"info": info, "analysis": ana, "system": tracks["system"], "mic": tracks["mic"]} if ana else None
+
+    def own_name(self) -> str:
+        return self.settings.value.own_name.strip() or "Ich"
+
+    def _online_transcribe(self, mid: str, m: Meeting, s: catalog.ModelSet, online: dict, lang: str,
+                           share: float, words_out: list):
+        """Online-Besprechung: beide Spuren getrennt erkennen. Mikrofon nur, wo eigene Sprache ist (= eigener
+        Name, ohne Sprechererkennung), Systemton mit Sprechererkennung (= die anderen). Auch gleichzeitiges
+        Sprechen bleibt so vollständig. Rückgabe (Segmente, Sprecher) oder None bei Abbruch."""
+        from . import audio, transcribe as tr, zweispur
+        ana, fs = online["analysis"], online["analysis"]["frame_sec"]
+        n_remote = max(0, m.expected_speakers - 1) if m.expected_speakers > 0 else 0
+        sys_samples = audio.read_mono16k(online["system"])
+        sys_turns: list = []
+        sys_sec = float(ana["sys"].sum()) * fs
+        if sys_sec >= 1.0 and len(sys_samples) >= 16000:
+            raw_turns = tr.diarize(sys_samples, n_remote,
+                                   lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
+                                              not self.cancelled.is_set())[1])
+            if self.cancelled.is_set():
+                return None
+            sys_turns = [tr.Turn(t.start, t.end, t.speaker + 1) for t in tr.plan_chunks(raw_turns, sys_samples)]
+            if not sys_turns:          # Sprechererkennung fand nichts: alles Systemton = eine Person
+                sys_turns = [c for t in zweispur.mask_turns(ana["sys"], fs, 1) for c in tr._split_long(t, sys_samples)]
+        mic = zweispur.gate(audio.read_mono16k(online["mic"]), ana["near"], fs)
+        g_mic = zweispur.speech_gain(mic, ana["near"], fs)    # Pegel nur über die eigenen Beiträge
+        me_turns = [c for t in zweispur.mask_turns(ana["near"], fs, 0) for c in tr._split_long(t, mic)]
+        me_sec = sum(t.end - t.start for t in me_turns)
+        tot = max(1e-6, me_sec + sum(t.end - t.start for t in sys_turns))
+        count = max((t.speaker for t in sys_turns), default=0) + 1
+        speakers = [Speaker(0, self.own_name())] + [Speaker(i, f"Person {i}") for i in range(1, count)]
+        self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
+        log.info("Online-Besprechung %s: eigene Sprache %.0f s, Systemton %.0f s, %d andere Sprecher",
+                 mid, me_sec, sys_sec, count - 1)
+        lg = "" if lang == "auto" else lang
+        done_segs: list = []
+
+        def prog(base: float, weight: float):
+            def on_prog(done: int, total: int, partial) -> bool:
+                cur = zweispur.merge_segments(done_segs, partial)
+                self.lib.update(mid, lambda x: x.copy(segments=cur), persist=False)
+                f = base + weight * done / max(1, total)
+                self._prog(mid, "TRANSCRIBING", 0.2 + share * f, f"Schreibe mit … {int(100 * f)} %")
+                return not self.cancelled.is_set()
+            return on_prog
+
+        w_sys: list = []
+        if sys_turns:
+            done_segs = tr.transcribe(sys_samples, sys_turns, s.whisper, lg, prog(0.0, 1 - me_sec / tot),
+                                      n_remote, self.vocab(mid), words_out=w_sys)
+        del sys_samples
+        if self.cancelled.is_set():
+            return None
+        w_me: list = []
+        me_segs: list = []
+        if me_turns:
+            me_segs = tr.transcribe(mic, me_turns, s.whisper, lg, prog(1 - me_sec / tot, me_sec / tot),
+                                    0, self.vocab(mid), words_out=w_me, gain=g_mic)
+            me_segs = [type(g)(0, g.start, g.end, g.text) for g in me_segs]
+        del mic
+        words_out.extend(sorted(w_sys + w_me, key=lambda w: w.start))
+        raw, remap = zweispur.renumber_remote(zweispur.merge_segments(done_segs, me_segs))
+        speakers = [Speaker(0, self.own_name())] + [Speaker(n, f"Person {n}") for o, n in remap.items() if n > 0]
+        return raw, speakers
+
+    def language(self, mid: str) -> str:
+        """Besprechungssprache: an der Besprechung, sonst aus dem Handy-Paket, sonst Einstellung ("de", "en", "auto")."""
+        m = self.lib.get(mid)
+        lang = (m.language if m else "") or self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
+        from .versions import LANGUAGE_NAMES       # weitere Sprachen: Erkennung und Protokoll in dieser Sprache
+        return lang if lang == "auto" or lang in LANGUAGE_NAMES else "de"
+
+    def _fach_pass(self, mid: str, samples, words, segs, vocab, domain, base: float):
+        """Zweiter Erkennungsdurchgang für Fachbegriffe (fach_zweitdurchgang.py). Fehler: Transkript wie bisher."""
+        from . import fach_zweitdurchgang as fz
+        from .hardware import asr_threads, info as hw_info
+        from .whisper_prompt import WhisperPrompt
+        self._prog(mid, "TRANSCRIBING", base, "Fachbegriffe prüfen …")
+        model: list = []
+
+        class Lazy:   # Whisper (~1 GB) erst laden, wenn ein Satz wirklich geprüft wird
+            def transcribe(self, x, prompt=""):
+                if not model:
+                    p = "turbo"
+                    model.append(WhisperPrompt(catalog.path(f"{p}-encoder.int8.onnx"),
+                                               catalog.path(f"{p}-decoder.int8.onnx"),
+                                               catalog.path(f"{p}-tokens.txt"), asr_threads(hw_info())))
+                return model[0].transcribe(x, prompt)
+
+        vad = None
+        try:
+            vad = fz.Vad(str(catalog.path(catalog.SILERO_VAD)))
+        except Exception as e:  # noqa: BLE001  ohne VAD nur Energieprüfung
+            log.warning("VAD nicht verfügbar: %s", e)
+
+        def prog(done: int, total: int) -> bool:
+            if total:
+                self._prog(mid, "TRANSCRIBING", base + (0.995 - base) * done / total,
+                           f"Fachbegriffe prüfen … {done} von {total} Sätzen")
+            return not self.cancelled.is_set()
+
+        try:
+            res = fz.pruefe(samples, words, segs, domain, vocab, Lazy(), vad, prog)
+        except Exception:  # noqa: BLE001
+            log.error("Fachbegriff-Durchgang fehlgeschlagen\n%s", traceback.format_exc())
+            return segs, {"fehler": True}
+        finally:
+            model.clear()
+        for a, b in res.beispiele:
+            log.info("Fachbegriffe: „%s“ → „%s“", a, b)
+        return res.segments, res.info()
+
     def vocab(self, mid: str) -> list[str]:
         ex = self.lib.extra.get(mid, {})
         return vocabulary.clean_terms(list(ex.get("vocabulary") or []) + self.settings.value.vocabulary)
 
-    def _summarize(self, mid: str, s: catalog.ModelSet) -> None:
+    def domain(self) -> list[str]:
+        """Fachwortschatz der gewählten Branche samt Unterbereichen."""
+        return branchen.terms(self.settings.value.branche, self.settings.value.subareas)
+
+    def _summarize(self, mid: str, s: catalog.ModelSet, keep_edits: bool = False) -> None:
         from .generator import OpenTask, ProtocolGenerator
         from .llm import LocalLlm
         m = self.lib.get(mid)
@@ -303,17 +789,30 @@ class Processor:
         elif self.settings.value.track_tasks:
             open_tasks = [OpenTask(f"A{i + 1}", t.id, om.id, t.text, t.owner)
                           for i, (om, t) in enumerate(self.lib.candidates_for(m))]
+            # offene Beschlüsse früherer Sitzungen derselben Art wie offene Aufgaben (beschluesse.py)
+            en = (m.language or "") == "en"
+            open_tasks += [OpenTask(f"A{len(open_tasks) + i + 1}", beschluesse.task_id(e), e.meeting_id,
+                                    beschluesse.prompt_text(e, en), beschluesse.prompt_owner(e, en))
+                           for i, e in enumerate(beschluesse.open_for(m, self.lib.all(), date.today()))]
         else:
             open_tasks = []
+        t_start = time.time()
         llm = LocalLlm(catalog.path(s.llm.name), s.context, s.no_think)
         self._llm = llm
         try:
-            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt")
+            lang = self.language(mid)
+            if lang == "auto":
+                from . import english
+                lang = english.detect(" ".join(g.text for g in m.segments[:60])) or "de"
+            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt", language=lang)
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
-                template=m.template, vocabulary=self.vocab(mid),
-                highlights=m.highlights,
+                template=m.template, custom=self.lib.custom_template(m),
+                # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
+                vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain())
+                if lang == "de" else self.vocab(mid),
+                highlights=m.highlights, notes=m.notes,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
         finally:
@@ -323,8 +822,10 @@ class Processor:
         done_ids = {t.task_id for t in res.completed}
         for t in res.completed:
             if self.lib.get(t.meeting_id):
-                self.lib.set_task_done(t.meeting_id, t.task_id, True,
-                                       f"Erledigt laut Besprechung „{m.title}“ vom {date_text}")
+                note = (f"Done according to meeting “{m.title}” on {date_text}" if lang == "en"
+                        else f"Erledigt laut Besprechung „{m.title}“ vom {date_text}")
+                if not self.lib.mark_decision_done(t.meeting_id, t.task_id, note):
+                    self.lib.set_task_done(t.meeting_id, t.task_id, True, note)
         follow = [FollowUp(t.task_id, t.meeting_id, t.text, t.owner, t.task_id in done_ids,
                            res.completed_refs.get(t.task_id, -1)) for t in open_tasks]
 
@@ -336,12 +837,65 @@ class Processor:
                 if term.lower() not in seen:
                     seen.add(term.lower())
                     terms.append(term)
-            return x.copy(summary=res.summary if x.mode == "ERGEBNIS" else x.summary, tasks=tasks,
-                          follow_ups=follow, sensitive_terms=terms)
+            summary = res.summary if x.mode == "ERGEBNIS" else x.summary
+            if keep_edits:
+                summary, tasks = edits.keep_edited(x, summary, tasks)
+            return x.copy(summary=summary, tasks=tasks, follow_ups=follow, sensitive_terms=terms)
         self.lib.update(mid, apply)
+        self._timing(mid, protokoll=round(time.time() - t_start, 1))
+        if self.versions_after_summary:
+            self.make_versions(mid, s)
+
+    def _run_versions(self, mid: str, s: catalog.ModelSet) -> None:
+        """Nur weitere Fassungen: Transkript und Protokoll bleiben, wie sie sind."""
+        try:
+            self.make_versions(mid, s)
+        except Exception:  # noqa: BLE001  Protokoll ist fertig, nur die Fassungen fehlen
+            log.error("Weitere Fassungen fehlgeschlagen\n%s", traceback.format_exc())
+        if self.cancelled.is_set():
+            return self._abort(mid)
+        m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+        try:
+            self.write_outputs(m)
+        except Exception:  # noqa: BLE001
+            log.error("Export fehlgeschlagen\n%s", traceback.format_exc())
+
+    versions_after_summary = True      # Hausserver: erst nach der Gegenprüfung (siehe HausProcessor)
+
+    def make_versions(self, mid: str, s: catalog.ModelSet, llm=None) -> None:
+        """Weitere Fassungen, die das Handy im Paket erbeten hat (settings.versions). Ohne Anfrage: nichts."""
+        from . import versions
+        from .generator import Cancelled
+        m = self.lib.get(mid)
+        reqs = versions.requests_from_json(self.lib.extra.get(mid, {}).get("versions"), self.language(mid))
+        if not reqs or m is None or not m.segments or self.cancelled.is_set():
+            return
+        t_start = time.time()
+        own = llm is None
+        if own:
+            from .llm import LocalLlm
+            self._prog(mid, "SUMMARIZING", 0.0, "Lade Sprachmodell …")
+            llm = LocalLlm(catalog.path(s.llm.name), s.context, s.no_think)
+            self._llm = llm
+        try:
+            new, stats = versions.generate_all(
+                m, reqs, llm, s.llm.name,
+                progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1])
+        except Cancelled:
+            return
+        finally:
+            if own:
+                self._llm = None
+                llm.close()
+        self.lib.update(mid, lambda x: x.copy(versions=versions.merge(x.versions, new)))
+        log.info("Weitere Fassungen: %(erbeten)d erbeten, %(erstellt)d erstellt, %(verworfen)d verworfen", stats)
+        self._timing(mid, fassungen=round(time.time() - t_start, 1))
 
     def write_outputs(self, m: Meeting) -> dict[str, str]:
         """Word, PDF, Markdown und die Datei fürs Handy in den Ergebnisordner schreiben."""
+        lang = self.language(m.id)
+        stored = m
+        m = m.copy(language=lang if lang in ("de", "en") else "de")   # Überschriften in der Besprechungssprache
         old = self.lib.extra.get(m.id, {}).get("folder")
         folder = output_folder(m, self.docs)
         if old and Path(old).exists() and Path(old) != folder:
@@ -349,15 +903,28 @@ class Processor:
                 Path(old).rename(folder)
             except OSError:
                 pass
-        files = export.export_all(m, folder, self.settings.value.organization)
+        custom = self.lib.custom_template(m)
         ex = self.lib.extra.get(m.id, {})
-        pkg = package.Package(m, ex.get("language") or self.settings.value.language,
-                              self.vocab(m.id), self.settings.value.organization, created_by="pc")
+        from .english import CONSENT_NOTE
+        note = CONSENT_NOTE if ex.get("consent") and self.settings.value.consent_note else ""
+        files = export.export_all(m, folder, self.settings.value.organization, custom, note)
+        # weitere Sprachen (fr, pl …) bleiben an der Besprechung stehen, nur die Überschriften sind Deutsch
+        keep = m if lang in ("de", "en", "auto") else stored
+        pkg = package.Package(keep, ex.get("language") or self.settings.value.language,
+                              self.vocab(m.id), self.settings.value.organization, created_by="pc",
+                              templates=[custom] if custom else [])
         audio_path = Path(m.audio_file) if m.audio_file and Path(m.audio_file).exists() else None
         phone = package.write(folder / f"{export.sanitize_file_name(m.title)} (fürs Handy){package.EXT}",
-                              pkg, audio_path)
+                              pkg, audio_path, self.lib.dir_for(m.id))
         out = {k: str(v) for k, v in files.items()} | {"phone": str(phone)}
-        self.lib.save(m, {"folder": str(folder), "files": out})
+        # geschwärzte Ausgaben (export_redacted) bleiben in der Liste, damit Löschfristen sie mitnehmen
+        for k, v in (ex.get("files") or {}).items():
+            if k.startswith("redacted-") and k not in out:
+                p = Path(v)
+                if old and Path(old) != folder and p.parent == Path(old):
+                    p = folder / p.name        # Ordner wurde umbenannt
+                out[k] = str(p)
+        self.lib.save(keep, {"folder": str(folder), "files": out})
         return out
 
     def _fail(self, mid: str, msg: str) -> None:
@@ -376,6 +943,7 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
         tmp_id = str(uuid.uuid4())
         target = lib.dir_for(tmp_id) / "audio.wav"
         pkg = package.read(path, target)
+        lib.templates.add_missing(pkg.templates)
         m = pkg.meeting
         existing = lib.get(m.id)
         if existing is not None:
@@ -387,8 +955,13 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
             os.replace(lib.root / tmp_id, lib.root / m.id)
             m.audio_file = str(lib.dir_for(m.id) / "audio.wav") if Path(lib.root / m.id / "audio.wav").exists() else ""
         m = m.copy(status="DONE" if m.status == "DONE" and m.segments else "RECORDED", error=None)
-        lib.save(m, {"source": "phone", "sourceFile": str(path), "language": pkg.language,
-                     "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks})
+        extra = {"source": "phone", "sourceFile": str(path), "language": pkg.language,
+                 "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks}
+        # gewünschte weitere Fassungen (versions.py); leer = keine (auch eine frühere Anfrage gilt nicht mehr)
+        extra["versions"] = pkg.versions
+        if pkg.keep:                    # „Nicht automatisch löschen“ vom Handy gilt auch hier
+            extra["keep"] = True
+        lib.save(m, extra)
         return m, m.status == "DONE"
     from .audio import AUDIO_EXT
     if path.suffix.lower() not in AUDIO_EXT:
@@ -402,6 +975,6 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
         lib.delete(m.id)
         raise ValueError("Die Aufnahme ist zu kurz oder enthält keinen Ton.")
     audio.write_wav(m.audio_file, samples)
-    m = lib.save(m.copy(duration_sec=len(samples) / 16000, template=default_template),
+    m = lib.save(m.copy(duration_sec=len(samples) / 16000, **(lib.template_fields(default_template) or {})),
                  {"source": "file", "sourceFile": str(path)})
     return m, False

@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -47,16 +51,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.AppSettings
 import de.protokollki.data.MeetingRepository
-import de.protokollki.data.MeetingStatus
 import de.protokollki.privacy.AppLock
 import de.protokollki.privacy.PrivacyReport
+import de.protokollki.privacy.Consent
 import de.protokollki.privacy.Retention
+import de.protokollki.privacy.RetentionImpact
+import de.protokollki.privacy.retentionImpact
 import de.protokollki.service.ProcessingService
 import de.protokollki.tts.ReadAloud
 import de.protokollki.ui.components.UiScope
@@ -67,8 +74,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val DAY_MS = 24L * 60 * 60 * 1000
-private val RetentionOptions = listOf(0 to "Nie", 7 to "7 Tage", 30 to "30 Tage", 90 to "90 Tage")
+private val RetentionOptions get() = listOf(0 to tr("Nie"), 7 to tr("7 Tage"), 30 to tr("30 Tage"), 90 to tr("90 Tage"), 365 to tr("1 Jahr"))
+
+/** „Ganze Besprechung löschen nach“ (wie am PC: aus, 90 Tage, 1 Jahr, 10 Jahre). */
+private val MeetingRetentionOptions get() = listOf(0 to tr("Nie"), 90 to tr("90 Tage"), 365 to tr("1 Jahr"), 3650 to tr("10 Jahre"))
 
 private fun toastMain(context: Context, text: String) {
     Handler(Looper.getMainLooper()).post {
@@ -84,36 +93,38 @@ fun PrivacySecurityGroup() {
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val lockAvailable = remember { runCatching { AppLock.isAvailable(context) }.getOrDefault(false) }
 
-    var pendingRetention by remember { mutableStateOf<Int?>(null) }
+    var pendingRetention by remember { mutableStateOf<Pair<Int, Int>?>(null) }   // (Audio, Besprechung) in Tagen
+    var showDeletionLog by remember { mutableStateOf(false) }
     var creatingReport by remember { mutableStateOf(false) }
     var deleteStep by remember { mutableStateOf(0) }   // 0 = kein Dialog, 1 = erste, 2 = zweite Bestätigung
     var deleting by remember { mutableStateOf(false) }
 
-    fun applyRetention(days: Int) {
-        AppSettings.update { it.copy(audioRetentionDays = days) }
+    fun applyRetention(audioDays: Int, meetingDays: Int) {
+        AppSettings.update { it.copy(audioRetentionDays = audioDays, meetingRetentionDays = meetingDays) }
         val app = context.applicationContext
         UiScope.launch {
             withContext(Dispatchers.IO) { runCatching { Retention.apply(app) } }
         }
     }
 
-    fun affectedBy(days: Int): Int {
-        if (days <= 0) return 0
-        val cutoff = System.currentTimeMillis() - days * DAY_MS
-        return meetings.count {
-            !it.audioDeleted && it.status != MeetingStatus.RECORDING && !it.isBusy && it.createdAt < cutoff
-        }
+    /** Was neue Fristen sofort löschen würden (gleiche Regeln wie beim Anwenden). */
+    fun impactOf(audioDays: Int, meetingDays: Int): RetentionImpact =
+        retentionImpact(meetings, System.currentTimeMillis(), audioDays, meetingDays)
+
+    fun changeRetention(audioDays: Int, meetingDays: Int) {
+        if (impactOf(audioDays, meetingDays).isEmpty) applyRetention(audioDays, meetingDays)
+        else pendingRetention = audioDays to meetingDays
     }
 
-    SettingsGroup("Datenschutz & Sicherheit") {
+    SettingsGroup(tr("Datenschutz & Sicherheit")) {
         // ------------------------------------------------ App-Sperre
         SwitchRow(
             icon = Icons.Filled.Fingerprint,
-            title = "App-Sperre",
+            title = tr("App-Sperre"),
             subtitle = if (lockAvailable || settings.appLock) {
-                "Beim Öffnen per Fingerabdruck, Gesicht oder Geräte-PIN entsperren (nach 1 Minute im Hintergrund)."
+                tr("Beim Öffnen per Fingerabdruck, Gesicht oder Geräte-PIN entsperren (nach 1 Minute im Hintergrund).")
             } else {
-                "Richten Sie zuerst eine Displaysperre (PIN, Muster oder Fingerabdruck) auf dem Gerät ein."
+                tr("Richten Sie zuerst eine Displaysperre (PIN, Muster oder Fingerabdruck) auf dem Gerät ein.")
             },
             checked = settings.appLock,
             enabled = lockAvailable || settings.appLock,
@@ -123,19 +134,19 @@ fun PrivacySecurityGroup() {
                 } else {
                     val activity = context.findActivity()
                     if (activity == null) {
-                        toastMain(context, "App-Sperre konnte nicht aktiviert werden.")
+                        toastMain(context, tr("App-Sperre konnte nicht aktiviert werden."))
                     } else {
                         runCatching {
                             AppLock.authenticate(
                                 activity,
                                 {
                                     AppSettings.update { it.copy(appLock = true) }
-                                    toastMain(context, "App-Sperre ist aktiv.")
+                                    toastMain(context, tr("App-Sperre ist aktiv."))
                                 },
-                                { msg -> toastMain(context, msg.ifBlank { "Bestätigung abgebrochen." }) },
+                                { msg -> toastMain(context, msg.ifBlank { tr("Bestätigung abgebrochen.") }) },
                             )
                         }.onFailure { e ->
-                            toastMain(context, e.message ?: "App-Sperre konnte nicht aktiviert werden.")
+                            toastMain(context, e.message ?: tr("App-Sperre konnte nicht aktiviert werden."))
                         }
                     }
                 }
@@ -145,8 +156,8 @@ fun PrivacySecurityGroup() {
         // ------------------------------------------------ Screenshots
         SwitchRow(
             icon = Icons.Filled.VisibilityOff,
-            title = "Screenshots blockieren",
-            subtitle = "Verhindert Bildschirmfotos und verbirgt Inhalte in der Übersicht der zuletzt genutzten Apps.",
+            title = tr("Screenshots blockieren"),
+            subtitle = tr("Verhindert Bildschirmfotos und verbirgt Inhalte in der Übersicht der zuletzt genutzten Apps."),
             checked = settings.blockScreenshots,
             onChange = { v -> AppSettings.update { it.copy(blockScreenshots = v) } },
         )
@@ -157,9 +168,9 @@ fun PrivacySecurityGroup() {
                 RowIcon(Icons.Filled.DeleteSweep)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Audio automatisch löschen nach", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Audio automatisch löschen nach"), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Transkript und Protokoll bleiben erhalten.",
+                        tr("Transkript und Protokoll bleiben erhalten."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -174,9 +185,7 @@ fun PrivacySecurityGroup() {
                     FilterChip(
                         selected = settings.audioRetentionDays == days,
                         onClick = {
-                            if (settings.audioRetentionDays != days) {
-                                if (affectedBy(days) > 0) pendingRetention = days else applyRetention(days)
-                            }
+                            if (settings.audioRetentionDays != days) changeRetention(days, settings.meetingRetentionDays)
                         },
                         label = { Text(label) },
                     )
@@ -184,16 +193,66 @@ fun PrivacySecurityGroup() {
             }
         }
         GroupDivider()
+        // ------------------------------------------------ Ganze Besprechung
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RowIcon(Icons.Filled.DeleteSweep)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Ganze Besprechung löschen nach"), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        tr("Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MeetingRetentionOptions.forEach { (days, label) ->
+                    FilterChip(
+                        selected = settings.meetingRetentionDays == days,
+                        onClick = {
+                            if (settings.meetingRetentionDays != days) changeRetention(settings.audioRetentionDays, days)
+                        },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("meetingRetention_$days"),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = { showDeletionLog = true }, modifier = Modifier.testTag("deletionLog")) {
+                Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Löschprotokoll"))
+            }
+        }
+        GroupDivider()
+        // ------------------------------------------------ Einwilligung
+        SwitchRow(
+            icon = Icons.Filled.HowToReg,
+            title = tr("Einwilligung vor jeder Aufnahme abfragen"),
+            subtitle = if (!settings.askConsent && Consent.recommendedFor(settings.branche)) {
+                trf("Empfohlen für {0}: vor der Aufnahme erscheint der Hinweis mit „Einwilligung erfassen“ (abhaken oder gesprochen).", tr(settings.branche.label))
+            } else {
+                tr("Vor der Aufnahme erscheint der Hinweis mit „Einwilligung erfassen“ (abhaken oder gesprochen); steht im Protokoll.")
+            },
+            checked = settings.askConsent,
+            onChange = { v -> AppSettings.update { it.copy(askConsent = v) } },
+        )
+        GroupDivider()
         // ------------------------------------------------ Immer schwärzen
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RowIcon(Icons.Filled.VisibilityOff)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Immer schwärzen", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Immer schwärzen"), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Namen oder Begriffe, die in anonymisierten Exporten immer ersetzt werden – " +
-                            "zusätzlich zu den automatisch erkannten.",
+                        tr("Namen oder Begriffe, die in anonymisierten Exporten immer ersetzt werden – zusätzlich zu den automatisch erkannten."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -203,7 +262,7 @@ fun PrivacySecurityGroup() {
             TermChipsEditor(
                 terms = settings.customTerms,
                 onChange = { list -> AppSettings.update { it.copy(customTerms = list) } },
-                placeholder = "z. B. Name eines Klienten",
+                placeholder = tr("z. B. Name eines Klienten"),
             )
         }
         GroupDivider()
@@ -219,9 +278,9 @@ fun PrivacySecurityGroup() {
                             val uri = withContext(Dispatchers.IO) {
                                 prepareShareUri(app, PrivacyReport.create(app))
                             }
-                            startShare(context, uri, "application/pdf", "Datenschutz-Nachweis")
+                            startShare(context, uri, "application/pdf", tr("Datenschutz-Nachweis"))
                         } catch (e: Exception) {
-                            toastMain(context, "Nachweis konnte nicht erstellt werden: ${e.message ?: "unbekannter Fehler"}")
+                            toastMain(context, trf("Nachweis konnte nicht erstellt werden: {0}", e.message ?: tr("unbekannter Fehler")))
                         } finally {
                             creatingReport = false
                         }
@@ -235,10 +294,10 @@ fun PrivacySecurityGroup() {
                     Icon(Icons.Filled.VerifiedUser, contentDescription = null)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(if (creatingReport) "Nachweis wird erstellt …" else "Datenschutz-Nachweis erstellen")
+                Text(if (creatingReport) tr("Nachweis wird erstellt …") else tr("Datenschutz-Nachweis erstellen"))
             }
             Text(
-                "PDF für Datenschutzbeauftragte: Verarbeitung nur auf dem Gerät, Netzwerknutzung, Speicherort, Löschfrist.",
+                tr("PDF für Datenschutzbeauftragte: Verarbeitung nur auf dem Gerät, Netzwerknutzung, Speicherort, Löschfrist."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -255,47 +314,54 @@ fun PrivacySecurityGroup() {
                     Icon(Icons.Filled.DeleteForever, contentDescription = null)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Alle Daten löschen")
+                Text(tr("Alle Daten löschen"))
             }
         }
     }
 
     // ---------------------------------------------------------------- Dialoge
 
-    pendingRetention?.let { days ->
-        val n = affectedBy(days)
+    pendingRetention?.let { (audioDays, meetingDays) ->
+        val impact = impactOf(audioDays, meetingDays)
         AlertDialog(
             onDismissRequest = { pendingRetention = null },
             icon = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
-            title = { Text("Löschfrist $days Tage") },
+            title = { Text(tr("Löschfrist verkürzen?")) },
             text = {
-                Text(
-                    (if (n == 1) "Die Aufnahme von 1 Besprechung ist älter als $days Tage und wird"
-                    else "Die Aufnahmen von $n Besprechungen sind älter als $days Tage und werden") +
-                        " sofort gelöscht. Transkripte und Protokolle bleiben erhalten."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("Würde sofort löschen:"))
+                    if (impact.meetings > 0) Text(trf("• {0} Besprechungen vollständig", impact.meetings))
+                    if (impact.audio > 0) Text(trf("• {0} Aufnahmen (Transkript und Protokoll bleiben)", impact.audio))
+                    Text(
+                        tr("Das kann nicht rückgängig gemacht werden. Jede Löschung steht im Löschprotokoll."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
-                    onClick = { pendingRetention = null; applyRetention(days) },
+                    onClick = { pendingRetention = null; applyRetention(audioDays, meetingDays) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Übernehmen") }
+                    modifier = Modifier.testTag("retentionConfirm"),
+                ) { Text(tr("Übernehmen")) }
             },
-            dismissButton = { TextButton(onClick = { pendingRetention = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { pendingRetention = null }) { Text(tr("Abbrechen")) } },
         )
     }
+
+    if (showDeletionLog) DeletionLogDialog(onDismiss = { showDeletionLog = false })
 
     if (deleteStep == 1) {
         val recording = Recorder.state.value.active
         AlertDialog(
             onDismissRequest = { deleteStep = 0 },
             icon = { Icon(Icons.Filled.DeleteForever, contentDescription = null) },
-            title = { Text("Alle Daten löschen?") },
+            title = { Text(tr("Alle Daten löschen?")) },
             text = {
                 Text(
-                    if (recording) "Gerade läuft eine Aufnahme. Beenden Sie diese zuerst."
-                    else "Alle ${meetings.size} Besprechungen mit Aufnahmen, Transkripten und Protokollen sowie alle Stimmprofile werden " +
-                        "von diesem Gerät gelöscht. KI-Modelle und Einstellungen bleiben erhalten."
+                    if (recording) tr("Gerade läuft eine Aufnahme. Beenden Sie diese zuerst.")
+                    else trf("Alle {0} Besprechungen mit Aufnahmen, Transkripten und Protokollen sowie alle Stimmprofile werden von diesem Gerät gelöscht. KI-Modelle und Einstellungen bleiben erhalten.", meetings.size)
                 )
             },
             confirmButton = {
@@ -303,11 +369,11 @@ fun PrivacySecurityGroup() {
                     TextButton(
                         onClick = { deleteStep = 2 },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Weiter") }
+                    ) { Text(tr("Weiter")) }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteStep = 0 }) { Text(if (recording) "OK" else "Abbrechen") }
+                TextButton(onClick = { deleteStep = 0 }) { Text(if (recording) "OK" else tr("Abbrechen")) }
             },
         )
     }
@@ -316,8 +382,8 @@ fun PrivacySecurityGroup() {
         AlertDialog(
             onDismissRequest = { deleteStep = 0 },
             icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Wirklich endgültig löschen?") },
-            text = { Text("Das kann nicht rückgängig gemacht werden.") },
+            title = { Text(tr("Wirklich endgültig löschen?")) },
+            text = { Text(tr("Das kann nicht rückgängig gemacht werden.")) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -329,13 +395,13 @@ fun PrivacySecurityGroup() {
                         UiScope.launch {
                             val ok = withContext(Dispatchers.IO) { runCatching { Retention.deleteAll(app) }.isSuccess }
                             deleting = false
-                            toastMain(app, if (ok) "Alle Besprechungen wurden gelöscht." else "Löschen fehlgeschlagen.")
+                            toastMain(app, if (ok) tr("Alle Besprechungen wurden gelöscht.") else tr("Löschen fehlgeschlagen."))
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Endgültig löschen") }
+                ) { Text(tr("Endgültig löschen")) }
             },
-            dismissButton = { TextButton(onClick = { deleteStep = 0 }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { deleteStep = 0 }) { Text(tr("Abbrechen")) } },
         )
     }
 }

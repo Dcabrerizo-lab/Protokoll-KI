@@ -3,6 +3,7 @@ package de.protokollki.eval
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.data.Segment
 import de.protokollki.data.Speaker
+import de.protokollki.engine.Lang
 import de.protokollki.engine.LlamaNative
 import de.protokollki.engine.LlmProgress
 import de.protokollki.engine.ProtocolGenerator
@@ -61,8 +62,9 @@ fun main(args: Array<String>) {
         if (model is ReplayModel) { if (!model.select(name, variant)) continue }
         model.reset()
         val t0 = System.currentTimeMillis()
+        val lang = Lang.of(sc.optString("language", "de"))
         val r = runCatching {
-            ProtocolGenerator(model, compactJson = stage == "kompakt").generate(name, monday, segments, speakers, wantSummary = true,
+            ProtocolGenerator(model, compactJson = stage == "kompakt", language = lang).generate(name, monday, segments, speakers, wantSummary = true,
                 agenda = sc.getJSONArray("agenda").strs(), openTasks = open,
                 template = ProtocolTemplate.of(sc.getString("template")), vocabulary = vocab,
                 participants = participants) { _, _ -> true }
@@ -84,6 +86,7 @@ fun main(args: Array<String>) {
             res.put("completed", JSONArray(g.completed.map { it.text }))
             res.put("sensitive", JSONArray(g.sensitiveTerms))
         }
+        res.put("language", lang.code)
         res.put("raw", JSONArray(model.raws))
         val line = res.toString()
         println("PKRESULT $line")
@@ -94,7 +97,7 @@ fun main(args: Array<String>) {
 private fun JSONArray.strs() = (0 until length()).map { getString(it) }
 
 private fun participantTerms(names: List<String>): List<String> = names.flatMap { n ->
-    val core = n.split(' ').filterNot { it.trimEnd('.').lowercase() in setOf("frau", "herr", "dr", "prof") }
+    val core = n.split(' ').filterNot { it.trimEnd('.').lowercase() in setOf("frau", "herr", "dr", "prof", "mr", "mrs", "ms", "miss") }
         .joinToString(" ").trim()
     if (core.isEmpty()) emptyList() else listOf(core) + core.split(' ').drop(1).filter { it.length >= 4 }
 }.distinct()
@@ -170,6 +173,6 @@ private fun openModel(): CountingModel {
             run(system, user, maxTokens, temperature, grammar, progress, null)
         override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
                                     grammar: String?, progress: LlmProgress?, cachePrefix: String) =
-            run(system, user, maxTokens, temperature, grammar, progress, cachePrefix)
+            run(system, user, maxTokens, temperature, grammar, progress, ProtocolGenerator.cacheLevels(cachePrefix))
     }
 }

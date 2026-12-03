@@ -1,5 +1,7 @@
 package de.protokollki.service
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -24,6 +26,8 @@ import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.Speaker
 import de.protokollki.engine.LlmException
+import de.protokollki.engine.LiveTranscriber
+import de.protokollki.engine.LiveWords
 import de.protokollki.engine.LocalLlm
 import de.protokollki.engine.LocalLlmModel
 import de.protokollki.engine.ModelManager
@@ -42,25 +46,36 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class ProcessingService : LifecycleService() {
 
-    private data class Job(val meetingId: String, val summaryOnly: Boolean)
+    /** [versions] != null: nur weitere Fassungen erzeugen (siehe [VersionJobs]). */
+    private data class Job(val meetingId: String, val summaryOnly: Boolean,
+                           val versions: List<de.protokollki.engine.Versions.Request>? = null)
 
     private val queue = Channel<Job>(Channel.UNLIMITED)
     private val queued = mutableSetOf<String>()
     private val cancelled = AtomicBoolean(false)
     @Volatile private var timedOut = false
     @Volatile private var currentLlm: LocalLlm? = null
+    /** Besprechung, deren weitere Fassungen gerade entstehen (für gezieltes Abbrechen). */
+    @Volatile private var currentVersionsId: String? = null
+    @Volatile private var workTitle: String? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var workerStarted = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         try {
-            startInForeground("Protokoll KI arbeitet …", 0f)
+            startInForeground(tr("Protokoll KI arbeitet …"), 0f)
         } catch (e: Exception) {
             // z. B. Zeitlimit für Datendienste (Android 15) aufgebraucht: melden statt abstürzen
             android.util.Log.e(TAG, "startForeground fehlgeschlagen", e)
             intent?.getStringExtra(EXTRA_ID)?.let { id ->
-                runCatching { fail(id, "Die Verarbeitung konnte nicht gestartet werden. Bitte die App öffnen und erneut versuchen.") }
+                val msg = tr("Die Verarbeitung konnte nicht gestartet werden. Bitte die App öffnen und erneut versuchen.")
+                when (intent?.action) {
+                    // Fassungen: nur den Auftrag beenden, die fertige Besprechung bleibt unverändert
+                    ACTION_VERSIONS -> VersionJobs.finished(id, VersionOutcome(0, 0, error = msg))
+                    ACTION_CANCEL_VERSIONS -> {}
+                    else -> runCatching { fail(id, msg) }
+                }
             }
             if (!workerStarted) stopSelf()
             return START_NOT_STICKY
@@ -69,6 +84,31 @@ class ProcessingService : LifecycleService() {
             ACTION_CANCEL -> {
                 cancelled.set(true)
                 currentLlm?.cancel()
+                de.protokollki.engine.LlmPrewarm.cancel()
+            }
+            ACTION_PREWARM -> {
+                synchronized(queued) {
+                    if (PREWARM_ID in queued) return START_NOT_STICKY
+                    queued += PREWARM_ID
+                }
+                queue.trySend(Job(PREWARM_ID, false))
+            }
+            ACTION_VERSIONS -> {
+                val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
+                val reqs = runCatching {
+                    de.protokollki.engine.Versions.requestsFromJson(org.json.JSONArray(intent.getStringExtra(EXTRA_VERSIONS)),
+                        MeetingRepository.get(id)?.language ?: "de")
+                }.getOrDefault(emptyList())
+                if (reqs.isEmpty()) VersionJobs.finished(id, VersionOutcome(0, 0))
+                else {
+                    VersionJobs.queued(id, reqs)    // schon eingereiht, wenn über VersionJobs.start gestartet
+                    queue.trySend(Job(id, false, reqs))
+                }
+            }
+            ACTION_CANCEL_VERSIONS -> {
+                // Nur den laufenden Fassungs-Auftrag dieser Besprechung abbrechen, nicht die Verarbeitung
+                val id = intent.getStringExtra(EXTRA_ID)
+                if (id != null && id == currentVersionsId) currentLlm?.cancel()
             }
             ACTION_PROCESS, ACTION_REGENERATE -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
@@ -80,7 +120,7 @@ class ProcessingService : LifecycleService() {
                 }
                 MeetingRepository.update(id) {
                     it.copy(status = MeetingStatus.QUEUED, progress = 0f,
-                        progressText = "Wartet auf Verarbeitung …", error = null)
+                        progressText = tr("Wartet auf Verarbeitung …"), error = null)
                 }
                 queue.trySend(Job(id, intent.action == ACTION_REGENERATE))
             }
@@ -112,11 +152,36 @@ class ProcessingService : LifecycleService() {
             while (true) {
                 val job = queue.tryReceive().getOrNull() ?: break
                 if (timedOut) {
+                    if (job.versions != null) {
+                        VersionJobs.finished(job.meetingId, VersionOutcome(job.versions.size, 0, error = TIMEOUT_MESSAGE))
+                        continue
+                    }
                     runCatching { fail(job.meetingId, TIMEOUT_MESSAGE) }
                     synchronized(queued) { queued -= job.meetingId }
                     continue
                 }
                 cancelled.set(false)
+                if (job.meetingId == PREWARM_ID) {
+                    // Vorberechnung des Prompt-Anfangs: nie gleichzeitig mit einer Verarbeitung (RAM)
+                    runCatching {
+                        startInForeground(tr("Bereite Sprachmodell vor …"), 0f)
+                        withContext(Dispatchers.Default) { de.protokollki.engine.LlmPrewarm.run(applicationContext) }
+                    }
+                    synchronized(queued) { queued -= job.meetingId }
+                    continue
+                }
+                if (job.versions != null) {
+                    try {
+                        withContext(Dispatchers.Default) { runVersions(job.meetingId, job.versions) }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        android.util.Log.e(TAG, "Weitere Fassungen abgebrochen", e)
+                        VersionJobs.finished(job.meetingId, VersionOutcome(job.versions.size, 0,
+                            error = e.message ?: e.javaClass.simpleName))
+                    }
+                    continue
+                }
                 try {
                     withContext(Dispatchers.Default) { run(job) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -124,7 +189,7 @@ class ProcessingService : LifecycleService() {
                 } catch (e: Throwable) {
                     // Darf den Dienst nie zum Absturz bringen (z. B. Speicher voll beim Speichern)
                     android.util.Log.e(TAG, "Verarbeitung abgebrochen", e)
-                    runCatching { fail(job.meetingId, "Verarbeitung fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}") }
+                    runCatching { fail(job.meetingId, trf("Verarbeitung fehlgeschlagen: {0}", e.message ?: e.javaClass.simpleName)) }
                 }
                 synchronized(queued) { queued -= job.meetingId }
             }
@@ -141,29 +206,34 @@ class ProcessingService : LifecycleService() {
         val meeting = MeetingRepository.get(id) ?: return
         val set = ModelManager.state.value.set
         if (!ModelManager.isInstalled(set)) {
-            fail(id, "Die KI-Modelle sind noch nicht heruntergeladen. Bitte in den Einstellungen herunterladen.")
+            fail(id, tr("Die KI-Modelle sind noch nicht heruntergeladen. Bitte in den Einstellungen herunterladen."))
             return
         }
-        if (tryHouseServer(id, meeting)) return
+        // Der Hausserver wertet immer die ganze Aufnahme neu aus: Handänderungen beim Neuerstellen
+        // gingen dabei verloren, daher dann auf dem Handy rechnen.
+        val keepLocal = job.summaryOnly && (meeting.hasTranscriptEdits || meeting.hasProtocolEdits)
+        if (!keepLocal && tryHouseServer(id, meeting)) return
         try {
-            if (!job.summaryOnly || meeting.segments.isEmpty()) {
+            val retranscribe = !job.summaryOnly || meeting.segments.isEmpty()
+            if (retranscribe) {
                 transcribe(id, meeting.expectedSpeakers, set)
             }
             if (cancelled.get()) { abort(id); return }
-            summarize(id, set)
+            summarize(id, set, keepEdits = !retranscribe)
             if (cancelled.get()) { abort(id); return }
             val done = MeetingRepository.update(id) {
                 it.copy(status = MeetingStatus.DONE, progress = 1f, progressText = "")
             }
             if (done != null) notifyDone(done.id, done.title)
+            enqueueAutoVersions(id)
         } catch (e: LlmException) {
-            if (cancelled.get()) abort(id) else fail(id, e.message ?: "Fehler im Sprachmodell")
+            if (cancelled.get()) abort(id) else fail(id, e.message ?: tr("Fehler im Sprachmodell"))
         } catch (e: OutOfMemoryError) {
             System.gc()
-            fail(id, "Zu wenig Arbeitsspeicher. Bitte andere Apps schließen oder ein kleineres Modellpaket wählen.")
+            fail(id, tr("Zu wenig Arbeitsspeicher. Bitte andere Apps schließen oder ein kleineres Modellpaket wählen."))
         } catch (e: Throwable) {
             fail(id, if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE
-                else "Verarbeitung fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+                else trf("Verarbeitung fehlgeschlagen: {0}", e.message ?: e.javaClass.simpleName))
         }
     }
 
@@ -182,6 +252,7 @@ class ProcessingService : LifecycleService() {
                 !cancelled.get()
             }
             notifyDone(done.id, done.title)
+            enqueueAutoVersions(id)     // was der Hausserver nicht mitgeliefert hat, entsteht am Handy
             true
         } catch (e: Throwable) {
             if (cancelled.get()) { abort(id); return true }
@@ -192,7 +263,7 @@ class ProcessingService : LifecycleService() {
     }
 
     private fun transcribe(id: String, expectedSpeakers: Int, set: de.protokollki.engine.ModelSet) {
-        progress(id, MeetingStatus.TRANSCRIBING, 0f, "Lade Aufnahme …")
+        progress(id, MeetingStatus.TRANSCRIBING, 0f, tr("Lade Aufnahme …"))
         val meeting = MeetingRepository.get(id) ?: return
         // Nicht die ganze Aufnahme in den Speicher laden (3 h wären 690 MB als FloatArray),
         // sondern abschnittsweise direkt aus der Datei lesen.
@@ -202,7 +273,7 @@ class ProcessingService : LifecycleService() {
             MappedPcm16Audio.open(meeting.audioFile, scratch)
         } catch (e: java.io.IOException) {
             if (DiskSpace.isDiskFull(e)) throw IllegalStateException(DiskSpace.FULL_MESSAGE)
-            throw IllegalStateException("Die Aufnahme konnte nicht gelesen werden (${e.message}).")
+            throw IllegalStateException(trf("Die Aufnahme konnte nicht gelesen werden ({0}).", e.message))
         }
         samples.use { transcribeAudio(id, it, expectedSpeakers, set) }
     }
@@ -213,24 +284,84 @@ class ProcessingService : LifecycleService() {
         expectedSpeakers: Int,
         set: de.protokollki.engine.ModelSet,
     ) {
-        if (samples.size < 16000) throw IllegalStateException("Die Aufnahme ist zu kurz.")
+        if (samples.size < 16000) throw IllegalStateException(tr("Die Aufnahme ist zu kurz."))
         val participants = MeetingRepository.get(id)?.participants.orEmpty()
+        val language = MeetingRepository.get(id)?.language ?: "de"
         val duration = samples.size / 16000f
         MeetingRepository.update(id) { it.copy(durationSec = duration) }
 
-        val transcriber = Transcriber(set, AppSettings.state.value.language).also { it.expectedSpeakers = expectedSpeakers }
-        progress(id, MeetingStatus.TRANSCRIBING, 0.01f, "Erkenne Sprecher …")
+        val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
+        val domain = de.protokollki.engine.Vocabulary.domainTerms()
+        // Fachbegriffe genauer (Zusatzpaket): Vorlauf auf der Live-Mitschrift parallel zur Sprechererkennung
+        val fach = runCatching { startFach(id, samples, vocab, domain, set, language) }
+            .onFailure { android.util.Log.w(TAG, "Fachbegriff-Nachprüfung nicht gestartet: $it") }.getOrNull()
+        try {
+            transcribeWith(id, samples, expectedSpeakers, set, participants, duration, vocab, domain, fach, language)
+        } finally {
+            fach?.close()   // Whisper vor dem Sprachmodell freigeben
+        }
+    }
+
+    /**
+     * Zusatzpaket „Fachbegriffe genauer“ ([ModelManager.fachAktiv]): Prüfer anlegen und, wenn die Live-Mitschrift
+     * schon Wörter hat und genug Arbeitsspeicher frei ist, den Vorlauf starten. null, wenn nicht aktiv.
+     */
+    private fun startFach(
+        id: String,
+        samples: MappedPcm16Audio,
+        vocab: List<String>,
+        domain: List<String>,
+        set: de.protokollki.engine.ModelSet,
+        language: String,
+    ): de.protokollki.engine.FachNachpruefung? {
+        // Nur deutsche Besprechungen (bei „automatisch“ entscheidet sich das erst nach der Erkennung)
+        if (language == de.protokollki.engine.Lang.EN.code) return null
+        if (domain.isEmpty() || !ModelManager.fachAktiv(set)) return null
+        val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
+        val live = if (audioFile.isEmpty()) null
+        else LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.windows?.sortedBy { it.start }?.flatMap { it.words }
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+        // Vorlauf nur mit reichlich freiem Speicher (Sprechererkennung und Live-Mitschrift laufen gleichzeitig)
+        val parallel = !live.isNullOrEmpty() && !mi.lowMemory && mi.availMem > FACH_PARALLEL_FREE
+        val cores = Runtime.getRuntime().availableProcessors()
+        val threads = if (parallel) 2 else minOf(4, maxOf(1, cores - 2))
+        val gain = de.protokollki.engine.AudioLevel.gain(samples)
+        val f = de.protokollki.engine.FachNachpruefung(domain, vocab, samples, gain) {
+            de.protokollki.engine.OrtWhisper(ModelManager.modelsDir, de.protokollki.engine.ModelCatalog.FACH_PREFIX, threads)
+        }
+        if (parallel) f.vorlauf(live!!)
+        de.protokollki.engine.Timing.report("fach_start",
+            if (parallel) "Vorlauf mit ${live!!.size} Live-Wörtern, $threads Threads" else "ohne Vorlauf, $threads Threads")
+        return f
+    }
+
+    private fun transcribeWith(
+        id: String,
+        samples: MappedPcm16Audio,
+        expectedSpeakers: Int,
+        set: de.protokollki.engine.ModelSet,
+        participants: List<String>,
+        duration: Float,
+        vocab: List<String>,
+        domain: List<String>,
+        fach: de.protokollki.engine.FachNachpruefung?,
+        language: String,
+    ) {
+        val transcriber = Transcriber(set, if (language == de.protokollki.engine.Lang.AUTO) "" else de.protokollki.engine.Lang.of(language).code)
+            .also { it.expectedSpeakers = expectedSpeakers }
+        progress(id, MeetingStatus.TRANSCRIBING, 0.01f, tr("Erkenne Sprecher …"))
         var t0 = System.currentTimeMillis()
         val turns = transcriber.diarize(samples, expectedSpeakers) { f ->
-            progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, "Erkenne Sprecher …")
+            progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
             !cancelled.get()
         }
         if (cancelled.get()) return
-        de.protokollki.engine.Timing.since("sprecher", t0, "Audio ${duration.toInt()} s")
+        de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
         val chunks = transcriber.planChunks(turns, samples)
         val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
         // Bekannte Stimmen erkennen (Stimmprofile)
-        progress(id, MeetingStatus.TRANSCRIBING, 0.2f, "Erkenne bekannte Stimmen …")
+        progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Erkenne bekannte Stimmen …"))
         val known = runCatching {
             de.protokollki.engine.VoiceProfiles.identify(applicationContext, id, samples, chunks)
         }.getOrDefault(emptyMap())
@@ -240,29 +371,72 @@ class ProcessingService : LifecycleService() {
         }
         MeetingRepository.update(id) { it.copy(speakers = speakers, segments = emptyList()) }
 
-        val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
+        // Branchenwortschatz und Fachkorrektur sind deutsch: bei englischen Besprechungen aus
+        val domainDe = domain
+        transcriber.names = vocab
+        // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
+        // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
+        val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
+        if (set.whisperPrefix == "parakeet" && audioFile.isNotEmpty()) {
+            progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Übernehme Live-Mitschrift …"))
+            LiveTranscriber.takeover(id)
+            transcriber.live = LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.let { LiveWords.Lookup(it) }
+        }
         t0 = System.currentTimeMillis()
         val raw = transcriber.transcribe(samples, chunks) { done, total, partial ->
             MeetingRepository.update(id, persist = false) {
                 it.copy(
                     status = MeetingStatus.TRANSCRIBING,
                     progress = 0.2f + 0.8f * done / total,
-                    progressText = "Transkribiere … ${(100f * done / total).toInt()} %",
+                    progressText = trf("Transkribiere … {0} %", (100f * done / total).toInt()),
                     segments = partial.toList(),
                 )
             }
             !cancelled.get()
         }
         if (cancelled.get()) return
-        de.protokollki.engine.Timing.since("text", t0, "${raw.size} Beiträge")
-        // Eigenes Wörterbuch: Namen und Fachbegriffe richtig schreiben
-        val segments = if (vocab.isEmpty()) raw
-        else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab)) }
+        de.protokollki.engine.Timing.since("text", t0, trf("{0} Beiträge", raw.size))
+        if (transcriber.live != null) LiveTranscriber.lastReuse = transcriber.liveReused to transcriber.windowCount
+        // Erledigt: Zwischenergebnisse der Live-Mitschrift werden nicht mehr gebraucht
+        if (audioFile.isNotEmpty()) runCatching { LiveWords.delete(audioFile) }
+        // Sprache bestimmen, wenn „automatisch“ gewählt ist (aus dem erkannten Text, sonst Deutsch)
+        val lang = if (language == de.protokollki.engine.Lang.AUTO) {
+            (de.protokollki.engine.LanguageDetect.detect(raw.take(60).joinToString(" ") { it.text }) ?: de.protokollki.engine.Lang.DE)
+                .also { l -> MeetingRepository.update(id) { it.copy(language = l.code) } }
+        } else de.protokollki.engine.Lang.of(language)
+        val domain = if (lang == de.protokollki.engine.Lang.DE) domainDe else emptyList()
+        // Eigenes Wörterbuch und Branchen-Wortschatz: Namen und Fachbegriffe richtig schreiben
+        val corrected = if (vocab.isEmpty() && domain.isEmpty()) raw
+        else raw.map { it.copy(text = de.protokollki.engine.Vocabulary.correct(it.text, vocab, domain)) }
+        // Englisch: verhörte Namen nach Anrede ("Mr Wacker") an Teilnehmerliste und Wörterbuch angleichen
+        val snapped = if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.snapNames(corrected, vocab)
+        else corrected
+        // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
+        val segments = if (fach == null || lang != de.protokollki.engine.Lang.DE || transcriber.lastWords.isEmpty()) snapped else runCatching {
+            progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
+            val r = fach.anwenden(transcriber.lastWords, snapped) { done, total ->
+                if (total > 0 && done % 5 == 0) progress(id, MeetingStatus.TRANSCRIBING, 0.99f,
+                    "Prüfe Fachbegriffe … ${100 * done / total} %")
+                !cancelled.get()
+            }
+            de.protokollki.engine.Timing.report("fach_vorlauf",
+                "${fach.vorlaufSaetze} Sätze in ${"%.1f".format(java.util.Locale.ROOT, fach.vorlaufSekunden)} s")
+            de.protokollki.engine.Timing.report("fach_nachpruefung", r.bericht())
+            r.segments
+        }.onFailure {
+            android.util.Log.w(TAG, "Fachbegriff-Nachprüfung übersprungen: $it")
+            de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: ${it.javaClass.simpleName}: ${it.message}")
+        }.getOrDefault(snapped)
+        if (fach != null && lang == de.protokollki.engine.Lang.DE && transcriber.lastWords.isEmpty())
+            de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
+        if (cancelled.get()) return
         // Nur Sprecher behalten, die tatsächlich Text haben
         val used = segments.map { it.speakerId }.toSet()
         // Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“) für noch unbenannte Sprecher
-        val guessed = runCatching { de.protokollki.engine.SpeakerNaming.guess(segments, participants) }
-            .getOrDefault(emptyMap())
+        val guessed = runCatching {
+            if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.speakerNames(segments)
+            else de.protokollki.engine.SpeakerNaming.guess(segments, participants)
+        }.getOrDefault(emptyMap())
         val named = speakers.map { s ->
             val g = guessed[s.id]
             if (g != null && s.profileId == null && s.name.startsWith("Person ")) s.copy(name = g) else s
@@ -270,7 +444,29 @@ class ProcessingService : LifecycleService() {
         MeetingRepository.update(id) {
             it.copy(segments = segments, speakers = named.filter { s -> s.id in used })
         }
-        if (segments.isEmpty()) throw IllegalStateException("In der Aufnahme wurde keine Sprache erkannt.")
+        if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt."))
+        autoTemplate(id, segments)
+    }
+
+    /**
+     * Automatische Vorlagenwahl (Einstellungen, abschaltbar): nur, wenn für diese Besprechung keine Vorlage
+     * ausdrücklich gewählt wurde, und nur bei klarer Evidenz im Transkript ([AutoTemplate]).
+     */
+    private fun autoTemplate(id: String, segments: List<de.protokollki.data.Segment>) {
+        val st = AppSettings.state.value
+        if (!st.autoTemplate) return
+        val m = MeetingRepository.get(id) ?: return
+        if (m.templateChosen) return
+        // Erkennung anhand deutscher Stichwörter
+        if (m.lang != de.protokollki.engine.Lang.DE) return
+        val c = runCatching {
+            de.protokollki.engine.AutoTemplate.choose(segments, de.protokollki.data.TemplateStore.templates.value,
+                st.branche, m.templateChoice)
+        }.getOrNull() ?: return
+        android.util.Log.i(TAG, "Vorlage automatisch gewählt: ${c.label}")
+        MeetingRepository.update(id) {
+            it.copy(template = c.builtin, customTemplateId = c.customId, templateAuto = true)
+        }
     }
 
     /** „Frau Dr. Schmidt“ → „Schmidt“; „Anna Becker“ → „Anna Becker“, „Becker“ (für die Schreibkorrektur). */
@@ -280,21 +476,26 @@ class ProcessingService : LifecycleService() {
         if (core.isEmpty()) emptyList() else listOf(core) + core.split(' ').drop(1).filter { it.length >= 4 }
     }.distinct()
 
-    private fun summarize(id: String, set: de.protokollki.engine.ModelSet) {
+    /** [keepEdits]: von Hand geänderte Protokollteile bleiben (nur bei „Neu erstellen“, Belege passen dann noch). */
+    private fun summarize(id: String, set: de.protokollki.engine.ModelSet, keepEdits: Boolean = false) {
+        // Text gerade angehängter Fotos soll mit ins Protokoll: laufende Texterkennung kurz abwarten
+        de.protokollki.data.MeetingNotes.awaitRecognition()
         val meeting = MeetingRepository.get(id) ?: return
         if (meeting.segments.isEmpty()) return
-        progress(id, MeetingStatus.SUMMARIZING, 0f, "Lade Sprachmodell …")
+        progress(id, MeetingStatus.SUMMARIZING, 0f, tr("Lade Sprachmodell …"))
         de.protokollki.engine.AskEngine.releaseNow()   // nie zwei Sprachmodelle gleichzeitig im RAM
         val tSum = System.currentTimeMillis()
         val llm = LocalLlm(applicationContext, set)
         currentLlm = llm
         try {
-            val gen = ProtocolGenerator(LocalLlmModel(llm), compactJson = set.id == "kompakt")
+            val lang = meeting.lang
+            val gen = ProtocolGenerator(LocalLlmModel(llm), compactJson = set.id == "kompakt", language = lang)
             val candidates = if (AppSettings.state.value.trackTasks)
                 de.protokollki.data.TaskTracker.candidatesFor(meeting) else emptyList()
             val openTasks = candidates.mapIndexed { i, (m, t) ->
                 ProtocolGenerator.OpenTask("A${i + 1}", t.id, m.id, t.text, t.owner)
-            }
+            } + (if (AppSettings.state.value.trackTasks) de.protokollki.data.DecisionTracker.openTasks(
+                meeting, candidates.size + 1, lang == de.protokollki.engine.Lang.EN) else emptyList())   // offene Beschlüsse
             val result = gen.generate(
                 title = meeting.title,
                 dateMillis = meeting.createdAt,
@@ -304,21 +505,31 @@ class ProcessingService : LifecycleService() {
                 agenda = meeting.agenda,
                 openTasks = openTasks,
                 template = meeting.template,
-                vocabulary = (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
+                custom = meeting.templateChoice.custom,
+                // eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
+                vocabulary = de.protokollki.engine.Vocabulary.forPrompt(
+                    meeting.segments.joinToString("\n") { it.text },
+                    (participantTerms(meeting.participants) + de.protokollki.engine.Vocabulary.terms()).distinct(),
+                    if (lang == de.protokollki.engine.Lang.DE) de.protokollki.engine.Vocabulary.domainTerms() else emptyList(),
+                ),
                 participants = meeting.participants,
                 highlights = meeting.highlights,
+                notes = meeting.notes,
             ) { f, text ->
-                progress(id, MeetingStatus.SUMMARIZING, f, text)
+                progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                 !cancelled.get()
             }
-            de.protokollki.engine.Timing.since("protokoll", tSum, "${result.tasks.size} Aufgaben")
+            de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", result.tasks.size))
             // Erledigte Aufgaben in den Ursprungs-Besprechungen abhaken
             val dateText = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
                 .format(java.util.Date(meeting.createdAt))
             val doneIds = result.completed.map { it.taskId }.toSet()
             result.completed.forEach {
-                de.protokollki.data.TaskTracker.setDone(it.meetingId, it.taskId, true,
-                    "Erledigt laut Besprechung „${meeting.title}“ vom $dateText")
+                val note = if (lang == de.protokollki.engine.Lang.EN) "Done according to meeting “${meeting.title}” on $dateText"
+                else "Erledigt laut Besprechung „${meeting.title}“ vom $dateText"
+                if (!de.protokollki.data.DecisionTracker.markDone(it.meetingId, it.taskId, note)) {
+                    de.protokollki.data.TaskTracker.setDone(it.meetingId, it.taskId, true, note)
+                }
             }
             val followUps = openTasks.map {
                 de.protokollki.data.FollowUp(it.taskId, it.meetingId, it.text, it.owner,
@@ -327,9 +538,13 @@ class ProcessingService : LifecycleService() {
             MeetingRepository.update(id) {
                 // Erledigt-Häkchen bei gleichem Aufgabentext beibehalten
                 val doneTexts = it.tasks.filter { t -> t.done }.map { t -> t.text }.toSet()
+                val newSummary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary
+                val newTasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
+                val (sum, tasks) = if (keepEdits) de.protokollki.data.ManualEdit.keepEdited(it, newSummary, newTasks)
+                else newSummary to newTasks
                 it.copy(
-                    summary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary,
-                    tasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t },
+                    summary = sum,
+                    tasks = tasks,
                     followUps = followUps,
                     sensitiveTerms = (it.sensitiveTerms + result.sensitiveTerms)
                         .distinctBy { t -> t.lowercase() },
@@ -339,6 +554,105 @@ class ProcessingService : LifecycleService() {
             currentLlm = null
             llm.close()
         }
+    }
+
+    // ---------------------------------------------------------------- Weitere Fassungen
+
+    /** Standard-Fassungen aus den Einstellungen (Standard: keine) nach einer fertigen Verarbeitung einreihen. */
+    private fun enqueueAutoVersions(id: String) {
+        runCatching {
+            val m = MeetingRepository.get(id) ?: return
+            if (m.mode != ProtocolMode.ERGEBNIS || m.summary.isEmpty) return
+            val reqs = de.protokollki.ui.screens.VersionsLogic.missing(m,
+                de.protokollki.data.VersionDefaults.requests(applicationContext))
+            if (reqs.isNotEmpty() && VersionJobs.queued(id, reqs)) queue.trySend(Job(id, false, reqs))
+        }.onFailure { android.util.Log.w(TAG, "Standard-Fassungen nicht eingereiht: $it") }
+    }
+
+    /**
+     * Weitere Fassungen am Handy (siehe [de.protokollki.engine.Versions.generateAll]). Läuft im selben
+     * Arbeitsfaden wie die Verarbeitung, also nie parallel dazu; das Sprachmodell der Fragen-Funktion wird
+     * vorher freigegeben. Die Besprechung selbst bleibt fertig (kein Statuswechsel).
+     */
+    private fun runVersions(id: String, reqs: List<de.protokollki.engine.Versions.Request>) {
+        val m = MeetingRepository.get(id)
+        if (m == null || VersionJobs.isCancelled(id)) {
+            VersionJobs.finished(id, VersionOutcome(reqs.size, 0, cancelled = m != null))
+            return
+        }
+        val needsModel = reqs.any { de.protokollki.ui.screens.VersionsLogic.needsModel(it.kind) }
+        val test = VersionJobs.testModel
+        val set = ModelManager.state.value.set
+        if (needsModel && test == null && !ModelManager.isInstalled(set)) {
+            VersionJobs.finished(id, VersionOutcome(reqs.size, 0,
+                error = tr("Die KI-Modelle sind noch nicht heruntergeladen. Bitte in den Einstellungen herunterladen.")))
+            return
+        }
+        currentVersionsId = id
+        workTitle = tr("Weitere Fassung wird erstellt")
+        var llm: LocalLlm? = null
+        val stopped = { cancelled.get() || VersionJobs.isCancelled(id) }
+        try {
+            VersionJobs.progress(id, 0f, 1)
+            val model: de.protokollki.engine.TextModel = when {
+                !needsModel -> NoModel
+                test != null -> test
+                else -> {
+                    versionProgress(id, 0f, tr("Lade Sprachmodell …"))
+                    de.protokollki.engine.AskEngine.releaseNow()   // nie zwei Sprachmodelle gleichzeitig im RAM
+                    val l = LocalLlm(applicationContext, set)
+                    llm = l
+                    currentLlm = l
+                    // Abbruch während des Ladens: gar nicht erst rechnen
+                    if (stopped()) l.cancel()
+                    LocalLlmModel(l)
+                }
+            }
+            val modelName = if (test != null || !needsModel) "" else set.llm.target
+            val out = de.protokollki.engine.Versions.generateAll(m, reqs, model, modelName) { f, text ->
+                val step = de.protokollki.ui.screens.VersionsLogic.step(text)
+                VersionJobs.progress(id, f, step?.first ?: 0)
+                versionProgress(id, f, if (step != null) trf("Weitere Fassung {0} von {1} …", step.first, step.second) else text)
+                !stopped()
+            }
+            if (out.isNotEmpty()) {
+                MeetingRepository.update(id) { it.copy(versions = de.protokollki.engine.Versions.merge(it.versions, out)) }
+            }
+            VersionJobs.finished(id, VersionOutcome(reqs.size, out.size, cancelled = stopped()))
+        } catch (e: LlmException) {
+            VersionJobs.finished(id, VersionOutcome(reqs.size, 0, cancelled = stopped(),
+                error = if (stopped()) null else e.message))
+        } catch (e: OutOfMemoryError) {
+            System.gc()
+            VersionJobs.finished(id, VersionOutcome(reqs.size, 0,
+                error = tr("Zu wenig Arbeitsspeicher. Bitte andere Apps schließen oder ein kleineres Modellpaket wählen.")))
+        } finally {
+            currentLlm = null
+            currentVersionsId = null
+            workTitle = null
+            llm?.close()
+        }
+    }
+
+    private fun versionProgress(id: String, f: Float, text: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastNotify > 1000) {
+            lastNotify = now
+            runCatching { startInForeground(text, f) }
+        }
+        if (now - lastLog > 10_000) {
+            lastLog = now
+            android.util.Log.i(TAG, "Fassungen $id ${"%.3f".format(java.util.Locale.ROOT, f)} $text")
+        }
+    }
+
+    /** Platzhalter für Aufträge ohne Sprachmodell („Meine Aufgaben“). */
+    private object NoModel : de.protokollki.engine.TextModel {
+        override val contextSize = 4096
+        override fun countTokens(text: String) = text.length / 3
+        override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                              grammar: String?, progress: de.protokollki.engine.LlmProgress?): String =
+            throw LlmException("Kein Sprachmodell")
     }
 
     private var lastNotify = 0L
@@ -388,13 +702,13 @@ class ProcessingService : LifecycleService() {
     private fun buildNotification(text: String, f: Float): Notification =
         NotificationCompat.Builder(this, ProtokollApp.CHANNEL_WORK)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Protokoll wird erstellt")
+            .setContentTitle(workTitle ?: tr("Protokoll wird erstellt"))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, (f * 100).toInt(), f <= 0f)
             .setContentIntent(contentIntent())
-            .addAction(0, "Abbrechen", PendingIntent.getService(
+            .addAction(0, tr("Abbrechen"), PendingIntent.getService(
                 this, 1, Intent(this, ProcessingService::class.java).setAction(ACTION_CANCEL),
                 PendingIntent.FLAG_IMMUTABLE))
             .build()
@@ -409,7 +723,7 @@ class ProcessingService : LifecycleService() {
         val nm = getSystemService(NotificationManager::class.java)
         val n = NotificationCompat.Builder(this, ProtokollApp.CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Protokoll fertig")
+            .setContentTitle(tr("Protokoll fertig"))
             .setContentText(title)
             .setAutoCancel(true)
             .setContentIntent(contentIntent())
@@ -434,12 +748,18 @@ class ProcessingService : LifecycleService() {
         private const val ACTION_PROCESS = "de.protokollki.PROCESS"
         private const val ACTION_REGENERATE = "de.protokollki.REGENERATE"
         private const val ACTION_CANCEL = "de.protokollki.CANCEL"
+        private const val ACTION_PREWARM = "de.protokollki.PREWARM"
+        private const val PREWARM_ID = "__vorberechnung__"
+        private const val ACTION_VERSIONS = "de.protokollki.VERSIONS"
+        private const val ACTION_CANCEL_VERSIONS = "de.protokollki.CANCEL_VERSIONS"
         private const val EXTRA_ID = "id"
+        private const val EXTRA_VERSIONS = "versions"
         private const val NOTIFICATION_ID = 42
         private const val TAG = "ProtokollKI-Verarbeitung"
-        private const val TIMEOUT_MESSAGE =
-            "Android hat die Hintergrundverarbeitung nach mehreren Stunden beendet (Zeitlimit des Systems). " +
-                "Bitte das Handy ans Ladegerät anschließen, die App geöffnet lassen und erneut versuchen."
+        /** Freier Arbeitsspeicher, ab dem der Fachbegriff-Vorlauf neben der Sprechererkennung läuft (Whisper ~0,5 GB). */
+        private const val FACH_PARALLEL_FREE = 1_500L * 1024 * 1024
+        private val TIMEOUT_MESSAGE get() =
+            tr("Android hat die Hintergrundverarbeitung nach mehreren Stunden beendet (Zeitlimit des Systems). Bitte das Handy ans Ladegerät anschließen, die App geöffnet lassen und erneut versuchen.")
 
         fun process(context: Context, meetingId: String) = send(context, ACTION_PROCESS, meetingId)
 
@@ -448,9 +768,21 @@ class ProcessingService : LifecycleService() {
 
         fun cancel(context: Context) = send(context, ACTION_CANCEL, null)
 
-        private fun send(context: Context, action: String, id: String?) {
+        /** Prompt-Anfang vorberechnen ([de.protokollki.engine.LlmPrewarm]); läuft in der Warteschlange mit. */
+        fun prewarm(context: Context) = send(context, ACTION_PREWARM, null)
+
+        /** Weitere Fassungen erzeugen (über [VersionJobs.start] aufrufen, dort steht der Zustand). */
+        internal fun createVersions(context: Context, meetingId: String, reqs: List<de.protokollki.engine.Versions.Request>) =
+            send(context, ACTION_VERSIONS, meetingId) {
+                it.putExtra(EXTRA_VERSIONS, de.protokollki.engine.Versions.requestsToJson(reqs).toString())
+            }
+
+        internal fun cancelVersions(context: Context, meetingId: String) = send(context, ACTION_CANCEL_VERSIONS, meetingId)
+
+        private fun send(context: Context, action: String, id: String?, extra: (Intent) -> Unit = {}) {
             val i = Intent(context, ProcessingService::class.java).setAction(action)
             if (id != null) i.putExtra(EXTRA_ID, id)
+            extra(i)
             ContextCompat.startForegroundService(context, i)
         }
     }

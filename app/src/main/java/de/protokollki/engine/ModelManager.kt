@@ -29,6 +29,11 @@ data class ModelState(
     val status: String = "",
     val error: String? = null,
     val ramGb: Double = 0.0,
+    /** Zusatzpaket „Fachbegriffe genauer“ ([ModelCatalog.fach]). */
+    val fachInstalled: Boolean = false,
+    val fachDownloading: Boolean = false,
+    val fachProgress: Float = 0f,
+    val fachError: String? = null,
 )
 
 /**
@@ -47,7 +52,8 @@ object ModelManager {
         val rec = ModelCatalog.recommended(context)
         val set = ModelCatalog.byId(AppSettings.state.value.modelSetId) ?: rec
         _state = MutableStateFlow(
-            ModelState(set, rec, isInstalled(set), ramGb = ModelCatalog.totalRamGb(context))
+            ModelState(set, rec, isInstalled(set), ramGb = ModelCatalog.totalRamGb(context),
+                fachInstalled = isComplete(ModelCatalog.fach))
         )
     }
 
@@ -63,6 +69,14 @@ object ModelManager {
 
     fun isInstalled(set: ModelSet) = filesOf(set).all(::isComplete)
 
+    /** Nur die Spracherkennung des Pakets liegt vollständig vor (für die Live-Mitschrift). */
+    fun isAsrInstalled(set: ModelSet) = ::dir.isInitialized && isComplete(set.whisper)
+
+    /** Größe der Spracherkennungs-Dateien auf der Platte (Bytes). */
+    fun asrBytes(set: ModelSet): Long =
+        if (set.whisper.extract.isEmpty()) File(dir, set.whisper.target).length()
+        else set.whisper.extract.values.sumOf { File(dir, it).length() }
+
     fun selectSet(id: String?) {
         AppSettings.update { it.copy(modelSetId = id) }
         val set = ModelCatalog.byId(id) ?: _state.value.recommended
@@ -74,13 +88,75 @@ object ModelManager {
     fun missingBytes(set: ModelSet = _state.value.set): Long =
         filesOf(set).filterNot(::isComplete).sumOf { it.bytes }
 
-    /** Löscht Modelle, die zu keinem gewählten Paket gehören (Speicher freigeben). */
+    /**
+     * Löscht Modelle, die zu keinem gewählten Paket gehören (Speicher freigeben). Das Zusatzpaket
+     * „Fachbegriffe genauer“ bleibt, solange es in den Einstellungen eingeschaltet ist.
+     */
     fun deleteUnused() {
-        val keep = filesOf(_state.value.set).flatMap {
+        val files = filesOf(_state.value.set) + if (AppSettings.state.value.fachGenauer) listOf(ModelCatalog.fach) else emptyList()
+        val keep = files.flatMap {
             if (it.extract.isEmpty()) listOf(it.target) else it.extract.values.toList()
         }.toSet()
         dir.listFiles().orEmpty().filter { it.name !in keep }.forEach { it.deleteRecursively() }
-        _state.value = _state.value.copy(installed = isInstalled(_state.value.set))
+        _state.value = _state.value.copy(installed = isInstalled(_state.value.set), fachInstalled = isComplete(ModelCatalog.fach))
+    }
+
+    /** Zusatzpaket „Fachbegriffe genauer“ vollständig vorhanden. */
+    fun isFachInstalled(): Boolean = ::dir.isInitialized && isComplete(ModelCatalog.fach)
+
+    /** Nur für Tests: Arbeitsspeicher-Voraussetzung des Zusatzpakets übergehen. */
+    @Volatile var ignoreFachRamForTests = false
+
+    /** Gerät hat genug Arbeitsspeicher für das Zusatzpaket (ab 8-GB-Handys). */
+    fun fachGeeignet(): Boolean = ignoreFachRamForTests || _state.value.ramGb >= ModelCatalog.FACH_MIN_RAM_GB
+
+    /**
+     * Akustische Nachprüfung der Fachbegriffe verwenden? Zusatzpaket geladen und eingeschaltet, Branche
+     * gewählt (nicht „Allgemein“), Sprache Deutsch, Parakeet-Erkennung (Wort-Zeitstempel), genug Arbeitsspeicher.
+     */
+    fun fachAktiv(set: ModelSet = _state.value.set): Boolean {
+        val st = AppSettings.state.value
+        return st.fachGenauer && st.branche != de.protokollki.data.Branche.ALLGEMEIN && st.language == "de" &&
+            set.whisperPrefix == "parakeet" && fachGeeignet() && isFachInstalled()
+    }
+
+    /** Zusatzpaket „Fachbegriffe genauer“ laden (vom [DownloadService]); gleicher Weg wie [downloadAll]. */
+    suspend fun downloadFach() = withContext(Dispatchers.IO) {
+        val f = ModelCatalog.fach
+        if (isComplete(f)) {
+            _state.value = _state.value.copy(fachInstalled = true)
+            return@withContext
+        }
+        _state.value = _state.value.copy(fachDownloading = true, fachError = null, fachProgress = 0f)
+        try {
+            if (freeBytes() < f.bytes * 1.3) {
+                throw IllegalStateException("Zu wenig Speicher frei. Benötigt werden etwa ${"%.1f".format(f.bytes * 1.3 / 1e9)} GB.")
+            }
+            fun report(fraction: Float, text: String) {
+                _state.value = _state.value.copy(fachProgress = fraction.coerceIn(0f, 1f), status = text)
+            }
+            if (!downloadDirect(f) { frac, _ -> report(frac, "Lade Fachbegriff-Paket …") }) {
+                val tmp = File(dir, f.target + ".part")
+                download(f.url, tmp) { got, size -> report(0.7f * got / (if (size > 0) size else f.bytes), "Lade Fachbegriff-Paket …") }
+                extractTarBz2(tmp, f.extract) { frac -> report(0.7f + 0.3f * frac, "Entpacke Fachbegriff-Paket … ${(frac * 100).toInt()} %") }
+                tmp.delete()
+            }
+            _state.value = _state.value.copy(fachDownloading = false, fachInstalled = isComplete(f), fachProgress = 1f, status = "")
+        } catch (e: CancellationException) {
+            _state.value = _state.value.copy(fachDownloading = false, status = "")
+            throw e
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(
+                fachDownloading = false, status = "",
+                fachError = if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE else e.message ?: "Download fehlgeschlagen",
+            )
+        }
+    }
+
+    /** Zusatzpaket „Fachbegriffe genauer“ entfernen (Speicher freigeben). */
+    fun removeFach() {
+        ModelCatalog.fach.extract.values.forEach { File(dir, it).delete() }
+        _state.value = _state.value.copy(fachInstalled = false)
     }
 
     /** Wird vom [DownloadService] im Hintergrund aufgerufen. */

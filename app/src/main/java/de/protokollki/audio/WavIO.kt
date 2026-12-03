@@ -38,6 +38,8 @@ class WavWriter(private val file: File) : Closeable {
         file.parentFile?.mkdirs()
         out = BufferedOutputStream(FileOutputStream(file, false), 64 * 1024)
         out.write(WavIO.header(0L, WavIO.SAMPLE_RATE, 1, 16))
+        // Header sofort auf die Platte: die Live-Mitschrift liest die Datei schon während der Aufnahme
+        out.flush()
     }
 
     @Synchronized

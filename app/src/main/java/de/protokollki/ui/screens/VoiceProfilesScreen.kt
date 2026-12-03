@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,10 +103,8 @@ private const val ENROLL_MAX_MS = 16_000L
 private const val ENROLL_MIN_MS = 9_000L
 
 /** Vorlesetext für das Einlernen (ca. 15 Sekunden bei normalem Sprechtempo). */
-private const val READING_TEXT =
-    "Guten Tag! Ich lese diesen kurzen Text vor, damit die App meine Stimme kennenlernt. " +
-        "In unseren Besprechungen geht es um Termine, Aufgaben und Beschlüsse. " +
-        "Am Ende entsteht automatisch ein Protokoll, in dem jede Aufgabe der richtigen Person zugeordnet ist."
+private val READING_TEXT get() =
+    tr("Guten Tag! Ich lese diesen kurzen Text vor, damit die App meine Stimme kennenlernt. In unseren Besprechungen geht es um Termine, Aufgaben und Beschlüsse. Am Ende entsteht automatisch ein Protokoll, in dem jede Aufgabe der richtigen Person zugeordnet ist.")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,10 +121,10 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTopAppBar(
-                title = { Text("Stimmprofile") },
+                title = { Text(tr("Stimmprofile")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -138,7 +138,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
             ExtendedFloatingActionButton(
                 onClick = { enrolling = true },
                 icon = { Icon(Icons.Filled.Mic, contentDescription = null) },
-                text = { Text("Neue Stimme einlernen") },
+                text = { Text(tr("Neue Stimme einlernen")) },
             )
         },
     ) { padding ->
@@ -157,14 +157,14 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
                 item(key = "empty") {
                     EmptyState(
                         icon = Icons.Filled.RecordVoiceOver,
-                        title = "Noch keine Stimmen",
-                        message = "Gespeicherte Stimmen werden in neuen Besprechungen automatisch mit Namen erkannt.",
+                        title = tr("Noch keine Stimmen"),
+                        message = tr("Gespeicherte Stimmen werden in neuen Besprechungen automatisch mit Namen erkannt."),
                     )
                 }
             } else {
                 item(key = "header") {
                     Text(
-                        if (profiles.size == 1) "1 gespeicherte Stimme" else "${profiles.size} gespeicherte Stimmen",
+                        if (profiles.size == 1) tr("1 gespeicherte Stimme") else trf("{0} gespeicherte Stimmen", profiles.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 8.dp, top = 8.dp),
@@ -186,17 +186,17 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(p.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Seit ${formatDateShort(p.createdAt)} · " +
-                                        if (p.samples == 1) "1 Stimmprobe" else "${p.samples} Stimmproben",
+                                    trf("Seit {0} · ", formatDateShort(p.createdAt)) +
+                                        if (p.samples == 1) tr("1 Stimmprobe") else trf("{0} Stimmproben", p.samples),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             IconButton(onClick = { renameId = p.id }) {
-                                Icon(Icons.Filled.Edit, contentDescription = "Umbenennen")
+                                Icon(Icons.Filled.Edit, contentDescription = tr("Umbenennen"))
                             }
                             IconButton(onClick = { deleteId = p.id }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Löschen")
+                                Icon(Icons.Filled.Delete, contentDescription = tr("Löschen"))
                             }
                         }
                     }
@@ -215,8 +215,8 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
             renameId = null
         } else {
             TitleDialogLike(
-                title = "Stimmprofil umbenennen",
-                label = "Name",
+                title = tr("Stimmprofil umbenennen"),
+                label = tr("Name"),
                 current = p.name,
                 onDismiss = { renameId = null },
                 onSave = { name ->
@@ -235,8 +235,8 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { deleteId = null },
                 icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                title = { Text("Stimme von ${p.name} löschen?") },
-                text = { Text("${p.name} wird in künftigen Besprechungen nicht mehr automatisch erkannt. Bestehende Protokolle bleiben unverändert.") },
+                title = { Text(trf("Stimme von {0} löschen?", p.name)) },
+                text = { Text(trf("{0} wird in künftigen Besprechungen nicht mehr automatisch erkannt. Bestehende Protokolle bleiben unverändert.", p.name)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -244,9 +244,9 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
                             runCatching { VoiceProfiles.delete(id) }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Löschen") }
+                    ) { Text(tr("Löschen")) }
                 },
-                dismissButton = { TextButton(onClick = { deleteId = null }) { Text("Abbrechen") } },
+                dismissButton = { TextButton(onClick = { deleteId = null }) { Text(tr("Abbrechen")) } },
             )
         }
     }
@@ -262,21 +262,20 @@ private fun IntroCard() {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(18.dp)) {
-            Text("Teilnehmende automatisch erkennen", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Teilnehmende automatisch erkennen"), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(10.dp))
             IntroStep(
                 Icons.Filled.TouchApp,
-                "Am schnellsten: In einer Besprechung auf eine Person tippen, Namen eingeben – " +
-                    "„Stimme merken“ ist schon angehakt.",
+                tr("Am schnellsten: In einer Besprechung auf eine Person tippen, Namen eingeben – „Stimme merken“ ist schon angehakt."),
             )
             Spacer(Modifier.height(8.dp))
             IntroStep(
                 Icons.Filled.Mic,
-                "Oder hier: Die Person liest 15 Sekunden einen kurzen Text vor.",
+                tr("Oder hier: Die Person liest 15 Sekunden einen kurzen Text vor."),
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Stimmprofile werden nur auf diesem Gerät gespeichert.",
+                tr("Stimmprofile werden nur auf diesem Gerät gespeichert."),
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onPrimaryContainer.copy(alpha = 0.75f),
             )
@@ -319,9 +318,9 @@ private fun TitleDialogLike(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("Speichern") }
+            TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text(tr("Speichern")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -357,7 +356,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
 
     fun startRecording() {
         if (Recorder.state.value.active) {
-            error = "Während einer laufenden Besprechungsaufnahme ist das Einlernen nicht möglich."
+            error = tr("Während einer laufenden Besprechungsaufnahme ist das Einlernen nicht möglich.")
             step = EnrollStep.ERROR
             return
         }
@@ -391,7 +390,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Die Stimme konnte nicht gespeichert werden."
+                error = e.message ?: tr("Die Stimme konnte nicht gespeichert werden.")
                 step = EnrollStep.ERROR
             }
         }
@@ -431,8 +430,8 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Schließen") }
-                    Text("Neue Stimme einlernen", style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = tr("Schließen")) }
+                    Text(tr("Neue Stimme einlernen"), style = MaterialTheme.typography.titleLarge)
                 }
                 Column(
                     modifier = Modifier
@@ -449,8 +448,8 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                                 onValueChange = { name = it },
                                 enabled = step == EnrollStep.READY,
                                 singleLine = true,
-                                label = { Text("Name der Person") },
-                                placeholder = { Text("z. B. Anna Schmidt") },
+                                label = { Text(tr("Name der Person")) },
+                                placeholder = { Text(tr("z. B. Anna Schmidt")) },
                                 keyboardOptions = KeyboardOptions(
                                     capitalization = KeyboardCapitalization.Words,
                                     imeAction = ImeAction.Done,
@@ -459,8 +458,8 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                             )
                             Spacer(Modifier.height(18.dp))
                             Text(
-                                if (step == EnrollStep.RECORDING) "Jetzt bitte laut und deutlich vorlesen:"
-                                else "Diesen Text gleich vorlesen:",
+                                if (step == EnrollStep.RECORDING) tr("Jetzt bitte laut und deutlich vorlesen:")
+                                else tr("Diesen Text gleich vorlesen:"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.fillMaxWidth(),
@@ -485,16 +484,15 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                                 RecordingIndicator(elapsed = elapsed, levels = levels, level = level)
                             } else if (permissionDenied) {
                                 Text(
-                                    "Für das Einlernen braucht die App Zugriff auf das Mikrofon. " +
-                                        "Die Aufnahme bleibt auf diesem Gerät.",
+                                    tr("Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät."),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
                                     textAlign = TextAlign.Center,
                                 )
-                                TextButton(onClick = { openAppSettings(context) }) { Text("App-Einstellungen öffnen") }
+                                TextButton(onClick = { openAppSettings(context) }) { Text(tr("App-Einstellungen öffnen")) }
                             } else {
                                 Text(
-                                    "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand.",
+                                    tr("Ruhige Umgebung, Smartphone in normalem Gesprächsabstand."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
@@ -505,7 +503,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                             Spacer(Modifier.height(80.dp))
                             CircularProgressIndicator(modifier = Modifier.size(56.dp))
                             Spacer(Modifier.height(20.dp))
-                            Text("Stimmprofil wird erstellt …", style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Stimmprofil wird erstellt …"), style = MaterialTheme.typography.titleMedium)
                         }
                         EnrollStep.DONE -> {
                             Spacer(Modifier.height(64.dp))
@@ -516,13 +514,13 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(
-                                "Stimme von ${name.trim()} gespeichert",
+                                trf("Stimme von {0} gespeichert", name.trim()),
                                 style = MaterialTheme.typography.headlineSmall,
                                 textAlign = TextAlign.Center,
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "${name.trim()} wird in neuen Besprechungen automatisch erkannt.",
+                                trf("{0} wird in neuen Besprechungen automatisch erkannt.", name.trim()),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -537,13 +535,13 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(
-                                "Das hat nicht geklappt",
+                                tr("Das hat nicht geklappt"),
                                 style = MaterialTheme.typography.headlineSmall,
                                 textAlign = TextAlign.Center,
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                error ?: "Bitte noch einmal versuchen.",
+                                error ?: tr("Bitte noch einmal versuchen."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -561,7 +559,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                         ) {
                             Icon(Icons.Filled.Mic, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (name.isBlank()) "Erst Namen eingeben" else "Aufnahme starten")
+                            Text(if (name.isBlank()) tr("Erst Namen eingeben") else tr("Aufnahme starten"))
                         }
                         EnrollStep.RECORDING -> Button(
                             onClick = { stopFlag.set(true) },
@@ -570,19 +568,19 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                         ) {
                             Icon(Icons.Filled.Stop, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (elapsed >= ENROLL_MIN_MS) "Fertig" else "Bitte weiterlesen …")
+                            Text(if (elapsed >= ENROLL_MIN_MS) tr("Fertig") else tr("Bitte weiterlesen …"))
                         }
                         EnrollStep.SAVING -> Unit
                         EnrollStep.DONE -> Button(
                             onClick = onDismiss,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
-                        ) { Text("Fertig") }
+                        ) { Text(tr("Fertig")) }
                         EnrollStep.ERROR -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { step = EnrollStep.READY },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                            ) { Text("Nochmal versuchen") }
-                            OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text("Abbrechen") }
+                            ) { Text(tr("Nochmal versuchen")) }
+                            OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text(tr("Abbrechen")) }
                         }
                     }
                 }
@@ -607,7 +605,7 @@ private fun RecordingIndicator(elapsed: Long, levels: List<Float>, level: Float)
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("$remaining", style = MaterialTheme.typography.headlineMedium)
-                Text("Sek.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                Text(tr("Sek."), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -630,9 +628,9 @@ private fun RecordingIndicator(elapsed: Long, levels: List<Float>, level: Float)
         Spacer(Modifier.height(6.dp))
         Text(
             when {
-                level < 0.15f -> "Etwas lauter sprechen"
-                level > 0.95f -> "Etwas leiser oder weiter weg"
-                else -> "Pegel gut"
+                level < 0.15f -> tr("Etwas lauter sprechen")
+                level > 0.95f -> tr("Etwas leiser oder weiter weg")
+                else -> tr("Pegel gut")
             },
             style = MaterialTheme.typography.labelMedium,
             color = if (level < 0.15f || level > 0.95f) cs.tertiary else cs.primary,

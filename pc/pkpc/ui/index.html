@@ -31,6 +31,10 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .btn.small{padding:6px 10px;font-size:13px}
 .btn:disabled{opacity:.5;cursor:default}
 .list{flex:1;overflow:auto;padding:4px 10px 10px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;padding:2px 14px 6px}
+.filters select{font-size:12.5px;padding:4px 6px;border-radius:8px;border:1px solid var(--line, #E3E5EA);background:#fff;max-width:100%}
+.filters label{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.tagm{font-size:11.5px;color:var(--brand);background:var(--brand-soft);border-radius:6px;padding:0 6px;margin-right:4px}
 .group{font-size:12px;color:var(--muted);font-weight:600;padding:12px 8px 4px;text-transform:uppercase;letter-spacing:.04em}
 .item{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:10px;padding:9px 10px;margin:1px 0}
 .item:hover{background:#EEF0F4}.item.sel{background:var(--brand-soft)}
@@ -49,7 +53,7 @@ h2{font-size:17px;margin:0 0 10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin:16px 0}
 .drop{border:2px dashed #C7CBEF;border-radius:18px;background:linear-gradient(180deg,#FAFAFF,#F4F4FF);padding:38px 24px;text-align:center}
 .drop .big{font-size:19px;font-weight:600;margin:10px 0 4px}
-.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:18px}
 .way{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);text-align:left}
 .way .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);margin-bottom:10px}
 .way b{display:block;margin-bottom:4px}
@@ -95,6 +99,11 @@ table.tasks th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:6
 table.tasks td{padding:9px 8px;border-bottom:1px solid #F0F1F4;vertical-align:top}
 table.tasks tr.done td{color:var(--muted);text-decoration:line-through}
 .utt{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:8px 6px;border-radius:8px;cursor:pointer}
+.utt.marked{background:#FFF7E6}
+.mark{color:#D97706;font-weight:700;margin-right:4px}
+.note{display:flex;gap:12px;align-items:flex-start;margin:8px 0 8px 6px;padding:8px 10px;border-left:3px solid #4F46E5;background:#F6F6FE;border-radius:6px}
+.note img{max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in;flex:none}
+.note .ocr{white-space:pre-wrap;font-size:12.5px;color:#6B7280;margin-top:4px}
 .utt:hover{background:#F6F7FA}
 .utt .who{font-weight:600;font-size:13.5px}
 .utt .who small{display:block;color:var(--muted);font-weight:400}
@@ -117,12 +126,26 @@ table.tasks tr.done td{color:var(--muted);text-decoration:line-through}
 .modal ol{padding-left:20px}.modal li{margin:6px 0}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1F2230;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:80vw}
 .toast.on{opacity:1}
+.toast.undo{pointer-events:auto}.toast button{margin-left:12px;background:none;border:0;color:#A5B4FC;font-weight:600;cursor:pointer}
+.edited{color:var(--muted);font-size:12px;margin-left:6px}
+.utt .ed{visibility:hidden;margin-left:6px;border:0;background:none;cursor:pointer;color:var(--muted)}
+.utt:hover .ed{visibility:visible}
 .setrow{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .setrow.on{border-color:var(--brand);background:#FAFAFF}
 .empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:13.5px}
 svg{flex:none}
 .livetext{max-height:220px;overflow:auto;background:#FAFAFC;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:12px}
 .err{color:var(--err)}
+.btn.online{background:var(--brand-soft);border-color:#CFCBFF;color:var(--brand);font-weight:600;padding:11px}
+.btn.online:hover{background:#E0DEFF}
+.lvl{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:6px 0}
+.lvl .bar{height:10px;border-radius:99px;background:#ECEEF3;overflow:hidden}
+.lvl .bar>div{height:100%;width:0;background:linear-gradient(90deg,#22C55E,#16A34A);transition:width .1s}
+.recview .lvl{grid-template-columns:210px 1fr;text-align:left;font-size:13.5px}
+.recview .lvl .bar{background:rgba(255,255,255,.12)}
+.consent{background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:12px 14px;font-size:13.5px;margin:12px 0}
+.onlinecard{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#EEF0FF,#F7F3FF);border:1px solid #CFCBFF;border-radius:var(--radius);padding:16px 18px;margin:0 0 16px}
+.onlinecard .grow{flex:1;min-width:0}
 @media (max-width:860px){.app{grid-template-columns:1fr}aside{display:none}.ways{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -134,10 +157,14 @@ svg{flex:none}
       <button class="btn rec" id="btnRec" onclick="startRecording()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
         Aufnehmen</button>
+      <button class="btn online" id="btnOnline" onclick="startOnline()" title="Teams, Zoom, Meet, Webex oder Telefon am PC – ohne Bot">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+        Online-Besprechung</button>
       <button class="btn" onclick="pickFile()">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12 4 4m-4-4-4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         Datei öffnen</button>
     </div>
+    <div class="filters" id="filters"></div>
     <div class="list" id="list"></div>
     <div class="foot">
       <span class="offline" title="Alle Aufnahmen und Protokolle bleiben auf diesem PC.">
@@ -156,6 +183,166 @@ svg{flex:none}
 <div class="toast" id="toast"></div>
 <script>
 const TOKEN = "__TOKEN__";
+
+// ---------------------------------------------------------------- Sprache der Oberfläche
+// Deutsch ist Standard. Bei Englisch werden feste Texte nach jedem Zeichnen ersetzt (Text, title, placeholder).
+const EN = {
+  "Aufnehmen": "Record", "Datei öffnen": "Open file", "Offline · bleibt auf diesem PC": "Offline · stays on this PC",
+  "Alle Aufnahmen und Protokolle bleiben auf diesem PC.": "All recordings and minutes stay on this PC.",
+  "Einstellungen": "Settings", "für Windows": "for Windows", "Loslassen zum Übernehmen": "Drop to import",
+  "🕶️ Geschwärzt exportieren": "🕶️ Export redacted", "Geschwärzt exportieren": "Export redacted",
+  "Nicht automatisch löschen": "Do not delete automatically", "Löschfristen": "Retention periods",
+  "Aufnahmen löschen nach": "Delete recordings after", "Ganze Besprechung löschen nach": "Delete entire meeting after",
+  "Löschprotokoll": "Deletion log", "Begriff hinzufügen": "Add term", "Als CSV speichern": "Save as CSV",
+  "Zu schwärzende Begriffe": "Terms to redact", "Exportieren": "Export",
+  "Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll": "New recordings: note “All attendees were informed about the recording.” in the minutes",
+  "Alle Schlagworte": "All tags", "Alle Personen": "All people", "Offene Aufgaben": "Open tasks",
+  "Keine Besprechung passt zum Filter": "No meeting matches the filter", "Schlagworte:": "Tags:", "Schlagworte": "Tags",
+  "Schlagworte zum Ordnen und Filtern": "Tags for organising and filtering",
+  "Zum Ordnen und Filtern, z. B. Fall, Team, Projekt oder Gremium. Mehrere mit Komma trennen.": "For organising and filtering, e.g. case, team, project or committee. Separate several with commas.",
+  "Noch keine Besprechungen.": "No meetings yet.", "Nimm etwas auf oder ziehe eine Datei hierher.": "Record something or drag a file here.",
+  "Abbrechen": "Cancel", "Ignorieren": "Ignore", "Übernehmen": "Import", "Neue Aufnahme vom Handy gefunden": "New recording from the phone found",
+  "KI wird eingerichtet …": "Setting up the AI …", "Anhalten": "Pause", "Einmalig: KI einrichten": "One-time: set up the AI",
+  "Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.": "One time only. After that Protokoll KI works completely without internet.",
+  "Andere Qualität wählen": "Choose other quality", "Besprechung protokollieren": "Take minutes of a meeting",
+  "Aufnehmen, Datei hineinziehen oder vom Handy schicken. Protokoll, Aufgaben und Sprecher entstehen automatisch, komplett offline.":
+    "Record, drag in a file or send it from the phone. Minutes, tasks and speakers are created automatically, completely offline.",
+  "Aufnahme hierher ziehen": "Drag recording here", "Datei auswählen": "Choose file", "Am PC aufnehmen": "Record on the PC",
+  "Mit dem Mikrofon des PCs oder einem Konferenzmikrofon. Danach wertet der PC sofort aus.": "With the PC's microphone or a conference microphone. The PC then processes it right away.",
+  "Aufnahme starten": "Start recording", "Vom Handy": "From the phone", "So geht’s": "How it works", "Ergebnis": "Result",
+  "Word und PDF landen automatisch im Ordner „Dokumente\\Protokoll KI“. Auf Wunsch zurück aufs Handy.": "Word and PDF are saved automatically in the folder “Documents\\Protokoll KI”. Back to the phone if you like.",
+  "Ordner öffnen": "Open folder", "Aufnahme läuft": "Recording", "● Aufnahme läuft": "● Recording",
+  "Die Aufnahme wird laufend gespeichert. Beim Beenden beginnt die Auswertung.": "The recording is saved continuously. Processing starts when you stop.",
+  "Pause": "Pause", "Beenden": "Stop", "Titel (optional)": "Title (optional)", "Auswertung": "Processing", "Titel": "Title",
+  "Art des Protokolls": "Type of minutes", "Vorlage": "Template", "Ort": "Place", "Leitung": "Chair", "Protokollführung": "Minute-taker",
+  "Wie viele Personen sprechen?": "How many people are speaking?", "Wenn bekannt, wird die Sprechererkennung genauer.": "If known, speaker recognition is more accurate.",
+  "Personen": "people", "Tagesordnung": "Agenda", "Protokoll erstellen": "Create minutes", "Bereit zum Auswerten": "Ready to process",
+  "Alles, was gesagt wurde, mit Namen und Uhrzeit, dazu die Aufgaben.": "Everything that was said, with names and times, plus the tasks.",
+  "Zusammenfassung, Themen, Beschlüsse, offene Punkte und Aufgaben.": "Summary, topics, decisions, open points and tasks.",
+  "Protokoll entsteht …": "Creating minutes …", "Wartet auf Verarbeitung …": "Waiting for processing …",
+  "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
+  "Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
+  "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Besprochene Themen": "Topics discussed",
+  "Beschlüsse": "Decisions", "Notizen und Fotos": "Notes and photos", "Markierte Stellen": "Marked passages", "Foto": "Photo", "Notiz": "Note", "Bei der Aufnahme markiert": "Marked during recording", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
+  "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
+  "📝 Word öffnen": "📝 Open Word", "📄 PDF öffnen": "📄 Open PDF", "📁 Ordner": "📁 Folder", "🗺️ Mindmap": "🗺️ Mind map",
+  "📅 Termine": "📅 Dates", "💬 Untertitel": "💬 Subtitles", "📱 Zurück aufs Handy": "📱 Back to the phone", "↻ Neu erstellen": "↻ Recreate",
+  "Mindmap der Zusammenfassung (SVG, im Browser öffnen)": "Mind map of the summary (SVG, open in the browser)",
+  "Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)": "Due dates and follow-up meeting as a calendar file (Outlook, Thunderbird …)",
+  "Untertitel liegen als .srt und .vtt im Ordner": "Subtitles are in the folder as .srt and .vtt",
+  "Protokoll mit anderer Vorlage oder neu erstellen": "Recreate minutes, optionally with another template",
+  "Protokoll": "Minutes", "Transkript": "Transcript", "Aufgaben": "Tasks", "Sprecher": "Speakers",
+  "Stand offener Aufgaben aus früheren Besprechungen": "Status of open tasks from earlier meetings",
+  "Kein Transkript vorhanden.": "No transcript available.", "▶ anhören": "▶ listen",
+  "Gib den erkannten Personen Namen. Protokoll, Aufgaben, Word und PDF werden sofort angepasst.": "Name the recognised people. Minutes, tasks, Word and PDF are updated immediately.",
+  "Namen übernehmen": "Apply names", "Namen übernommen, Word und PDF aktualisiert.": "Names applied, Word and PDF updated.",
+  "Protokoll neu erstellen": "Recreate minutes",
+  "Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.": "Choose another template or type of minutes. The transcript is kept, only the minutes are rewritten.",
+  "Art": "Type", "Auch Sprecher und Transkript neu erkennen": "Also recognise speakers and transcript again", "Neu erstellen": "Recreate",
+  "Besprechung löschen?": "Delete meeting?", "Löschen": "Delete", "Aufnahme vom Handy auf den PC": "Recording from the phone to the PC",
+  "Weg 2: USB-Kabel": "Option 2: USB cable", "Download-Ordner öffnen": "Open downloads folder", "Verstanden": "Got it",
+  "Protokoll zurück aufs Handy": "Minutes back to the phone", "Schließen": "Close", "zeigen": "show", "KI-Qualität": "AI quality",
+  "aktiv": "active", "Verwenden": "Use", "Laden": "Download", "empfohlen": "recommended", "Arbeitsfeld": "Field of work",
+  "Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor.": "Activates matching terms for spelling correction (German meetings) and suggests a template.",
+  "Eigene Fachbegriffe und Namen": "Own terms and names", "Ein Begriff pro Zeile, z. B. Meier-Lüdenscheidt, SGB XI": "One term per line, e.g. Meier-Lüdenscheidt, SGB XI",
+  "Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.": "Spelled correctly in transcript and minutes and take precedence over the field of work. Terms from the phone app are included automatically.",
+  "Einrichtung": "Organisation", "erscheint in formalen Protokollen": "appears in formal minutes", "Standard-Vorlage": "Default template",
+  "Offene Aufgaben früherer Besprechungen abgleichen": "Check open tasks from earlier meetings",
+  "Download-Ordner auf Aufnahmen vom Handy prüfen": "Watch the downloads folder for recordings from the phone",
+  "Datenschutz": "Privacy", "Impressum": "Legal notice", "Open-Source-Lizenzen": "Open-source licences",
+  "Protokoll KI nutzt das Internet nur für das einmalige Laden der KI. Aufnahmen und Protokolle verlassen den PC nie.": "Protokoll KI only uses the internet to download the AI once. Recordings and minutes never leave the PC.",
+  "Ergebnisordner öffnen": "Open results folder", "Programm beenden": "Quit program", "Speichern": "Save", "Gespeichert.": "Saved.",
+  "Titel geändert.": "Title changed.", "Bitte zuerst die Aufnahme beenden.": "Please stop the recording first.",
+  "Bitte zuerst die KI einrichten.": "Please set up the AI first.", "Das hat nicht geklappt": "That did not work",
+  "Die Datei konnte nicht übernommen werden.": "The file could not be imported.", "Übertragung fehlgeschlagen.": "Transfer failed.",
+  "Aufnahme vom Handy übernommen.": "Recording from the phone imported.", "Fertiges Protokoll übernommen.": "Finished minutes imported.",
+  "Übernommen. Jetzt Vorlage wählen und „Protokoll erstellen“.": "Imported. Now choose a template and “Create minutes”.",
+  "Fertig": "Done", "Fehler": "Error", "Besprechung": "Meeting", "🎙️ am PC aufgenommen": "🎙️ recorded on the PC", "📱 vom Handy": "📱 from the phone",
+  "Das Protokoll wird auf dem Prozessor erstellt.": "The minutes are created on the processor.",
+  "Das Protokoll wird auf der Grafikkarte erstellt (schnell).": "The minutes are created on the graphics card (fast).",
+  "„empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.": "“recommended” is the fastest setting with the best quality for this PC.",
+  "Protokoll KI wurde beendet. Dieses Fenster kann geschlossen werden.": "Protokoll KI has quit. This window can be closed.",
+  "Text nicht gefunden.": "Text not found.",
+  // Arten und Vorlagen (vom Programm)
+  "Ergebnisprotokoll": "Summary minutes", "Wortprotokoll": "Verbatim minutes", "Allgemein": "General", "Für jede Art von Besprechung": "For any kind of meeting",
+  "Dienstbesprechung": "Team meeting", "Team, Organisation, Termine": "Team, organisation, dates", "Fallbesprechung": "Case review",
+  "Je Fall: Lage, Einschätzung, Maßnahmen": "Per case: situation, assessment, measures", "Übergabe": "Handover",
+  "Schicht- oder Dienstübergabe je Person": "Shift handover per person", "Vereinssitzung": "Association meeting",
+  "TOPs, Abstimmungen, Beschlussfähigkeit": "Agenda items, votes, quorum", "Betriebsrats-/MAV-Sitzung": "Works council meeting",
+  "Beschlüsse mit Abstimmung, Mitbestimmung": "Resolutions with votes, co-determination",
+  // Fortschritt
+  "Schreibe Protokoll und Aufgaben …": "Writing minutes and tasks …", "Ermittle Aufgaben …": "Finding tasks …",
+  "Prüfe Aufgaben …": "Checking tasks …", "Lade Sprachmodell …": "Loading language model …",
+  // Online-Besprechung
+  "Online-Besprechung aufnehmen": "Record online meeting", "Online-Besprechung": "Online meeting",
+  "Teams, Zoom, Meet, Webex oder Telefon am PC – ohne Bot": "Teams, Zoom, Meet, Webex or phone on the PC – no bot",
+  "Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.":
+    "Record Teams, Zoom, Google Meet, Webex or phone calls on the PC – no bot joins the meeting. Your voice comes from the microphone, the others' from the speakers or headset.",
+  "Mikrofon (ich)": "Microphone (me)", "Systemton (die anderen)": "System sound (the others)",
+  "Mikrofon": "Microphone", "Systemton": "System sound", "Dein Name im Protokoll": "Your name in the minutes",
+  "Alles, was über das Mikrofon kommt, wird dir zugeordnet.": "Everything from the microphone is attributed to you.",
+  "Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.": "Please inform all participants beforehand and ask for their consent.",
+  "Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“":
+    "Secretly recording private conversations is a criminal offence in Germany (§ 201 StGB) and not permitted under the GDPR. Easiest at the start: “I am recording for the minutes, is that OK for everyone?”",
+  "Hinweis zur Einwilligung ins Protokoll übernehmen": "Add a consent note to the minutes",
+  "Alle sind einverstanden – Aufnahme starten": "Everyone agrees – start recording",
+  "Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.": "Level moving? Then the device is right. Headphones or speakers – both work.",
+  "kein Mikrofon": "no microphone", "kein Systemton": "no system sound", "(Standard)": "(default)",
+  "● Online-Besprechung wird aufgenommen": "● Recording online meeting",
+  "Kein Bot, niemand sieht etwas davon. Beide Spuren werden laufend gespeichert; beim Beenden beginnt die Auswertung.":
+    "No bot, nobody sees anything. Both tracks are saved continuously; processing starts when you stop.",
+  "Noch kein Systemton. Läuft der Ton der Besprechung über ein anderes Gerät?": "No system sound yet. Is the meeting audio playing on another device?",
+  "Noch kein Ton vom Mikrofon. Ist es stummgeschaltet?": "No sound from the microphone yet. Is it muted?",
+  "Wird ausgewertet …": "Processing …", "Bereite Zwei-Spur-Aufnahme vor …": "Preparing two-track recording …",
+  "Mein Name (Online-Besprechungen)": "My name (online meetings)",
+  "Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.": "Speaker of the microphone track, e.g. “Anna Meier”. Empty: “Me”.",
+  "Online-Besprechung erkannt": "Online meeting detected", "Jetzt aufnehmen": "Record now", "nutzt gerade das Mikrofon.": "is using the microphone.",
+  "💻 Online-Besprechung": "💻 Online meeting",
+  // Sprache
+  "Sprache der Oberfläche": "App language", "Standard-Besprechungssprache": "Default meeting language", "Besprechungssprache": "Meeting language",
+  "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
+  "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
+  // Bearbeiten
+  "Absatz bearbeiten": "Edit paragraph", "✂ An Cursor teilen": "✂ Split at cursor",
+  "Mit vorigem zusammenführen": "Merge with previous", "Überall ersetzen": "Replace everywhere",
+  "Wer spricht im neuen Absatz (beim Teilen)?": "Who speaks in the new paragraph (when splitting)?", "Neue Person": "New person",
+  "Für einen übersehenen Sprecherwechsel den Cursor an die Stelle setzen und teilen.": "For a missed change of speaker, place the cursor and split.",
+  "Suchen": "Find", "Ersetzen durch": "Replace with", "Nur ganze Wörter": "Whole words only",
+  "Ins Wörterbuch übernehmen (künftig richtig erkannt)": "Add to vocabulary (recognised correctly in future)",
+  "Alle ersetzen": "Replace all", "🔎 Suchen & ersetzen": "🔎 Find & replace", "Von Hand geändert": "Edited by hand",
+  "Aufgabe bearbeiten": "Edit task", "Aufgabe hinzufügen": "Add task", "+ Aufgabe hinzufügen": "+ Add task",
+  "Erledigt": "Done",
+  "Rückgängig": "Undo", "Änderung rückgängig gemacht.": "Change undone.", "Absatz geändert.": "Paragraph changed.",
+  "Absatz geteilt.": "Paragraph split.", "Absätze zusammengeführt.": "Paragraphs merged.", "Aufgabe gespeichert.": "Task saved.",
+  "Aufgabe gelöscht.": "Task deleted.", "Ersetzt.": "Replaced.", "Bearbeiten": "Edit",
+  "Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)": "Keep parts edited by hand (recreate only unchanged parts)",
+  "An dieser Stelle kann nicht geteilt werden.": "The paragraph cannot be split here.",
+};
+let uiLang = "de";
+function T(s) { return uiLang === "en" && Object.prototype.hasOwnProperty.call(EN, s) ? EN[s] : s; }
+function translateNode(root) {
+  if (uiLang !== "en" || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.nodeValue.trim();
+    if (t && EN[t] !== undefined) n.nodeValue = n.nodeValue.replace(t, EN[t]);
+  }
+  if (root.querySelectorAll) for (const el of root.querySelectorAll("[title],[placeholder]")) {
+    for (const a of ["title", "placeholder"]) { const v = el.getAttribute(a); if (v && EN[v] !== undefined) el.setAttribute(a, EN[v]); }
+  }
+}
+new MutationObserver(ms => { if (uiLang === "en") for (const m of ms) m.addedNodes.forEach(n => translateNode(n.nodeType === 1 ? n : n.parentNode)); })
+  .observe(document.body, {childList: true, subtree: true});
+function setUiLang(l) {
+  if (l === uiLang) return;
+  uiLang = l === "en" ? "en" : "de";
+  document.documentElement.lang = uiLang;
+  if (uiLang === "en") translateNode(document.body); else { lastMain = null; location.reload(); }
+}
+function langSeg(id, cur, withAuto, onpick) {
+  const opts = [["de", "Deutsch"], ["en", "Englisch"]].concat(withAuto ? [["auto", "Automatisch erkennen"]] : []);
+  return `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" onclick="${onpick}('${k}')">${l}</button>`).join("")}</div>`;
+}
 let S = null;            // Programmzustand
 let sel = null;          // gewählte Besprechung
 let M = null;            // Details der gewählten Besprechung
@@ -196,8 +383,28 @@ function statusChip(b) {
 function dotClass(b) { return b.status === "DONE" ? "ok" : b.status === "ERROR" ? "err" : b.status === "RECORDING" ? "rec" : BUSY.includes(b.status) ? "busy" : ""; }
 
 // ------------------------------------------------------------------ Liste links
+// Filter wie in der App: Schlagwort, Person, nur mit offenen Aufgaben (bleibt bis zum Neuladen)
+const LF = {tag: "", person: "", open: false};
+let lastFilters = "";
+function uniq(list) { const m = new Map(); for (const x of list) { const k = (x || "").trim(); if (k && !m.has(k.toLowerCase())) m.set(k.toLowerCase(), k); } return [...m.values()].sort((a, b) => a.localeCompare(b, "de")); }
+function renderFilters() {
+  const all = S.meetings, tags = uniq(all.flatMap(b => b.tags || [])), people = uniq(all.flatMap(b => b.people || []));
+  const sel = (id, label, opts, cur) => opts.length ? `<select id="${id}" onchange="LF.${id === "fTag" ? "tag" : "person"}=this.value;renderList()">
+      <option value="">${esc(label)}</option>${opts.map(o => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : "";
+  const html = all.length < 2 ? "" : sel("fTag", T("Alle Schlagworte"), tags, LF.tag) + sel("fPerson", T("Alle Personen"), people, LF.person) +
+    `<label><input type="checkbox" ${LF.open ? "checked" : ""} onchange="LF.open=this.checked;renderList()">${T("Offene Aufgaben")}</label>`;
+  if (html !== lastFilters) { $("#filters").innerHTML = html; lastFilters = html; }
+}
+function passes(b) {
+  if (LF.tag && !(b.tags || []).some(t => t.toLowerCase() === LF.tag.toLowerCase())) return false;
+  if (LF.person && !(b.people || []).some(p => p.toLowerCase() === LF.person.toLowerCase())) return false;
+  if (LF.open && !b.openTasks) return false;
+  return true;
+}
 function renderList() {
-  const ms = S.meetings;
+  renderFilters();
+  const ms = S.meetings.filter(passes);
+  if (S.meetings.length && !ms.length) { $("#list").innerHTML = `<div class="empty">Keine Besprechung passt zum Filter</div>`; return; }
   if (!ms.length) { $("#list").innerHTML = `<div class="empty">Noch keine Besprechungen.<br>Nimm etwas auf oder ziehe eine Datei hierher.</div>`; return; }
   let html = "", last = "";
   for (const b of ms) {
@@ -208,7 +415,8 @@ function renderList() {
       b.status === "RECORDING" ? "Aufnahme läuft" : b.status === "ERROR" ? "Fehler" : `${fmtDur(b.durationSec)} · bereit`;
     html += `<button class="item ${b.id === sel ? "sel" : ""}" onclick="select('${b.id}')">
       <div class="t">${esc(b.title || "Besprechung")}</div>
-      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.source === "phone" ? "📱 " : ""}${sub}</div></button>`;
+      ${(b.tags || []).length ? `<div class="s">${b.tags.slice(0, 3).map(t => `<span class="tagm">#${esc(t)}</span>`).join("")}</div>` : ""}
+      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div></button>`;
   }
   $("#list").innerHTML = html;
 }
@@ -234,7 +442,8 @@ function modelBanner() {
   if (md.ready && !d.running) return "";
   if (d.running) {
     const f = d.total ? d.done / d.total : 0;
-    return `<div class="card"><h2>KI wird eingerichtet …</h2>
+    const extra = (md.extras || []).find(x => x.id === d.pack);
+    return `<div class="card"><h2>${extra ? `„${esc(extra.label)}“ wird geladen …` : "KI wird eingerichtet …"}</h2>
       <p class="muted" style="margin-top:-4px">Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.</p>
       <div class="progress"><div style="width:${(f*100).toFixed(1)}%"></div></div>
       <div class="row" style="margin-top:8px"><span class="muted">${gb(d.done)} von ${gb(d.total)} · ${esc(d.status)}</span><span class="spacer"></span>
@@ -254,12 +463,27 @@ function modelBanner() {
 const fm = () => (S && S.platform && S.platform !== "win32") ? "Dateimanager" : "Explorer";
 let lastMain = "";
 function setMain(html) { if (html !== lastMain || !$("#main").firstChild) { $("#main").innerHTML = html; lastMain = html; } }
+function meetingBanner() {
+  const a = S.meetingApp;
+  if (!a || dismissedApp === a || S.recorder.active) return "";
+  return `<div class="banner info">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+    <div class="grow"><b>Online-Besprechung erkannt</b><span class="muted">${esc(a)} nutzt gerade das Mikrofon.</span></div>
+    <button class="btn ghost small" onclick="dismissedApp='${esc(a)}';render()">Ignorieren</button>
+    <button class="btn primary" onclick="startOnline()">Jetzt aufnehmen</button></div>`;
+}
+let dismissedApp = null;
 function renderHome() {
   setMain(`<div class="wrap">
     ${pendingBanner()}
+    ${meetingBanner()}
     <h1>Besprechung protokollieren</h1>
     <p class="muted" style="margin-top:0">Aufnehmen, Datei hineinziehen oder vom Handy schicken. Protokoll, Aufgaben und Sprecher entstehen automatisch, komplett offline.</p>
     ${modelBanner()}
+    <div class="onlinecard">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.8"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+      <div class="grow"><b>Online-Besprechung</b><div class="muted" style="font-size:13.5px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</div></div>
+      <button class="btn primary" onclick="startOnline()">Online-Besprechung aufnehmen</button></div>
     ${uploading ? `<div class="card"><b>Übernehme ${esc(uploading.name)} …</b><div class="progress" style="margin-top:10px"><div style="width:${uploading.f*100}%"></div></div></div>` : ""}
     <div class="drop" id="dropzone">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.6"><path d="M12 3v12m0-12 4 4m-4-4-4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -272,12 +496,22 @@ function renderHome() {
         <button class="btn small" onclick="startRecording()">Aufnahme starten</button></div>
       <div class="way"><div class="ic">📱</div><b>Vom Handy</b><p>In der App bei der Aufnahme „Am PC auswerten“ tippen und per Quick Share oder USB-Kabel schicken.</p>
         <button class="btn small" onclick="phoneHelp()">So geht’s</button></div>
+      <div class="way"><div class="ic">📋</div><b>Beschlussregister</b><p>Alle Beschlüsse aller Besprechungen mit Abstimmung, Frist und Stand.</p>
+        <button class="btn small" onclick="openRegister()">Öffnen</button></div>
       <div class="way"><div class="ic">📄</div><b>Ergebnis</b><p>Word und PDF landen automatisch im Ordner „Dokumente\\Protokoll KI“. Auf Wunsch zurück aufs Handy.</p>
         <button class="btn small" onclick="api('/api/open',{kind:'outputDir'})">Ordner öffnen</button></div>
     </div></div>`);
 }
 
 let meterBars = Array(28).fill(0.05);
+function onlineLevels(r) {
+  if (!r.online) return "";
+  const lv = r.levels || {};
+  return `<div style="margin:0 auto 18px;max-width:420px">
+    ${lv.mic !== null && lv.mic !== undefined ? `<div class="lvl"><span>🎙️ Mikrofon (ich)</span><div class="bar"><div id="lvMic"></div></div></div>` : ""}
+    ${lv.system !== null && lv.system !== undefined ? `<div class="lvl"><span>🔊 Systemton (die anderen)</span><div class="bar"><div id="lvSys"></div></div></div>` : ""}
+    <p id="recWarn" style="color:#FCD34D;font-size:13px;min-height:18px;margin:6px 0 0"></p></div>`;
+}
 function renderRecording() {
   const r = S.recorder;
   meterBars.shift(); meterBars.push(r.paused ? 0.03 : Math.max(0.05, r.level));
@@ -287,17 +521,27 @@ function renderRecording() {
       <div class="chip" style="background:rgba(239,68,68,.18);color:#FCA5A5" id="recState">● Aufnahme läuft</div>
       <div class="timer" id="recTimer">00:00</div>
       <div class="meter" id="meter">${meterBars.map(() => "<span></span>").join("")}</div>
+      ${onlineLevels(r)}
       <div style="margin:0 auto 26px;max-width:360px"><input id="recTitle" placeholder="Titel (optional)" value="${esc((S.meetings.find(m => m.id === r.meetingId) || {}).title || "")}"></div>
       <div class="recbtns">
         <button class="round pause" id="btnPause" onclick="pauseRec()" title="Pause"></button>
         <button class="round stop" onclick="stopRec()" title="Beenden"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       </div>
-      <p style="opacity:.6;font-size:13px;margin-top:22px">Die Aufnahme wird laufend gespeichert. Beim Beenden beginnt die Auswertung.</p>
+      <p style="opacity:.6;font-size:13px;margin-top:22px">${r.online ? "Kein Bot, niemand sieht etwas davon. Beide Spuren werden laufend gespeichert; beim Beenden beginnt die Auswertung." : "Die Aufnahme wird laufend gespeichert. Beim Beenden beginnt die Auswertung."}</p>
       ${r.error ? `<p style="color:#FCA5A5">${esc(r.error)}</p>` : ""}
     </div></div>`;
   }
   $("#recTimer").textContent = fmtTime(r.seconds);
-  $("#recState").textContent = r.paused ? "❚❚ Pausiert" : "● Aufnahme läuft";
+  $("#recState").textContent = T(r.paused ? "❚❚ Pausiert" : r.online ? "● Online-Besprechung wird aufgenommen" : "● Aufnahme läuft");
+  if (r.online) {
+    const lv = r.levels || {}, si = r.silent || {}, hd = r.heard || {};
+    if ($("#lvMic")) $("#lvMic").style.width = Math.round(100 * Math.min(1, lv.mic || 0)) + "%";
+    if ($("#lvSys")) $("#lvSys").style.width = Math.round(100 * Math.min(1, lv.system || 0)) + "%";
+    const warn = (r.errors || {}).system ? T("Systemton") + ": " + r.errors.system : (r.errors || {}).mic ? T("Mikrofon") + ": " + r.errors.mic :
+      (!hd.system && si.system > 30 && r.seconds > 30) ? T("Noch kein Systemton. Läuft der Ton der Besprechung über ein anderes Gerät?") :
+      (!hd.mic && si.mic > 30 && r.seconds > 30) ? T("Noch kein Ton vom Mikrofon. Ist es stummgeschaltet?") : "";
+    if ($("#recWarn")) $("#recWarn").textContent = warn;
+  }
   $("#btnPause").innerHTML = r.paused ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>` :
     `<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
   [...$("#meter").children].forEach((s, i) => s.style.height = (6 + meterBars[i] * 54) + "px");
@@ -306,6 +550,7 @@ function renderRecording() {
 function setupForm(m) {
   if (cfg.id !== m.id) {
     cfg = {id: m.id, title: m.title, mode: m.mode, template: m.template, speakers: m.expectedSpeakers || 0,
+            language: m.language || S.settings.language || "de",
             agenda: (m.agenda || []).join("\n"), location: m.location || "", chair: m.chair || "", minuteTaker: m.minuteTaker || ""};
   }
 }
@@ -327,7 +572,7 @@ function renderMeeting() {
         <div class="row muted" style="gap:14px;font-size:13.5px">
           <span>${fmtDate(m.createdAt)}</span><span>${fmtDur(m.durationSec)}</span>
           ${(m.speakers || []).length ? `<span>${m.speakers.length} Personen</span>` : ""}
-          ${b.source === "phone" ? `<span>📱 vom Handy</span>` : b.source === "pc-mic" ? `<span>🎙️ am PC aufgenommen</span>` : ""}
+          ${b.source === "phone" ? `<span>📱 vom Handy</span>` : b.source === "pc-mic" ? `<span>🎙️ am PC aufgenommen</span>` : b.source === "pc-online" ? `<span>💻 Online-Besprechung</span>` : ""}
           ${statusChip(b)}
         </div>
       </div>
@@ -343,7 +588,7 @@ function renderSetup(m) {
   const err = m.brief.status === "ERROR" ? `<div class="banner warn"><div class="grow"><b>Das hat nicht geklappt</b><span>${esc(m.error || "")}</span></div></div>` : "";
   const ready = S.models.ready;
   const formal = cfg.template !== "ALLGEMEIN";
-  return `${err}${ready ? "" : modelBanner()}
+  return `${err}${ready ? "" : modelBanner()}${openDecisionsHtml(m)}
   <div class="card"><h2>Auswertung</h2>
     <div class="field"><label>Titel</label><input type="text" id="fTitle" value="${esc(cfg.title)}" oninput="cfg.title=this.value" onfocus="editing=true" onblur="editing=false"></div>
     <div class="field"><label>Art des Protokolls</label>
@@ -355,6 +600,9 @@ function renderSetup(m) {
       <div class="field"><label>Ort</label><input type="text" value="${esc(cfg.location)}" oninput="cfg.location=this.value" onfocus="editing=true" onblur="editing=false"></div>
       <div class="field"><label>Leitung</label><input type="text" value="${esc(cfg.chair)}" oninput="cfg.chair=this.value" onfocus="editing=true" onblur="editing=false"></div>
       <div class="field"><label>Protokollführung</label><input type="text" value="${esc(cfg.minuteTaker)}" oninput="cfg.minuteTaker=this.value" onfocus="editing=true" onblur="editing=false"></div></div>` : ""}
+    <div class="field"><label>Besprechungssprache</label>
+      ${langSeg("fLang", cfg.language, true, "pickLang")}
+      <span class="hint">Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.</span></div>
     <div class="grid2">
       <div class="field"><label>Wie viele Personen sprechen?</label>
         <select onchange="cfg.speakers=+this.value">${[0,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${cfg.speakers === n ? "selected" : ""}>${n ? n + " Personen" : "Automatisch erkennen"}</option>`).join("")}</select>
@@ -396,29 +644,115 @@ function renderResult(m) {
     if (m.mode === "WORT") content = transcriptHtml(m);
     else {
       content = `<div class="doc">
-        <h3>Zusammenfassung</h3><p>${esc(s.overview || "–")}</p>
-        <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b><ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
-        <h3>Beschlüsse</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
-        <h3>Offene Punkte</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
+        <h3>Zusammenfassung${editMark(s.overviewEdited)}</h3><p>${esc(s.overview || "–")}</p>
+        <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b>${editMark(t.edited)}<ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
+        <h3>Beschlüsse${editMark(s.decisionsEdited)}</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
+        <h3>Offene Punkte${editMark(s.openPointsEdited)}</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
+        ${markedHtml(m)}${notesHtml(m)}
         ${followHtml(m)}</div>`;
     }
   } else if (tab === "aufgaben") content = tasksHtml(m);
   else if (tab === "transkript") content = transcriptHtml(m);
   else if (tab === "personen") content = peopleHtml(m);
+  else if (tab === "verlauf") content = historyHtml(m);
   return `<div class="card" style="padding:14px 16px">
+    <div class="row" style="margin-bottom:10px">${approvalChip(m)}<span class="spacer"></span>
+      <button class="btn small ${m.approvalValid ? "" : "primary"}" onclick="approveDlg()" title="Protokoll freigeben (Name, optional Unterschrift)">✔ ${m.approvalValid ? "Erneut freigeben" : "Freigeben"}</button></div>
     <div class="row">
       <button class="btn primary" onclick="openFile('docx')" ${files.docx ? "" : "disabled"}>📝 Word öffnen</button>
       <button class="btn" onclick="openFile('pdf')" ${files.pdf ? "" : "disabled"}>📄 PDF öffnen</button>
+      <button class="btn" onclick="openFile('csv')" ${files.csv || files.docx ? "" : "disabled"} title="Aufgabenliste für Excel, Planner oder Notion (CSV, Semikolon)">📊 Aufgaben (CSV)</button>
       <button class="btn" onclick="openFile('folder')">📁 Ordner</button>
+      ${files.svg ? `<button class="btn" onclick="openFile('svg')" title="Mindmap der Zusammenfassung (SVG, im Browser öffnen)">🗺️ Mindmap</button>` : ""}
+      ${files.ics ? `<button class="btn" onclick="openFile('ics')" title="Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)">📅 Termine</button>` : ""}
+      ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
+      <button class="btn" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">🕶️ Geschwärzt exportieren</button>
+      <button class="btn" onclick="openFach()" title="Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware">🏥 Ins Fachsystem</button>
       <span class="spacer"></span>
       <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
       <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>
     </div>
     ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:12px"></audio>` : ""}
+    <div class="row" style="margin-top:10px;font-size:13px;color:var(--muted)">Schlagworte:
+      ${(m.tags || []).map(t => `<span class="tagm">#${esc(t)}</span>`).join("") || "–"}
+      <button class="btn ghost small" onclick="editTags()" title="Schlagworte zum Ordnen und Filtern">✎</button></div>
+    ${m.audioDeleted ? `<p class="muted" style="font-size:13px;margin:10px 0 0">Aufnahme per Löschfrist entfernt – Transkript und Protokoll bleiben erhalten.</p>` : ""}
+    <label class="row" style="margin:10px 0 0;font-size:13px" title="Von den Löschfristen in den Einstellungen ausgenommen"><input type="checkbox" ${m.keep ? "checked" : ""} onchange="setKeep(this.checked)"> Nicht automatisch löschen</label>
   </div>
-  <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"]]
+  <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"], ["verlauf", `Verlauf (${(m.history || []).length})`]]
     .map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="tab='${k}';render()">${l}</button>`).join("")}</div>
   <div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">${content}</div>`;
+}
+
+// ------------------------------------------------------------------ Freigabe
+function fmtStamp(ms) { const d = new Date(ms); return d.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}); }
+function approvalChip(m) {
+  const a = m.approval;
+  if (m.approvalValid) return `<span class="chip ok" title="Prüfsumme ${esc(a.contentHash)}">✔ Freigegeben von ${esc(a.by)} am ${fmtStamp(a.at)}</span>`;
+  const was = (a && (a.at || a.contentHash)) || (m.history || []).some(h => h.action === "freigegeben");
+  return was ? `<span class="chip err">Entwurf (geändert nach Freigabe)</span>` : `<span class="chip">Entwurf</span>`;
+}
+function historyHtml(m) {
+  const h = (m.history || []).slice().reverse();
+  if (!h.length) return `<div class="empty">Noch keine Freigabe oder Änderung nach Freigabe.</div>`;
+  return `<table class="tasks"><tr><th style="width:150px">Zeit</th><th style="width:22%">Von</th><th>Aktion</th><th style="width:110px">Prüfsumme</th></tr>
+    ${h.map(x => `<tr><td>${fmtStamp(x.at)}</td><td>${esc(x.by)}</td><td>${esc(x.action)}${x.note ? ` <span class="muted">– ${esc(x.note)}</span>` : ""}</td>
+      <td><code style="font-size:12px">${esc((x.contentHash || "").slice(0, 12))}</code></td></tr>`).join("")}</table>`;
+}
+let sigDirty = false;
+function approveDlg() {
+  const name = (M.approval && M.approval.by) || (S.settings && S.settings.ownName) || "";
+  modal(`<h2>Protokoll freigeben</h2>
+    <p class="muted">Die Freigabe wird mit Name, Zeitpunkt und Prüfsumme des Inhalts in Word, PDF und Markdown vermerkt. Spätere Änderungen setzen das Protokoll wieder auf Entwurf.</p>
+    <div class="field"><label>Freigegeben von</label><input type="text" id="apBy" value="${esc(name)}" placeholder="Vor- und Nachname"></div>
+    <div class="field"><label>Unterschrift (optional)</label>
+      <canvas id="apSig" width="560" height="160" style="width:100%;max-width:560px;height:160px;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
+      <div class="row"><button class="btn ghost small" onclick="clearSig()">Unterschrift löschen</button></div></div>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" onclick="doApprove()">✔ Freigeben</button></div>`);
+  sigDirty = false;
+  const c = $("#apSig"), g = c.getContext("2d");
+  g.lineWidth = 2.5; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#111827";
+  let down = false;
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = pos(e); g.beginPath(); g.moveTo(x, y); };
+  c.onpointermove = e => { if (!down) return; const [x, y] = pos(e); g.lineTo(x, y); g.stroke(); sigDirty = true; };
+  c.onpointerup = c.onpointercancel = () => { down = false; };
+}
+function clearSig() { const c = $("#apSig"); c.getContext("2d").clearRect(0, 0, c.width, c.height); sigDirty = false; }
+async function doApprove() {
+  const by = $("#apBy").value.trim();
+  if (!by) { toast("Bitte den Namen angeben, unter dem freigegeben wird."); return; }
+  const signature = sigDirty ? $("#apSig").toDataURL("image/png") : "";
+  try { await api(`/api/meeting/${M.id}/approve`, {by, signature}); }
+  catch (e) { toast(e.message, 6000); return; }
+  closeModal(); M = await api(`/api/meeting/${M.id}`); render(); toast("Protokoll freigegeben, Word und PDF aktualisiert.");
+}
+
+// Notizen und Fotos (vom Handy) und markierte Stellen
+function segAt(m, sec) {
+  const segs = m.segments || [];
+  if (!segs.length) return -1;
+  const inside = segs.findIndex(g => g.a <= sec && sec <= g.b);
+  if (inside >= 0) return inside;
+  let best = -1;
+  segs.forEach((g, i) => { if (g.a <= sec && (best < 0 || g.a > segs[best].a)) best = i; });
+  return best >= 0 ? best : 0;
+}
+function noteHtml(m, n) {
+  const img = n.image ? `<img src="/api/photo/${m.id}/${n.image}?t=${TOKEN}" alt="Foto" loading="lazy" onclick="event.stopPropagation();window.open(this.src)">` : "";
+  return `<div class="note">${img}<div><b>${n.image ? "Foto" : "Notiz"} <button class="ref" onclick="event.stopPropagation();seek(${n.at})">▶ ${fmtTime(n.at)}</button></b>
+    ${n.text ? `<div>${esc(n.text)}</div>` : ""}${n.ocr ? `<div class="ocr">${esc(n.ocr)}</div>` : ""}</div></div>`;
+}
+function notesHtml(m) {
+  const notes = (m.notes || []).slice().sort((a, b) => a.at - b.at);
+  if (!notes.length) return "";
+  return `<h3>Notizen und Fotos</h3>${notes.map(n => noteHtml(m, n)).join("")}`;
+}
+function markedHtml(m) {
+  const mk = m.markedSegments || [];
+  if (!mk.length) return "";
+  return `<h3>Markierte Stellen</h3><ul>${mk.map(i => `<li><span class="mark">★</span>${esc(spName(m, m.segments[i].s))}: ${esc(m.segments[i].t)}${refBtn(i)}</li>`).join("")}</ul>`;
 }
 
 function followHtml(m) {
@@ -428,15 +762,37 @@ function followHtml(m) {
 }
 
 function tasksHtml(m) {
-  if (!(m.tasks || []).length) return `<div class="empty">Keine Aufgaben erkannt.</div>`;
-  return `<table class="tasks"><tr><th style="width:36px"></th><th>Aufgabe</th><th style="width:22%">Verantwortlich</th><th style="width:18%">Frist</th></tr>
-    ${m.tasks.map(t => `<tr class="${t.done ? "done" : ""}"><td><input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask('${t.id}',this.checked)"></td>
-      <td>${esc(t.text)}${refBtn(t.ref)}</td><td>${esc(t.owner)}</td><td>${esc(t.due)}</td></tr>`).join("")}</table>`;
+  const add = `<div class="row" style="margin-top:12px"><button class="btn small" onclick="editTask(null)">+ Aufgabe hinzufügen</button></div>`;
+  if (!(m.tasks || []).length) return `<div class="empty">Keine Aufgaben erkannt.</div>` + add;
+  return `<table class="tasks"><tr><th style="width:36px"></th><th>Aufgabe</th><th style="width:22%">Verantwortlich</th><th style="width:18%">Frist</th><th style="width:40px"></th></tr>
+    ${m.tasks.map((t, i) => `<tr class="${t.done ? "done" : ""}"><td><input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask('${t.id}',this.checked)"></td>
+      <td>${esc(t.text)}${refBtn(t.ref)}${editMark(t.edited)}</td><td>${esc(t.owner)}</td><td>${esc(t.due)}</td>
+      <td><button class="btn ghost small" title="Aufgabe bearbeiten" onclick="editTask(${i})">✎</button></td></tr>`).join("")}</table>` + add;
 }
 
+// Laufzeiten der Schritte (gemessen in core.Processor) über dem Transkript
+function fmtDur(sec) { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} min` : `${sec} s`; }
+function timingHtml(m) {
+  const t = m.timing || {};
+  if (t.erkennung == null) return "";
+  const parts = [`Mitschreiben ${fmtDur(t.erkennung)}`];
+  const f = t.fach;
+  if (f && !f.fehler) parts.push(`Fachbegriffe prüfen ${fmtDur(t.fachbegriffe)} (${f.geprueft} von ${f.saetze} Sätzen geprüft, ${f.verbessert} verbessert)`);
+  if (t.protokoll != null) parts.push(`Protokoll ${fmtDur(t.protokoll)}`);
+  return `<p class="muted" id="timing" style="font-size:12px;margin-top:14px">Laufzeit: ${parts.join(" · ")}${t.audio ? ` · Aufnahme ${fmtDur(t.audio)}` : ""}</p>`;
+}
 function transcriptHtml(m) {
-  if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>`;
-  return m.segments.map((s, i) => `<div class="utt" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${esc(s.t)}</div></div>`).join("");
+  if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>` + notesHtml(m);
+  const marked = new Set(m.markedSegments || []);
+  const pending = (m.notes || []).slice().sort((a, b) => a.at - b.at);
+  // Notizen und Fotos vor dem ersten Beitrag, der nach ihnen beginnt (wie im Export)
+  const rows = m.segments.map((s, i) => {
+    let before = "";
+    while (pending.length && pending[0].at < s.a) before += noteHtml(m, pending.shift());
+    return before + `<div class="utt${marked.has(i) ? " marked" : ""}" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${marked.has(i) ? `<span class="mark" title="Bei der Aufnahme markiert">★</span>` : ""}${esc(s.t)}${editMark(s.e)}<button class="ed" title="Absatz bearbeiten" onclick="event.stopPropagation();editSeg(${i})">✎</button></div></div>`;
+  });
+  return timingHtml(m) + `<div class="row" style="margin:8px 0"><span class="spacer"></span><button class="btn small" onclick="replaceDlg('')">🔎 Suchen & ersetzen</button></div>` +
+    rows.join("") + pending.map(n => noteHtml(m, n)).join("");
 }
 
 function peopleHtml(m) {
@@ -454,6 +810,7 @@ function peopleHtml(m) {
 async function refresh() {
   try {
     S = await api("/api/state");
+    setUiLang((S.settings || {}).uiLanguage || "de");
     if (S.focus && S.focus !== lastFocus) { lastFocus = S.focus; }
     if (S.recorder.active) { sel = S.recorder.meetingId; }
     if (sel && !S.meetings.find(m => m.id === sel)) { sel = null; M = null; }
@@ -504,25 +861,30 @@ async function stopRec() {
   if (j.id) {
     if (title.trim()) await api(`/api/meeting/${j.id}/update`, {title});
     $("#main").innerHTML = ""; lastMain = ""; sel = j.id; M = null; await refresh();
-    if (S.models.ready && j.seconds) { cfg = {}; setupForm(M); }
+    if (j.processing) toast("Wird ausgewertet …");
+    else if (S.models.ready && j.seconds) { cfg = {}; setupForm(M); }
   }
 }
+function pickLang(l) { cfg.language = l; render(); }
 async function processNow() {
   const agenda = cfg.agenda.split("\n").map(s => s.trim()).filter(Boolean);
   await api("/api/process", {id: M.id, title: cfg.title, mode: cfg.mode, template: cfg.template, expectedSpeakers: cfg.speakers,
-    agenda, location: cfg.location, chair: cfg.chair, minuteTaker: cfg.minuteTaker});
+    agenda, location: cfg.location, chair: cfg.chair, minuteTaker: cfg.minuteTaker, language: cfg.language});
   M = null; refresh();
 }
 function regenerate() {
   modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
     <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
+    <div class="field"><label>Besprechungssprache</label><select id="rgLang">${[["de", "Deutsch"], ["en", "Englisch"]].map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    ${hasEdits(M) ? `<label class="row" style="margin-bottom:8px"><input type="checkbox" id="rgKeep" checked> Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)</label>` : ""}
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
     <button class="btn primary" onclick="doRegenerate()">Neu erstellen</button></div>`);
 }
 async function doRegenerate() {
-  await api("/api/process", {id: M.id, mode: $("#rgMode").value, template: $("#rgTpl").value, summaryOnly: !$("#rgFull").checked});
+  await api("/api/process", {id: M.id, mode: $("#rgMode").value, template: $("#rgTpl").value, language: $("#rgLang").value,
+    summaryOnly: !$("#rgFull").checked, keepEdits: $("#rgKeep") ? $("#rgKeep").checked : true});
   closeModal(); M = null; refresh();
 }
 async function openFile(kind) { await api("/api/open", {id: M.id, kind}); }
@@ -536,17 +898,247 @@ async function renameTitle(el) {
   const t = el.textContent.trim();
   if (t && t !== M.title) { await api(`/api/meeting/${M.id}/update`, {title: t}); M = await api(`/api/meeting/${M.id}`); toast("Titel geändert."); refresh(); }
 }
+function editTags() {
+  modal(`<h3>Schlagworte</h3><p class="muted">Zum Ordnen und Filtern, z. B. Fall, Team, Projekt oder Gremium. Mehrere mit Komma trennen.</p>
+    <input id="tagsIn" value="${esc((M.tags || []).join(", "))}" style="width:100%">
+    <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+    <button class="btn primary" onclick="saveTags()">Speichern</button></div>`);
+}
+async function saveTags() {
+  const tags = $("#tagsIn").value.split(",").map(t => t.trim()).filter(Boolean);
+  await api(`/api/meeting/${M.id}/update`, {tags}); closeModal(); M = await api(`/api/meeting/${M.id}`); refresh();
+}
 function delMeeting() {
   modal(`<h2>Besprechung löschen?</h2><p>„${esc(M.title)}“ wird mit Aufnahme und Transkript von diesem PC gelöscht. Bereits gespeicherte Word- und PDF-Dateien im Ordner „Protokoll KI“ bleiben erhalten.</p>
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
     <button class="btn" style="background:var(--rec);border-color:var(--rec);color:#fff" onclick="doDelete()">Löschen</button></div>`);
 }
 async function doDelete() { await api(`/api/meeting/${M.id}/delete`, {}); closeModal(); sel = null; M = null; refresh(); }
+async function setKeep(keep) {
+  await api(`/api/meeting/${M.id}/keep`, {keep}); M = await api(`/api/meeting/${M.id}`);
+  toast(keep ? "Wird nicht automatisch gelöscht." : "Löschfristen gelten wieder.");
+}
+
+// ------------------------------------------------------------------ Geschwärzt exportieren
+// Begriffe (vorgeschlagen: erkannte sensible Angaben und Teilnehmende) an-/abwählen, eigene hinzufügen;
+// Vorschau zeigt jede Fundstelle einmal, abgewählte Fundstellen bleiben stehen.
+let RD = null;
+async function redactDialog() {
+  const r = await api(`/api/meeting/${M.id}/redact-preview`, {});
+  RD = {terms: r.suggested.map(s => ({term: s.term, source: s.source, on: true})), keep: [], findings: r.findings};
+  renderRedact();
+}
+async function redactRefresh() {
+  const r = await api(`/api/meeting/${M.id}/redact-preview`, {terms: RD.terms.filter(t => t.on).map(t => t.term), keep: RD.keep});
+  RD.findings = r.findings; renderRedact();
+}
+function redactTerm(i, on) { RD.terms[i].on = on; redactRefresh(); }
+function redactKeep(orig, on) {
+  const k = orig.toLowerCase();
+  RD.keep = RD.keep.filter(x => x.toLowerCase() !== k);
+  if (!on) RD.keep.push(orig);
+  renderRedact();
+}
+function redactAdd() {
+  const v = ($("#rdNew").value || "").trim();
+  if (v.length < 2) return;
+  if (!RD.terms.some(t => t.term.toLowerCase() === v.toLowerCase())) RD.terms.push({term: v, source: "Eigener Begriff", on: true});
+  redactRefresh();
+}
+function renderRedact() {
+  const kept = new Set(RD.keep.map(x => x.toLowerCase()));
+  const shown = RD.findings.concat(RD.keep.filter(k => !RD.findings.some(f => f.original.toLowerCase() === k.toLowerCase())).map(k => ({original: k, replacement: ""})));
+  modal(`<h2>Geschwärzt exportieren</h2>
+    <p class="muted" style="font-size:13px">Erstellt „${esc(M.title)} (geschwärzt)“ als Word, PDF und Markdown im Ergebnisordner. Namen werden in allen Teilen (Protokoll, Aufgaben, Transkript, Sprecher, weitere Fassungen) einheitlich zu „Person A“, „Person B“ …; Telefonnummern, E-Mail-Adressen, IBAN, Geburtsdaten und Adressen werden immer geschwärzt.</p>
+    <div class="field"><label>Zu schwärzende Begriffe</label>
+      <div style="max-height:22vh;overflow:auto">${RD.terms.map((t, i) => `<label class="row" style="margin:3px 0"><input type="checkbox" ${t.on ? "checked" : ""} onchange="redactTerm(${i}, this.checked)"> ${esc(t.term)} <span class="muted" style="font-size:12px">${esc(t.source)}</span></label>`).join("") || `<p class="muted">Keine Begriffe erkannt.</p>`}</div>
+      <div class="row" style="margin-top:6px"><input type="text" id="rdNew" placeholder="z. B. Name, Einrichtung, Diagnose" onkeydown="if(event.key==='Enter')redactAdd()"><button class="btn small" onclick="redactAdd()">Begriff hinzufügen</button></div></div>
+    <div class="field"><label>Vorschau: wird ersetzt (${RD.findings.length})</label>
+      <div style="max-height:26vh;overflow:auto;font-size:14px">${shown.map(f => `<label class="row" style="margin:3px 0"><input type="checkbox" ${kept.has(f.original.toLowerCase()) ? "" : "checked"} onchange='redactKeep(${esc(JSON.stringify(f.original))}, this.checked)'> ${esc(f.original)} ${f.replacement ? `→ <b>${esc(f.replacement)}</b>` : `<span class="muted">(bleibt stehen)</span>`}</label>`).join("") || `<p class="muted">Nichts zu schwärzen gefunden.</p>`}</div>
+      <span class="hint">Haken entfernen, damit eine Fundstelle stehen bleibt. Bitte das Ergebnis vor der Weitergabe trotzdem lesen: Die automatische Schwärzung erkennt nicht jede Angabe.</span></div>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+    <button class="btn primary" onclick="redactExport()">Exportieren</button></div>`);
+}
+async function redactExport() {
+  const r = await api(`/api/meeting/${M.id}/export-redacted`, {terms: RD.terms.filter(t => t.on).map(t => t.term), keep: RD.keep});
+  closeModal(); M = await api(`/api/meeting/${M.id}`);
+  toast("Geschwärzte Fassung gespeichert.");
+  if (r.files && r.files["redacted-docx"]) openFile("redacted-docx");
+}
 function seek(t) { const p = $("#player"); if (!p) return; if (!p.src) p.src = `/api/audio/${M.id}?t=${TOKEN}`; p.currentTime = t; p.play(); }
 function jump(i) { tab = "transkript"; render(); const e = $("#seg" + i); if (e) { e.scrollIntoView({block: "center"}); e.style.background = "#ECEBFF"; } if (M.segments[i]) seek(M.segments[i].a); }
 
-function modal(html) { $("#modalBox").innerHTML = html; $("#modal").classList.add("on"); }
-function closeModal() { $("#modal").classList.remove("on"); }
+function modal(html) { stopPreview(); $("#modalBox").innerHTML = html; $("#modal").classList.add("on"); }
+function closeModal() { stopPreview(); $("#modal").classList.remove("on"); }
+
+// ------------------------------------------------------------------ Online-Besprechung (Mikrofon + Systemton)
+let previewTimer = null;
+function stopPreview() {
+  if (previewTimer) { clearInterval(previewTimer); previewTimer = null; api("/api/online/preview/stop", {}).catch(() => {}); }
+}
+async function startOnline() {
+  if (S.recorder.active) return;
+  let d;
+  try { d = await api("/api/online/devices"); } catch (e) { return toast(e.message, 6000); }
+  if (!d.available) return modal(`<h2>Online-Besprechung aufnehmen</h2><p class="err">${esc(d.error)}</p>
+    <div class="row"><span class="spacer"></span><button class="btn primary" onclick="closeModal()">Schließen</button></div>`);
+  const opt = (list, cur, none) => `<option value="">${none}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.name)}${x.default ? " " + T("(Standard)") : ""}</option>`).join("");
+  modal(`<h2>Online-Besprechung aufnehmen</h2>
+    <p class="muted" style="margin-top:-4px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</p>
+    <div class="grid2">
+      <div class="field"><label>Mikrofon (ich)</label><select id="onMic" onchange="startPreview()">${opt(d.mics, d.mic, T("kein Mikrofon"))}</select></div>
+      <div class="field"><label>Systemton (die anderen)</label><select id="onSys" onchange="startPreview()">${opt(d.systems, d.system, T("kein Systemton"))}</select></div>
+    </div>
+    <div class="lvl"><span>🎙️ Mikrofon</span><div class="bar"><div id="pvMic"></div></div></div>
+    <div class="lvl"><span>🔊 Systemton</span><div class="bar"><div id="pvSys"></div></div></div>
+    <p class="hint muted" style="font-size:12.5px;margin:4px 0 12px" id="pvHint">Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.</p>
+    <div class="field"><label>Dein Name im Protokoll</label><input type="text" id="onName" value="${esc(d.ownName || "")}" placeholder="Ich">
+      <span class="hint">Alles, was über das Mikrofon kommt, wird dir zugeordnet.</span></div>
+    <div class="consent"><b>Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.</b><br>
+      Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“</div>
+    <label class="row" style="margin:0 0 16px"><input type="checkbox" id="onNote" ${d.consentNote ? "checked" : ""}> Hinweis zur Einwilligung ins Protokoll übernehmen</label>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+    <button class="btn primary" id="onGo" onclick="goOnline()">Alle sind einverstanden – Aufnahme starten</button></div>`);
+  startPreview();
+}
+async function startPreview() {
+  stopPreview();
+  const mic = $("#onMic").value, system = $("#onSys").value;
+  try { await api("/api/online/preview", {mic, system}); }
+  catch (e) { $("#pvHint").textContent = e.message; $("#pvHint").classList.add("err"); return; }
+  previewTimer = setInterval(async () => {
+    try {
+      const st = await api("/api/online/levels"), lv = st.levels || {};
+      if ($("#pvMic")) $("#pvMic").style.width = Math.round(100 * Math.min(1, lv.mic || 0)) + "%";
+      if ($("#pvSys")) $("#pvSys").style.width = Math.round(100 * Math.min(1, lv.system || 0)) + "%";
+      const err = Object.entries(st.errors || {}).map(([k, v]) => T(k === "mic" ? "Mikrofon" : "Systemton") + ": " + v).join(" · ");
+      if (err && $("#pvHint")) { $("#pvHint").textContent = err; $("#pvHint").classList.add("err"); }
+    } catch (e) { /* Vorschau beendet */ }
+  }, 120);
+}
+async function goOnline() {
+  const body = {mic: $("#onMic").value, system: $("#onSys").value, ownName: $("#onName").value.trim(),
+                consentNote: $("#onNote").checked, consent: true};
+  if (!body.mic && !body.system) return toast("Bitte Mikrofon oder Systemton auswählen.");
+  $("#onGo").disabled = true;
+  stopPreview();
+  try { const j = await api("/api/online/start", body); closeModal(); sel = j.id; await refresh(); }
+  catch (e) { $("#onGo").disabled = false; toast(e.message, 7000); }
+}
+
+// ------------------------------------------------------------------ Bearbeiten (gleiche Regeln wie die App, pkpc/edits.py)
+function editMark(e) { return e ? `<span class="edited" title="Von Hand geändert">✎</span>` : ""; }
+function hasEdits(m) {
+  const s = m.summary || {};
+  return !!(s.overviewEdited || s.decisionsEdited || s.openPointsEdited || (s.topics || []).some(t => t.edited) || (m.tasks || []).some(t => t.edited));
+}
+let undoSnap = null;
+function snapshot() { return JSON.parse(JSON.stringify({segments: M.segments, speakers: M.speakers, summary: M.summary, tasks: M.tasks, followUps: M.followUps})); }
+function undoToast(msg) {
+  const e = $("#toast");
+  e.innerHTML = `${esc(T(msg))}<button onclick="undoEdit()">${esc(T("Rückgängig"))}</button>`;
+  e.classList.add("on", "undo"); clearTimeout(e._t);
+  e._t = setTimeout(() => e.classList.remove("on", "undo"), 8000);
+}
+async function applyEdit(body, msg) {
+  const snap = snapshot(), wasValid = !!M.approvalValid;
+  await api(`/api/meeting/${M.id}/update`, body);
+  undoSnap = snap;
+  M = await api(`/api/meeting/${M.id}`); render();
+  undoToast(wasValid && !M.approvalValid ? T(msg) + " " + T("Nach der Freigabe geändert: wieder Entwurf.") : msg);
+}
+async function undoEdit() {
+  if (!undoSnap) return;
+  const s = undoSnap; undoSnap = null;
+  $("#toast").classList.remove("on", "undo");
+  await api(`/api/meeting/${M.id}/update`, {restore: s});
+  M = await api(`/api/meeting/${M.id}`); render(); toast(T("Änderung rückgängig gemacht."));
+}
+function editSeg(i) {
+  const s = M.segments[i];
+  const opts = (M.speakers || []).map(p => `<option value="${p.id}" ${p.id === s.s ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  modal(`<h2>Absatz bearbeiten</h2><p class="muted">${esc(spName(M, s.s))} · ${fmtTime(s.a)}<br><span>Für einen übersehenen Sprecherwechsel den Cursor an die Stelle setzen und teilen.</span></p>
+    <div class="field"><textarea id="segText" rows="6">${esc(s.t)}</textarea></div>
+    <div class="field"><label>Wer spricht im neuen Absatz (beim Teilen)?</label><select id="segSpk">${opts}<option value="new">Neue Person</option></select></div>
+    <div class="row"><button class="btn small" onclick="splitSeg(${i})">✂ An Cursor teilen</button>
+      ${i > 0 ? `<button class="btn small" onclick="mergeSeg(${i})">Mit vorigem zusammenführen</button>` : ""}
+      <button class="btn small" onclick="replaceDlg(selectedWord())">Überall ersetzen</button>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" onclick="saveSeg(${i})">Speichern</button></div>`);
+  const ta = $("#segText"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function selectedWord() {
+  const ta = $("#segText"); if (!ta) return "";
+  const v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd;
+  if (a !== b) return v.slice(a, b).trim();
+  const w = /[\p{L}\p{N}]/u;
+  while (a > 0 && w.test(v[a - 1])) a--;
+  while (b < v.length && w.test(v[b])) b++;
+  return v.slice(a, b);
+}
+async function saveSeg(i) { const t = $("#segText").value; closeModal(); await applyEdit({segmentText: {index: i, text: t}}, "Absatz geändert."); }
+async function splitSeg(i) {
+  const ta = $("#segText"), v = ta.value, pos = ta.selectionStart;
+  const w = /[\p{L}\p{N}]/u; let p = pos;
+  while (p > 0 && p < v.length && w.test(v[p - 1]) && w.test(v[p])) p--;
+  if (!v.slice(0, p).trim() || !v.slice(p).trim()) { toast(T("An dieser Stelle kann nicht geteilt werden.")); return; }
+  const sel = $("#segSpk").value;
+  const speaker = sel === "new" ? Math.max(-1, ...(M.speakers || []).map(x => x.id), ...M.segments.map(x => x.s)) + 1 : Number(sel);
+  closeModal();
+  await applyEdit({split: {index: i, text: v, pos, speaker}}, "Absatz geteilt.");
+}
+async function mergeSeg(i) { closeModal(); await applyEdit({mergePrev: i}, "Absätze zusammengeführt."); }
+function replaceDlg(find) {
+  modal(`<h2>Überall ersetzen</h2>
+    <div class="field"><label>Suchen</label><input type="text" id="rpFind" value="${esc(find)}" oninput="replaceCount()"></div>
+    <div class="field"><label>Ersetzen durch</label><input type="text" id="rpRepl" value="${esc(find)}" oninput="replaceCount()"></div>
+    <label class="row"><input type="checkbox" id="rpWhole" checked onchange="replaceCount()"> Nur ganze Wörter</label>
+    <label class="row" style="margin:6px 0 12px"><input type="checkbox" id="rpVoc"> Ins Wörterbuch übernehmen (künftig richtig erkannt)</label>
+    <p class="muted" id="rpCount"></p>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" id="rpGo" onclick="doReplace()" disabled>Alle ersetzen</button></div>`);
+  replaceCount();
+}
+async function replaceCount() {
+  const find = $("#rpFind").value, repl = $("#rpRepl").value;
+  const r = await api(`/api/meeting/${M.id}/replace-count`, {find, repl, wholeWord: $("#rpWhole").checked});
+  const n = r.transcript + r.protocol;
+  const en = uiLang === "en";
+  $("#rpCount").textContent = !find.trim() ? "" : n === 0 ? (en ? "No occurrence found." : "Keine Stelle gefunden.")
+    : (en ? `${n} occurrences: ${r.transcript} in the transcript, ${r.protocol} in minutes and tasks`
+          : `${n} Stellen: ${r.transcript} im Transkript, ${r.protocol} in Protokoll und Aufgaben`);
+  $("#rpGo").disabled = n === 0 || !repl.trim();
+}
+async function doReplace() {
+  const body = {replace: {find: $("#rpFind").value, repl: $("#rpRepl").value, wholeWord: $("#rpWhole").checked, vocabulary: $("#rpVoc").checked}};
+  closeModal(); await applyEdit(body, "Ersetzt.");
+}
+function ownerOptions() {
+  const names = [...(M.speakers || []).map(s => s.name), ...(M.participants || []), M.chair, M.minuteTaker, ...(M.tasks || []).map(t => t.owner)]
+    .map(x => (x || "").trim()).filter(x => x && !/^(Person|Speaker) \d+$/.test(x) && !["offen", "open"].includes(x.toLowerCase()));
+  return [...new Set(names)].map(n => `<option value="${esc(n)}">`).join("");
+}
+function isoDue(d) { const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(d || ""); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; }
+function editTask(i) {
+  const t = i === null ? {text: "", owner: "offen", due: "offen", done: false, id: ""} : M.tasks[i];
+  const open = v => !v || v.trim().toLowerCase() === "offen";
+  modal(`<h2>${i === null ? "Aufgabe hinzufügen" : "Aufgabe bearbeiten"}</h2>
+    <div class="field"><label>Aufgabe</label><textarea id="tkText" rows="3">${esc(t.text)}</textarea></div>
+    <div class="field"><label>Verantwortlich</label><input type="text" id="tkOwner" list="tkOwners" placeholder="offen" value="${open(t.owner) ? "" : esc(t.owner)}"><datalist id="tkOwners">${ownerOptions()}</datalist></div>
+    <div class="field"><label>Frist</label><div class="row"><input type="text" id="tkDue" placeholder="offen" value="${open(t.due) ? "" : esc(t.due)}">
+      <input type="date" style="max-width:170px" value="${isoDue(t.due)}" onchange="if(this.value){const [y,m,d]=this.value.split('-');$('#tkDue').value=d+'.'+m+'.'+y}"></div></div>
+    <label class="row" style="margin-bottom:14px"><input type="checkbox" id="tkDone" ${t.done ? "checked" : ""}> Erledigt</label>
+    <div class="row">${i === null ? "" : `<button class="btn small" onclick="deleteTask('${t.id}')">Löschen</button>`}
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" onclick="saveTask('${t.id}')">Speichern</button></div>`);
+}
+async function saveTask(id) {
+  const text = $("#tkText").value.trim(); if (!text) return;
+  const task = {id, text, owner: $("#tkOwner").value.trim() || "offen", due: $("#tkDue").value.trim() || "offen", done: $("#tkDone").checked};
+  closeModal(); await applyEdit({task}, "Aufgabe gespeichert.");
+}
+async function deleteTask(id) { closeModal(); await applyEdit({deleteTask: id}, "Aufgabe gelöscht."); }
+
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 
 function phoneHelp() {
@@ -575,19 +1167,38 @@ async function backToPhone() {
 async function openSettings() {
   const st = S.settings, md = S.models;
   modal(`<h2>Einstellungen</h2>
+    <div class="grid2">
+      <div class="field"><label>Sprache der Oberfläche</label><select id="stUiLang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<option value="${k}" ${(st.uiLanguage || "de") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${[["de", "Deutsch"], ["en", "Englisch"], ["auto", "Automatisch erkennen"]].map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    </div>
     <div class="field"><label>KI-Qualität</label>
       <span class="hint" style="display:block;margin-bottom:6px">Erkannt: ${esc(md.hardware)}. ${md.onGpu ? "Das Protokoll wird auf der Grafikkarte erstellt (schnell)." : "Das Protokoll wird auf dem Prozessor erstellt."} „empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.</span>
       ${md.sets.map(x => `<div class="setrow ${md.active === x.id ? "on" : ""}"><div style="flex:1"><b>${esc(x.label)}</b>${x.id === md.recommended ? ' <span class="chip">empfohlen</span>' : ""}<br><span class="muted" style="font-size:13px">${esc(x.description)} · ${gb(x.bytes)}</span></div>
         ${x.installed ? (md.active === x.id ? `<span class="chip ok">aktiv</span>` : `<button class="btn small" onclick="useSet('${x.id}')">Verwenden</button>`) :
           `<button class="btn small" onclick="download('${x.id}');closeModal()" ${md.download.running ? "disabled" : ""}>Laden</button>`}</div>`).join("")}</div>
+    <div class="field"><label>Arbeitsfeld</label><select id="stBranche" onchange="brancheChanged()">${S.branchen.map(b => `<option value="${b.id}" ${st.branche === b.id ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</select>
+      <div id="stSubs">${subsHtml(st.branche, st.subareas)}</div>
+      <span class="hint">Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor.</span></div>
+    ${fachHtml(st, md)}
     <div class="field"><label>Eigene Fachbegriffe und Namen</label><textarea id="stVocab" placeholder="Ein Begriff pro Zeile, z. B. Meier-Lüdenscheidt, SGB XI">${esc(st.vocabulary.join("\n"))}</textarea>
-      <span class="hint">Werden in Transkript und Protokoll richtig geschrieben. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
+      <span class="hint">Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
     <div class="grid2">
       <div class="field"><label>Einrichtung</label><input type="text" id="stOrg" value="${esc(st.organization)}" placeholder="erscheint in formalen Protokollen"></div>
       <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${x.id}" ${st.defaultTemplate === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     </div>
-    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben früherer Besprechungen abgleichen</label>
+    <div class="field"><label>Mein Name (Online-Besprechungen)</label><input type="text" id="stOwn" value="${esc(st.ownName || "")}" placeholder="Ich">
+      <span class="hint">Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.</span></div>
+    ${fachSettingsHtml(st)}
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stConsent" ${st.consentSentence ? "checked" : ""}> Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll</label>
     <label class="row" style="margin:6px 0 16px"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>
+    <div class="field"><label>Löschfristen</label>
+      <div class="grid2">
+        <div class="field"><label style="font-weight:400">Aufnahmen löschen nach</label><select id="stAudioRet">${[[0, "aus"], [7, "7 Tagen"], [30, "30 Tagen"], [90, "90 Tagen"], [365, "365 Tagen"]].map(([k, l]) => `<option value="${k}" ${(st.audioRetentionDays || 0) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label style="font-weight:400">Ganze Besprechung löschen nach</label><select id="stMeetRet">${[[0, "aus"], [90, "90 Tagen"], [365, "1 Jahr"], [3650, "10 Jahren"]].map(([k, l]) => `<option value="${k}" ${(st.meetingRetentionDays || 0) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      </div>
+      <span class="hint">Gezählt ab dem Tag der Besprechung, geprüft beim Start und stündlich. Aufnahmen: nur fertig ausgewertete, Transkript und Protokoll bleiben. Ganze Besprechung: auch die von Protokoll KI erstellten Dateien im Ergebnisordner (eigene Dateien dort bleiben). Ausgenommen sind Besprechungen mit „Nicht automatisch löschen“. Aufnahmen werden vor dem Löschen mit Nullen überschrieben.</span>
+      <div class="row" style="margin-top:6px"><button class="btn small" onclick="showDeletionLog()">Löschprotokoll</button></div></div>
     <p class="muted" style="font-size:13px">Ergebnisse: ${esc(S.outputDir)} · Version ${esc(S.version)}<br>Protokoll KI nutzt das Internet nur für das einmalige Laden der KI. Aufnahmen und Protokolle verlassen den PC nie.<br>
       <a href="#" onclick="showLegal('datenschutz');return false">Datenschutz</a> ·
       <a href="#" onclick="showLegal('lizenzen');return false">Open-Source-Lizenzen</a> ·
@@ -595,6 +1206,33 @@ async function openSettings() {
     <div class="row"><button class="btn small" onclick="api('/api/open',{kind:'outputDir'})">Ergebnisordner öffnen</button>
     ${S.platform !== "win32" ? `<button class="btn small" onclick="quitApp()">Programm beenden</button>` : ""}<span class="spacer"></span>
     <button class="btn" onclick="closeModal()">Abbrechen</button><button class="btn primary" onclick="saveSettings()">Speichern</button></div>`);
+  brancheBefore = st.branche;
+}
+// Zusatzpaket „Fachbegriffe genauer“: zweiter Erkennungsdurchgang für Sätze mit möglichen Fachbegriffen
+function fachHtml(st, md) {
+  const x = (md.extras || []).find(e => e.id === "fach");
+  if (!x) return "";
+  const head = `<label>${esc(x.label)} (+${gb(x.bytes)})</label>`;
+  if (!x.installed) return `<div class="field">${head}<div class="row"><span class="muted" style="flex:1;font-size:13px">${esc(x.description)}</span>
+    <button class="btn small" id="stFachLoad" onclick="loadExtra('fach')" ${md.download.running ? "disabled" : ""}>Laden</button></div></div>`;
+  return `<div class="field">${head}<label class="row" style="margin:2px 0"><input type="checkbox" id="stFach" ${st.fachGenauer ? "checked" : ""}> Fachbegriffe ein zweites Mal prüfen</label>
+    <span class="hint">${esc(x.description)} Wirkt, sobald ein Arbeitsfeld gewählt ist.</span></div>`;
+}
+async function loadExtra(id) { await api("/api/extras/download", {id}); closeModal(); refresh(); }
+// Arbeitsfeld: Unterbereiche ankreuzen; die Standard-Vorlage folgt der Branche, solange sie nicht selbst geändert wurde
+let brancheBefore = null;
+function subsHtml(id, chosen) {
+  const b = S.branchen.find(x => x.id === id);
+  const info = b && b.id !== "ALLGEMEIN" ? `<span class="hint">${b.terms} Fachbegriffe · ${esc(b.description)}</span>` : "";
+  if (!b || !b.subareas.length) return info;
+  return `<div class="row" style="flex-wrap:wrap;gap:14px;margin:6px 0">${b.subareas.map(u => `<label><input type="checkbox" class="stSub" value="${u.id}" ${chosen.includes(u.id) ? "checked" : ""}> ${esc(u.label)}</label>`).join("")}</div>${info}`;
+}
+function brancheChanged() {
+  const sel = $("#stBranche"), tpl = $("#stTpl");
+  const old = S.branchen.find(x => x.id === brancheBefore), nw = S.branchen.find(x => x.id === sel.value);
+  if (old && nw && tpl.value === old.template) tpl.value = nw.template;
+  brancheBefore = sel.value;
+  $("#stSubs").innerHTML = subsHtml(sel.value, []);
 }
 async function showLegal(doc) {
   let text = "";
@@ -613,11 +1251,172 @@ async function quitApp() {
   document.body.innerHTML = '<div style="padding:60px;font:16px system-ui;color:#555">Protokoll KI wurde beendet. Dieses Fenster kann geschlossen werden.</div>';
   setTimeout(() => window.close(), 300);
 }
+async function showDeletionLog() {
+  const r = await api("/api/deletion-log");
+  const rows = r.entries.slice().reverse().map(e => `<tr><td>${new Date(e.time).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})}</td><td style="font-family:monospace;font-size:12px">${esc(String(e.meeting).slice(0, 8))}…</td><td>${esc(e.what)}</td><td>${esc(e.reason)}</td></tr>`).join("");
+  modal(`<h2>Löschprotokoll</h2>
+    <p class="muted" style="font-size:13px">Nachweis, was wann gelöscht wurde – ohne Inhalte: nur Datum, Kennung der Besprechung, was gelöscht wurde und warum. Keine Titel, keine Namen.</p>
+    <div style="max-height:50vh;overflow:auto">${rows ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">Datum</th><th align="left">Besprechung</th><th align="left">Gelöscht</th><th align="left">Grund</th></tr>${rows}</table>` : `<p class="muted">Noch nichts gelöscht.</p>`}</div>
+    <div class="row" style="margin-top:14px"><button class="btn small" onclick="api('/api/deletion-log/export',{}).then(x=>toast('Gespeichert: '+x.path))" ${rows ? "" : "disabled"}>Als CSV speichern</button>
+    <span class="spacer"></span><button class="btn" onclick="openSettings()">Zurück</button></div>`);
+}
 async function useSet(id) { await api("/api/models/use", {set: id}); await refresh(); openSettings(); }
-async function saveSettings() {
-  await api("/api/settings", {vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
-    trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked});
+async function saveSettings(confirmed) {
+  const audioRetentionDays = +$("#stAudioRet").value, meetingRetentionDays = +$("#stMeetRet").value;
+  const st = S.settings;
+  if (!confirmed && (audioRetentionDays !== (st.audioRetentionDays || 0) || meetingRetentionDays !== (st.meetingRetentionDays || 0))) {
+    const n = await api("/api/retention/preview", {audioRetentionDays, meetingRetentionDays});
+    if (n.meetings || n.audio) {
+      const parts = [n.meetings ? `${n.meetings} Besprechung${n.meetings === 1 ? "" : "en"} (mit Dateien im Ergebnisordner)` : "",
+                     n.audio ? `${n.audio} Aufnahme${n.audio === 1 ? "" : "n"}` : ""].filter(Boolean).join(" und ");
+      const box = $("#modalBox"), keep = box.innerHTML;
+      const div = document.createElement("div");
+      div.innerHTML = `<div class="card" style="border:1px solid var(--rec);margin-top:12px"><b>Sofort gelöscht werden: ${esc(parts)}.</b><br>Das lässt sich nicht rückgängig machen.
+        <div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn" id="rtNo">Zurück</button>
+        <button class="btn" style="background:var(--rec);border-color:var(--rec);color:#fff" id="rtYes">Löschen und speichern</button></div></div>`;
+      box.appendChild(div);
+      div.querySelector("#rtNo").onclick = () => div.remove();
+      div.querySelector("#rtYes").onclick = () => saveSettings(true);
+      div.scrollIntoView({block: "end"});
+      return;
+    }
+  }
+  await api("/api/settings", {audioRetentionDays, meetingRetentionDays, vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
+    branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
+    ownName: $("#stOwn").value.trim(),
+    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
+    ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
+}
+
+// ------------------------------------------------------------------ Ins Fachsystem und Beschlussregister (fachserver.py)
+Object.assign(EN, {
+  "Ins Fachsystem": "To the record system", "🏥 Ins Fachsystem": "🏥 To the record system",
+  "Dokumentart": "Document type", "Felder zum Kopieren": "Fields to copy",
+  "Kopieren": "Copy", "Kopiert.": "Copied.", "Patient/Klient (optional)": "Patient/client (optional)",
+  "Nummer im Fachsystem": "ID in the record system", "Nachname": "Last name", "Vorname": "First name",
+  "Geburtsdatum (TT.MM.JJJJ)": "Date of birth (DD.MM.YYYY)",
+  "Ausformuliert vom lokalen Sprachmodell (Fassung).": "Written by the local language model (version).",
+  "Gegliedert aus dem Protokoll. Ausformulierte Fassungen entstehen über „Weitere Fassungen“.": "Structured from the minutes. Written versions are created via “Further versions”.",
+  "Nichts verlässt den PC: Dateien entstehen nur hier im Ordner.": "Nothing leaves the PC: files are only created in the folder here.",
+  "Datei erstellt.": "File created.", "Schließen": "Close",
+  "Beschlussregister": "Decision register",
+  "Alle Beschlüsse aller Besprechungen mit Abstimmung, Frist und Stand.": "All decisions of all meetings with vote, deadline and status.",
+  "Öffnen": "Open", "Alle Arten": "All kinds", "Alle": "All", "offen": "open", "umgesetzt": "implemented", "entfällt": "dropped",
+  "überfällig": "overdue", "Suche": "Search", "Keine Beschlüsse gefunden.": "No decisions found.",
+  "Datum": "Date", "Beschluss": "Decision", "Abstimmung": "Vote", "Frist": "Deadline", "Stand": "Status",
+  "Offene Beschlüsse früherer Sitzungen": "Open decisions from earlier meetings",
+  "Werden dem Protokoll als offene Punkte mitgegeben; als umgesetzt Erkanntes wird abgehakt.": "Passed to the minutes as open items; anything recognised as implemented is ticked off.",
+  "Ins Fachsystem (Voreinstellung)": "Record system (default)", "Automatisch nach Arbeitsfeld": "Automatic by field of work",
+  "GDT-Ordner (Praxissoftware)": "GDT folder (practice software)", "GDT-Kennung Praxissoftware": "GDT ID practice software",
+  "GDT-Kennung Protokoll KI": "GDT ID Protokoll KI", "GDT-Version": "GDT version", "Zeichensatz": "Character set",
+  "PDF/A daneben ablegen und in der GDT-Datei verweisen": "Save PDF/A alongside and reference it in the GDT file",
+  "leer: Dokumente\\Protokoll KI\\GDT": "empty: Documents\\Protokoll KI\\GDT", "Stand gespeichert.": "Status saved.",
+  "Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen": "Check open tasks and decisions from earlier meetings",
+  "Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware": "Care report, progress note, doctor's letter or care plan for practice, care or case software",
+});
+let fach = null;
+let fachPatient = {id: "", lastName: "", firstName: "", birthDate: ""};
+async function openFach(kind) {
+  if ($("#fxId")) readFachPatient();
+  try { fach = await api(`/api/meeting/${M.id}/fachsystem` + (kind ? `?kind=${encodeURIComponent(kind)}` : "")); }
+  catch (e) { return toast(e.message); }
+  const keep = fachPatient;
+  const files = fach.formats.filter(f => f.key !== "clipboard");
+  modal(`<h2 style="margin-top:0">Ins Fachsystem</h2>
+    <p class="muted" style="margin-top:-6px;font-size:13px">${esc(fach.ziel.label)} – ${esc(fach.ziel.hint)}</p>
+    <div class="field"><label>Dokumentart</label><select id="fxKind" onchange="openFach(this.value)">${fach.kinds.map(k =>
+      `<option value="${k.key}" ${k.key === fach.kind ? "selected" : ""}>${esc(k.label)}${k.recommended ? " ★" : ""}${k.fromVersion ? " ✓" : ""}</option>`).join("")}</select>
+      <span class="hint">${fach.fromVersion ? T("Ausformuliert vom lokalen Sprachmodell (Fassung).") : T("Gegliedert aus dem Protokoll. Ausformulierte Fassungen entstehen über „Weitere Fassungen“.")}</span></div>
+    <div class="field"><label>Felder zum Kopieren</label>
+      <div style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${fach.fields.map(([k, v], i) =>
+        `<div class="row" style="align-items:flex-start;padding:8px 10px;border-bottom:1px solid #F0F1F4"><div style="flex:1;min-width:0"><b style="font-size:13px">${esc(k)}</b>
+          <div style="white-space:pre-wrap;font-size:13.5px">${esc(v.length > 400 ? v.slice(0, 400) + " …" : v)}</div></div>
+          <button class="btn small" onclick="copyFach(${i})">Kopieren</button></div>`).join("")}</div></div>
+    <div class="field"><label>Patient/Klient (optional)</label><div class="grid2">
+      <input id="fxId" placeholder="Nummer im Fachsystem" value="${esc(keep.id)}"><input id="fxBirth" placeholder="Geburtsdatum (TT.MM.JJJJ)" value="${esc(keep.birthDate)}">
+      <input id="fxLast" placeholder="Nachname" value="${esc(keep.lastName)}"><input id="fxFirst" placeholder="Vorname" value="${esc(keep.firstName)}"></div></div>
+    <div class="row" style="flex-wrap:wrap">${files.map((f, i) =>
+      `<button class="btn ${i === 0 ? "primary" : ""}" onclick="writeFach('${f.key}')">${esc(f.label)}</button>`).join("")}
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">Nichts verlässt den PC: Dateien entstehen nur hier im Ordner.</p>`);
+}
+function readFachPatient() {
+  fachPatient = {id: $("#fxId").value.trim(), lastName: $("#fxLast").value.trim(), firstName: $("#fxFirst").value.trim(), birthDate: $("#fxBirth").value.trim()};
+  return fachPatient;
+}
+async function copyFach(i) {
+  const v = fach.fields[i][1];
+  try { await navigator.clipboard.writeText(v); } catch (e) {
+    const t = document.createElement("textarea"); t.value = v; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  toast(T("Kopiert.") + " " + fach.fields[i][0]);
+}
+async function writeFach(fmt) {
+  const patient = readFachPatient();
+  try { const r = await api(`/api/meeting/${M.id}/fachsystem`, {kind: fach.kind, format: fmt, patient}); toast(T("Datei erstellt.") + " " + r.path, 5000); }
+  catch (e) { toast(e.message); }
+}
+
+let reg = {art: "", status: "", q: ""}, regData = null;
+async function openRegister() {
+  if ($("#regQ")) reg.q = $("#regQ").value;
+  try { regData = await api("/api/decisions?" + new URLSearchParams(reg).toString()); } catch (e) { return toast(e.message); }
+  const es = regData.entries;
+  modal(`<h2 style="margin-top:0">Beschlussregister</h2>
+    <div class="row" style="flex-wrap:wrap">
+      <select onchange="reg.art=this.value;openRegister()"><option value="">${T("Alle Arten")}</option>${regData.arts.map(([k, l]) => `<option value="${esc(k)}" ${reg.art === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <select onchange="reg.status=this.value;openRegister()"><option value="">${T("Alle")}</option>${regData.statuses.map(s => `<option value="${s}" ${reg.status === s ? "selected" : ""}>${T(s)}</option>`).join("")}</select>
+      <input id="regQ" placeholder="Suche" value="${esc(reg.q)}" onkeydown="if(event.key==='Enter'){openRegister()}" style="flex:1;min-width:140px"></div>
+    <div style="max-height:52vh;overflow:auto;margin-top:10px">${es.length ? `<table class="tasks"><tr><th style="width:84px">Datum</th><th>Beschluss</th><th style="width:22%">Abstimmung</th><th style="width:84px">Frist</th><th style="width:110px">Stand</th></tr>
+      ${es.map((e, i) => `<tr><td>${esc(e.date)}</td><td>${esc(e.text)}<div class="muted" style="font-size:12px">${esc(e.meetingTitle)} · ${esc(e.artLabel)}${e.source ? " · " + esc(e.source) : ""}${e.note ? " · " + esc(e.note) : ""}</div></td>
+        <td>${esc([e.vote, e.result].filter(Boolean).join(" – "))}</td><td style="${e.overdue ? "color:var(--err);font-weight:600" : ""}">${esc(e.dueText)}</td>
+        <td><select onchange="setDecision(${i}, this.value)">${["offen", "umgesetzt", "entfällt"].map(s => `<option value="${s}" ${e.status === s ? "selected" : ""}>${T(s)}</option>`).join("")}</select></td></tr>`).join("")}</table>`
+      : `<div class="empty">Keine Beschlüsse gefunden.</div>`}</div>
+    <div class="row" style="margin-top:12px"><button class="btn small" onclick="exportRegister('pdf')">📄 PDF</button><button class="btn small" onclick="exportRegister('docx')">📝 Word</button>
+      <button class="btn small" onclick="exportRegister('csv')">📊 CSV</button><span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>`);
+}
+async function setDecision(i, status) {
+  const e = regData.entries[i];
+  try { await api("/api/decisions/state", {meetingId: e.meetingId, key: e.key, status}); toast(T("Stand gespeichert.")); } catch (x) { toast(x.message); }
+  openRegister();
+}
+async function exportRegister(fmt) {
+  try { const r = await api("/api/decisions/export", {fmt, ...reg}); toast(T("Datei erstellt.") + " " + r.path, 5000); } catch (e) { toast(e.message); }
+}
+// Offene Beschlüsse früherer Sitzungen derselben Art, vor dem Auswerten (die Vorlage kann sich noch ändern)
+let openDec = {key: "", entries: []};
+function openDecisionsHtml(m) {
+  const key = m.id + "|" + cfg.template;
+  if (openDec.key !== key) {
+    openDec = {key, entries: []};
+    api(`/api/decisions/open?id=${encodeURIComponent(m.id)}&template=${encodeURIComponent(cfg.template || "")}`)
+      .then(r => { if (openDec.key === key && r.entries.length) { openDec.entries = r.entries; lastMain = null; render(); } }).catch(() => {});
+  }
+  if (!openDec.entries.length) return "";
+  return `<div class="card"><h2>Offene Beschlüsse früherer Sitzungen</h2>
+    <ul style="margin:0;padding-left:18px">${openDec.entries.map(e => `<li>${esc(e.text)} <span class="muted" style="font-size:12.5px">(${esc(e.date)}${e.dueText ? " · " + T("Frist") + " " + esc(e.dueText) : ""})</span>${e.overdue ? ` <span class="chip err">${T("überfällig")}</span>` : ""}</li>`).join("")}</ul>
+    <span class="hint">Werden dem Protokoll als offene Punkte mitgegeben; als umgesetzt Erkanntes wird abgehakt.</span></div>`;
+}
+function fachSettingsHtml(st) {
+  const auto = (S.fachZiele.find(z => z.key === S.fachZielAuto) || {}).label || "";
+  return `<div class="field"><label>Ins Fachsystem (Voreinstellung)</label><select id="stFachZiel">
+      <option value="" ${!st.fachZiel ? "selected" : ""}>${T("Automatisch nach Arbeitsfeld")} (${esc(auto)})</option>
+      ${S.fachZiele.map(z => `<option value="${z.key}" ${st.fachZiel === z.key ? "selected" : ""}>${esc(z.label)}</option>`).join("")}</select></div>
+    <div class="grid2">
+      <div class="field"><label>GDT-Ordner (Praxissoftware)</label><input id="stGdtFolder" value="${esc(st.gdtFolder || "")}" placeholder="leer: Dokumente\\Protokoll KI\\GDT"></div>
+      <div class="field"><label>GDT-Version</label><select id="stGdtVersion">${["03.00", "02.10"].map(v => `<option ${st.gdtVersion === v ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="field"><label>GDT-Kennung Praxissoftware</label><input id="stGdtRecv" value="${esc(st.gdtReceiver || "")}" maxlength="8"></div>
+      <div class="field"><label>GDT-Kennung Protokoll KI</label><input id="stGdtSend" value="${esc(st.gdtSender || "")}" maxlength="8"></div>
+      <div class="field"><label>Zeichensatz</label><select id="stGdtCharset"><option value="3" ${st.gdtCharset !== 2 ? "selected" : ""}>ISO 8859 (3)</option><option value="2" ${st.gdtCharset === 2 ? "selected" : ""}>IBM CP 437 (2)</option></select></div>
+    </div>
+    <label class="row" style="margin:0 0 10px"><input type="checkbox" id="stGdtPdf" ${st.gdtPdf ? "checked" : ""}> PDF/A daneben ablegen und in der GDT-Datei verweisen</label>`;
+}
+function fachSettingsValues() {
+  if (!$("#stFachZiel")) return {};
+  return {fachZiel: $("#stFachZiel").value, gdtFolder: $("#stGdtFolder").value.trim(), gdtVersion: $("#stGdtVersion").value,
+    gdtReceiver: $("#stGdtRecv").value.trim() || "PRAX", gdtSender: $("#stGdtSend").value.trim() || "PROTOKI",
+    gdtCharset: +$("#stGdtCharset").value, gdtPdf: $("#stGdtPdf").checked};
 }
 
 // Ziehen und Ablegen überall im Fenster

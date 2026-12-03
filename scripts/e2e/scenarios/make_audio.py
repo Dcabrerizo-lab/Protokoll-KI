@@ -8,6 +8,9 @@ Stress-Szenarien (werden nicht eingecheckt, siehe scenarios.STRESS):
   python make_audio.py <voices_dir> <out_dir> --stress       Basis + Stress
   python make_audio.py <voices_dir> <out_dir> --nur-stress   nur Stress (Basis wird nur intern erzeugt)
   zusätzlich --marathon: sehr lange Aufnahme (scenarios.MARATHON_MINUTES) nur für den Host-Benchmark
+
+Englische Szenarien (scenarios_en.py, Stimmen vits-piper-en_*):
+  python make_audio.py <voices_dir> <out_dir> --en           nur Englisch (en_*.wav, dazu en_three_people_noise)
 """
 import json
 import os
@@ -26,17 +29,25 @@ FLAGS = set(sys.argv[3:])
 ONLY_STRESS = "--nur-stress" in FLAGS
 WITH_STRESS = ONLY_STRESS or "--stress" in FLAGS
 MARATHON = "--marathon" in FLAGS
+ENGLISH = "--en" in FLAGS
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(42)
 
-tts = {}
-for key, v in VOICES.items():
-    d = f"{VOICE_DIR}/vits-piper-de_DE-{v}"
+
+def load_voice(name):
+    d = f"{VOICE_DIR}/vits-piper-{name}"
     cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
         vits=sherpa_onnx.OfflineTtsVitsModelConfig(
-            model=f"{d}/de_DE-{v}.onnx", tokens=f"{d}/tokens.txt", data_dir=f"{d}/espeak-ng-data"),
+            model=f"{d}/{name}.onnx", tokens=f"{d}/tokens.txt", data_dir=f"{d}/espeak-ng-data"),
         num_threads=4))
-    tts[key] = sherpa_onnx.OfflineTts(cfg)
+    return sherpa_onnx.OfflineTts(cfg)
+
+
+if ENGLISH:
+    from scenarios_en import SCENARIOS_EN, VOCABULARY_EN, VOICES_EN  # noqa: E402
+    tts = {key: load_voice(v) for key, v in VOICES_EN.items()}
+else:
+    tts = {key: load_voice(f"de_DE-{v}") for key, v in VOICES.items()}
 
 
 def synth(lines, speed=1.05):
@@ -59,11 +70,32 @@ def synth(lines, speed=1.05):
 def write(name, audio, meta):
     if ONLY_STRESS and not name.startswith("stress_"):
         return
-    meta = {**meta, "vocabulary": VOCABULARY.get(name, [])}
+    meta = {**meta, "vocabulary": (VOCABULARY_EN if ENGLISH else VOCABULARY).get(name, [])}
     sf.write(f"{OUT}/{name}.wav", np.clip(audio, -1, 1), 16000, subtype="PCM_16")
     json.dump(meta, open(f"{OUT}/{name}.json", "w"), ensure_ascii=False, indent=1)
     print(f"{name}: {len(audio) / 16000:.1f} s")
 
+
+def noisy(base):
+    """Rauschen + Brummen, SNR ~10 dB (wie drei_personen_laerm)."""
+    p_sig = np.mean(base ** 2)
+    noise = rng.standard_normal(len(base)).astype(np.float32)
+    noise = ss.lfilter(*ss.butter(2, [300 / 8000, 3000 / 8000], "band"), noise).astype(np.float32)
+    mix = noise + 0.5 * np.sin(2 * np.pi * 50 * np.arange(len(base)) / 16000).astype(np.float32)
+    mix *= np.sqrt(p_sig / (10 ** (10 / 10)) / np.mean(mix ** 2))
+    return base + mix
+
+
+if ENGLISH:
+    for name, sc in SCENARIOS_EN.items():
+        audio, ref = synth(sc["lines"])
+        meta = {"scenario": name, "template": sc["template"], "language": "en", "agenda": sc.get("agenda", []),
+                "after": sc.get("after"), "ref": ref, "expect": sc["expect"]}
+        write(name, audio, meta)
+        if name == "en_three_people":
+            write("en_three_people_noise", noisy(audio), {**meta, "scenario": "en_three_people_noise",
+                                                          "expect": {**sc["expect"], "speakers": [2, 4]}})
+    sys.exit(0)
 
 cache = {}
 for name, sc in SCENARIOS.items():

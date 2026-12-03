@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
@@ -79,7 +81,10 @@ import de.protokollki.engine.ModelCatalog
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.VoiceProfiles
 import de.protokollki.service.DownloadService
+import de.protokollki.ui.components.BrancheSheet
 import de.protokollki.ui.components.ModelDownloadPanel
+import de.protokollki.ui.components.brancheIcon
+import de.protokollki.ui.components.brancheSummary
 import de.protokollki.ui.components.ModelSetCard
 import de.protokollki.ui.components.TemplateChip
 import de.protokollki.ui.components.TemplateSheet
@@ -87,23 +92,28 @@ import de.protokollki.ui.components.OfflineBadge
 import de.protokollki.ui.components.formatGb
 import de.protokollki.ui.components.formatRam
 import de.protokollki.ui.hasPermission
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenVoices: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
     onOpenLegal: (LegalDoc) -> Unit = {},
 ) {
     val context = LocalContext.current
     val settings by AppSettings.state.collectAsStateWithLifecycle()
     val voiceProfiles by VoiceProfiles.profiles.collectAsStateWithLifecycle()
+    val ownTemplates by de.protokollki.data.TemplateStore.templates.collectAsStateWithLifecycle()
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var refresh by remember { mutableIntStateOf(0) }
     var confirmCleanup by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
+    var showBranche by remember { mutableStateOf(false) }
 
     val freeBytes = remember(ms.downloading, ms.installed, ms.set.id, refresh) {
         runCatching { ModelManager.freeBytes() }.getOrDefault(0L)
@@ -137,10 +147,10 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTopAppBar(
-                title = { Text("Einstellungen") },
+                title = { Text(tr("Einstellungen")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -163,12 +173,12 @@ fun SettingsScreen(
         ) {
             // ------------------------------------------------ Protokoll
             item(key = "protocol") {
-                SettingsGroup("Protokoll") {
+                SettingsGroup(tr("Protokoll")) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Standard-Protokollart", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Standard-Protokollart"), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Gilt für neue Aufnahmen. Pro Besprechung jederzeit umschaltbar.",
+                            tr("Gilt für neue Aufnahmen. Pro Besprechung jederzeit umschaltbar."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -180,7 +190,7 @@ fun SettingsScreen(
                                     selected = settings.defaultMode == mode,
                                     onClick = { AppSettings.update { it.copy(defaultMode = mode) } },
                                     shape = SegmentedButtonDefaults.itemShape(index = i, count = modes.size),
-                                ) { Text(mode.label, maxLines = 1) }
+                                ) { Text(tr(mode.label), maxLines = 1) }
                             }
                         }
                     }
@@ -193,21 +203,69 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Standardvorlage", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Standardvorlage"), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Gilt für neue Aufnahmen und Importe. Pro Besprechung änderbar.",
+                                tr("Gilt für neue Aufnahmen und Importe. Pro Besprechung änderbar."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        TemplateChip(template = settings.defaultTemplate, onClick = { showTemplates = true })
+                        TemplateChip(template = settings.defaultChoice, onClick = { showTemplates = true },
+                            modifier = Modifier.widthIn(max = 180.dp))
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenTemplates)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Eigene Vorlagen"), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                when (ownTemplates.size) {
+                                    0 -> tr("Eigene Gliederung anlegen, z. B. für Ihre Übergabe oder Teamsitzung")
+                                    1 -> tr("1 eigene Vorlage")
+                                    else -> trf("{0} eigene Vorlagen", ownTemplates.size)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.ChevronRight, contentDescription = tr("Eigene Vorlagen"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Vorlage automatisch wählen"), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                tr("Nach der Texterkennung passende Vorlage setzen, wenn das Gespräch eindeutig dazu passt und keine Vorlage ausdrücklich gewählt wurde."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.autoTemplate,
+                            onCheckedChange = { v -> AppSettings.update { it.copy(autoTemplate = v) } },
+                            modifier = Modifier.testTag("autoTemplateSwitch"),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    AutoVersionsSetting()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Column(Modifier.padding(16.dp)) {
-                        Text("Einrichtung", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Einrichtung"), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Erscheint im Kopf formaler Protokolle (alle Vorlagen außer „Allgemein“).",
+                            tr("Erscheint im Kopf formaler Protokolle (alle Vorlagen außer „Allgemein“)."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -220,9 +278,9 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Automatisch verarbeiten", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Automatisch verarbeiten"), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Nach dem Beenden der Aufnahme sofort Transkript und Protokoll erstellen.",
+                                tr("Nach dem Beenden der Aufnahme sofort Transkript und Protokoll erstellen."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -234,14 +292,36 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val liveCapable = remember { de.protokollki.engine.LiveTranscriber.deviceCapable(context) }
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Aufgaben nachverfolgen", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Live-Mitschrift"), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Offene Aufgaben früherer Besprechungen in der nächsten Besprechung automatisch abgleichen.",
+                                if (liveCapable) tr("Text schon während der Aufnahme erkennen und anzeigen. Danach ist das Protokoll schneller fertig. Pausiert bei schwachem Akku oder Wärme.")
+                                else tr("Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher)."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.liveTranscript && liveCapable,
+                            enabled = liveCapable,
+                            onCheckedChange = { v -> AppSettings.update { it.copy(liveTranscript = v) } },
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Aufgaben nachverfolgen"), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                tr("Offene Aufgaben früherer Besprechungen in der nächsten Besprechung automatisch abgleichen."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -255,9 +335,60 @@ fun SettingsScreen(
                 }
             }
 
+            // ------------------------------------------------ Sprache
+            item(key = "language") { LanguageSettingsGroup(settings) }
+
+            // ------------------------------------------------ Komfort (Erinnerungen, Kalender, Einwilligung, Mikrofon)
+            item(key = "comfort") { ComfortSettingsGroup() }
+
+            // ------------------------------------------------ Arbeitsfeld (Branchen-Wortschatz)
+            item(key = "branche") {
+                SettingsGroup(tr("Arbeitsfeld")) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showBranche = true }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                brancheIcon(settings.branche), contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(trf("Branche: {0}", tr(settings.branche.label)), style = MaterialTheme.typography.bodyMedium)
+                            val subs = settings.subareas.sortedBy { it.ordinal }.joinToString(", ") { tr(it.label) }
+                            Text(
+                                (if (subs.isNotEmpty()) "$subs · " else "") + brancheSummary(settings.branche, settings.subareas),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.ChevronRight, contentDescription = tr("Arbeitsfeld ändern"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    FachPaketRow(settings, ms, onDownload = { DownloadService.startFach(context) })
+                }
+            }
+
+            item(key = "fachsystem") { FachsystemSettingsGroup() }
+
             // ------------------------------------------------ Wörterbuch
             item(key = "vocabulary") {
-                SettingsGroup("Eigene Begriffe") {
+                SettingsGroup(tr("Eigene Begriffe")) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -266,12 +397,11 @@ fun SettingsScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Wörterbuch", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Wörterbuch"), style = MaterialTheme.typography.titleSmall)
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Namen und Fachbegriffe, die richtig geschrieben werden sollen – z. B. Kolleginnen, " +
-                                "Einrichtungen oder Abkürzungen. Namen aus den Stimmprofilen gelten automatisch.",
+                            tr("Namen und Fachbegriffe, die richtig geschrieben werden sollen – z. B. Kolleginnen, Einrichtungen oder Abkürzungen. Namen aus den Stimmprofilen gelten automatisch. Ergänzt den Fachwortschatz des Arbeitsfelds und hat Vorrang."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -279,7 +409,7 @@ fun SettingsScreen(
                         TermChipsEditor(
                             terms = settings.vocabulary,
                             onChange = { list -> AppSettings.update { it.copy(vocabulary = list) } },
-                            placeholder = "Begriff hinzufügen (mehrere mit Komma)",
+                            placeholder = tr("Begriff hinzufügen (mehrere mit Komma)"),
                         )
                     }
                 }
@@ -287,7 +417,7 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Stimmprofile
             item(key = "voices") {
-                SettingsGroup("Teilnehmende erkennen") {
+                SettingsGroup(tr("Teilnehmende erkennen")) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -310,12 +440,12 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Stimmprofile", style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("Stimmprofile"), style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 when (voiceProfiles.size) {
-                                    0 -> "Bekannte Stimmen automatisch mit Namen erkennen"
-                                    1 -> "1 Stimme gespeichert"
-                                    else -> "${voiceProfiles.size} Stimmen gespeichert"
+                                    0 -> tr("Bekannte Stimmen automatisch mit Namen erkennen")
+                                    1 -> tr("1 Stimme gespeichert")
+                                    else -> trf("{0} Stimmen gespeichert", voiceProfiles.size)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -333,8 +463,7 @@ fun SettingsScreen(
             item(key = "models") {
                 SettingsGroup("KI-Modellpaket", plain = true) {
                     Text(
-                        "Größere Pakete liefern genauere Transkripte und bessere Protokolle, " +
-                            "brauchen aber mehr Arbeitsspeicher und Zeit.",
+                        tr("Größere Pakete liefern genauere Transkripte und bessere Protokolle, brauchen aber mehr Arbeitsspeicher und Zeit."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -369,10 +498,10 @@ fun SettingsScreen(
             item(key = "houseServer") { HouseServerGroup() }
 
             item(key = "device") {
-                SettingsGroup("Speicher & Gerät") {
-                    InfoRow(Icons.Filled.Memory, "Arbeitsspeicher", formatRam(ms.ramGb))
-                    InfoRow(Icons.Filled.Smartphone, "Empfohlenes Paket", ms.recommended.displayName)
-                    InfoRow(Icons.Filled.SdStorage, "Freier Speicher", formatGb(freeBytes))
+                SettingsGroup(tr("Speicher & Gerät")) {
+                    InfoRow(Icons.Filled.Memory, tr("Arbeitsspeicher"), formatRam(ms.ramGb))
+                    InfoRow(Icons.Filled.Smartphone, tr("Empfohlenes Paket"), "${tr(ms.recommended.label)} (${tr(ms.recommended.fitsFor)})")
+                    InfoRow(Icons.Filled.SdStorage, tr("Freier Speicher"), formatGb(freeBytes))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Column(Modifier.padding(16.dp)) {
                         OutlinedButton(
@@ -382,11 +511,11 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Filled.CleaningServices, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Nicht benötigte Modelle löschen")
+                            Text(tr("Nicht benötigte Modelle löschen"))
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Entfernt Modelle anderer Pakete. Das gewählte Paket „${ms.set.label}“ bleibt erhalten.",
+                            trf("Entfernt Modelle anderer Pakete. Das gewählte Paket „{0}“ bleibt erhalten.", tr(ms.set.label)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -398,11 +527,11 @@ fun SettingsScreen(
             item(key = "security") { PrivacySecurityGroup() }
 
             item(key = "privacy") {
-                SettingsGroup("So schützt Protokoll KI Ihre Daten") {
+                SettingsGroup(tr("So schützt Protokoll KI Ihre Daten")) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Ihre Daten bleiben bei Ihnen",
+                                tr("Ihre Daten bleiben bei Ihnen"),
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f),
                             )
@@ -411,19 +540,19 @@ fun SettingsScreen(
                         Spacer(Modifier.height(12.dp))
                         PrivacyPoint(
                             Icons.Filled.Lock,
-                            "Aufnahmen, Transkripte und Protokolle werden ausschließlich im privaten Speicher dieser App abgelegt.",
+                            tr("Aufnahmen, Transkripte und Protokolle werden ausschließlich im privaten Speicher dieser App abgelegt."),
                         )
                         PrivacyPoint(
                             Icons.Filled.AutoAwesome,
-                            "Spracherkennung, Sprechererkennung und Protokoll-KI laufen vollständig auf diesem Gerät.",
+                            tr("Spracherkennung, Sprechererkennung und Protokoll-KI laufen vollständig auf diesem Gerät."),
                         )
                         PrivacyPoint(
                             Icons.Filled.WifiOff,
-                            "Internet wird nur einmal für den Download der KI-Modelle genutzt. Danach funktioniert die App auch im Flugmodus.",
+                            tr("Internet wird nur einmal für den Download der KI-Modelle genutzt. Danach funktioniert die App auch im Flugmodus."),
                         )
                         PrivacyPoint(
                             Icons.Filled.Info,
-                            "Kein Konto, keine Cloud, keine Analyse- oder Werbedienste. Kein Backup in die Cloud.",
+                            tr("Kein Konto, keine Cloud, keine Analyse- oder Werbedienste. Kein Backup in die Cloud."),
                         )
                     }
                 }
@@ -431,12 +560,12 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Über
             item(key = "about") {
-                SettingsGroup("Über") {
-                    InfoRow(Icons.Filled.Info, "Protokoll KI", "Version $version")
-                    LinkRow(Icons.Filled.Lock, "Datenschutzerklärung") { onOpenLegal(LegalDoc.PRIVACY) }
-                    LinkRow(Icons.Filled.Description, "Open-Source-Lizenzen") { onOpenLegal(LegalDoc.LICENSES) }
-                    LinkRow(Icons.Filled.Business, "Impressum") { onOpenLegal(LegalDoc.IMPRINT) }
-                    LinkRow(Icons.Filled.BugReport, "Absturzbericht senden") {
+                SettingsGroup(tr("Über")) {
+                    InfoRow(Icons.Filled.Info, tr("Protokoll KI"), trf("Version {0}", version))
+                    LinkRow(Icons.Filled.Lock, tr("Datenschutzerklärung")) { onOpenLegal(LegalDoc.PRIVACY) }
+                    LinkRow(Icons.Filled.Description, tr("Open-Source-Lizenzen")) { onOpenLegal(LegalDoc.LICENSES) }
+                    LinkRow(Icons.Filled.Business, tr("Impressum")) { onOpenLegal(LegalDoc.IMPRINT) }
+                    LinkRow(Icons.Filled.BugReport, tr("Absturzbericht senden")) {
                         de.protokollki.CrashReporter.shareLatest(context)
                     }
                 }
@@ -446,14 +575,25 @@ fun SettingsScreen(
 
     if (showTemplates) {
         TemplateSheet(
-            selected = settings.defaultTemplate,
+            selected = settings.defaultChoice,
             onSelect = { t ->
                 showTemplates = false
-                AppSettings.update { it.copy(defaultTemplate = t) }
+                AppSettings.update { it.withDefault(t) }
             },
+            onManage = { showTemplates = false; onOpenTemplates() },
             onDismiss = { showTemplates = false },
-            title = "Standardvorlage",
-            subtitle = "Wird für neue Aufnahmen und importierte Dateien verwendet.",
+            title = tr("Standardvorlage"),
+            subtitle = tr("Wird für neue Aufnahmen und importierte Dateien verwendet."),
+        )
+    }
+
+    if (showBranche) {
+        BrancheSheet(
+            selected = settings.branche,
+            subareas = settings.subareas,
+            onSelect = { b -> AppSettings.update { it.withBranche(b) } },
+            onSubareas = { subs -> AppSettings.update { it.withBranche(it.branche, subs) } },
+            onDismiss = { showBranche = false },
         )
     }
 
@@ -461,11 +601,10 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmCleanup = false },
             icon = { Icon(Icons.Filled.CleaningServices, contentDescription = null) },
-            title = { Text("Nicht benötigte Modelle löschen?") },
+            title = { Text(tr("Nicht benötigte Modelle löschen?")) },
             text = {
                 Text(
-                    "Modelle, die nicht zum gewählten Paket „${ms.set.label}“ gehören, werden gelöscht. " +
-                        "Ein späterer Wechsel erfordert einen erneuten Download."
+                    trf("Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download.", tr(ms.set.label))
                 )
             },
             confirmButton = {
@@ -476,11 +615,11 @@ fun SettingsScreen(
                     val after = runCatching { ModelManager.freeBytes() }.getOrDefault(0L)
                     refresh++
                     val freed = (after - before).coerceAtLeast(0L)
-                    Toast.makeText(context, "${formatGb(freed)} freigegeben", Toast.LENGTH_SHORT).show()
-                }) { Text("Löschen") }
+                    Toast.makeText(context, trf("{0} freigegeben", formatGb(freed)), Toast.LENGTH_SHORT).show()
+                }) { Text(tr("Löschen")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmCleanup = false }) { Text("Abbrechen") }
+                TextButton(onClick = { confirmCleanup = false }) { Text(tr("Abbrechen")) }
             },
         )
     }
@@ -513,6 +652,74 @@ internal fun SettingsGroup(
     }
 }
 
+/**
+ * Zusatzpaket „Fachbegriffe genauer“: an/aus, Download (375 MB) mit Fortschritt. Wirkt nur bei gewählter Branche
+ * und deutscher Sprache; auf Geräten mit wenig Arbeitsspeicher nicht verfügbar.
+ */
+@Composable
+private fun FachPaketRow(
+    settings: de.protokollki.data.SettingsState,
+    ms: de.protokollki.engine.ModelState,
+    onDownload: () -> Unit,
+) {
+    val capable = remember(ms.ramGb) { ModelManager.fachGeeignet() }
+    val mb = (ModelCatalog.fach.bytes / 1_000_000L).toInt()
+    Column(Modifier.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Fachbegriffe genauer (+$mb MB)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    when {
+                        !capable -> "Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher)."
+                        settings.branche == de.protokollki.data.Branche.ALLGEMEIN ->
+                            "Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme. Wirkt erst, wenn oben " +
+                                "eine Branche gewählt ist."
+                        settings.language != "de" -> "Prüft unsichere Fachbegriffe nach – nur bei deutscher Sprache."
+                        else -> "Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme (zweite Spracherkennung). " +
+                            "Weniger falsch geschriebene Fachwörter, die Verarbeitung dauert etwas länger."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = capable && ms.fachInstalled && settings.fachGenauer,
+                enabled = capable && !ms.fachDownloading,
+                onCheckedChange = { v ->
+                    AppSettings.update { it.copy(fachGenauer = v) }
+                    if (v && !ms.fachInstalled) onDownload()
+                },
+                modifier = Modifier.testTag("fachSwitch"),
+            )
+        }
+        if (ms.fachDownloading) {
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { ms.fachProgress },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+            )
+            Text(
+                "Lade Fachbegriff-Paket … ${(ms.fachProgress * 100).toInt()} %",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (capable && !ms.fachInstalled) {
+            ms.fachError?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                AppSettings.update { it.copy(fachGenauer = true) }
+                onDownload()
+            }, modifier = Modifier.fillMaxWidth().testTag("fachDownload")) {
+                Text("Paket laden ($mb MB, einmalig, WLAN empfohlen)")
+            }
+        }
+    }
+}
+
 /** Name der Einrichtung; wird beim Tippen gespeichert. */
 @Composable
 private fun OrganizationField(value: String) {
@@ -525,7 +732,7 @@ private fun OrganizationField(value: String) {
         },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        placeholder = { Text("z. B. Jugendhilfe Musterstadt e. V.") },
+        placeholder = { Text(tr("z. B. Jugendhilfe Musterstadt e. V.")) },
         leadingIcon = { Icon(Icons.Filled.Business, contentDescription = null) },
         shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(

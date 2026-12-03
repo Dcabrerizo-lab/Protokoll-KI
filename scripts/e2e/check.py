@@ -28,9 +28,13 @@ else:
     ok(len(tasks) >= exp.get("min_tasks", 0), f"Aufgaben: {len(tasks)} (mind. {exp.get('min_tasks', 0)})")
     for t in tasks:
         out.append(f"INFO  [{name}] Aufgabe: {t.get('text')!r} · {t.get('owner')!r} · {t.get('due')!r} · Beleg {t.get('ref')}")
+    # Ganzes Transkript ins Log (Artefakte sind nicht überall abrufbar): trennt Fehler der Spracherkennung
+    # von Fehlern des Protokolls
     for i, sg in enumerate(segs):
-        if re.search(r"\b(Frau|Herr|Herrn)\s", sg["t"]):
-            out.append(f"INFO  [{name}] Anrede in #{i} (Sprecher {sg['s']}): {sg['t'][:110]!r}")
+        out.append(f"INFO  [{name}] #{i} S{sg['s']} {sg['a']:.1f}s: {sg['t']}")
+    sm0 = m.get("summary", {})
+    out.append(f"INFO  [{name}] Beschlüsse: {sm0.get('decisions', [])}")
+    out.append(f"INFO  [{name}] Themen: {[t.get('title') for t in sm0.get('topics', [])]}")
     owners = " ".join(t.get("owner", "") for t in tasks).lower()
     for o in exp.get("task_owners", []):
         ok(o.lower()[:5] in owners, f"Aufgabe für {o} zugeordnet")
@@ -49,9 +53,9 @@ else:
     if exp.get("decisions_any"):
         ok(any(d.lower() in dec for d in exp["decisions_any"]), f"Beschluss erkannt ({exp['decisions_any']})")
     if exp.get("vote_format"):
-        ok(bool(re.search(r"angenommen|abgelehnt", dec)), "Abstimmungsergebnis im Beschluss")
+        ok(bool(re.search(r"angenommen|abgelehnt|carried|rejected", dec)), "Abstimmungsergebnis im Beschluss")
     if exp.get("agenda_topics"):
-        ok(any(t["title"].startswith("TOP") for t in sm.get("topics", [])), "Themen nach Tagesordnung (TOP …)")
+        ok(any(t["title"].startswith(("TOP", "Item")) for t in sm.get("topics", [])), "Themen nach Tagesordnung (TOP/Item …)")
     if exp.get("topic_prefix"):
         ok(any(t["title"].startswith(exp["topic_prefix"]) for t in sm.get("topics", [])), f"Vorlagen-Gliederung „{exp['topic_prefix']}: …“")
     if exp.get("sensitive_any"):
@@ -61,6 +65,11 @@ else:
         done = [f for f in m.get("followUps", []) if f.get("done")]
         ok(len(done) >= exp["completed_tasks_min"], f"erledigte Aufgaben aus Vorsitzung erkannt: {len(done)}")
     ok(m.get("template") == sc["template"], f"Vorlage gespeichert: {m.get('template')}")
+    if sc.get("language", "de") != "de":
+        ok(m.get("language") == sc["language"], f"Besprechungssprache gespeichert: {m.get('language')}")
+        # Protokoll in der Besprechungssprache: keine deutschen Platzhalter oder Überschriften
+        prose = " ".join([sm.get("overview", "")] + [t.get("title", "") for t in sm.get("topics", [])]).lower()
+        ok(not re.search(r"\b(und|der|die|das|wird|wurde|besprechung)\b", prose), "Protokoll auf Englisch")
     if sc.get("agenda"):
         ok(m.get("agenda") == sc["agenda"], "Tagesordnung gespeichert")
 print("\n".join(out))

@@ -1,0 +1,1548 @@
+{
+ "meeting": {
+  "id": "golden-1",
+  "title": "Fallbesprechung Wohngruppe Nord",
+  "createdAt": 1795431600000,
+  "durationSec": 0.0,
+  "audioFile": "",
+  "status": "RECORDED",
+  "mode": "ERGEBNIS",
+  "expectedSpeakers": 0,
+  "error": null,
+  "agenda": [],
+  "sensitiveTerms": [
+   "Kaiser",
+   "Diabetes"
+  ],
+  "audioDeleted": false,
+  "template": "FALLBESPRECHUNG",
+  "location": "",
+  "chair": "",
+  "minuteTaker": "",
+  "importedFrom": null,
+  "customTemplateId": null,
+  "templateChosen": false,
+  "templateAuto": false,
+  "highlights": [],
+  "notes": [],
+  "phoneCall": false,
+  "followUps": [],
+  "segments": [
+   {
+    "s": 0,
+    "a": 0.0,
+    "b": 6.0,
+    "t": "Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan."
+   },
+   {
+    "s": 1,
+    "a": 6.0,
+    "b": 14.0,
+    "t": "Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag."
+   },
+   {
+    "s": 0,
+    "a": 14.0,
+    "b": 20.0,
+    "t": "Herr Brandt stellt den Antrag beim Kostenträger bis Freitag."
+   },
+   {
+    "s": 2,
+    "a": 20.0,
+    "b": 27.0,
+    "t": "Ich mache den Dienstplan für Februar bis zum 20. Januar."
+   },
+   {
+    "s": 1,
+    "a": 27.0,
+    "b": 33.0,
+    "t": "Offen ist noch, wer die Vertretung im März übernimmt."
+   },
+   {
+    "s": 2,
+    "a": 33.0,
+    "b": 40.0,
+    "t": "Die Tour Nord wird ab März geteilt, das haben wir so beschlossen."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna Becker",
+    "profileId": null
+   },
+   {
+    "id": 1,
+    "name": "Ben Ott",
+    "profileId": null
+   },
+   {
+    "id": 2,
+    "name": "Clara Wiese",
+    "profileId": null
+   }
+  ],
+  "summary": {
+   "overview": "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.",
+   "topics": [
+    {
+     "title": "Fall: Frau Kaiser",
+     "points": [
+      "Ab 15. Januar zwei Stunden mehr Betreuung am Tag.",
+      "Antrag folgt."
+     ],
+     "refs": [
+      1,
+      2
+     ]
+    },
+    {
+     "title": "Dienstplan",
+     "points": [
+      "Dienstplan Februar bis 20. Januar."
+     ],
+     "refs": [
+      3
+     ]
+    }
+   ],
+   "decisions": [
+    "Die Tour Nord wird ab März geteilt."
+   ],
+   "openPoints": [
+    "Vertretung im März ist offen."
+   ],
+   "decisionRefs": [
+    5
+   ],
+   "openPointRefs": [
+    4
+   ]
+  },
+  "tasks": [
+   {
+    "text": "Antrag beim Kostenträger stellen",
+    "owner": "Herr Brandt",
+    "due": "Freitag",
+    "done": false,
+    "id": "t1",
+    "ref": 2,
+    "doneNote": null
+   },
+   {
+    "text": "Dienstplan Februar erstellen",
+    "owner": "Clara Wiese",
+    "due": "20.01.2027",
+    "done": false,
+    "id": "t2",
+    "ref": 3,
+    "doneNote": null
+   },
+   {
+    "text": "Vertretung klären",
+    "owner": "alle",
+    "due": "offen",
+    "done": true,
+    "id": "t3",
+    "ref": 4,
+    "doneNote": null
+   }
+  ]
+ },
+ "date": "Montag, 23.11.2026",
+ "source": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.",
+ "cases": [
+  {
+   "kind": "rolle",
+   "role": "Leitung",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Leitung.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: Entscheidungen, Risiken, Ressourcen und Fristen sowie alles, was die Leitung entscheiden oder freigeben muss.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Team",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Team.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: was sich für die tägliche Arbeit ändert, Absprachen und wer was bis wann erledigt.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Angehörige von Frau Kaiser",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Angehörige von Frau Kaiser.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: was für die betroffene Person vereinbart wurde und was als Nächstes passiert. Verständlich, ohne Fachsprache, wertschätzend. Keine internen Abläufe.\nDatenschutz: Die Zielgruppe ist extern. Nenne keine Namen, Diagnosen oder sonstigen Angaben anderer Klienten, Patienten oder Bewohner. Mit [anonym] gekennzeichnete Stellen bleiben anonym und werden nicht erraten. Keine internen Personalangelegenheiten.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Kostenträger",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau [anonym] und der Dienstplan.\nThema: Fall: Frau [anonym]\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau [anonym] und den Dienstplan.\n[1] Ben Ott: Frau [anonym] braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Kostenträger.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchwerpunkt: Bedarf, vereinbarte Hilfen und Maßnahmen mit Umfang, Ziele, Zeitraum und nächste Überprüfung. Sachlich und nachprüfbar.\nDatenschutz: Die Zielgruppe ist extern. Nenne keine Namen, Diagnosen oder sonstigen Angaben anderer Klienten, Patienten oder Bewohner. Mit [anonym] gekennzeichnete Stellen bleiben anonym und werden nicht erraten. Keine internen Personalangelegenheiten.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "rolle",
+   "role": "Hausmeister",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung dieser Besprechung für folgende Zielgruppe: Hausmeister.\n- Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.\n- Passe Ton und Fachsprache an die Zielgruppe an.\n- Aufbau: ein kurzer Einleitungssatz, dann Abschnitte mit \"## \" als Überschrift und Stichpunkten mit \"- \".\n- Höchstens 250 Wörter.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "kurzfassung",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nFasse die Besprechung in genau 5 Sätzen zusammen: Anlass, wichtigste Ergebnisse, Beschlüsse, wichtigste Aufgaben mit Zuständigen und nächster Schritt.\n- Fließtext ohne Überschrift und ohne Aufzählung.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "email",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe einen E-Mail-Entwurf an die Teilnehmenden mit den Ergebnissen der Besprechung.\n- Erste Zeile: \"Betreff: \" und der Titel der Besprechung.\n- Anrede an alle Teilnehmenden und ein Satz zum Anlass.\n- Abschnitt \"Beschlüsse:\" mit Stichpunkten \"- \".\n- Abschnitt \"Aufgaben:\" mit Stichpunkten \"- <Aufgabe> – <verantwortlich>, Frist: <Frist>\".\n- Offene Punkte nur, wenn es welche gibt.\n- Kurzer Gruß am Ende ohne Namen.\n- Sachlich und freundlich, höchstens 200 Wörter.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "aktenvermerk",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe einen förmlichen Aktenvermerk über die Besprechung.\n- Erste Zeilen: \"Aktenvermerk\", \"Datum: <Datum der Besprechung>\", \"Anwesend: <Teilnehmende>\", \"Betreff: <Titel>\".\n- Danach sachlicher Fließtext in der dritten Person und im Präteritum (z. B. „Es wurde berichtet, dass …“), nach Themen gegliedert.\n- Beschlüsse und vereinbarte Aufgaben mit Zuständigen und Fristen am Ende ausdrücklich festhalten.\n- Keine Wertungen und keine Vermutungen.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "leichte_sprache",
+   "role": "",
+   "lang": "de",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe eine Fassung der Besprechung in Leichter Sprache.\n- Kurze Sätze. Jeder Satz hat nur eine Aussage.\n- Einfache und bekannte Wörter. Ein schwieriges Wort oder Fachwort erklärst du direkt im nächsten Satz.\n- Kein Passiv, kein Konjunktiv, keine Abkürzungen, keine Fremdwörter ohne Erklärung.\n- Sprich die Leserin oder den Leser mit „Sie“ an. Zahlen als Ziffern.\n- Jeder Satz steht in einer eigenen Zeile.\n- Abschnitte mit \"## \" als Überschrift: \"Worum ging es?\", \"Was wurde beschlossen?\", \"Wer macht was bis wann?\".\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "email",
+   "role": "",
+   "lang": "en",
+   "context": 8192,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nSchreibe einen E-Mail-Entwurf an die Teilnehmenden mit den Ergebnissen der Besprechung.\n- Erste Zeile: \"Betreff: \" und der Titel der Besprechung.\n- Anrede an alle Teilnehmenden und ein Satz zum Anlass.\n- Abschnitt \"Beschlüsse:\" mit Stichpunkten \"- \".\n- Abschnitt \"Aufgaben:\" mit Stichpunkten \"- <Aufgabe> – <verantwortlich>, Frist: <Frist>\".\n- Offene Punkte nur, wenn es welche gibt.\n- Kurzer Gruß am Ende ohne Namen.\n- Sachlich und freundlich, höchstens 200 Wörter.\nSchreibe den Text auf Englisch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "kurzfassung",
+   "role": "",
+   "lang": "de",
+   "context": 2400,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen.\n\nFasse die Besprechung in genau 5 Sätzen zusammen: Anlass, wichtigste Ergebnisse, Beschlüsse, wichtigste Aufgaben mit Zuständigen und nächster Schritt.\n- Fließtext ohne Überschrift und ohne Aufzählung.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  },
+  {
+   "kind": "aktenvermerk",
+   "role": "",
+   "lang": "de",
+   "context": 1500,
+   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+   "user": "Besprechung: Fallbesprechung Wohngruppe Nord\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nThema: Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag. [1]\n- Antrag folgt. [2]\nThema: Dienstplan\n- Dienstplan Februar bis 20. Januar. [3]\nBeschlüsse:\n- Die Tour Nord wird ab März geteilt. [5]\nOffene Punkte:\n- Vertretung im März ist offen. [4]\nAufgaben:\n- Antrag beim Kostenträger stellen (verantwortlich: Herr Brandt, Frist: Freitag) [2]\n- Dienstplan Februar erstellen (verantwortlich: Clara Wiese, Frist: 20.01.2027) [3]\n- Vertretung klären (verantwortlich: alle, Frist: offen, erledigt) [4]\n\nSchreibe einen förmlichen Aktenvermerk über die Besprechung.\n- Erste Zeilen: \"Aktenvermerk\", \"Datum: <Datum der Besprechung>\", \"Anwesend: <Teilnehmende>\", \"Betreff: <Titel>\".\n- Danach sachlicher Fließtext in der dritten Person und im Präteritum (z. B. „Es wurde berichtet, dass …“), nach Themen gegliedert.\n- Beschlüsse und vereinbarte Aufgaben mit Zuständigen und Fristen am Ende ausdrücklich festhalten.\n- Keine Wertungen und keine Vermutungen.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+  }
+ ],
+ "grounding": [
+  {
+   "text": "Frau Kaiser bekommt mehr Hilfe. Frau Müller hilft auch. Ab 15. Januar gilt das.",
+   "forbidden": [],
+   "result": "Frau Kaiser bekommt mehr Hilfe. Ab 15. Januar gilt das.",
+   "dropped": [
+    "Frau Müller hilft auch."
+   ]
+  },
+  {
+   "text": "Die Tour Nord wird geteilt. Maria Schulz kommt am 27. März.",
+   "forbidden": [],
+   "result": "Die Tour Nord wird geteilt.",
+   "dropped": [
+    "Maria Schulz kommt am 27. März."
+   ]
+  },
+  {
+   "text": "Herr Brandt stellt den Antrag. Er wurde am 31. Januar abgelehnt. Das kostet 4500 Euro.",
+   "forbidden": [],
+   "result": null,
+   "dropped": [
+    "Er wurde am 31. Januar abgelehnt.",
+    "Das kostet 4500 Euro."
+   ]
+  },
+  {
+   "text": "## Worum ging es?\n- Frau Kaiser braucht mehr Hilfe.\n- Der Dienstplan kommt bis 20. Januar.\n\nBetreff: Neue Regelung Nord",
+   "forbidden": [],
+   "result": "## Worum ging es?\n- Frau Kaiser braucht mehr Hilfe.\n- Der Dienstplan kommt bis 20. Januar.\n\nBetreff: Neue Regelung Nord",
+   "dropped": []
+  },
+  {
+   "text": "Frau [anonym] braucht mehr Hilfe. Frau Kaiser hat Diabetes.",
+   "forbidden": [
+    "Kaiser",
+    "Diabetes"
+   ],
+   "result": "Frau [anonym] braucht mehr Hilfe.",
+   "dropped": [
+    "Frau Kaiser hat Diabetes."
+   ]
+  },
+  {
+   "text": "z. B. Dr. Becker meinte: Das ist gut. Ende!",
+   "forbidden": [],
+   "result": "z. B. Dr. Becker meinte: Das ist gut. Ende!",
+   "dropped": []
+  }
+ ],
+ "myTasks": [
+  {
+   "person": "Brandt",
+   "text": "Aufgaben von Brandt aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\n- Antrag beim Kostenträger stellen – Frist: Freitag\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  },
+  {
+   "person": "Clara Wiese",
+   "text": "Aufgaben von Clara Wiese aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\n- Dienstplan Februar erstellen – Frist: 20.01.2027\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  },
+  {
+   "person": "Frau Becker",
+   "text": "Aufgaben von Frau Becker aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\nFür Frau Becker wurden in dieser Besprechung keine Aufgaben vereinbart.\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  },
+  {
+   "person": "Dora",
+   "text": "Aufgaben von Dora aus der Besprechung „Fallbesprechung Wohngruppe Nord“ vom Montag, 23.11.2026:\nFür Dora wurden in dieser Besprechung keine Aufgaben vereinbart.\n\nGemeinsame Aufgaben:\n- Vertretung klären – ohne Frist (erledigt)"
+  }
+ ],
+ "external": {
+  "Angehörige von Frau Kaiser": true,
+  "Kostenträger": true,
+  "Leitung": false,
+  "Team": false,
+  "Eltern": true,
+  "Jugendamt": true
+ },
+ "transcriptCut": [
+  [
+   0,
+   ""
+  ],
+  [
+   200,
+   "Transkript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[…]"
+  ],
+  [
+   60000,
+   "Transkript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan.\n[1] Ben Ott: Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n[2] Anna Becker: Herr Brandt stellt den Antrag beim Kostenträger bis Freitag.\n[3] Clara Wiese: Ich mache den Dienstplan für Februar bis zum 20. Januar.\n[4] Ben Ott: Offen ist noch, wer die Vertretung im März übernimmt.\n[5] Clara Wiese: Die Tour Nord wird ab März geteilt, das haben wir so beschlossen."
+  ]
+ ],
+ "redacted": "Frau [anonym] hat [anonym], [anonym]lich.",
+ "budget": [
+  [
+   8192,
+   700,
+   1200,
+   19176
+  ],
+  [
+   2048,
+   900,
+   1000,
+   0
+  ],
+  [
+   4096,
+   350,
+   2000,
+   7138
+  ],
+  [
+   100000,
+   700,
+   0,
+   60000
+  ]
+ ],
+ "translation": {
+  "lines": [
+   [
+    "H0",
+    "Protokoll"
+   ],
+   [
+    "H1",
+    "Zusammenfassung"
+   ],
+   [
+    "H2",
+    "Besprochene Themen"
+   ],
+   [
+    "H3",
+    "Beschlüsse"
+   ],
+   [
+    "H4",
+    "Offene Punkte"
+   ],
+   [
+    "H5",
+    "Aufgaben"
+   ],
+   [
+    "H6",
+    "Verantwortlich"
+   ],
+   [
+    "H7",
+    "Frist"
+   ],
+   [
+    "H8",
+    "offen"
+   ],
+   [
+    "TITEL",
+    "Fallbesprechung Wohngruppe Nord"
+   ],
+   [
+    "U",
+    "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+   ],
+   [
+    "T1",
+    "Fall: Frau Kaiser"
+   ],
+   [
+    "T1.1",
+    "Ab 15. Januar zwei Stunden mehr Betreuung am Tag."
+   ],
+   [
+    "T1.2",
+    "Antrag folgt."
+   ],
+   [
+    "T2",
+    "Dienstplan"
+   ],
+   [
+    "T2.1",
+    "Dienstplan Februar bis 20. Januar."
+   ],
+   [
+    "B1",
+    "Die Tour Nord wird ab März geteilt."
+   ],
+   [
+    "O1",
+    "Vertretung im März ist offen."
+   ],
+   [
+    "A1",
+    "Antrag beim Kostenträger stellen"
+   ],
+   [
+    "A2",
+    "Dienstplan Februar erstellen"
+   ],
+   [
+    "A3",
+    "Vertretung klären"
+   ]
+  ],
+  "batchChars": 400,
+  "batches": [
+   [
+    "H0",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "H7",
+    "H8",
+    "TITEL",
+    "U",
+    "T1",
+    "T1.1",
+    "T1.2",
+    "T2"
+   ],
+   [
+    "T2.1",
+    "B1",
+    "O1",
+    "A1",
+    "A2",
+    "A3"
+   ]
+  ],
+  "prompts": [
+   [
+    "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+    "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Englisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nH0: Protokoll\nH1: Zusammenfassung\nH2: Besprochene Themen\nH3: Beschlüsse\nH4: Offene Punkte\nH5: Aufgaben\nH6: Verantwortlich\nH7: Frist\nH8: offen\nTITEL: Fallbesprechung Wohngruppe Nord\nU: Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\nT1: Fall: Frau Kaiser\nT1.1: Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nT1.2: Antrag folgt.\nT2: Dienstplan"
+   ],
+   [
+    "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+    "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Englisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nT2.1: Dienstplan Februar bis 20. Januar.\nB1: Die Tour Nord wird ab März geteilt.\nO1: Vertretung im März ist offen.\nA1: Antrag beim Kostenträger stellen\nA2: Dienstplan Februar erstellen\nA3: Vertretung klären"
+   ]
+  ],
+  "answer": "H0: Minutes\nH1: Summary\nH2: Topics discussed\nH3: Decisions\nH4: Open items\nH5: Tasks\nH6: Responsible\nH7: Due\nH8: open\nTITEL: Case review residential group North\nU: The additional needs of Ms Kaiser and the duty roster were discussed.\n**T1**: Case: Ms Kaiser\nT1.1: From 15 January two more hours of care per day.\nT1.2: Application to follow on 31 March.\nT2: Duty roster\nB1: The North route will be split from March.\nO1: Cover in March is open.\nA1: Submit application to the funding body\nA2: Prepare February duty roster\nA3: Clarify cover\nX9: ignored",
+  "parsed": {
+   "H0": "Minutes",
+   "H1": "Summary",
+   "H2": "Topics discussed",
+   "H3": "Decisions",
+   "H4": "Open items",
+   "H5": "Tasks",
+   "H6": "Responsible",
+   "H7": "Due",
+   "H8": "open",
+   "TITEL": "Case review residential group North",
+   "U": "The additional needs of Ms Kaiser and the duty roster were discussed.",
+   "T1": "Case: Ms Kaiser",
+   "T1.1": "From 15 January two more hours of care per day.",
+   "T1.2": "Application to follow on 31 March.",
+   "T2": "Duty roster",
+   "B1": "The North route will be split from March.",
+   "O1": "Cover in March is open.",
+   "A1": "Submit application to the funding body",
+   "A2": "Prepare February duty roster",
+   "A3": "Clarify cover"
+  },
+  "accepted": {
+   "H0": "Minutes",
+   "H1": "Summary",
+   "H2": "Topics discussed",
+   "H3": "Decisions",
+   "H4": "Open items",
+   "H5": "Tasks",
+   "H6": "Responsible",
+   "H7": "Due",
+   "H8": "open",
+   "TITEL": "Case review residential group North",
+   "U": "The additional needs of Ms Kaiser and the duty roster were discussed.",
+   "T1": "Case: Ms Kaiser",
+   "T1.1": "From 15 January two more hours of care per day.",
+   "T2": "Duty roster",
+   "B1": "The North route will be split from March.",
+   "O1": "Cover in March is open.",
+   "A1": "Submit application to the funding body",
+   "A2": "Prepare February duty roster",
+   "A3": "Clarify cover"
+  },
+  "version": {
+   "id": "v-en",
+   "kind": "uebersetzung",
+   "role": "",
+   "lang": "en",
+   "text": "# Minutes: Case review residential group North\n\n## Summary\n\nThe additional needs of Ms Kaiser and the duty roster were discussed.\n\n## Topics discussed\n\n### Case: Ms Kaiser\n\n- From 15 January two more hours of care per day.\n- Antrag folgt.\n\n### Duty roster\n\n- Dienstplan Februar bis 20. Januar.\n\n## Decisions\n\n1. The North route will be split from March.\n\n## Open items\n\n- Cover in March is open.\n\n## Tasks\n\n- Submit application to the funding body – Responsible: Herr Brandt, Due: Freitag\n- Prepare February duty roster – Responsible: Clara Wiese, Due: 20.01.2027\n- Clarify cover – Responsible: alle, Due: open",
+   "createdAt": 1795431700000,
+   "model": "test",
+   "summary": {
+    "overview": "The additional needs of Ms Kaiser and the duty roster were discussed.",
+    "topics": [
+     {
+      "title": "Case: Ms Kaiser",
+      "points": [
+       "From 15 January two more hours of care per day.",
+       "Antrag folgt."
+      ],
+      "refs": [
+       1,
+       2
+      ]
+     },
+     {
+      "title": "Duty roster",
+      "points": [
+       "Dienstplan Februar bis 20. Januar."
+      ],
+      "refs": [
+       3
+      ]
+     }
+    ],
+    "decisions": [
+     "The North route will be split from March."
+    ],
+    "openPoints": [
+     "Cover in March is open."
+    ],
+    "decisionRefs": [
+     5
+    ],
+    "openPointRefs": [
+     4
+    ]
+   },
+   "tasks": [
+    {
+     "text": "Submit application to the funding body",
+     "owner": "Herr Brandt",
+     "due": "Freitag",
+     "done": false,
+     "id": "t1",
+     "ref": 2,
+     "doneNote": null
+    },
+    {
+     "text": "Prepare February duty roster",
+     "owner": "Clara Wiese",
+     "due": "20.01.2027",
+     "done": false,
+     "id": "t2",
+     "ref": 3,
+     "doneNote": null
+    },
+    {
+     "text": "Clarify cover",
+     "owner": "alle",
+     "due": "open",
+     "done": true,
+     "id": "t3",
+     "ref": 4,
+     "doneNote": null
+    }
+   ]
+  }
+ },
+ "requests": {
+  "input": [
+   {
+    "kind": "rolle",
+    "role": " Leitung ",
+    "lang": ""
+   },
+   {
+    "kind": "rolle",
+    "role": "leitung"
+   },
+   {
+    "kind": "rolle",
+    "role": ""
+   },
+   {
+    "kind": "unbekannt"
+   },
+   {
+    "kind": "uebersetzung",
+    "lang": "EN"
+   },
+   {
+    "kind": "uebersetzung",
+    "lang": "de"
+   },
+   {
+    "kind": "uebersetzung",
+    "lang": "xx"
+   },
+   {
+    "kind": "meine_aufgaben",
+    "role": "Clara Wiese"
+   },
+   {
+    "kind": "kurzfassung",
+    "lang": "xx"
+   },
+   "kaputt",
+   {
+    "kind": "pflegebericht"
+   },
+   {
+    "kind": "arztbrief",
+    "role": "Frau Kaiser"
+   },
+   {
+    "kind": "arztbrief",
+    "role": "frau kaiser"
+   },
+   {
+    "kind": "uebergabe_bericht",
+    "role": "Wohnbereich 2"
+   },
+   {
+    "kind": "hilfeplan",
+    "lang": "en"
+   }
+  ],
+  "output": [
+   {
+    "kind": "rolle",
+    "role": "Leitung",
+    "lang": ""
+   },
+   {
+    "kind": "uebersetzung",
+    "role": "",
+    "lang": "en"
+   },
+   {
+    "kind": "meine_aufgaben",
+    "role": "Clara Wiese",
+    "lang": ""
+   },
+   {
+    "kind": "kurzfassung",
+    "role": "",
+    "lang": ""
+   },
+   {
+    "kind": "pflegebericht",
+    "role": "",
+    "lang": ""
+   },
+   {
+    "kind": "arztbrief",
+    "role": "Frau Kaiser",
+    "lang": ""
+   },
+   {
+    "kind": "uebergabe_bericht",
+    "role": "Wohnbereich 2",
+    "lang": ""
+   },
+   {
+    "kind": "hilfeplan",
+    "role": "",
+    "lang": "en"
+   }
+  ]
+ },
+ "labels": [
+  [
+   "rolle",
+   "Leitung",
+   "de",
+   "Fassung für Leitung"
+  ],
+  [
+   "kurzfassung",
+   "",
+   "de",
+   "Kurzfassung"
+  ],
+  [
+   "email",
+   "",
+   "de",
+   "E-Mail-Entwurf"
+  ],
+  [
+   "aktenvermerk",
+   "",
+   "de",
+   "Aktenvermerk"
+  ],
+  [
+   "leichte_sprache",
+   "",
+   "de",
+   "Leichte Sprache"
+  ],
+  [
+   "meine_aufgaben",
+   "Anna",
+   "de",
+   "Aufgaben von Anna"
+  ],
+  [
+   "uebersetzung",
+   "",
+   "en",
+   "Englisch"
+  ],
+  [
+   "uebersetzung",
+   "",
+   "uk",
+   "Ukrainisch"
+  ],
+  [
+   "pflegebericht",
+   "",
+   "de",
+   "Pflegebericht"
+  ],
+  [
+   "pflegebericht",
+   " Frau M. ",
+   "de",
+   "Pflegebericht für Frau M."
+  ],
+  [
+   "hilfeplan",
+   "",
+   "de",
+   "Hilfeplan-Fortschreibung"
+  ],
+  [
+   "arztbrief",
+   "Herr Yilmaz",
+   "de",
+   "Arztbrief-Entwurf für Herr Yilmaz"
+  ],
+  [
+   "uebergabe_bericht",
+   "Wohnbereich 2",
+   "de",
+   "Dienstübergabe für Wohnbereich 2"
+  ]
+ ],
+ "cleaned": [
+  [
+   "```\nText [3] mit Beleg [4, 5].\n\n\n\nZweiter Absatz.   \n```",
+   "Text mit Beleg.\n\nZweiter Absatz."
+  ],
+  [
+   "<think>x</think> Kurz.",
+   "Kurz."
+  ]
+ ],
+ "fach": {
+  "meeting": {
+   "id": "golden-pflege",
+   "title": "Übergabe Wohnbereich 2",
+   "createdAt": 1795431600000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "RECORDED",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [
+    "Kaiser",
+    "Yilmaz",
+    "Ramipril",
+    "Sturz"
+   ],
+   "audioDeleted": false,
+   "template": "FALLBESPRECHUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [
+    {
+     "s": 0,
+     "a": 0.0,
+     "b": 6.0,
+     "t": "Wir beginnen mit Frau Kaiser aus Wohnbereich 2."
+    },
+    {
+     "s": 1,
+     "a": 6.0,
+     "b": 14.0,
+     "t": "Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt."
+    },
+    {
+     "s": 0,
+     "a": 14.0,
+     "b": 20.0,
+     "t": "Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen."
+    },
+    {
+     "s": 1,
+     "a": 20.0,
+     "b": 27.0,
+     "t": "Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an."
+    },
+    {
+     "s": 2,
+     "a": 27.0,
+     "b": 33.0,
+     "t": "Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung."
+    },
+    {
+     "s": 2,
+     "a": 33.0,
+     "b": 40.0,
+     "t": "Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an."
+    },
+    {
+     "s": 0,
+     "a": 40.0,
+     "b": 47.0,
+     "t": "Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend."
+    }
+   ],
+   "speakers": [
+    {
+     "id": 0,
+     "name": "Anna Becker",
+     "profileId": null
+    },
+    {
+     "id": 1,
+     "name": "Ben Ott",
+     "profileId": null
+    },
+    {
+     "id": 2,
+     "name": "Clara Wiese",
+     "profileId": null
+    }
+   ],
+   "summary": {
+    "overview": "Besprochen wurden Frau Kaiser und Herr Yilmaz.",
+    "topics": [
+     {
+      "title": "Frau Kaiser",
+      "points": [
+       "Unruhige Nacht, morgens verwirrt.",
+       "Trinkmenge 800 ml, Getränke öfter anbieten."
+      ],
+      "refs": [
+       1,
+       3
+      ]
+     },
+     {
+      "title": "Herr Yilmaz",
+      "points": [
+       "Sturz im Bad ohne sichtbare Verletzung.",
+       "Dr. Brandt kommt am Donnerstag."
+      ],
+      "refs": [
+       4,
+       5
+      ]
+     }
+    ],
+    "decisions": [],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "Tochter von Herrn Yilmaz informieren",
+     "owner": "Clara Wiese",
+     "due": "heute Abend",
+     "done": false,
+     "id": "p1",
+     "ref": 6,
+     "doneNote": null
+    },
+    {
+     "text": "Getränke öfter anbieten",
+     "owner": "alle",
+     "due": "offen",
+     "done": false,
+     "id": "p2",
+     "ref": 3,
+     "doneNote": null
+    }
+   ]
+  },
+  "source": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.",
+  "cases": [
+   {
+    "kind": "pflegebericht",
+    "role": "",
+    "lang": "de",
+    "context": 8192,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe einen Pflegebericht (Verlaufsbericht) für die Pflegedokumentation.\n- Erste Zeile: \"Datum: <Datum der Besprechung>\".\n- Sachlich, objektiv und beschreibend: Befinden, Beobachtungen, durchgeführte und vereinbarte Maßnahmen. Keine Wertungen, keine Vermutungen.\n- Betrifft die Besprechung mehrere Klienten, Bewohner oder Patienten, schreibe für jede Person einen eigenen Abschnitt mit \"## <Name>\" als Überschrift.\n- Gliedere nach den Themenfeldern des Strukturmodells (SIS), z. B. \"Kognitive und kommunikative Fähigkeiten\", \"Mobilität und Beweglichkeit\", \"Selbstversorgung\", nur wenn das Material dazu etwas enthält. Sonst Stichpunkte mit \"- \" ohne diese Gliederung.\n- Keine Diagnosen, die nicht ausdrücklich im Material stehen.\n- Höchstens 250 Wörter.\nBesonders streng: Nenne kein Medikament, keine Dosierung, keine Diagnose und keinen Messwert, die nicht wörtlich im Material stehen.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   },
+   {
+    "kind": "pflegebericht",
+    "role": "Frau Kaiser",
+    "lang": "de",
+    "context": 8192,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe einen Pflegebericht (Verlaufsbericht) für die Pflegedokumentation.\n- Erste Zeile: \"Datum: <Datum der Besprechung>\".\n- Sachlich, objektiv und beschreibend: Befinden, Beobachtungen, durchgeführte und vereinbarte Maßnahmen. Keine Wertungen, keine Vermutungen.\n- Betrifft die Besprechung mehrere Klienten, Bewohner oder Patienten, schreibe für jede Person einen eigenen Abschnitt mit \"## <Name>\" als Überschrift.\n- Gliedere nach den Themenfeldern des Strukturmodells (SIS), z. B. \"Kognitive und kommunikative Fähigkeiten\", \"Mobilität und Beweglichkeit\", \"Selbstversorgung\", nur wenn das Material dazu etwas enthält. Sonst Stichpunkte mit \"- \" ohne diese Gliederung.\n- Keine Diagnosen, die nicht ausdrücklich im Material stehen.\n- Höchstens 250 Wörter.\nEingrenzung: Schreibe nur über Frau Kaiser. Lass alles weg, was andere Klienten, Bewohner oder Patienten betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind.\nBesonders streng: Nenne kein Medikament, keine Dosierung, keine Diagnose und keinen Messwert, die nicht wörtlich im Material stehen.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   },
+   {
+    "kind": "hilfeplan",
+    "role": "",
+    "lang": "de",
+    "context": 8192,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe eine Fortschreibung des Hilfeplans nach § 36 SGB VIII.\n- Abschnitte mit \"## \" als Überschrift in dieser Reihenfolge: \"Ausgangslage\", \"Ziele\", \"Vereinbarte Hilfen\", \"Zuständigkeiten\", \"Nächster Termin\".\n- Unter jeder Überschrift Stichpunkte mit \"- \".\n- Ziele nur so konkret, messbar und terminiert, wie sie im Material stehen. Nichts ergänzen.\n- Zuständigkeiten: wer was bis wann übernimmt, wie besprochen.\n- Steht zu einem Abschnitt nichts im Material, schreibe darunter \"- keine Angaben\".\n- Höchstens 300 Wörter.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   },
+   {
+    "kind": "hilfeplan",
+    "role": "Klientin Frau Kaiser",
+    "lang": "de",
+    "context": 8192,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe eine Fortschreibung des Hilfeplans nach § 36 SGB VIII.\n- Abschnitte mit \"## \" als Überschrift in dieser Reihenfolge: \"Ausgangslage\", \"Ziele\", \"Vereinbarte Hilfen\", \"Zuständigkeiten\", \"Nächster Termin\".\n- Unter jeder Überschrift Stichpunkte mit \"- \".\n- Ziele nur so konkret, messbar und terminiert, wie sie im Material stehen. Nichts ergänzen.\n- Zuständigkeiten: wer was bis wann übernimmt, wie besprochen.\n- Steht zu einem Abschnitt nichts im Material, schreibe darunter \"- keine Angaben\".\n- Höchstens 300 Wörter.\nEingrenzung: Schreibe nur über Klientin Frau Kaiser. Lass alles weg, was andere Klienten, Bewohner oder Patienten betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   },
+   {
+    "kind": "arztbrief",
+    "role": "Herr Yilmaz",
+    "lang": "de",
+    "context": 8192,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe den Entwurf eines Arztbriefs bzw. Befundberichts.\n- Erste Zeile: \"Entwurf – ärztlich zu prüfen\".\n- Abschnitte mit \"## \" als Überschrift in dieser Reihenfolge: \"Anlass\", \"Anamnese und Verlauf\", \"Befunde\", \"Beurteilung\", \"Procedere\".\n- Anamnese, Verlauf und Befunde nur so, wie sie im Material genannt werden.\n- \"Beurteilung\" nur, wenn im Material eine ärztliche Einschätzung genannt wird.\n- Steht zu einem Abschnitt nichts im Material, schreibe darunter \"- keine Angaben\".\n- Sachlich, ohne Wertungen. Höchstens 300 Wörter.\nEingrenzung: Schreibe nur über Herr Yilmaz. Lass alles weg, was andere Klienten, Bewohner oder Patienten betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind.\nBesonders streng: Nenne kein Medikament, keine Dosierung, keine Diagnose und keinen Messwert, die nicht wörtlich im Material stehen.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   },
+   {
+    "kind": "uebergabe_bericht",
+    "role": "",
+    "lang": "de",
+    "context": 8192,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe einen Bericht für die Schicht- bzw. Dienstübergabe.\n- Für jede Person oder jeden Bereich ein Abschnitt mit \"## <Name oder Bereich>\" als Überschrift.\n- Darunter Stichpunkte mit \"- \": Besonderheiten (Befinden, Ereignisse, Änderungen) und offene Aufgaben mit Zuständigen und Zeitpunkt.\n- Aufgaben ohne Person oder Bereich am Ende unter \"## Offene Aufgaben\", nur wenn es welche gibt.\n- Knapp und stichwortartig. Höchstens 250 Wörter.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   },
+   {
+    "kind": "uebergabe_bericht",
+    "role": "Wohnbereich 2",
+    "lang": "de",
+    "context": 2400,
+    "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
+    "user": "Besprechung: Übergabe Wohnbereich 2\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Ben Ott, Clara Wiese\n\nProtokoll:\nZusammenfassung: Besprochen wurden Frau Kaiser und Herr Yilmaz.\nThema: Frau Kaiser\n- Unruhige Nacht, morgens verwirrt. [1]\n- Trinkmenge 800 ml, Getränke öfter anbieten. [3]\nThema: Herr Yilmaz\n- Sturz im Bad ohne sichtbare Verletzung. [4]\n- Dr. Brandt kommt am Donnerstag. [5]\nAufgaben:\n- Tochter von Herrn Yilmaz informieren (verantwortlich: Clara Wiese, Frist: heute Abend) [6]\n- Getränke öfter anbieten (verantwortlich: alle, Frist: offen) [3]\n\nTranskript (Zeilennummer, Sprecher: Text):\n[0] Anna Becker: Wir beginnen mit Frau Kaiser aus Wohnbereich 2.\n[1] Ben Ott: Frau Kaiser hat heute Nacht unruhig geschlafen und war morgens verwirrt.\n[2] Anna Becker: Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen.\n[3] Ben Ott: Sie hat gestern nur 800 ml getrunken, wir bieten öfter Getränke an.\n[4] Clara Wiese: Herr Yilmaz ist gestern im Bad gestürzt, ohne sichtbare Verletzung.\n[5] Clara Wiese: Dr. Brandt schaut sich Herrn Yilmaz am Donnerstag an.\n[6] Anna Becker: Die Tochter von Herrn Yilmaz wird informiert, das übernimmt Clara bis heute Abend.\n\nSchreibe einen Bericht für die Schicht- bzw. Dienstübergabe.\n- Für jede Person oder jeden Bereich ein Abschnitt mit \"## <Name oder Bereich>\" als Überschrift.\n- Darunter Stichpunkte mit \"- \": Besonderheiten (Befinden, Ereignisse, Änderungen) und offene Aufgaben mit Zuständigen und Zeitpunkt.\n- Aufgaben ohne Person oder Bereich am Ende unter \"## Offene Aufgaben\", nur wenn es welche gibt.\n- Knapp und stichwortartig. Höchstens 250 Wörter.\nEingrenzung: Schreibe nur über Wohnbereich 2. Lass alles weg, was andere Klienten, Bewohner oder Patienten betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind.\nInterner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft.\nSchreibe den Text auf Deutsch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   }
+  ],
+  "grounding": [
+   {
+    "text": "Frau Kaiser bekommt 5 mg Ramipril. Sie bekommt 10 mg Ramipril.",
+    "medical": true,
+    "role": "",
+    "result": "Frau Kaiser bekommt 5 mg Ramipril.",
+    "dropped": [
+     "Sie bekommt 10 mg Ramipril."
+    ]
+   },
+   {
+    "text": "Frau Kaiser hat Diabetes. Sie war morgens verwirrt. Sie trank 800 ml.",
+    "medical": true,
+    "role": "",
+    "result": "Sie war morgens verwirrt. Sie trank 800 ml.",
+    "dropped": [
+     "Frau Kaiser hat Diabetes."
+    ]
+   },
+   {
+    "text": "Frau Kaiser hat Diabetes. Sie war morgens verwirrt. Sie trank 800 ml.",
+    "medical": false,
+    "role": "",
+    "result": "Frau Kaiser hat Diabetes. Sie war morgens verwirrt. Sie trank 800 ml.",
+    "dropped": []
+   },
+   {
+    "text": "Herr Yilmaz bekommt Ibuprofen. Er bekommt Metoprolol. Er ist im Bad gestürzt.",
+    "medical": true,
+    "role": "",
+    "result": null,
+    "dropped": [
+     "Herr Yilmaz bekommt Ibuprofen.",
+     "Er bekommt Metoprolol."
+    ]
+   },
+   {
+    "text": "Gabe von 2 IE Insulin. Trinkmenge 1,5 l.",
+    "medical": true,
+    "role": "",
+    "result": null,
+    "dropped": [
+     "Gabe von 2 IE Insulin.",
+     "Trinkmenge 1,5 l."
+    ]
+   },
+   {
+    "text": "Ramipril-Gabe am Morgen. Sie trank 800 ML. Kein Hinweis auf Gastritis. 2 Tbl. Ramipril.",
+    "medical": true,
+    "role": "",
+    "result": "Ramipril-Gabe am Morgen. Sie trank 800 ML.",
+    "dropped": [
+     "Kein Hinweis auf Gastritis.",
+     "2 Tbl. Ramipril."
+    ]
+   },
+   {
+    "text": "## Frau Kaiser\n- Sie war verwirrt.\n\n## Herr Yilmaz\n- Er ist im Bad gestürzt.\n- Keine Verletzung.\n## Offene Aufgaben\n- Getränke öfter anbieten.",
+    "medical": false,
+    "role": "Frau Kaiser",
+    "result": "## Frau Kaiser\n- Sie war verwirrt.\n\n## Offene Aufgaben\n- Getränke öfter anbieten.",
+    "dropped": [
+     "## Herr Yilmaz",
+     "- Er ist im Bad gestürzt.",
+     "- Keine Verletzung."
+    ]
+   },
+   {
+    "text": "Frau Kaiser trinkt wenig. Anders als Herr Yilmaz schläft sie schlecht. Clara informiert die Tochter.",
+    "medical": false,
+    "role": "Frau Kaiser",
+    "result": "Frau Kaiser trinkt wenig. Clara informiert die Tochter.",
+    "dropped": [
+     "Anders als Herr Yilmaz schläft sie schlecht."
+    ]
+   },
+   {
+    "text": "Frau K. war unruhig. Frau Y. ist gestürzt. Sie trank 800 ml.",
+    "medical": false,
+    "role": "Frau Kaiser",
+    "result": "Frau K. war unruhig. Sie trank 800 ml.",
+    "dropped": [
+     "Frau Y. ist gestürzt."
+    ]
+   },
+   {
+    "text": "Frau Kaiser trinkt wenig. Anders als Herr Yilmaz schläft sie schlecht. Clara informiert die Tochter.",
+    "medical": false,
+    "role": "Wohnbereich 2",
+    "result": "Frau Kaiser trinkt wenig. Anders als Herr Yilmaz schläft sie schlecht. Clara informiert die Tochter.",
+    "dropped": []
+   },
+   {
+    "text": "Herr Yilmaz ist gestürzt. Dr. Brandt kommt am Donnerstag. Frau Kaiser war verwirrt.",
+    "medical": true,
+    "role": "Herrn Yilmaz",
+    "result": "Herr Yilmaz ist gestürzt. Dr. Brandt kommt am Donnerstag.",
+    "dropped": [
+     "Frau Kaiser war verwirrt."
+    ]
+   }
+  ],
+  "personTerms": [
+   "Kaiser",
+   "Yilmaz"
+  ],
+  "personFilter": [
+   {
+    "role": "Frau Kaiser",
+    "filter": {
+     "allowed": [
+      "anna",
+      "becker",
+      "ben",
+      "clara",
+      "kaiser",
+      "ott",
+      "wiese"
+     ],
+     "others": [
+      "Yilmaz"
+     ]
+    }
+   },
+   {
+    "role": "Frau M.",
+    "filter": {
+     "allowed": [
+      "anna",
+      "becker",
+      "ben",
+      "clara",
+      "m",
+      "ott",
+      "wiese"
+     ],
+     "others": [
+      "Kaiser",
+      "Yilmaz"
+     ]
+    }
+   },
+   {
+    "role": "Kaiser",
+    "filter": {
+     "allowed": [
+      "anna",
+      "becker",
+      "ben",
+      "clara",
+      "kaiser",
+      "ott",
+      "wiese"
+     ],
+     "others": [
+      "Yilmaz"
+     ]
+    }
+   },
+   {
+    "role": "Wohnbereich 2",
+    "filter": null
+   },
+   {
+    "role": "Herrn Yilmaz",
+    "filter": {
+     "allowed": [
+      "anna",
+      "becker",
+      "ben",
+      "clara",
+      "ott",
+      "wiese",
+      "yilmaz"
+     ],
+     "others": [
+      "Kaiser"
+     ]
+    }
+   },
+   {
+    "role": "Hr. Ott",
+    "filter": {
+     "allowed": [
+      "anna",
+      "becker",
+      "ben",
+      "clara",
+      "ott",
+      "wiese"
+     ],
+     "others": [
+      "Kaiser",
+      "Yilmaz"
+     ]
+    }
+   },
+   {
+    "role": "",
+    "filter": null
+   }
+  ],
+  "plain": [
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": null,
+    "style": "plain",
+    "crlf": false,
+    "result": "Entwurf – ärztlich zu prüfen\n\nANLASS:\n– Sturz im Bad.\n\nANAMNESE UND VERLAUF:\n– Keine sichtbare Verletzung, keine Schmerzen.\n\nPROCEDERE:\n– Dr. Brandt kommt am Donnerstag.\n  – Tochter informieren.\n\nSONSTIGES:\n– Siehe Hinweis (https://example.org/a)."
+   },
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": null,
+    "style": "label",
+    "crlf": true,
+    "result": "Entwurf – ärztlich zu prüfen\r\n\r\nAnlass:\r\n– Sturz im Bad.\r\n\r\nAnamnese und Verlauf:\r\n– Keine sichtbare Verletzung, keine Schmerzen.\r\n\r\nProcedere:\r\n– Dr. Brandt kommt am Donnerstag.\r\n  – Tochter informieren.\r\n\r\nSonstiges:\r\n– Siehe Hinweis (https://example.org/a)."
+   },
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": 90,
+    "style": "plain",
+    "crlf": false,
+    "result": "Entwurf – ärztlich zu prüfen\n\nANLASS:\n– Sturz im Bad.\n(gekürzt)"
+   },
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": 90,
+    "style": "plain",
+    "crlf": true,
+    "result": "Entwurf – ärztlich zu prüfen\r\n\r\nANLASS:\r\n– Sturz im Bad.\r\n(gekürzt)"
+   },
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": 60,
+    "style": "label",
+    "crlf": false,
+    "result": "Entwurf – ärztlich zu prüfen\n(gekürzt)"
+   },
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": 12,
+    "style": "plain",
+    "crlf": false,
+    "result": "En\n(gekürzt)"
+   },
+   {
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "maxChars": 5,
+    "style": "plain",
+    "crlf": false,
+    "result": "(gekü"
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": null,
+    "style": "plain",
+    "crlf": false,
+    "result": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\nGetränke öfter anbieten."
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": null,
+    "style": "label",
+    "crlf": true,
+    "result": "Datum: Montag, 23.11.2026\r\n\r\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\r\n\r\nGetränke öfter anbieten."
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": 90,
+    "style": "plain",
+    "crlf": false,
+    "result": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen.\n(gekürzt)"
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": 90,
+    "style": "plain",
+    "crlf": true,
+    "result": "Datum: Montag, 23.11.2026\r\n\r\nFrau Kaiser hat unruhig geschlafen.\r\n(gekürzt)"
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": 60,
+    "style": "label",
+    "crlf": false,
+    "result": "Datum: Montag, 23.11.2026\n(gekürzt)"
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": 12,
+    "style": "plain",
+    "crlf": false,
+    "result": "Da\n(gekürzt)"
+   },
+   {
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "maxChars": 5,
+    "style": "plain",
+    "crlf": false,
+    "result": "(gekü"
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": null,
+    "style": "plain",
+    "crlf": false,
+    "result": "ÜBERGABE:\n\nFRAU KAISER:\n1. Unruhige Nacht\n– Trinkmenge 800 ml\n\nCode bleibt Text."
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": null,
+    "style": "label",
+    "crlf": true,
+    "result": "Übergabe:\r\n\r\nFrau Kaiser:\r\n1. Unruhige Nacht\r\n– Trinkmenge 800 ml\r\n\r\nCode bleibt Text."
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": 90,
+    "style": "plain",
+    "crlf": false,
+    "result": "ÜBERGABE:\n\nFRAU KAISER:\n1. Unruhige Nacht\n– Trinkmenge 800 ml\n\nCode bleibt Text."
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": 90,
+    "style": "plain",
+    "crlf": true,
+    "result": "ÜBERGABE:\r\n\r\nFRAU KAISER:\r\n1. Unruhige Nacht\r\n– Trinkmenge 800 ml\r\n\r\nCode bleibt Text."
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": 60,
+    "style": "label",
+    "crlf": false,
+    "result": "Übergabe:\n\nFrau Kaiser:\n1. Unruhige Nacht\n(gekürzt)"
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": 12,
+    "style": "plain",
+    "crlf": false,
+    "result": "ÜB\n(gekürzt)"
+   },
+   {
+    "text": "```\n# Übergabe\n### Frau Kaiser\n1. Unruhige Nacht\n* Trinkmenge 800 ml\n\n\n\n`Code` bleibt Text.\n```",
+    "maxChars": 5,
+    "style": "plain",
+    "crlf": false,
+    "result": "(gekü"
+   }
+  ],
+  "fields": [
+   {
+    "kind": "hilfeplan",
+    "role": "",
+    "text": "## Ausgangslage\n- Frau Kaiser lebt in Wohnbereich 2.\n## Ziele\n- keine Angaben\n## Vereinbarte Hilfen\n- Getränke öfter anbieten.\n## Nächster Termin\n- Donnerstag\n## Ziele\n- Mehr trinken.\n## Sonstiges\n- Tochter informieren.",
+    "fields": [
+     [
+      "Ausgangslage",
+      "– Frau Kaiser lebt in Wohnbereich 2."
+     ],
+     [
+      "Ziele",
+      "– keine Angaben\n– Mehr trinken."
+     ],
+     [
+      "Hilfen",
+      "– Getränke öfter anbieten."
+     ],
+     [
+      "Zuständigkeiten",
+      ""
+     ],
+     [
+      "Nächster Termin",
+      "– Donnerstag"
+     ],
+     [
+      "Sonstiges",
+      "– Tochter informieren."
+     ]
+    ]
+   },
+   {
+    "kind": "arztbrief",
+    "role": "Herr Yilmaz",
+    "text": "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz im Bad [4].\n## Anamnese und Verlauf:\n- **Keine** sichtbare Verletzung, *keine* Schmerzen [4, 5].\n## Procedere\n- Dr. Brandt kommt am Donnerstag.\n  - Tochter informieren.\n## Sonstiges\n- Siehe [Hinweis](https://example.org/a).",
+    "fields": [
+     [
+      "Hinweis",
+      "Entwurf – ärztlich zu prüfen"
+     ],
+     [
+      "Anlass",
+      "– Sturz im Bad."
+     ],
+     [
+      "Anamnese/Verlauf",
+      "– Keine sichtbare Verletzung, keine Schmerzen."
+     ],
+     [
+      "Befunde",
+      ""
+     ],
+     [
+      "Beurteilung",
+      ""
+     ],
+     [
+      "Procedere",
+      "– Dr. Brandt kommt am Donnerstag.\n  – Tochter informieren."
+     ],
+     [
+      "Sonstiges",
+      "– Siehe Hinweis (https://example.org/a)."
+     ]
+    ]
+   },
+   {
+    "kind": "pflegebericht",
+    "role": "Frau Kaiser",
+    "text": "Datum: Montag, 23.11.2026\n\nFrau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\n---\n\n> Getränke öfter anbieten.",
+    "fields": [
+     [
+      "Datum",
+      "Montag, 23.11.2026"
+     ],
+     [
+      "Verlauf",
+      "Frau Kaiser hat unruhig geschlafen. Sie war morgens verwirrt. Laut Hausarzt bekommt sie weiter 5 mg Ramipril am Morgen. Sie hat gestern nur 800 ml getrunken.\n\nGetränke öfter anbieten."
+     ]
+    ]
+   },
+   {
+    "kind": "pflegebericht",
+    "role": "",
+    "text": "Datum: Montag, 23.11.2026\n## Frau Kaiser\n- Unruhige Nacht.\n## Herr Yilmaz\n- Sturz im Bad.",
+    "fields": [
+     [
+      "Datum",
+      "Montag, 23.11.2026"
+     ],
+     [
+      "Frau Kaiser",
+      "– Unruhige Nacht."
+     ],
+     [
+      "Herr Yilmaz",
+      "– Sturz im Bad."
+     ]
+    ]
+   },
+   {
+    "kind": "uebergabe_bericht",
+    "role": "",
+    "text": "Kurzer Überblick.\n## Frau Kaiser\n- Verwirrt.\n## Offene Aufgaben\n- Tochter informieren.",
+    "fields": [
+     [
+      "Allgemein",
+      "Kurzer Überblick."
+     ],
+     [
+      "Frau Kaiser",
+      "– Verwirrt."
+     ],
+     [
+      "Offene Aufgaben",
+      "– Tochter informieren."
+     ]
+    ]
+   },
+   {
+    "kind": "aktenvermerk",
+    "role": "",
+    "text": "Datum: Montag\nAnwesend: Anna, Ben\nBetreff: Übergabe\nAktenvermerk über die Übergabe.",
+    "fields": [
+     [
+      "Datum",
+      "Montag"
+     ],
+     [
+      "Anwesend",
+      "Anna, Ben"
+     ],
+     [
+      "Betreff",
+      "Übergabe"
+     ],
+     [
+      "Aktenvermerk",
+      "Aktenvermerk über die Übergabe."
+     ]
+    ]
+   },
+   {
+    "kind": "email",
+    "role": "",
+    "text": "Betreff: Übergabe\n\nHallo zusammen,\nkurz die Ergebnisse.",
+    "fields": [
+     [
+      "Betreff",
+      "Übergabe"
+     ],
+     [
+      "E-Mail-Entwurf",
+      "Hallo zusammen,\nkurz die Ergebnisse."
+     ]
+    ]
+   },
+   {
+    "kind": "kurzfassung",
+    "role": "",
+    "text": "Fünf Sätze. Noch einer.",
+    "fields": [
+     [
+      "Kurzfassung",
+      "Fünf Sätze. Noch einer."
+     ]
+    ]
+   }
+  ],
+  "finish": [
+   [
+    "arztbrief",
+    "## Anlass\n- Sturz.",
+    "Entwurf – ärztlich zu prüfen\n\n## Anlass\n- Sturz."
+   ],
+   [
+    "arztbrief",
+    "Entwurf – ärztlich zu prüfen\n\n## Anlass",
+    "Entwurf – ärztlich zu prüfen\n\n## Anlass"
+   ],
+   [
+    "pflegebericht",
+    "- Sturz.",
+    "- Sturz."
+   ]
+  ]
+ }
+}

@@ -51,13 +51,20 @@ object LlamaNative {
     ): String?
     /** Ordner für vorberechnete Anweisungsteile (null = aus). */
     external fun setCacheDir(handle: Long, dir: String?)
+    /** Dateien der vorberechneten Stufen für diesen Prompt, eine je Zeile (für [LlmPrewarm]). */
+    external fun prefixFiles(handle: Long, system: String, user: String, cachePrefix: String?): String
     external fun free(handle: Long)
 }
 
 class LlmException(message: String) : Exception(message)
 
-/** Lokales Sprachmodell. Immer mit [close] freigeben (belegt mehrere GB RAM). */
-class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
+/**
+ * Lokales Sprachmodell. Immer mit [close] freigeben (belegt mehrere GB RAM).
+ * [nCtx]: feste Kontextlänge statt nach freiem RAM (Vorberechnung braucht nur wenig). [guard] = false: nicht am
+ * Absturzwächter teilnehmen (Vorberechnung im Hintergrund; wird sie beendet, soll das nächste Protokoll nicht
+ * als „abgestürzt“ sparsamer arbeiten).
+ */
+class LocalLlm(context: Context, private val set: ModelSet, nCtx: Int? = null, private val guard: Boolean = true) : AutoCloseable {
     private var handle: Long
     private val appContext: Context
     private val modelPath: String
@@ -67,7 +74,7 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
     init {
         LlamaNative.ensureInit(context)
         val path = ModelManager.file(set.llm.target).absolutePath
-        val ctx = contextFor(context, set, java.io.File(path).length())
+        val ctx = nCtx ?: contextFor(context, set, java.io.File(path).length())
         android.util.Log.i("ProtokollKI", "Lade Sprachmodell ${set.id} mit Kontext $ctx")
         // Freigegebene Spracherkennung und Audio wirklich zurückgeben, bevor mehrere GB geladen werden
         System.gc()
@@ -76,7 +83,7 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
         val fast = !crashed && fastAllowed(context, java.io.File(path))
         android.util.Log.i("ProtokollKI", "Schnellmodus: $fast")
         appContext = context.applicationContext
-        markRunning(appContext, true)
+        if (guard) markRunning(appContext, true)
         val t0 = System.currentTimeMillis()
         val freeBefore = freeMb(context)
         var h = LlamaNative.load(path, ctx, threads, fast)
@@ -91,9 +98,10 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
             "schnell=$fast, ${(System.currentTimeMillis() - t0) / 1000.0} s, Modell ${java.io.File(path).length() / 1048576} MB, " +
             "frei vorher $freeBefore MB, nachher ${freeMb(context)} MB")
         if (handle != 0L) runCatching {
-            // Vorberechnete Anweisungsteile (je ca. 40–70 MB): nur die vier neuesten behalten
-            val dir = java.io.File(context.cacheDir, "llm-prefix").apply { mkdirs() }
-            dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(4)?.forEach { it.delete() }
+            // Vorberechnete Anweisungsteile (je ca. 40–70 MB): nur die acht zuletzt benutzten behalten
+            // (llm_jni.cpp setzt beim Laden die Änderungszeit neu)
+            val dir = prefixDir(context)
+            dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(KEEP_PREFIXES)?.forEach { it.delete() }
             LlamaNative.setCacheDir(h, dir.absolutePath)
         }
         if (!fastOk) fastNow = false
@@ -111,6 +119,11 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
          * KV-Cache (8 Bit) bei Qwen3 4B/8B: ca. 75 KB je Token.
          */
         private const val PREFS = "llm_guard"
+
+        /** So viele vorberechnete Prompt-Anfänge bleiben liegen (Vorberechnung legt zwei je Sprache an). */
+        const val KEEP_PREFIXES = 8
+
+        fun prefixDir(context: Context) = java.io.File(context.cacheDir, "llm-prefix").apply { mkdirs() }
 
         /** Wachhund: so lange ohne Fortschritt gilt der Schnellmodus als hängend (normal: unter 40 s je 512 Tokens). */
         private const val STALL_MS = 180_000L
@@ -181,6 +194,10 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
 
     fun countTokens(text: String) = LlamaNative.countTokens(handle, text)
 
+    /** Dateien der vorberechneten Stufen, die [complete] mit diesem Prompt anlegt bzw. lädt. */
+    fun prefixFiles(system: String, user: String, cachePrefix: String): List<String> =
+        LlamaNative.prefixFiles(handle, system, user, cachePrefix).lines().filter { it.isNotBlank() }
+
     fun cancel() = LlamaNative.cancel(handle)
 
     /**
@@ -240,7 +257,7 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
             "neu geladen ohne Schnellmodus in ${(System.currentTimeMillis() - t0) / 1000.0} s")
         if (nh == 0L) throw LlmException("Das Sprachmodell konnte nicht neu geladen werden. Bitte erneut versuchen.")
         runCatching {
-            LlamaNative.setCacheDir(nh, java.io.File(appContext.cacheDir, "llm-prefix").absolutePath)
+            LlamaNative.setCacheDir(nh, prefixDir(appContext).absolutePath)
         }
         return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress)
     }
@@ -267,6 +284,6 @@ class LocalLlm(context: Context, private val set: ModelSet) : AutoCloseable {
 
     override fun close() {
         LlamaNative.free(handle)
-        markRunning(appContext, false)
+        if (guard) markRunning(appContext, false)
     }
 }

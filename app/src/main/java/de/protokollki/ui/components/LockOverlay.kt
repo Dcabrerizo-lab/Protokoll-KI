@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,14 +71,14 @@ fun LockOverlay(onUnlock: () -> Unit, error: String?) {
             }
             Spacer(Modifier.height(28.dp))
             Text(
-                "Protokoll KI ist gesperrt",
+                tr("Protokoll KI ist gesperrt"),
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Entsperren Sie mit Fingerabdruck, Gesichtserkennung oder Ihrer Geräte-PIN.",
+                tr("Entsperren Sie mit Fingerabdruck, Gesichtserkennung oder Ihrer Geräte-PIN."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center,
@@ -86,7 +87,7 @@ fun LockOverlay(onUnlock: () -> Unit, error: String?) {
             Button(onClick = onUnlock) {
                 Icon(Icons.Filled.Fingerprint, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Entsperren")
+                Text(tr("Entsperren"))
             }
             if (!error.isNullOrBlank()) {
                 Spacer(Modifier.height(16.dp))

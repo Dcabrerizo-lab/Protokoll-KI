@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,7 +117,7 @@ fun TermChipsEditor(
                         trailingIcon = {
                             Icon(
                                 Icons.Filled.Close,
-                                contentDescription = "„$t“ entfernen",
+                                contentDescription = trf("„{0}“ entfernen", t),
                                 modifier = Modifier.size(InputChipDefaults.IconSize),
                             )
                         },
@@ -144,7 +146,7 @@ fun TermChipsEditor(
             keyboardActions = KeyboardActions(onDone = { add(input); input = "" }),
             trailingIcon = {
                 IconButton(onClick = { add(input); input = "" }, enabled = input.isNotBlank()) {
-                    Icon(Icons.Filled.Add, contentDescription = "Hinzufügen")
+                    Icon(Icons.Filled.Add, contentDescription = tr("Hinzufügen"))
                 }
             },
         )
@@ -164,7 +166,7 @@ fun AgendaSheet(meetingId: String, onDismiss: (changed: Boolean) -> Unit) {
     val context = LocalContext.current
     val meeting = remember { MeetingRepository.get(meetingId) }
     val initial = remember { meeting?.agenda.orEmpty() }
-    val template = remember { meeting?.template ?: ProtocolTemplate.ALLGEMEIN }
+    val template = remember { meeting?.templateChoice ?: de.protokollki.data.TemplateChoice() }
     val formal = template.isFormal
     var items by remember { mutableStateOf(initial) }
     var input by remember { mutableStateOf("") }
@@ -229,29 +231,29 @@ fun AgendaSheet(meetingId: String, onDismiss: (changed: Boolean) -> Unit) {
                 Icon(Icons.Filled.FormatListNumbered, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    if (formal) "Sitzungsdaten & Tagesordnung" else "Tagesordnung",
+                    if (formal) tr("Sitzungsdaten & Tagesordnung") else tr("Tagesordnung"),
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
             if (formal) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Erscheinen im Kopf und im Unterschriftsfeld des Protokolls. Alles optional.",
+                    tr("Erscheinen im Kopf und im Unterschriftsfeld des Protokolls. Alles optional."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                DetailField(location, { location = it }, "Ort", Icons.Filled.Place, KeyboardCapitalization.Sentences)
+                DetailField(location, { location = it }, tr("Ort"), Icons.Filled.Place, KeyboardCapitalization.Sentences)
                 Spacer(Modifier.height(8.dp))
                 DetailField(chair, { chair = it }, chairRole(template), Icons.Filled.Person, KeyboardCapitalization.Words)
                 Spacer(Modifier.height(8.dp))
                 DetailField(minuteTaker, { minuteTaker = it }, MINUTE_TAKER_ROLE, Icons.Filled.EditNote, KeyboardCapitalization.Words)
                 Spacer(Modifier.height(20.dp))
-                Text("Tagesordnung", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Tagesordnung"), style = MaterialTheme.typography.titleSmall)
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Die KI gliedert das Protokoll nach diesen Punkten.",
+                tr("Die KI gliedert das Protokoll nach diesen Punkten."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -283,7 +285,7 @@ fun AgendaSheet(meetingId: String, onDismiss: (changed: Boolean) -> Unit) {
                             Spacer(Modifier.width(12.dp))
                             Text(top, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             IconButton(onClick = { save(items.filterIndexed { j, _ -> j != i }) }) {
-                                Icon(Icons.Filled.Close, contentDescription = "TOP ${i + 1} entfernen")
+                                Icon(Icons.Filled.Close, contentDescription = trf("TOP {0} entfernen", i + 1))
                             }
                         }
                     }
@@ -306,7 +308,7 @@ fun AgendaSheet(meetingId: String, onDismiss: (changed: Boolean) -> Unit) {
                     .fillMaxWidth()
                     .focusRequester(focus),
                 singleLine = true,
-                placeholder = { Text("TOP ${items.size + 1} eingeben …") },
+                placeholder = { Text(trf("TOP {0} eingeben …", items.size + 1)) },
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -317,12 +319,12 @@ fun AgendaSheet(meetingId: String, onDismiss: (changed: Boolean) -> Unit) {
                 }),
                 trailingIcon = {
                     IconButton(onClick = { addFrom(input); input = "" }, enabled = input.isNotBlank()) {
-                        Icon(Icons.Filled.Add, contentDescription = "Hinzufügen")
+                        Icon(Icons.Filled.Add, contentDescription = tr("Hinzufügen"))
                     }
                 },
             )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = finish, modifier = Modifier.fillMaxWidth()) { Text("Fertig") }
+            Button(onClick = finish, modifier = Modifier.fillMaxWidth()) { Text(tr("Fertig")) }
         }
     }
 }
@@ -345,7 +347,7 @@ private fun DetailField(
         trailingIcon = {
             if (value.isNotEmpty()) {
                 IconButton(onClick = { onChange("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = "„$label“ leeren")
+                    Icon(Icons.Filled.Close, contentDescription = trf("„{0}“ leeren", label))
                 }
             }
         },
@@ -404,12 +406,11 @@ fun SensitiveTermsSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.VisibilityOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
-                Text("Sensible Daten", style = MaterialTheme.typography.titleLarge)
+                Text(tr("Sensible Daten"), style = MaterialTheme.typography.titleLarge)
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Diese Namen und Begriffe werden beim anonymisierten Export ersetzt. " +
-                    "Telefonnummern, E-Mail-Adressen, IBAN, Geburtsdaten und Adressen werden automatisch geschwärzt.",
+                tr("Diese Namen und Begriffe werden beim anonymisierten Export ersetzt. Telefonnummern, E-Mail-Adressen, IBAN, Geburtsdaten und Adressen werden automatisch geschwärzt."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -417,12 +418,12 @@ fun SensitiveTermsSheet(
             TermChipsEditor(
                 terms = m.sensitiveTerms,
                 onChange = { setTerms(it) },
-                placeholder = "Name oder Begriff hinzufügen",
+                placeholder = tr("Name oder Begriff hinzufügen"),
             )
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Teilnehmende ebenfalls schwärzen?",
+                    tr("Teilnehmende ebenfalls schwärzen?"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -441,18 +442,18 @@ fun SensitiveTermsSheet(
             if (custom.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Zusätzlich aus den Einstellungen („Immer schwärzen“): " + custom.joinToString(", "),
+                    tr("Zusätzlich aus den Einstellungen („Immer schwärzen“): ") + custom.joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             Spacer(Modifier.height(18.dp))
-            Text("Vorschau", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Vorschau"), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             if (preview.isEmpty()) {
                 Text(
-                    "Im Moment würde nichts ersetzt.",
+                    tr("Im Moment würde nichts ersetzt."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -476,7 +477,7 @@ fun SensitiveTermsSheet(
                                     modifier = Modifier.weight(1f),
                                 )
                                 Icon(
-                                    Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "wird zu",
+                                    Icons.AutoMirrored.Filled.ArrowForward, contentDescription = tr("wird zu"),
                                     modifier = Modifier.padding(horizontal = 8.dp).size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -492,7 +493,7 @@ fun SensitiveTermsSheet(
                         }
                         if (preview.size > 40) {
                             Text(
-                                "… und ${preview.size - 40} weitere",
+                                trf("… und {0} weitere", preview.size - 40),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -504,7 +505,7 @@ fun SensitiveTermsSheet(
             FilledTonalButton(onClick = onShareAnonymized, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Share, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Anonymisiert als PDF teilen")
+                Text(tr("Anonymisiert als PDF teilen"))
             }
         }
     }

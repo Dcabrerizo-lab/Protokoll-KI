@@ -266,6 +266,26 @@ class TranscriptRulesTest {
     }
 
     @Test
+    fun recognizedTextWithPeriodsInsteadOfColons() {
+        // Spracherkennung: "beschließen wir." statt "beschließen wir:", Tage als "20." mit Punkt
+        val s = segs(0 to "Dann beschließen wir. Ab März wird die Tour Nord in zwei Touren aufgeteilt. Herr Wagner erstellt dafür einen Entwurf.",
+            1 to "Unter Verschiedenes. Ich schreibe bis zum 10. Januar einen Artikel für die Vereinszeitung.",
+            0 to "Dann vereinbaren wir. Frau Schmidt beantragt bis zum 20. Dezember die Höherstufung.")
+        assertEquals("Ab März wird die Tour Nord in zwei Touren aufgeteilt." to 0, TranscriptRules.explicitDecisions(s).single())
+        assertEquals(listOf("Er kommt am 3. Dezember.", "Das ist gut."), TranscriptRules.sentences("Er kommt am 3. Dezember. Das ist gut."))
+        assertEquals(listOf("Wir sind 7.", "Das reicht."), TranscriptRules.sentences("Wir sind 7. Das reicht."))
+        val c = TranscriptRules.commitments(s)
+        assertTrue(c.toString(), c.any { it.ref == 1 && it.sentence.contains("Artikel") })
+        assertEquals("Bis zum 10. Januar einen Artikel für die Vereinszeitung schreiben",
+            TranscriptRules.phraseTask(c.first { it.ref == 1 }.sentence))
+        assertTrue(c.toString(), c.any { it.ref == 2 && it.sentence.contains("Höherstufung") })
+        // Abstimmung ohne Doppelpunkt nach "stimmen wir ab"
+        val v = TranscriptRules.detectVotes(segs(0 to "Dann stimmen wir ab Sommerfest am 14. Juni mit einem Budget von 2000 Euro. " +
+            "Wer ist dafür? Fünf Stimmen. Wer ist dagegen? Eine Stimme. Damit ist der Antrag angenommen."))
+        assertEquals("Sommerfest am 14. Juni mit einem Budget von 2000 Euro", v.single().subject)
+    }
+
+    @Test
     fun weDecideButNotProcedure() {
         val s = segs(0 to "Danke. Dann bestellen wir bei der Firma Lindner.", 1 to "Dann schauen wir zuerst auf die Liste.",
             0 to "Gut, dann klären wir das nächste Woche. Dann treffen wir uns in vier Wochen wieder.")

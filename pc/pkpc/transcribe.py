@@ -166,6 +166,168 @@ def tokens_to_words(tokens, timestamps, durations, offset: float) -> list[Word]:
     return out
 
 
+GAP_MIN, GAP_SPEECH, GAP_PAD = 1.0, 0.5, 0.3   # wie TokenAlign in der App
+_SPEECH_RMS = 0.0079                           # -42 dBFS, wie AudioLevel.speechSeconds
+_FRAME = 400
+
+
+def speech_seconds(samples: np.ndarray, a: int, b: int) -> float:
+    """Sekunden mit Sprache (25-ms-Rahmen über -42 dBFS) zwischen Index a und b."""
+    seg = samples[max(0, a):min(b, len(samples))]
+    n = len(seg) // _FRAME
+    if n == 0:
+        return 0.0
+    rms = np.sqrt((seg[:n * _FRAME].astype(np.float64).reshape(n, _FRAME) ** 2).mean(axis=1))
+    return float((rms > _SPEECH_RMS).sum()) * _FRAME / RATE
+
+
+def silent_gaps(words: list[Word], start: float, end: float, min_gap: float = GAP_MIN) -> list[tuple[float, float]]:
+    """Lücken ohne Wort ab min_gap s (auch am Anfang und Ende)."""
+    out, prev = [], start
+    for w in words:
+        if w.start - prev >= min_gap:
+            out.append((prev, w.start))
+        prev = max(prev, w.end)
+    if end - prev >= min_gap:
+        out.append((prev, end))
+    return out
+
+
+def fill_gap(words: list[Word], gap: tuple[float, float], heard: list[Word]) -> list[Word]:
+    """Nachträglich erkannte Wörter einer Lücke einfügen, am Rand doppelte weglassen (wie TokenAlign.fillGap)."""
+    add = [w for w in heard if gap[0] <= (w.start + w.end) / 2 <= gap[1]]
+    if not add:
+        return words
+
+    def key(w: Word) -> str:
+        return "".join(c for c in w.text.lower() if c.isalnum())
+    before = [key(w) for w in words if w.end <= gap[0] + 1e-3][-4:]
+    after = [key(w) for w in words if w.start >= gap[1] - 1e-3][:4]
+    for k in range(min(4, len(add), len(after)), 0, -1):
+        if [key(w) for w in add[-k:]] == after[:k]:
+            add = add[:-k]
+            break
+    for k in range(min(4, len(add), len(before)), 0, -1):
+        if [key(w) for w in add[:k]] == before[-k:]:
+            add = add[k:]
+            break
+    return sorted(words + add, key=lambda w: w.start)
+
+
+def recognize_window(rec, piece: np.ndarray, offset: float) -> list[Word]:
+    """Ein Fenster erkennen (schon verstärkt); wortlose Lücken mit Sprache einzeln nachprüfen, weil das Modell
+    in langen Fenstern gelegentlich einen ganzen Satz auslässt (wie Transcriber.recognizeWindow)."""
+    def decode(x: np.ndarray, off: float) -> list[Word]:
+        st = rec.create_stream()
+        st.accept_waveform(RATE, x)
+        rec.decode_stream(st)
+        r = st.result
+        return tokens_to_words(list(r.tokens), list(r.timestamps), list(getattr(r, "durations", []) or []) or None, off)
+
+    words = decode(piece, offset)
+    for g0, g1 in silent_gaps(words, offset, offset + len(piece) / RATE):
+        a, b = int((g0 - offset) * RATE), int((g1 - offset) * RATE)
+        if speech_seconds(piece, a, b) < GAP_SPEECH:
+            continue
+        pa, pb = max(0, a - int(GAP_PAD * RATE)), min(len(piece), b + int(GAP_PAD * RATE))
+        if pb - pa < RATE // 4:
+            continue
+        words = fill_gap(words, (g0, g1), decode(piece[pa:pb], offset + pa / RATE))
+    return words
+
+
+_ADDRESS = {"herr", "herrn", "frau"}
+
+
+def _bare(t: str) -> str:
+    return t.strip("".join(c for c in set(t) if not (c.isalnum() or c == "-")))
+
+
+def unknown_addressed(words: list[Word], known: Callable[[str], bool]) -> list[int]:
+    """Indizes der großgeschriebenen Wörter direkt nach „Herr“/„Frau“, die known nicht kennt (wie TokenAlign)."""
+    out = []
+    for i in range(len(words) - 1):
+        b = _bare(words[i + 1].text)
+        if (_bare(words[i].text).lower() in _ADDRESS and words[i].text[-1:].isalpha()
+                and len(b) >= 2 and b[0].isupper() and not known(b)):
+            out.append(i + 1)
+    return out
+
+
+def context_pieces(words: list[Word], idx: int, max_len: float = 12.0) -> list[tuple[float, float]]:
+    """Ausschnitte zum Nachhören des Worts idx (wie TokenAlign.contextPieces)."""
+    def ends(k: int) -> bool:
+        return words[k].text[-1:] in ".?!"
+
+    def s_start(k: int) -> int:
+        while k > 0 and not ends(k - 1):
+            k -= 1
+        return k
+
+    def s_end(k: int) -> int:
+        while k < len(words) - 1 and not ends(k):
+            k += 1
+        return k
+    s = s_start(max(0, idx - 1))
+    e = s_end(idx)
+    before = s_start(s - 1) if s > 0 else s
+    after = s_end(e + 1) if e < len(words) - 1 else e
+    t = words[idx]
+
+    def piece(a: int, b: int) -> tuple[float, float]:
+        return (max(0.0, words[a].start - GAP_PAD, t.start - max_len / 2), min(words[b].end + GAP_PAD, t.end + max_len / 2))
+    out: list[tuple[float, float]] = []
+    for p in (piece(s, after), piece(before, after), piece(before, e)):
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def name_from_second_hearing(words: list[Word], idx: int, heard: list[Word],
+                             resolve: Callable[[str], str | None]) -> list[Word] | None:
+    """Hört der Ausschnitt an der Stelle idx „Herr/Frau <Name>“, ersetzt der Name das Wort (wie TokenAlign)."""
+    t = words[idx]
+    mid = (t.start + t.end) / 2
+    for m in range(len(heard) - 1):
+        if _bare(heard[m].text).lower() not in _ADDRESS:
+            continue
+        n = heard[m + 1]
+        if abs((n.start + n.end) / 2 - mid) > 0.7:
+            continue
+        b = _bare(n.text)
+        name = resolve(b)
+        if not name:
+            continue
+        last = idx
+        while last + 1 < len(words) and words[last + 1].start < n.end - 0.05:
+            last += 1
+        return words[:idx] + [Word(n.text.replace(b, name), t.start, max(words[last].end, n.end))] + words[last + 1:]
+    return None
+
+
+def hear_names_again(found: list[Word], names: list[str], recognize: Callable[[float, float], list[Word]],
+                     tries: dict[str, int]) -> list[Word]:
+    """Unbekannte Namen nach „Herr/Frau“ mit anderem Ausschnitt nachhören (wie Transcriber.hearNamesAgain)."""
+    from .vocabulary import name_for
+    if not names:
+        return found
+    out = found
+    for idx in reversed(unknown_addressed(found, lambda w: name_for(w, names) is not None)):
+        key = out[idx].text.lower()
+        if tries.get(key, 0) >= 2:
+            continue
+        fixed = None
+        for a, b in context_pieces(out, idx):
+            fixed = name_from_second_hearing(out, idx, recognize(a, b), lambda w: name_for(w, names))
+            if fixed is not None:
+                break
+        if fixed is not None:
+            out = fixed
+        else:
+            tries[key] = tries.get(key, 0) + 1
+    return out
+
+
 def speaker_at(t: float, turns: list[Turn]) -> int:
     if not turns:
         return 0
@@ -196,8 +358,13 @@ def words_to_segments(words: list[Word], turns: list[Turn], max_gap: float = 2.0
         last = cur[-1] if cur else None
         sentence_end = last is not None and last.text[-1] in ".?!"
         if last is not None and (spk != cur_spk or (w.start - last.end > max_gap and sentence_end)):
+            # „Herr“/„Frau“ beendet keinen Beitrag: mit dem Namen in den nächsten (wie TokenAlign.segments)
+            carry = cur.pop() if spk != cur_spk and len(cur) > 1 and last.text in ("Herr", "Herrn", "Frau") else None
             flush()
             cur = []
+            if carry is not None:
+                cur = [carry]
+                cur_spk = spk
         if not cur:
             cur_spk = spk
         cur.append(w)
@@ -236,13 +403,61 @@ def windows(total: float, quietest: Callable[[float, float], float], min_len: fl
     return out
 
 
+WINDOW_MAX = 25.0
+
+
+def turn_windows(turns: list[tuple[float, float]], total: float, pad: float = 0.2, max_len: float = WINDOW_MAX,
+                 quietest: Callable[[float, float], float] | None = None) -> list[tuple[float, float]]:
+    """Fenster je Sprecherabschnitt wie TokenAlign.turnWindows (nicht deutsche Besprechungen): Rand [pad] s in die
+    Pausen ohne Überlappung, Monologe in Stücke bis [max_len], mit [quietest] an der leisesten Stelle der letzten 10 s."""
+    ts = sorted([t for t in turns if t[1] > t[0]], key=lambda t: t[0])
+    out: list[tuple[float, float]] = []
+    for i, (s0, e0) in enumerate(ts):
+        prev_end = max(out[-1][1] if out else 0.0, ts[i - 1][1]) if i > 0 else 0.0
+        nxt = ts[i + 1][0] if i + 1 < len(ts) else total
+        s = max(s0 - pad, prev_end, 0.0)
+        e = min(e0 + pad, max(e0, (e0 + nxt) / 2), total)
+        if e - s <= 0.05:
+            continue
+        while e - s > max_len:
+            cut = min(max(quietest(s + max_len - 10, s + max_len), s + max_len - 10), s + max_len) \
+                if quietest else s + max_len
+            out.append((s, cut))
+            s = cut
+        out.append((s, e))
+    return out
+
+
+def join_overlapping(turns: list[Turn], min_gap: float = 0.1) -> list[tuple[float, float]]:
+    """Wie TokenAlign.joinOverlapping: Abschnitte ohne Pause dazwischen (Durcheinanderreden) in einem Fenster."""
+    out: list[tuple[float, float]] = []
+    for t in sorted(turns, key=lambda t: t.start):
+        if out and t.start - out[-1][1] < min_gap:
+            out[-1] = (out[-1][0], max(out[-1][1], t.end))
+        else:
+            out.append((t.start, t.end))
+    return out
+
+
+def parakeet_windows(samples: np.ndarray, chunks: list[Turn], language: str) -> list[tuple[float, float]]:
+    """Erkennungsfenster wie Transcriber.transcribeParakeet: Deutsch feste Fenster 15–25 s, andere Sprachen
+    (auch „automatisch“) je Sprecherabschnitt; nur Fenster mit Sprache."""
+    total = len(samples) / RATE
+    q = lambda a, b: _quietest(samples, a, b)  # noqa: E731
+    if language != "de" and chunks:
+        wins = turn_windows(join_overlapping(chunks), total, quietest=q)
+    else:
+        wins = windows(total, q)
+    return [w for w in wins if not chunks or any(c.end > w[0] and c.start < w[1] for c in chunks)]
+
+
 MERGE_ABOVE = 0.55   # wie TokenAlign.MERGE_ABOVE in der App
 
 
 def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float, float], np.ndarray | None],
                     iters: int = 3, merge_above: float = MERGE_ABOVE, min_speakers: int = 0) -> list[int]:
-    """Nachclustering wie in der App (TokenAlign.refineSpeakers): je Satz ein Stimm-Vektor, sehr ähnliche
-    Stimmen zusammenlegen, dann jeden Satz dem ähnlichsten Sprecher zuordnen."""
+    """Nachclustering wie in der App (TokenAlign.refineSpeakers): je Satz ein Stimm-Vektor, jeden Satz dem
+    ähnlichsten Sprecher zuordnen, sehr ähnliche Stimmen zusammenlegen, dann erneut zuordnen."""
     spk = [speaker_at((w.start + w.end) / 2, turns) for w in words]
     sents: list[range] = []
     start = 0
@@ -278,6 +493,23 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
             dur[lab[j]] = dur.get(lab[j], 0.0) + d
         return {k: c / max(1e-9, float(np.linalg.norm(c))) for k, c in cent.items()}, dur
 
+    def reassign():
+        for _ in range(iters):
+            cent, _ = centroids()
+            if len(cent) < 2:
+                break
+            changed = False
+            for j, (v, _) in embs.items():
+                k = max(cent, key=lambda c: float(cent[c] @ v))
+                if k != lab[j]:
+                    lab[j] = k
+                    changed = True
+            if not changed:
+                break
+
+    # Erst zuordnen: Grenzfehler der Sprechererkennung verfälschen sonst die Mittelwerte kurzer Stimmen
+    if merge_above > 0:
+        reassign()
     while merge_above > 0:
         cent, dur = centroids()
         if len(cent) < 2 or len(cent) <= min_speakers:
@@ -292,19 +524,8 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
         if best < merge_above:
             break
         keep, gone = pair if dur[pair[0]] >= dur[pair[1]] else (pair[1], pair[0])
-        lab = [keep if x == gone else x for x in lab]
-    for _ in range(iters):
-        cent, _ = centroids()
-        if len(cent) < 2:
-            break
-        changed = False
-        for j, (v, _) in embs.items():
-            k = max(cent, key=lambda c: float(cent[c] @ v))
-            if k != lab[j]:
-                lab[j] = k
-                changed = True
-        if not changed:
-            break
+        lab[:] = [keep if x == gone else x for x in lab]
+    reassign()
     out = list(spk)
     for j, r in enumerate(sents):
         for i in r:
@@ -314,8 +535,12 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
 
 def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
                         on_progress: Callable[[int, int, list[Segment]], bool],
-                        expected_speakers: int = 0) -> list[Segment]:
-    """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen."""
+                        expected_speakers: int = 0, names: list[str] | None = None,
+                        words_out: list[Word] | None = None, gain: float | None = None,
+                        language: str = "de") -> list[Segment]:
+    """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen.
+    [words_out] erhält die Wörter mit Zeitstempeln (für den zweiten Fachbegriff-Durchgang).
+    [gain]: feste Verstärkung statt Pegelangleich über die ganze Aufnahme (Spur mit langen stummen Stellen)."""
     import sherpa_onnx as so
     rec = so.OfflineRecognizer.from_transducer(
         encoder=str(catalog.path("parakeet-encoder.int8.onnx")),
@@ -324,24 +549,25 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
         tokens=str(catalog.path("parakeet-tokens.txt")),
         num_threads=_threads(), decoding_method="greedy_search", model_type="nemo_transducer",
     )
-    total = len(samples) / RATE
-    wins = [w for w in windows(total, lambda a, b: _quietest(samples, a, b))
-            if not chunks or any(c.end > w[0] and c.start < w[1] for c in chunks)]
-    g = audio.gain(samples)  # Pegelangleich wie in der App (leise Aufnahmen)
+    wins = parakeet_windows(samples, chunks, language)
+    g = audio.gain(samples) if gain is None else gain  # Pegelangleich wie in der App (leise Aufnahmen)
     g = 1.0 if 0.9 <= g <= 1.1 else g
-    words: list[Word] = []
+    words: list[Word] = words_out if words_out is not None else []
     segments: list[Segment] = []
+    tries: dict[str, int] = {}
+
+    def again(fa: float, fb: float) -> list[Word]:
+        a = min(max(int(fa * RATE), 0), len(samples))
+        b = min(max(int(fb * RATE), a), len(samples))
+        piece = samples[a:b] if g == 1.0 else np.clip(samples[a:b] * g, -1, 1).astype(np.float32)
+        return recognize_window(rec, piece, a / RATE) if b - a >= RATE // 4 else []
+
     for i, (wa, wb) in enumerate(wins):
         a = min(max(int(wa * RATE), 0), len(samples))
         b = min(max(int(wb * RATE), a), len(samples))
         if b - a >= RATE // 4:
-            st = rec.create_stream()
             piece = samples[a:b] if g == 1.0 else np.clip(samples[a:b] * g, -1, 1).astype(np.float32)
-            st.accept_waveform(RATE, piece)
-            rec.decode_stream(st)
-            r = st.result
-            words += tokens_to_words(list(r.tokens), list(r.timestamps),
-                                     list(getattr(r, "durations", []) or []) or None, wa)
+            words += hear_names_again(recognize_window(rec, piece, wa), names or [], again, tries)
         segments = [Segment(x.speaker_id, x.start, x.end, clean(x.text))
                     for x in words_to_segments(words, chunks, renumber=False)]
         segments = [x for x in segments if x.text]
@@ -376,9 +602,11 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
 
 def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, language: str,
                on_progress: Callable[[int, int, list[Segment]], bool],
-               expected_speakers: int = 0) -> list[Segment]:
+               expected_speakers: int = 0, names: list[str] | None = None,
+               words_out: list[Word] | None = None, gain: float | None = None) -> list[Segment]:
     if whisper_prefix == "parakeet":
-        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers)
+        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers, names, words_out,
+                                   gain=gain, language=language)
     rec = Recognizer(whisper_prefix, language)
     segments: list[Segment] = []
     for i, c in enumerate(chunks):

@@ -11,6 +11,10 @@ on:
         description: "Ultra (Qwen3-8B, langsam) mitbewerten"
         type: boolean
         default: true
+      gruppe:
+        description: "Optional: nur diese Szenariogruppe (z. B. en für die englischen Szenarien)"
+        required: false
+        default: ""
   push:
     branches: [quality-tune]
     paths:
@@ -92,7 +96,7 @@ jobs:
           PK_NO_THINK: ${{ matrix.nothink }}
           PK_STAGE: ${{ startsWith(matrix.stage, 'ultra') && 'ultra' || matrix.stage }}
           PK_VARIANTS: ${{ matrix.variant }}
-          PK_GROUP: ${{ matrix.group }}
+          PK_GROUP: ${{ matrix.group || inputs.gruppe }}
         run: ./gradlew --no-daemon -q -p scripts/quality/eval run --args="$RUNNER_TEMP/scenarios.json $GITHUB_WORKSPACE/result.jsonl"
       - name: Bewertung
         if: always() && env.SKIP != 'true'

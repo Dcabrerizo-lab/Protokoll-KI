@@ -33,6 +33,11 @@ class ProtocolParsingTest {
     fun splitRefVariants() {
         assertEquals("Text." to 5, ProtocolGenerator.splitRef("Text. [5]", 10))
         assertEquals("Text." to 5, ProtocolGenerator.splitRef("Text [5].", 10))
+        // vom Muster abgeschriebener Platzhalter fällt weg, anderer Klammerinhalt bleibt
+        assertEquals("Angebote bis Freitag einholen" to -1,
+            ProtocolGenerator.splitRef("Angebote bis Freitag einholen [Zeilennummer]", 10))
+        assertEquals("Angebote einholen" to 3, ProtocolGenerator.splitRef("Angebote einholen [Nr.] [3]", 10))
+        assertEquals("Zitat [sic]" to -1, ProtocolGenerator.splitRef("Zitat [sic]", 10))
         assertEquals("Text." to 1, ProtocolGenerator.splitRef("Text. [1–3]", 10))
         assertEquals("Text" to -1, ProtocolGenerator.splitRef("Text", 10))
         assertEquals("Text" to -1, ProtocolGenerator.splitRef("Text [12]", 10))

@@ -12,7 +12,9 @@ from datetime import datetime
 from typing import Callable, Protocol
 
 from . import dates
-from .model import Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
+from . import context
+from .model import MeetingNote, Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
+from .templates import CustomTemplate, Section, clean_title
 
 
 class LlmError(Exception):
@@ -91,9 +93,11 @@ TEMPLATE_RULES = {
     "FALLBESPRECHUNG": """Vorlage Fallbesprechung: Je besprochenem Fall (Klient, Patient, Bewohner) ein Thema mit dem Titel "Fall: <Name oder Kürzel wie im Gespräch>". Punkte, soweit besprochen, in dieser Reihenfolge und mit diesen Anfängen: "Ausgangslage: …", "Einschätzung: …", "Vereinbarte Maßnahmen: …", "Nächste Überprüfung: …". Fachlich und wertschätzend formulieren, keine Vermutungen.""",
     "UEBERGABE": """Vorlage Übergabe: Je Person (Klient, Patient, Bewohner) ein Thema mit dem Namen als Titel. Punkte, soweit genannt: "Befinden: …", "Besonderheiten: …", "Pflege/Medikation: …", "Für den nächsten Dienst: …". Allgemeine Informationen unter dem Titel "Allgemein". Kurz und eindeutig.""",
     "VEREINSSITZUNG": """Vorlage Vereinssitzung: Formales Sitzungsprotokoll. Erstes Thema "Eröffnung und Formalien" (Begrüßung, Beschlussfähigkeit, Genehmigung der Tagesordnung und des letzten Protokolls), soweit erwähnt. Jede Abstimmung gehört in "beschluesse" im Format "<Beschlusstext> – Abstimmung: X Ja, Y Nein, Z Enthaltungen, angenommen." bzw. "… einstimmig angenommen." oder "… abgelehnt.". Zahlen nur, wenn sie genannt wurden.""",
+    "GREMIENSITZUNG": """Vorlage Betriebsrats-/MAV-Sitzung: Formale Sitzungsniederschrift. Erstes Thema "Eröffnung und Formalien" (ordnungsgemäße Ladung, Anwesenheit, Beschlussfähigkeit, Genehmigung der Tagesordnung und der letzten Niederschrift), soweit erwähnt. Danach je Tagesordnungspunkt ein Thema. Jeder Beschluss gehört in "beschluesse" im Format "<Beschlusstext> – Abstimmung: X Ja, Y Nein, Z Enthaltungen, angenommen." bzw. "… einstimmig angenommen." oder "… abgelehnt.". Bei beteiligungspflichtigen Maßnahmen (z. B. Einstellung, Versetzung, Kündigung, Betriebs- oder Dienstvereinbarung) die Entscheidung des Gremiums nennen: Zustimmung, Zustimmungsverweigerung mit Grund oder Einwendungen. Zahlen und Gründe nur, wenn sie genannt wurden.""",
     "HILFEPLANGESPRAECH": """Vorlage Hilfeplangespräch (§ 36 SGB VIII): Themen mit diesen Titeln, soweit besprochen: "Ausgangslage und Verlauf", "Sichtweisen der Beteiligten", "Ziele", "Vereinbarte Hilfen", "Zuständigkeiten", "Nächster Termin". Ziele konkret und überprüfbar, Hilfen mit Art und Umfang, Zuständigkeiten mit Name oder Stelle, den nächsten Termin mit Datum bzw. Zeitangabe. Das Kind bzw. die jugendliche Person nur mit Vornamen oder Kürzel wie im Gespräch nennen. Fachlich und wertschätzend formulieren, keine Vermutungen.""",
     "TEAMSITZUNG": """Vorlage Teamsitzung: Ein Thema je besprochenem Punkt, in zeitlicher Reihenfolge, mit kurzem sachlichem Titel. Absprachen, die für alle gelten, gehören in "beschluesse". Termine immer mit Datum bzw. Zeitangabe nennen.""",
     "ELTERNGESPRAECH": """Vorlage Elterngespräch: Themen mit diesen Titeln, soweit besprochen: "Anlass", "Sichtweise der Fachkräfte", "Sichtweise der Eltern", "Vereinbarungen", "Nächster Termin". Sichtweisen getrennt und neutral wiedergeben. Jede Vereinbarung auch in "beschluesse". Wertschätzend formulieren, keine Bewertung von Eltern oder Kind.""",
+    "TELEFONAT": """Vorlage Telefonat/Gesprächsnotiz: Gespräch zwischen zwei Personen. Themen mit diesen Titeln, soweit besprochen: "Anlass und Anliegen", "Besprochene Punkte", "Absprachen", "Rückruf und nächste Schritte". Bei jeder Aussage und Zusage klar angeben, welche der beiden Personen sie macht. Telefonnummern, Termine und Fristen genau so übernehmen, wie sie genannt wurden.""",
     "SUPERVISION": """Vorlage Supervision: Je Fall oder Anliegen ein Thema mit dem Titel "Fall: <Kürzel>" bzw. "Anliegen: <kurzer Titel>". Punkte, soweit besprochen: "Fragestellung: …", "Erkenntnisse: …", "Nächste Schritte: …". Klienten, Patienten und Bewohner nie mit vollem Namen, nur mit Kürzel (z. B. "Frau M."). Persönliches aus dem Team nur sinngemäß und ohne Wertung.""",
 }
 
@@ -119,22 +123,21 @@ TASKS_PROMPT = """Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart,
 Transkript:
 %s"""
 
-JSON_STRING = (
-    'string ::= "\\"" ( [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" (["\\\\/bfnrt] | "u" [0-9a-fA-F]{4}) )* "\\""\n'
-    'ws ::= [ \\t\\n]{0,20}\n'
-    'strlist ::= "[" ws ( string ws ("," ws string ws)* )? "]"\n'
-    'tasks ::= "[" ws ( task ws ("," ws task ws)* )? "]"\n'
-    'task ::= "{" ws "\\"aufgabe\\":" ws string ws "," ws "\\"verantwortlich\\":" ws string ws "," ws "\\"frist\\":" ws string ws "}"\n'
-    'tail ::= "," ws "\\"erledigte_aufgaben\\":" ws strlist ws "," ws "\\"sensible_daten\\":" ws strlist ws\n'
-)
+# Feste Form (Einrückung zwei Leerzeichen) wie in der App: dort spult llm_jni.cpp die eindeutig vorgegebenen
+# Teile vor. llama-server kennt das Vorspulen nicht; die Form bleibt trotzdem gleich (wortgleich mit der App).
+JSON_STRING = r"""string ::= "\"" ( [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}) )* "\""
+strlist ::= "[]" | "[\n    " string (",\n    " string)* "\n  ]"
+punktliste ::= "[]" | "[\n        " string (",\n        " string)* "\n      ]"
+tasks ::= "[]" | "[\n    " task (",\n    " task)* "\n  ]"
+task ::= "{\n      \"aufgabe\": " string ",\n      \"verantwortlich\": " string ",\n      \"frist\": " string "\n    }"
+tail ::= ",\n  \"erledigte_aufgaben\": " strlist ",\n  \"sensible_daten\": " strlist"""
 
-SUMMARY_GRAMMAR = (
-    'root ::= "{" ws "\\"zusammenfassung\\":" ws string ws "," ws "\\"themen\\":" ws themen ws "," ws "\\"beschluesse\\":" ws strlist ws "," ws "\\"offene_punkte\\":" ws strlist ws "," ws "\\"aufgaben\\":" ws tasks ws tail "}"\n'
-    'themen ::= "[" ws ( thema ws ("," ws thema ws)* )? "]"\n'
-    'thema ::= "{" ws "\\"titel\\":" ws string ws "," ws "\\"punkte\\":" ws strlist ws "}"'
-) + "\n" + JSON_STRING
+SUMMARY_GRAMMAR = r"""root ::= "{\n  \"zusammenfassung\": " string ",\n  \"themen\": " themen ",\n  \"beschluesse\": " strlist ",\n  \"offene_punkte\": " strlist ",\n  \"aufgaben\": " tasks tail "\n}"
+themen ::= "[\n    " thema (",\n    " thema)* "\n  ]"
+thema ::= "{\n      \"titel\": " string ",\n      \"punkte\": " punktliste "\n    }"
+""" + JSON_STRING
 
-TASKS_GRAMMAR = 'root ::= "{" ws "\\"aufgaben\\":" ws tasks ws tail "}"' + "\n" + JSON_STRING
+TASKS_GRAMMAR = r'root ::= "{\n  \"aufgaben\": " tasks tail "\n}"' + "\n" + JSON_STRING
 
 
 def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEMEIN",
@@ -152,23 +155,82 @@ def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEME
     return out
 
 
+CUSTOM_RULE_HEAD = """Gliedere "themen" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:"""
+
+CUSTOM_RULE_TAIL = """Je Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: "punkte": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel."""
+
+NO_ENTRY = "Keine Angaben."
+
+# Besprechung in einer weiteren Sprache (nicht Deutsch/Englisch): Protokoll in derselben Sprache (nur PC/Hausserver)
+LANGUAGE_RULE = """Sprache: Das Gespräch wurde auf %s geführt. Schreibe alle Texte im JSON ("zusammenfassung", "titel", "punkte", "beschluesse", "offene_punkte", "aufgabe") auf %s. Namen, Zahlen und Zeitangaben unverändert übernehmen."""
+
+
+def custom_rule(t: CustomTemplate) -> str | None:
+    """Regel einer eigenen Vorlage (wie customRule in der App); steht hinter dem gleichbleibenden Prompt-Anfang."""
+    secs = t.used_sections
+    if not secs:
+        return None
+    out = f"Vorlage „{clean_title(t.name)}“: {CUSTOM_RULE_HEAD}"
+    for i, sec in enumerate(secs):
+        out += f'\n{i + 1}. "{sec.title}"'
+        if sec.hint:
+            out += f": {sec.hint}"
+    return out + "\n" + CUSTOM_RULE_TAIL
+
+
+def template_head(rule: str | None, header: str) -> str:
+    return header if rule is None else f"{rule}\n\n{header}"
+
+
+def sections_grammar(sections: list[Section]) -> str:
+    """Abschnitte mit festem Titel in fester Reihenfolge, danach beliebig viele weitere Themen."""
+    themen = next(line for line in SUMMARY_GRAMMAR.split("\n") if line.startswith("themen ::="))
+    fixed = r' ",\n    " '.join(f"abschnitt{i + 1}" for i in range(len(sections)))
+    rule = r'themen ::= "[\n    " ' + fixed + r' (",\n    " thema)* "\n  ]"'
+    for i, sec in enumerate(sections):
+        rule += (f"\nabschnitt{i + 1} ::= " + r'"{\n      \"titel\": \"' + sec.title
+                 + r'\",\n      \"punkte\": " punktliste "\n    }"')
+    return SUMMARY_GRAMMAR.replace(themen, rule)
+
+
+def align_sections(s: Summary, sections: list[Section], no_entry: str = NO_ENTRY) -> Summary:
+    """Themen in die Abschnitte der Vorlage bringen; leere Abschnitte mit NO_ENTRY, weitere Themen danach."""
+    def key(t: str) -> str:
+        return t.lower().strip().rstrip(":.").strip()
+    points: list[list[str]] = [[] for _ in sections]
+    refs: list[list[int]] = [[] for _ in sections]
+    rest: list[Topic] = []
+    for t in s.topics:
+        i = next((i for i, sec in enumerate(sections) if key(sec.title) == key(t.title)), -1)
+        if i < 0:
+            if t.points:
+                rest.append(t)
+            continue
+        for j, p in enumerate(t.points):
+            if p.strip():
+                points[i].append(p)
+                refs[i].append(t.refs[j] if j < len(t.refs) else -1)
+    fixed = [Topic(sec.title, points[i] or [no_entry], refs[i] if points[i] else [-1])
+             for i, sec in enumerate(sections)]
+    return Summary(s.overview, fixed + rest, s.decisions, s.open_points, s.decision_refs, s.open_point_refs)
+
+
 class Cancelled(LlmError):
     def __init__(self):
         super().__init__("Abgebrochen")
 
 
-WS_FULL = "ws ::= [ \\t\\n]{0,20}"
-
-
 def compact(grammar: str) -> str:
-    """JSON ohne Einrückung (wie die App bei „Kompakt“): weniger Tokens, das kleine Modell
+    """Dieselbe Grammatik in einer Zeile (wie die App bei „Kompakt“): weniger Tokens, das kleine Modell
     wiederholt sich seltener (Bewertung 26.11.)."""
-    return grammar.replace(WS_FULL, "ws ::= [ ]?")
+    return re.sub(r"(,?)\\n *", lambda m: ", " if m.group(1) else "", grammar)
 
 
 class ProtocolGenerator:
-    def __init__(self, model: TextModel, compact_json: bool = False):
+    def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de"):
         self.model = model
+        self.compact_json = compact_json
+        self.language = language          # Besprechungssprache: "de" (Standard) oder "en"
         self.summary_grammar = compact(SUMMARY_GRAMMAR) if compact_json else SUMMARY_GRAMMAR
         self.tasks_grammar = compact(TASKS_GRAMMAR) if compact_json else TASKS_GRAMMAR
 
@@ -176,11 +238,18 @@ class ProtocolGenerator:
                  speakers: list[Speaker], want_summary: bool, agenda: list[str] | None = None,
                  open_tasks: list[OpenTask] | None = None, template: str = "ALLGEMEIN",
                  vocabulary: list[str] | None = None,
+                 custom: CustomTemplate | None = None,
                  highlights: list[float] | None = None,
-                 progress: Callable[[float, str], bool] = lambda f, t: True) -> Result:
+                 progress: Callable[[float, str], bool] = lambda f, t: True,
+                 notes: list[MeetingNote] | None = None) -> Result:
         agenda = agenda or []
         open_tasks = open_tasks or []
         vocabulary = vocabulary or []
+        notes = notes or []
+        if self.language == "en":
+            from . import english
+            return english.generate(self, title, date_millis, segments, speakers, want_summary, agenda, open_tasks,
+                                    template, vocabulary, custom, progress, highlights or [], notes)
         names = {s.id: s.name for s in speakers}
 
         def name_of(i: int) -> str:
@@ -194,8 +263,12 @@ class ProtocolGenerator:
         dt = datetime.fromtimestamp(date_millis / 1000)
         date_text = f"{_WEEKDAY_LONG[dt.weekday()]}, {dt:%d.%m.%Y}"
         tpl = template_of(template)
+        sections = custom.used_sections if custom is not None else []
+        base = custom.base if custom is not None else tpl.name
         header = f"Besprechung: {title}\nDatum: {date_text}\nTeilnehmende: {', '.join(participants)}"
-        if tpl.name != "ALLGEMEIN":
+        if custom is not None:
+            header += f"\nArt: {clean_title(custom.name)}"
+        elif tpl.name != "ALLGEMEIN":
             header += f"\nArt: {tpl.label}"
         if vocabulary:
             header += "\nRichtige Schreibweise von Namen und Fachbegriffen: " + ", ".join(vocabulary[:60])
@@ -204,7 +277,12 @@ class ProtocolGenerator:
         if open_tasks:
             header += "\nOffene Aufgaben aus früheren Besprechungen:\n" + \
                 "".join(f"{t.key}: {t.text} ({t.owner})\n" for t in open_tasks)
+        # Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
+        block = context.prompt_block(notes, segments, "de")
+        if block:
+            header += "\n" + block
         header = header.rstrip()
+        head = template_head(custom_rule(custom) if custom is not None else None, header)
 
         # Platz für Systemprompt, Anweisungen und Antwort freihalten
         # Antwortlängen passend zum Kontext (bei kleinem Kontext sonst "Text zu lang")
@@ -212,7 +290,7 @@ class ProtocolGenerator:
         summary_max = min(2600, ctx // 3)
         notes_max = min(1000, ctx // 5)
         tasks_max = min(1400, ctx // 4)
-        reserve = summary_max + 900 + self.model.count_tokens(header)
+        reserve = summary_max + 900 + self.model.count_tokens(head)
         budget = max(1500, self.model.context_size - reserve)
         chunks = self.chunk(lines, budget)
 
@@ -226,7 +304,19 @@ class ProtocolGenerator:
         def inner(label: str):
             return lambda f: prog(label, f)
 
-        extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name, bool(marked))
+        if custom is None:
+            extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name, bool(marked))
+            s_grammar = self.summary_grammar
+        else:
+            # Vorlagen-Regel steht hinter dem gleichbleibenden Anfang: der bleibt der von „Allgemein“
+            extras = extra_rules(bool(agenda) and not sections, bool(open_tasks), "ALLGEMEIN", bool(marked))
+            s_grammar = self.summary_grammar
+            if sections:
+                g = sections_grammar(sections)
+                s_grammar = compact(g) if self.compact_json else g
+        if self.language not in ("de", "en", "", "auto"):
+            from .versions import language_name
+            extras += "\n" + LANGUAGE_RULE % (language_name(self.language), language_name(self.language))
         notes_header = header + "\n" + HIGHLIGHT_NOTES_RULE if marked else header
         raws: list[str] = []
         if want_summary:
@@ -250,12 +340,12 @@ class ProtocolGenerator:
             fitted = material
             for _ in range(12):
                 tokens = self.model.count_tokens(SYSTEM) + \
-                    self.model.count_tokens(SUMMARY_PROMPT % (extras, header, fitted))
+                    self.model.count_tokens(SUMMARY_PROMPT % (extras, head, fitted))
                 if tokens + summary_max + 64 <= ctx:
                     break
                 fitted = shorten_evenly(fitted, 0.8)
-            raws.append(self.model.complete(SYSTEM, SUMMARY_PROMPT % (extras, header, fitted),
-                                            summary_max, 0.2, self.summary_grammar, inner(label)))
+            raws.append(self.model.complete(SYSTEM, SUMMARY_PROMPT % (extras, head, fitted),
+                                            summary_max, 0.2, s_grammar, inner(label)))
             state["step"] += 1
         else:
             for i, c in enumerate(chunks):
@@ -288,6 +378,8 @@ class ProtocolGenerator:
                 summary = parse_summary(raws[0], n)
             except Exception:
                 summary = Summary()
+            if sections:
+                summary = align_sections(summary, sections)
         tasks = []
         for r in raws:
             for t in safe_tasks(r):
@@ -305,8 +397,10 @@ class ProtocolGenerator:
                 pass
         completed = [t for t in open_tasks if t.key in done_keys]
         final_tasks = dedupe(tasks)
+        if want_summary:
+            summary = context.ensure_highlights(summary, segments, marked, final_tasks, "de")
         sens = [s for r in raws for s in parse_sensitive(r, participants)]
-        if tpl.concerns_clients:
+        if template_of(base).concerns_clients:
             sens += addressed_clients(segments, final_tasks)
         progress(1.0, "Fertig")
         return Result(summary, final_tasks, completed,
@@ -400,6 +494,8 @@ def locate_ref(task_text: str, segments: list[Segment]) -> int:
 
 _MARK_TAG = re.compile(r"\s*\[MARKIERT\]")
 _REF = re.compile(r"\s*\[(\d{1,5})(?:\s*[,;–-]\s*\d{1,5})*]")
+# Vom Muster im Prompt abgeschrieben statt ausgefüllt (wie ProtocolGenerator.PLACEHOLDER)
+_PLACEHOLDER = re.compile(r"\s*\[(?:zeilennummer|zeilen-nr\.?|zeile|nr\.?|nummer|quelle)]", re.I)
 
 
 def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
@@ -409,7 +505,7 @@ def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
         if ref < 0 and 0 <= idx < segment_count:
             ref = idx
     # Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
-    text = re.sub(r"\s+([.,;:!?])", r"\1", _REF.sub("", _MARK_TAG.sub("", raw))).strip()
+    text = re.sub(r"\s+([.,;:!?])", r"\1", _PLACEHOLDER.sub("", _REF.sub("", _MARK_TAG.sub("", raw)))).strip()
     return text, ref
 
 

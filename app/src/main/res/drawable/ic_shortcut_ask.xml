@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Shortcut „Fragen“ -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF4F46E5"
+        android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.5,13C17.36,13 14,16.36 14,20.5s3.36,7.5 7.5,7.5c1.6,0 3.08,-0.5 4.3,-1.36L31.17,32 33,30.17l-5.36,-5.37c0.86,-1.22 1.36,-2.7 1.36,-4.3C29,16.36 25.64,13 21.5,13zM21.5,15.5c2.77,0 5,2.23 5,5s-2.23,5 -5,5 -5,-2.23 -5,-5 2.23,-5 5,-5z" />
+</vector>

@@ -19,6 +19,7 @@ object MeetingRepository {
 
     fun init(context: Context) {
         if (::root.isInitialized) return
+        runCatching { Signer.init(context) }
         root = File(context.filesDir, "meetings").apply { mkdirs() }
         rawStatus.clear()
         val loaded = root.listFiles().orEmpty().mapNotNull { dir ->
@@ -70,6 +71,7 @@ object MeetingRepository {
             createdAt = System.currentTimeMillis(),
             audioFile = File(dirFor(id), "audio.wav").absolutePath,
             status = status,
+            language = AppSettings.state.value.language,
         )
         save(m)
         return m
@@ -85,9 +87,13 @@ object MeetingRepository {
      * bleibt die alte meeting.json vollständig erhalten statt abgeschnitten (die Besprechung
      * wäre sonst beim nächsten Start verschwunden). Ist der Speicher voll, bleibt der Stand im
      * Arbeitsspeicher erhalten und die App stürzt nicht ab.
+     *
+     * Vorher: Sperre freigegebener Protokolle und Versionsverlauf ([Freigabe], [History]); [action] und
+     * [note] beschreiben die Änderung im Verlauf (sonst abgeleitet).
      */
     @Synchronized
-    fun save(m: Meeting) {
+    fun save(m0: Meeting, action: String? = null, note: String = "") {
+        val m = withHistory(get(m0.id), m0, action, note)
         _meetings.value = (_meetings.value.filterNot { it.id == m.id } + m)
             .sortedByDescending { it.createdAt }
         try {
@@ -105,13 +111,27 @@ object MeetingRepository {
 
     /** Atomar ändern. Fortschritt wird nur im Speicher gehalten, nicht jedes Mal geschrieben. */
     @Synchronized
-    fun update(id: String, persist: Boolean = true, change: (Meeting) -> Meeting): Meeting? {
+    fun update(id: String, persist: Boolean = true, action: String? = null, note: String = "",
+               change: (Meeting) -> Meeting): Meeting? {
         val current = get(id) ?: return null
-        val updated = change(current)
-        if (persist) save(updated) else {
+        val changed = change(current)
+        if (persist) save(changed, action, note) else {
+            val updated = runCatching { Freigabe.guard(current, changed) }.getOrDefault(changed)
             _meetings.value = _meetings.value.map { if (it.id == id) updated else it }
+            return updated
         }
-        return updated
+        return get(id)
+    }
+
+    /** Sperre, Verlauf und Rücksetzen bei Inhaltsänderung; ein Fehler darin verhindert nie das Speichern. */
+    private fun withHistory(old: Meeting?, new: Meeting, action: String?, note: String): Meeting = runCatching {
+        val by = Signer.name()
+        val now = System.currentTimeMillis()
+        val guarded = Freigabe.guard(old, new)
+        Freigabe.resetOnChange(old, History.track(old, guarded, by, now, action, note), by, now)
+    }.getOrElse {
+        android.util.Log.w("MeetingRepository", "Verlauf nicht aktualisiert: $it")
+        new
     }
 
     @Synchronized

@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -22,6 +24,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CalendarToday
@@ -37,12 +42,14 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Topic
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -88,6 +95,8 @@ fun LazyListScope.summaryItems(
     onGenerate: () -> Unit,
     onCite: (Int) -> Unit = {},
     onEditAgenda: (() -> Unit)? = null,
+    onOpenMindmap: (() -> Unit)? = null,
+    onEdit: ((EditRequest) -> Unit)? = null,
 ) {
     val s = m.summary
     if (m.agenda.isNotEmpty()) {
@@ -97,20 +106,27 @@ fun LazyListScope.summaryItems(
         item(key = "sumEmpty") {
             EmptyState(
                 icon = Icons.Filled.AutoAwesome,
-                title = if (m.isBusy) "Protokoll wird erstellt …" else "Noch keine Zusammenfassung",
+                title = if (m.isBusy) tr("Protokoll wird erstellt …") else tr("Noch keine Zusammenfassung"),
                 message = when {
-                    m.isBusy -> "Die KI arbeitet gerade offline auf Ihrem Gerät. Das Ergebnis erscheint hier automatisch."
-                    m.segments.isEmpty() -> "Sobald das Transkript fertig ist, entsteht hier das Ergebnisprotokoll mit Themen, Beschlüssen und offenen Punkten."
-                    else -> "Für diese Besprechung gibt es noch kein Ergebnisprotokoll."
+                    m.isBusy -> tr("Die KI arbeitet gerade offline auf Ihrem Gerät. Das Ergebnis erscheint hier automatisch.")
+                    m.segments.isEmpty() -> tr("Sobald das Transkript fertig ist, entsteht hier das Ergebnisprotokoll mit Themen, Beschlüssen und offenen Punkten.")
+                    else -> tr("Für diese Besprechung gibt es noch kein Ergebnisprotokoll.")
                 },
                 action = if (canGenerate && m.segments.isNotEmpty() && !m.isBusy) {
                     {
-                        FilledTonalButton(onClick = onGenerate) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Zusammenfassung erstellen")
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            FilledTonalButton(onClick = onGenerate) {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(tr("Zusammenfassung erstellen"))
+                            }
+                            if (onEdit != null) {
+                                TextButton(onClick = { onEdit(EditRequest.Overview) }) { Text(tr("Selbst schreiben")) }
+                            }
                         }
                     }
+                } else if (onEdit != null && !m.isBusy && m.segments.isNotEmpty()) {
+                    { TextButton(onClick = { onEdit(EditRequest.Overview) }) { Text(tr("Selbst schreiben")) } }
                 } else null,
             )
         }
@@ -118,17 +134,35 @@ fun LazyListScope.summaryItems(
     }
 
     if (s.overview.isNotBlank()) {
-        item(key = "overview") { OverviewCard(s.overview) }
+        item(key = "overview") {
+            OverviewCard(s.overview, s.overviewEdited, onEdit?.let { e -> { e(EditRequest.Overview) } })
+        }
+    }
+    if (onOpenMindmap != null && !de.protokollki.export.MindmapModel.from(m).isEmpty) {
+        item(key = "mindmap") {
+            Row(ItemPadding.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = onOpenMindmap) {
+                    Icon(Icons.Filled.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Als Mindmap anzeigen"))
+                }
+            }
+        }
     }
     if (s.topics.isNotEmpty()) {
         item(key = "topicsHeader") {
-            SectionHeader("Themen", icon = Icons.Filled.Topic, modifier = ItemPadding.padding(top = 12.dp))
+            SectionHeader(tr("Themen"), icon = Icons.Filled.Topic, modifier = ItemPadding.padding(top = 12.dp))
         }
-        itemsIndexed(s.topics, key = { i, _ -> "topic_$i" }) { i, t -> TopicCard(i + 1, t, m, onCite) }
+        itemsIndexed(s.topics, key = { i, _ -> "topic_$i" }) { i, t ->
+            TopicCard(i + 1, t, m, onCite, onEdit?.let { e -> { e(EditRequest.TopicEdit(i)) } })
+        }
     }
     if (s.decisions.isNotEmpty()) {
         item(key = "decHeader") {
-            SectionHeader("Beschlüsse", icon = Icons.Filled.Gavel, modifier = ItemPadding.padding(top = 12.dp))
+            SectionHeader(
+                tr("Beschlüsse"), icon = Icons.Filled.Gavel, modifier = ItemPadding.padding(top = 12.dp),
+                trailing = sectionEdit(s.decisionsEdited, tr("Beschlüsse bearbeiten"), onEdit?.let { e -> { e(EditRequest.Decisions) } }),
+            )
         }
         item(key = "decisions") {
             NumberedCard(s.decisions, MaterialTheme.colorScheme.primary, s.decisionRefs, m, onCite)
@@ -136,16 +170,22 @@ fun LazyListScope.summaryItems(
     }
     if (s.openPoints.isNotEmpty()) {
         item(key = "openHeader") {
-            SectionHeader("Offene Punkte", icon = Icons.Filled.Flag, modifier = ItemPadding.padding(top = 12.dp))
+            SectionHeader(
+                tr("Offene Punkte"), icon = Icons.Filled.Flag, modifier = ItemPadding.padding(top = 12.dp),
+                trailing = sectionEdit(s.openPointsEdited, tr("Offene Punkte bearbeiten"), onEdit?.let { e -> { e(EditRequest.OpenPoints) } }),
+            )
         }
         item(key = "openPoints") {
             BulletCard(s.openPoints, MaterialTheme.colorScheme.tertiary, s.openPointRefs, m, onCite)
         }
     }
+    if (onEdit != null) {
+        item(key = "protocolAdd") { ProtocolAddRow(s.decisions.isEmpty(), s.openPoints.isEmpty(), onEdit) }
+    }
 }
 
 @Composable
-private fun OverviewCard(text: String) {
+private fun OverviewCard(text: String, edited: Boolean = false, onEdit: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier = ItemPadding
@@ -166,10 +206,13 @@ private fun OverviewCard(text: String) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Überblick",
+                    tr("Überblick"),
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
                 )
+                if (edited) EditedMark()
+                if (onEdit != null) EditIcon(tr("Überblick bearbeiten"), onEdit)
             }
             Spacer(Modifier.height(10.dp))
             Text(text, style = MaterialTheme.typography.bodyLarge, color = cs.onPrimaryContainer)
@@ -178,7 +221,7 @@ private fun OverviewCard(text: String) {
 }
 
 @Composable
-private fun TopicCard(number: Int, topic: TopicData, m: Meeting, onCite: (Int) -> Unit) {
+private fun TopicCard(number: Int, topic: TopicData, m: Meeting, onCite: (Int) -> Unit, onEdit: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     Card(
         modifier = ItemPadding.fillMaxWidth(),
@@ -203,6 +246,8 @@ private fun TopicCard(number: Int, topic: TopicData, m: Meeting, onCite: (Int) -
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(topic.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (topic.edited) EditedMark()
+                if (onEdit != null) EditIcon(tr("Thema bearbeiten"), onEdit)
             }
             if (topic.points.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
@@ -310,14 +355,17 @@ fun LazyListScope.transcriptItems(
     verbatim: Boolean,
     onSeek: (Segment) -> Unit,
     onLongPress: (Int) -> Unit,
+    notes: Map<Int, List<de.protokollki.data.MeetingNote>> = emptyMap(),
+    noteCtrl: NoteController? = null,
+    onReplace: (() -> Unit)? = null,
 ) {
     if (m.segments.isEmpty()) {
         item(key = "trEmpty") {
             EmptyState(
                 icon = Icons.Filled.Forum,
-                title = if (m.isBusy) "Transkript entsteht …" else "Noch kein Transkript",
-                message = if (m.isBusy) "Die Sprache wird gerade offline in Text umgewandelt."
-                else "Verarbeiten Sie die Aufnahme, um ein Transkript mit Sprechern zu erhalten.",
+                title = if (m.isBusy) tr("Transkript entsteht …") else tr("Noch kein Transkript"),
+                message = if (m.isBusy) tr("Die Sprache wird gerade offline in Text umgewandelt.")
+                else tr("Verarbeiten Sie die Aufnahme, um ein Transkript mit Sprechern zu erhalten."),
             )
         }
         return
@@ -336,57 +384,74 @@ fun LazyListScope.transcriptItems(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                if (imported) "Originaltext · ${m.segments.size} Absätze · importiert aus ${m.importedFrom}"
-                else (if (verbatim) "Wortprotokoll · " else "") + "${m.segments.size} Redebeiträge · " +
+                if (imported) trf("Originaltext · {0} Absätze · importiert aus {1}", m.segments.size, m.importedFrom)
+                else (if (verbatim) tr("Wortprotokoll · ") else "") + trf("{0} Redebeiträge · ", m.segments.size) +
                     (when (marked.size) {
                         0 -> ""
-                        1 -> "1 markierte Stelle · "
-                        else -> "${marked.size} markierte Stellen · "
+                        1 -> tr("1 markierte Stelle · ")
+                        else -> trf("{0} markierte Stellen · ", marked.size)
                     }) +
-                    "Tippen zum Abspielen, lange drücken zum Ändern des Sprechers",
+                    tr("Tippen zum Abspielen, lange drücken zum Bearbeiten"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
+            if (onReplace != null) EditIcon(tr("Überall ersetzen"), onReplace, Icons.Filled.FindReplace)
         }
     }
     itemsIndexed(m.segments, key = { i, _ -> "seg_$i" }) { i, seg ->
         val prev = m.segments.getOrNull(i - 1)
         val newSpeaker = prev == null || prev.speakerId != seg.speakerId
-        if (imported) {
-            PlainParagraphRow(text = seg.text, active = i == activeIndex)
-        } else {
-            SegmentRow(
-                segment = seg,
-                name = m.speakerName(seg.speakerId),
-                showHeader = newSpeaker,
-                active = i == activeIndex,
-                verbatim = verbatim,
-                marked = i in marked,
-                onClick = { onSeek(seg) },
-                onLongClick = { onLongPress(i) },
-            )
+        // Notizen und Fotos stehen im selben Listenelement unter ihrem Beitrag (Sprungziele zählen Elemente)
+        Column {
+            if (imported) {
+                PlainParagraphRow(text = seg.text, active = i == activeIndex, edited = seg.edited, onLongClick = { onLongPress(i) })
+            } else {
+                SegmentRow(
+                    segment = seg,
+                    name = m.speakerName(seg.speakerId),
+                    showHeader = newSpeaker,
+                    active = i == activeIndex,
+                    verbatim = verbatim,
+                    marked = i in marked,
+                    edited = seg.edited,
+                    onClick = { onSeek(seg) },
+                    onLongClick = { onLongPress(i) },
+                )
+            }
+            notes[i]?.forEach { n ->
+                NoteRow(m, n, noteCtrl, onJump = null, modifier = Modifier.padding(start = 56.dp, end = 16.dp, top = 4.dp))
+            }
         }
     }
 }
 
 /** Absatz eines importierten Protokolls: ohne Sprecher, Avatar und Zeitstempel. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlainParagraphRow(text: String, active: Boolean) {
+private fun PlainParagraphRow(text: String, active: Boolean, edited: Boolean = false, onLongClick: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val bg by animateColorAsState(
         if (active) cs.primary.copy(alpha = 0.10f) else Color.Transparent, label = "paraBg"
     )
-    Text(
-        text.trim(),
-        style = MaterialTheme.typography.bodyLarge,
-        color = cs.onSurface,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(bg)
+            .combinedClickable(onClick = {}, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text.trim(),
+            style = MaterialTheme.typography.bodyLarge,
+            color = cs.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (edited) EditedMark(Modifier.padding(start = 6.dp, top = 2.dp))
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -398,6 +463,7 @@ private fun SegmentRow(
     active: Boolean,
     verbatim: Boolean,
     marked: Boolean,
+    edited: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -444,6 +510,10 @@ private fun SegmentRow(
                 color = if (active) cs.onSurface else cs.onSurface.copy(alpha = 0.92f),
             )
         }
+        if (edited) {
+            Spacer(Modifier.width(6.dp))
+            EditedMark(Modifier.padding(top = 2.dp))
+        }
         if (marked) {
             Spacer(Modifier.width(6.dp))
             Icon(
@@ -463,6 +533,7 @@ fun LazyListScope.taskItems(
     onToggle: (Int) -> Unit,
     onCite: (Int) -> Unit = {},
     onOpenMeeting: (String) -> Unit = {},
+    onEdit: ((EditRequest) -> Unit)? = null,
 ) {
     if (m.followUps.isNotEmpty()) {
         item(key = "followUps") { FollowUpCard(m, onCite, onOpenMeeting) }
@@ -470,24 +541,26 @@ fun LazyListScope.taskItems(
     if (m.tasks.isEmpty() && m.followUps.isNotEmpty()) {
         item(key = "taskNone") {
             Text(
-                if (m.isBusy) "Neue Aufgaben werden ermittelt …"
-                else "In dieser Besprechung wurden keine neuen Aufgaben vereinbart.",
+                if (m.isBusy) tr("Neue Aufgaben werden ermittelt …")
+                else tr("In dieser Besprechung wurden keine neuen Aufgaben vereinbart."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = ItemPadding.padding(top = 8.dp),
             )
         }
+        if (onEdit != null) item(key = "taskAdd") { AddTaskButton(onEdit) }
         return
     }
     if (m.tasks.isEmpty()) {
         item(key = "taskEmpty") {
             EmptyState(
                 icon = Icons.Filled.TaskAlt,
-                title = if (m.isBusy) "Aufgaben werden ermittelt …" else "Keine Aufgaben erkannt",
-                message = if (m.isBusy) "Die KI sucht im Gespräch nach Vereinbarungen: wer macht was bis wann."
-                else "In dieser Besprechung wurden keine konkreten Aufgaben vereinbart.",
+                title = if (m.isBusy) tr("Aufgaben werden ermittelt …") else tr("Keine Aufgaben erkannt"),
+                message = if (m.isBusy) tr("Die KI sucht im Gespräch nach Vereinbarungen: wer macht was bis wann.")
+                else tr("In dieser Besprechung wurden keine konkreten Aufgaben vereinbart."),
             )
         }
+        if (onEdit != null) item(key = "taskAdd") { AddTaskButton(onEdit) }
         return
     }
     item(key = "taskProgress") {
@@ -496,7 +569,7 @@ fun LazyListScope.taskItems(
         Column(ItemPadding.padding(bottom = 4.dp, top = if (m.followUps.isNotEmpty()) 12.dp else 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "$done von $total erledigt",
+                    trf("{0} von {1} erledigt", done, total),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
@@ -517,13 +590,21 @@ fun LazyListScope.taskItems(
         }
     }
     itemsIndexed(m.tasks, key = { i, _ -> "task_$i" }) { i, t ->
-        TaskCard(task = t, onToggle = { onToggle(i) }) { SourceChip(m, t.ref, onCite) }
+        TaskCard(task = t, onToggle = { onToggle(i) }, onEdit = onEdit?.let { e -> { e(EditRequest.TaskEdit(t.id)) } }) {
+            SourceChip(m, t.ref, onCite)
+        }
     }
+    if (onEdit != null) item(key = "taskAdd") { AddTaskButton(onEdit) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun TaskCard(task: TaskItem, onToggle: () -> Unit, source: @Composable () -> Unit = {}) {
+private fun TaskCard(
+    task: TaskItem,
+    onToggle: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    source: @Composable () -> Unit = {},
+) {
     val cs = MaterialTheme.colorScheme
     Card(
         onClick = onToggle,
@@ -566,13 +647,15 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, source: @Composable (
                 ) {
                     MiniChip(
                         icon = Icons.Filled.Person,
-                        text = if (isOpenValue(task.owner)) "Verantwortlich: offen" else task.owner,
+                        text = if (isOpenValue(task.owner)) tr("Verantwortlich: offen") else task.owner,
                         muted = isOpenValue(task.owner),
                     )
                     DueChip(task.due, done = task.done)
                     Box(Modifier.align(Alignment.CenterVertically)) { source() }
+                    if (task.edited) EditedMark(Modifier.align(Alignment.CenterVertically))
                 }
             }
+            if (onEdit != null) Box(Modifier.padding(top = 4.dp)) { EditIcon(tr("Aufgabe bearbeiten"), onEdit) }
         }
     }
 }
@@ -601,7 +684,7 @@ private fun MiniChip(icon: ImageVector, text: String, muted: Boolean) {
 fun DueChip(due: String, done: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     if (isOpenValue(due)) {
-        MiniChip(icon = Icons.Filled.CalendarToday, text = "Termin: offen", muted = true)
+        MiniChip(icon = Icons.Filled.CalendarToday, text = tr("Termin: offen"), muted = true)
         return
     }
     val state = if (done) DueState.NONE else dueState(due)
@@ -611,8 +694,8 @@ fun DueChip(due: String, done: Boolean = false) {
         else -> cs.primaryContainer.copy(alpha = 0.7f) to cs.onPrimaryContainer
     }
     val label = when (state) {
-        DueState.OVERDUE -> "Überfällig · $due"
-        DueState.TODAY -> "Heute · $due"
+        DueState.OVERDUE -> trf("Überfällig · {0}", due)
+        DueState.TODAY -> trf("Heute · {0}", due)
         else -> due
     }
     Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
@@ -648,7 +731,7 @@ private fun AgendaCard(agenda: List<String>, onEdit: (() -> Unit)?) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Tagesordnung",
+                    tr("Tagesordnung"),
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.primary,
                     modifier = Modifier.weight(1f),
@@ -657,7 +740,7 @@ private fun AgendaCard(agenda: List<String>, onEdit: (() -> Unit)?) {
                     TextButton(onClick = onEdit) {
                         Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Bearbeiten")
+                        Text(tr("Bearbeiten"))
                     }
                 } else {
                     Spacer(Modifier.height(40.dp))
@@ -698,13 +781,13 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                 Icon(Icons.Filled.History, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Aus früheren Besprechungen",
+                    tr("Aus früheren Besprechungen"),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
                 val doneCount = m.followUps.count { it.done }
                 Text(
-                    "$doneCount von ${m.followUps.size} erledigt",
+                    trf("{0} von {1} erledigt", doneCount, m.followUps.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = cs.onSurfaceVariant,
                 )
@@ -721,7 +804,7 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                 ) {
                     Icon(
                         if (fu.done) Icons.Filled.CheckCircle else Icons.Filled.Schedule,
-                        contentDescription = if (fu.done) "erledigt" else "offen",
+                        contentDescription = if (fu.done) tr("erledigt") else tr("offen"),
                         tint = if (fu.done) success else WarningAmber,
                         modifier = Modifier.padding(top = 2.dp).size(18.dp),
                     )
@@ -734,10 +817,10 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                         )
                         Spacer(Modifier.height(2.dp))
                         val owner = if (isOpenValue(fu.owner)) "" else "${fu.owner} · "
-                        val from = if (origin != null) "aus „${origin.title}“ vom ${formatDateShort(origin.createdAt)}"
-                        else "aus einer gelöschten Besprechung"
+                        val from = if (origin != null) trf("aus „{0}“ vom {1}", origin.title, formatDateShort(origin.createdAt))
+                        else tr("aus einer gelöschten Besprechung")
                         Text(
-                            (if (fu.done) "✓ erledigt · " else "offen · ") + owner + from,
+                            (if (fu.done) tr("✓ erledigt · ") else tr("offen · ")) + owner + from,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (fu.done) success else cs.onSurfaceVariant,
                         )
@@ -745,6 +828,62 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                     Box(Modifier.padding(start = 6.dp, top = 1.dp)) { SourceChip(m, fu.ref, onCite) }
                 }
             }
+        }
+    }
+}
+
+// ================================================================ Bearbeiten (Knöpfe)
+
+/** Kleiner Bearbeiten-Knopf in Kartenköpfen. */
+@Composable
+private fun EditIcon(description: String, onClick: () -> Unit, icon: ImageVector = Icons.Filled.Edit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Kopfzeilen-Ergänzung für Beschlüsse/offene Punkte: Merker und Bearbeiten-Knopf. */
+private fun sectionEdit(edited: Boolean, description: String, onEdit: (() -> Unit)?): (@Composable () -> Unit)? {
+    if (!edited && onEdit == null) return null
+    val content: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (edited) EditedMark()
+            if (onEdit != null) EditIcon(description, onEdit)
+        }
+    }
+    return content
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProtocolAddRow(noDecisions: Boolean, noOpenPoints: Boolean, onEdit: (EditRequest) -> Unit) {
+    FlowRow(ItemPadding.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton(onClick = { onEdit(EditRequest.TopicEdit(-1)) }) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(tr("Thema hinzufügen"))
+        }
+        if (noDecisions) TextButton(onClick = { onEdit(EditRequest.Decisions) }) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(tr("Beschluss hinzufügen"))
+        }
+        if (noOpenPoints) TextButton(onClick = { onEdit(EditRequest.OpenPoints) }) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(tr("Offenen Punkt hinzufügen"))
+        }
+    }
+}
+
+@Composable
+private fun AddTaskButton(onEdit: (EditRequest) -> Unit) {
+    Row(ItemPadding.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        OutlinedButton(onClick = { onEdit(EditRequest.TaskEdit(null)) }) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Aufgabe hinzufügen"))
         }
     }
 }

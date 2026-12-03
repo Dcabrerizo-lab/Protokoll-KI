@@ -1,5 +1,6 @@
 package de.protokollki
 
+import de.protokollki.i18n.tr
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -52,12 +53,19 @@ class MainActivity : ComponentActivity() {
         applySecureFlag(AppSettings.state.value.blockScreenshots)
         if (savedInstanceState == null) {
             handleIntent(intent)
-            // Löschfrist für Audio anwenden (abseits des Main-Threads)
+            // Löschfristen anwenden (abseits des Main-Threads)
             val app = applicationContext
             Thread({ runCatching { Retention.apply(app) } }, "retention").apply {
                 isDaemon = true
                 start()
             }
+            // Fehlt der vorberechnete Prompt-Anfang (neue App-Version, Cache geleert), ihn bald nachholen, solange
+            // die App offen ist. Nicht in Test-Builds: dort soll kein Hintergrundauftrag die Abläufe stören.
+            val testBuild = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (!testBuild) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                    de.protokollki.engine.LlmPrewarm.maybeStart(app)
+            }, 15_000L)
         }
         // Bericht vom letzten Absturz (nur lokal gespeichert); in Test-Builds nicht anzeigen,
         // damit automatische Oberflächentests nicht an einem Dialog hängen bleiben.
@@ -108,6 +116,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         runCatching { AppLock.onAppForegrounded() }
+        // Löschfristen auch bei langer Laufzeit prüfen (höchstens stündlich, wie am PC)
+        val app = applicationContext
+        Thread({ runCatching { Retention.applyIfDue(app) } }, "retention-due").apply { isDaemon = true; start() }
     }
 
     override fun onStop() {
@@ -124,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 { msg -> runOnUiThread { unlockError.value = msg } },
             )
         }.onFailure { e ->
-            unlockError.value = e.message ?: "Entsperren nicht möglich."
+            unlockError.value = e.message ?: tr("Entsperren nicht möglich.")
         }
     }
 
@@ -144,16 +155,28 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        // Schnellstart (App-Shortcut, Kachel, Widget, Erinnerung): Navigation führt ihn aus
+        if (de.protokollki.quick.QuickStart.handle(intent)) return
         // Nur in Test-Builds (debuggable): automatischer Ende-zu-Ende-Test im Emulator
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         // Härtetest im Emulator (scripts/e2e/stress.sh): Aufnahme per adb starten/beenden
         if (debuggable && intent.action == "de.protokollki.DEBUG_RECORD") {
+            intent.getStringExtra("model_set")?.let { de.protokollki.engine.ModelManager.selectSet(it) }
             de.protokollki.data.AppSettings.update {
-                it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false))
+                it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
+                    liveTranscript = intent.getBooleanExtra("live", it.liveTranscript),
+                    autoTemplate = intent.getBooleanExtra("auto_template", false))
             }
             when (intent.getStringExtra("cmd")) {
-                "start" -> de.protokollki.audio.Recorder.start(this)
+                "start" -> {
+                    // Optional: Datei statt Mikrofon einspielen (Live-Mitschrift im Emulator testen)
+                    de.protokollki.audio.Recorder.testSource = intent.getStringExtra("source")?.let { java.io.File(it) }
+                    de.protokollki.audio.Recorder.testSpeed = intent.getFloatExtra("speed", 1f)
+                    de.protokollki.audio.Recorder.start(this)
+                }
                 "stop" -> de.protokollki.audio.Recorder.stop(this)
+                // Vorhandene Besprechung verarbeiten (z. B. nach Abschuss während der Aufnahme)
+                "process" -> intent.getStringExtra("id")?.let { de.protokollki.service.ProcessingService.process(this, it) }
             }
             return
         }
@@ -163,8 +186,24 @@ class MainActivity : ComponentActivity() {
             de.protokollki.data.AppSettings.update {
                 val vocab = intent.getStringExtra("vocabulary")
                     ?.split("|")?.map { v -> v.trim() }?.filter { v -> v.isNotEmpty() }
+                // optional Branche und Unterbereiche (Fachwortschatz), z. B. branche=SOZIAL, subareas=JUGENDHILFE|MIGRATION
+                val branche = intent.getStringExtra("branche")?.let { b -> de.protokollki.data.Branche.of(b) } ?: it.branche
+                val subs = intent.getStringExtra("subareas")?.split("|")
+                    ?.mapNotNull { u -> de.protokollki.data.Unterbereich.of(u.trim()) }?.toSet() ?: it.subareas
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", true),
-                    defaultTemplate = template, vocabulary = vocab ?: it.vocabulary)
+                    defaultTemplate = template, defaultCustomTemplateId = null, vocabulary = vocab ?: it.vocabulary,
+                    // Szenarien prüfen die angegebene Vorlage: automatische Wahl nur auf ausdrücklichen Wunsch
+                    autoTemplate = intent.getBooleanExtra("auto_template", false),
+                    branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet(),
+                    // Besprechungssprache (de/en/auto) und Sprache der Oberfläche
+                    language = intent.getStringExtra("language") ?: "de",
+                    uiLanguage = intent.getStringExtra("ui_language") ?: it.uiLanguage)
+            }
+            // optional Zusatzpaket „Fachbegriffe genauer“ erzwingen (Emulator: Arbeitsspeicher-Grenze übergehen)
+            if (intent.hasExtra("fach")) {
+                val on = intent.getBooleanExtra("fach", false)
+                de.protokollki.engine.ModelManager.ignoreFachRamForTests = on
+                de.protokollki.data.AppSettings.update { it.copy(fachGenauer = on) }
             }
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }

@@ -23,4 +23,6 @@ for name in "$@"; do
   shot "$name"
 done
 crash_report
+# Zeiten der Verarbeitungsschritte (u. a. Fachbegriff-Nachprüfung, falls aktiv) ins Ergebnis
+grep -o "PKREPORT schritt\.[0-9]*=.*" "$OUT/logcat.txt" 2>/dev/null | sed 's/^PKREPORT //' | while read -r l; do info "$l"; done
 summary

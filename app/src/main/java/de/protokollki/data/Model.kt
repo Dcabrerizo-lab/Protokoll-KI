@@ -25,6 +25,8 @@ enum class ProtocolTemplate(
         listOf("Übergebende Fachkraft", "Übernehmende Fachkraft")),
     VEREINSSITZUNG("Vereinssitzung", "TOPs, Abstimmungen, Beschlussfähigkeit", "Sitzungsprotokoll",
         listOf("Sitzungsleitung", "Protokollführung")),
+    GREMIENSITZUNG("Betriebsrats-/MAV-Sitzung", "Beschlüsse mit Abstimmung, Mitbestimmung", "Sitzungsniederschrift",
+        listOf("Vorsitz", "Protokollführung")),
     HILFEPLANGESPRAECH("Hilfeplangespräch", "Ziele, Hilfen, Zuständigkeiten (§ 36 SGB VIII)", "Protokoll des Hilfeplangesprächs",
         listOf("Fallführende Fachkraft", "Protokollführung")),
     TEAMSITZUNG("Teamsitzung", "Themen, Absprachen, Aufgaben im Team", "Protokoll der Teamsitzung",
@@ -32,7 +34,9 @@ enum class ProtocolTemplate(
     ELTERNGESPRAECH("Elterngespräch", "Anlass, Sichtweisen, Vereinbarungen", "Protokoll des Elterngesprächs",
         listOf("Gesprächsführung", "Protokollführung")),
     SUPERVISION("Supervision", "Fall- oder Teamsupervision, anonymisiert", "Protokoll der Supervision",
-        listOf("Supervisionsleitung", "Protokollführung"));
+        listOf("Supervisionsleitung", "Protokollführung")),
+    TELEFONAT("Telefonat / Gesprächsnotiz", "Zwei Gesprächspartner: Anliegen, Absprachen, Rückruf", "Gesprächsnotiz",
+        emptyList());
 
     /** Hier wird über Klienten gesprochen: angesprochene Personen und Gesundheitsangaben gelten als sensibel. */
     val concernsClients: Boolean
@@ -60,6 +64,7 @@ data class Segment(
     val start: Float,   // Sekunden
     val end: Float,
     val text: String,
+    val edited: Boolean = false,   // Text von Hand geändert (Bearbeiten, Ersetzen, Teilen, Zusammenführen)
 )
 
 data class Speaker(
@@ -76,6 +81,7 @@ data class TaskItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val ref: Int = -1,                  // Index des Belegsegments in Meeting.segments, -1 = keiner
     val doneNote: String? = null,       // z. B. "Erledigt laut Besprechung vom 30.11.2026"
+    val edited: Boolean = false,        // von Hand angelegt oder geändert: bleibt bei „Neu erstellen“ erhalten
 )
 
 /** Stand einer offenen Aufgabe aus einer früheren Besprechung, erkannt in dieser Besprechung. */
@@ -93,8 +99,26 @@ data class Topic(
     val title: String,
     val points: List<String>,
     val refs: List<Int> = emptyList(),  // je Punkt Index des Belegsegments, -1 = keiner
+    val edited: Boolean = false,        // Titel oder Punkte von Hand geändert
 ) {
     fun refAt(i: Int): Int = refs.getOrElse(i) { -1 }
+}
+
+/**
+ * Notiz oder Foto der Nutzerin/des Nutzers zu einer Stelle der Besprechung (während oder nach der Aufnahme).
+ * [image]: Dateiname im Ordner der Besprechung (z. B. "notes/<id>.jpg"), null = reine Textnotiz.
+ * [ocr]: auf dem Gerät erkannter Text des Fotos (Tafel, Flipchart, Dokument). Notiz und erkannter Text
+ * fließen als Kontext ins Protokoll ein ([de.protokollki.engine.MeetingContext]).
+ */
+data class MeetingNote(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val atSec: Float = 0f,                  // Sekunden ab Aufnahmebeginn
+    val text: String = "",
+    val image: String? = null,
+    val ocr: String = "",
+    val createdAt: Long = 0L,
+) {
+    val isPhoto get() = image != null
 }
 
 data class Summary(
@@ -104,8 +128,14 @@ data class Summary(
     val openPoints: List<String> = emptyList(),
     val decisionRefs: List<Int> = emptyList(),
     val openPointRefs: List<Int> = emptyList(),
+    val overviewEdited: Boolean = false,    // von Hand geänderte Teile (siehe ManualEdit.keepEdited)
+    val decisionsEdited: Boolean = false,
+    val openPointsEdited: Boolean = false,
 ) {
     val isEmpty get() = overview.isBlank() && topics.isEmpty()
+
+    /** Irgendein Teil des Protokolls wurde von Hand geändert. */
+    val hasEdits get() = overviewEdited || decisionsEdited || openPointsEdited || topics.any { it.edited }
 }
 
 data class Meeting(
@@ -134,13 +164,42 @@ data class Meeting(
     val chair: String = "",                         // Sitzungsleitung / Leitung
     val minuteTaker: String = "",                   // Protokollführung
     val importedFrom: String? = null,               // Dateiname, wenn aus altem Protokoll (PDF/Word/Text) importiert
+    val customTemplateId: String? = null,           // eigene Vorlage (TemplateStore); unbekannt = [template]
+    val templateChosen: Boolean = false,            // Vorlage ausdrücklich gewählt (keine automatische Wahl)
+    val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
+    val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
+    val notes: List<MeetingNote> = emptyList(),     // Notizen und Fotos zu Stellen der Besprechung
+    val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
+    val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
+    val approval: Approval = Approval(),            // Freigabe und Unterschriften (data/Approval.kt)
+    val history: List<HistoryEntry> = emptyList(),  // Versionsverlauf (data/History.kt)
+    val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
+    val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
+    val keep: Boolean = false,                      // „Nicht automatisch löschen“: von Löschfristen ausgenommen
+    val tags: List<String> = emptyList(),           // Schlagworte/Ordner für die Liste (Filter)
+    val consentNoted: Boolean = false,              // Aufnahme-Hinweis bestätigt: Vermerk „Alle Anwesenden wurden … informiert“
 ) {
+    /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
+    val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
+
+    /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
+    val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
+
+    /** Wirksame Vorlage (eigene, falls vorhanden, sonst eingebaute). */
+    val templateChoice: TemplateChoice get() = TemplateChoice(template, customTemplateId)
+
     fun speakerName(id: Int): String =
         speakers.firstOrNull { it.id == id }?.name ?: "Person ${id + 1}"
 
     val isBusy get() = status == MeetingStatus.QUEUED ||
         status == MeetingStatus.TRANSCRIBING || status == MeetingStatus.SUMMARIZING
+
+    /** Protokoll oder Aufgaben enthalten Handänderungen („Neu erstellen“ warnt dann). */
+    val hasProtocolEdits get() = summary.hasEdits || tasks.any { it.edited }
+
+    /** Transkript enthält Handänderungen („Neu transkribieren“ warnt dann). */
+    val hasTranscriptEdits get() = segments.any { it.edited }
 
     /** Indizes der Redebeiträge mit einer markierten Stelle, siehe [highlightedSegments]. */
     fun highlightedSegmentIndices(): Set<Int> = highlightedSegments(segments, highlights)
@@ -194,7 +253,13 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("template", template.name)
     put("location", location); put("chair", chair); put("minuteTaker", minuteTaker)
     put("importedFrom", importedFrom)
+    put("customTemplateId", customTemplateId)
+    put("templateChosen", templateChosen)
+    put("templateAuto", templateAuto)
+    put("language", language)
     put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
+    put("notes", notesToJson(notes))
+    put("phoneCall", phoneCall)
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -204,7 +269,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("segments", JSONArray().also { a ->
         segments.forEach {
             a.put(JSONObject().put("s", it.speakerId).put("a", it.start.toDouble())
-                .put("b", it.end.toDouble()).put("t", it.text))
+                .put("b", it.end.toDouble()).put("t", it.text).also { o -> if (it.edited) o.put("e", true) })
         }
     })
     put("speakers", JSONArray().also { a ->
@@ -217,21 +282,38 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
         put("topics", JSONArray().also { a ->
             summary.topics.forEach {
                 a.put(JSONObject().put("title", it.title).put("points", it.points.toJson())
-                    .put("refs", it.refs.intsToJson()))
+                    .put("refs", it.refs.intsToJson()).also { o -> if (it.edited) o.put("edited", true) })
             }
         })
         put("decisions", summary.decisions.toJson())
         put("openPoints", summary.openPoints.toJson())
         put("decisionRefs", summary.decisionRefs.intsToJson())
         put("openPointRefs", summary.openPointRefs.intsToJson())
+        // Merker für Handänderungen nur, wenn gesetzt (ältere Versionen ignorieren sie)
+        if (summary.overviewEdited) put("overviewEdited", true)
+        if (summary.decisionsEdited) put("decisionsEdited", true)
+        if (summary.openPointsEdited) put("openPointsEdited", true)
     })
     put("tasks", JSONArray().also { a ->
         tasks.forEach {
             a.put(JSONObject().put("text", it.text).put("owner", it.owner)
                 .put("due", it.due).put("done", it.done).put("id", it.id).put("ref", it.ref)
-                .put("doneNote", it.doneNote))
+                .put("doneNote", it.doneNote).also { o -> if (it.edited) o.put("edited", true) })
         }
     })
+    // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
+    if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
+    // Freigabe und Verlauf nur, wenn gesetzt
+    if (!approval.isDefault) put("approval", approval.toJson())
+    if (history.isNotEmpty()) put("history", JSONArray().also { a -> history.forEach { a.put(it.toJson()) } })
+    // fehlt = keine Einwilligung erfasst (ältere Dateien bleiben unverändert)
+    consent?.let { put("consent", it.toJson()) }
+    // fehlt = Beschlüsse ohne gesetzten Stand (ältere Dateien bleiben unverändert)
+    if (decisionStates.isNotEmpty()) put("decisionStates", DecisionRegister.statesToJson(decisionStates))
+    // nur wenn gesetzt (wie extra["keep"] am PC); ältere Dateien bleiben unverändert
+    if (keep) put("keep", true)
+    if (tags.isNotEmpty()) put("tags", tags.toJson())
+    if (consentNoted) put("consentNoted", true)
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -256,7 +338,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         segments = (0 until seg.length()).map {
             val s = seg.getJSONObject(it)
             Segment(s.optInt("s"), s.optDouble("a").toFloat(), s.optDouble("b").toFloat(),
-                s.optString("t"))
+                s.optString("t"), edited = s.optBoolean("e", false))
         },
         speakers = (0 until spk.length()).map {
             val s = spk.getJSONObject(it)
@@ -268,12 +350,15 @@ fun meetingFromJson(o: JSONObject): Meeting {
             topics = (0 until topics.length()).map {
                 val t = topics.getJSONObject(it)
                 Topic(t.optString("title"), t.optJSONArray("points").strings(),
-                    t.optJSONArray("refs").ints())
+                    t.optJSONArray("refs").ints(), edited = t.optBoolean("edited", false))
             },
             decisions = sum.optJSONArray("decisions").strings(),
             openPoints = sum.optJSONArray("openPoints").strings(),
             decisionRefs = sum.optJSONArray("decisionRefs").ints(),
             openPointRefs = sum.optJSONArray("openPointRefs").ints(),
+            overviewEdited = sum.optBoolean("overviewEdited", false),
+            decisionsEdited = sum.optBoolean("decisionsEdited", false),
+            openPointsEdited = sum.optBoolean("openPointsEdited", false),
         ),
         tasks = (0 until tasks.length()).map {
             val t = tasks.getJSONObject(it)
@@ -281,7 +366,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
                 t.optString("due", "offen"), t.optBoolean("done"),
                 id = t.optString("id").ifEmpty { "${o.getString("id")}-$it" },
                 ref = t.optInt("ref", -1),
-                doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"))
+                doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"),
+                edited = t.optBoolean("edited", false))
         },
         agenda = o.optJSONArray("agenda").strings(),
         participants = o.optJSONArray("participants").strings(),
@@ -292,10 +378,16 @@ fun meetingFromJson(o: JSONObject): Meeting {
         chair = o.optString("chair", ""),
         minuteTaker = o.optString("minuteTaker", ""),
         importedFrom = if (o.isNull("importedFrom")) null else o.optString("importedFrom"),
+        customTemplateId = if (o.isNull("customTemplateId")) null else o.optString("customTemplateId").ifBlank { null },
+        templateChosen = o.optBoolean("templateChosen", false),
+        templateAuto = o.optBoolean("templateAuto", false),
+        language = o.optString("language", "de").ifBlank { "de" },
         highlights = o.optJSONArray("highlights").let { a ->
             if (a == null) emptyList()
             else (0 until a.length()).map { a.optDouble(it, Double.NaN) }.filterNot { it.isNaN() }.map { it.toFloat() }
         },
+        tags = o.optJSONArray("tags").strings().map { it.trim() }.filter { it.isNotEmpty() },
+        consentNoted = o.optBoolean("consentNoted", false),
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)
@@ -303,5 +395,158 @@ fun meetingFromJson(o: JSONObject): Meeting {
                     f.optString("owner"), f.optBoolean("done"), f.optInt("ref", -1))
             }
         },
+        notes = notesFromJson(o.optJSONArray("notes")),
+        phoneCall = o.optBoolean("phoneCall", false),
+        versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
+        },
+        approval = approvalFromJson(o.optJSONObject("approval")),
+        history = historyFromJson(o.optJSONArray("history")),
+        consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
+        decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
+        keep = o.optBoolean("keep", false),
     )
 }
+
+// ---------------------------------------------------------------- Einwilligung
+
+/**
+ * Einwilligung der Anwesenden in die Aufnahme (gleiches JSON wie pc/pkpc/model.py, MeetingConsent).
+ * [method]: "gesprochen" (zu Beginn ausgesprochen, [audioStart]..[audioEnd] Sekunden der Aufnahme) oder
+ * "abgehakt" (Namen in [participants] von Hand bestätigt). [at]: Epoch-Millis.
+ */
+data class MeetingConsent(
+    val method: String = METHOD_CHECKED,
+    val at: Long = 0L,
+    val participants: List<String> = emptyList(),
+    val text: String = "",
+    val audioStart: Float = 0f,
+    val audioEnd: Float = 0f,
+    val total: Int = 0,                 // bei "abgehakt": Zahl der aufgeführten Personen (0 = unbekannt)
+) {
+    companion object {
+        const val METHOD_SPOKEN = "gesprochen"
+        const val METHOD_CHECKED = "abgehakt"
+    }
+}
+
+fun MeetingConsent.toJson(): JSONObject = JSONObject().apply {
+    put("method", method); put("at", at); put("participants", participants.toJson()); put("text", text)
+    put("audioStart", audioStart.toDouble()); put("audioEnd", audioEnd.toDouble())
+    if (total > 0) put("total", total)   // Zusatzfeld der App; der PC reicht es unverändert durch
+}
+
+fun consentFromJson(o: JSONObject): MeetingConsent = MeetingConsent(
+    method = o.optString("method").ifBlank { MeetingConsent.METHOD_CHECKED },
+    at = o.optLong("at", 0L),
+    participants = o.optJSONArray("participants").strings(),
+    text = o.optString("text"),
+    audioStart = o.optDouble("audioStart", 0.0).toFloat(),
+    audioEnd = o.optDouble("audioEnd", 0.0).toFloat(),
+    total = o.optInt("total", 0).coerceAtLeast(0),
+)
+
+// ---------------------------------------------------------------- weitere Fassungen
+
+/**
+ * Weitere Fassung derselben Besprechung (engine/Versions.kt, pc/pkpc/versions.py).
+ * [kind]: rolle, kurzfassung, email, aktenvermerk, leichte_sprache, meine_aufgaben, uebersetzung.
+ * [role]: Zielgruppe (rolle) bzw. Name der Person (meine_aufgaben); [lang]: ISO-Code der Fassung.
+ * Nur bei uebersetzung: [summary] und [tasks] übersetzt, mit denselben Quellenbelegen und Kennungen.
+ */
+data class MeetingVersion(
+    val id: String,
+    val kind: String,
+    val role: String = "",
+    val lang: String = "de",
+    val text: String = "",
+    val createdAt: Long = 0L,
+    val model: String = "",
+    val summary: Summary? = null,
+    val tasks: List<TaskItem> = emptyList(),
+)
+
+private fun Summary.versionJson(): JSONObject = JSONObject().apply {
+    put("overview", overview)
+    put("topics", JSONArray().also { a ->
+        topics.forEach { a.put(JSONObject().put("title", it.title).put("points", it.points.toJson()).put("refs", it.refs.intsToJson())) }
+    })
+    put("decisions", decisions.toJson())
+    put("openPoints", openPoints.toJson())
+    put("decisionRefs", decisionRefs.intsToJson())
+    put("openPointRefs", openPointRefs.intsToJson())
+}
+
+fun MeetingVersion.toJson(): JSONObject = JSONObject().apply {
+    put("id", id); put("kind", kind); put("role", role); put("lang", lang); put("text", text)
+    put("createdAt", createdAt); put("model", model)
+    if (summary != null) {
+        put("summary", summary.versionJson())
+        put("tasks", JSONArray().also { a ->
+            tasks.forEach {
+                a.put(JSONObject().put("text", it.text).put("owner", it.owner).put("due", it.due).put("done", it.done)
+                    .put("id", it.id).put("ref", it.ref).put("doneNote", it.doneNote ?: JSONObject.NULL))
+            }
+        })
+    }
+}
+
+fun versionFromJson(o: JSONObject, meetingId: String = ""): MeetingVersion? {
+    val kind = o.optString("kind").trim()
+    if (kind.isEmpty()) return null
+    val sm = o.optJSONObject("summary")
+    val tasks = o.optJSONArray("tasks") ?: JSONArray()
+    return MeetingVersion(
+        id = o.optString("id").ifEmpty { "$meetingId-$kind" },
+        kind = kind,
+        role = o.optString("role"),
+        lang = o.optString("lang").ifEmpty { "de" },
+        text = o.optString("text"),
+        createdAt = o.optLong("createdAt", 0L),
+        model = o.optString("model"),
+        summary = sm?.let { s ->
+            val topics = s.optJSONArray("topics") ?: JSONArray()
+            Summary(
+                overview = s.optString("overview"),
+                topics = (0 until topics.length()).mapNotNull { i ->
+                    topics.optJSONObject(i)?.let { Topic(it.optString("title"), it.optJSONArray("points").strings(), it.optJSONArray("refs").ints()) }
+                },
+                decisions = s.optJSONArray("decisions").strings(),
+                openPoints = s.optJSONArray("openPoints").strings(),
+                decisionRefs = s.optJSONArray("decisionRefs").ints(),
+                openPointRefs = s.optJSONArray("openPointRefs").ints(),
+            )
+        },
+        tasks = (0 until tasks.length()).mapNotNull { i ->
+            tasks.optJSONObject(i)?.let { t ->
+                TaskItem(t.optString("text"), t.optString("owner", "offen"), t.optString("due", "offen"), t.optBoolean("done"),
+                    id = t.optString("id").ifEmpty { "$meetingId-$i" }, ref = t.optInt("ref", -1),
+                    doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"))
+            }
+        },
+    )
+}
+
+/** Notizen als JSON (gleiches Format wie pc/pkpc/model.py). */
+fun notesToJson(notes: List<MeetingNote>): JSONArray = JSONArray().also { a ->
+    notes.forEach {
+        a.put(JSONObject().put("id", it.id).put("at", it.atSec.toDouble()).put("text", it.text)
+            .put("image", it.image ?: JSONObject.NULL).put("ocr", it.ocr).put("createdAt", it.createdAt))
+    }
+}
+
+fun notesFromJson(a: JSONArray?): List<MeetingNote> {
+    if (a == null) return emptyList()
+    return (0 until a.length()).mapNotNull { i ->
+        val n = a.optJSONObject(i) ?: return@mapNotNull null
+        val at = n.optDouble("at", 0.0).let { if (it.isNaN() || it < 0) 0.0 else it }.toFloat()
+        // Bildpfad nur als einfacher Dateiname im Unterordner notes/ (kein Pfad nach außen, auch aus Paketen)
+        val img = if (n.isNull("image")) null else n.optString("image").takeIf { safeNoteImage(it) }
+        MeetingNote(n.optString("id").ifBlank { "note-$i" }, at, n.optString("text"), img,
+            n.optString("ocr"), n.optLong("createdAt", 0L))
+    }
+}
+
+/** Erlaubte Bildnamen: "notes/<name>.jpg|png" ohne Pfadanteile. */
+fun safeNoteImage(name: String?): Boolean =
+    name != null && Regex("notes/[A-Za-z0-9._-]{1,80}\\.(jpg|jpeg|png)").matches(name) && !name.contains("..")

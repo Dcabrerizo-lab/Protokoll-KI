@@ -53,4 +53,14 @@ class AudioLevelTest {
         assertSame(inPlace, result)
         org.junit.Assert.assertArrayEquals(expected, inPlace, 0f)
     }
+
+    @Test
+    fun speechSecondsCountsLoudFrames() {
+        val a = FloatArray(32000)
+        for (i in 8000 until 24000) a[i] = if (i % 2 == 0) 0.05f else -0.05f   // 1 s Sprache in der Mitte
+        assertEquals(1.0f, AudioLevel.speechSeconds(a, 0, a.size), 0.03f)
+        assertEquals(0f, AudioLevel.speechSeconds(a, 0, 8000), 0.001f)
+        assertEquals(0f, AudioLevel.speechSeconds(FloatArray(16000) { 0.001f }, 0, 16000), 0.001f)
+        assertEquals(0f, AudioLevel.speechSeconds(a, 30000, 99999), 0.001f)
+    }
 }

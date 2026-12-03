@@ -1,10 +1,12 @@
 package de.protokollki.privacy
 
+import de.protokollki.data.ApprovalStatus
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingStatus
 
 /*
- * Reine Regeln der Audio-Löschfrist (ohne android.*, per JVM-Unit-Test prüfbar).
+ * Reine Regeln der Löschfristen (ohne android.*, per JVM-Unit-Test prüfbar). Gleiche Regeln wie
+ * pc/pkpc/core.py (Klasse Retention); Paritätstest über app/src/test/resources/datenschutz_paritaet.json.
  */
 
 internal const val DAY_MS = 24L * 60 * 60 * 1000
@@ -29,4 +31,43 @@ fun shouldDeleteAudio(m: Meeting, now: Long, days: Int): Boolean =
     !m.audioDeleted &&
         m.status == MeetingStatus.DONE &&
         m.segments.isNotEmpty() &&
-        isExpired(m.createdAt, now, days)
+        isExpired(m.createdAt, now, days) &&
+        !isRetentionExempt(m)
+
+/**
+ * Von Löschfristen ausgenommen: „Nicht automatisch löschen“ ([Meeting.keep]) und alles, was gerade
+ * aufgenommen oder verarbeitet wird (wie ACTIVE_STATES am PC).
+ */
+fun isRetentionExempt(m: Meeting): Boolean = m.keep || m.status == MeetingStatus.RECORDING || m.isBusy
+
+/**
+ * Soll die ganze Besprechung jetzt gelöscht werden? Frist abgelaufen, nicht ausgenommen und nicht
+ * freigegeben: Freigegebene Protokolle sind die verbindliche Fassung und werden nie automatisch ganz
+ * gelöscht (ihre Aufnahme fällt weiter unter [shouldDeleteAudio]).
+ */
+fun shouldDeleteMeeting(m: Meeting, now: Long, days: Int): Boolean =
+    isExpired(m.createdAt, now, days) &&
+        m.approval.status != ApprovalStatus.FREIGEGEBEN &&
+        !isRetentionExempt(m)
+
+/** Was die Löschfristen mit einer Besprechung tun (die ganze Besprechung hat Vorrang vor der Aufnahme). */
+enum class RetentionAction { NONE, AUDIO, MEETING }
+
+fun retentionAction(m: Meeting, now: Long, audioDays: Int, meetingDays: Int): RetentionAction = when {
+    shouldDeleteMeeting(m, now, meetingDays) -> RetentionAction.MEETING
+    shouldDeleteAudio(m, now, audioDays) -> RetentionAction.AUDIO
+    else -> RetentionAction.NONE
+}
+
+/** Wie viele Besprechungen bzw. Aufnahmen neue Fristen sofort löschen würden (Vorschau beim Verkürzen). */
+data class RetentionImpact(val meetings: Int, val audio: Int) {
+    val isEmpty get() = meetings == 0 && audio == 0
+}
+
+fun retentionImpact(all: List<Meeting>, now: Long, audioDays: Int, meetingDays: Int): RetentionImpact {
+    val actions = all.map { retentionAction(it, now, audioDays, meetingDays) }
+    return RetentionImpact(actions.count { it == RetentionAction.MEETING }, actions.count { it == RetentionAction.AUDIO })
+}
+
+/** Grund im Löschprotokoll, z. B. „Frist 30 Tage“ (Wortlaut wie am PC). */
+fun retentionReason(days: Int): String = "Frist $days Tage"

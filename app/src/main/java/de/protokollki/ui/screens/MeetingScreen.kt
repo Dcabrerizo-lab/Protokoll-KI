@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -33,11 +35,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FindReplace
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -57,12 +69,15 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -103,15 +118,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingNote
+import de.protokollki.engine.MeetingContext
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolMode
 import de.protokollki.data.ProtocolTemplate
+import de.protokollki.data.TemplateChoice
+import de.protokollki.ui.components.sameAs
 import de.protokollki.export.chairRole
 import de.protokollki.export.isFormal
 import de.protokollki.ui.components.TemplateChip
@@ -122,7 +142,9 @@ import de.protokollki.data.Segment
 import de.protokollki.engine.MindMap
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.VoiceProfiles
+import de.protokollki.export.AudioExport
 import de.protokollki.export.ExportFormat
+import de.protokollki.export.ExtraFormat
 import de.protokollki.export.Exporter
 import de.protokollki.service.ProcessingService
 import de.protokollki.tts.ReadAloud
@@ -227,8 +249,18 @@ private fun MeetingContent(
     var anonymized by rememberSaveable { mutableStateOf(false) }
     var showAgenda by remember { mutableStateOf(false) }
     var showSensitive by remember { mutableStateOf(false) }
+    var showConsent by remember { mutableStateOf(false) }     // DatenschutzUi.kt
+    var showRedact by remember { mutableStateOf(false) }
+    var showLanguage by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showSendToPc by remember { mutableStateOf(false) }
+    var showVersionSheet by remember { mutableStateOf(false) }
+    var showFachsystem by remember { mutableStateOf(false) }
+    var showMindmap by rememberSaveable { mutableStateOf(false) }
+    var showAudioShare by remember { mutableStateOf(false) }
+    var showFreigabe by rememberSaveable(m.id) { mutableStateOf(false) }   // FreigabeScreen.kt
+    var showHistory by rememberSaveable(m.id) { mutableStateOf(false) }    // HistoryScreen.kt
+    var leichteMissing by remember { mutableStateOf(false) }
     var segmentHandled by rememberSaveable(m.id) { mutableStateOf(false) }
     var quoteRef by remember { mutableStateOf<Int?>(null) }
     var lastQuote by remember { mutableIntStateOf(-1) }
@@ -237,14 +269,23 @@ private fun MeetingContent(
     var ttsAttempt by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val ra by ReadAloud.state.collectAsStateWithLifecycle()
+    // Bearbeiten von Hand (EditSheets.kt)
+    var editRequest by remember { mutableStateOf<EditRequest?>(null) }
+    val edits = remember(m.id) { EditController(m.id, snackbar, scope) }
 
     val busy = m.isBusy
     val recordingThis = rec.active && rec.meetingId == m.id
+    val locked = m.isLocked   // freigegeben: Bearbeiten gesperrt
     val canRegenerate = m.segments.isNotEmpty() && !busy && ms.installed &&
-        m.status != MeetingStatus.RECORDING
+        m.status != MeetingStatus.RECORDING && !locked
     val canReadAloud = !m.summary.isEmpty || m.tasks.isNotEmpty()
-    val canEditAgenda = !busy && (m.status == MeetingStatus.RECORDED || m.status == MeetingStatus.DONE ||
+    val canEditAgenda = !busy && !locked && (m.status == MeetingStatus.RECORDED || m.status == MeetingStatus.DONE ||
         m.status == MeetingStatus.ERROR)
+    val canEdit = !busy && m.status != MeetingStatus.RECORDING && !locked
+    val onEdit: ((EditRequest) -> Unit)? = if (canEdit) ({ r -> editRequest = r }) else null
+    // Weitere Fassungen (VersionsSection.kt): nur aus einem fertigen Protokoll
+    val canCreateVersion = !busy && m.status == MeetingStatus.DONE && m.segments.isNotEmpty() &&
+        (!m.summary.isEmpty || m.mode == ProtocolMode.WORT)
 
     // Fehler beim Vorlesen (z. B. keine deutsche Stimme) anzeigen
     val raError = ra.error?.takeIf { it.isNotBlank() }
@@ -275,7 +316,9 @@ private fun MeetingContent(
 
     // ---------------------------------------------------------------- Aktionen
     fun regenerate() {
-        ProcessingService.regenerate(context, m.id)
+        // Handänderungen im Protokoll: erst fragen, ob sie erhalten bleiben sollen
+        if (MeetingRepository.get(m.id)?.hasProtocolEdits == true) editRequest = EditRequest.Regenerate
+        else ProcessingService.regenerate(context, m.id)
     }
 
     fun offerRegenerate(message: String) {
@@ -286,8 +329,8 @@ private fun MeetingContent(
         }
         scope.launch {
             val r = snackbar.showSnackbar(
-                message = "$message Protokoll mit den neuen Namen aktualisieren?",
-                actionLabel = "Neu erstellen",
+                message = trf("{0} Protokoll mit den neuen Namen aktualisieren?", message),
+                actionLabel = tr("Neu erstellen"),
                 withDismissAction = true,
                 duration = SnackbarDuration.Long,
             )
@@ -295,8 +338,8 @@ private fun MeetingContent(
         }
     }
 
-    fun changeTemplate(t: ProtocolTemplate) {
-        if (t == m.template) return
+    fun changeTemplate(t: TemplateChoice) {
+        if (t.sameAs(m.templateChoice)) return
         val hasProtocol = !m.summary.isEmpty || m.tasks.isNotEmpty()
         val offer = hasProtocol && canRegenerate
         applyTemplate(context, m.id, t)
@@ -304,14 +347,35 @@ private fun MeetingContent(
             snackbar.currentSnackbarData?.dismiss()
             if (offer) {
                 val r = snackbar.showSnackbar(
-                    message = "Vorlage „${t.label}“ gewählt. Protokoll danach neu gliedern?",
-                    actionLabel = "Protokoll neu erstellen",
+                    message = trf("Vorlage „{0}“ gewählt. Protokoll danach neu gliedern?", tr(t.label)),
+                    actionLabel = tr("Protokoll neu erstellen"),
                     withDismissAction = true,
                     duration = SnackbarDuration.Long,
                 )
                 if (r == SnackbarResult.ActionPerformed) regenerate()
             } else {
-                snackbar.showSnackbar("Vorlage „${t.label}“ gewählt.")
+                snackbar.showSnackbar(trf("Vorlage „{0}“ gewählt.", tr(t.label)))
+            }
+        }
+    }
+
+    fun changeLanguage(code: String) {
+        if (code == m.language) return
+        val hasProtocol = !m.summary.isEmpty || m.tasks.isNotEmpty()
+        val offer = hasProtocol && canRegenerate && m.segments.isNotEmpty()
+        MeetingRepository.update(m.id) { it.copy(language = code) }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (offer) {
+                val r = snackbar.showSnackbar(
+                    message = tr("Besprechungssprache geändert. Protokoll in der neuen Sprache neu erstellen?"),
+                    actionLabel = tr("Protokoll neu erstellen"),
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Long,
+                )
+                if (r == SnackbarResult.ActionPerformed) regenerate()
+            } else {
+                snackbar.showSnackbar(trf("Besprechungssprache: {0}", meetingLanguageLabel(code)))
             }
         }
     }
@@ -404,6 +468,16 @@ private fun MeetingContent(
     }
     val openTasks = m.tasks.count { !it.done }
     val hasContent = m.segments.isNotEmpty() || m.status == MeetingStatus.DONE
+    val noteCtrl = remember { NoteController() }
+    // Zeitpunkt neuer Notizen: Stelle im Player, sonst Ende der Aufnahme
+    val noteAt: () -> Float = {
+        val pos = player?.positionMs ?: 0
+        if (pos > 0) pos / 1000f else m.durationSec
+    }
+    val jumpToNote: (MeetingNote) -> Unit = { n ->
+        val ref = MeetingContext.segmentAt(m.segments, n.atSec)
+        if (ref >= 0) showInTranscript(ref)
+    }
     // Mindmap als Alternative zur Listenansicht der Zusammenfassung (ohne weiteren KI-Aufruf)
     val mindMapAvailable = remember(m.mode, m.title, m.summary, m.tasks) { MindMap.available(m) }
     var showMindMap by rememberSaveable(m.id) { mutableStateOf(false) }
@@ -420,14 +494,14 @@ private fun MeetingContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            m.title.ifBlank { "Besprechung" },
+                            m.title.ifBlank { tr("Besprechung") },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         Spacer(Modifier.width(8.dp))
                         Icon(
-                            Icons.Filled.Edit, contentDescription = "Titel ändern",
+                            Icons.Filled.Edit, contentDescription = tr("Titel ändern"),
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -435,7 +509,7 @@ private fun MeetingContent(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
                     }
                 },
                 actions = {
@@ -443,7 +517,7 @@ private fun MeetingContent(
                         IconButton(onClick = { toggleReadAloud() }) {
                             Icon(
                                 if (ra.active) Icons.Filled.StopCircle else Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = if (ra.active) "Vorlesen beenden" else "Vorlesen",
+                                contentDescription = if (ra.active) tr("Vorlesen beenden") else tr("Vorlesen"),
                                 tint = if (ra.active) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                             )
                         }
@@ -452,11 +526,11 @@ private fun MeetingContent(
                         onClick = { exportMenu = true; menuOpen = true },
                         enabled = m.status != MeetingStatus.RECORDING,
                     ) {
-                        Icon(Icons.Filled.Share, contentDescription = "Teilen")
+                        Icon(Icons.Filled.Share, contentDescription = tr("Teilen"))
                     }
                     Box {
                         IconButton(onClick = { exportMenu = false; menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Mehr")
+                            Icon(Icons.Filled.MoreVert, contentDescription = tr("Mehr"))
                         }
                         DropdownMenu(
                             expanded = menuOpen,
@@ -464,7 +538,7 @@ private fun MeetingContent(
                         ) {
                             if (exportMenu) {
                                 Text(
-                                    "Exportieren & teilen",
+                                    tr("Exportieren & teilen"),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -472,9 +546,9 @@ private fun MeetingContent(
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text("Anonymisiert")
+                                            Text(tr("Anonymisiert"))
                                             Text(
-                                                "Klientendaten schwärzen",
+                                                tr("Klientendaten schwärzen"),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -490,10 +564,16 @@ private fun MeetingContent(
                                     },
                                     onClick = { anonymized = !anonymized },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Geschwärzt exportieren …")) },
+                                    leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                                    onClick = { menuOpen = false; showRedact = true },
+                                    modifier = Modifier.testTag("shareRedacted"),
+                                )
                                 HorizontalDivider()
                                 ExportFormat.entries.forEach { f ->
                                     DropdownMenuItem(
-                                        text = { Text(if (anonymized) "${f.label} (anonymisiert)" else f.label) },
+                                        text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
                                         leadingIcon = { Icon(exportIcon(f), contentDescription = null) },
                                         onClick = {
                                             menuOpen = false
@@ -501,39 +581,146 @@ private fun MeetingContent(
                                         },
                                     )
                                 }
+                                val extras = ExtraFormat.entries.filter { it.available(m) }
+                                if (extras.isNotEmpty()) {
+                                    HorizontalDivider()
+                                    extras.forEach { f ->
+                                        DropdownMenuItem(
+                                            text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
+                                            leadingIcon = { Icon(extraIcon(f), contentDescription = null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                shareExtraAsync(context, scope, m, f, anonymized)
+                                            },
+                                        )
+                                    }
+                                }
+                                if (!m.summary.isEmpty) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text(tr("In Leichter Sprache")) },
+                                        leadingIcon = { Icon(Icons.Filled.Accessibility, contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            val v = LeichteSprache.version(m)
+                                            if (v != null) LeichteSprache.share(context, scope, m, v) else leichteMissing = true
+                                        },
+                                        modifier = Modifier.testTag("shareEasyLanguage"),
+                                    )
+                                }
+                                if (AudioExport.available(m)) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(tr("Aufnahme (Audio)"))
+                                                Text(
+                                                    tr("enthält Stimmen – nicht anonymisierbar"),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Filled.AudioFile, contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            player?.pause()
+                                            showAudioShare = true
+                                        },
+                                    )
+                                }
                             } else {
                                 DropdownMenuItem(
-                                    text = { Text("Exportieren / Teilen") },
+                                    text = { Text(tr("Exportieren / Teilen")) },
                                     leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                                     trailingIcon = { Icon(Icons.Filled.ChevronRight, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING,
                                     onClick = { exportMenu = true },
                                 )
+                                if (ExtraFormat.MINDMAP_PNG.available(m)) {
+                                    DropdownMenuItem(
+                                        text = { Text(tr("Mindmap anzeigen")) },
+                                        leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
+                                        onClick = { menuOpen = false; showMindmap = true },
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text("Am PC auswerten") },
+                                    text = { Text(tr("Freigabe & Unterschrift")) },
+                                    leadingIcon = { Icon(Icons.Filled.Verified, contentDescription = null) },
+                                    trailingIcon = {
+                                        Text(
+                                            approvalStatusLabel(m.approval.status),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; showFreigabe = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Verlauf")) },
+                                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
+                                    onClick = { menuOpen = false; showHistory = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Weitere Fassung erstellen")) },
+                                    leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
+                                    enabled = canCreateVersion,
+                                    onClick = { menuOpen = false; showVersionSheet = true },
+                                    modifier = Modifier.testTag("versionsMenu"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Am PC auswerten")) },
                                     leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING && !busy,
                                     onClick = { menuOpen = false; showSendToPc = true },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Text kopieren") },
+                                    text = { Text(tr("Notiz hinzufügen")) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; noteCtrl.addText(noteAt()) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Foto anhängen")) },
+                                    leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; noteCtrl.addPhoto(noteAt()) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Ins Fachsystem")) },
+                                    leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; showFachsystem = true },
+                                    modifier = Modifier.testTag("menuFachsystem"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Text kopieren")) },
                                     leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                                     onClick = {
                                         menuOpen = false
                                         copyText(context, m)
                                     },
                                 )
+                                if (canEdit && m.segments.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(tr("Überall ersetzen")) },
+                                        leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
+                                        onClick = { menuOpen = false; editRequest = EditRequest.Replace() },
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text("Titel ändern") },
+                                    text = { Text(tr("Titel ändern")) },
                                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    enabled = !locked,
                                     onClick = { menuOpen = false; showTitleDialog = true },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Vorlage ändern") },
-                                    leadingIcon = { Icon(templateIcon(m.template), contentDescription = null) },
+                                    text = { Text(tr("Vorlage ändern")) },
+                                    leadingIcon = { Icon(templateIcon(m.templateChoice), contentDescription = null) },
                                     trailingIcon = {
                                         Text(
-                                            m.template.label,
+                                            tr(m.templateChoice.label),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -545,8 +732,8 @@ private fun MeetingContent(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                if (m.template.isFormal) "Sitzungsdaten & Tagesordnung"
-                                                else "Tagesordnung bearbeiten"
+                                                if (m.templateChoice.isFormal) tr("Sitzungsdaten & Tagesordnung")
+                                                else tr("Tagesordnung bearbeiten")
                                             )
                                         },
                                         leadingIcon = { Icon(Icons.Filled.FormatListNumbered, contentDescription = null) },
@@ -554,28 +741,40 @@ private fun MeetingContent(
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Sensible Daten") },
+                                    text = { Text(trf("Besprechungssprache: {0}", meetingLanguageLabel(m.language))) },
+                                    leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null) },
+                                    enabled = !busy && m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; showLanguage = true },
+                                    modifier = Modifier.testTag("meetingLanguageMenu"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Sensible Daten")) },
                                     leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING,
                                     onClick = { menuOpen = false; showSensitive = true },
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Protokoll neu erstellen") },
+                                    text = { Text(tr("Protokoll neu erstellen")) },
                                     leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
                                     enabled = canRegenerate,
                                     onClick = { menuOpen = false; regenerate() },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Neu transkribieren") },
+                                    text = { Text(tr("Neu transkribieren")) },
                                     leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
                                     enabled = !busy && ms.installed && m.status != MeetingStatus.RECORDING &&
-                                        m.importedFrom == null && !m.audioDeleted,
-                                    onClick = { menuOpen = false; showCountDialog = true },
+                                        m.importedFrom == null && !m.audioDeleted && !locked,
+                                    onClick = {
+                                        menuOpen = false
+                                        if (m.hasTranscriptEdits || m.hasProtocolEdits) {
+                                            editRequest = EditRequest.Retranscribe { showCountDialog = true }
+                                        } else showCountDialog = true
+                                    },
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Löschen", color = MaterialTheme.colorScheme.error) },
+                                    text = { Text(tr("Löschen"), color = MaterialTheme.colorScheme.error) },
                                     leadingIcon = {
                                         Icon(
                                             Icons.Filled.Delete, contentDescription = null,
@@ -620,10 +819,15 @@ private fun MeetingContent(
                     onDetailsClick = { showAgenda = true },
                 )
             }
+            if (m.importedFrom == null) {
+                item(key = "privacy") {
+                    MeetingPrivacyRow(m, onConsent = { showConsent = true }, modifier = Modifier.padding(horizontal = 20.dp))
+                }
+            }
             item(key = "mode") {
                 ModeSelector(
                     mode = m.mode,
-                    enabled = m.status != MeetingStatus.RECORDING,
+                    enabled = m.status != MeetingStatus.RECORDING && !locked,
                     onChange = { changeMode(it) },
                 )
             }
@@ -650,6 +854,19 @@ private fun MeetingContent(
                 }
             }
 
+            if (m.approval.status != de.protokollki.data.ApprovalStatus.ENTWURF) {
+                item(key = "approval") {
+                    FreigabeBanner(m = m, onOpen = { showFreigabe = true }, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
+
+            // Noch ohne Transkript: Notizen und Fotos gleich hier (mit Transkript in der Zusammenfassung)
+            if (!hasContent && m.status != MeetingStatus.RECORDING) {
+                item(key = "notesEarly") {
+                    NotesSection(m, noteCtrl, noteAt, onJump = null, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
+
             if (hasContent) {
                 stickyHeader(key = "tabs") {
                     Surface(color = MaterialTheme.colorScheme.background) {
@@ -665,13 +882,13 @@ private fun MeetingContent(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 when (key) {
-                                                    TAB_SUMMARY -> "Zusammenfassung"
+                                                    TAB_SUMMARY -> tr("Zusammenfassung")
                                                     TAB_TRANSCRIPT -> when {
-                                                        m.importedFrom != null -> "Originaltext"
-                                                        m.mode == ProtocolMode.WORT -> "Wortprotokoll"
-                                                        else -> "Transkript"
+                                                        m.importedFrom != null -> tr("Originaltext")
+                                                        m.mode == ProtocolMode.WORT -> tr("Wortprotokoll")
+                                                        else -> tr("Transkript")
                                                     }
-                                                    else -> "Aufgaben"
+                                                    else -> tr("Aufgaben")
                                                 },
                                                 maxLines = 1,
                                             )
@@ -706,7 +923,18 @@ private fun MeetingContent(
                                 onGenerate = { regenerate() },
                                 onCite = { cite(it) },
                                 onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
+                                onOpenMindmap = { showMindmap = true },
+                                onEdit = onEdit,
                             )
+                            if (!m.summary.isEmpty) versionsItems(m, canCreateVersion) { showVersionSheet = true }
+                            if (m.highlights.isNotEmpty()) {
+                                item(key = "marked") {
+                                    MarkedSection(m, onCite = { cite(it) }, modifier = Modifier.padding(horizontal = 16.dp))
+                                }
+                            }
+                            item(key = "notes") {
+                                NotesSection(m, noteCtrl, noteAt, onJump = jumpToNote, modifier = Modifier.padding(horizontal = 16.dp))
+                            }
                         }
                     }
                     TAB_TRANSCRIPT -> transcriptItems(
@@ -714,7 +942,10 @@ private fun MeetingContent(
                         activeIndex = if (highlightRef >= 0) highlightRef else activeIndex,
                         verbatim = m.mode == ProtocolMode.WORT,
                         onSeek = { seg -> player?.playFrom(seg.start) },
-                        onLongPress = { idx -> if (!busy) segmentToReassign = idx },
+                        onLongPress = { idx -> if (canEdit) editRequest = EditRequest.SegmentActions(idx) },
+                        onReplace = if (canEdit) ({ editRequest = EditRequest.Replace() }) else null,
+                        notes = notesBySegment(m),
+                        noteCtrl = noteCtrl,
                     )
                     else -> taskItems(
                         m = m,
@@ -727,7 +958,12 @@ private fun MeetingContent(
                         },
                         onCite = { cite(it) },
                         onOpenMeeting = onOpenMeeting,
+                        onEdit = onEdit,
                     )
+                }
+                // Wortprotokoll hat keine Zusammenfassung: weitere Fassungen unter den Aufgaben
+                if (selectedTab == TAB_TASKS && m.mode == ProtocolMode.WORT && m.segments.isNotEmpty()) {
+                    versionsItems(m, canCreateVersion) { showVersionSheet = true }
                 }
             }
         }
@@ -755,6 +991,16 @@ private fun MeetingContent(
     }
 
     // ---------------------------------------------------------------- Dialoge
+
+    NoteDialogs(noteCtrl, m.id)
+    EditHost(
+        m = m,
+        request = editRequest,
+        edits = edits,
+        onClose = { editRequest = null },
+        onRequest = { editRequest = it },
+        onReassign = { segmentToReassign = it },
+    )
 
     if (showTitleDialog) {
         TitleDialog(
@@ -789,21 +1035,21 @@ private fun MeetingContent(
                             }
                             null
                         } catch (e: Exception) {
-                            e.message ?: "Unbekannter Fehler"
+                            e.message ?: tr("Unbekannter Fehler")
                         }
                         scope.launch {
-                            if (result == null) offerRegenerate("$name wird künftig automatisch erkannt.")
-                            else snackbar.showSnackbar("Stimme konnte nicht gespeichert werden: $result")
+                            if (result == null) offerRegenerate(trf("{0} wird künftig automatisch erkannt.", name))
+                            else snackbar.showSnackbar(trf("Stimme konnte nicht gespeichert werden: {0}", result))
                         }
                     }
                 } else {
-                    offerRegenerate("Sprecher umbenannt.")
+                    offerRegenerate(tr("Sprecher umbenannt."))
                 }
             },
             onMerge = { into ->
                 speakerToEdit = null
                 MeetingRepository.update(m.id) { mergeSpeakers(it, sid, into) }
-                offerRegenerate("Sprecher zusammengeführt.")
+                offerRegenerate(tr("Sprecher zusammengeführt."))
             },
         )
     }
@@ -816,7 +1062,7 @@ private fun MeetingContent(
             onAssign = { sid, newName ->
                 segmentToReassign = null
                 MeetingRepository.update(m.id) { reassignSegment(it, idx, sid, newName) }
-                offerRegenerate("Sprecher geändert.")
+                offerRegenerate(tr("Sprecher geändert."))
             },
         )
     }
@@ -845,8 +1091,8 @@ private fun MeetingContent(
                 ) {
                     scope.launch {
                         val r = snackbar.showSnackbar(
-                            message = "Tagesordnung gespeichert. Protokoll danach neu gliedern?",
-                            actionLabel = "Protokoll neu erstellen",
+                            message = tr("Tagesordnung gespeichert. Protokoll danach neu gliedern?"),
+                            actionLabel = tr("Protokoll neu erstellen"),
                             withDismissAction = true,
                             duration = SnackbarDuration.Long,
                         )
@@ -854,6 +1100,57 @@ private fun MeetingContent(
                     }
                 }
             },
+        )
+    }
+
+    if (showLanguage) {
+        AlertDialog(
+            onDismissRequest = { showLanguage = false },
+            title = { Text(tr("Besprechungssprache")) },
+            text = {
+                Column {
+                    Text(
+                        tr("Sprache der Gespräche: bestimmt Spracherkennung, Protokoll und Export. Pro Besprechung änderbar."),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    MeetingLanguageSelector(
+                        current = m.language,
+                        withAuto = m.segments.isEmpty(),
+                        onSelect = { code -> showLanguage = false; changeLanguage(code) },
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLanguage = false }) { Text(tr("Schließen")) } },
+        )
+    }
+
+    if (showMindmap) {
+        MindmapDialog(m = m, onDismiss = { showMindmap = false })
+    }
+
+    if (showAudioShare) {
+        AudioShareDialog(m = m, onDismiss = { showAudioShare = false })
+    }
+
+    if (showFachsystem) {
+        FachsystemDialog(m = m, onDismiss = { showFachsystem = false })
+    }
+    if (showFreigabe) {
+        FreigabeDialog(m = m, onDismiss = { showFreigabe = false }, onOpenHistory = { showFreigabe = false; showHistory = true })
+    }
+    if (showHistory) {
+        HistoryDialog(m = m, onDismiss = { showHistory = false })
+    }
+    if (leichteMissing) {
+        val create = LeichteSprache.creator
+        LeichteSpracheMissingDialog(
+            onCreate = if (create != null && !busy) ({
+                leichteMissing = false
+                if (!create(context, m.id)) scope.launch { snackbar.showSnackbar(tr("Fassung konnte nicht gestartet werden.")) }
+                else scope.launch { snackbar.showSnackbar(tr("Fassung in Leichter Sprache wird erstellt …")) }
+            }) else null,
+            onDismiss = { leichteMissing = false },
         )
     }
 
@@ -865,14 +1162,37 @@ private fun MeetingContent(
         )
     }
 
+    if (showVersionSheet) {
+        VersionCreateSheet(
+            m = m,
+            onDismiss = { showVersionSheet = false },
+            onMessage = { msg -> scope.launch { snackbar.showSnackbar(msg, duration = SnackbarDuration.Long) } },
+        )
+    }
+
     if (showTemplates) {
         TemplateSheet(
-            selected = m.template,
+            selected = m.templateChoice,
             onSelect = { t ->
                 showTemplates = false
                 changeTemplate(t)
             },
             onDismiss = { showTemplates = false },
+        )
+    }
+
+    if (showConsent) {
+        ConsentSheet(meetingId = m.id, onDismiss = { showConsent = false })
+    }
+
+    if (showRedact) {
+        RedactExportSheet(
+            m = m,
+            onDismiss = { showRedact = false },
+            onShare = { f, choice ->
+                showRedact = false
+                shareRedactedAsync(context, m, f, choice)
+            },
         )
     }
 
@@ -895,11 +1215,11 @@ private fun MeetingContent(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text("Besprechung löschen?") },
+            title = { Text(tr("Besprechung löschen?")) },
             text = {
                 Text(
-                    if (recordingThis) "Diese Besprechung wird gerade aufgenommen. Beenden Sie zuerst die Aufnahme."
-                    else "Aufnahme, Transkript und Protokoll werden endgültig von diesem Gerät gelöscht."
+                    if (recordingThis) tr("Diese Besprechung wird gerade aufgenommen. Beenden Sie zuerst die Aufnahme.")
+                    else tr("Aufnahme, Transkript und Protokoll werden endgültig von diesem Gerät gelöscht.")
                 )
             },
             confirmButton = {
@@ -909,16 +1229,16 @@ private fun MeetingContent(
                             confirmDelete = false
                             player?.pause()
                             if (busy) ProcessingService.cancel(context)
-                            MeetingRepository.delete(m.id)
+                            de.protokollki.privacy.Retention.deleteByHand(context.applicationContext, m.id)
                             onBack()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Löschen") }
+                    ) { Text(tr("Löschen")) }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
-                    Text(if (recordingThis) "OK" else "Abbrechen")
+                    Text(if (recordingThis) "OK" else tr("Abbrechen"))
                 }
             },
         )
@@ -945,7 +1265,7 @@ private fun MeetingHeader(
         }
     }
     Column(Modifier.padding(horizontal = 20.dp)) {
-        TemplateChip(template = m.template, onClick = onTemplateClick)
+        TemplateChip(template = m.templateChoice, onClick = onTemplateClick, auto = m.templateAuto)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MetaItem(Icons.Filled.CalendarToday, formatDate(m.createdAt))
@@ -956,17 +1276,17 @@ private fun MeetingHeader(
         }
         if (m.importedFrom != null) {
             Spacer(Modifier.height(6.dp))
-            MetaItem(Icons.Filled.UploadFile, "Importiert · ${m.importedFrom}")
+            MetaItem(Icons.Filled.UploadFile, trf("Importiert · {0}", m.importedFrom))
         } else if (m.audioDeleted) {
             Spacer(Modifier.height(6.dp))
-            MetaItem(Icons.Filled.DeleteSweep, "Audio per Löschfrist entfernt – Transkript bleibt erhalten")
+            MetaItem(Icons.Filled.DeleteSweep, tr("Audio per Löschfrist entfernt – Transkript bleibt erhalten"))
         }
-        if (m.template.isFormal) {
+        if (m.templateChoice.isFormal) {
             Spacer(Modifier.height(4.dp))
             val details = listOfNotNull(
                 m.location.trim().takeIf { it.isNotEmpty() },
-                m.chair.trim().takeIf { it.isNotEmpty() }?.let { "${chairRole(m.template)}: $it" },
-                m.minuteTaker.trim().takeIf { it.isNotEmpty() }?.let { "Protokoll: $it" },
+                m.chair.trim().takeIf { it.isNotEmpty() }?.let { "${chairRole(m.templateChoice)}: $it" },
+                m.minuteTaker.trim().takeIf { it.isNotEmpty() }?.let { trf("Protokoll: {0}", it) },
             )
             Row(
                 modifier = Modifier
@@ -983,7 +1303,7 @@ private fun MeetingHeader(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Ort, Leitung und Protokollführung ergänzen",
+                        tr("Ort, Leitung und Protokollführung ergänzen"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -996,7 +1316,7 @@ private fun MeetingHeader(
         if (speakers.isNotEmpty() && m.importedFrom == null) {
             Spacer(Modifier.height(14.dp))
             Text(
-                "Teilnehmende · zum Umbenennen antippen",
+                tr("Teilnehmende · zum Umbenennen antippen"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1022,7 +1342,7 @@ private fun MeetingHeader(
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
                                     Icons.Filled.Verified,
-                                    contentDescription = "An der Stimme erkannt",
+                                    contentDescription = tr("An der Stimme erkannt"),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(15.dp),
                                 )
@@ -1061,7 +1381,7 @@ private fun ModeSelector(mode: ProtocolMode, enabled: Boolean, onChange: (Protoc
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = modes.size),
                 enabled = enabled,
             ) {
-                Text(pm.label, maxLines = 1)
+                Text(tr(pm.label), maxLines = 1)
             }
         }
     }
@@ -1086,11 +1406,17 @@ private fun exportIcon(f: ExportFormat): ImageVector = when (f) {
     else -> Icons.Filled.TextFields
 }
 
+private fun extraIcon(f: ExtraFormat): ImageVector = when (f) {
+    ExtraFormat.SRT, ExtraFormat.VTT -> Icons.Filled.Subtitles
+    ExtraFormat.ICS -> Icons.Filled.Event
+    ExtraFormat.MINDMAP_PNG, ExtraFormat.MINDMAP_SVG -> Icons.Filled.Image
+}
+
 private fun share(context: Context, m: Meeting, f: ExportFormat, anonymized: Boolean) {
     try {
         Exporter.share(context, m, f, anonymized)
     } catch (e: Exception) {
-        Toast.makeText(context, "Export fehlgeschlagen: ${e.message ?: "unbekannter Fehler"}", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -1098,8 +1424,8 @@ private fun copyText(context: Context, m: Meeting) {
     try {
         val cm = context.getSystemService(ClipboardManager::class.java)
         cm?.setPrimaryClip(ClipData.newPlainText(m.title, Exporter.plainText(m)))
-        Toast.makeText(context, "In die Zwischenablage kopiert", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("In die Zwischenablage kopiert"), Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
-        Toast.makeText(context, "Kopieren fehlgeschlagen", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("Kopieren fehlgeschlagen"), Toast.LENGTH_SHORT).show()
     }
 }

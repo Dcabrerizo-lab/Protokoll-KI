@@ -61,9 +61,11 @@ object TestEnv {
         File(context.filesDir, "meetings").listFiles()?.forEach { it.deleteRecursively() }
         File(context.cacheDir, "exports").deleteRecursively()
         runCatching { VoiceProfiles.deleteAll() }
+        de.protokollki.data.TemplateStore.templates.value.forEach { de.protokollki.data.TemplateStore.delete(it.id) }
         val modelSetId = AppSettings.state.value.modelSetId
         AppSettings.update {
-            SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId)
+            // automatische Vorlagenwahl aus: Pipeline-Tests prüfen die vorgegebene Vorlage
+            SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId, autoTemplate = false)
         }
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -158,6 +160,18 @@ object TestEnv {
         ModelManager.selectSet(KOMPAKT)
         check(ModelManager.state.value.installed) { "ModelManager meldet Kompakt nicht als installiert" }
         return set
+    }
+
+    /**
+     * Zusatzpaket „Fachbegriffe genauer“ (Whisper small) in filesDir/models. Fehlt es, wird der Test
+     * übersprungen (oder schlägt mit `-e requireModels true` fehl; die CI lädt es für die Modell-Tests).
+     */
+    fun requireFachModel() {
+        val ok = ModelManager.isFachInstalled()
+        val msg = "Zusatzpaket „Fachbegriffe genauer“ fehlt in ${ModelManager.modelsDir.absolutePath} " +
+            "(vorhanden: ${ModelManager.modelsDir.list()?.sorted()})"
+        if (modelsRequired() && !ok) fail(msg)
+        assumeTrue(msg, ok)
     }
 
     /** Ein Modellpaket, dessen Dateien NICHT vorhanden sind (für Tests ohne KI). */
