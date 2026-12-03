@@ -143,7 +143,7 @@ fun RecordingScreen(
     var showAgenda by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showConsent by remember { mutableStateOf(false) }
-    var consentAsked by rememberSaveable { mutableStateOf(false) }
+    remember { ConsentCapture.install() }   // „Einwilligung erfassen“ im Aufnahme-Hinweis (DatenschutzUi.kt)
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val current = meetings.firstOrNull { it.id == (rec.meetingId ?: meetingId) }
     val agenda = current?.agenda.orEmpty()
@@ -154,6 +154,7 @@ fun RecordingScreen(
             val phone = Recorder.requestPhoneCall
             val id = Recorder.start(context)
             meetingId = id
+            ConsentNotice.onRecordingStarted(id)
             // Neue Besprechung: Standardvorlage übernehmen (pro Aufnahme über „Vorlage“ änderbar); Telefonat: eigene Vorlage
             runCatching {
                 applyTemplate(context, id, if (phone) TemplateChoice(ProtocolTemplate.TELEFONAT)
@@ -171,7 +172,10 @@ fun RecordingScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) startRecording() else permissionDenied = true }
 
-    LaunchedEffect(Unit) {
+    // Einwilligungs-Hinweis vor dem Start (abschaltbar); bis dahin wird nichts aufgenommen
+    var consentOk by rememberSaveable { mutableStateOf(!ConsentNotice.needed(Recorder.state.value.active)) }
+    LaunchedEffect(consentOk) {
+        if (!consentOk) return@LaunchedEffect
         val s = Recorder.state.value
         if (s.active) {
             meetingId = s.meetingId
@@ -361,6 +365,7 @@ fun RecordingScreen(
                         enabled = current != null,
                         onClick = { showConsent = true },
                     )
+                    RecordingComfortRow(meetingId = rec.meetingId ?: meetingId)
                     Spacer(Modifier.height(20.dp))
                     if (showLive) {
                         LiveTranscriptPanel(live)
@@ -423,15 +428,12 @@ fun RecordingScreen(
         }
     }
 
+    if (!consentOk) ConsentDialog(onAccept = { consentOk = true }, onCancel = onBack)
+
     val agendaMeetingId = rec.meetingId ?: meetingId
-    // „Einwilligung vor jeder Aufnahme abfragen“ (Einstellungen): gleich nach dem Start einmal anbieten
+    // Im Aufnahme-Hinweis „Einwilligung erfassen“ gewählt: nach dem Start das Blatt öffnen (gesprochen braucht die Aufnahme)
     LaunchedEffect(rec.active, agendaMeetingId) {
-        if (rec.active && agendaMeetingId != null && !consentAsked &&
-            shouldAskConsent(AppSettings.state.value.askConsent, MeetingRepository.get(agendaMeetingId))
-        ) {
-            consentAsked = true
-            showConsent = true
-        }
+        if (rec.active && agendaMeetingId != null && ConsentCapture.takePending()) showConsent = true
     }
     if (showConsent && agendaMeetingId != null) {
         ConsentSheet(meetingId = agendaMeetingId, onDismiss = { showConsent = false })

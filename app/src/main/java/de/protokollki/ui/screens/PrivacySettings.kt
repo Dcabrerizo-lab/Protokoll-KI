@@ -236,9 +236,9 @@ fun PrivacySecurityGroup() {
             icon = Icons.Filled.HowToReg,
             title = tr("Einwilligung vor jeder Aufnahme abfragen"),
             subtitle = if (!settings.askConsent && Consent.recommendedFor(settings.branche)) {
-                trf("Empfohlen für {0}: Zustimmung der Anwesenden abhaken oder zu Beginn aussprechen lassen.", tr(settings.branche.label))
+                trf("Empfohlen für {0}: vor der Aufnahme erscheint der Hinweis mit „Einwilligung erfassen“ (abhaken oder gesprochen).", tr(settings.branche.label))
             } else {
-                tr("Zustimmung der Anwesenden abhaken oder zu Beginn aussprechen lassen; steht im Protokoll.")
+                tr("Vor der Aufnahme erscheint der Hinweis mit „Einwilligung erfassen“ (abhaken oder gesprochen); steht im Protokoll.")
             },
             checked = settings.askConsent,
             onChange = { v -> AppSettings.update { it.copy(askConsent = v) } },

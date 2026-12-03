@@ -15,6 +15,7 @@ FOOTER_NOTE = "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte pr�
 SIGNATURE_LINE = "______________________________"
 SIGNATURE_PLACE_DATE = "Ort, Datum"
 MINUTE_TAKER_ROLE = "Protokollführung"
+CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
 TASK_HEADER = ["Nr.", "Aufgabe", "Verantwortlich", "Frist", "Erledigt"]
 TASK_WEIGHTS = [0.07, 0.45, 0.2, 0.16, 0.12]
 FOLLOWUP_HEADER = ["Aufgabe", "Verantwortlich", "Stand"]
@@ -101,7 +102,11 @@ def _vermerke(m: Meeting) -> list[Block]:
     """Einwilligungs- und Freigabevermerk (approval.py); ohne Einwilligung/Freigabe: nichts."""
     from . import approval
     out = []
+    # erfasste Einwilligung, sonst der Hinweis-Vermerk aus dem Aufnahme-Dialog (wie ExportContent.kt)
     c = approval.consent_note(m)
+    if not c and m.consent_noted:
+        from . import english
+        c = english.t("en", CONSENT_SENTENCE) if m.language == "en" else CONSENT_SENTENCE
     if c:
         out.append(Block("vermerk", c))
     a = approval.approval_note(m)

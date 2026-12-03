@@ -196,6 +196,9 @@ fun AppNavigation(
         importFile(uri)
     }
 
+    // Schnellstart: App-Shortcut, Schnelleinstellungs-Kachel, Widget, Erinnerung
+    QuickStartEffect(nav, currentRoute, importFile)
+
     NavHost(
         navController = nav,
         startDestination = startDestination,

@@ -338,6 +338,9 @@ fun SettingsScreen(
             // ------------------------------------------------ Sprache
             item(key = "language") { LanguageSettingsGroup(settings) }
 
+            // ------------------------------------------------ Komfort (Erinnerungen, Kalender, Einwilligung, Mikrofon)
+            item(key = "comfort") { ComfortSettingsGroup() }
+
             // ------------------------------------------------ Arbeitsfeld (Branchen-Wortschatz)
             item(key = "branche") {
                 SettingsGroup(tr("Arbeitsfeld")) {

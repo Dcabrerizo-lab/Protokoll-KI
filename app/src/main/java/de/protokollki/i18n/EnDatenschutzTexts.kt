@@ -23,10 +23,10 @@ internal object EnDatenschutzTexts {
         "Ende markieren und speichern" to "Mark end and save",
         "Einwilligung entfernen" to "Remove consent",
         "Einwilligung vor jeder Aufnahme abfragen" to "Ask for consent before every recording",
-        "Empfohlen für {0}: Zustimmung der Anwesenden abhaken oder zu Beginn aussprechen lassen." to
-            "Recommended for {0}: check off the attendees' agreement or have it spoken at the start.",
-        "Zustimmung der Anwesenden abhaken oder zu Beginn aussprechen lassen; steht im Protokoll." to
-            "Check off the attendees' agreement or have it spoken at the start; it is noted in the minutes.",
+        "Empfohlen für {0}: vor der Aufnahme erscheint der Hinweis mit „Einwilligung erfassen“ (abhaken oder gesprochen)." to
+            "Recommended for {0}: before recording, the notice offers “Record consent” (check off or spoken).",
+        "Vor der Aufnahme erscheint der Hinweis mit „Einwilligung erfassen“ (abhaken oder gesprochen); steht im Protokoll." to
+            "Before recording, the notice offers “Record consent” (check off or spoken); it is noted in the minutes.",
         // Löschfristen
         "Nicht automatisch löschen" to "Do not delete automatically",
         "1 Jahr" to "1 year",

@@ -104,10 +104,26 @@ private fun shortStamp(ms: Long): String =
     if (ms <= 0L) "" else SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY).format(Date(ms))
 
 /**
- * Soll nach dem Start einer Aufnahme „Einwilligung erfassen“ angeboten werden? Einzige Stelle für die Einstellung
- * „Einwilligung vor jeder Aufnahme abfragen“ – ein Hinweisdialog vor der Aufnahme kann sie ebenso nutzen.
+ * Einhängepunkt im Aufnahme-Hinweis ([ConsentNotice], RecordingComfort.kt): die Aktion „Einwilligung erfassen“
+ * startet die Aufnahme und öffnet danach [ConsentSheet] (eine gesprochene Einwilligung braucht die laufende
+ * Aufnahme). Die Einstellung „Einwilligung vor jeder Aufnahme abfragen“ sorgt nur dafür, dass dieser Hinweis
+ * erscheint (auch wenn er sonst abgeschaltet ist) – es gibt keinen zweiten Dialog.
  */
-fun shouldAskConsent(askConsent: Boolean, m: Meeting?): Boolean = askConsent && m != null && m.consent == null
+object ConsentCapture {
+    @Volatile private var pending = false
+    @Volatile private var installed: ConsentAction? = null
+
+    /** Aktion (einmal) in [ConsentNotice.actions] eintragen; Beschriftung in der aktuellen Oberflächensprache. */
+    fun install() {
+        val a = ConsentAction(tr("Einwilligung erfassen")) { proceed -> pending = true; proceed() }
+        val old = installed
+        ConsentNotice.actions = ConsentNotice.actions.filterNot { it === old } + a
+        installed = a
+    }
+
+    /** Wurde im Hinweis „Einwilligung erfassen“ gewählt? Liefert true genau einmal. */
+    fun takePending(): Boolean = pending.also { pending = false }
+}
 
 /** Text des Einwilligungs-Chips, z. B. „Einwilligung: 5 von 5, abgehakt 03.12. 14:02“. */
 fun consentChipLabel(c: MeetingConsent?): String {

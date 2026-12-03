@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Schnellstart: App-Shortcuts, Schnelleinstellungs-Kachel, Widget (Systemtexte; Englisch in values-en) -->
+<resources>
+    <string name="shortcut_record_short">Neue Aufnahme</string>
+    <string name="shortcut_record_long">Neue Aufnahme starten</string>
+    <string name="shortcut_import_short">Datei importieren</string>
+    <string name="shortcut_import_long">Audio oder Protokoll importieren</string>
+    <string name="shortcut_ask_short">Fragen</string>
+    <string name="shortcut_ask_long">Besprechungen durchsuchen oder fragen</string>
+    <string name="shortcut_tasks_short">Aufgaben</string>
+    <string name="shortcut_tasks_long">Offene Aufgaben</string>
+    <string name="tile_record">Aufnahme</string>
+    <string name="widget_record">Aufnehmen</string>
+    <string name="widget_description">Aufnahme mit einem Tipp starten, heute fällige Aufgaben im Blick</string>
+
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_text">#FF1B1B21</color>
+    <color name="widget_text_secondary">#FF47464F</color>
+    <color name="widget_record">#FFE53935</color>
+
+    <style name="WidgetTask">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/widget_text_secondary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

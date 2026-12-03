@@ -14,6 +14,7 @@ class ProtokollApp : Application() {
         AppSettings.init(this)
         de.protokollki.data.TemplateStore.init(filesDir)
         MeetingRepository.init(this)
+        de.protokollki.reminder.Comfort.init(this)
         ModelManager.init(this)
         de.protokollki.transfer.HouseServer.init(this)
         de.protokollki.engine.VoiceProfiles.init(this)

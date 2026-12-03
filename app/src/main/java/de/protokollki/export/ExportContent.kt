@@ -99,6 +99,9 @@ internal val TASK_WEIGHTS = listOf(0.07f, 0.45f, 0.2f, 0.16f, 0.12f)
 internal const val AGENDA_HEADING = "Tagesordnung"
 internal const val NOTES_HEADING = "Notizen und Fotos"
 internal const val MARK_SIGN = "★"
+/** Vermerk, wenn bei der Aufnahme auf die Aufnahme hingewiesen wurde (wie pc/pkpc/export.py); eine erfasste
+ *  Einwilligung (Meeting.consent, [consentNote]) ersetzt ihn, damit nichts doppelt im Protokoll steht. */
+const val CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
 internal const val FOLLOWUP_HEADING = "Stand offener Aufgaben aus früheren Besprechungen"
 internal val FOLLOWUP_HEADER = listOf("Aufgabe", "Verantwortlich", "Stand")
 internal val FOLLOWUP_WEIGHTS = listOf(0.58f, 0.24f, 0.18f)
@@ -377,7 +380,8 @@ internal fun buildBlocks(
         (m.approval.approved && m.approval.signature.isNotEmpty())) {
         b += Block.Signatures(signatureLines(m, tz), t(SIGNATURE_PLACE_DATE), t(SIGNED_MARK))
     }
-    consentNote(m, tz)?.let { b += Block.Paragraph(it) }
+    // Einwilligungsvermerk: erfasste Einwilligung, sonst der Hinweis-Vermerk aus dem Aufnahme-Dialog
+    (consentNote(m, tz) ?: t(CONSENT_SENTENCE).takeIf { m.consentNoted })?.let { b += Block.Paragraph(it) }
     approvalBlock(m, tz)?.let { b += it }
     b += Block.Note(t(FOOTER_NOTE))
     return b

@@ -18,7 +18,7 @@ from pathlib import Path
 from dataclasses import replace
 
 from . import __version__, approval, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
-from .model import PROTOCOL_MODES, TEMPLATES, Meeting, meeting_from_json, meeting_to_json, safe_note_image
+from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
 log = logging.getLogger("pkpc")
@@ -128,7 +128,8 @@ class App:
                 "taskCount": len(m.tasks), "openTasks": sum(1 for t in m.tasks if not t.done),
                 "speakerCount": len(m.speakers),
                 "source": self.lib.extra.get(m.id, {}).get("source", ""),
-                "keep": self.retention.kept(m.id), "audioDeleted": m.audio_deleted}
+                "keep": self.retention.kept(m.id), "audioDeleted": m.audio_deleted,
+                "tags": list(m.tags), "people": people_of(m)}
 
     def state(self) -> dict:
         s = self.settings.value
@@ -161,7 +162,7 @@ class App:
                          "meetingRetentionDays": s.meeting_retention_days,
                          "fachZiel": s.fach_ziel, "gdtFolder": s.gdt_folder, "gdtReceiver": s.gdt_receiver,
                          "gdtSender": s.gdt_sender, "gdtVersion": s.gdt_version, "gdtCharset": s.gdt_charset,
-                         "gdtPdf": s.gdt_pdf},
+                         "gdtPdf": s.gdt_pdf, "consentSentence": s.consent_sentence},
             "fachZiele": [{"key": z.key, "label": z.label, "hint": z.hint} for z in fachsystem.ZIELE],
             "fachZielAuto": fachsystem.default_ziel(s.branche).key,
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
@@ -293,6 +294,8 @@ class App:
                 kw["expected_speakers"] = max(0, min(20, int(body.get("expectedSpeakers") or 0)))
             if isinstance(body.get("agenda"), list):
                 kw["agenda"] = [str(a).strip() for a in body["agenda"] if str(a).strip()]
+            if isinstance(body.get("tags"), list):
+                kw["tags"] = clean_tags([str(t) for t in body["tags"]])
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
@@ -411,7 +414,8 @@ class App:
         if sec < 1.0:
             self.lib.update(mid, lambda m: m.copy(status="ERROR", error="Die Aufnahme ist leer."))
             return {"id": mid}
-        self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec))
+        consent = self.settings.value.consent_sentence
+        self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec, consent_noted=m.consent_noted or consent))
         return {"id": mid, "seconds": sec}
 
     def _stop_online(self) -> dict:
@@ -822,7 +826,8 @@ def make_handler(app: App):
                                     ("consentNote", "consent_note"), ("fachZiel", "fach_ziel"),
                                     ("gdtFolder", "gdt_folder"), ("gdtReceiver", "gdt_receiver"),
                                     ("gdtSender", "gdt_sender"), ("gdtVersion", "gdt_version"),
-                                    ("gdtCharset", "gdt_charset"), ("gdtPdf", "gdt_pdf")):
+                                    ("gdtCharset", "gdt_charset"), ("gdtPdf", "gdt_pdf"),
+                                    ("consentSentence", "consent_sentence")):
                         if k in b:
                             kw[attr] = b[k]
                     retention = False

@@ -177,6 +177,8 @@ data class Meeting(
     val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
     val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
     val keep: Boolean = false,                      // „Nicht automatisch löschen“: von Löschfristen ausgenommen
+    val tags: List<String> = emptyList(),           // Schlagworte/Ordner für die Liste (Filter)
+    val consentNoted: Boolean = false,              // Aufnahme-Hinweis bestätigt: Vermerk „Alle Anwesenden wurden … informiert“
 ) {
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
@@ -310,6 +312,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     if (decisionStates.isNotEmpty()) put("decisionStates", DecisionRegister.statesToJson(decisionStates))
     // nur wenn gesetzt (wie extra["keep"] am PC); ältere Dateien bleiben unverändert
     if (keep) put("keep", true)
+    if (tags.isNotEmpty()) put("tags", tags.toJson())
+    if (consentNoted) put("consentNoted", true)
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -382,6 +386,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
             if (a == null) emptyList()
             else (0 until a.length()).map { a.optDouble(it, Double.NaN) }.filterNot { it.isNaN() }.map { it.toFloat() }
         },
+        tags = o.optJSONArray("tags").strings().map { it.trim() }.filter { it.isNotEmpty() },
+        consentNoted = o.optBoolean("consentNoted", false),
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)

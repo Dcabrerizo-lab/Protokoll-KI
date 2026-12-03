@@ -83,6 +83,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,6 +106,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.Meeting
+import de.protokollki.data.MeetingFilter
+import de.protokollki.data.filterAndSort
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingStatus
 import de.protokollki.data.ProtocolMode
@@ -149,10 +152,16 @@ fun HomeScreen(
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
 
     var pendingDelete by remember { mutableStateOf<Meeting?>(null) }
+    var actionsFor by remember { mutableStateOf<Meeting?>(null) }
     var micDenied by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }   // 0 = Besprechungen, 1 = Aufgaben
     var showDone by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    // Schnellstart „Aufgaben“ (Shortcut, Erinnerung, Widget) öffnet diesen Reiter
+    val wantedTab by de.protokollki.quick.QuickStart.homeTab.collectAsStateWithLifecycle()
+    LaunchedEffect(wantedTab) {
+        wantedTab?.let { tab = it; de.protokollki.quick.QuickStart.homeTab.value = null }
+    }
     val scope = rememberCoroutineScope()
 
     val openTasks = remember(meetings) {
@@ -219,7 +228,14 @@ fun HomeScreen(
     }
     val startCallImport: () -> Unit = { phoneConsent { callImportLauncher.launch(arrayOf("audio/*")) } }
 
-    val groups = remember(meetings) { meetings.groupBy { dayKey(it.createdAt) } }
+
+    // Filter und Sortierung der Liste (Schlagwort, Vorlage, Person, Zeitraum, offene Aufgaben)
+    val listFilter by MeetingListState.filter.collectAsStateWithLifecycle()
+    val listSort = de.protokollki.data.ComfortSettings.state.collectAsStateWithLifecycle().value.listSort
+    val visible = remember(meetings, listFilter, listSort) { meetings.filterAndSort(listFilter, listSort) }
+    val groups = remember(visible, listSort) {
+        if (listSort.byDate) visible.groupBy { dayKey(it.createdAt) } else mapOf(-1L to visible)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -280,6 +296,9 @@ fun HomeScreen(
                 item(key = "search") {
                     AskEntry(onClick = onOpenAsk)
                 }
+                item(key = "listControls") {
+                    MeetingListControls(meetings, listFilter, listSort, shown = visible.size)
+                }
             }
             if (rec.active) {
                 item(key = "recBanner") {
@@ -335,9 +354,11 @@ fun HomeScreen(
                         },
                     )
                 }
+            } else if (visible.isEmpty()) {
+                item(key = "filteredEmpty") { FilteredEmpty(onReset = { MeetingListState.filter.value = MeetingFilter() }) }
             } else {
                 groups.forEach { (day, list) ->
-                    item(key = "day_$day") {
+                    if (listSort.byDate) item(key = "day_$day") {
                         Text(
                             formatDayHeader(list.first().createdAt),
                             style = MaterialTheme.typography.labelLarge,
@@ -350,11 +371,21 @@ fun HomeScreen(
                             meeting = m,
                             onClick = { onOpenMeeting(m.id) },
                             onDeleteRequest = { pendingDelete = m },
+                            onLongClick = { actionsFor = m },
                         )
                     }
                 }
             }
         }
+    }
+
+    actionsFor?.let { m ->
+        MeetingActionsSheet(
+            meeting = m,
+            allMeetings = meetings,
+            onDelete = { actionsFor = null; pendingDelete = m },
+            onDismiss = { actionsFor = null },
+        )
     }
 
     pendingDelete?.let { m ->
@@ -620,6 +651,7 @@ private fun SwipeableMeetingCard(
     meeting: Meeting,
     onClick: () -> Unit,
     onDeleteRequest: () -> Unit,
+    onLongClick: () -> Unit = onDeleteRequest,
 ) {
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -653,7 +685,7 @@ private fun SwipeableMeetingCard(
             }
         },
     ) {
-        MeetingCard(meeting = meeting, onClick = onClick, onLongClick = onDeleteRequest)
+        MeetingCard(meeting = meeting, onClick = onClick, onLongClick = onLongClick)
     }
 }
 
@@ -758,6 +790,7 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
                 )
             }
 
+            if (meeting.tags.isNotEmpty()) TagMarks(meeting.tags, Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusChip(meeting)

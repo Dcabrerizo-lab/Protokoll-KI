@@ -51,6 +51,7 @@ class Settings:
     gdt_version: str = "03.00"
     gdt_charset: int = 3            # 9206: 2 = IBM CP 437, 3 = ISO 8859
     gdt_pdf: bool = True            # PDF/A daneben ablegen und in der GDT-Datei verweisen (6305)
+    consent_sentence: bool = False  # neue Aufnahmen: „Alle Anwesenden wurden … informiert“ als Einwilligungsvermerk (wie die App)
 
 
 class SettingsStore:

@@ -101,8 +101,11 @@ Gleiche Regeln und Daten wie am PC, Paritätstest mit gemeinsamer Golden-Datei
 - **Einwilligung**: Chip im Besprechungskopf und in der Aufnahme („Einwilligung erfassen“): abhaken (Namen aus
   Teilnehmenden, Sprechern, Leitung, Protokollführung) oder gesprochen (Beginn/Ende während der Aufnahme
   markieren). Gespeichert in `consent` wie in `docs/freigabe.md`; die App ergänzt `total` (Zahl der aufgeführten
-  Personen, nur wenn bekannt). Einstellung „Einwilligung vor jeder Aufnahme abfragen“ (Standard aus, für
-  Medizin, Pflege, Soziale Arbeit und Betriebsrat empfohlen).
+  Personen, nur wenn bekannt). Im Aufnahme-Hinweis (`ConsentNotice`, RecordingComfort.kt) hängt die Aktion
+  „Einwilligung erfassen“ (`ConsentCapture`): sie startet die Aufnahme und öffnet danach das Blatt. Die Einstellung
+  „Einwilligung vor jeder Aufnahme abfragen“ (Standard aus, für Medizin, Pflege, Soziale Arbeit und Betriebsrat
+  empfohlen) lässt diesen Hinweis auch erscheinen, wenn er sonst abgeschaltet ist – kein zweiter Dialog. Ist eine
+  Einwilligung erfasst, ersetzt ihr Vermerk im Export den allgemeinen Satz „Alle Anwesenden wurden … informiert“.
 - **Geschwärzt exportieren** (Teilen → „Geschwärzt exportieren …“): gleiche Vorschau wie am PC (Vorschläge wie
   `redact.suggested_terms`, dazu „Immer schwärzen“), dann PDF, Word oder Text als `<Titel> (geschwärzt)`, ohne Fotos
   und Unterschriftsbilder. Die Namen der Einwilligung werden mitgeschwärzt (App und PC).

@@ -184,6 +184,9 @@ object PcPackage {
             // Einwilligung entsteht bei der Aufnahme (meist auf dem Handy): eigene behalten, sonst die vom PC
             consent = local.consent ?: incoming.consent,
             decisionStates = de.protokollki.data.DecisionRegister.mergeStates(local.decisionStates, incoming.decisionStates),
+            // Schlagworte von beiden Seiten; Einwilligungs-Vermerk bleibt, wenn eine Seite ihn gesetzt hat
+            tags = (local.tags + incoming.tags).distinctBy { it.lowercase() },
+            consentNoted = local.consentNoted || incoming.consentNoted,
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )
