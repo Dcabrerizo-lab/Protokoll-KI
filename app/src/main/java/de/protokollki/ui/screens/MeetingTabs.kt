@@ -838,12 +838,13 @@ private fun EditIcon(description: String, onClick: () -> Unit, icon: ImageVector
 /** Kopfzeilen-Ergänzung für Beschlüsse/offene Punkte: Merker und Bearbeiten-Knopf. */
 private fun sectionEdit(edited: Boolean, description: String, onEdit: (() -> Unit)?): (@Composable () -> Unit)? {
     if (!edited && onEdit == null) return null
-    return @Composable {
+    val content: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (edited) EditedMark()
             if (onEdit != null) EditIcon(description, onEdit)
         }
     }
+    return content
 }
 
 @OptIn(ExperimentalLayoutApi::class)

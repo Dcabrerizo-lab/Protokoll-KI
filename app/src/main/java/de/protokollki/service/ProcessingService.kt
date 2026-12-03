@@ -148,7 +148,10 @@ class ProcessingService : LifecycleService() {
             fail(id, tr("Die KI-Modelle sind noch nicht heruntergeladen. Bitte in den Einstellungen herunterladen."))
             return
         }
-        if (tryHouseServer(id, meeting)) return
+        // Der Hausserver wertet immer die ganze Aufnahme neu aus: Handänderungen beim Neuerstellen
+        // gingen dabei verloren, daher dann auf dem Handy rechnen.
+        val keepLocal = job.summaryOnly && (meeting.hasTranscriptEdits || meeting.hasProtocolEdits)
+        if (!keepLocal && tryHouseServer(id, meeting)) return
         try {
             val retranscribe = !job.summaryOnly || meeting.segments.isEmpty()
             if (retranscribe) {
