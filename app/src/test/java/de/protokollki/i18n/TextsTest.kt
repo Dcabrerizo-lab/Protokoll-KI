@@ -79,7 +79,8 @@ class TextsTest {
                 val out = java.text.SimpleDateFormat(Texts.t(l, k), l.locale).format(java.util.Date(1795392000000))
                 assertTrue("$l $k: $out", out.contains("2026") || !k.contains("yyyy"))
             }
-            assertTrue(String.format(l.locale, Texts.t(l, "%.1f GB"), 2.5).contains("GB"))
+            // Speichergröße: Zahl erscheint (Einheit je Sprache, z. B. „ГБ“)
+            assertTrue(String.format(java.util.Locale.ROOT, Texts.t(l, "%.1f GB"), 2.5).contains("2.5"))
         }
     }
 
