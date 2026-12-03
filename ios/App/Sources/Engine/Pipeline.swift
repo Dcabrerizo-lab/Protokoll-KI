@@ -245,6 +245,11 @@ final class Processor: ObservableObject {
                 if x.mode == "ERGEBNIS" { x.summary = res.summary }
                 x.followUps = follow
                 x.sensitiveTerms = distinctCI(x.sensitiveTerms + res.sensitiveTerms)
+                // Sprachnotiz ohne Ordner: Ordner aus dem Diktat vorschlagen ("Notiz für Frau Meier", "Ordner Teamsitzung")
+                if x.isNote && x.folderId.isEmpty {
+                    let said = x.title + " " + out.segments.prefix(6).map { $0.text }.joined(separator: " ")
+                    if let f = Folder.suggest(said, store.folders) { x.folderId = f.id }
+                }
                 x.status = .DONE
                 x.error = nil
                 x.progress = 1

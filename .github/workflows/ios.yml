@@ -1,0 +1,114 @@
+# iPhone-App: Kern-Tests auf dem Mac, Rechenbibliotheken bauen (zwischengespeichert), App für Simulator und Gerät
+# kompilieren. Keine Signatur, kein Upload, keine Secrets (Upload: ios-testflight.yml).
+name: iPhone-App
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+      - "app/src/main/cpp/llama.cpp"
+  pull_request:
+    paths:
+      - "ios/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Neuestes Xcode wählen
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || X=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/checkout@v4
+
+      - name: Stand des llama.cpp-Submoduls
+        id: llama
+        run: echo "sha=$(git ls-tree HEAD app/src/main/cpp/llama.cpp | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+
+      - name: Kern-Tests (ProtokollCore, gleiche Ergebnisse wie PC und Android)
+        working-directory: ios/Core
+        run: swift test 2>&1 | tail -30; exit ${PIPESTATUS[0]}
+
+      - name: Bibliotheken aus dem Zwischenspeicher
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ios/vendor
+          key: ios-vendor-${{ hashFiles('ios/scripts/build-libs.sh') }}-${{ steps.llama.outputs.sha }}
+
+      - name: Bibliotheken bauen (sherpa-onnx, llama.cpp)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git submodule update --init --depth 1 app/src/main/cpp/llama.cpp
+          ios/scripts/build-libs.sh
+
+      - name: Xcode-Projekt erzeugen
+        working-directory: ios/App
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+
+      - name: Für den Simulator bauen
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project ProtokollKI.xcodeproj -scheme ProtokollKI -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/sim.log" | grep -E "error:|\*\* BUILD" | head -120
+
+      - name: Für das iPhone bauen (Release, ohne Signatur)
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project ProtokollKI.xcodeproj -scheme ProtokollKI -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-dev" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/dev.log" | grep -E "error:|\*\* BUILD" | head -120
+          du -sh "$RUNNER_TEMP"/dd-dev/Build/Products/Release-iphoneos/ProtokollKI.app
+
+      - name: Fehler zusammengefasst
+        if: failure()
+        run: |
+          for L in "$RUNNER_TEMP/sim.log" "$RUNNER_TEMP/dev.log"; do
+            [ -f "$L" ] || continue
+            echo "=== $L"; grep -E "error:|Undefined symbol|ld: " "$L" | sort -u | head -150 || true
+          done
+
+      - name: App im Simulator starten und Bildschirmfotos machen
+        working-directory: ios/App
+        run: |
+          set -x
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? Max|iPhone 1[5-7] Pro" | head -1 | grep -oE "[0-9A-F-]{36}")
+          [ -n "$DEV" ] || DEV=$(xcrun simctl list devices available | grep iPhone | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/ProtokollKI.app"
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" de.protokollki
+          sleep 8
+          mkdir -p "$RUNNER_TEMP/shots"
+          xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/start.png"
+          xcrun simctl spawn "$DEV" log show --last 1m --predicate 'process == "ProtokollKI"' --style compact | tail -40 || true
+          # läuft die App noch?
+          xcrun simctl spawn "$DEV" launchctl list | grep -i protokollki
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

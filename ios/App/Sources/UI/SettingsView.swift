@@ -1,0 +1,143 @@
+import ProtokollCore
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject var store: MeetingStore
+    @EnvironmentObject var downloader: ModelDownloader
+    @State private var vocabText = ""
+    @State private var confirmDeleteAll = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Über mich") {
+                    TextField("Mein Name (für Aufgaben und Team)", text: $store.settings.ownName)
+                        .textContentType(.name)
+                }
+                Section {
+                    Picker("Branche", selection: Binding(get: { store.settings.branche }, set: { v in
+                        let old = store.settings.branche
+                        store.settings.branche = v
+                        store.settings.subareas = []
+                        store.settings.defaultTemplate = Branchen.nextTemplate(store.settings.defaultTemplate, old: old, new: v)
+                    })) {
+                        ForEach(Branchen.all) { Text($0.label).tag($0.name) }
+                    }
+                    let subs = Branchen.subareasOf(store.settings.branche)
+                    if !subs.isEmpty {
+                        NavigationLink("Bereiche (\(store.settings.subareas.count))") { SubareaPicker() }
+                    }
+                    Picker("Standardvorlage", selection: $store.settings.defaultTemplate) {
+                        ForEach(Templates.all) { Text($0.label).tag($0.name) }
+                    }
+                } header: { Text("Fachgebiet") } footer: {
+                    Text("Die Branche bestimmt die Fachbegriffe, die die Spracherkennung richtig schreibt.")
+                }
+                Section {
+                    NavigationLink("Eigene Begriffe und Namen (\(store.settings.vocabulary.count))") { VocabularyEditor() }
+                } footer: { Text("Namen von Kolleginnen, Klient/innen, Orten und Abkürzungen werden dann korrekt geschrieben.") }
+
+                ModelSection()
+
+                Section {
+                    Toggle("Aufgaben über Besprechungen verfolgen", isOn: $store.settings.trackTasks)
+                    Toggle("Aufnahme nach der Auswertung behalten", isOn: $store.settings.keepAudio)
+                } header: { Text("Auswertung") } footer: {
+                    Text("Ohne gespeicherte Aufnahme bleibt nur der Text auf dem iPhone.")
+                }
+                Section {
+                    Toggle("Team-Postfach", isOn: Binding(get: { store.settings.teamInbox }, set: { v in
+                        store.settings.teamInbox = v
+                        if v { TeamStore.requestNotifications() }
+                    }))
+                } header: { Text("Team") } footer: {
+                    Text("Kurze Nachrichten, Protokolle und Aufgaben an Kolleg/innen über den Hausserver der Einrichtung, Ende-zu-Ende verschlüsselt. Standardmäßig aus. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.")
+                }
+                Section("Datenschutz") {
+                    Label("Alle Aufnahmen und Protokolle bleiben auf diesem iPhone.", systemImage: "lock.iphone")
+                    Label("Die KI läuft auf dem Gerät, ohne Internet.", systemImage: "cpu")
+                    Label("Kein Konto, keine Werbung, keine Analyse.", systemImage: "hand.raised")
+                    Button("Alle Protokolle löschen", role: .destructive) { confirmDeleteAll = true }
+                }
+                Section {
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+                }
+            }
+            .navigationTitle("Einstellungen")
+            .confirmationDialog("Alle Protokolle, Sprachnotizen und Aufnahmen löschen?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+                Button("Alles löschen", role: .destructive) { store.meetings.map { $0.id }.forEach(store.delete) }
+            }
+        }
+    }
+}
+
+struct ModelSection: View {
+    @EnvironmentObject var store: MeetingStore
+    @EnvironmentObject var downloader: ModelDownloader
+
+    var body: some View {
+        let current = ModelCatalog.set(store.settings.modelSet)
+        Section {
+            Picker("KI-Paket", selection: $store.settings.modelSet) {
+                Text("Automatisch (\(ModelCatalog.recommended.label))").tag("auto")
+                ForEach(ModelCatalog.sets) { Text($0.label).tag($0.id) }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.description)
+                Text("Passt für: \(current.fitsFor)").font(.caption).foregroundStyle(.secondary)
+            }
+            if ModelCatalog.ready(current) {
+                Label("Eingerichtet", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            } else if downloader.running {
+                ProgressView(value: downloader.fraction) { Text(downloader.text).font(.caption) }
+            } else {
+                Button {
+                    Task { await downloader.download(current) }
+                } label: {
+                    let mb = ModelCatalog.files(current).filter { !ModelCatalog.installed($0) }.reduce(Int64(0)) { $0 + $1.bytes } / 1_000_000
+                    Label("KI laden (\(mb) MB, am besten im WLAN)", systemImage: "arrow.down.circle")
+                }
+            }
+            if let e = downloader.error { Text(e).foregroundStyle(.red).font(.caption) }
+        } header: { Text("KI auf dem iPhone") } footer: {
+            Text("Die Modelle werden einmal geladen und danach nur auf dem Gerät benutzt. Dieses iPhone hat \(String(format: "%.0f", ModelCatalog.ramGb.rounded())) GB Arbeitsspeicher.")
+        }
+    }
+}
+
+struct SubareaPicker: View {
+    @EnvironmentObject var store: MeetingStore
+    var body: some View {
+        List {
+            ForEach(Branchen.subareasOf(store.settings.branche)) { s in
+                Button {
+                    if let i = store.settings.subareas.firstIndex(of: s.name) { store.settings.subareas.remove(at: i) } else { store.settings.subareas.append(s.name) }
+                } label: {
+                    HStack {
+                        Text(s.label).foregroundStyle(.primary)
+                        Spacer()
+                        if store.settings.subareas.contains(s.name) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Bereiche")
+    }
+}
+
+struct VocabularyEditor: View {
+    @EnvironmentObject var store: MeetingStore
+    @State private var text = ""
+    var body: some View {
+        Form {
+            Section {
+                TextEditor(text: $text).frame(minHeight: 260)
+            } footer: { Text("Ein Begriff pro Zeile, z. B. „Frau Özdemir“, „HPG“, „Puckenhof“.") }
+        }
+        .navigationTitle("Eigene Begriffe")
+        .onAppear { text = store.settings.vocabulary.joined(separator: "\n") }
+        .onDisappear {
+            store.settings.vocabulary = Vocabulary.cleanTerms(text.split(whereSeparator: \.isNewline).map(String.init))
+        }
+    }
+}

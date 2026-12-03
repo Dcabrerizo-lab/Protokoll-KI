@@ -66,6 +66,10 @@ public struct TeamError: Error, CustomStringConvertible {
     public var description: String { message }
 }
 
+extension TeamError: LocalizedError {
+    public var errorDescription: String? { message }
+}
+
 // MARK: Einladungen
 
 public struct TeamInvite: Equatable, Codable, Sendable {
