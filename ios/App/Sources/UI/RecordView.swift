@@ -43,10 +43,12 @@ struct RecordView: View {
                                 ForEach(Templates.all) { t in Text(t.label).tag(t.name) }
                             }
                             Stepper(speakers == 0 ? "Personen: automatisch" : "Personen: \(speakers)", value: $speakers, in: 0...12)
+                        } footer: {
+                            Text("Bitte holen Sie das Einverständnis aller Anwesenden zur Aufnahme ein. Die Aufnahme bleibt auf diesem iPhone.")
                         }
                     }
                 }
-                .frame(maxHeight: kind == .note ? 260 : 230)
+                .frame(maxHeight: 260)
 
                 Spacer()
                 Text(ProtocolText.clock(rec.seconds))
