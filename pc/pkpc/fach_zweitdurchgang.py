@@ -5,8 +5,13 @@ Ablauf wie gemessen (scripts/bench/fach_kandidaten.py, fach_whisper.py, fach_aus
   2. Nur Sätze mit „offenen“ Kandidaten – ein Fenster aus 1–4 Wörtern ähnelt einem Branchenbegriff
      (Ähnlichkeit ≥ SCHWELLE), der Begriff steht aber nicht genau so da – gehen ein zweites Mal durch
      Whisper, mit einem Kontext-Prompt aus den Kandidaten-Branchenbegriffe des Parakeet-Satzes.
+     Whisper hört dabei den ganzen Abschnitt zusammenhängender Sätze (bis 12 s, wie die Ausschnitte der
+     Messung); die Ausgabe wird per Wortabgleich den einzelnen Sätzen zugeordnet.
   3. Der Whisper-Satz (ebenfalls korrigiert) ersetzt den Parakeet-Satz nur, wenn er mehr Branchenbegriffe
-     exakt enthält. Sonst bleibt alles wie bisher.
+     exakt enthält (bei Gleichstand nur, wenn er einen Begriff zu einem längeren erweitert). Sonst bleibt
+     alles wie bisher.
+Messung (CI, 4 Kerne, Prüfsatz 2970 Begriffe, scripts/bench/fach_pc_mess.py): klar 88,9 → 97,1 %,
+Lärm 83,2 → 95,6 %, 0 von 240 normalen Sätzen geändert, Stille nie an Whisper.
 Vor Whisper prüfen Pegel und Sprachaktivität (VAD) den Ausschnitt, damit Whisper bei Stille oder
 Rauschen nichts erfindet. Die Handy-App hat diesen Schritt nicht (zu langsam auf dem Handy); die
 Paritätstests (test_parity.py) betreffen ihn deshalb nicht.
