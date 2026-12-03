@@ -73,10 +73,13 @@ jobs:
         working-directory: pc
         env:
           PK_MODEL_SET: kompakt
+          PK_LLM_SEED: "42"
           PK_CPU_ONLY: "1"
         run: |
           export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata" PK_OUTPUT_DIR="$RUNNER_TEMP/out"
           export PK_CLI_OUT="$RUNNER_TEMP/result.json"
+          # festes Besprechungsdatum (Datei-Zeitstempel): gleiche Eingabe an jedem Tag, Fristen vergleichbar
+          touch -d "2026-12-01 10:00:00" ../scripts/e2e/meeting.wav
           # lädt Spracherkennung + Sprechererkennung selbst (wie beim ersten Start beim Nutzer)
           ./dist/ProtokollKI/ProtokollKI.exe --cli ../scripts/e2e/meeting.wav DIENSTBESPRECHUNG &
           PID=$!
@@ -249,10 +252,13 @@ jobs:
         working-directory: pc
         env:
           PK_MODEL_SET: kompakt
+          PK_LLM_SEED: "42"
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata" PK_OUTPUT_DIR="$RUNNER_TEMP/out"
           export PK_CLI_OUT="$RUNNER_TEMP/result.json"
+          # festes Besprechungsdatum (Datei-Zeitstempel): gleiche Eingabe an jedem Tag, Fristen vergleichbar
+          touch -d "2026-12-01 10:00:00" ../scripts/e2e/meeting.wav
           timeout 40m ./dist/ProtokollKI-x86_64.AppImage --cli ../scripts/e2e/meeting.wav DIENSTBESPRECHUNG || true
           tail -20 "$PK_DATA_DIR/protokoll-ki.log" || true
           tail -20 "$PK_DATA_DIR/llama-server.log" || true
