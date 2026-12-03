@@ -338,6 +338,8 @@ object EnglishRules {
     private val SOFT = rx("\\b(in (?:a|one|two|three|four|five|six|\\d+) (?:days?|weeks?|months?)|tomorrow(?: morning)?|next week|this week|today|daily|every day|on (?:$DAYS)|at (?:$HOURS)\\s*(?:o'clock|am|pm|a\\.m\\.|p\\.m\\.))(?![\\p{L}])")
 
     /** Eindeutige Frist aus dem Satz ("by Friday", "by the end of January"), sonst null. */
+    fun deadlinesIn(text: String): List<String> = DEADLINE.findAll(text).map { it.groupValues[1].trim() }.toList()
+
     fun deadlineFromRef(text: String): String? =
         DEADLINE.findAll(text).map { it.groupValues[1].trim() }.distinctBy { it.lowercase() }.toList().singleOrNull()
 

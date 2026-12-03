@@ -11,6 +11,7 @@ import de.protokollki.data.Topic
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -226,6 +227,14 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         val seg = segments.getOrNull(t.ref)
             ?: return due.takeIf { it == "offen" || EnglishRules.dueSupported(it, segments.joinToString(" ") { s -> s.text }) } ?: "offen"
         val context = (t.ref - 1..t.ref + 1).mapNotNull { segments.getOrNull(it)?.text }.joinToString(" ")
+        // Frist steht in der Aufgabe ("… by January 31st") und gleichbedeutend im Gespräch ("by the end of January"):
+        // sie gilt, nicht eine andere Zeitangabe aus dem Nachbarsatz
+        EnglishRules.deadlineFromRef(t.text)?.let { x ->
+            val ref = LocalDate.now()
+            val want = EnglishRules.parseDate(x, ref)
+            if (want != null)
+                EnglishRules.deadlinesIn(context).firstOrNull { EnglishRules.parseDate(it, ref) == want }?.let { return it }
+        }
         if (due != "offen" && !PAST_DUE.containsMatchIn(due) && EnglishRules.dueSupported(due, context)) return due
         val sentence = EnglishRules.sentenceFor(t.text, seg.text)
         // Zeitangaben ohne "by" nur aus dem Teil mit der Aufgabe ("… drank little today, please keep an eye on …")
