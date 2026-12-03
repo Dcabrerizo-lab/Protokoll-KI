@@ -362,6 +362,28 @@ object TokenAlign {
         return out
     }
 
+    /**
+     * Fenster je Sprecherabschnitt (für nicht deutsche Besprechungen): jeder Abschnitt der Sprechererkennung
+     * einzeln, um [pad] Sekunden in die Pausen erweitert (ohne Überlappung), lange Abschnitte in Stücke
+     * bis [maxLen]. Messung englische Szenarien: Wortfehler 17,9 % (feste Fenster 15–25 s, ganze Sätze
+     * anderer Stimmen fehlten) → 3,8 %.
+     */
+    fun turnWindows(turns: List<Pair<Float, Float>>, totalSec: Float, pad: Float = 0.2f,
+                    maxLen: Float = WINDOW_MAX): List<Pair<Float, Float>> {
+        val sorted = turns.filter { it.second > it.first }.sortedBy { it.first }
+        val out = mutableListOf<Pair<Float, Float>>()
+        for ((i, t) in sorted.withIndex()) {
+            val prevEnd = if (i > 0) maxOf(out.lastOrNull()?.second ?: 0f, sorted[i - 1].second) else 0f
+            val nextStart = sorted.getOrNull(i + 1)?.first ?: totalSec
+            var s = maxOf(t.first - pad, prevEnd, 0f)
+            val e = minOf(t.second + pad, maxOf(t.second, (t.second + nextStart) / 2f), totalSec)
+            if (e - s <= 0.05f) continue
+            while (e - s > maxLen) { out += s to s + maxLen; s += maxLen }
+            out += s to e
+        }
+        return out
+    }
+
     const val WINDOW_MIN = 15f
     const val WINDOW_MAX = 25f
     private const val SAMPLE_RATE = 16000

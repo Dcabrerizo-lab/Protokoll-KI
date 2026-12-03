@@ -53,9 +53,9 @@ else:
     if exp.get("decisions_any"):
         ok(any(d.lower() in dec for d in exp["decisions_any"]), f"Beschluss erkannt ({exp['decisions_any']})")
     if exp.get("vote_format"):
-        ok(bool(re.search(r"angenommen|abgelehnt", dec)), "Abstimmungsergebnis im Beschluss")
+        ok(bool(re.search(r"angenommen|abgelehnt|carried|rejected", dec)), "Abstimmungsergebnis im Beschluss")
     if exp.get("agenda_topics"):
-        ok(any(t["title"].startswith("TOP") for t in sm.get("topics", [])), "Themen nach Tagesordnung (TOP …)")
+        ok(any(t["title"].startswith(("TOP", "Item")) for t in sm.get("topics", [])), "Themen nach Tagesordnung (TOP/Item …)")
     if exp.get("topic_prefix"):
         ok(any(t["title"].startswith(exp["topic_prefix"]) for t in sm.get("topics", [])), f"Vorlagen-Gliederung „{exp['topic_prefix']}: …“")
     if exp.get("sensitive_any"):
@@ -65,6 +65,11 @@ else:
         done = [f for f in m.get("followUps", []) if f.get("done")]
         ok(len(done) >= exp["completed_tasks_min"], f"erledigte Aufgaben aus Vorsitzung erkannt: {len(done)}")
     ok(m.get("template") == sc["template"], f"Vorlage gespeichert: {m.get('template')}")
+    if sc.get("language", "de") != "de":
+        ok(m.get("language") == sc["language"], f"Besprechungssprache gespeichert: {m.get('language')}")
+        # Protokoll in der Besprechungssprache: keine deutschen Platzhalter oder Überschriften
+        prose = " ".join([sm.get("overview", "")] + [t.get("title", "") for t in sm.get("topics", [])]).lower()
+        ok(not re.search(r"\b(und|der|die|das|wird|wurde|besprechung)\b", prose), "Protokoll auf Englisch")
     if sc.get("agenda"):
         ok(m.get("agenda") == sc["agenda"], "Tagesordnung gespeichert")
 print("\n".join(out))

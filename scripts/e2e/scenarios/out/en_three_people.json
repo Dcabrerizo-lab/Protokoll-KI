@@ -1,0 +1,98 @@
+{
+ "scenario": "en_three_people",
+ "template": "ALLGEMEIN",
+ "language": "en",
+ "agenda": [],
+ "after": null,
+ "ref": [
+  {
+   "spk": "R",
+   "start": 0.0,
+   "end": 5.18,
+   "text": "Good morning everyone. I'm opening our team meeting. Today we will talk about the office move and the new route planning."
+  },
+  {
+   "spk": "A",
+   "start": 6.05,
+   "end": 13.14,
+   "text": "Morning. About the move: the lease for the new office on High Street is signed. We move in on the first of February."
+  },
+  {
+   "spk": "L",
+   "start": 13.98,
+   "end": 19.04,
+   "text": "That's good. But we still need new furniture, and the phone system has to be moved."
+  },
+  {
+   "spk": "R",
+   "start": 19.6,
+   "end": 22.7,
+   "text": "Right. Ms Becker, could you get three quotes for the furniture by Friday?"
+  },
+  {
+   "spk": "A",
+   "start": 23.35,
+   "end": 26.74,
+   "text": "Yes, I'll do that. I'll have the quotes by Friday."
+  },
+  {
+   "spk": "R",
+   "start": 27.37,
+   "end": 33.29,
+   "text": "Very good. Mr Walker, please take care of the phone system and sort it out with the provider by the end of January."
+  },
+  {
+   "spk": "L",
+   "start": 34.02,
+   "end": 43.11,
+   "text": "Okay, I'll call the provider tomorrow. I have one more point on route planning. The northern routes are too long, we lose almost an hour every day."
+  },
+  {
+   "spk": "A",
+   "start": 43.77,
+   "end": 47.78,
+   "text": "I agree. We could split the north route and use a second car."
+  },
+  {
+   "spk": "R",
+   "start": 48.18,
+   "end": 54.74,
+   "text": "So we agree: from March the north route will be split into two routes. Mr Walker will prepare a draft for this by the next meeting."
+  },
+  {
+   "spk": "L",
+   "start": 55.33,
+   "end": 59.65,
+   "text": "Will do. It is still open whether we need an additional nurse for that."
+  },
+  {
+   "spk": "R",
+   "start": 60.19,
+   "end": 64.87,
+   "text": "We will clarify that at the next meeting on the fifteenth of January. Thank you all, I'm closing the meeting."
+  }
+ ],
+ "expect": {
+  "speakers": [
+   3,
+   3
+  ],
+  "keywords": [
+   "move",
+   "route"
+  ],
+  "task_owners": [
+   "Becker",
+   "Walker"
+  ],
+  "min_tasks": 2,
+  "decisions_any": [
+   "March",
+   "route"
+  ]
+ },
+ "vocabulary": [
+  "Becker",
+  "Walker"
+ ]
+}

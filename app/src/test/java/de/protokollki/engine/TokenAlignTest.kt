@@ -211,4 +211,17 @@ class TokenAlignTest {
         assertEquals(listOf("Frau", "Becker kommt."),
             TokenAlign.segments(w2, listOf(Transcriber.Turn(0f, 0.9f, 0), Transcriber.Turn(0.9f, 5f, 1))).map { it.text })
     }
+
+    @Test
+    fun turnWindowsFollowSpeakersWithoutOverlap() {
+        val w = TokenAlign.turnWindows(listOf(0f to 3f, 3.5f to 10f, 10.1f to 70f), totalSec = 71f)
+        assertEquals(0f, w[0].first, 1e-4f)
+        assertEquals(3.2f, w[0].second, 1e-4f)
+        assertEquals(3.3f, w[1].first, 1e-4f)                 // Pause 3,0–3,5: Mitte nicht überschritten
+        assertEquals(10.05f, w[1].second, 1e-4f)
+        assertEquals(10.05f, w[2].first, 1e-4f)
+        assertEquals(25f, w[2].second - w[2].first, 1e-3f)     // lange Abschnitte in Stücke ≤ 25 s
+        assertEquals(70.2f, w.last().second, 1e-4f)
+        w.zipWithNext().forEach { (a, b) -> org.junit.Assert.assertTrue(a.second <= b.first + 1e-4f) }
+    }
 }
