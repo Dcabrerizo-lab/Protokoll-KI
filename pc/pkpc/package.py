@@ -54,6 +54,15 @@ def meeting_id(path: str | Path) -> str | None:
         return None
 
 
+def templates_of(path: str | Path) -> list[tpl.CustomTemplate]:
+    """Nur die mitgeschickten Vorlagen (ohne Audio zu entpacken), z. B. für den Hausserver."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return tpl.list_from_json(json.loads(z.read("protokoll.json").decode("utf-8")).get("templates") or [])
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def read(path: str | Path, audio_target: Path | None) -> Package:
     """Liest das Paket; audio.wav wird (falls vorhanden) nach audio_target entpackt."""
     with zipfile.ZipFile(path) as z:

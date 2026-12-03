@@ -32,7 +32,19 @@ data class CustomTemplate(
     val branche: Branche? = null,
     val keywords: List<String> = emptyList(),
     val base: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
+    // Vorlagen der Einrichtung (vom Hausserver verteilt). Standardwerte werden beim Schreiben weggelassen.
+    /** "user" (eigene Vorlage) oder "org" (Vorlage der Einrichtung vom Hausserver). */
+    val origin: String = ORIGIN_USER,
+    /** Auf dem Gerät nicht änderbar (Vorlagen der Einrichtung). */
+    val locked: Boolean = false,
+    /** Stand der Vorlage in Millisekunden (vom Hausserver), 0 = unbekannt. */
+    val updatedAt: Long = 0L,
+    /** Name des Hausservers bzw. der Einrichtung, von der die Vorlage stammt. */
+    val orgName: String = "",
 ) {
+    /** Vorlage der Einrichtung (vom Hausserver), keine eigene. */
+    val isOrg: Boolean get() = origin == ORIGIN_ORG
+
     /** Abschnitte mit Überschrift (leere Zeilen aus dem Editor fallen weg). */
     val usedSections: List<TemplateSection>
         get() = sections.map { TemplateSection(cleanTitle(it.title), cleanHint(it.hint)) }.filter { it.title.isNotEmpty() }
@@ -45,6 +57,8 @@ data class CustomTemplate(
 
     companion object {
         const val ID_PREFIX = "eigen-"
+        const val ORIGIN_USER = "user"
+        const val ORIGIN_ORG = "org"
         fun newId(): String = ID_PREFIX + UUID.randomUUID().toString()
 
         /**
@@ -163,6 +177,11 @@ fun CustomTemplate.toJson(): JSONObject = JSONObject().apply {
     put("branche", branche?.name)
     put("keywords", JSONArray(keywords))
     put("base", base.name)
+    // neue Felder nur, wenn sie vom Standard abweichen (ältere Dateien bleiben gleich, wie templates.py)
+    if (origin != CustomTemplate.ORIGIN_USER) put("origin", origin)
+    if (locked) put("locked", true)
+    if (updatedAt != 0L) put("updatedAt", updatedAt)
+    if (orgName.isNotEmpty()) put("orgName", orgName)
 }
 
 private fun JSONArray?.texts(): List<String> =
@@ -188,6 +207,10 @@ fun customTemplateFromJson(o: JSONObject): CustomTemplate? {
         branche = if (o.isNull("branche")) null else Branche.entries.firstOrNull { it.name == o.optString("branche") },
         keywords = o.optJSONArray("keywords").texts(),
         base = ProtocolTemplate.of(o.optString("base")),
+        origin = if (o.optString("origin") == CustomTemplate.ORIGIN_ORG) CustomTemplate.ORIGIN_ORG else CustomTemplate.ORIGIN_USER,
+        locked = o.opt("locked") == true,
+        updatedAt = o.optLong("updatedAt", 0L).coerceAtLeast(0L),
+        orgName = o.optString("orgName").take(60),
     )
 }
 
@@ -251,7 +274,9 @@ object TemplateStore {
         val list = _templates.value
         val i = list.indexOfFirst { it.id == id }
         if (i < 0) return null
-        val copy = list[i].copy(id = CustomTemplate.newId(), name = "${list[i].name} (Kopie)")
+        // Kopie einer Vorlage der Einrichtung ist eine eigene, änderbare Vorlage
+        val copy = list[i].copy(id = CustomTemplate.newId(), name = "${list[i].name} (Kopie)",
+            origin = CustomTemplate.ORIGIN_USER, locked = false, updatedAt = 0L, orgName = "")
         write(list.toMutableList().also { it.add(i + 1, copy) })
         return copy
     }
@@ -267,6 +292,22 @@ object TemplateStore {
         write(list)
     }
 
+    /** Abgleich mit den Vorlagen der Einrichtung vom Hausserver (siehe [mergeOrgTemplates]). true = geändert. */
+    @Synchronized
+    fun applyOrgTemplates(server: List<CustomTemplate>): Boolean {
+        val merged = mergeOrgTemplates(_templates.value, server)
+        if (merged == _templates.value) return false
+        write(merged)
+        return true
+    }
+
+    /** Entfernt alle Vorlagen der Einrichtung (beim Entkoppeln vom Hausserver). Eigene bleiben. */
+    @Synchronized
+    fun removeOrgTemplates() {
+        val list = _templates.value
+        if (list.any { it.isOrg }) write(list.filterNot { it.isOrg })
+    }
+
     private fun write(list: List<CustomTemplate>) {
         _templates.value = list
         val f = file ?: return
@@ -280,5 +321,34 @@ object TemplateStore {
         } catch (e: Exception) {
             System.err.println("Vorlagen konnten nicht gespeichert werden: ${e.message}")
         }
+    }
+}
+
+// ---------------------------------------------------------------- Vorlagen der Einrichtung
+
+/**
+ * Gleicht die lokalen Vorlagen mit der Liste des Hausservers ab (reine Funktion, JVM-testbar):
+ * - Vorlagen der Einrichtung werden per ID ersetzt (an ihrem Platz) bzw. neu ans Ende gestellt,
+ * - Vorlagen der Einrichtung, die der Server nicht mehr hat, fallen weg,
+ * - eigene Vorlagen bleiben unverändert; eine Server-Vorlage mit der ID einer eigenen wird übergangen.
+ * Alles vom Server gilt als origin = "org" und locked = true, egal was er schickt.
+ */
+fun mergeOrgTemplates(local: List<CustomTemplate>, server: List<CustomTemplate>): List<CustomTemplate> {
+    val userIds = local.filterNot { it.isOrg }.map { it.id }.toSet()
+    val incoming = server.asSequence()
+        .filter { it.id !in userIds }
+        .map { it.copy(origin = CustomTemplate.ORIGIN_ORG, locked = true) }
+        .distinctBy { it.id }
+        .associateBy { it.id }
+    val out = local.mapNotNull { t -> if (t.isOrg) incoming[t.id] else t }
+    val known = out.map { it.id }.toSet()
+    return out + incoming.values.filter { it.id !in known }
+}
+
+/** Antwort von GET /api/v1/templates: {"templates": [...], "updatedAt": n, "orgName": "…"}. */
+fun orgTemplatesFromJson(o: JSONObject): List<CustomTemplate> {
+    val orgName = o.optString("orgName")
+    return customTemplatesFromJson(o).map {
+        it.copy(origin = CustomTemplate.ORIGIN_ORG, locked = true, orgName = it.orgName.ifEmpty { orgName.take(60) })
     }
 }
