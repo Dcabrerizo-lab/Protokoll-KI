@@ -37,7 +37,7 @@ class LocalLlmModel(private val llm: LocalLlm, private val draft: String? = null
         llm.complete(system, user, maxTokens, temperature, grammar, progress = progress, draft = draft)
     override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
                                 grammar: String?, progress: LlmProgress?, cachePrefix: String) =
-        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), progress, draft)
+        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), draft, progress)
 }
 
 /**

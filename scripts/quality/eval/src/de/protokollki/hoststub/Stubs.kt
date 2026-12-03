@@ -28,7 +28,7 @@ class LocalLlm {
     val contextSize = 0
     fun countTokens(text: String) = 0
     fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
-                 grammar: String?, cachePrefix: String? = null, progress: LlmProgress? = null, draft: String? = null) = ""
+                 grammar: String?, cachePrefix: String? = null, draft: String? = null, progress: LlmProgress? = null) = ""
 }
 
 class Holder<T>(val value: T)

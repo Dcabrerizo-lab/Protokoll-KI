@@ -231,8 +231,9 @@ class LocalLlm(
         temperature: Float = 0.2f,
         grammar: String? = null,
         cachePrefix: String? = null,
-        progress: LlmProgress? = null,
+        /** Vorlauf-Datei ([LlmVorlauf]), genutzt, soweit sie zum Prompt passt. */
         draft: String? = null,
+        progress: LlmProgress? = null,
     ): String {
         if (!fastNow) return completeOnce(system, user, maxTokens, temperature, grammar, cachePrefix, progress, draft)
         val last = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
