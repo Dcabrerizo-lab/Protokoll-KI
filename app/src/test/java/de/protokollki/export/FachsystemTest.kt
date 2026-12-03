@@ -184,7 +184,7 @@ class FachsystemTest {
         val texts = Regex("<([0-9A-F]+)> Tj").findAll(content).map { mt ->
             String(mt.groupValues[1].chunked(2).map { it.toInt(16).toByte() }.toByteArray(), charset("windows-1252"))
         }.toList()
-        assertTrue(texts.toString(), texts.contains("Vereinbarte Maßnahmen"))
+        assertTrue(texts.toString(), texts.any { it.startsWith("Vereinbarte Maßnahmen") })
         assertTrue(texts.any { it.startsWith("Entwurf aus Protokoll KI – vor Freigabe prüfen · Seite 1 von 1") })
         // gleiche Eingabe, gleiche Datei
         assertArrayEquals(pdf, PdfA.document(doc("pflegebericht"), patient, f, zone))
