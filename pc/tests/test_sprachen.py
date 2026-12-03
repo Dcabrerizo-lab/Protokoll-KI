@@ -64,3 +64,35 @@ def test_original_language_and_unchanged_german_prompt():
     g.ProtocolGenerator(b, language="pl", spoken="pl").generate("T", 1795392000000, SEGS, SPK, True)
     assert "Sprache des Transkripts" not in a.calls[0]
     assert "Polnisch" in b.calls[0] and "Sprache des Transkripts" not in b.calls[0]
+
+
+def test_language_mix_per_speaker_and_interpreter():
+    T = tr.Turn
+    # Fachkraft (0) Deutsch, Familie (1) Türkisch, Dolmetscherin (2) mit viel Redezeit in beiden Sprachen
+    chunks = [T(0, 10, 0), T(10, 20, 1), T(20, 60, 2), T(60, 70, 0), T(70, 110, 2), T(110, 111, 2)]
+    samples = tr.mix_samples(chunks)
+    assert len(samples[0]) == 1 and len(samples[2]) == 2
+    assert samples[2][1] == [(81, 110), (110, 111)]
+    by, two, langs = tr.mix_plan(chunks, {0: ["de"], 1: ["tr"], 2: ["tr", "de"]}, {"de", "tr"})
+    assert two == {2} and langs[0] == "tr" and set(langs) == {"de", "tr"}
+    out = tr.mix_chunk_languages(chunks, by, two, langs, {2: "tr", 4: "de"})
+    assert out == ["de", "tr", "tr", "de", "de", "de"]
+    # eine Sprache, Unbekanntes zählt nicht
+    by, two, langs = tr.mix_plan(chunks, {0: ["pl"], 1: ["xx"], 2: ["pl"]}, {"pl", "de"})
+    assert langs == ["pl"] and not two
+
+
+def test_mixed_transcript_gets_rule_with_both_languages():
+    assert g.cross_language_rule("de", ["tr"]).startswith("Sprachen des Transkripts: Deutsch und Türkisch.")
+    model = RecordingModel()
+    g.ProtocolGenerator(model, language="de", spoken="de", also_spoken=["de", "tr"]).generate(
+        title="T", date_millis=1795431600000, segments=SEGS, speakers=SPK, want_summary=True)
+    assert "Sprachen des Transkripts: Deutsch und Türkisch" in model.calls[0]
+
+
+def test_meeting_json_keeps_spoken_languages():
+    from pkpc.model import Meeting, meeting_from_json, meeting_to_json
+    m = Meeting(id="m1", title="T", created_at=1, audio_file="/a.wav", language="de", spoken_languages=["de", "tr"])
+    back = meeting_from_json(meeting_to_json(m))
+    assert back.spoken_languages == ["de", "tr"]
+    assert "spokenLanguages" not in meeting_to_json(Meeting(id="m2", title="T", created_at=1, audio_file="/a.wav"))

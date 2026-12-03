@@ -440,46 +440,6 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 lid.identify(samples, AudioLevel.gain(samples), LanguageId.speechPieces(chunks.map { it.start to it.end }, 30f))
             }
 
-        /** Spracherkennung des Sprachpakets für mehrere Prüfstellen (ein geladenes Modell). */
-        class LanguageIdSession(prefix: String, threads: Int) : AutoCloseable {
-            private val lid = com.k2fsa.sherpa.onnx.SpokenLanguageIdentification(
-                config = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationConfig(
-                    whisper = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationWhisperConfig(
-                        encoder = ModelManager.file("$prefix-encoder.int8.onnx").absolutePath,
-                        decoder = ModelManager.file("$prefix-decoder.int8.onnx").absolutePath,
-                    ),
-                    numThreads = threads,
-                ),
-            )
-
-            /** Sprache der aneinandergehängten Ausschnitte [pieces] (Sekunden); null unter 1 s Sprache. */
-            fun identify(samples: Audio16k, gain: Float, pieces: List<Pair<Float, Float>>): String? {
-                val buf = ArrayList<FloatArray>()
-                for ((from, to) in pieces) {
-                    val a = (from * 16000).toInt().coerceIn(0, samples.size)
-                    val b = (to * 16000).toInt().coerceIn(a, samples.size)
-                    if (b > a) buf += AudioLevel.applyGain(samples.floats(a, b), gain)
-                }
-                val all = FloatArray(buf.sumOf { it.size }.coerceAtMost(30 * 16000))
-                var o = 0
-                for (p in buf) {
-                    if (o >= all.size) break
-                    val n = minOf(p.size, all.size - o)
-                    p.copyInto(all, o, 0, n); o += n
-                }
-                if (all.size < 16000) return null
-                val stream = lid.createStream()
-                try {
-                    stream.acceptWaveform(all, 16000)
-                    return lid.compute(stream).trim().lowercase().ifEmpty { null }
-                } finally {
-                    stream.release()
-                }
-            }
-
-            override fun close() = lid.release()
-        }
-
         /** Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen). */
         fun parakeetRecognizer(threads: Int): OfflineRecognizer = OfflineRecognizer(
             config = OfflineRecognizerConfig(
@@ -536,6 +496,46 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
             }
         }
     }
+}
+
+/** Spracherkennung des Sprachpakets für mehrere Prüfstellen (ein geladenes Modell). */
+class LanguageIdSession(prefix: String, threads: Int) : AutoCloseable {
+    private val lid = com.k2fsa.sherpa.onnx.SpokenLanguageIdentification(
+        config = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationConfig(
+            whisper = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationWhisperConfig(
+                encoder = ModelManager.file("$prefix-encoder.int8.onnx").absolutePath,
+                decoder = ModelManager.file("$prefix-decoder.int8.onnx").absolutePath,
+            ),
+            numThreads = threads,
+        ),
+    )
+
+    /** Sprache der aneinandergehängten Ausschnitte [pieces] (Sekunden); null unter 1 s Sprache. */
+    fun identify(samples: Audio16k, gain: Float, pieces: List<Pair<Float, Float>>): String? {
+        val buf = ArrayList<FloatArray>()
+        for ((from, to) in pieces) {
+            val a = (from * 16000).toInt().coerceIn(0, samples.size)
+            val b = (to * 16000).toInt().coerceIn(a, samples.size)
+            if (b > a) buf += AudioLevel.applyGain(samples.floats(a, b), gain)
+        }
+        val all = FloatArray(buf.sumOf { it.size }.coerceAtMost(30 * 16000))
+        var o = 0
+        for (p in buf) {
+            if (o >= all.size) break
+            val n = minOf(p.size, all.size - o)
+            p.copyInto(all, o, 0, n); o += n
+        }
+        if (all.size < 16000) return null
+        val stream = lid.createStream()
+        try {
+            stream.acceptWaveform(all, 16000)
+            return lid.compute(stream).trim().lowercase().ifEmpty { null }
+        } finally {
+            stream.release()
+        }
+    }
+
+    override fun close() = lid.release()
 }
 
 /** Auswahl der Audiostellen für die Spracherkennung (rein, testbar). */

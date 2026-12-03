@@ -386,7 +386,7 @@ class ProcessingService : LifecycleService() {
             val t1 = System.currentTimeMillis()
             val mixTurns = chunks.map { de.protokollki.engine.LanguageMix.Turn(it.start, it.end, it.speaker) }
             val plan = runCatching {
-                Transcriber.LanguageIdSession(de.protokollki.engine.ModelCatalog.FACH_PREFIX, 2).use { lid ->
+                de.protokollki.engine.LanguageIdSession(de.protokollki.engine.ModelCatalog.FACH_PREFIX, 2).use { lid ->
                     val gain = de.protokollki.engine.AudioLevel.gain(samples)
                     val found = de.protokollki.engine.LanguageMix.samples(mixTurns)
                         .mapValues { (_, groups) -> groups.map { lid.identify(samples, gain, it) } }
