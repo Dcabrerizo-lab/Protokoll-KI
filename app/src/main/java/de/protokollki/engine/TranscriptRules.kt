@@ -730,14 +730,14 @@ object TranscriptRules {
 
     // ------------------------------------------------------------ Gliederung
 
-    private val MISC = rx("^(verschiedenes|sonstiges|varia|allgemeines)", true)
+    private val MISC = rx("^(verschiedenes|sonstiges|varia|allgemeines|any other business|other business|aob\\b|miscellaneous)", true)
 
     /**
      * Ordnet Themen ohne "TOP"-Titel der Tagesordnung zu (gemeinsame Wortstämme im Titel, sonst in den
      * Punkten). Nicht zuordenbare Themen gehen nach "Verschiedenes", wenn es diesen TOP gibt, sonst
      * bleiben sie unverändert. Themen zum gleichen TOP werden zusammengeführt.
      */
-    fun alignAgenda(topics: List<Topic>, agenda: List<String>): List<Topic> {
+    fun alignAgenda(topics: List<Topic>, agenda: List<String>, label: String = "TOP"): List<Topic> {
         if (agenda.isEmpty() || topics.isEmpty()) return topics
         val misc = agenda.indexOfFirst { MISC.containsMatchIn(it.trim()) }
         val aStems = agenda.map { stems(it) }
@@ -748,7 +748,7 @@ object TranscriptRules {
             return if (scored.count { it.second == top.second } == 1) top.first else null
         }
         val mapped = topics.map { t ->
-            val existing = rx("^TOP\\s*(\\d+)").find(t.title)?.groupValues?.get(1)?.toIntOrNull()?.minus(1)
+            val existing = rx("^${Regex.escape(label)}\\s*(\\d+)").find(t.title)?.groupValues?.get(1)?.toIntOrNull()?.minus(1)
             val k = existing?.takeIf { it in agenda.indices }
                 ?: bestIn(t.title) ?: bestIn(t.points.joinToString(" ")) ?: misc.takeIf { it >= 0 }
             k to t
@@ -758,7 +758,7 @@ object TranscriptRules {
         for ((k, t) in mapped) {
             if (k == null) { rest += t; continue }
             val prev = byTop[k]
-            byTop[k] = if (prev == null) Topic("TOP ${k + 1}: ${agenda[k].trim()}", t.points, t.refs)
+            byTop[k] = if (prev == null) Topic("$label ${k + 1}: ${agenda[k].trim()}", t.points, t.refs)
             else Topic(prev.title, prev.points + t.points,
                 prev.points.indices.map { prev.refAt(it) } + t.points.indices.map { t.refAt(it) })
         }

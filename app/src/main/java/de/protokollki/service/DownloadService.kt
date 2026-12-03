@@ -1,5 +1,6 @@
 package de.protokollki.service
 
+import de.protokollki.i18n.tr
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -28,7 +29,7 @@ class DownloadService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        startInForeground("Bereite Download vor …", 0f)
+        startInForeground(tr("Bereite Download vor …"), 0f)
         if (intent?.action == ACTION_CANCEL) {
             job?.cancel()
             stopNow()
@@ -42,7 +43,7 @@ class DownloadService : LifecycleService() {
                 val now = System.currentTimeMillis()
                 if (s.downloading && now - last > 1000) {
                     last = now
-                    startInForeground(s.status.ifEmpty { "Lade Modelle …" }, s.progress)
+                    startInForeground(s.status.ifEmpty { tr("Lade Modelle …") }, s.progress)
                 }
             }
         }
@@ -72,14 +73,14 @@ class DownloadService : LifecycleService() {
     private fun startInForeground(text: String, f: Float) {
         val n = NotificationCompat.Builder(this, ProtokollApp.CHANNEL_WORK)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("KI-Modelle werden geladen")
+            .setContentTitle(tr("KI-Modelle werden geladen"))
             .setContentText("$text ${(f * 100).toInt()} %")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, (f * 100).toInt(), f <= 0f)
             .setContentIntent(PendingIntent.getActivity(this, 0,
                 Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .addAction(0, "Abbrechen", PendingIntent.getService(this, 2,
+            .addAction(0, tr("Abbrechen"), PendingIntent.getService(this, 2,
                 Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL),
                 PendingIntent.FLAG_IMMUTABLE))
             .build()

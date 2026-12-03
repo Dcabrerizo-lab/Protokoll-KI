@@ -1,5 +1,6 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -59,9 +60,9 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
             try {
                 PcTransfer.saveTo(context, m, uri)
                 onDismiss()
-                onResult("Gespeichert. Jetzt das Handy per USB-Kabel anschließen und die Datei in Protokoll KI am PC ziehen.")
+                onResult(tr("Gespeichert. Jetzt das Handy per USB-Kabel anschließen und die Datei in Protokoll KI am PC ziehen."))
             } catch (e: Exception) {
-                onResult(e.message ?: "Speichern fehlgeschlagen.")
+                onResult(e.message ?: tr("Speichern fehlgeschlagen."))
             } finally {
                 working = false
             }
@@ -71,22 +72,20 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
         icon = { Icon(Icons.Filled.Computer, contentDescription = null) },
-        title = { Text("Am PC auswerten") },
+        title = { Text(tr("Am PC auswerten")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Die Aufnahme geht mit Vorlage, Tagesordnung und Wörterbuch an das Programm " +
-                        "„Protokoll KI für Windows“. Es wertet offline aus, meist deutlich schneller. " +
-                        "Das fertige Protokoll kann danach zurück in die App.",
+                    tr("Die Aufnahme geht mit Vorlage, Tagesordnung und Wörterbuch an das Programm „Protokoll KI für Windows“. Es wertet offline aus, meist deutlich schneller. Das fertige Protokoll kann danach zurück in die App."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Hint(Icons.Filled.Share, "Quick Share oder Teilen", "Ohne Kabel. Am PC erscheint die Datei im Download-Ordner, das Programm fragt dann „Übernehmen?“.")
-                Hint(Icons.Filled.Usb, "USB-Kabel", "Datei in „Download“ speichern, Handy anschließen und die Datei ins PC-Programm ziehen.")
+                Hint(Icons.Filled.Share, tr("Quick Share oder Teilen"), tr("Ohne Kabel. Am PC erscheint die Datei im Download-Ordner, das Programm fragt dann „Übernehmen?“."))
+                Hint(Icons.Filled.Usb, "USB-Kabel", tr("Datei in „Download“ speichern, Handy anschließen und die Datei ins PC-Programm ziehen."))
                 if (working) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("Datei wird vorbereitet …", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Datei wird vorbereitet …"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Button(
@@ -98,7 +97,7 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
                                 PcTransfer.share(context, f, m)
                                 onDismiss()
                             } catch (e: Exception) {
-                                onResult(e.message ?: "Die Datei konnte nicht erstellt werden.")
+                                onResult(e.message ?: tr("Die Datei konnte nicht erstellt werden."))
                             } finally {
                                 working = false
                             }
@@ -110,7 +109,7 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Teilen (Quick Share …)")
+                    Text(tr("Teilen (Quick Share …)"))
                 }
                 OutlinedButton(
                     onClick = { saveLauncher.launch(PcTransfer.suggestedName(m)) },
@@ -120,12 +119,12 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
                 ) {
                     Icon(Icons.Filled.SaveAlt, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Auf dem Handy speichern (USB)")
+                    Text(tr("Auf dem Handy speichern (USB)"))
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text("Schließen") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text(tr("Schließen")) } },
     )
 }
 

@@ -1,5 +1,7 @@
 package de.protokollki.audio
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -79,8 +81,7 @@ class RecordingService : Service() {
         // Start über startForegroundService: startForeground muss in jedem Fall erfolgen.
         if (!goForeground()) {
             Recorder.failStart(
-                "Die Aufnahme konnte nicht gestartet werden. Bitte die App geöffnet lassen " +
-                    "und den Mikrofonzugriff erlauben.",
+                tr("Die Aufnahme konnte nicht gestartet werden. Bitte die App geöffnet lassen und den Mikrofonzugriff erlauben."),
             )
             stopSelf()
             return START_NOT_STICKY
@@ -137,8 +138,8 @@ class RecordingService : Service() {
     private fun buildNotification(): Notification {
         val s = Recorder.state.value
         val time = formatHms(s.elapsedMs)
-        val title = if (s.paused) "Aufnahme pausiert · $time" else "Aufnahme läuft · $time"
-        val meetingTitle = s.meetingId?.let { MeetingRepository.get(it)?.title } ?: "Protokoll KI"
+        val title = if (s.paused) trf("Aufnahme pausiert · {0}", time) else trf("Aufnahme läuft · {0}", time)
+        val meetingTitle = s.meetingId?.let { MeetingRepository.get(it)?.title } ?: tr("Protokoll KI")
 
         val immutable = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val contentIntent = PendingIntent.getActivity(
@@ -168,8 +169,8 @@ class RecordingService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, if (s.paused) "Fortsetzen" else "Pausieren", togglePi)
-            .addAction(0, "Beenden", stopPi)
+            .addAction(0, if (s.paused) tr("Fortsetzen") else tr("Pausieren"), togglePi)
+            .addAction(0, tr("Beenden"), stopPi)
             .build()
     }
 

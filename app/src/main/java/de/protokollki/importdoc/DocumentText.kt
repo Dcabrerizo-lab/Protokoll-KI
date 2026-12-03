@@ -147,6 +147,8 @@ object DocumentText {
             speakers = listOf(Speaker(0, SPEAKER_NAME)),
             audioDeleted = true,
             importedFrom = fileName,
+            // Sprache des Dokuments (Deutsch, wenn nicht eindeutig)
+            language = (de.protokollki.engine.LanguageDetect.detect(paras.take(40).joinToString(" ")) ?: de.protokollki.engine.Lang.DE).code,
         )
     }
 }

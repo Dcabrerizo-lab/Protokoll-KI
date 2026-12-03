@@ -1,11 +1,16 @@
 package de.protokollki.ui.components
 
+import de.protokollki.engine.Lang
+import de.protokollki.i18n.Tr
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-val GermanLocale: Locale = Locale.GERMANY
+/** Gebietsschema der Oberfläche (Zahlen, Datumsangaben): Deutsch bzw. Englisch (britisch, Tag vor Monat). */
+val GermanLocale: Locale get() = if (Tr.ui == Lang.EN) Locale.UK else Locale.GERMANY
 
 /** 1:02:03 bzw. 12:34 */
 fun formatDuration(sec: Float): String {
@@ -31,20 +36,20 @@ fun formatDurationWords(sec: Float): String {
     val h = total / 3600
     val m = (total % 3600) / 60
     return when {
-        total < 60 -> "$total Sek."
-        h == 0L -> "$m Min."
-        m == 0L -> "$h Std."
-        else -> "$h Std. $m Min."
+        total < 60 -> trf("{0} Sek.", total)
+        h == 0L -> trf("{0} Min.", m)
+        m == 0L -> trf("{0} Std.", h)
+        else -> trf("{0} Std. {1} Min.", h, m)
     }
 }
 
 /** „Mo., 23. November 2026“ */
 fun formatDate(millis: Long): String =
-    SimpleDateFormat("EEE, d. MMMM yyyy", GermanLocale).format(Date(millis))
+    SimpleDateFormat(tr("EEE, d. MMMM yyyy"), GermanLocale).format(Date(millis))
 
 /** „23.11.2026“ */
 fun formatDateShort(millis: Long): String =
-    SimpleDateFormat("dd.MM.yyyy", GermanLocale).format(Date(millis))
+    SimpleDateFormat(tr("dd.MM.yyyy"), GermanLocale).format(Date(millis))
 
 /** „14:05“ */
 fun formatTime(millis: Long): String =
@@ -66,10 +71,10 @@ fun formatDayHeader(millis: Long, now: Long = System.currentTimeMillis()): Strin
     val sameYear = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR) ==
         Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.YEAR)
     return when (day) {
-        today -> "Heute"
-        yesterday -> "Gestern"
+        today -> tr("Heute")
+        yesterday -> tr("Gestern")
         else -> SimpleDateFormat(
-            if (sameYear) "EEEE, d. MMMM" else "EEEE, d. MMMM yyyy", GermanLocale
+            if (sameYear) tr("EEEE, d. MMMM") else tr("EEEE, d. MMMM yyyy"), GermanLocale
         ).format(Date(millis))
     }
 }
@@ -78,10 +83,10 @@ fun formatDayHeader(millis: Long, now: Long = System.currentTimeMillis()): Strin
 fun dayKey(millis: Long): Long = dayStart(millis)
 
 /** „2,4 GB“ */
-fun formatGb(bytes: Long): String = String.format(GermanLocale, "%.1f GB", bytes / 1e9)
+fun formatGb(bytes: Long): String = String.format(GermanLocale, tr("%.1f GB"), bytes / 1e9)
 
 /** „7,3 GB“ */
-fun formatRam(gb: Double): String = String.format(GermanLocale, "%.1f GB", gb)
+fun formatRam(gb: Double): String = String.format(GermanLocale, tr("%.1f GB"), gb)
 
 /** Initialen für Avatare: „Anna Schmidt“ -> „AS“, „Person 3“ -> „P3“. */
 fun initialsOf(name: String): String {

@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.tr
 import android.media.MediaPlayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -230,7 +231,7 @@ fun PlayerBar(player: PlayerController, modifier: Modifier = Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     IconButton(onClick = { player.skip(-10_000) }, enabled = player.ready) {
-                        Icon(Icons.Filled.Replay10, contentDescription = "10 Sekunden zurück")
+                        Icon(Icons.Filled.Replay10, contentDescription = tr("10 Sekunden zurück"))
                     }
                     FilledIconButton(
                         onClick = { player.toggle() },
@@ -239,12 +240,12 @@ fun PlayerBar(player: PlayerController, modifier: Modifier = Modifier) {
                     ) {
                         Icon(
                             if (player.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (player.playing) "Pause" else "Abspielen",
+                            contentDescription = if (player.playing) tr("Pause") else tr("Abspielen"),
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     IconButton(onClick = { player.skip(10_000) }, enabled = player.ready) {
-                        Icon(Icons.Filled.Forward10, contentDescription = "10 Sekunden vor")
+                        Icon(Icons.Filled.Forward10, contentDescription = tr("10 Sekunden vor"))
                     }
                 }
                 Box(modifier = Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {

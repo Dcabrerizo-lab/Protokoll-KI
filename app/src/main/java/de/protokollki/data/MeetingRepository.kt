@@ -70,6 +70,7 @@ object MeetingRepository {
             createdAt = System.currentTimeMillis(),
             audioFile = File(dirFor(id), "audio.wav").absolutePath,
             status = status,
+            language = AppSettings.state.value.language,
         )
         save(m)
         return m

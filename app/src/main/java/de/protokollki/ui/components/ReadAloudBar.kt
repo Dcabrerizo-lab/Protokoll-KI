@@ -1,5 +1,7 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -68,8 +70,8 @@ object ReadAloudUi {
     }
 }
 
-const val NO_GERMAN_VOICE_MESSAGE =
-    "Bitte in den Android-Einstellungen eine deutsche Sprachausgabe installieren."
+val NO_GERMAN_VOICE_MESSAGE get() =
+    tr("Bitte in den Android-Einstellungen eine deutsche Sprachausgabe installieren.")
 
 /**
  * Kompakte Vorlese-Leiste (Pause/Weiter, ±1 Satz, Tempo, Stopp).
@@ -109,21 +111,21 @@ fun ReadAloudBar(modifier: Modifier = Modifier, navigationPadding: Boolean = fal
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "${st.title}".ifBlank { "Vorlesen" },
+                            "${st.title}".ifBlank { tr("Vorlesen") },
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            (if (st.paused) "Pausiert · " else "Vorlesen · ") +
-                                (if (total > 0) "Satz $current von $total" else "wird vorbereitet …"),
+                            (if (st.paused) tr("Pausiert · ") else tr("Vorlesen · ")) +
+                                (if (total > 0) trf("Satz {0} von {1}", current, total) else tr("wird vorbereitet …")),
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onPrimaryContainer.copy(alpha = 0.75f),
                             maxLines = 1,
                         )
                     }
                     IconButton(onClick = { ReadAloud.skip(-1) }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.SkipPrevious, contentDescription = "Vorheriger Satz")
+                        Icon(Icons.Filled.SkipPrevious, contentDescription = tr("Vorheriger Satz"))
                     }
                     FilledIconButton(
                         onClick = { if (st.paused) ReadAloud.resume() else ReadAloud.pause() },
@@ -131,11 +133,11 @@ fun ReadAloudBar(modifier: Modifier = Modifier, navigationPadding: Boolean = fal
                     ) {
                         Icon(
                             if (st.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                            contentDescription = if (st.paused) "Weiter vorlesen" else "Pause",
+                            contentDescription = if (st.paused) tr("Weiter vorlesen") else tr("Pause"),
                         )
                     }
                     IconButton(onClick = { ReadAloud.skip(1) }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.SkipNext, contentDescription = "Nächster Satz")
+                        Icon(Icons.Filled.SkipNext, contentDescription = tr("Nächster Satz"))
                     }
                     TextButton(
                         onClick = { ReadAloud.setSpeed(ReadAloudUi.nextSpeed()) },
@@ -148,7 +150,7 @@ fun ReadAloudBar(modifier: Modifier = Modifier, navigationPadding: Boolean = fal
                         )
                     }
                     IconButton(onClick = { ReadAloud.stop() }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Vorlesen beenden")
+                        Icon(Icons.Filled.Close, contentDescription = tr("Vorlesen beenden"))
                     }
                 }
                 LinearProgressIndicator(
@@ -180,15 +182,15 @@ fun ReadAloudErrorDialog(message: String, onDismiss: () -> Unit, context: Contex
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null) },
-        title = { Text("Vorlesen nicht möglich") },
+        title = { Text(tr("Vorlesen nicht möglich")) },
         text = { Text(message.ifBlank { NO_GERMAN_VOICE_MESSAGE }) },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
                 openTtsSettings(context)
-            }) { Text("Sprachausgabe öffnen") }
+            }) { Text(tr("Sprachausgabe öffnen")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Schließen")) } },
     )
 }
 

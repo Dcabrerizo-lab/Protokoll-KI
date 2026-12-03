@@ -1,5 +1,7 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +67,7 @@ fun ModelDownloadPanel(
                         Icon(Icons.Filled.CheckCircle, contentDescription = null)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "Modelle installiert – die App arbeitet komplett offline.",
+                            tr("Modelle installiert – die App arbeitet komplett offline."),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -75,7 +77,7 @@ fun ModelDownloadPanel(
             state.downloading -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        state.status.ifBlank { "Download wird vorbereitet …" },
+                        state.status.ifBlank { tr("Download wird vorbereitet …") },
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onSurface,
                         modifier = Modifier.weight(1f),
@@ -93,12 +95,12 @@ fun ModelDownloadPanel(
                     trackColor = cs.surfaceContainerHighest,
                 )
                 Text(
-                    "Sie können die App währenddessen verlassen – der Download läuft im Hintergrund weiter.",
+                    tr("Sie können die App währenddessen verlassen – der Download läuft im Hintergrund weiter."),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                 )
                 OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text("Download abbrechen")
+                    Text(tr("Download abbrechen"))
                 }
             }
 
@@ -127,8 +129,7 @@ fun ModelDownloadPanel(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "Wenig freier Speicher: ${formatGb(freeBytes)} frei, " +
-                                "benötigt ca. ${formatGb((missingBytes * 1.3).toLong())}.",
+                            trf("Wenig freier Speicher: {0} frei, benötigt ca. {1}.", formatGb(freeBytes), formatGb((missingBytes * 1.3).toLong())),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -145,13 +146,13 @@ fun ModelDownloadPanel(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        if (state.error != null) "Erneut versuchen"
-                        else "Modelle herunterladen (einmalig, WLAN empfohlen)",
+                        if (state.error != null) tr("Erneut versuchen")
+                        else tr("Modelle herunterladen (einmalig, WLAN empfohlen)"),
                     )
                 }
                 if (missingBytes > 0) {
                     Text(
-                        "Download: ca. ${formatGb(missingBytes)} · danach nie wieder Internet nötig",
+                        trf("Download: ca. {0} · danach nie wieder Internet nötig", formatGb(missingBytes)),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),

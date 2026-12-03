@@ -1,5 +1,6 @@
 package de.protokollki
 
+import de.protokollki.i18n.tr
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -124,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 { msg -> runOnUiThread { unlockError.value = msg } },
             )
         }.onFailure { e ->
-            unlockError.value = e.message ?: "Entsperren nicht möglich."
+            unlockError.value = e.message ?: tr("Entsperren nicht möglich.")
         }
     }
 
@@ -181,7 +182,10 @@ class MainActivity : ComponentActivity() {
                     defaultTemplate = template, defaultCustomTemplateId = null, vocabulary = vocab ?: it.vocabulary,
                     // Szenarien prüfen die angegebene Vorlage: automatische Wahl nur auf ausdrücklichen Wunsch
                     autoTemplate = intent.getBooleanExtra("auto_template", false),
-                    branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet())
+                    branche = branche, subareas = subs.filter { u -> u.branche == branche }.toSet(),
+                    // Besprechungssprache (de/en/auto) und Sprache der Oberfläche
+                    language = intent.getStringExtra("language") ?: "de",
+                    uiLanguage = intent.getStringExtra("ui_language") ?: it.uiLanguage)
             }
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }

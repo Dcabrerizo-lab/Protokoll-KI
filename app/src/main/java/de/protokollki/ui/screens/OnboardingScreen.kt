@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -49,6 +51,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -138,7 +144,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     TextButton(onClick = {
                         AppSettings.update { it.withBranche(Branche.ALLGEMEIN, emptySet()) }
                         step++
-                    }) { Text("Überspringen") }
+                    }) { Text(tr("Überspringen")) }
                     Spacer(Modifier.width(8.dp))
                 }
                 if (step < STEPS - 1) {
@@ -147,7 +153,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.height(52.dp),
                     ) {
-                        Text(if (step == 0) "Los geht's" else "Weiter")
+                        Text(if (step == 0) tr("Los geht's") else tr("Weiter"))
                         Spacer(Modifier.width(8.dp))
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                     }
@@ -178,6 +184,7 @@ private fun PageDots(current: Int, count: Int) {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun WelcomeStep() {
     Column(
@@ -192,20 +199,19 @@ private fun WelcomeStep() {
         IllustrationIcon(icon = Icons.Filled.GraphicEq, size = 168.dp)
         Spacer(Modifier.height(32.dp))
         Text(
-            "Protokoll KI",
+            tr("Protokoll KI"),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Besprechung aufnehmen.\nProtokoll erhalten.",
+            tr("Besprechung aufnehmen.\nProtokoll erhalten."),
             style = MaterialTheme.typography.headlineLarge,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – " +
-                "automatisch erstellt, direkt auf Ihrem Smartphone.",
+            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -236,15 +242,29 @@ private fun WelcomeStep() {
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
-                        "100 % offline",
+                        tr("100 % offline"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "Ihre Gespräche verlassen nie das Gerät.",
+                        tr("Ihre Gespräche verlassen nie das Gerät."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        // Sprache gleich auf der ersten Seite; gilt für App und neue Besprechungen
+        val settings by AppSettings.state.collectAsStateWithLifecycle()
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val langs = de.protokollki.engine.Lang.entries
+            langs.forEachIndexed { i, l ->
+                SegmentedButton(
+                    selected = de.protokollki.engine.Lang.of(settings.uiLanguage) == l,
+                    onClick = { AppSettings.update { it.copy(uiLanguage = l.code, language = l.code) } },
+                    shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
+                    modifier = Modifier.testTag("onboardingLang_${l.code}"),
+                ) { Text(l.label, maxLines = 1) }
             }
         }
         Spacer(Modifier.height(32.dp))
@@ -261,22 +281,22 @@ private fun FeaturesStep() {
         verticalArrangement = Arrangement.Center,
     ) {
         Spacer(Modifier.height(32.dp))
-        Text("So funktioniert's", style = MaterialTheme.typography.headlineMedium)
+        Text(tr("So funktioniert's"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Vier Schritte – alles läuft lokal auf Ihrem Gerät.",
+            tr("Vier Schritte – alles läuft lokal auf Ihrem Gerät."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        FeatureRow(Icons.Filled.Mic, "Aufnehmen oder importieren",
-            "Besprechung live mitschneiden oder eine vorhandene Audiodatei öffnen.")
-        FeatureRow(Icons.Filled.RecordVoiceOver, "Sprecher erkennen",
-            "Die KI trennt die Stimmen und ordnet jeden Redebeitrag einer Person zu.")
-        FeatureRow(Icons.Filled.Description, "Protokoll erstellen",
-            "Ergebnisprotokoll mit Themen und Beschlüssen – oder vollständiges Wortprotokoll.")
-        FeatureRow(Icons.Filled.TaskAlt, "Aufgaben ableiten",
-            "Wer macht was bis wann – als abhakbare Liste.")
+        FeatureRow(Icons.Filled.Mic, tr("Aufnehmen oder importieren"),
+            tr("Besprechung live mitschneiden oder eine vorhandene Audiodatei öffnen."))
+        FeatureRow(Icons.Filled.RecordVoiceOver, tr("Sprecher erkennen"),
+            tr("Die KI trennt die Stimmen und ordnet jeden Redebeitrag einer Person zu."))
+        FeatureRow(Icons.Filled.Description, tr("Protokoll erstellen"),
+            tr("Ergebnisprotokoll mit Themen und Beschlüssen – oder vollständiges Wortprotokoll."))
+        FeatureRow(Icons.Filled.TaskAlt, tr("Aufgaben ableiten"),
+            tr("Wer macht was bis wann – als abhakbare Liste."))
         Spacer(Modifier.height(12.dp))
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -289,7 +309,7 @@ private fun FeaturesStep() {
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Kein Konto, keine Cloud. Internet wird nur einmal für den Download der KI-Modelle benötigt.",
+                    tr("Kein Konto, keine Cloud. Internet wird nur einmal für den Download der KI-Modelle benötigt."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
@@ -307,8 +327,7 @@ private fun FeaturesStep() {
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Bitte informieren Sie vor jeder Aufnahme alle Anwesenden und holen Sie ihr Einverständnis ein. " +
-                        "KI-Protokolle können Fehler enthalten: vor der Weitergabe kurz prüfen.",
+                    tr("Bitte informieren Sie vor jeder Aufnahme alle Anwesenden und holen Sie ihr Einverständnis ein. KI-Protokolle können Fehler enthalten: vor der Weitergabe kurz prüfen."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -329,11 +348,10 @@ private fun BrancheStep() {
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("Ihr Arbeitsfeld", style = MaterialTheme.typography.headlineMedium)
+        Text(tr("Ihr Arbeitsfeld"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Damit Fachbegriffe richtig geschrieben werden. Eigene Begriffe und Namen können Sie " +
-                "jederzeit in den Einstellungen ergänzen.",
+            tr("Damit Fachbegriffe richtig geschrieben werden. Eigene Begriffe und Namen können Sie jederzeit in den Einstellungen ergänzen."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -419,11 +437,10 @@ private fun ModelStep(onFinished: () -> Unit) {
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Text("KI-Modelle einrichten", style = MaterialTheme.typography.headlineMedium)
+        Text(tr("KI-Modelle einrichten"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Damit alles offline funktioniert, werden die KI-Modelle einmalig auf Ihr Gerät geladen. " +
-                "Wir haben das passende Paket für Ihr Gerät vorausgewählt.",
+            tr("Damit alles offline funktioniert, werden die KI-Modelle einmalig auf Ihr Gerät geladen. Wir haben das passende Paket für Ihr Gerät vorausgewählt."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -431,13 +448,13 @@ private fun ModelStep(onFinished: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DeviceStat(
                 icon = Icons.Filled.Memory,
-                label = "Arbeitsspeicher",
+                label = tr("Arbeitsspeicher"),
                 value = formatRam(ms.ramGb),
                 modifier = Modifier.weight(1f),
             )
             DeviceStat(
                 icon = Icons.Filled.SdStorage,
-                label = "Freier Speicher",
+                label = tr("Freier Speicher"),
                 value = formatGb(freeBytes),
                 modifier = Modifier.weight(1f),
             )
@@ -446,9 +463,8 @@ private fun ModelStep(onFinished: () -> Unit) {
         // Ein Klick genügt: das empfohlene Paket ist vorausgewählt, eigene Auswahl nur bei Bedarf
         var showAll by rememberSaveable { mutableStateOf(ms.set.id != ms.recommended.id) }
         Text(
-            if (ms.set.id == ms.recommended.id) "Automatisch gewählt: ${ms.recommended.label} " +
-                "(schnellste Einstellung mit bester Qualität für dieses Gerät)"
-            else "Ausgewählt: ${ms.set.label} (empfohlen wäre ${ms.recommended.label})",
+            if (ms.set.id == ms.recommended.id) trf("Automatisch gewählt: {0} (schnellste Einstellung mit bester Qualität für dieses Gerät)", tr(ms.recommended.label))
+            else trf("Ausgewählt: {0} (empfohlen wäre {1})", tr(ms.set.label), tr(ms.recommended.label)),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -462,7 +478,7 @@ private fun ModelStep(onFinished: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = { showAll = !showAll }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showAll) "Paketauswahl ausblenden" else "Anderes Paket wählen (optional)")
+            Text(if (showAll) tr("Paketauswahl ausblenden") else tr("Anderes Paket wählen (optional)"))
         }
         if (showAll) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -485,7 +501,7 @@ private fun ModelStep(onFinished: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(18.dp),
             ) {
-                Text("Fertig – zur App")
+                Text(tr("Fertig – zur App"))
                 Spacer(Modifier.width(8.dp))
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
             }
@@ -494,7 +510,7 @@ private fun ModelStep(onFinished: () -> Unit) {
                 onClick = onFinished,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Später einrichten")
+                Text(tr("Später einrichten"))
             }
         }
         Spacer(Modifier.height(24.dp))

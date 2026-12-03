@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -98,9 +100,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val EXAMPLES = listOf(
-    "Was haben wir zuletzt beschlossen?",
-    "Welche Aufgaben sind noch offen?",
-    "Wann wurde über Budget gesprochen?",
+    tr("Was haben wir zuletzt beschlossen?"),
+    tr("Welche Aufgaben sind noch offen?"),
+    tr("Wann wurde über Budget gesprochen?"),
 )
 
 /**
@@ -200,7 +202,7 @@ fun AskScreen(
                         Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "KI fragen: „$trimmed“",
+                            trf("KI fragen: „{0}“", trimmed),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -225,17 +227,17 @@ fun AskScreen(
                 item(key = "none") {
                     EmptyState(
                         icon = Icons.Filled.SearchOff,
-                        title = "Keine Fundstellen",
+                        title = tr("Keine Fundstellen"),
                         message = state.answer.ifBlank {
-                            "Zu „$trimmed“ wurde in Ihren Besprechungen nichts gefunden."
-                        } + " Versuchen Sie andere Begriffe, z. B. Namen oder Themen.",
+                            trf("Zu „{0}“ wurde in Ihren Besprechungen nichts gefunden.", trimmed)
+                        } + tr(" Versuchen Sie andere Begriffe, z. B. Namen oder Themen."),
                         modifier = Modifier.padding(top = 24.dp),
                     )
                 }
             } else if (hits.isNotEmpty()) {
                 item(key = "hitsHeader") {
                     Text(
-                        if (submitted) "Fundstellen · ${hits.size}" else "Sofort-Treffer · ${hits.size}",
+                        if (submitted) trf("Fundstellen · {0}", hits.size) else trf("Sofort-Treffer · {0}", hits.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 8.dp),
@@ -253,7 +255,7 @@ fun AskScreen(
             } else if (!submitted && trimmed.length >= 2) {
                 item(key = "typingHint") {
                     Text(
-                        "Noch keine Sofort-Treffer – mit „Suchen“ auf der Tastatur fragt die KI.",
+                        tr("Noch keine Sofort-Treffer – mit „Suchen“ auf der Tastatur fragt die KI."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -283,7 +285,7 @@ private fun AskTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
         }
         TextField(
             value = query,
@@ -291,14 +293,14 @@ private fun AskTopBar(
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focus),
-            placeholder = { Text("Frage stellen oder Begriff suchen …", maxLines = 1) },
+            placeholder = { Text(tr("Frage stellen oder Begriff suchen …"), maxLines = 1) },
             leadingIcon = {
                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Eingabe löschen")
+                        Icon(Icons.Filled.Close, contentDescription = tr("Eingabe löschen"))
                     }
                 }
             },
@@ -328,7 +330,7 @@ private fun AskIntro(onExample: (String) -> Unit, hasMeetings: Boolean) {
     Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Fragen an alle Besprechungen",
+                tr("Fragen an alle Besprechungen"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -336,16 +338,15 @@ private fun AskIntro(onExample: (String) -> Unit, hasMeetings: Boolean) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            if (hasMeetings) "Durchsucht Protokolle und Transkripte. Die KI antwortet mit Quellen – " +
-                "antippen öffnet die Stelle und spielt sie ab."
-            else "Sobald Sie Besprechungen aufgenommen oder importiert haben, können Sie hier alles fragen.",
+            if (hasMeetings) tr("Durchsucht Protokolle und Transkripte. Die KI antwortet mit Quellen – antippen öffnet die Stelle und spielt sie ab.")
+            else tr("Sobald Sie Besprechungen aufgenommen oder importiert haben, können Sie hier alles fragen."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (hasMeetings) {
             Spacer(Modifier.height(18.dp))
             Text(
-                "Zum Beispiel",
+                tr("Zum Beispiel"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -404,7 +405,7 @@ private fun AnswerCard(
                         Spacer(Modifier.height(6.dp))
                     }
                     Text(
-                        progressText.ifBlank { "Antwort wird formuliert …" },
+                        progressText.ifBlank { tr("Antwort wird formuliert …") },
                         style = MaterialTheme.typography.labelMedium,
                         color = cs.onSurfaceVariant,
                     )
@@ -420,7 +421,7 @@ private fun AnswerCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        error + if (hitCount > 0) " Die Fundstellen finden Sie unten." else "",
+                        error + if (hitCount > 0) tr(" Die Fundstellen finden Sie unten.") else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -542,7 +543,7 @@ private fun HitCard(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        hit.title.ifBlank { "Besprechung" },
+                        hit.title.ifBlank { tr("Besprechung") },
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -556,8 +557,8 @@ private fun HitCard(
                     )
                 }
                 val source = when {
-                    hit.segment < 0 -> "aus dem Protokoll"
-                    imported -> "aus dem Originaltext"
+                    hit.segment < 0 -> tr("aus dem Protokoll")
+                    imported -> tr("aus dem Originaltext")
                     else -> hit.speaker
                 }
                 if (source.isNotBlank()) {
@@ -589,7 +590,7 @@ private fun HitCard(
                     ) {
                         Icon(
                             if (canPlay) Icons.Filled.PlayArrow else Icons.Filled.FormatQuote,
-                            contentDescription = if (canPlay) "Ab hier abspielen" else null,
+                            contentDescription = if (canPlay) tr("Ab hier abspielen") else null,
                             tint = cs.primary,
                             modifier = Modifier.size(14.dp),
                         )
@@ -611,8 +612,8 @@ private fun HitCard(
 private val WORD = Regex("[\\p{L}\\p{N}]+")
 private val IGNORE = setOf(
     "der", "die", "das", "und", "oder", "was", "wer", "wie", "wann", "wurde", "wurden", "haben", "hat",
-    "wir", "ihr", "sie", "über", "ueber", "zum", "zur", "den", "dem", "des", "ein", "eine", "ist",
-    "sind", "noch", "welche", "welcher", "welches", "zuletzt", "beschlossen", "gesprochen", "für",
+    "wir", "ihr", "sie", tr("über"), "ueber", "zum", "zur", "den", "dem", "des", "ein", "eine", "ist",
+    "sind", "noch", "welche", "welcher", "welches", "zuletzt", "beschlossen", "gesprochen", tr("für"),
 )
 
 /** Suchbegriffe zum Hervorheben (ohne Füllwörter), als kurze Wortstämme. */

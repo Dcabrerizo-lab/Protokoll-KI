@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.Manifest
 import android.net.Uri
 import android.os.Build
@@ -160,8 +162,8 @@ fun HomeScreen(
             scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
                 val r = snackbar.showSnackbar(
-                    message = "Erledigt: ${t.text.take(40)}",
-                    actionLabel = "Rückgängig",
+                    message = trf("Erledigt: {0}", t.text.take(40)),
+                    actionLabel = tr("Rückgängig"),
                     duration = SnackbarDuration.Short,
                 )
                 if (r == SnackbarResult.ActionPerformed) TaskTracker.setDone(m.id, t.id, false)
@@ -272,21 +274,19 @@ fun HomeScreen(
                 item(key = "empty") {
                     EmptyState(
                         icon = Icons.Filled.Mic,
-                        title = "Noch keine Besprechungen",
-                        message = "Tippen Sie unten auf den Aufnahme-Knopf, um Ihre erste Besprechung " +
-                            "aufzuzeichnen – oder importieren Sie eine Aufnahme oder alte Protokolle, " +
-                            "damit sie durchsuchbar werden.",
+                        title = tr("Noch keine Besprechungen"),
+                        message = tr("Tippen Sie unten auf den Aufnahme-Knopf, um Ihre erste Besprechung aufzuzeichnen – oder importieren Sie eine Aufnahme oder alte Protokolle, damit sie durchsuchbar werden."),
                         modifier = Modifier.padding(top = 48.dp),
                         action = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 FilledTonalButton(onClick = startImport) {
                                     Icon(Icons.Filled.UploadFile, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Datei importieren")
+                                    Text(tr("Datei importieren"))
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    "Audio, Video oder altes Protokoll (PDF, Word, Text)",
+                                    tr("Audio, Video oder altes Protokoll (PDF, Word, Text)"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -321,11 +321,11 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text("Besprechung löschen?") },
+            title = { Text(tr("Besprechung löschen?")) },
             text = {
                 Text(
-                    if (recordingThis) "Diese Besprechung wird gerade aufgenommen. Beenden Sie zuerst die Aufnahme."
-                    else "„${m.title}“ wird mit Aufnahme, Transkript und Protokoll endgültig gelöscht."
+                    if (recordingThis) tr("Diese Besprechung wird gerade aufgenommen. Beenden Sie zuerst die Aufnahme.")
+                    else trf("„{0}“ wird mit Aufnahme, Transkript und Protokoll endgültig gelöscht.", m.title)
                 )
             },
             confirmButton = {
@@ -339,12 +339,12 @@ fun HomeScreen(
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
-                    ) { Text("Löschen") }
+                    ) { Text(tr("Löschen")) }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
-                    Text(if (recordingThis) "OK" else "Abbrechen")
+                    Text(if (recordingThis) "OK" else tr("Abbrechen"))
                 }
             },
         )
@@ -354,20 +354,19 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { micDenied = false },
             icon = { Icon(Icons.Filled.MicOff, contentDescription = null) },
-            title = { Text("Mikrofon-Zugriff benötigt") },
+            title = { Text(tr("Mikrofon-Zugriff benötigt")) },
             text = {
                 Text(
-                    "Für Aufnahmen braucht Protokoll KI Zugriff auf das Mikrofon. " +
-                        "Die Aufnahme bleibt ausschließlich auf Ihrem Gerät."
+                    tr("Für Aufnahmen braucht Protokoll KI Zugriff auf das Mikrofon. Die Aufnahme bleibt ausschließlich auf Ihrem Gerät.")
                 )
             },
             confirmButton = {
                 TextButton(onClick = { micDenied = false; openAppSettings(context) }) {
-                    Text("Einstellungen öffnen")
+                    Text(tr("Einstellungen öffnen"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { micDenied = false }) { Text("Abbrechen") }
+                TextButton(onClick = { micDenied = false }) { Text(tr("Abbrechen")) }
             },
         )
     }
@@ -398,16 +397,16 @@ private fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Protokoll KI", style = MaterialTheme.typography.headlineMedium)
+            Text(tr("Protokoll KI"), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OfflineBadge(label = "Offline · privat")
+                OfflineBadge(label = tr("Offline · privat"))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     when (count) {
-                        0 -> "Keine Besprechungen"
-                        1 -> "1 Besprechung"
-                        else -> "$count Besprechungen"
+                        0 -> tr("Keine Besprechungen")
+                        1 -> tr("1 Besprechung")
+                        else -> trf("{0} Besprechungen", count)
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -415,7 +414,7 @@ private fun HomeTopBar(
             }
         }
         IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Filled.Settings, contentDescription = "Einstellungen")
+            Icon(Icons.Filled.Settings, contentDescription = tr("Einstellungen"))
         }
     }
     if (showTabs) {
@@ -431,7 +430,7 @@ private fun HomeTopBar(
                 icon = {
                     Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
-            ) { Text("Besprechungen", maxLines = 1) }
+            ) { Text(tr("Besprechungen"), maxLines = 1) }
             SegmentedButton(
                 selected = tab == 1,
                 onClick = { onTab(1) },
@@ -440,7 +439,7 @@ private fun HomeTopBar(
                     Icon(Icons.Filled.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             ) {
-                Text(if (openTaskCount > 0) "Aufgaben · $openTaskCount" else "Aufgaben", maxLines = 1)
+                Text(if (openTaskCount > 0) trf("Aufgaben · {0}", openTaskCount) else tr("Aufgaben"), maxLines = 1)
             }
         }
     }
@@ -467,7 +466,7 @@ private fun AskEntry(onClick: () -> Unit) {
             Icon(Icons.Filled.Search, contentDescription = null, tint = cs.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
             Text(
-                "Besprechungen durchsuchen oder fragen …",
+                tr("Besprechungen durchsuchen oder fragen …"),
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onSurfaceVariant,
                 maxLines = 1,
@@ -482,7 +481,7 @@ private fun AskEntry(onClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Filled.AutoAwesome, contentDescription = "KI fragen",
+                    Icons.Filled.AutoAwesome, contentDescription = tr("KI fragen"),
                     tint = cs.onPrimaryContainer, modifier = Modifier.size(20.dp),
                 )
             }
@@ -517,11 +516,11 @@ private fun RecordingBanner(elapsedMs: Long, paused: Boolean, onClick: () -> Uni
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (paused) "Aufnahme pausiert" else "Aufnahme läuft",
+                    if (paused) tr("Aufnahme pausiert") else tr("Aufnahme läuft"),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    "Tippen, um zur Aufnahme zurückzukehren",
+                    tr("Tippen, um zur Aufnahme zurückzukehren"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -547,17 +546,17 @@ private fun ModelBanner(downloading: Boolean, progress: Float, status: String, o
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (downloading) "KI-Modelle werden geladen …" else "KI-Modelle fehlen",
+                        if (downloading) tr("KI-Modelle werden geladen …") else tr("KI-Modelle fehlen"),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        if (downloading) status.ifBlank { "Einmaliger Download läuft" }
-                        else "Aufnehmen geht schon – zum Verarbeiten einmalig herunterladen.",
+                        if (downloading) status.ifBlank { tr("Einmaliger Download läuft") }
+                        else tr("Aufnehmen geht schon – zum Verarbeiten einmalig herunterladen."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 if (!downloading) {
-                    Text("Einrichten", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Einrichten"), style = MaterialTheme.typography.labelLarge)
                 }
             }
             if (downloading) {
@@ -606,7 +605,7 @@ private fun SwipeableMeetingCard(
             ) {
                 if (active) {
                     Icon(
-                        Icons.Filled.Delete, contentDescription = "Löschen",
+                        Icons.Filled.Delete, contentDescription = tr("Löschen"),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                     )
                 }
@@ -658,7 +657,7 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        meeting.title.ifBlank { "Besprechung" },
+                        meeting.title.ifBlank { tr("Besprechung") },
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -667,7 +666,7 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         MetaItem(Icons.Filled.Schedule, formatTime(meeting.createdAt))
                         if (meeting.importedFrom != null) {
-                            MetaItem(Icons.Filled.UploadFile, "Importiert")
+                            MetaItem(Icons.Filled.UploadFile, tr("Importiert"))
                         } else if (meeting.durationSec > 0f) {
                             MetaItem(Icons.Filled.Timer, formatDurationWords(meeting.durationSec))
                         }
@@ -725,8 +724,8 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
                 if (meeting.tasks.isNotEmpty()) {
                     MetaItem(
                         Icons.Filled.TaskAlt,
-                        if (openTasks == 0) "Alle erledigt"
-                        else if (openTasks == 1) "1 Aufgabe" else "$openTasks Aufgaben",
+                        if (openTasks == 0) tr("Alle erledigt")
+                        else if (openTasks == 1) tr("1 Aufgabe") else trf("{0} Aufgaben", openTasks),
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -739,8 +738,8 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
 private fun previewText(m: Meeting): String = when {
     m.summary.overview.isNotBlank() -> m.summary.overview.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
     m.segments.isNotEmpty() -> m.segments.take(6).joinToString(" ") { it.text.trim() }
-    m.status == MeetingStatus.RECORDED -> "Noch nicht verarbeitet – öffnen, um Transkript und Protokoll zu erstellen."
-    m.status == MeetingStatus.QUEUED -> "Wartet auf Verarbeitung …"
+    m.status == MeetingStatus.RECORDED -> tr("Noch nicht verarbeitet – öffnen, um Transkript und Protokoll zu erstellen.")
+    m.status == MeetingStatus.QUEUED -> tr("Wartet auf Verarbeitung …")
     else -> ""
 }
 
@@ -774,9 +773,9 @@ private fun BottomDock(
                 modifier = Modifier.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DockAction(Icons.Filled.UploadFile, "Importieren", onImport, Modifier.weight(1f))
+                DockAction(Icons.Filled.UploadFile, tr("Importieren"), onImport, Modifier.weight(1f))
                 Spacer(Modifier.width(96.dp))
-                DockAction(Icons.Filled.Tune, "Einstellungen", onSettings, Modifier.weight(1f))
+                DockAction(Icons.Filled.Tune, tr("Einstellungen"), onSettings, Modifier.weight(1f))
             }
         }
         RecordButton(
@@ -838,7 +837,7 @@ private fun RecordButton(active: Boolean, onClick: () -> Unit, modifier: Modifie
         ) {
             Icon(
                 if (active) Icons.Filled.GraphicEq else Icons.Filled.Mic,
-                contentDescription = if (active) "Zur laufenden Aufnahme" else "Aufnahme starten",
+                contentDescription = if (active) tr("Zur laufenden Aufnahme") else tr("Aufnahme starten"),
                 tint = Color.White,
                 modifier = Modifier.size(34.dp),
             )

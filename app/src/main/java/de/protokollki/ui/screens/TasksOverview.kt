@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -98,12 +100,11 @@ fun LazyListScope.allTasksItems(
         item(key = "tasksEmpty") {
             EmptyState(
                 icon = Icons.Filled.TaskAlt,
-                title = if (done.isEmpty()) "Noch keine Aufgaben" else "Alles erledigt",
+                title = if (done.isEmpty()) tr("Noch keine Aufgaben") else tr("Alles erledigt"),
                 message = if (done.isEmpty()) {
-                    "Aufgaben aus Ihren Besprechungen erscheinen hier gesammelt – nach Person sortiert, " +
-                        "mit Termin. Abhaken genügt."
+                    tr("Aufgaben aus Ihren Besprechungen erscheinen hier gesammelt – nach Person sortiert, mit Termin. Abhaken genügt.")
                 } else {
-                    "Alle vereinbarten Aufgaben sind abgehakt."
+                    tr("Alle vereinbarten Aufgaben sind abgehakt.")
                 },
                 modifier = Modifier.padding(top = 16.dp),
             )
@@ -111,7 +112,7 @@ fun LazyListScope.allTasksItems(
     } else {
         groupByOwner(open).forEachIndexed { gi, group ->
             item(key = "owner_$gi") {
-                OwnerHeader(group.name, group.tasks.size, isNone = group.name == NO_OWNER)
+                OwnerHeader(if (group.name == NO_OWNER) tr(NO_OWNER) else group.name, group.tasks.size, isNone = group.name == NO_OWNER)
             }
             itemsIndexed(group.tasks, key = { i, _ -> "ot_${gi}_$i" }) { _, (m, t) ->
                 OverviewTaskCard(m, t, onToggle = { onToggle(m, t) }, onOpen = { onOpen(m) })
@@ -121,7 +122,7 @@ fun LazyListScope.allTasksItems(
     if (showDone && done.isNotEmpty()) {
         item(key = "doneHeader") {
             Text(
-                "Erledigt (${done.size})",
+                trf("Erledigt ({0})", done.size),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 2.dp),
@@ -148,15 +149,15 @@ private fun TasksSummaryRow(
         Column(Modifier.weight(1f)) {
             Text(
                 when (openCount) {
-                    0 -> "Keine offenen Aufgaben"
-                    1 -> "1 offene Aufgabe"
-                    else -> "$openCount offene Aufgaben"
+                    0 -> tr("Keine offenen Aufgaben")
+                    1 -> tr("1 offene Aufgabe")
+                    else -> trf("{0} offene Aufgaben", openCount)
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
             if (overdue > 0) {
                 Text(
-                    if (overdue == 1) "1 überfällig" else "$overdue überfällig",
+                    if (overdue == 1) tr("1 überfällig") else trf("{0} überfällig", overdue),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -165,7 +166,7 @@ private fun TasksSummaryRow(
         FilterChip(
             selected = showDone,
             onClick = { onShowDoneChange(!showDone) },
-            label = { Text("Erledigte anzeigen") },
+            label = { Text(tr("Erledigte anzeigen")) },
             leadingIcon = if (showDone) {
                 { Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
             } else null,

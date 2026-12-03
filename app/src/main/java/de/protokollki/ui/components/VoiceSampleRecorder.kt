@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.tr
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -38,11 +39,11 @@ suspend fun recordVoiceSample(
     val minBuf = AudioRecord.getMinBufferSize(
         SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
     )
-    if (minBuf <= 0) throw IllegalStateException("Das Mikrofon ist nicht verfügbar.")
+    if (minBuf <= 0) throw IllegalStateException(tr("Das Mikrofon ist nicht verfügbar."))
     val bufBytes = maxOf(minBuf, SAMPLE_RATE / 2 * 2)   // mind. 0,5 s Puffer
     val rec = openRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, bufBytes)
         ?: openRecord(MediaRecorder.AudioSource.MIC, bufBytes)
-        ?: throw IllegalStateException("Das Mikrofon konnte nicht geöffnet werden.")
+        ?: throw IllegalStateException(tr("Das Mikrofon konnte nicht geöffnet werden."))
     val maxSamples = (SAMPLE_RATE * maxMs / 1000).toInt()
     val out = FloatArray(maxSamples)
     val chunk = ShortArray(SAMPLE_RATE / 10)   // 100 ms
@@ -50,12 +51,12 @@ suspend fun recordVoiceSample(
     try {
         rec.startRecording()
         if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            throw IllegalStateException("Das Mikrofon wird gerade von einer anderen App verwendet.")
+            throw IllegalStateException(tr("Das Mikrofon wird gerade von einer anderen App verwendet."))
         }
         while (n < maxSamples && isActive && !stopRequested()) {
             val want = minOf(chunk.size, maxSamples - n)
             val r = rec.read(chunk, 0, want)
-            if (r < 0) throw IllegalStateException("Fehler beim Lesen des Mikrofons.")
+            if (r < 0) throw IllegalStateException(tr("Fehler beim Lesen des Mikrofons."))
             if (r == 0) continue
             var sum = 0.0
             for (i in 0 until r) {

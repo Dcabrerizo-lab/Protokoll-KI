@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 data class SettingsState(
     val defaultMode: ProtocolMode = ProtocolMode.ERGEBNIS,
     val autoProcess: Boolean = true,        // nach Aufnahme automatisch verarbeiten
-    val language: String = "de",
+    val language: String = "de",            // Standard-Besprechungssprache: "de", "en" oder "auto"
+    val uiLanguage: String = "de",          // Sprache der Oberfläche ("de", "en")
     val modelSetId: String? = null,          // null = automatisch nach Gerät
     val onboardingDone: Boolean = false,
     // Datenschutz
@@ -60,6 +61,7 @@ object AppSettings {
             }.getOrDefault(ProtocolMode.ERGEBNIS),
             autoProcess = prefs.getBoolean("autoProcess", true),
             language = prefs.getString("language", "de") ?: "de",
+            uiLanguage = prefs.getString("uiLanguage", "de") ?: "de",
             modelSetId = prefs.getString("modelSetId", null),
             onboardingDone = prefs.getBoolean("onboardingDone", false),
             appLock = prefs.getBoolean("appLock", false),
@@ -79,15 +81,18 @@ object AppSettings {
             defaultCustomTemplateId = prefs.getString("defaultCustomTemplateId", null)?.ifBlank { null },
             autoTemplate = prefs.getBoolean("autoTemplate", true),
         )
+        de.protokollki.i18n.Tr.ui = de.protokollki.engine.Lang.of(_state.value.uiLanguage)
     }
 
     fun update(change: (SettingsState) -> SettingsState) {
         val s = change(_state.value)
         _state.value = s
+        de.protokollki.i18n.Tr.ui = de.protokollki.engine.Lang.of(s.uiLanguage)
         prefs.edit()
             .putString("defaultMode", s.defaultMode.name)
             .putBoolean("autoProcess", s.autoProcess)
             .putString("language", s.language)
+            .putString("uiLanguage", s.uiLanguage)
             .putString("modelSetId", s.modelSetId)
             .putBoolean("onboardingDone", s.onboardingDone)
             .putBoolean("appLock", s.appLock)
