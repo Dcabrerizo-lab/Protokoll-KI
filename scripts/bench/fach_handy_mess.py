@@ -12,7 +12,7 @@ Zusätzlich (Option --decode) die freie Whisper-Dekodierung mit Kandidaten-Promp
 
   asr:   python3 fach_handy_mess.py asr --wav <dir> --parakeet <dir> --out asr.jsonl [--shard 0/4]
   score: python3 fach_handy_mess.py score --wav <dir> --asr asr.jsonl --whisper <dir> --out sc.jsonl [--shard]
-  eval:  python3 fach_handy_mess.py eval --wav <dir> --asr asr.jsonl --res sc.jsonl[,…]
+  auswerten: python3 fach_handy_mess.py auswerten --wav <dir> --asr asr.jsonl --res sc.jsonl[,…]
 """
 import argparse
 import glob
@@ -181,6 +181,11 @@ def run_score(a):
         words = asr[it["id"]]["words"]
         sl = saetze(words)
         x = None
+        if not sl and f"{it['id']}#0" not in done:   # nichts erkannt: Begriffe zählen als verfehlt
+            line = json.dumps({"id": it["id"], "satz": 0, "raw": "", "korr": "", "groups": []}, ensure_ascii=False)
+            out.write(line + "\n")
+            if a.log:
+                print("HRES\t" + line, flush=True)
         for i, (s0, s1, raw) in enumerate(sl):
             if f"{it['id']}#{i}" in done:
                 continue
@@ -224,8 +229,11 @@ def run_score(a):
                         rec["decode_s"] = round(time.time() - t1, 3)
                     t_all += time.time() - t0
                     n += 1
-            out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            line = json.dumps(rec, ensure_ascii=False)
+            out.write(line + "\n")
             out.flush()
+            if a.log:
+                print("HRES\t" + line, flush=True)
         if n and n % 50 == 0:
             print(f"{n} Sätze bewertet, {t_all / n:.2f} s je Satz", flush=True)
     print(f"fertig: {n} Sätze, {t_all / max(n, 1):.2f} s je Satz", flush=True)
@@ -353,7 +361,7 @@ def evaluate(a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["asr", "score", "eval"])
+    ap.add_argument("cmd", choices=["asr", "score", "auswerten"])
     ap.add_argument("--wav", required=True)
     ap.add_argument("--parakeet")
     ap.add_argument("--whisper")
@@ -366,9 +374,10 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--modes", default="none,kand")
     ap.add_argument("--decode", action="store_true")
+    ap.add_argument("--log", action="store_true", help="Ergebnisse zusätzlich als HRES-Zeilen ausgeben (CI-Log)")
     ap.add_argument("--misses", help="Regelname: verfehlte Begriffe und geänderte normale Sätze ausgeben")
     a = ap.parse_args()
-    {"asr": run_asr, "score": run_score, "eval": evaluate}[a.cmd](a)
+    {"asr": run_asr, "score": run_score, "auswerten": evaluate}[a.cmd](a)
 
 
 if __name__ == "__main__":

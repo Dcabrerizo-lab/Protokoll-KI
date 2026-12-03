@@ -1,0 +1,126 @@
+name: Messung Fachbegriff-Nachprüfung (Handy)
+
+# Misst die akustische Fachbegriff-Nachprüfung der Handy-App (FachNachpruefung.kt, Whisper small mit
+# Teacher Forcing), nachgebaut in scripts/bench/fach_handy_mess.py: ohne/mit Kandidaten-Prompt und freie
+# Dekodierung. Nur auf Zweigen fach98*, nur mit „[handy]“ in der Commit-Nachricht. Ergebnisse als HRES-Zeilen
+# im Log und Auswertung in der Zusammenfassung.
+on:
+  push:
+    branches: ["fach98*"]
+
+env:
+  GH: https://github.com/k2-fsa/sherpa-onnx/releases/download
+
+jobs:
+  audio:
+    name: Audio
+    if: contains(github.event.head_commit.message, '[handy]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: fach_wav
+          key: fach-wav-v1-${{ hashFiles('scripts/bench/fach_audio.py', 'scripts/bench/fach_saetze.py') }}
+      - name: Stimmen laden und Audio erzeugen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          mkdir -p voices
+          for v in thorsten-medium kerstin-low eva_k-x_low ramona-low karlsson-low pavoque-low; do
+            $C $GH/tts-models/vits-piper-de_DE-$v.tar.bz2 | tar xj -C voices
+          done
+          $C -o europarl_raw.zip https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/europarl_raw.zip
+          python -m venv tts && tts/bin/pip install -q sherpa-onnx==1.12.40 soundfile scipy numpy
+          tts/bin/python scripts/bench/fach_audio.py voices fach_wav 2>&1 | grep -v "Skip unknown phonemes"
+          tts/bin/python scripts/bench/fach_audio.py voices fach_wav --normal europarl_raw.zip 2>&1 | grep -v "Skip unknown phonemes"
+          ls fach_wav | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+          retention-days: 3
+
+  mess:
+    name: Nachprüfung ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: fach-handy-models-v1
+      - name: Pakete und Modelle
+        run: |
+          set -e
+          pip install -q -r pc/requirements.txt soundfile tiktoken faster-whisper
+          mkdir -p models/small && cd models
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          if [ ! -f parakeet/encoder.int8.onnx ]; then
+            $C $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+            mv sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 parakeet
+          fi
+          for f in small-encoder.int8.onnx small-decoder.int8.onnx small-tokens.txt; do
+            [ -f small/$f ] || $C -o small/$f https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1/$f
+          done
+          ls -la small parakeet
+          lscpu | grep -E "Model name|^CPU\(s\)"
+      - name: Parakeet
+        run: |
+          python scripts/bench/fach_handy_mess.py asr --wav fach_wav --parakeet models/parakeet --shard ${{ matrix.shard }} \
+            --normal-every 2 --out asr.jsonl
+          wc -l asr.jsonl
+      - name: Nachprüfung (Whisper small)
+        run: |
+          python scripts/bench/fach_handy_mess.py score --wav fach_wav --asr asr.jsonl --whisper models/small \
+            --normal-every 2 --modes none,kand,stellen --decode --log --out hres.jsonl
+          S=$(echo "${{ matrix.shard }}" | tr / _); mv hres.jsonl hres-$S.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hres-${{ strategy.job-index }}
+          path: hres-*.jsonl
+          retention-days: 7
+
+  auswertung:
+    name: Auswertung
+    needs: mess
+    if: always() && needs.mess.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hres-*
+          path: res
+          merge-multiple: true
+      - name: Auswerten
+        run: |
+          pip install -q -r pc/requirements.txt
+          python scripts/bench/fach_handy_mess.py auswerten --wav fach_wav --normal-every 2 --res 'res/*.jsonl' | tee auswertung.txt
+          cat auswertung.txt >> "$GITHUB_STEP_SUMMARY"
