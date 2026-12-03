@@ -1,6 +1,8 @@
 package de.protokollki
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -78,5 +80,30 @@ class LiveTranscriptUiTest {
         compose.onNodeWithContentDescription("Untertitel schließen").performClick()
         compose.runOnIdle { assertTrue(closed) }
         ctx.getSharedPreferences("untertitel", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @Test
+    fun liveSpeakers_panelAndCaptions_showSpeakerNames() {
+        val lines = listOf(
+            de.protokollki.engine.LiveSpeakers.Line("Anna", "Guten Morgen zusammen.", 0f, 2f),
+            de.protokollki.engine.LiveSpeakers.Line("Person 2", "Ich habe eine Frage.", 2.5f, 4f),
+        )
+        val state = mutableStateOf(LiveState(meetingId = "m", running = true, speakersOn = true,
+            text = "Guten Morgen zusammen. Ich habe eine Frage.", windows = 1, lines = lines))
+        var captions by mutableStateOf(false)
+        compose.setContent {
+            ProtokollTheme { if (captions) CaptionsView(state.value, onClose = {}) else LiveTranscriptPanel(state.value) }
+        }
+        compose.onNodeWithText("Live-Mitschrift · vorläufig, Sprecher geschätzt").assertIsDisplayed()
+        compose.onNodeWithTag("liveText").assertTextContains("Anna: Guten Morgen zusammen.", substring = true)
+        compose.onNodeWithTag("liveText").assertTextContains("Person 2: Ich habe eine Frage.", substring = true)
+
+        captions = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("captionsHint").assertTextContains("Sprecher geschätzt", substring = true)
+        compose.onNodeWithTag("captionsText").assertTextContains("Anna: Guten Morgen zusammen.", substring = true)
+        state.value = state.value.copy(preview = "Wir beginnen")
+        compose.waitForIdle()
+        compose.onNodeWithTag("captionsText").assertTextContains("Person 2: Ich habe eine Frage. Wir beginnen", substring = true)
     }
 }

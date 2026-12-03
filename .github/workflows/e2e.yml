@@ -91,6 +91,8 @@ jobs:
           - { name: "Härtetest · Unterbrechungen · Ressourcen · Android 14", api: 34, set: kompakt, cmd: "stress.sh kompakt" }
           - { name: "Härtetest · Unterbrechungen · Ressourcen · Android 9", api: 28, set: kompakt, cmd: "stress.sh kompakt" }
           - { name: "Lange Aufnahme 2 h · Android 14", api: 34, set: kompakt, cmd: "long.sh kompakt 2 75" }
+          # Live-Mitschrift mit Live-Sprechern über 30 min (Rechenzeit, Speicher, Schritt halten); Akku: RealDeviceTest
+          - { name: "Live-Mitschrift lang 30 min · Android 14", api: 34, set: kompakt, cmd: "live_long.sh kompakt 30" }
           - { name: "Zufalls-Klicktest · Android 14", api: 34, set: none, cmd: "monkey.sh" }
           - { name: "Zufalls-Klicktest · Android 9", api: 28, set: none, cmd: "monkey.sh" }
           - { name: "Gerätetests (schnell)", api: 34, set: none, cmd: "instrumented.sh fast" }

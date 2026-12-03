@@ -28,6 +28,14 @@ on:
         description: "Optional eigene Liste modell:android-api:paket, z. B. dm1q:34:premium,dm3q:34:ultra"
         required: false
         default: ""
+      live:
+        description: "Schritt 4 Live-Aufnahme: kurz (69 s), lang (4,7 min), dauer20 (20 min Akku-Langtest, dauerN = N min), aus"
+        required: false
+        default: "kurz"
+      npu:
+        description: "Schritt 5 Live-Erkenner CPU gegen NNAPI messen: an oder aus"
+        required: false
+        default: "an"
 
 permissions:
   contents: read
@@ -164,7 +172,7 @@ jobs:
             --app "$APP" --test "$TEST" \
             --device "model=${{ steps.d.outputs.model }},version=${{ steps.d.outputs.version }},locale=de_DE,orientation=portrait" \
             --test-targets "class de.protokollki.RealDeviceTest" \
-            --environment-variables "modelSet=${{ steps.d.outputs.set }}" \
+            --environment-variables "modelSet=${{ steps.d.outputs.set }},live=${{ inputs.live || 'kurz' }},npu=${{ inputs.npu || 'an' }}" \
             --timeout 45m \
             --num-flaky-test-attempts 0 \
             --results-dir "$DIR" 2>&1 | tee gcloud.txt

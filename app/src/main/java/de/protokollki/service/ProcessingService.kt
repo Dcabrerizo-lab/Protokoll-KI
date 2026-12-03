@@ -444,6 +444,15 @@ class ProcessingService : LifecycleService() {
         MeetingRepository.update(id) {
             it.copy(segments = segments, speakers = named.filter { s -> s.id in used })
         }
+        // Messung: Live-Sprecher (während der Aufnahme) gegen dieses Endergebnis, nur Zahlen ins Protokoll
+        LiveTranscriber.speakersFor(id)?.let { sp ->
+            runCatching {
+                val names = named.associate { it.id to it.name }
+                val a = sp.agreement(segments.map { Triple(it.start, it.end, names[it.speakerId] ?: "Person ${it.speakerId + 1}") })
+                de.protokollki.engine.Timing.report("live_sprecher_vergleich", "gleich %.1f %%, zugeordnet %.1f %%, Abdeckung %.1f %%"
+                    .format(java.util.Locale.ROOT, 100 * a.exact, 100 * a.mapped, 100 * a.coverage))
+            }
+        }
         if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt."))
         autoTemplate(id, segments)
     }
