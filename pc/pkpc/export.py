@@ -744,7 +744,10 @@ def version_blocks(m: Meeting, v) -> list[Block]:
 
 
 def export_versions(m: Meeting, folder: Path) -> dict[str, Path]:
-    """Je Fassung eine Markdown-Datei, Übersetzungen zusätzlich als Word-Dokument."""
+    """Je Fassung eine Markdown-Datei, Übersetzungen zusätzlich als Word-Dokument, Fachsystem-Entwürfe
+    (Pflegebericht, Hilfeplan, Arztbrief, Übergabe) zusätzlich als Text fürs Fachsystem (.txt, ohne
+    Markdown, Windows-Zeilenenden) zum Einfügen in Pflege-, Praxis- oder Jugendhilfesoftware."""
+    from . import versions
     out: dict[str, Path] = {}
     for i, v in enumerate(m.versions):
         if not v.text.strip():
@@ -756,6 +759,10 @@ def export_versions(m: Meeting, folder: Path) -> dict[str, Path]:
         out[f"version{i + 1}-md"] = md
         if v.kind == "uebersetzung":
             out[f"version{i + 1}-docx"] = write_docx(blocks, folder / f"{base}.docx")
+        if v.kind in versions.FACH_KINDS:
+            txt = folder / f"{base}.txt"
+            txt.write_bytes(versions.to_fachsystem_text(v.text, crlf=True).encode("utf-8-sig"))
+            out[f"version{i + 1}-txt"] = txt
     return out
 
 
