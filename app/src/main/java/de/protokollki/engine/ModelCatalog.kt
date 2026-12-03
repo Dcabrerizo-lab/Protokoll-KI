@@ -105,7 +105,7 @@ object ModelCatalog {
     /**
      * Optionales Zusatzpaket „Fachbegriffe genauer“: Whisper small (int8, 80 Mel-Bänder) für die akustische
      * Nachprüfung unsicherer Fachbegriffe ([FachNachpruefung]). Nur Encoder, Decoder und Tokenizer
-     * (Spiegel models-v1, sonst Archiv von sherpa-onnx). Messung: Fachbegriffe klar 88 → 94 %, Lärm 82 → 90 %.
+     * (Spiegel models-v1, sonst Archiv von sherpa-onnx). Messung: Fachbegriffe klar 88 → 97 %, Lärm 82 → 94 %.
      */
     const val FACH_PREFIX = "small"
     val fach = whisper(FACH_PREFIX, 112_442_483L + 262_226_114L + 816_730L)

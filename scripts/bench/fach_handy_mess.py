@@ -166,11 +166,31 @@ def stellen_prompt(groups):
     return ", ".join(terms) + "." if terms else ""
 
 
+def lcs_paare(a, b):
+    """Gleiche Wörter in gleicher Reihenfolge (längste gemeinsame Teilfolge, feste Auflösung bei Gleichstand),
+    wie FachStellen.lcsPaare: [(i, j)]."""
+    n, m = len(a), len(b)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            dp[i][j] = dp[i + 1][j + 1] + 1 if a[i] == b[j] else max(dp[i + 1][j], dp[i][j + 1])
+    out, i, j = [], 0, 0
+    while i < n and j < m:
+        if a[i] == b[j] and dp[i][j] == dp[i + 1][j + 1] + 1:
+            out.append((i, j))
+            i += 1
+            j += 1
+        elif dp[i + 1][j] >= dp[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
 def decode_groups(korr, decodes, dom, groups):
-    """Stellen aus freien Dekodierungen: Branchenbegriffe, die dort (korrigiert) genau stehen, im korrigierten
-    Parakeet-Satz aber nicht; per Wortabgleich der Stelle im Satz zugeordnet. Nur Stellen, die keine
-    vorhandene Stelle mit demselben Begriff schon abdeckt."""
-    import difflib
+    """Stellen aus freien Dekodierungen (wie FachStellen.dekodierStellen): Branchenbegriffe, die dort
+    (korrigiert) genau stehen, im korrigierten Parakeet-Satz aber nicht und unter keinem Vorschlag; die Stelle im
+    Satz liegt zwischen den gleichen Nachbarwörtern (höchstens 4 Wörter)."""
     import re
     from pkpc import fach_zweitdurchgang as fz
     from pkpc.fachkorrektur import key
@@ -187,7 +207,7 @@ def decode_groups(korr, decodes, dom, groups):
         da = [m.group(0).lower() for m in dt]
         if not dt or not kt:
             continue
-        ops = difflib.SequenceMatcher(a=da, b=ka, autojunk=False).get_opcodes()
+        pairs = lcs_paare(da, ka)
         for t in dom:
             if t in have or t in known or any(g["cands"][0][0] == t for g in out) or not fz.gefunden(t, d):
                 continue
@@ -195,17 +215,9 @@ def decode_groups(korr, decodes, dom, groups):
             i = next((i for i in range(len(da) - n + 1) if fz.gefunden(t, " ".join(m.group(0) for m in dt[i:i + n]))), None)
             if i is None:
                 continue
-            lo = hi = None
-            for op, i1, i2, j1, j2 in ops:
-                if i2 <= i or i1 >= i + n:
-                    continue
-                if op == "equal":
-                    a0, a1 = j1 + max(i, i1) - i1, j1 + min(i + n, i2) - i1
-                else:
-                    a0, a1 = j1, j2
-                lo = a0 if lo is None else min(lo, a0)
-                hi = a1 if hi is None else max(hi, a1)
-            if lo is None or hi is None or hi <= lo or hi - lo > 4:
+            lo = max([j + 1 for x, j in pairs if x < i], default=0)
+            hi = min([j for x, j in pairs if x >= i + n], default=len(ka))
+            if hi <= lo or hi - lo > 4:
                 continue
             s0, e0 = kt[lo].start(), kt[hi - 1].end()
             win = korr[s0:e0]

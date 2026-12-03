@@ -19,14 +19,11 @@ import java.math.RoundingMode
  *    Gewinn gegenüber dem Original, wenn er positiv ist ([ABSTAND]) und auch ohne Prompt nicht deutlich
  *    unwahrscheinlicher ist (Gewinn + [GEWICHT_OHNE] × Gewinn ohne Prompt > 0). Sonst bleibt der Satz.
  *
- * Messung mit Prompt und Regeln (scripts/bench/fach_handy_mess.py, Prüfsatz, Whisper small, kurzes Fenster):
- * klar 93,8 → 96,3 %, Lärm 90,2 → 93,8 %, keine Verschlechterung, 0 von 600 normalen Sätzen geändert.
- *
- * Messung (Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes Encoder-Fenster): klar 88,4 → 93,9 %,
- * Lärm 81,9 → 90,2 %, Fernmikrofon 36,0 → 50,7 %, keine Verschlechterung; 1 von 825 geprüften normalen
- * Sätzen geändert. Diese Kotlin-Umsetzung (gleiche Stellen 2380/2380) erreicht auf demselben Prüfsatz
- * klar 93,6 %, Lärm 90,1 %, fern 50,5 %; 98,5 % der Einzelentscheidungen stimmen mit der Messung überein,
- * der Rest liegt im Rauschen des quantisierten Modells. Reine Logik, ohne android.*.
+ * Messung (scripts/bench/fach_handy_mess.py: Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes
+ * Encoder-Fenster; Python-Nachbau dieser Regel): klar 88,6 → 96,7 %, Lärm 82,6 → 93,9 %, kein richtiger
+ * Begriff verloren, 2 von 600 normalen Sätzen geändert (beide schon falsch erkannt; ohne Prompt und
+ * Schutzregeln: 94,2 / 90,5 %).
+ * Reine Logik, ohne android.*.
  */
 object FachStellen {
     /** Mindest-Ähnlichkeit (gerundet auf 3 Stellen) eines Vorschlags, der gewinnen darf. */
