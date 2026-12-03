@@ -54,6 +54,7 @@ class Segment:
     start: float
     end: float
     text: str
+    edited: bool = False            # Text von Hand geändert
 
 
 @dataclass
@@ -72,6 +73,7 @@ class TaskItem:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     ref: int = -1
     done_note: str | None = None
+    edited: bool = False            # von Hand angelegt oder geändert
 
 
 @dataclass
@@ -89,6 +91,7 @@ class Topic:
     title: str
     points: list[str]
     refs: list[int] = field(default_factory=list)
+    edited: bool = False
 
 
 @dataclass
@@ -99,6 +102,9 @@ class Summary:
     open_points: list[str] = field(default_factory=list)
     decision_refs: list[int] = field(default_factory=list)
     open_point_refs: list[int] = field(default_factory=list)
+    overview_edited: bool = False   # von Hand geänderte Teile (edits.keep_edited)
+    decisions_edited: bool = False
+    open_points_edited: bool = False
 
     @property
     def is_empty(self) -> bool:
@@ -202,18 +208,23 @@ def _meeting_json(m: Meeting) -> dict:
         "highlights": [float(h) for h in m.highlights],
         "followUps": [{"taskId": f.task_id, "meetingId": f.meeting_id, "text": f.text,
                        "owner": f.owner, "done": f.done, "ref": f.ref} for f in m.follow_ups],
-        "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text}
-                     for g in m.segments],
+        "segments": [{"s": g.speaker_id, "a": float(g.start), "b": float(g.end), "t": g.text,
+                      **({"e": True} if g.edited else {})} for g in m.segments],
         "speakers": [{"id": p.id, "name": p.name, "profileId": p.profile_id} for p in m.speakers],
         "summary": {
             "overview": s.overview,
-            "topics": [{"title": t.title, "points": list(t.points), "refs": list(t.refs)}
-                       for t in s.topics],
+            "topics": [{"title": t.title, "points": list(t.points), "refs": list(t.refs),
+                        **({"edited": True} if t.edited else {})} for t in s.topics],
             "decisions": list(s.decisions), "openPoints": list(s.open_points),
             "decisionRefs": list(s.decision_refs), "openPointRefs": list(s.open_point_refs),
+            # Merker für Handänderungen nur, wenn gesetzt (wie Model.kt)
+            **({"overviewEdited": True} if s.overview_edited else {}),
+            **({"decisionsEdited": True} if s.decisions_edited else {}),
+            **({"openPointsEdited": True} if s.open_points_edited else {}),
         },
         "tasks": [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
-                   "ref": t.ref, "doneNote": t.done_note} for t in m.tasks],
+                   "ref": t.ref, "doneNote": t.done_note, **({"edited": True} if t.edited else {})}
+                  for t in m.tasks],
     }
 
 
@@ -255,22 +266,25 @@ def meeting_from_json(o: dict) -> Meeting:
         expected_speakers=int(o.get("expectedSpeakers") or 0),
         error=o.get("error"),
         segments=[Segment(int(g.get("s", 0)), float(g.get("a", 0)), float(g.get("b", 0)),
-                          str(g.get("t", ""))) for g in o.get("segments") or []],
+                          str(g.get("t", "")), bool(g.get("e"))) for g in o.get("segments") or []],
         speakers=[Speaker(int(p.get("id", 0)), str(p.get("name", "")), p.get("profileId"))
                   for p in o.get("speakers") or []],
         summary=Summary(
             overview=str(sm.get("overview") or ""),
-            topics=[Topic(str(t.get("title") or ""), _strs(t.get("points")), _ints(t.get("refs")))
-                    for t in sm.get("topics") or []],
+            topics=[Topic(str(t.get("title") or ""), _strs(t.get("points")), _ints(t.get("refs")),
+                          bool(t.get("edited"))) for t in sm.get("topics") or []],
             decisions=_strs(sm.get("decisions")),
             open_points=_strs(sm.get("openPoints")),
             decision_refs=_ints(sm.get("decisionRefs")),
             open_point_refs=_ints(sm.get("openPointRefs")),
+            overview_edited=bool(sm.get("overviewEdited")),
+            decisions_edited=bool(sm.get("decisionsEdited")),
+            open_points_edited=bool(sm.get("openPointsEdited")),
         ),
         tasks=[TaskItem(str(t.get("text") or ""), str(t.get("owner") or "offen"),
                         str(t.get("due") or "offen"), bool(t.get("done")),
                         id=str(t.get("id") or f"{mid}-{i}"), ref=int(t.get("ref", -1)),
-                        done_note=t.get("doneNote"))
+                        done_note=t.get("doneNote"), edited=bool(t.get("edited")))
                for i, t in enumerate(o.get("tasks") or [])],
         agenda=_strs(o.get("agenda")),
         sensitive_terms=_strs(o.get("sensitiveTerms")),

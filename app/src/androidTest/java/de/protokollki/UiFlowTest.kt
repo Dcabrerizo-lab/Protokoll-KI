@@ -33,6 +33,10 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import de.protokollki.data.ManualEdit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Branche
@@ -323,6 +327,118 @@ class UiFlowTest {
         composeRule.onNodeWithText("WAV (Original)").assertExists()
         composeRule.onNodeWithText("Abbrechen").performClick()
         composeRule.waitUntil(5_000) { !exists(hasText("Aufnahme teilen")) }
+    }
+
+    // ================================================================ Bearbeiten von Hand
+
+    @Test
+    fun transcript_editParagraph_replaceEverywhere_andUndo() {
+        val id = seed.audio.id
+        val original = seed.audio.segments[2].text
+        openMeeting(UI_AUDIO_TITLE)
+        composeRule.onNode(tab("Transkript")).performClick()
+        waitFor(hasText("lange drücken zum Bearbeiten", substring = true))
+
+        // 1) Absatz lange drücken → Text bearbeiten → speichern
+        scrollTo(hasText(original))
+        composeRule.onNode(hasText(original) and hasClickAction()).performTouchInput { longClick() }
+        waitForOrDump(hasText("Text bearbeiten"))
+        composeRule.onNodeWithText("Absatz teilen").assertExists()
+        composeRule.onNodeWithText("Mit vorigem zusammenführen").assertExists()
+        composeRule.onNodeWithText("Text bearbeiten").performClick()
+        waitFor(hasTestTag("segmentTextField"))
+        composeRule.onNode(hasTestTag("segmentTextField")).performTextReplacement("Die Anlage muss bis Ende Februar laufen.")
+        composeRule.onNodeWithText("Speichern").performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.segments[2].text == "Die Anlage muss bis Ende Februar laufen." }
+        assertTrue("Absatz nicht als bearbeitet markiert", MeetingRepository.get(id)!!.segments[2].edited)
+        assertEquals("Absatzzahl/Zeiten dürfen sich nicht ändern", seed.audio.segments.map { it.start },
+            MeetingRepository.get(id)!!.segments.map { it.start })
+
+        // 2) Überall ersetzen mit Vorschau der Anzahl, dann Rückgängig
+        val before = MeetingRepository.get(id)!!
+        val n = ManualEdit.count(before, "Tour Nord", "Nordtour")
+        assertTrue("Testdaten: zu wenige Fundstellen", n.transcript >= 2 && n.protocol >= 1)
+        scrollToTop()
+        composeRule.onNode(tab("Transkript")).performClick()
+        waitFor(hasContentDescription("Überall ersetzen") and hasClickAction())
+        composeRule.onNode(hasContentDescription("Überall ersetzen") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(hasTestTag("replaceFind"))
+        composeRule.onNode(hasTestTag("replaceFind")).performTextReplacement("tour nord")
+        composeRule.onNode(hasTestTag("replaceWith")).performTextReplacement("Nordtour")
+        waitFor(hasText("${n.total} Stellen: ${n.transcript} im Transkript, ${n.protocol} in Protokoll und Aufgaben"))
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithText("Alle ersetzen").performClick()
+            composeRule.mainClock.advanceTimeBy(1_000)
+            val after = MeetingRepository.get(id)!!
+            assertTrue("Transkript nicht ersetzt", after.segments.none { it.text.contains("Tour Nord") })
+            assertTrue("Protokoll nicht ersetzt", after.summary.topics.any { it.title == "Nordtour" })
+            assertTrue("Aufgabe nicht ersetzt", after.tasks.any { it.text.contains("Nordtour") })
+            composeRule.onNodeWithText("${n.total} Stellen ersetzt.").assertExists()
+            composeRule.onNodeWithText("Rückgängig").performClick()
+            composeRule.mainClock.advanceTimeBy(1_000)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.segments == before.segments }
+        assertEquals(before.summary, MeetingRepository.get(id)!!.summary)
+        assertEquals(before.tasks, MeetingRepository.get(id)!!.tasks)
+    }
+
+    @Test
+    fun tasks_editOwnerAndDue_andCreateOwnTask() {
+        val id = seed.audio.id
+        openMeeting(UI_AUDIO_TITLE)
+        composeRule.onNode(tab("Aufgaben")).performClick()
+        waitFor(hasText("0 von ${seed.audio.tasks.size} erledigt"))
+
+        // 1) vorhandene Aufgabe: Verantwortliche aus den Vorschlägen wählen, Frist eintragen
+        scrollTo(hasText(UI_TASK_BECKER))
+        composeRule.onAllNodes(hasContentDescription("Aufgabe bearbeiten") and hasClickAction())[0]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(hasTestTag("taskOwnerField"))
+        composeRule.onNode(hasTestTag("taskOwnerField")).performTextReplacement("Herr Wagner")
+        composeRule.onNode(hasTestTag("taskDueField")).performTextReplacement("15.01.2027")
+        composeRule.onNodeWithContentDescription("Datum wählen").assertExists()
+        composeRule.onNodeWithText("Speichern").performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.tasks.first { it.id == "ui-t1" }.owner == "Herr Wagner" }
+        val t = MeetingRepository.get(id)!!.tasks.first { it.id == "ui-t1" }
+        assertEquals("15.01.2027", t.due)
+        assertEquals(UI_TASK_BECKER, t.text)
+        assertTrue("Aufgabe nicht als bearbeitet markiert", t.edited)
+        assertEquals("Quellenbeleg muss erhalten bleiben", 1, t.ref)
+
+        // 2) eigene Aufgabe anlegen
+        scrollTo(hasText("Aufgabe hinzufügen") and hasClickAction())
+        composeRule.onNode(hasText("Aufgabe hinzufügen") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(hasTestTag("taskTextField"))
+        composeRule.onNode(hasTestTag("taskTextField")).performTextReplacement("Kaffeemaschine entkalken")
+        composeRule.onNode(hasTestTag("taskOwnerField")).performTextReplacement("Frau Becker")
+        composeRule.onNodeWithText("Speichern").performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.tasks.any { it.text == "Kaffeemaschine entkalken" } }
+        val own = MeetingRepository.get(id)!!.tasks.last()
+        assertEquals("Frau Becker", own.owner)
+        assertEquals("offen", own.due)
+        assertTrue(own.edited)
+        waitFor(hasText("0 von ${seed.audio.tasks.size + 1} erledigt"))
+    }
+
+    @Test
+    fun regenerate_warnsAboutManualEdits() {
+        val id = seed.audio.id
+        MeetingRepository.update(id) { m -> m.copy(tasks = m.tasks.map { if (it.id == "ui-t3") it.copy(edited = true) else it }) }
+        openMeeting(UI_AUDIO_TITLE)
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasText("Protokoll neu erstellen"))
+        composeRule.onNodeWithText("Protokoll neu erstellen").performClick()
+        waitForOrDump(hasText("Protokoll enthält Änderungen von Hand"))
+        composeRule.onNodeWithText("Nur Unverändertes neu erstellen").assertExists()
+        composeRule.onNodeWithText("Alles neu erstellen (Änderungen verwerfen)").assertExists()
+        composeRule.onNodeWithText("Abbrechen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasText("Protokoll enthält Änderungen von Hand")) }
+        val m = MeetingRepository.get(id)!!
+        assertFalse("Abbrechen darf nichts neu erstellen", m.isBusy)
+        assertTrue("Merker darf beim Abbrechen nicht verloren gehen", m.tasks.first { it.id == "ui-t3" }.edited)
     }
 
     @Test

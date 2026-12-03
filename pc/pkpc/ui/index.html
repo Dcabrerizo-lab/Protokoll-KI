@@ -117,6 +117,10 @@ table.tasks tr.done td{color:var(--muted);text-decoration:line-through}
 .modal ol{padding-left:20px}.modal li{margin:6px 0}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1F2230;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:80vw}
 .toast.on{opacity:1}
+.toast.undo{pointer-events:auto}.toast button{margin-left:12px;background:none;border:0;color:#A5B4FC;font-weight:600;cursor:pointer}
+.edited{color:var(--muted);font-size:12px;margin-left:6px}
+.utt .ed{visibility:hidden;margin-left:6px;border:0;background:none;cursor:pointer;color:var(--muted)}
+.utt:hover .ed{visibility:visible}
 .setrow{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
 .setrow.on{border-color:var(--brand);background:#FAFAFF}
 .empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:13.5px}
@@ -240,6 +244,21 @@ const EN = {
   "Sprache der Oberfläche": "App language", "Standard-Besprechungssprache": "Default meeting language", "Besprechungssprache": "Meeting language",
   "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
   "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
+  // Bearbeiten
+  "Absatz bearbeiten": "Edit paragraph", "✂ An Cursor teilen": "✂ Split at cursor",
+  "Mit vorigem zusammenführen": "Merge with previous", "Überall ersetzen": "Replace everywhere",
+  "Wer spricht im neuen Absatz (beim Teilen)?": "Who speaks in the new paragraph (when splitting)?", "Neue Person": "New person",
+  "Für einen übersehenen Sprecherwechsel den Cursor an die Stelle setzen und teilen.": "For a missed change of speaker, place the cursor and split.",
+  "Suchen": "Find", "Ersetzen durch": "Replace with", "Nur ganze Wörter": "Whole words only",
+  "Ins Wörterbuch übernehmen (künftig richtig erkannt)": "Add to vocabulary (recognised correctly in future)",
+  "Alle ersetzen": "Replace all", "🔎 Suchen & ersetzen": "🔎 Find & replace", "Von Hand geändert": "Edited by hand",
+  "Aufgabe bearbeiten": "Edit task", "Aufgabe hinzufügen": "Add task", "+ Aufgabe hinzufügen": "+ Add task",
+  "Erledigt": "Done",
+  "Rückgängig": "Undo", "Änderung rückgängig gemacht.": "Change undone.", "Absatz geändert.": "Paragraph changed.",
+  "Absatz geteilt.": "Paragraph split.", "Absätze zusammengeführt.": "Paragraphs merged.", "Aufgabe gespeichert.": "Task saved.",
+  "Aufgabe gelöscht.": "Task deleted.", "Ersetzt.": "Replaced.", "Bearbeiten": "Edit",
+  "Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)": "Keep parts edited by hand (recreate only unchanged parts)",
+  "An dieser Stelle kann nicht geteilt werden.": "The paragraph cannot be split here.",
 };
 let uiLang = "de";
 function T(s) { return uiLang === "en" && Object.prototype.hasOwnProperty.call(EN, s) ? EN[s] : s; }
@@ -511,10 +530,10 @@ function renderResult(m) {
     if (m.mode === "WORT") content = transcriptHtml(m);
     else {
       content = `<div class="doc">
-        <h3>Zusammenfassung</h3><p>${esc(s.overview || "–")}</p>
-        <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b><ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
-        <h3>Beschlüsse</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
-        <h3>Offene Punkte</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
+        <h3>Zusammenfassung${editMark(s.overviewEdited)}</h3><p>${esc(s.overview || "–")}</p>
+        <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b>${editMark(t.edited)}<ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
+        <h3>Beschlüsse${editMark(s.decisionsEdited)}</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
+        <h3>Offene Punkte${editMark(s.openPointsEdited)}</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
         ${followHtml(m)}</div>`;
     }
   } else if (tab === "aufgaben") content = tasksHtml(m);
@@ -546,10 +565,12 @@ function followHtml(m) {
 }
 
 function tasksHtml(m) {
-  if (!(m.tasks || []).length) return `<div class="empty">Keine Aufgaben erkannt.</div>`;
-  return `<table class="tasks"><tr><th style="width:36px"></th><th>Aufgabe</th><th style="width:22%">Verantwortlich</th><th style="width:18%">Frist</th></tr>
-    ${m.tasks.map(t => `<tr class="${t.done ? "done" : ""}"><td><input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask('${t.id}',this.checked)"></td>
-      <td>${esc(t.text)}${refBtn(t.ref)}</td><td>${esc(t.owner)}</td><td>${esc(t.due)}</td></tr>`).join("")}</table>`;
+  const add = `<div class="row" style="margin-top:12px"><button class="btn small" onclick="editTask(null)">+ Aufgabe hinzufügen</button></div>`;
+  if (!(m.tasks || []).length) return `<div class="empty">Keine Aufgaben erkannt.</div>` + add;
+  return `<table class="tasks"><tr><th style="width:36px"></th><th>Aufgabe</th><th style="width:22%">Verantwortlich</th><th style="width:18%">Frist</th><th style="width:40px"></th></tr>
+    ${m.tasks.map((t, i) => `<tr class="${t.done ? "done" : ""}"><td><input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask('${t.id}',this.checked)"></td>
+      <td>${esc(t.text)}${refBtn(t.ref)}${editMark(t.edited)}</td><td>${esc(t.owner)}</td><td>${esc(t.due)}</td>
+      <td><button class="btn ghost small" title="Aufgabe bearbeiten" onclick="editTask(${i})">✎</button></td></tr>`).join("")}</table>` + add;
 }
 
 // Laufzeiten der Schritte (gemessen in core.Processor) über dem Transkript
@@ -565,7 +586,8 @@ function timingHtml(m) {
 }
 function transcriptHtml(m) {
   if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>`;
-  return timingHtml(m) + m.segments.map((s, i) => `<div class="utt" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${esc(s.t)}</div></div>`).join("");
+  return timingHtml(m) + `<div class="row" style="margin:8px 0"><span class="spacer"></span><button class="btn small" onclick="replaceDlg('')">🔎 Suchen & ersetzen</button></div>` +
+    m.segments.map((s, i) => `<div class="utt" id="seg${i}" onclick="seek(${s.a})"><div class="who"><span class="sp" style="background:${COLORS[s.s % 8]}"></span>${esc(spName(m, s.s))}<small>${fmtTime(s.a)}</small></div><div>${esc(s.t)}${editMark(s.e)}<button class="ed" title="Absatz bearbeiten" onclick="event.stopPropagation();editSeg(${i})">✎</button></div></div>`).join("");
 }
 
 function peopleHtml(m) {
@@ -649,13 +671,14 @@ function regenerate() {
     <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
     <div class="field"><label>Besprechungssprache</label><select id="rgLang">${[["de", "Deutsch"], ["en", "Englisch"]].map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    ${hasEdits(M) ? `<label class="row" style="margin-bottom:8px"><input type="checkbox" id="rgKeep" checked> Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)</label>` : ""}
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
     <button class="btn primary" onclick="doRegenerate()">Neu erstellen</button></div>`);
 }
 async function doRegenerate() {
   await api("/api/process", {id: M.id, mode: $("#rgMode").value, template: $("#rgTpl").value, language: $("#rgLang").value,
-    summaryOnly: !$("#rgFull").checked});
+    summaryOnly: !$("#rgFull").checked, keepEdits: $("#rgKeep") ? $("#rgKeep").checked : true});
   closeModal(); M = null; refresh();
 }
 async function openFile(kind) { await api("/api/open", {id: M.id, kind}); }
@@ -677,6 +700,118 @@ function delMeeting() {
 async function doDelete() { await api(`/api/meeting/${M.id}/delete`, {}); closeModal(); sel = null; M = null; refresh(); }
 function seek(t) { const p = $("#player"); if (!p) return; if (!p.src) p.src = `/api/audio/${M.id}?t=${TOKEN}`; p.currentTime = t; p.play(); }
 function jump(i) { tab = "transkript"; render(); const e = $("#seg" + i); if (e) { e.scrollIntoView({block: "center"}); e.style.background = "#ECEBFF"; } if (M.segments[i]) seek(M.segments[i].a); }
+
+// ------------------------------------------------------------------ Bearbeiten (gleiche Regeln wie die App, pkpc/edits.py)
+function editMark(e) { return e ? `<span class="edited" title="Von Hand geändert">✎</span>` : ""; }
+function hasEdits(m) {
+  const s = m.summary || {};
+  return !!(s.overviewEdited || s.decisionsEdited || s.openPointsEdited || (s.topics || []).some(t => t.edited) || (m.tasks || []).some(t => t.edited));
+}
+let undoSnap = null;
+function snapshot() { return JSON.parse(JSON.stringify({segments: M.segments, speakers: M.speakers, summary: M.summary, tasks: M.tasks, followUps: M.followUps})); }
+function undoToast(msg) {
+  const e = $("#toast");
+  e.innerHTML = `${esc(T(msg))}<button onclick="undoEdit()">${esc(T("Rückgängig"))}</button>`;
+  e.classList.add("on", "undo"); clearTimeout(e._t);
+  e._t = setTimeout(() => e.classList.remove("on", "undo"), 8000);
+}
+async function applyEdit(body, msg) {
+  const snap = snapshot();
+  await api(`/api/meeting/${M.id}/update`, body);
+  undoSnap = snap;
+  M = await api(`/api/meeting/${M.id}`); render(); undoToast(msg);
+}
+async function undoEdit() {
+  if (!undoSnap) return;
+  const s = undoSnap; undoSnap = null;
+  $("#toast").classList.remove("on", "undo");
+  await api(`/api/meeting/${M.id}/update`, {restore: s});
+  M = await api(`/api/meeting/${M.id}`); render(); toast(T("Änderung rückgängig gemacht."));
+}
+function editSeg(i) {
+  const s = M.segments[i];
+  const opts = (M.speakers || []).map(p => `<option value="${p.id}" ${p.id === s.s ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  modal(`<h2>Absatz bearbeiten</h2><p class="muted">${esc(spName(M, s.s))} · ${fmtTime(s.a)}<br><span>Für einen übersehenen Sprecherwechsel den Cursor an die Stelle setzen und teilen.</span></p>
+    <div class="field"><textarea id="segText" rows="6">${esc(s.t)}</textarea></div>
+    <div class="field"><label>Wer spricht im neuen Absatz (beim Teilen)?</label><select id="segSpk">${opts}<option value="new">Neue Person</option></select></div>
+    <div class="row"><button class="btn small" onclick="splitSeg(${i})">✂ An Cursor teilen</button>
+      ${i > 0 ? `<button class="btn small" onclick="mergeSeg(${i})">Mit vorigem zusammenführen</button>` : ""}
+      <button class="btn small" onclick="replaceDlg(selectedWord())">Überall ersetzen</button>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" onclick="saveSeg(${i})">Speichern</button></div>`);
+  const ta = $("#segText"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function selectedWord() {
+  const ta = $("#segText"); if (!ta) return "";
+  const v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd;
+  if (a !== b) return v.slice(a, b).trim();
+  const w = /[\p{L}\p{N}]/u;
+  while (a > 0 && w.test(v[a - 1])) a--;
+  while (b < v.length && w.test(v[b])) b++;
+  return v.slice(a, b);
+}
+async function saveSeg(i) { const t = $("#segText").value; closeModal(); await applyEdit({segmentText: {index: i, text: t}}, "Absatz geändert."); }
+async function splitSeg(i) {
+  const ta = $("#segText"), v = ta.value, pos = ta.selectionStart;
+  const w = /[\p{L}\p{N}]/u; let p = pos;
+  while (p > 0 && p < v.length && w.test(v[p - 1]) && w.test(v[p])) p--;
+  if (!v.slice(0, p).trim() || !v.slice(p).trim()) { toast(T("An dieser Stelle kann nicht geteilt werden.")); return; }
+  const sel = $("#segSpk").value;
+  const speaker = sel === "new" ? Math.max(-1, ...(M.speakers || []).map(x => x.id), ...M.segments.map(x => x.s)) + 1 : Number(sel);
+  closeModal();
+  await applyEdit({split: {index: i, text: v, pos, speaker}}, "Absatz geteilt.");
+}
+async function mergeSeg(i) { closeModal(); await applyEdit({mergePrev: i}, "Absätze zusammengeführt."); }
+function replaceDlg(find) {
+  modal(`<h2>Überall ersetzen</h2>
+    <div class="field"><label>Suchen</label><input type="text" id="rpFind" value="${esc(find)}" oninput="replaceCount()"></div>
+    <div class="field"><label>Ersetzen durch</label><input type="text" id="rpRepl" value="${esc(find)}" oninput="replaceCount()"></div>
+    <label class="row"><input type="checkbox" id="rpWhole" checked onchange="replaceCount()"> Nur ganze Wörter</label>
+    <label class="row" style="margin:6px 0 12px"><input type="checkbox" id="rpVoc"> Ins Wörterbuch übernehmen (künftig richtig erkannt)</label>
+    <p class="muted" id="rpCount"></p>
+    <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" id="rpGo" onclick="doReplace()" disabled>Alle ersetzen</button></div>`);
+  replaceCount();
+}
+async function replaceCount() {
+  const find = $("#rpFind").value, repl = $("#rpRepl").value;
+  const r = await api(`/api/meeting/${M.id}/replace-count`, {find, repl, wholeWord: $("#rpWhole").checked});
+  const n = r.transcript + r.protocol;
+  const en = uiLang === "en";
+  $("#rpCount").textContent = !find.trim() ? "" : n === 0 ? (en ? "No occurrence found." : "Keine Stelle gefunden.")
+    : (en ? `${n} occurrences: ${r.transcript} in the transcript, ${r.protocol} in minutes and tasks`
+          : `${n} Stellen: ${r.transcript} im Transkript, ${r.protocol} in Protokoll und Aufgaben`);
+  $("#rpGo").disabled = n === 0 || !repl.trim();
+}
+async function doReplace() {
+  const body = {replace: {find: $("#rpFind").value, repl: $("#rpRepl").value, wholeWord: $("#rpWhole").checked, vocabulary: $("#rpVoc").checked}};
+  closeModal(); await applyEdit(body, "Ersetzt.");
+}
+function ownerOptions() {
+  const names = [...(M.speakers || []).map(s => s.name), ...(M.participants || []), M.chair, M.minuteTaker, ...(M.tasks || []).map(t => t.owner)]
+    .map(x => (x || "").trim()).filter(x => x && !/^(Person|Speaker) \d+$/.test(x) && !["offen", "open"].includes(x.toLowerCase()));
+  return [...new Set(names)].map(n => `<option value="${esc(n)}">`).join("");
+}
+function isoDue(d) { const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(d || ""); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; }
+function editTask(i) {
+  const t = i === null ? {text: "", owner: "offen", due: "offen", done: false, id: ""} : M.tasks[i];
+  const open = v => !v || v.trim().toLowerCase() === "offen";
+  modal(`<h2>${i === null ? "Aufgabe hinzufügen" : "Aufgabe bearbeiten"}</h2>
+    <div class="field"><label>Aufgabe</label><textarea id="tkText" rows="3">${esc(t.text)}</textarea></div>
+    <div class="field"><label>Verantwortlich</label><input type="text" id="tkOwner" list="tkOwners" placeholder="offen" value="${open(t.owner) ? "" : esc(t.owner)}"><datalist id="tkOwners">${ownerOptions()}</datalist></div>
+    <div class="field"><label>Frist</label><div class="row"><input type="text" id="tkDue" placeholder="offen" value="${open(t.due) ? "" : esc(t.due)}">
+      <input type="date" style="max-width:170px" value="${isoDue(t.due)}" onchange="if(this.value){const [y,m,d]=this.value.split('-');$('#tkDue').value=d+'.'+m+'.'+y}"></div></div>
+    <label class="row" style="margin-bottom:14px"><input type="checkbox" id="tkDone" ${t.done ? "checked" : ""}> Erledigt</label>
+    <div class="row">${i === null ? "" : `<button class="btn small" onclick="deleteTask('${t.id}')">Löschen</button>`}
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
+      <button class="btn primary" onclick="saveTask('${t.id}')">Speichern</button></div>`);
+}
+async function saveTask(id) {
+  const text = $("#tkText").value.trim(); if (!text) return;
+  const task = {id, text, owner: $("#tkOwner").value.trim() || "offen", due: $("#tkDue").value.trim() || "offen", done: $("#tkDone").checked};
+  closeModal(); await applyEdit({task}, "Aufgabe gespeichert.");
+}
+async function deleteTask(id) { closeModal(); await applyEdit({deleteTask: id}, "Aufgabe gelöscht."); }
 
 function modal(html) { $("#modalBox").innerHTML = html; $("#modal").classList.add("on"); }
 function closeModal() { $("#modal").classList.remove("on"); }
