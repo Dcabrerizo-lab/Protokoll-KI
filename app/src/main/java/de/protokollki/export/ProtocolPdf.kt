@@ -69,6 +69,8 @@ internal object ProtocolPdf {
     /** Bis zu zwei Unterschriftsfelder nebeneinander: Linie, darunter „Ort, Datum“ und die Rolle. */
     private class SignatureRowItem(
         val cells: List<Pair<StaticLayout, StaticLayout>>,
+        /** je Feld das Unterschriftsbild (auf dem Bildschirm unterschrieben) oder null */
+        val images: List<android.graphics.Bitmap?>,
         val colWidth: Float,
         val height: Float,
         spaceBefore: Float,
@@ -109,6 +111,7 @@ internal object ProtocolPdf {
     /** [pageLabel]: Fußzeile mit {0} = Seite, {1} = Seitenzahl (Besprechungssprache). */
     fun write(blocks: List<Block>, docTitle: String, file: File, pageLabel: String = "Seite {0} von {1}") {
         val p = Paints()
+        val approvalFooter = blocks.filterIsInstance<Block.Approval>().firstOrNull()?.footer.orEmpty()
         val items = buildItems(blocks, p)
         val pages = paginate(items, p)
         val doc = PdfDocument()
@@ -118,7 +121,7 @@ internal object ProtocolPdf {
                 val page = doc.startPage(info)
                 val c = page.canvas
                 ops.forEach { it(c) }
-                drawFooter(c, i + 1, pages.size, docTitle, p, pageLabel)
+                drawFooter(c, i + 1, pages.size, docTitle, p, pageLabel, approvalFooter)
                 doc.finishPage(page)
             }
             FileOutputStream(file).use { doc.writeTo(it) }
@@ -203,12 +206,16 @@ internal object ProtocolPdf {
                     val colW = (CONTENT_W - SIGN_GAP) / 2f
                     b.lines.chunked(2).forEachIndexed { i, pair ->
                         val cells = pair.map { l ->
-                            layout(b.placeDate, p.signSmall, colW) to layout(l.label, p.signRole, colW)
+                            layout(l.signed.ifEmpty { b.placeDate }, p.signSmall, colW) to layout(l.label, p.signRole, colW)
                         }
+                        val images = pair.map { l -> decodeSignature(l.image) }
                         val h = SIGN_SPACE + 4f +
                             (cells.maxOfOrNull { it.first.height + 2 + it.second.height } ?: 0)
-                        items += SignatureRowItem(cells, colW, h, if (i == 0) 28f else 18f)
+                        items += SignatureRowItem(cells, images, colW, h, if (i == 0) 28f else 18f)
                     }
+                }
+                is Block.Approval -> b.lines.forEachIndexed { i, line ->
+                    items += TextItem(layout(line, if (i == 0) p.h2 else p.meta, CONTENT_W), MARGIN, if (i == 0) 18f else 2f)
                 }
             }
         }
@@ -327,10 +334,28 @@ internal object ProtocolPdf {
         }
     }
 
+    /** Base64-PNG der Unterschrift → Bild, null wenn leer oder unlesbar. */
+    private fun decodeSignature(b64: String): android.graphics.Bitmap? {
+        if (b64.isEmpty()) return null
+        return runCatching {
+            val bytes = java.util.Base64.getDecoder().decode(b64)
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+    }
+
     private fun drawSignatures(c: Canvas, row: SignatureRowItem, y: Float, p: Paints) {
         row.cells.forEachIndexed { i, (placeDate, role) ->
             val x = MARGIN + i * (row.colWidth + SIGN_GAP)
             val lineY = y + SIGN_SPACE
+            row.images.getOrNull(i)?.let { bmp ->
+                // Bild über der Linie, Seitenverhältnis bleibt
+                val maxH = SIGN_SPACE - 2f
+                val scale = minOf(row.colWidth * 0.8f / bmp.width, maxH / bmp.height)
+                val w = bmp.width * scale
+                val h = bmp.height * scale
+                c.drawBitmap(bmp, null, android.graphics.RectF(x, lineY - h - 1f, x + w, lineY - 1f),
+                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            }
             c.drawLine(x, lineY, x + row.colWidth, lineY, p.signLine)
             c.save()
             c.translate(x, lineY + 4f)
@@ -341,8 +366,13 @@ internal object ProtocolPdf {
         }
     }
 
-    private fun drawFooter(c: Canvas, page: Int, total: Int, title: String, p: Paints, pageLabel: String) {
+    private fun drawFooter(c: Canvas, page: Int, total: Int, title: String, p: Paints, pageLabel: String, approval: String = "") {
         val y = PAGE_H - 28f
+        if (approval.isNotEmpty()) {
+            // Freigabevermerk mit Prüfsumme unter der Fußzeile
+            val a = TextUtils.ellipsize(approval, p.footer, CONTENT_W, TextUtils.TruncateAt.END)
+            c.drawText(a, 0, a.length, MARGIN, y + 11f, p.footer)
+        }
         c.drawLine(MARGIN, y - 12f, MARGIN + CONTENT_W, y - 12f, p.line)
         val left = TextUtils.ellipsize(title, p.footer, CONTENT_W * 0.65f, TextUtils.TruncateAt.END)
         c.drawText(left, 0, left.length, MARGIN, y, p.footer)

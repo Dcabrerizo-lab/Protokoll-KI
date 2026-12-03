@@ -1,5 +1,7 @@
 package de.protokollki.export
 
+import de.protokollki.data.ApprovalStatus
+import de.protokollki.data.Freigabe
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingVersion
 import de.protokollki.data.ProtocolMode
@@ -40,11 +42,24 @@ internal sealed class Block {
     data class Utterance(val speaker: String, val time: String, val text: String) : Block()
     data class Note(val text: String) : Block()
     /** Unterschriftsfeld formaler Protokolle: je Rolle eine Linie mit „Ort, Datum“ und der Rolle darunter. */
-    data class Signatures(val lines: List<SignatureLine>, val placeDate: String = SIGNATURE_PLACE_DATE) : Block()
+    data class Signatures(
+        val lines: List<SignatureLine>,
+        val placeDate: String = SIGNATURE_PLACE_DATE,
+        val signedMark: String = SIGNED_MARK,
+    ) : Block()
+    /** Freigabevermerk ([lines]) und Text für die Fußzeile von PDF/Word ([footer]). */
+    data class Approval(val lines: List<String>, val footer: String) : Block()
 }
 
 /** Eine Unterschriftszeile: Rolle (z. B. „Sitzungsleitung“) und, falls bekannt, der Name. */
-internal data class SignatureLine(val role: String, val name: String = "") {
+internal data class SignatureLine(
+    val role: String,
+    val name: String = "",
+    /** Unterschrift auf dem Bildschirm (Base64-PNG), leer = Linie zum Unterschreiben. */
+    val image: String = "",
+    /** „Berlin, 03.12.2026“ – Ort und Datum der Unterschrift (statt „Ort, Datum“). */
+    val signed: String = "",
+) {
     /** „Sitzungsleitung (Anna Schmidt)“ bzw. nur die Rolle. */
     val label: String get() = if (name.isBlank()) role else "$role (${name.trim()})"
 }
@@ -52,6 +67,8 @@ internal data class SignatureLine(val role: String, val name: String = "") {
 internal const val SIGNATURE_LINE = "______________________________"
 internal const val SIGNATURE_PLACE_DATE = "Ort, Datum"
 internal const val MINUTE_TAKER_ROLE = "Protokollführung"
+/** Text-/Markdown-Ausgabe: an Stelle der Linie, wenn auf dem Bildschirm unterschrieben wurde. */
+internal const val SIGNED_MARK = "[unterschrieben]"
 
 /**
  * Bezeichnung der Leitung in formalen Protokollen ([Meeting.chair]): die erste Unterschriftsrolle
@@ -180,16 +197,43 @@ internal fun formalHeader(m: Meeting, organization: String, tz: TimeZone): List<
 }
 
 /** Unterschriftszeilen der Vorlage, Namen aus Leitung/Protokollführung vorbelegt; Rollen in der Besprechungssprache. */
-internal fun signatureLines(m: Meeting): List<SignatureLine> {
+internal fun signatureLines(m: Meeting, tz: TimeZone = TimeZone.getDefault()): List<SignatureLine> {
     val t = m.templateChoice
     val chair = chairRole(t)
-    return t.signatures.map { role ->
-        val name = when (role) {
+    val roles = if (t.signatures.isEmpty() && m.approval.signatures.isNotEmpty()) Freigabe.roles(t.signatures) else t.signatures
+    return roles.map { role ->
+        val sig = m.approval.signatureFor(role)
+        val name = sig?.name?.takeIf { it.isNotBlank() } ?: when (role) {
             MINUTE_TAKER_ROLE -> m.minuteTaker
             chair -> m.chair
             else -> ""
         }
-        SignatureLine(Texts.t(m.lang, role), name.trim())
+        val signed = if (sig == null) "" else listOf(sig.place.trim(), formatDay(sig.at, tz, m.lang))
+            .filter { it.isNotEmpty() }.joinToString(", ")
+        SignatureLine(Texts.t(m.lang, role), name.trim(), sig?.image.orEmpty(), signed)
+    }
+}
+
+/** Freigabevermerk und Fußzeile; null im Entwurf. */
+internal fun approvalBlock(m: Meeting, tz: TimeZone = TimeZone.getDefault()): Block.Approval? {
+    val a = m.approval
+    val lang = m.lang
+    return when (a.status) {
+        ApprovalStatus.FREIGEGEBEN -> {
+            val by = a.by.ifBlank { a.signatures.firstOrNull()?.name.orEmpty() }
+            val first = if (by.isBlank()) Texts.f(lang, "Freigegeben am {0}.", formatDate(a.at, tz, lang))
+            else Texts.f(lang, "Freigegeben am {0} durch {1}.", formatDate(a.at, tz, lang), by)
+            Block.Approval(
+                listOf(first, Texts.f(lang, "Prüfsumme (SHA-256): {0}", a.contentHash),
+                    Texts.t(lang, "Spätere Änderungen am Inhalt sind an einer anderen Prüfsumme erkennbar.")),
+                Texts.f(lang, "Freigegeben {0} · SHA-256 {1}", formatDay(a.at, tz, lang), Freigabe.shortHash(a.contentHash)),
+            )
+        }
+        ApprovalStatus.ZUR_FREIGABE -> Block.Approval(
+            listOf(Texts.t(lang, "Entwurf – zur Freigabe vorgelegt, noch nicht freigegeben.")),
+            Texts.t(lang, "Entwurf – nicht freigegeben"),
+        )
+        else -> null
     }
 }
 
@@ -270,7 +314,10 @@ internal fun buildBlocks(
             }
         }
     }
-    if (formal && template.signatures.isNotEmpty()) b += Block.Signatures(signatureLines(m), t(SIGNATURE_PLACE_DATE))
+    if ((formal && template.signatures.isNotEmpty()) || m.approval.signatures.isNotEmpty()) {
+        b += Block.Signatures(signatureLines(m, tz), t(SIGNATURE_PLACE_DATE), t(SIGNED_MARK))
+    }
+    approvalBlock(m, tz)?.let { b += it }
     b += Block.Note(t(FOOTER_NOTE))
     return b
 }
@@ -329,10 +376,16 @@ internal fun renderPlainText(blocks: List<Block>): String {
                 trimBlankLines(sb)
                 sb.append('\n')
                 bl.lines.forEach { l ->
-                    sb.append("\n\n\n").append(SIGNATURE_LINE).append('\n')
-                    sb.append(bl.placeDate).append('\n')
+                    if (l.image.isNotEmpty()) sb.append("\n\n").append(bl.signedMark).append('\n')
+                    else sb.append("\n\n\n").append(SIGNATURE_LINE).append('\n')
+                    sb.append(l.signed.ifEmpty { bl.placeDate }).append('\n')
                     sb.append(l.label).append('\n')
                 }
+            }
+            is Block.Approval -> {
+                trimBlankLines(sb)
+                sb.append("\n\n")
+                bl.lines.forEach { sb.append(it).append('\n') }
             }
         }
     }
@@ -413,12 +466,18 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
                 endList()
                 // Eine Zeile nur aus Unterstrichen wäre in Markdown eine Trennlinie – daher maskiert
                 bl.lines.forEach { l ->
-                    sb.append("\n").append(mdEscape(SIGNATURE_LINE)).append("  \n")
-                    sb.append(mdEscape(bl.placeDate)).append("  \n")
+                    if (l.image.isNotEmpty()) sb.append("\n*").append(mdEscape(bl.signedMark)).append("*  \n")
+                    else sb.append("\n").append(mdEscape(SIGNATURE_LINE)).append("  \n")
+                    sb.append(mdEscape(l.signed.ifEmpty { bl.placeDate })).append("  \n")
                     sb.append("**").append(mdEscape(l.role)).append("**")
                     if (l.name.isNotBlank()) sb.append(" (").append(mdEscape(l.name)).append(')')
                     sb.append("\n\n")
                 }
+            }
+            is Block.Approval -> {
+                endList()
+                bl.lines.forEach { sb.append("*").append(mdEscape(it)).append("*  \n") }
+                sb.append('\n')
             }
         }
     }

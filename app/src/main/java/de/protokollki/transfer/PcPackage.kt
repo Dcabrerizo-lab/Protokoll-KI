@@ -160,6 +160,10 @@ object PcPackage {
             highlights = (local.highlights + incoming.highlights).distinct().sorted(),
             // Fassungen vom PC/Hausserver ersetzen ältere gleicher Art; nur auf dem Handy erzeugte bleiben
             versions = Versions.merge(local.versions, incoming.versions),
+            // Freigabe: eine am PC erteilte gilt, solange auf dem Handy noch nichts vorgelegt ist; Verlauf beider Seiten
+            approval = if (local.approval.status == de.protokollki.data.ApprovalStatus.ENTWURF &&
+                incoming.approval.status != de.protokollki.data.ApprovalStatus.ENTWURF) incoming.approval else local.approval,
+            history = de.protokollki.data.History.mergeLists(local.history, incoming.history),
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

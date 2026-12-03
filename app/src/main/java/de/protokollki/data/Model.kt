@@ -151,7 +151,12 @@ data class Meeting(
     val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
+    val approval: Approval = Approval(),            // Freigabe und Unterschriften (data/Approval.kt)
+    val history: List<HistoryEntry> = emptyList(),  // Versionsverlauf (data/History.kt)
 ) {
+    /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
+    val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
+
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
     val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
 
@@ -270,6 +275,9 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
     if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
+    // Freigabe und Verlauf nur, wenn gesetzt
+    if (!approval.isDefault) put("approval", approval.toJson())
+    if (history.isNotEmpty()) put("history", JSONArray().also { a -> history.forEach { a.put(it.toJson()) } })
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -352,6 +360,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
         versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },
+        approval = approvalFromJson(o.optJSONObject("approval")),
+        history = historyFromJson(o.optJSONArray("history")),
     )
 }
 

@@ -37,6 +37,13 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import de.protokollki.data.ManualEdit
+import de.protokollki.data.ApprovalStatus
+import de.protokollki.data.Freigabe
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Branche
@@ -619,6 +626,95 @@ class UiFlowTest {
         composeRule.waitUntil(5_000) { AppSettings.state.value.branche == Branche.MITBESTIMMUNG }
         assertEquals(ProtocolTemplate.DIENSTBESPRECHUNG, AppSettings.state.value.defaultTemplate)
         assertTrue(Vocabulary.domainTerms().containsAll(listOf("BetrVG", "MVG-EKD", "Dienstgeber")))
+    }
+
+    // ================================================================ Freigabe und Verlauf
+
+    /** Schließt den obersten Vollbild-Dialog über sein „Schließen“ (der Dialog liegt im neuesten Fenster). */
+    private fun closeTopDialog() {
+        val nodes = composeRule.onAllNodes(hasContentDescription("Schließen") and hasClickAction())
+        val n = nodes.fetchSemanticsNodes().size
+        nodes[n - 1].performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** Unterschreibt die offene Rolle [role] im Freigabe-Dialog (Name eintragen, Strich ins Feld). */
+    private fun signRole(role: String, name: String) {
+        waitForOrDump(hasTestTag("sign_$role"))
+        composeRule.onNode(hasTestTag("sign_$role")).performScrollTo().performClick()
+        waitFor(hasTestTag("signaturePad"))
+        composeRule.onNode(hasTestTag("signName")).performTextReplacement(name)
+        composeRule.onNode(hasTestTag("signaturePad")).performTouchInput {
+            swipe(start = Offset(width * 0.15f, height * 0.6f), end = Offset(width * 0.8f, height * 0.4f), durationMillis = 400)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasTestTag("signSave")).assertIsEnabled().performClick()
+    }
+
+    @Test
+    fun approval_signAndApprove_locks_revoke_andRestoreFromHistory() {
+        val id = seed.formal.id
+        openMeeting(UI_FORMAL_TITLE)
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasText("Freigabe & Unterschrift"))
+        composeRule.onNodeWithText("Freigabe & Unterschrift").performClick()
+        waitForOrDump(hasText("Zur Freigabe vorlegen"))
+
+        // 1) alle Rollen der Vorlage unterschreiben, dann freigeben
+        val roles = Freigabe.roles(MeetingRepository.get(id)!!.templateChoice.signatures)
+        roles.forEach { role ->
+            signRole(role, "Anna Test")
+            composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.approval.signatureFor(role) != null }
+        }
+        val signed = MeetingRepository.get(id)!!
+        assertEquals(ApprovalStatus.ZUR_FREIGABE, signed.approval.status)
+        assertTrue("Unterschrift als PNG gespeichert", signed.approval.signatures.all { it.image.length > 100 })
+        assertEquals("Anna Test", signed.approval.signatures[0].name)
+        composeRule.onNode(hasTestTag("approveButton")).performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.isLocked }
+        val approved = MeetingRepository.get(id)!!
+        assertEquals(Freigabe.contentHash(approved), approved.approval.contentHash)
+        waitFor(hasTestTag("hashCheck") and hasText("Inhalt unverändert seit der Freigabe."))
+
+        // 2) gesperrt: Inhaltsänderungen werden verworfen, Bearbeiten ist aus
+        MeetingRepository.update(id) { it.copy(title = "Heimlich geändert", summary = it.summary.copy(overview = "anders")) }
+        assertEquals(approved.title, MeetingRepository.get(id)!!.title)
+        assertEquals(approved.summary, MeetingRepository.get(id)!!.summary)
+        closeTopDialog()
+        waitFor(hasTestTag("approvalBanner"))
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasText("Titel ändern"))
+        composeRule.onNode(hasText("Titel ändern") and hasClickAction()).assertIsNotEnabled()
+
+        // 3) Freigabe ausdrücklich zurücknehmen (mit Grund im Verlauf)
+        composeRule.onNodeWithText("Freigabe & Unterschrift").performClick()
+        waitFor(hasText("Freigabe zurücknehmen"))
+        composeRule.onNode(hasText("Freigabe zurücknehmen") and hasClickAction()).performScrollTo().performClick()
+        waitFor(hasTestTag("revokeReason"))
+        composeRule.onNode(hasTestTag("revokeReason")).performTextInput("Tippfehler")
+        composeRule.onNodeWithText("Zurücknehmen").performClick()
+        composeRule.waitUntil(5_000) { !MeetingRepository.get(id)!!.isLocked }
+        val revoked = MeetingRepository.get(id)!!.history.last()
+        assertEquals("freigabe_zurueckgenommen", revoked.action)
+        assertEquals("Tippfehler", revoked.note)
+        closeTopDialog()
+
+        // 4) ändern, dann im Verlauf vergleichen und den früheren Stand wiederherstellen
+        val before = MeetingRepository.get(id)!!.summary.overview
+        MeetingRepository.update(id) { ManualEdit.setOverview(it, "Ganz neuer Überblick") }
+        assertEquals("bearbeitet", MeetingRepository.get(id)!!.history.last().action)
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasText("Verlauf"))
+        composeRule.onNode(hasText("Verlauf") and hasClickAction()).performClick()
+        waitForOrDump(hasText("Zur Freigabe vorgelegt"))
+        composeRule.onNode(hasText("Zur Freigabe vorgelegt") and hasClickAction()).performClick()
+        waitFor(hasTestTag("diffSummary"))
+        composeRule.onNode(hasTestTag("diffSummary")).assertTextContains("1 Zeilen neu", substring = true)
+        composeRule.onNode(hasText("Überblick: Ganz neuer Überblick", substring = true)).assertExists()
+        composeRule.onNode(hasTestTag("restoreButton")).assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Wiederherstellen").performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.summary.overview == before }
+        assertEquals("wiederhergestellt", MeetingRepository.get(id)!!.history.last().action)
     }
 
     // ================================================================ Importiertes Protokoll
