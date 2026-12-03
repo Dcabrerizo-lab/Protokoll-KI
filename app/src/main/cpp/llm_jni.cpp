@@ -24,6 +24,7 @@
 namespace {
 
 constexpr int BATCH_SIZE = 512;
+std::string tune(const char *key);
 bool g_gpu = false;   // Grafikchip-Backend geladen und mit Gerät
 // Höchstens so viele Entwurfs-Tokens je Durchgang (Prompt Lookup); 0 schaltet es ab.
 // PK_LOOKUP="max:mindest-n-gramm" überschreibt es für Messläufe auf dem Host (z. B. "0" oder "4:3").
@@ -33,12 +34,30 @@ void lookup_from_env() {
     static bool done = false;
     if (done) return;
     done = true;
-    if (const char *v = getenv("PK_LOOKUP")) {
+    const std::string t = tune("lookup");
+    if (const char *v = !t.empty() ? t.c_str() : getenv("PK_LOOKUP")) {
         int a = 0, b = 2;
         const int n = sscanf(v, "%d:%d", &a, &b);
         if (n >= 1) LOOKUP_MAX = a;
         if (n >= 2) LOOKUP_MIN_NG = b;
     }
+}
+
+// Messläufe auf dem Host: PK_TUNE="kv=f16,ub=256,b=512,tg=4,tb=4,fa=1,clr=0" überschreibt Einstellungen
+// (kv: q8 | f16 | k8v16). Ohne Variable gelten die Werte der App.
+std::string tune(const char *key) {
+    const char *v = getenv("PK_TUNE");
+    if (!v) return {};
+    const std::string all = std::string(",") + v + ",";
+    const std::string k = std::string(",") + key + "=";
+    const size_t at = all.find(k);
+    if (at == std::string::npos) return {};
+    const size_t from = at + k.size();
+    return all.substr(from, all.find(',', from) - from);
+}
+int tune_int(const char *key, int def) {
+    const std::string v = tune(key);
+    return v.empty() ? def : atoi(v.c_str());
 }
 
 struct Engine {
@@ -48,7 +67,7 @@ struct Engine {
     std::string chat_template;
     std::string model_path;
     std::string cache_dir;   // vorberechnete Anweisungsteile (leer = aus)
-    int kv_q8 = 0;           // KV-Cache in 8 Bit (1) oder 16 Bit (0): gespeicherte Zustände passen nur zum selben Typ
+    int kv_type = 0;         // KV-Typen (K*100+V): gespeicherte Zustände passen nur zum selben Typ
     std::atomic<bool> cancel{false};
 };
 
@@ -62,7 +81,7 @@ uint64_t prefix_key(const Engine &e, const llama_token *t, int n) {
     mix(e.model_path.data(), e.model_path.size());
     const uint64_t sz = llama_model_size(e.model);
     mix(&sz, sizeof(sz));
-    mix(&e.kv_q8, sizeof(e.kv_q8));
+    mix(&e.kv_type, sizeof(e.kv_type));
     mix(t, sizeof(llama_token) * n);
     return h;
 }
@@ -241,25 +260,27 @@ Java_de_protokollki_engine_LlamaNative_load(JNIEnv *env, jobject, jstring jpath,
     llama_context_params cp = llama_context_default_params();
     const int trained = llama_model_n_ctx_train(e->model);
     cp.n_ctx = (uint32_t) std::min<int>(n_ctx, trained > 0 ? trained : n_ctx);
-    cp.n_batch = BATCH_SIZE;
-    cp.n_ubatch = BATCH_SIZE;
+    cp.n_batch = tune_int("b", BATCH_SIZE);
+    cp.n_ubatch = tune_int("ub", BATCH_SIZE);
     // Erzeugen (Token für Token) ist speichergebunden: 4 Threads auf den großen Kernen sind am
     // schnellsten, mehr Threads landen auf den Sparkernen und bremsen. Einlesen profitiert von mehr.
     const int cores = (int) sysconf(_SC_NPROCESSORS_ONLN);
     const int fast_n = std::min(8, fast_cores(cores));
     int threads = n_threads > 0 ? n_threads : std::max(2, std::min(4, fast_n));
+    threads = tune_int("tg", threads);
     cp.n_threads = threads;
-    cp.n_threads_batch = n_threads > 0 ? n_threads : std::max(2, fast_n);
+    cp.n_threads_batch = tune_int("tb", n_threads > 0 ? n_threads : std::max(2, fast_n));
     LOGI("PKREPORT kerne=%d von %d schnell, Threads Schreiben %d, Einlesen %d", fast_n, cores, threads,
          (int) cp.n_threads_batch);
     cp.no_perf = true;
     // Speicher sparen: KV-Cache in 8 Bit (halbiert den größten RAM-Posten nach den Gewichten).
     // Quantisierter V-Cache braucht Flash Attention; klappt das nicht, Rückfall auf 16 Bit.
-    cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
-    cp.type_k = GGML_TYPE_Q8_0;
-    cp.type_v = GGML_TYPE_Q8_0;
+    cp.flash_attn_type = tune_int("fa", 1) ? LLAMA_FLASH_ATTN_TYPE_ENABLED : LLAMA_FLASH_ATTN_TYPE_DISABLED;
+    const std::string kv = tune("kv");
+    cp.type_k = kv == "f16" ? GGML_TYPE_F16 : GGML_TYPE_Q8_0;
+    cp.type_v = kv == "f16" || kv == "k8v16" ? GGML_TYPE_F16 : GGML_TYPE_Q8_0;
     e->ctx = llama_init_from_model(e->model, cp);
-    e->kv_q8 = e->ctx ? 1 : 0;
+
     if (!e->ctx) {
         LOGE("Kontext mit 8-Bit-KV nicht möglich, versuche 16 Bit");
         cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
@@ -273,11 +294,15 @@ Java_de_protokollki_engine_LlamaNative_load(JNIEnv *env, jobject, jstring jpath,
         delete e;
         return 0;
     }
+    // Altbestand: 8 Bit hieß früher 1 (Schlüssel vorhandener Dateien bleibt gleich)
+    e->kv_type = cp.type_k == GGML_TYPE_Q8_0 && cp.type_v == GGML_TYPE_Q8_0 ? 1 : (int) cp.type_k * 100 + (int) cp.type_v;
     llama_set_abort_callback(e->ctx, abort_cb, e);
     e->batch = llama_batch_ext_init(e->ctx);
     const char *tmpl = llama_model_chat_template(e->model, nullptr);
     if (tmpl) e->chat_template = tmpl;
     LOGI("Modell geladen, n_ctx=%u, Threads=%d, schnell=%d", llama_n_ctx(e->ctx), threads, (int) fast);
+    LOGI("PKREPORT kv=%s/%s fa=%d batch=%u/%u", ggml_type_name(cp.type_k), ggml_type_name(cp.type_v),
+         (int) cp.flash_attn_type, cp.n_batch, cp.n_ubatch);
     return reinterpret_cast<jlong>(e);
 }
 
@@ -345,7 +370,7 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         return to_jstring(env, "\001PROMPT_TOO_LONG");
     }
 
-    llama_memory_clear(llama_get_memory(e->ctx), true);
+    llama_memory_clear(llama_get_memory(e->ctx), tune_int("clr", 1) != 0);
 
     // Gleichbleibender Anweisungsteil am Anfang des Prompts: einmal berechnen, als Datei ablegen und bei
     // den nächsten Protokollen nur noch laden (spart je Protokoll das Einlesen mehrerer hundert Tokens).
@@ -388,7 +413,7 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
     for (int i = start; i < n_prompt;) {
         // Blockgrenze am Ende des Anweisungsteils, damit er danach gespeichert werden kann
         const int limit = (!loaded_prefix && n_prefix > 0 && i < n_prefix) ? n_prefix : n_prompt;
-        const int n = std::min(BATCH_SIZE, limit - i);
+        const int n = std::min((int) llama_n_batch(e->ctx), limit - i);
         if (decode(*e, tokens.data() + i, n, i, i + n == n_prompt) != 0 || e->cancel) {
             return e->cancel ? nullptr : to_jstring(env, "\001DECODE_FAILED");
         }
