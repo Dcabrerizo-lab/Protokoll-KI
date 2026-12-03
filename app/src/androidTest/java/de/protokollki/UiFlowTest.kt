@@ -772,8 +772,10 @@ class UiFlowTest {
             assertTrue(m.highlights[0] >= 2f)
             val note = m.notes.single()
             assertTrue("Notiz mit Aufnahmezeit: ${note.atSec}", note.atSec >= 2f && !note.isPhoto)
-            // Besprechung zeigt die Notiz schon vor der Auswertung
-            waitForOrDump(hasText("Beamer defekt"), 15_000)
+            // Besprechung zeigt die Notiz schon vor der Auswertung (unterhalb der Einstellungen zur Verarbeitung)
+            waitForOrDump(hasText("Jetzt verarbeiten"), 15_000)
+            scrollTo(hasText("Beamer defekt", substring = true))
+            waitForOrDump(hasText("Beamer defekt", substring = true))
         } finally {
             de.protokollki.audio.Recorder.testSource = null
             if (de.protokollki.audio.Recorder.state.value.active) de.protokollki.audio.Recorder.stop(ctx)
