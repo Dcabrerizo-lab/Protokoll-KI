@@ -85,3 +85,11 @@ def test_paritaetsfaelle():
     bad = [c for c in FAELLE
            if v.correct(c["text"], [], ALLE if c["branche"] == "ALLE" else dom(c["branche"])) != c["erwartet"]]
     assert not bad, bad[:5]
+
+
+def test_schreibvarianten_gleichen_klangs():
+    """th/t, ph/f, chs/x, y/i: über die Editierdistanz hinaus, aber nur bei gleichem Klang."""
+    d = dom("PFLEGE")
+    assert v.correct("und die Tromboseprofylachse und", [], d) == "und die Thromboseprophylaxe und"
+    assert v.correct("Die Tromboseprofilachse wird gemacht.", [], d) == "Die Thromboseprophylaxe wird gemacht."
+    assert v.correct("Wir gehen morgen in die Stadt.", [], d) == "Wir gehen morgen in die Stadt."

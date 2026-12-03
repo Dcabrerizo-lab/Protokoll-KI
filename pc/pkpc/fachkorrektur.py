@@ -128,6 +128,24 @@ def _head(s: str) -> str:
     return "f" if s.startswith("pf") else s[:1]
 
 
+_ORTHO = (("chs", "x"), ("cks", "x"), ("ks", "x"), ("th", "t"), ("ph", "f"), ("dt", "t"), ("y", "i"))
+
+
+@lru_cache(maxsize=8192)
+def ortho(s: str) -> str:
+    """Schreibvarianten gleichen Klangs angeglichen (th/t, ph/f, chs/x, y/i, Doppelbuchstaben):
+    "Tromboseprofylachse" und "Thromboseprophylaxe" werden gleich."""
+    for a, b in _ORTHO:
+        s = s.replace(a, b)
+    return re.sub(r"(.)\1+", r"\1", s)
+
+
+def _ortho_close(n: str, key_: str) -> bool:
+    """Nach Angleichung der Schreibvarianten höchstens 15 % verschieden."""
+    o, ot = ortho(n), ortho(key_)
+    return bounded_levenshtein(o, ot, 3) / max(len(o), len(ot)) <= 0.15
+
+
 def _close(n: str, code: str, t: _Term, k: int) -> tuple[int, int] | None:
     """Schreibweise und Klang nah genug: (Distanz, Klangdistanz) oder None. Strenger für mehrere Wörter."""
     ln = len(t.key)
@@ -139,6 +157,9 @@ def _close(n: str, code: str, t: _Term, k: int) -> tuple[int, int] | None:
         return None
     d = bounded_levenshtein(n, t.key, 6)
     if d > 6:
+        # gleicher Klang, nur Schreibvarianten ("Tromboseprofylachse"): höchstens 15 % nach Angleichung
+        if k == 1 and ln >= 10 and code == t.code and _ortho_close(n, t.key):
+            return d, 0
         return None
     dc = bounded_levenshtein(code, t.code, 3)
     r = d / max(len(n), ln)
@@ -147,6 +168,8 @@ def _close(n: str, code: str, t: _Term, k: int) -> tuple[int, int] | None:
             ok = d <= 1 and dc <= 1
         else:   # längere bis ein Viertel, bei gleichem Klang 30 %
             ok = (r <= 0.25 and dc <= 1) or (r <= 0.3 and dc == 0)
+            # gleicher Klang, nur Schreibvarianten ("Tromboseprofylachse"): höchstens 15 % nach Angleichung
+            ok = ok or (dc == 0 and _ortho_close(n, t.key))
         ok = ok or trunc
     else:
         ok = d <= 1 or (r <= 0.15 and dc == 0) or (r <= 0.25 and dc == 0 and ln >= 12)

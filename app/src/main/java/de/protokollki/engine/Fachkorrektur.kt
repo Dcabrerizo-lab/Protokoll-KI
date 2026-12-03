@@ -140,16 +140,37 @@ object Fachkorrektur {
         if (kotlin.math.abs(n.length - ln) > maxOf(2, ln / 6) && !trunc) return null
         if (head(n) != head(t.key) && code.take(1) != t.code.take(1)) return null
         val d = boundedLevenshtein(n, t.key, 6)
-        if (d > 6) return null
+        if (d > 6) {
+            // gleicher Klang, nur Schreibvarianten ("Tromboseprofylachse"): höchstens 15 % nach Angleichung
+            return if (k == 1 && ln >= 10 && code == t.code && orthoClose(n, t.key)) intArrayOf(d, 0) else null
+        }
         val dc = boundedLevenshtein(code, t.code, 3)
         val r = d.toDouble() / maxOf(n.length, ln)
         val ok = if (k == 1) {
             trunc || if (ln < 10) d <= 1 && dc <= 1   // kurze Begriffe (7–9 Buchstaben): nur ein Fehler
-            else (r <= 0.25 && dc <= 1) || (r <= 0.3 && dc == 0)   // längere bis ein Viertel, gleicher Klang 30 %
+            else (r <= 0.25 && dc <= 1) || (r <= 0.3 && dc == 0) ||   // längere bis ein Viertel, gleicher Klang 30 %
+                (dc == 0 && orthoClose(n, t.key))   // gleicher Klang, nur Schreibvarianten ("Tromboseprofylachse")
         } else {
             d <= 1 || (r <= 0.15 && dc == 0) || (r <= 0.25 && dc == 0 && ln >= 12)
         }
         return if (ok) intArrayOf(d, dc) else null
+    }
+
+    private val ORTHO = listOf("chs" to "x", "cks" to "x", "ks" to "x", "th" to "t", "ph" to "f", "dt" to "t", "y" to "i")
+    private val DOUBLE = Regex("(.)\\1+")
+
+    /** Schreibvarianten gleichen Klangs angeglichen (th/t, ph/f, chs/x, y/i, Doppelbuchstaben). Wie fachkorrektur.ortho. */
+    internal fun ortho(s: String): String {
+        var r = s
+        for ((a, b) in ORTHO) r = r.replace(a, b)
+        return r.replace(DOUBLE, "$1")
+    }
+
+    /** Nach Angleichung der Schreibvarianten höchstens 15 % verschieden. */
+    private fun orthoClose(n: String, key: String): Boolean {
+        val o = ortho(n)
+        val ot = ortho(key)
+        return boundedLevenshtein(o, ot, 3).toDouble() / maxOf(o.length, ot.length) <= 0.15
     }
 
     /** Kurze Wörter des Fensters gehören zum Begriff ("Jugend und Auszubildendenvertretung"). */
