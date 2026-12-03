@@ -298,6 +298,19 @@ def test_nachpruefung_nach_whisper_ohne_gewinn():
     assert len(fake.scored) == 2 and "Jobcenter" in fake.prompts[0] and fake.prompts[1] == ""
 
 
+def test_abgeschriebene_prompt_liste_wird_verworfen():
+    terms = ["Delegiertenversammlung", "Landessportbund", "Mitgliederversammlung", "Satzungszweck", "Satzung",
+             "Terminservicestelle", "Akutsprechstunde"]
+    p = "Die Delegiertenversammlung des Landessportboden ist im November."
+    assert fz.prompt_kopie("Die Delegiertenversammlung, Landessportbund, Mitgliederversammlung", p, terms)
+    p2 = "Wir planen eine hybride Mitgliederversammlung. Die Satzung muss das erlauben."
+    assert fz.prompt_kopie("Wir planen eine hybride Mitgliederversammlung. die Satzungszweck", p2, terms)
+    # richtige Fassung, die auf einen Begriff endet und zerlegte Wörter zusammenzieht: bleibt
+    p3 = "Die Thermen sehr wickestelle schickt uns viele Patienten in die Akut Sprekstunde."
+    assert not fz.prompt_kopie("Die Terminservicestelle schickt uns viele Patienten in die Akutsprechstunde.", p3, terms)
+    assert not fz.prompt_kopie("Wir planen eine hybride Mitgliederversammlung. Die Satzung muss das erlauben.", p2, terms)
+
+
 def test_varianten_wie_die_app_zulaessig():
     assert not fz.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", [])
     assert fz.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", [])

@@ -519,8 +519,9 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
             res.geprueft += n_open
             x = clip if gain == 1.0 else np.clip(clip * gain, -1, 1).astype(np.float32)
             raw_text = " ".join(sl[i].text for i in grp)
+            pr = prompt(raw_text, domain)
             try:
-                raw = erkenner.transcribe(x, prompt(raw_text, domain))
+                raw = erkenner.transcribe(x, pr)
             except Exception as e:  # noqa: BLE001  ein Abschnitt misslingt: Parakeet-Fassung behalten
                 log.warning("Fachbegriff-Durchgang: Abschnitt übersprungen: %s", e)
                 raw = ""
@@ -529,7 +530,7 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
                               sl[grp[-1] + 1].text if grp[-1] + 1 < len(sl) else "")
             parts = aufteilen(w, [sl[i].text for i in grp]) if w else []
             for i, wpart in zip(grp, parts):   # Regel je Satz des Abschnitts (wie im Messaufbau je Ausschnitt)
-                if not _laenge_ok(wpart, sl[i].text):
+                if not _laenge_ok(wpart, sl[i].text) or prompt_kopie(wpart, sl[i].text, pr.rstrip(".").split(", ")):
                     continue
                 pick, won = waehle(fixed[i], v.correct(wpart, own, domain), domain)
                 if won:
@@ -589,6 +590,22 @@ def _gain(samples: np.ndarray) -> float:
     from . import audio
     g = audio.gain(samples)
     return 1.0 if 0.9 <= g <= 1.1 else g
+
+
+def prompt_kopie(whisper: str, parakeet: str, terms: list[str]) -> bool:
+    """Whisper schreibt die Prompt-Liste ab: Der letzte Komma-Abschnitt ist genau ein Prompt-Begriff
+    („Die Delegiertenversammlung, Landessportbund, Mitgliederversammlung“), oder die Fassung endet mit einem
+    Prompt-Begriff und ist deutlich kürzer als der Parakeet-Satz (≥ 3 Wörter, < 90 % der Buchstaben; „…, die
+    Satzungszweck“ statt „Die Satzung muss das erlauben.“)."""
+    w = whisper.strip().rstrip(".;:!? ")
+    terms = [t for t in terms if t]
+    if "," in w and w.rsplit(",", 1)[1].strip() in terms:
+        return True
+    w = w.rstrip(", ")
+    if not any(w.endswith(t) and (len(w) == len(t) or not w[-len(t) - 1].isalnum()) for t in terms):
+        return False
+    return (len(_WORD.findall(parakeet)) - len(_WORD.findall(whisper)) >= 3
+            and len(key(whisper)) < 0.9 * len(key(parakeet)))
 
 
 def _laenge_ok(whisper: str, parakeet: str) -> bool:

@@ -317,4 +317,104 @@ Java_de_protokollki_engine_OrtWhisperNative_nativeScore(JNIEnv *env, jobject, jl
     return result;
 }
 
+// Freie Greedy-Dekodierung mit Selbst-Aufmerksamkeits-Cache: prefix (z. B. „<|startofprev|> Prompt <|sot|> de
+// transcribe notimestamps“) einmal, danach Token für Token; die Cache-Ausgaben eines Laufs gehen ohne Kopie
+// als Eingaben in den nächsten. Sonder- und Zeitmarken (Token > eot) sind gesperrt. Stopp bei eot, maxTokens,
+// vollem Kontext oder einer Wiederholungsschleife (die letzten 6 Tokens gab es schon; Kotlin schneidet ab).
+JNIEXPORT jintArray JNICALL
+Java_de_protokollki_engine_OrtWhisperNative_nativeDecode(JNIEnv *env, jobject, jlong h, jlong hkv, jintArray jprefix,
+                                                         jint maxTokens, jint eot) {
+    auto *s = reinterpret_cast<Session *>(h);
+    auto *kv = reinterpret_cast<Kv *>(hkv);
+    if (s->layers <= 0 || kv->layers != s->layers || kv->width != s->width) {
+        throwJava(env, "Decoder passt nicht zum Encoder");
+        return nullptr;
+    }
+    const jsize np = env->GetArrayLength(jprefix);
+    if (np <= 0 || np >= s->ctx - 1) { throwJava(env, "Präfix zu lang"); return nullptr; }
+    std::vector<jint> pre(np);
+    env->GetIntArrayRegion(jprefix, 0, np, pre.data());
+    std::vector<int64_t> tok(pre.begin(), pre.end());
+
+    const size_t cacheCount = static_cast<size_t>(s->layers) * s->ctx * s->width;
+    if (s->zeros.size() < cacheCount) s->zeros.assign(cacheCount, 0.0f);
+    int64_t cacheShape[4] = {s->layers, 1, s->ctx, s->width};
+    int64_t crossShape[4] = {kv->layers, 1, kv->frames, kv->width};
+    int64_t offShape[1] = {1};
+    const size_t block = static_cast<size_t>(kv->layers) * kv->frames * kv->width;
+    const char *inNames[] = {"tokens", "in_n_layer_self_k_cache", "in_n_layer_self_v_cache",
+                             "n_layer_cross_k", "n_layer_cross_v", "offset"};
+    const char *outNames[] = {"logits", "out_n_layer_self_k_cache", "out_n_layer_self_v_cache"};
+    auto mk = [&](void *data, size_t bytes, const int64_t *shape, size_t dims, ONNXTensorElementDataType t,
+                  OrtValue **v) {
+        return check(env, g_ort->CreateTensorWithDataAsOrtValue(s->mem, data, bytes, shape, dims, t, v), "Eingabe");
+    };
+    OrtValue *ck = nullptr, *cv = nullptr, *crossK = nullptr, *crossV = nullptr;
+    OrtValue *selfK = nullptr, *selfV = nullptr;   // Cache-Eingaben (anfangs Nullen, dann Ausgaben des letzten Laufs)
+    bool ok = mk(kv->k.data(), block * sizeof(float), crossShape, 4, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &crossK)
+              && mk(kv->v.data(), block * sizeof(float), crossShape, 4, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &crossV)
+              && mk(s->zeros.data(), cacheCount * sizeof(float), cacheShape, 4, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &selfK)
+              && mk(s->zeros.data(), cacheCount * sizeof(float), cacheShape, 4, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &selfV);
+    std::vector<jint> out;
+    int64_t offset = 0;
+    while (ok) {
+        int64_t tokShape[2] = {1, static_cast<int64_t>(tok.size())};
+        OrtValue *tv = nullptr, *ov = nullptr;
+        int64_t off = offset;
+        if (!mk(tok.data(), tok.size() * sizeof(int64_t), tokShape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &tv)
+            || !mk(&off, sizeof(int64_t), offShape, 1, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &ov)) {
+            if (tv) g_ort->ReleaseValue(tv);
+            ok = false;
+            break;
+        }
+        OrtValue *in[6] = {tv, selfK, selfV, crossK, crossV, ov};
+        OrtValue *res[3] = {nullptr, nullptr, nullptr};
+        OrtStatus *st = g_ort->Run(s->session, nullptr, inNames, in, 6, outNames, 3, res);
+        g_ort->ReleaseValue(tv);
+        g_ort->ReleaseValue(ov);
+        if (!check(env, st, "Decoder")) { ok = false; break; }
+        // Caches des letzten Laufs freigeben (die ersten zeigen auf die Nullen), neue übernehmen
+        if (ck) g_ort->ReleaseValue(ck);
+        if (cv) g_ort->ReleaseValue(cv);
+        if (selfK != ck) g_ort->ReleaseValue(selfK);
+        if (selfV != cv) g_ort->ReleaseValue(selfV);
+        ck = selfK = res[1];
+        cv = selfV = res[2];
+        offset += static_cast<int64_t>(tok.size());
+        OrtTensorTypeAndShapeInfo *info = nullptr;
+        ignore(g_ort->GetTensorTypeAndShape(res[0], &info));
+        int64_t d[3] = {0, 0, 0};
+        ignore(g_ort->GetDimensions(info, d, 3));
+        g_ort->ReleaseTensorTypeAndShapeInfo(info);
+        float *lg = nullptr;
+        ignore(g_ort->GetTensorMutableData(res[0], reinterpret_cast<void **>(&lg)));
+        const float *row = lg + (d[1] - 1) * d[2];
+        const int64_t lim = std::min<int64_t>(d[2], static_cast<int64_t>(eot) + 1);
+        int64_t best = 0;
+        for (int64_t t = 1; t < lim; ++t) if (row[t] > row[best]) best = t;
+        g_ort->ReleaseValue(res[0]);
+        if (best == eot || offset >= s->ctx - 1 || static_cast<jint>(out.size()) >= maxTokens) break;
+        out.push_back(static_cast<jint>(best));
+        // Wiederholungsschleife: die letzten 6 Tokens kamen schon einmal vor
+        const size_t n = out.size();
+        if (n >= 12) {
+            bool loop = false;
+            for (size_t j = 0; j + 6 < n && !loop; ++j)
+                loop = std::equal(out.begin() + j, out.begin() + j + 6, out.end() - 6);
+            if (loop) break;
+        }
+        tok.assign(1, best);
+    }
+    if (ck) g_ort->ReleaseValue(ck);
+    if (cv) g_ort->ReleaseValue(cv);
+    if (selfK && selfK != ck) g_ort->ReleaseValue(selfK);
+    if (selfV && selfV != cv) g_ort->ReleaseValue(selfV);
+    if (crossK) g_ort->ReleaseValue(crossK);
+    if (crossV) g_ort->ReleaseValue(crossV);
+    if (!ok) return nullptr;
+    jintArray result = env->NewIntArray(static_cast<jsize>(out.size()));
+    env->SetIntArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+    return result;
+}
+
 }  // extern "C"
