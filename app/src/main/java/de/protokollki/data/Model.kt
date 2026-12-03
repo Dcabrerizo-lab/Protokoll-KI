@@ -173,6 +173,7 @@ data class Meeting(
     val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
     val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
+    val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
 ) {
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
     val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
@@ -296,6 +297,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
     // fehlt = keine Einwilligung erfasst (ältere Dateien bleiben unverändert)
     consent?.let { put("consent", it.toJson()) }
+    // fehlt = Beschlüsse ohne gesetzten Stand (ältere Dateien bleiben unverändert)
+    if (decisionStates.isNotEmpty()) put("decisionStates", DecisionRegister.statesToJson(decisionStates))
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -381,6 +384,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },
         consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
+        decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
     )
 }
 

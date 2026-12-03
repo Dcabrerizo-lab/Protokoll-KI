@@ -49,7 +49,7 @@ h2{font-size:17px;margin:0 0 10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin:16px 0}
 .drop{border:2px dashed #C7CBEF;border-radius:18px;background:linear-gradient(180deg,#FAFAFF,#F4F4FF);padding:38px 24px;text-align:center}
 .drop .big{font-size:19px;font-weight:600;margin:10px 0 4px}
-.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:18px}
 .way{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);text-align:left}
 .way .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);margin-bottom:10px}
 .way b{display:block;margin-bottom:4px}
@@ -465,6 +465,8 @@ function renderHome() {
         <button class="btn small" onclick="startRecording()">Aufnahme starten</button></div>
       <div class="way"><div class="ic">📱</div><b>Vom Handy</b><p>In der App bei der Aufnahme „Am PC auswerten“ tippen und per Quick Share oder USB-Kabel schicken.</p>
         <button class="btn small" onclick="phoneHelp()">So geht’s</button></div>
+      <div class="way"><div class="ic">📋</div><b>Beschlussregister</b><p>Alle Beschlüsse aller Besprechungen mit Abstimmung, Frist und Stand.</p>
+        <button class="btn small" onclick="openRegister()">Öffnen</button></div>
       <div class="way"><div class="ic">📄</div><b>Ergebnis</b><p>Word und PDF landen automatisch im Ordner „Dokumente\\Protokoll KI“. Auf Wunsch zurück aufs Handy.</p>
         <button class="btn small" onclick="api('/api/open',{kind:'outputDir'})">Ordner öffnen</button></div>
     </div></div>`);
@@ -555,7 +557,7 @@ function renderSetup(m) {
   const err = m.brief.status === "ERROR" ? `<div class="banner warn"><div class="grow"><b>Das hat nicht geklappt</b><span>${esc(m.error || "")}</span></div></div>` : "";
   const ready = S.models.ready;
   const formal = cfg.template !== "ALLGEMEIN";
-  return `${err}${ready ? "" : modelBanner()}
+  return `${err}${ready ? "" : modelBanner()}${openDecisionsHtml(m)}
   <div class="card"><h2>Auswertung</h2>
     <div class="field"><label>Titel</label><input type="text" id="fTitle" value="${esc(cfg.title)}" oninput="cfg.title=this.value" onfocus="editing=true" onblur="editing=false"></div>
     <div class="field"><label>Art des Protokolls</label>
@@ -634,6 +636,7 @@ function renderResult(m) {
       ${files.ics ? `<button class="btn" onclick="openFile('ics')" title="Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)">📅 Termine</button>` : ""}
       ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
       <button class="btn" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">🕶️ Geschwärzt exportieren</button>
+      <button class="btn" onclick="openFach()" title="Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware">🏥 Ins Fachsystem</button>
       <span class="spacer"></span>
       <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
       <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>
@@ -1141,7 +1144,8 @@ async function openSettings() {
     </div>
     <div class="field"><label>Mein Name (Online-Besprechungen)</label><input type="text" id="stOwn" value="${esc(st.ownName || "")}" placeholder="Ich">
       <span class="hint">Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.</span></div>
-    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben früherer Besprechungen abgleichen</label>
+    ${fachSettingsHtml(st)}
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0 16px"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>
     <div class="field"><label>Löschfristen</label>
       <div class="grid2">
@@ -1236,8 +1240,138 @@ async function saveSettings(confirmed) {
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     ownName: $("#stOwn").value.trim(),
     trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
-    ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {})});
+    ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
+}
+
+// ------------------------------------------------------------------ Ins Fachsystem und Beschlussregister (fachserver.py)
+Object.assign(EN, {
+  "Ins Fachsystem": "To the record system", "🏥 Ins Fachsystem": "🏥 To the record system",
+  "Dokumentart": "Document type", "Felder zum Kopieren": "Fields to copy",
+  "Kopieren": "Copy", "Kopiert.": "Copied.", "Patient/Klient (optional)": "Patient/client (optional)",
+  "Nummer im Fachsystem": "ID in the record system", "Nachname": "Last name", "Vorname": "First name",
+  "Geburtsdatum (TT.MM.JJJJ)": "Date of birth (DD.MM.YYYY)",
+  "Ausformuliert vom lokalen Sprachmodell (Fassung).": "Written by the local language model (version).",
+  "Gegliedert aus dem Protokoll. Ausformulierte Fassungen entstehen über „Weitere Fassungen“.": "Structured from the minutes. Written versions are created via “Further versions”.",
+  "Nichts verlässt den PC: Dateien entstehen nur hier im Ordner.": "Nothing leaves the PC: files are only created in the folder here.",
+  "Datei erstellt.": "File created.", "Schließen": "Close",
+  "Beschlussregister": "Decision register",
+  "Alle Beschlüsse aller Besprechungen mit Abstimmung, Frist und Stand.": "All decisions of all meetings with vote, deadline and status.",
+  "Öffnen": "Open", "Alle Arten": "All kinds", "Alle": "All", "offen": "open", "umgesetzt": "implemented", "entfällt": "dropped",
+  "überfällig": "overdue", "Suche": "Search", "Keine Beschlüsse gefunden.": "No decisions found.",
+  "Datum": "Date", "Beschluss": "Decision", "Abstimmung": "Vote", "Frist": "Deadline", "Stand": "Status",
+  "Offene Beschlüsse früherer Sitzungen": "Open decisions from earlier meetings",
+  "Werden dem Protokoll als offene Punkte mitgegeben; als umgesetzt Erkanntes wird abgehakt.": "Passed to the minutes as open items; anything recognised as implemented is ticked off.",
+  "Ins Fachsystem (Voreinstellung)": "Record system (default)", "Automatisch nach Arbeitsfeld": "Automatic by field of work",
+  "GDT-Ordner (Praxissoftware)": "GDT folder (practice software)", "GDT-Kennung Praxissoftware": "GDT ID practice software",
+  "GDT-Kennung Protokoll KI": "GDT ID Protokoll KI", "GDT-Version": "GDT version", "Zeichensatz": "Character set",
+  "PDF/A daneben ablegen und in der GDT-Datei verweisen": "Save PDF/A alongside and reference it in the GDT file",
+  "leer: Dokumente\\Protokoll KI\\GDT": "empty: Documents\\Protokoll KI\\GDT", "Stand gespeichert.": "Status saved.",
+  "Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen": "Check open tasks and decisions from earlier meetings",
+  "Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware": "Care report, progress note, doctor's letter or care plan for practice, care or case software",
+});
+let fach = null;
+let fachPatient = {id: "", lastName: "", firstName: "", birthDate: ""};
+async function openFach(kind) {
+  if ($("#fxId")) readFachPatient();
+  try { fach = await api(`/api/meeting/${M.id}/fachsystem` + (kind ? `?kind=${encodeURIComponent(kind)}` : "")); }
+  catch (e) { return toast(e.message); }
+  const keep = fachPatient;
+  const files = fach.formats.filter(f => f.key !== "clipboard");
+  modal(`<h2 style="margin-top:0">Ins Fachsystem</h2>
+    <p class="muted" style="margin-top:-6px;font-size:13px">${esc(fach.ziel.label)} – ${esc(fach.ziel.hint)}</p>
+    <div class="field"><label>Dokumentart</label><select id="fxKind" onchange="openFach(this.value)">${fach.kinds.map(k =>
+      `<option value="${k.key}" ${k.key === fach.kind ? "selected" : ""}>${esc(k.label)}${k.recommended ? " ★" : ""}${k.fromVersion ? " ✓" : ""}</option>`).join("")}</select>
+      <span class="hint">${fach.fromVersion ? T("Ausformuliert vom lokalen Sprachmodell (Fassung).") : T("Gegliedert aus dem Protokoll. Ausformulierte Fassungen entstehen über „Weitere Fassungen“.")}</span></div>
+    <div class="field"><label>Felder zum Kopieren</label>
+      <div style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${fach.fields.map(([k, v], i) =>
+        `<div class="row" style="align-items:flex-start;padding:8px 10px;border-bottom:1px solid #F0F1F4"><div style="flex:1;min-width:0"><b style="font-size:13px">${esc(k)}</b>
+          <div style="white-space:pre-wrap;font-size:13.5px">${esc(v.length > 400 ? v.slice(0, 400) + " …" : v)}</div></div>
+          <button class="btn small" onclick="copyFach(${i})">Kopieren</button></div>`).join("")}</div></div>
+    <div class="field"><label>Patient/Klient (optional)</label><div class="grid2">
+      <input id="fxId" placeholder="Nummer im Fachsystem" value="${esc(keep.id)}"><input id="fxBirth" placeholder="Geburtsdatum (TT.MM.JJJJ)" value="${esc(keep.birthDate)}">
+      <input id="fxLast" placeholder="Nachname" value="${esc(keep.lastName)}"><input id="fxFirst" placeholder="Vorname" value="${esc(keep.firstName)}"></div></div>
+    <div class="row" style="flex-wrap:wrap">${files.map((f, i) =>
+      `<button class="btn ${i === 0 ? "primary" : ""}" onclick="writeFach('${f.key}')">${esc(f.label)}</button>`).join("")}
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">Nichts verlässt den PC: Dateien entstehen nur hier im Ordner.</p>`);
+}
+function readFachPatient() {
+  fachPatient = {id: $("#fxId").value.trim(), lastName: $("#fxLast").value.trim(), firstName: $("#fxFirst").value.trim(), birthDate: $("#fxBirth").value.trim()};
+  return fachPatient;
+}
+async function copyFach(i) {
+  const v = fach.fields[i][1];
+  try { await navigator.clipboard.writeText(v); } catch (e) {
+    const t = document.createElement("textarea"); t.value = v; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  toast(T("Kopiert.") + " " + fach.fields[i][0]);
+}
+async function writeFach(fmt) {
+  const patient = readFachPatient();
+  try { const r = await api(`/api/meeting/${M.id}/fachsystem`, {kind: fach.kind, format: fmt, patient}); toast(T("Datei erstellt.") + " " + r.path, 5000); }
+  catch (e) { toast(e.message); }
+}
+
+let reg = {art: "", status: "", q: ""}, regData = null;
+async function openRegister() {
+  if ($("#regQ")) reg.q = $("#regQ").value;
+  try { regData = await api("/api/decisions?" + new URLSearchParams(reg).toString()); } catch (e) { return toast(e.message); }
+  const es = regData.entries;
+  modal(`<h2 style="margin-top:0">Beschlussregister</h2>
+    <div class="row" style="flex-wrap:wrap">
+      <select onchange="reg.art=this.value;openRegister()"><option value="">${T("Alle Arten")}</option>${regData.arts.map(([k, l]) => `<option value="${esc(k)}" ${reg.art === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <select onchange="reg.status=this.value;openRegister()"><option value="">${T("Alle")}</option>${regData.statuses.map(s => `<option value="${s}" ${reg.status === s ? "selected" : ""}>${T(s)}</option>`).join("")}</select>
+      <input id="regQ" placeholder="Suche" value="${esc(reg.q)}" onkeydown="if(event.key==='Enter'){openRegister()}" style="flex:1;min-width:140px"></div>
+    <div style="max-height:52vh;overflow:auto;margin-top:10px">${es.length ? `<table class="tasks"><tr><th style="width:84px">Datum</th><th>Beschluss</th><th style="width:22%">Abstimmung</th><th style="width:84px">Frist</th><th style="width:110px">Stand</th></tr>
+      ${es.map((e, i) => `<tr><td>${esc(e.date)}</td><td>${esc(e.text)}<div class="muted" style="font-size:12px">${esc(e.meetingTitle)} · ${esc(e.artLabel)}${e.source ? " · " + esc(e.source) : ""}${e.note ? " · " + esc(e.note) : ""}</div></td>
+        <td>${esc([e.vote, e.result].filter(Boolean).join(" – "))}</td><td style="${e.overdue ? "color:var(--err);font-weight:600" : ""}">${esc(e.dueText)}</td>
+        <td><select onchange="setDecision(${i}, this.value)">${["offen", "umgesetzt", "entfällt"].map(s => `<option value="${s}" ${e.status === s ? "selected" : ""}>${T(s)}</option>`).join("")}</select></td></tr>`).join("")}</table>`
+      : `<div class="empty">Keine Beschlüsse gefunden.</div>`}</div>
+    <div class="row" style="margin-top:12px"><button class="btn small" onclick="exportRegister('pdf')">📄 PDF</button><button class="btn small" onclick="exportRegister('docx')">📝 Word</button>
+      <button class="btn small" onclick="exportRegister('csv')">📊 CSV</button><span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>`);
+}
+async function setDecision(i, status) {
+  const e = regData.entries[i];
+  try { await api("/api/decisions/state", {meetingId: e.meetingId, key: e.key, status}); toast(T("Stand gespeichert.")); } catch (x) { toast(x.message); }
+  openRegister();
+}
+async function exportRegister(fmt) {
+  try { const r = await api("/api/decisions/export", {fmt, ...reg}); toast(T("Datei erstellt.") + " " + r.path, 5000); } catch (e) { toast(e.message); }
+}
+// Offene Beschlüsse früherer Sitzungen derselben Art, vor dem Auswerten (die Vorlage kann sich noch ändern)
+let openDec = {key: "", entries: []};
+function openDecisionsHtml(m) {
+  const key = m.id + "|" + cfg.template;
+  if (openDec.key !== key) {
+    openDec = {key, entries: []};
+    api(`/api/decisions/open?id=${encodeURIComponent(m.id)}&template=${encodeURIComponent(cfg.template || "")}`)
+      .then(r => { if (openDec.key === key && r.entries.length) { openDec.entries = r.entries; lastMain = null; render(); } }).catch(() => {});
+  }
+  if (!openDec.entries.length) return "";
+  return `<div class="card"><h2>Offene Beschlüsse früherer Sitzungen</h2>
+    <ul style="margin:0;padding-left:18px">${openDec.entries.map(e => `<li>${esc(e.text)} <span class="muted" style="font-size:12.5px">(${esc(e.date)}${e.dueText ? " · " + T("Frist") + " " + esc(e.dueText) : ""})</span>${e.overdue ? ` <span class="chip err">${T("überfällig")}</span>` : ""}</li>`).join("")}</ul>
+    <span class="hint">Werden dem Protokoll als offene Punkte mitgegeben; als umgesetzt Erkanntes wird abgehakt.</span></div>`;
+}
+function fachSettingsHtml(st) {
+  const auto = (S.fachZiele.find(z => z.key === S.fachZielAuto) || {}).label || "";
+  return `<div class="field"><label>Ins Fachsystem (Voreinstellung)</label><select id="stFachZiel">
+      <option value="" ${!st.fachZiel ? "selected" : ""}>${T("Automatisch nach Arbeitsfeld")} (${esc(auto)})</option>
+      ${S.fachZiele.map(z => `<option value="${z.key}" ${st.fachZiel === z.key ? "selected" : ""}>${esc(z.label)}</option>`).join("")}</select></div>
+    <div class="grid2">
+      <div class="field"><label>GDT-Ordner (Praxissoftware)</label><input id="stGdtFolder" value="${esc(st.gdtFolder || "")}" placeholder="leer: Dokumente\\Protokoll KI\\GDT"></div>
+      <div class="field"><label>GDT-Version</label><select id="stGdtVersion">${["03.00", "02.10"].map(v => `<option ${st.gdtVersion === v ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="field"><label>GDT-Kennung Praxissoftware</label><input id="stGdtRecv" value="${esc(st.gdtReceiver || "")}" maxlength="8"></div>
+      <div class="field"><label>GDT-Kennung Protokoll KI</label><input id="stGdtSend" value="${esc(st.gdtSender || "")}" maxlength="8"></div>
+      <div class="field"><label>Zeichensatz</label><select id="stGdtCharset"><option value="3" ${st.gdtCharset !== 2 ? "selected" : ""}>ISO 8859 (3)</option><option value="2" ${st.gdtCharset === 2 ? "selected" : ""}>IBM CP 437 (2)</option></select></div>
+    </div>
+    <label class="row" style="margin:0 0 10px"><input type="checkbox" id="stGdtPdf" ${st.gdtPdf ? "checked" : ""}> PDF/A daneben ablegen und in der GDT-Datei verweisen</label>`;
+}
+function fachSettingsValues() {
+  if (!$("#stFachZiel")) return {};
+  return {fachZiel: $("#stFachZiel").value, gdtFolder: $("#stGdtFolder").value.trim(), gdtVersion: $("#stGdtVersion").value,
+    gdtReceiver: $("#stGdtRecv").value.trim() || "PRAX", gdtSender: $("#stGdtSend").value.trim() || "PROTOKI",
+    gdtCharset: +$("#stGdtCharset").value, gdtPdf: $("#stGdtPdf").checked};
 }
 
 // Ziehen und Ablegen überall im Fenster

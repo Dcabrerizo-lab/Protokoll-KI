@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -250,6 +251,7 @@ private fun MeetingContent(
     var showTemplates by remember { mutableStateOf(false) }
     var showSendToPc by remember { mutableStateOf(false) }
     var showVersionSheet by remember { mutableStateOf(false) }
+    var showFachsystem by remember { mutableStateOf(false) }
     var showMindmap by rememberSaveable { mutableStateOf(false) }
     var showAudioShare by remember { mutableStateOf(false) }
     var segmentHandled by rememberSaveable(m.id) { mutableStateOf(false) }
@@ -639,6 +641,13 @@ private fun MeetingContent(
                                     leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING,
                                     onClick = { menuOpen = false; noteCtrl.addPhoto(noteAt()) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Ins Fachsystem")) },
+                                    leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; showFachsystem = true },
+                                    modifier = Modifier.testTag("menuFachsystem"),
                                 )
                                 DropdownMenuItem(
                                     text = { Text(tr("Text kopieren")) },
@@ -1064,6 +1073,10 @@ private fun MeetingContent(
 
     if (showAudioShare) {
         AudioShareDialog(m = m, onDismiss = { showAudioShare = false })
+    }
+
+    if (showFachsystem) {
+        FachsystemDialog(m = m, onDismiss = { showFachsystem = false })
     }
 
     if (showSendToPc) {

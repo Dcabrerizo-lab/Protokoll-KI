@@ -11,10 +11,10 @@ import time
 import traceback
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
-from . import branchen, catalog, edits, export, package, templates, vocabulary
+from . import beschluesse, branchen, catalog, edits, export, package, templates, vocabulary
 from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_json
 
 log = logging.getLogger("pkpc")
@@ -43,6 +43,14 @@ class Settings:
     # Löschfristen (wie audioRetentionDays der App; 0 = aus). Siehe Retention.
     audio_retention_days: int = 0     # Aufnahmen löschen nach: 0, 7, 30, 90, 365 Tagen
     meeting_retention_days: int = 0   # ganze Besprechung löschen nach: 0, 90, 365, 3650 Tagen
+    # Ins Fachsystem (fachsystem.py): Zielsystem (leer = nach Branche), GDT-Ordner und -Kennungen
+    fach_ziel: str = ""
+    gdt_folder: str = ""
+    gdt_receiver: str = "PRAX"
+    gdt_sender: str = "PROTOKI"
+    gdt_version: str = "03.00"
+    gdt_charset: int = 3            # 9206: 2 = IBM CP 437, 3 = ISO 8859
+    gdt_pdf: bool = True            # PDF/A daneben ablegen und in der GDT-Datei verweisen (6305)
 
 
 class SettingsStore:
@@ -173,6 +181,18 @@ class Library:
                 continue
             out += [(m, t) for t in m.tasks if not t.done]
         return out[:limit]
+
+    def mark_decision_done(self, mid: str, task_id: str, note: str) -> bool:
+        """Als umgesetzt erkannter Beschluss (Kennung beschluesse.task_id); andere Kennungen: False."""
+        k = beschluesse.key_of_task_id(task_id)
+        origin = self.get(mid) if k else None
+        if not origin:
+            return False
+        cur = next((e for e in beschluesse.entries(origin, date.today()) if e.key == k), None)
+        if not cur or cur.status != beschluesse.OPEN:
+            return False
+        self.update(mid, lambda x: beschluesse.with_state(x, k, beschluesse.DONE, note=note, now=int(time.time() * 1000)))
+        return True
 
     def set_task_done(self, mid: str, task_id: str, done: bool, note: str | None = None) -> None:
         def ch(m: Meeting) -> Meeting:
@@ -768,6 +788,11 @@ class Processor:
         elif self.settings.value.track_tasks:
             open_tasks = [OpenTask(f"A{i + 1}", t.id, om.id, t.text, t.owner)
                           for i, (om, t) in enumerate(self.lib.candidates_for(m))]
+            # offene Beschlüsse früherer Sitzungen derselben Art wie offene Aufgaben (beschluesse.py)
+            en = (m.language or "") == "en"
+            open_tasks += [OpenTask(f"A{len(open_tasks) + i + 1}", beschluesse.task_id(e), e.meeting_id,
+                                    beschluesse.prompt_text(e, en), beschluesse.prompt_owner(e, en))
+                           for i, e in enumerate(beschluesse.open_for(m, self.lib.all(), date.today()))]
         else:
             open_tasks = []
         t_start = time.time()
@@ -796,9 +821,10 @@ class Processor:
         done_ids = {t.task_id for t in res.completed}
         for t in res.completed:
             if self.lib.get(t.meeting_id):
-                self.lib.set_task_done(t.meeting_id, t.task_id, True,
-                                       f"Done according to meeting “{m.title}” on {date_text}" if lang == "en"
-                                       else f"Erledigt laut Besprechung „{m.title}“ vom {date_text}")
+                note = (f"Done according to meeting “{m.title}” on {date_text}" if lang == "en"
+                        else f"Erledigt laut Besprechung „{m.title}“ vom {date_text}")
+                if not self.lib.mark_decision_done(t.meeting_id, t.task_id, note):
+                    self.lib.set_task_done(t.meeting_id, t.task_id, True, note)
         follow = [FollowUp(t.task_id, t.meeting_id, t.text, t.owner, t.task_id in done_ids,
                            res.completed_refs.get(t.task_id, -1)) for t in open_tasks]
 

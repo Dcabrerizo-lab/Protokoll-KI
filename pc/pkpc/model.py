@@ -189,6 +189,16 @@ class MeetingVersion:
 
 
 @dataclass
+class DecisionState:
+    """Stand eines Beschlusses (beschluesse.py, wie DecisionState in Model.kt/DecisionRegister.kt)."""
+    key: str
+    status: str = "offen"
+    due: str = ""                   # ISO „2027-01-31“, leer = Frist aus dem Text
+    note: str = ""
+    changed_at: int = 0
+
+
+@dataclass
 class MeetingConsent:
     """Einwilligung der Anwesenden in die Aufnahme (wie MeetingConsent in Model.kt).
 
@@ -275,6 +285,7 @@ class Meeting:
     consent: MeetingConsent | None = None    # Einwilligung der Anwesenden, None = keine erfasst
     approval: Approval | None = None         # Freigabe (approval.py), None = nie freigegeben
     history: list[HistoryEntry] = field(default_factory=list)   # Verlauf (Freigaben, Änderungen danach)
+    decision_states: list["DecisionState"] = field(default_factory=list)   # Stand der Beschlüsse (beschluesse.py)
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -333,6 +344,9 @@ def meeting_to_json(m: Meeting) -> dict:
         out["approval"] = approval_to_json(m.approval)
     if m.history:
         out["history"] = [history_to_json(h) for h in m.history]
+    if m.decision_states:               # fehlt = Beschlüsse ohne gesetzten Stand (wie Model.kt)
+        out["decisionStates"] = [{"key": d.key, "status": d.status, "due": d.due, "note": d.note,
+                                  "changedAt": d.changed_at} for d in m.decision_states]
     return out
 
 
@@ -455,6 +469,9 @@ def meeting_from_json(o: dict) -> Meeting:
         consent=consent_from_json(o["consent"]) if isinstance(o.get("consent"), dict) else None,
         approval=approval_from_json(o["approval"]) if isinstance(o.get("approval"), dict) else None,
         history=[history_from_json(h) for h in o.get("history") or [] if isinstance(h, dict)],
+        decision_states=[DecisionState(str(d.get("key")).strip(), str(d.get("status") or "offen"), str(d.get("due") or ""),
+                                       str(d.get("note") or ""), int(d.get("changedAt") or 0))
+                         for d in o.get("decisionStates") or [] if isinstance(d, dict) and str(d.get("key") or "").strip()],
     )
 
 

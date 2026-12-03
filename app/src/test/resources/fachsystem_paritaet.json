@@ -1,0 +1,1168 @@
+{
+ "zone": "Europe/Berlin",
+ "meeting": {
+  "id": "golden-1",
+  "title": "Fallbesprechung Wohngruppe Nord",
+  "createdAt": 1795431600000,
+  "durationSec": 0.0,
+  "audioFile": "",
+  "status": "RECORDED",
+  "mode": "ERGEBNIS",
+  "expectedSpeakers": 0,
+  "error": null,
+  "agenda": [],
+  "sensitiveTerms": [
+   "Kaiser",
+   "Diabetes"
+  ],
+  "audioDeleted": false,
+  "template": "FALLBESPRECHUNG",
+  "location": "",
+  "chair": "",
+  "minuteTaker": "Anna Becker",
+  "importedFrom": null,
+  "customTemplateId": null,
+  "templateChosen": false,
+  "templateAuto": false,
+  "highlights": [],
+  "notes": [],
+  "phoneCall": false,
+  "followUps": [],
+  "segments": [
+   {
+    "s": 0,
+    "a": 0.0,
+    "b": 6.0,
+    "t": "Guten Morgen, wir sprechen heute über Frau Kaiser und den Dienstplan."
+   },
+   {
+    "s": 1,
+    "a": 6.0,
+    "b": 14.0,
+    "t": "Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag."
+   },
+   {
+    "s": 0,
+    "a": 14.0,
+    "b": 20.0,
+    "t": "Herr Brandt stellt den Antrag beim Kostenträger bis Freitag."
+   },
+   {
+    "s": 2,
+    "a": 20.0,
+    "b": 27.0,
+    "t": "Ich mache den Dienstplan für Februar bis zum 20. Januar."
+   },
+   {
+    "s": 1,
+    "a": 27.0,
+    "b": 33.0,
+    "t": "Offen ist noch, wer die Vertretung im März übernimmt."
+   },
+   {
+    "s": 2,
+    "a": 33.0,
+    "b": 40.0,
+    "t": "Die Tour Nord wird ab März geteilt, das haben wir so beschlossen."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna Becker",
+    "profileId": null
+   },
+   {
+    "id": 1,
+    "name": "Ben Ott",
+    "profileId": null
+   },
+   {
+    "id": 2,
+    "name": "Clara Wiese",
+    "profileId": null
+   }
+  ],
+  "summary": {
+   "overview": "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.",
+   "topics": [
+    {
+     "title": "Fall: Frau Kaiser",
+     "points": [
+      "Ab 15. Januar zwei Stunden mehr Betreuung am Tag.",
+      "Antrag folgt."
+     ],
+     "refs": [
+      1,
+      2
+     ]
+    },
+    {
+     "title": "Dienstplan",
+     "points": [
+      "Dienstplan Februar bis 20. Januar."
+     ],
+     "refs": [
+      3
+     ]
+    },
+    {
+     "title": "Allgemein",
+     "points": [
+      "Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.",
+      "Die Tochter besucht sie täglich.",
+      "Das Wetter war schön."
+     ],
+     "refs": [
+      0,
+      1,
+      -1
+     ]
+    }
+   ],
+   "decisions": [
+    "Die Tour Nord wird ab März geteilt."
+   ],
+   "openPoints": [
+    "Vertretung im März ist offen."
+   ],
+   "decisionRefs": [
+    5
+   ],
+   "openPointRefs": [
+    4
+   ]
+  },
+  "tasks": [
+   {
+    "text": "Antrag beim Kostenträger stellen",
+    "owner": "Herr Brandt",
+    "due": "Freitag",
+    "done": false,
+    "id": "t1",
+    "ref": 2,
+    "doneNote": null
+   },
+   {
+    "text": "Dienstplan Februar erstellen",
+    "owner": "Clara Wiese",
+    "due": "20.01.2027",
+    "done": false,
+    "id": "t2",
+    "ref": 3,
+    "doneNote": null
+   },
+   {
+    "text": "Vertretung klären",
+    "owner": "alle",
+    "due": "offen",
+    "done": true,
+    "id": "t3",
+    "ref": 4,
+    "doneNote": null
+   }
+  ],
+  "versions": [
+   {
+    "id": "v1",
+    "kind": "pflegebericht",
+    "role": "",
+    "lang": "de",
+    "text": "alt",
+    "createdAt": 1795431700000,
+    "model": "q"
+   },
+   {
+    "id": "v2",
+    "kind": "pflegebericht",
+    "role": "",
+    "lang": "de",
+    "text": "Datum: 23.11.2026\n\n## Themenfeld 3: Krankheitsbezogene Anforderungen\n- Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n**Maßnahmen:**\nVereinbarte Maßnahmen:\n- Antrag beim Kostenträger durch Herrn Brandt bis Freitag.\n\n\n## Offene Punkte\n- Vertretung im März ist offen.",
+    "createdAt": 1795431800000,
+    "model": "q"
+   },
+   {
+    "id": "v3",
+    "kind": "hilfeplan",
+    "role": "",
+    "lang": "de",
+    "text": "   ",
+    "createdAt": 1795431800000,
+    "model": "q"
+   }
+  ]
+ },
+ "organization": "Sozialstation Nord",
+ "docs": {
+  "pflegebericht": {
+   "kind": "pflegebericht",
+   "title": "Fallbesprechung Wohngruppe Nord",
+   "author": "Anna Becker",
+   "organization": "Sozialstation Nord",
+   "participants": [
+    "Anna Becker",
+    "Ben Ott",
+    "Clara Wiese"
+   ],
+   "fromVersion": true,
+   "sections": [
+    [
+     "Themenfeld 3: Krankheitsbezogene Anforderungen",
+     "– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag."
+    ],
+    [
+     "Offene Punkte",
+     "– Vertretung im März ist offen."
+    ]
+   ],
+   "fields": [
+    [
+     "Dokumentart",
+     "Pflegebericht"
+    ],
+    [
+     "Datum",
+     "23.11.2026"
+    ],
+    [
+     "Uhrzeit",
+     "12:00"
+    ],
+    [
+     "Betreff",
+     "Fallbesprechung Wohngruppe Nord"
+    ],
+    [
+     "Teilnehmende",
+     "Anna Becker, Ben Ott, Clara Wiese"
+    ],
+    [
+     "Verfasst von",
+     "Anna Becker"
+    ],
+    [
+     "Themenfeld 3: Krankheitsbezogene Anforderungen",
+     "– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag."
+    ],
+    [
+     "Offene Punkte",
+     "– Vertretung im März ist offen."
+    ],
+    [
+     "Gesamttext",
+     "Themenfeld 3: Krankheitsbezogene Anforderungen\n– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag.\n\nOffene Punkte\n– Vertretung im März ist offen."
+    ]
+   ],
+   "plain": "Themenfeld 3: Krankheitsbezogene Anforderungen\n– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag.\n\nOffene Punkte\n– Vertretung im März ist offen."
+  },
+  "aktenvermerk": {
+   "kind": "aktenvermerk",
+   "title": "Fallbesprechung Wohngruppe Nord",
+   "author": "Anna Becker",
+   "organization": "Sozialstation Nord",
+   "participants": [
+    "Anna Becker",
+    "Ben Ott",
+    "Clara Wiese"
+   ],
+   "fromVersion": false,
+   "sections": [
+    [
+     "Anlass",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Verlauf",
+     "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+    ],
+    [
+     "Vereinbarungen",
+     "- Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ],
+    [
+     "Nächste Schritte",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ]
+   ],
+   "fields": [
+    [
+     "Dokumentart",
+     "Verlaufsdokumentation / Aktenvermerk"
+    ],
+    [
+     "Datum",
+     "23.11.2026"
+    ],
+    [
+     "Uhrzeit",
+     "12:00"
+    ],
+    [
+     "Betreff",
+     "Fallbesprechung Wohngruppe Nord"
+    ],
+    [
+     "Teilnehmende",
+     "Anna Becker, Ben Ott, Clara Wiese"
+    ],
+    [
+     "Verfasst von",
+     "Anna Becker"
+    ],
+    [
+     "Anlass",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Verlauf",
+     "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+    ],
+    [
+     "Vereinbarungen",
+     "- Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ],
+    [
+     "Nächste Schritte",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ],
+    [
+     "Gesamttext",
+     "Anlass\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nVerlauf\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbarungen\n- Die Tour Nord wird ab März geteilt.\n\nOffene Punkte\n- Vertretung im März ist offen.\n\nNächste Schritte\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ]
+   ],
+   "plain": "Anlass\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nVerlauf\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbarungen\n- Die Tour Nord wird ab März geteilt.\n\nOffene Punkte\n- Vertretung im März ist offen.\n\nNächste Schritte\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+  },
+  "arztbrief": {
+   "kind": "arztbrief",
+   "title": "Fallbesprechung Wohngruppe Nord",
+   "author": "Anna Becker",
+   "organization": "Sozialstation Nord",
+   "participants": [
+    "Anna Becker",
+    "Ben Ott",
+    "Clara Wiese"
+   ],
+   "fromVersion": false,
+   "sections": [
+    [
+     "Anlass",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Befunde und Verlauf",
+     "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+    ],
+    [
+     "Vereinbartes Vorgehen",
+     "- Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Weiteres Vorgehen",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ],
+    [
+     "Offene Fragen",
+     "- Vertretung im März ist offen."
+    ]
+   ],
+   "fields": [
+    [
+     "Dokumentart",
+     "Arztbrief-/Befundentwurf"
+    ],
+    [
+     "Datum",
+     "23.11.2026"
+    ],
+    [
+     "Uhrzeit",
+     "12:00"
+    ],
+    [
+     "Betreff",
+     "Fallbesprechung Wohngruppe Nord"
+    ],
+    [
+     "Teilnehmende",
+     "Anna Becker, Ben Ott, Clara Wiese"
+    ],
+    [
+     "Verfasst von",
+     "Anna Becker"
+    ],
+    [
+     "Anlass",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Befunde und Verlauf",
+     "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+    ],
+    [
+     "Vereinbartes Vorgehen",
+     "- Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Weiteres Vorgehen",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ],
+    [
+     "Offene Fragen",
+     "- Vertretung im März ist offen."
+    ],
+    [
+     "Gesamttext",
+     "Anlass\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nBefunde und Verlauf\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbartes Vorgehen\n- Die Tour Nord wird ab März geteilt.\n\nWeiteres Vorgehen\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n\nOffene Fragen\n- Vertretung im März ist offen."
+    ]
+   ],
+   "plain": "Anlass\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nBefunde und Verlauf\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbartes Vorgehen\n- Die Tour Nord wird ab März geteilt.\n\nWeiteres Vorgehen\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n\nOffene Fragen\n- Vertretung im März ist offen."
+  },
+  "hilfeplan": {
+   "kind": "hilfeplan",
+   "title": "Fallbesprechung Wohngruppe Nord",
+   "author": "Anna Becker",
+   "organization": "Sozialstation Nord",
+   "participants": [
+    "Anna Becker",
+    "Ben Ott",
+    "Clara Wiese"
+   ],
+   "fromVersion": false,
+   "sections": [
+    [
+     "Anlass der Fortschreibung",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Verlauf und aktueller Stand",
+     "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+    ],
+    [
+     "Vereinbarte Ziele und Maßnahmen",
+     "- Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Zuständigkeiten und Fristen",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ]
+   ],
+   "fields": [
+    [
+     "Dokumentart",
+     "Hilfeplan-Fortschreibung"
+    ],
+    [
+     "Datum",
+     "23.11.2026"
+    ],
+    [
+     "Uhrzeit",
+     "12:00"
+    ],
+    [
+     "Betreff",
+     "Fallbesprechung Wohngruppe Nord"
+    ],
+    [
+     "Teilnehmende",
+     "Anna Becker, Ben Ott, Clara Wiese"
+    ],
+    [
+     "Verfasst von",
+     "Anna Becker"
+    ],
+    [
+     "Anlass der Fortschreibung",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Verlauf und aktueller Stand",
+     "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+    ],
+    [
+     "Vereinbarte Ziele und Maßnahmen",
+     "- Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Zuständigkeiten und Fristen",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ],
+    [
+     "Gesamttext",
+     "Anlass der Fortschreibung\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nVerlauf und aktueller Stand\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbarte Ziele und Maßnahmen\n- Die Tour Nord wird ab März geteilt.\n\nZuständigkeiten und Fristen\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n\nOffene Punkte\n- Vertretung im März ist offen."
+    ]
+   ],
+   "plain": "Anlass der Fortschreibung\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nVerlauf und aktueller Stand\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbarte Ziele und Maßnahmen\n- Die Tour Nord wird ab März geteilt.\n\nZuständigkeiten und Fristen\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n\nOffene Punkte\n- Vertretung im März ist offen."
+  },
+  "uebergabe_bericht": {
+   "kind": "uebergabe_bericht",
+   "title": "Fallbesprechung Wohngruppe Nord",
+   "author": "Anna Becker",
+   "organization": "Sozialstation Nord",
+   "participants": [
+    "Anna Becker",
+    "Ben Ott",
+    "Clara Wiese"
+   ],
+   "fromVersion": false,
+   "sections": [
+    [
+     "Fall: Frau Kaiser",
+     "- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt."
+    ],
+    [
+     "Dienstplan",
+     "- Dienstplan Februar bis 20. Januar."
+    ],
+    [
+     "Allgemein",
+     "- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön."
+    ],
+    [
+     "Für den nächsten Dienst",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n- Vertretung im März ist offen."
+    ]
+   ],
+   "fields": [
+    [
+     "Dokumentart",
+     "Übergabebericht"
+    ],
+    [
+     "Datum",
+     "23.11.2026"
+    ],
+    [
+     "Uhrzeit",
+     "12:00"
+    ],
+    [
+     "Betreff",
+     "Fallbesprechung Wohngruppe Nord"
+    ],
+    [
+     "Teilnehmende",
+     "Anna Becker, Ben Ott, Clara Wiese"
+    ],
+    [
+     "Verfasst von",
+     "Anna Becker"
+    ],
+    [
+     "Fall: Frau Kaiser",
+     "- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt."
+    ],
+    [
+     "Dienstplan",
+     "- Dienstplan Februar bis 20. Januar."
+    ],
+    [
+     "Allgemein",
+     "- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön."
+    ],
+    [
+     "Für den nächsten Dienst",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n- Vertretung im März ist offen."
+    ],
+    [
+     "Gesamttext",
+     "Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt.\n\nDienstplan\n- Dienstplan Februar bis 20. Januar.\n\nAllgemein\n- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön.\n\nFür den nächsten Dienst\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n- Vertretung im März ist offen."
+    ]
+   ],
+   "plain": "Fall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt.\n\nDienstplan\n- Dienstplan Februar bis 20. Januar.\n\nAllgemein\n- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön.\n\nFür den nächsten Dienst\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n- Vertretung im März ist offen."
+  },
+  "protokoll": {
+   "kind": "protokoll",
+   "title": "Fallbesprechung Wohngruppe Nord",
+   "author": "Anna Becker",
+   "organization": "Sozialstation Nord",
+   "participants": [
+    "Anna Becker",
+    "Ben Ott",
+    "Clara Wiese"
+   ],
+   "fromVersion": false,
+   "sections": [
+    [
+     "Zusammenfassung",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Fall: Frau Kaiser",
+     "- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt."
+    ],
+    [
+     "Dienstplan",
+     "- Dienstplan Februar bis 20. Januar."
+    ],
+    [
+     "Allgemein",
+     "- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön."
+    ],
+    [
+     "Beschlüsse",
+     "1. Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ],
+    [
+     "Aufgaben",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ]
+   ],
+   "fields": [
+    [
+     "Dokumentart",
+     "Protokoll"
+    ],
+    [
+     "Datum",
+     "23.11.2026"
+    ],
+    [
+     "Uhrzeit",
+     "12:00"
+    ],
+    [
+     "Betreff",
+     "Fallbesprechung Wohngruppe Nord"
+    ],
+    [
+     "Teilnehmende",
+     "Anna Becker, Ben Ott, Clara Wiese"
+    ],
+    [
+     "Verfasst von",
+     "Anna Becker"
+    ],
+    [
+     "Zusammenfassung",
+     "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+    ],
+    [
+     "Fall: Frau Kaiser",
+     "- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt."
+    ],
+    [
+     "Dienstplan",
+     "- Dienstplan Februar bis 20. Januar."
+    ],
+    [
+     "Allgemein",
+     "- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön."
+    ],
+    [
+     "Beschlüsse",
+     "1. Die Tour Nord wird ab März geteilt."
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ],
+    [
+     "Aufgaben",
+     "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ],
+    [
+     "Gesamttext",
+     "Zusammenfassung\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nFall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt.\n\nDienstplan\n- Dienstplan Februar bis 20. Januar.\n\nAllgemein\n- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön.\n\nBeschlüsse\n1. Die Tour Nord wird ab März geteilt.\n\nOffene Punkte\n- Vertretung im März ist offen.\n\nAufgaben\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+    ]
+   ],
+   "plain": "Zusammenfassung\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nFall: Frau Kaiser\n- Ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n- Antrag folgt.\n\nDienstplan\n- Dienstplan Februar bis 20. Januar.\n\nAllgemein\n- Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil.\n- Die Tochter besucht sie täglich.\n- Das Wetter war schön.\n\nBeschlüsse\n1. Die Tour Nord wird ab März geteilt.\n\nOffene Punkte\n- Vertretung im März ist offen.\n\nAufgaben\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+  }
+ },
+ "patient": {
+  "id": "4711",
+  "lastName": "Kaiser",
+  "firstName": "Erna",
+  "birthDate": "3.2.1941"
+ },
+ "gdt": [
+  {
+   "doc": "pflegebericht",
+   "patient": true,
+   "options": {
+    "receiver": "MEDI",
+    "sender": "PROTOKI",
+    "version": "03.00",
+    "charset": 3,
+    "pdf_path": "C:\\GDT\\Pflegebericht.pdf"
+   },
+   "file": "MEDIPROT.gdt",
+   "lines": [
+    "01380006310",
+    "014810000703",
+    "0138315MEDI",
+    "0168316PROTOKI",
+    "01092063",
+    "014921803.00",
+    "01330004711",
+    "0153101Kaiser",
+    "0133102Erna",
+    "017310303021941",
+    "017620023112026",
+    "0156201120000",
+    "0158402ALLG00",
+    "0556227Pflegebericht: Fallbesprechung Wohngruppe Nord",
+    "0566220Themenfeld 3: Krankheitsbezogene Anforderungen:",
+    "0626220- Frau Kaiser braucht ab 15. Januar zwei Stunden mehr",
+    "0266220Betreuung am Tag.",
+    "0196220Maßnahmen:",
+    "0316220Vereinbarte Maßnahmen:",
+    "0676220- Antrag beim Kostenträger durch Herrn Brandt bis Freitag.",
+    "0236220Offene Punkte:",
+    "0406220- Vertretung im März ist offen.",
+    "0616227Entwurf aus Protokoll KI - vor Freigabe bitte prüfen",
+    "0126303PDF",
+    "0336304Pflegebericht 23.11.2026",
+    "0336305C:\\GDT\\Pflegebericht.pdf"
+   ],
+   "bytesHex": "30313338303030363331300d0a3031343831303030303730330d0a303133383331354d4544490d0a3031363833313650524f544f4b490d0a30313039323036330d0a3031343932313830332e30300d0a30313333303030343731310d0a303135333130314b61697365720d0a3031333331303245726e610d0a3031373331303330333032313934310d0a3031373632303032333131323032360d0a303135363230313132303030300d0a30313538343032414c4c4730300d0a3035353632323750666c656765626572696368743a2046616c6c6265737072656368756e6720576f686e677275707065204e6f72640d0a303536363232305468656d656e66656c6420333a204b72616e6b686569747362657a6f67656e6520416e666f72646572756e67656e3a0d0a303632363232302d2046726175204b616973657220627261756368742061622031352e204a616e756172207a776569205374756e64656e206d6568720d0a30323636323230426574726575756e6720616d205461672e0d0a303139363232304d61df6e61686d656e3a0d0a3033313632323056657265696e6261727465204d61df6e61686d656e3a0d0a303637363232302d20416e74726167206265696d204b6f7374656e7472e467657220647572636820486572726e204272616e64742062697320467265697461672e0d0a303233363232304f6666656e652050756e6b74653a0d0a303430363232302d2056657274726574756e6720696d204de4727a20697374206f6666656e2e0d0a30363136323237456e7477757266206175732050726f746f6b6f6c6c204b49202d20766f72204672656967616265206269747465207072fc66656e0d0a303132363330335044460d0a3033333633303450666c656765626572696368742032332e31312e323032360d0a30333336333035433a5c4744545c50666c656765626572696368742e7064660d0a"
+  },
+  {
+   "doc": "arztbrief",
+   "patient": false,
+   "options": {
+    "receiver": "t2med!",
+    "sender": "",
+    "version": "02.10",
+    "charset": 2,
+    "pdf_path": ""
+   },
+   "file": "T2MEPROT.gdt",
+   "lines": [
+    "01380006310",
+    "014810001029",
+    "0148315T2MED",
+    "0168316PROTOKI",
+    "01092062",
+    "014921802.10",
+    "017620023112026",
+    "0156201120000",
+    "0158402ALLG00",
+    "0666227Arztbrief-/Befundentwurf: Fallbesprechung Wohngruppe Nord",
+    "0286227(aus dem Protokoll)",
+    "0166220Anlass:",
+    "0656220Besprochen wurden der Mehrbedarf von Frau Kaiser und der",
+    "0206220Dienstplan.",
+    "0296220Befunde und Verlauf:",
+    "0696220Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung",
+    "0306220am Tag. Antrag folgt.",
+    "0556220Dienstplan: Dienstplan Februar bis 20. Januar.",
+    "0616220Allgemein: Frau Kaiser ist nach dem Sturz wieder mit",
+    "0686220Rollator mobil. Die Tochter besucht sie täglich. Das Wetter",
+    "0196220war schön.",
+    "0316220Vereinbartes Vorgehen:",
+    "0466220- Die Tour Nord wird ab März geteilt.",
+    "0276220Weiteres Vorgehen:",
+    "0616220- Antrag beim Kostenträger stellen (Herr Brandt, bis",
+    "0176220Freitag)",
+    "0696220- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)",
+    "0236220Offene Fragen:",
+    "0406220- Vertretung im März ist offen.",
+    "0616227Entwurf aus Protokoll KI - vor Freigabe bitte prüfen"
+   ],
+   "bytesHex": "30313338303030363331300d0a3031343831303030313032390d0a3031343833313554324d45440d0a3031363833313650524f544f4b490d0a30313039323036320d0a3031343932313830322e31300d0a3031373632303032333131323032360d0a303135363230313132303030300d0a30313538343032414c4c4730300d0a3036363632323741727a7462726965662d2f426566756e64656e74777572663a2046616c6c6265737072656368756e6720576f686e677275707065204e6f72640d0a30323836323237286175732064656d2050726f746f6b6f6c6c290d0a30313636323230416e6c6173733a0d0a3036353632323042657370726f6368656e2077757264656e20646572204d65687262656461726620766f6e2046726175204b616973657220756e64206465720d0a303230363232304469656e7374706c616e2e0d0a30323936323230426566756e646520756e64205665726c6175663a0d0a3036393632323046616c6c3a2046726175204b61697365723a2041622031352e204a616e756172207a776569205374756e64656e206d65687220426574726575756e670d0a30333036323230616d205461672e20416e7472616720666f6c67742e0d0a303535363232304469656e7374706c616e3a204469656e7374706c616e2046656272756172206269732032302e204a616e7561722e0d0a30363136323230416c6c67656d65696e3a2046726175204b616973657220697374206e6163682064656d20537475727a20776965646572206d69740d0a30363836323230526f6c6c61746f72206d6f62696c2e2044696520546f6368746572206265737563687420736965207484676c6963682e20446173205765747465720d0a3031393632323077617220736368946e2e0d0a3033313632323056657265696e62617274657320566f72676568656e3a0d0a303436363232302d2044696520546f7572204e6f72642077697264206162204d84727a2067657465696c742e0d0a30323736323230576569746572657320566f72676568656e3a0d0a303631363232302d20416e74726167206265696d204b6f7374656e747284676572207374656c6c656e202848657272204272616e64742c206269730d0a3031373632323046726569746167290d0a303639363232302d204469656e7374706c616e20466562727561722065727374656c6c656e2028436c6172612057696573652c206269732032302e30312e32303237290d0a303233363232304f6666656e652046726167656e3a0d0a303430363232302d2056657274726574756e6720696d204d84727a20697374206f6666656e2e0d0a30363136323237456e7477757266206175732050726f746f6b6f6c6c204b49202d20766f722046726569676162652062697474652070728166656e0d0a"
+  }
+ ],
+ "ids": [
+  "b-1",
+  "c-1",
+  "p-1"
+ ],
+ "fhir": {
+  "withPatient": {
+   "resourceType": "Bundle",
+   "id": "b-1",
+   "identifier": {
+    "system": "urn:ietf:rfc:3986",
+    "value": "urn:uuid:b-1"
+   },
+   "type": "document",
+   "timestamp": "2026-11-23T12:00:00+01:00",
+   "entry": [
+    {
+     "fullUrl": "urn:uuid:c-1",
+     "resource": {
+      "resourceType": "Composition",
+      "id": "c-1",
+      "status": "preliminary",
+      "type": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "34746-8",
+         "display": "Nurse Note"
+        }
+       ],
+       "text": "Pflegebericht"
+      },
+      "date": "2026-11-23T12:00:00+01:00",
+      "author": [
+       {
+        "display": "Anna Becker"
+       }
+      ],
+      "title": "Pflegebericht: Fallbesprechung Wohngruppe Nord",
+      "section": [
+       {
+        "title": "Themenfeld 3: Krankheitsbezogene Anforderungen",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.</p><p>Maßnahmen:</p><p>Vereinbarte Maßnahmen:</p><p>– Antrag beim Kostenträger durch Herrn Brandt bis Freitag.</p></div>"
+        }
+       },
+       {
+        "title": "Offene Punkte",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>– Vertretung im März ist offen.</p></div>"
+        }
+       }
+      ],
+      "custodian": {
+       "display": "Sozialstation Nord"
+      },
+      "subject": {
+       "reference": "urn:uuid:p-1"
+      }
+     }
+    },
+    {
+     "fullUrl": "urn:uuid:p-1",
+     "resource": {
+      "resourceType": "Patient",
+      "id": "p-1",
+      "identifier": [
+       {
+        "value": "4711"
+       }
+      ],
+      "name": [
+       {
+        "family": "Kaiser",
+        "given": [
+         "Erna"
+        ]
+       }
+      ],
+      "birthDate": "1941-02-03"
+     }
+    }
+   ]
+  },
+  "without": {
+   "resourceType": "Bundle",
+   "id": "b-1",
+   "identifier": {
+    "system": "urn:ietf:rfc:3986",
+    "value": "urn:uuid:b-1"
+   },
+   "type": "document",
+   "timestamp": "2026-11-23T12:00:00+01:00",
+   "entry": [
+    {
+     "fullUrl": "urn:uuid:c-1",
+     "resource": {
+      "resourceType": "Composition",
+      "id": "c-1",
+      "status": "preliminary",
+      "type": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "11488-4",
+         "display": "Consult note"
+        }
+       ],
+       "text": "Arztbrief-/Befundentwurf"
+      },
+      "date": "2026-11-23T12:00:00+01:00",
+      "author": [
+       {
+        "display": "Anna Becker"
+       }
+      ],
+      "title": "Arztbrief-/Befundentwurf: Fallbesprechung Wohngruppe Nord",
+      "section": [
+       {
+        "title": "Anlass",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.</p></div>"
+        }
+       },
+       {
+        "title": "Befunde und Verlauf",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.</p><p>Dienstplan: Dienstplan Februar bis 20. Januar.</p><p>Allgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.</p></div>"
+        }
+       },
+       {
+        "title": "Vereinbartes Vorgehen",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><ul><li>Die Tour Nord wird ab März geteilt.</li></ul></div>"
+        }
+       },
+       {
+        "title": "Weiteres Vorgehen",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><ul><li>Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)</li><li>Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)</li></ul></div>"
+        }
+       },
+       {
+        "title": "Offene Fragen",
+        "text": {
+         "status": "generated",
+         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><ul><li>Vertretung im März ist offen.</li></ul></div>"
+        }
+       }
+      ],
+      "custodian": {
+       "display": "Sozialstation Nord"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "csv": "﻿Datum;Uhrzeit;Patient/Klient;Dokumentart;Betreff;Verfasst von;Abschnitt;Text\r\n23.11.2026;12:00;4711 Kaiser, Erna;Pflegebericht;Fallbesprechung Wohngruppe Nord;Anna Becker;Themenfeld 3: Krankheitsbezogene Anforderungen;\"– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag.\"\r\n23.11.2026;12:00;4711 Kaiser, Erna;Pflegebericht;Fallbesprechung Wohngruppe Nord;Anna Becker;Offene Punkte;– Vertretung im März ist offen.\r\n",
+ "json": {
+  "dokumentart": "Pflegebericht",
+  "art": "pflegebericht",
+  "loinc": "34746-8",
+  "betreff": "Fallbesprechung Wohngruppe Nord",
+  "zeitpunkt": "2026-11-23T12:00:00+01:00",
+  "verfasst_von": "Anna Becker",
+  "einrichtung": "Sozialstation Nord",
+  "teilnehmende": [
+   "Anna Becker",
+   "Ben Ott",
+   "Clara Wiese"
+  ],
+  "patient": {
+   "id": "4711",
+   "name": "Kaiser",
+   "vorname": "Erna",
+   "geburtsdatum": "1941-02-03"
+  },
+  "abschnitte": [
+   {
+    "titel": "Themenfeld 3: Krankheitsbezogene Anforderungen",
+    "text": "– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag."
+   },
+   {
+    "titel": "Offene Punkte",
+    "text": "– Vertretung im März ist offen."
+   }
+  ],
+  "text": "Themenfeld 3: Krankheitsbezogene Anforderungen\n– Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\nMaßnahmen:\nVereinbarte Maßnahmen:\n– Antrag beim Kostenträger durch Herrn Brandt bis Freitag.\n\nOffene Punkte\n– Vertretung im März ist offen.",
+  "entwurf": true,
+  "ausformuliert": true,
+  "quelle": "Protokoll KI"
+ },
+ "jsonNoPatient": {
+  "dokumentart": "Arztbrief-/Befundentwurf",
+  "art": "arztbrief",
+  "loinc": "11488-4",
+  "betreff": "Fallbesprechung Wohngruppe Nord",
+  "zeitpunkt": "2026-11-23T12:00:00+01:00",
+  "verfasst_von": "Anna Becker",
+  "einrichtung": "Sozialstation Nord",
+  "teilnehmende": [
+   "Anna Becker",
+   "Ben Ott",
+   "Clara Wiese"
+  ],
+  "patient": null,
+  "abschnitte": [
+   {
+    "titel": "Anlass",
+    "text": "Besprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan."
+   },
+   {
+    "titel": "Befunde und Verlauf",
+    "text": "Fall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön."
+   },
+   {
+    "titel": "Vereinbartes Vorgehen",
+    "text": "- Die Tour Nord wird ab März geteilt."
+   },
+   {
+    "titel": "Weiteres Vorgehen",
+    "text": "- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)"
+   },
+   {
+    "titel": "Offene Fragen",
+    "text": "- Vertretung im März ist offen."
+   }
+  ],
+  "text": "Anlass\nBesprochen wurden der Mehrbedarf von Frau Kaiser und der Dienstplan.\n\nBefunde und Verlauf\nFall: Frau Kaiser: Ab 15. Januar zwei Stunden mehr Betreuung am Tag. Antrag folgt.\nDienstplan: Dienstplan Februar bis 20. Januar.\nAllgemein: Frau Kaiser ist nach dem Sturz wieder mit Rollator mobil. Die Tochter besucht sie täglich. Das Wetter war schön.\n\nVereinbartes Vorgehen\n- Die Tour Nord wird ab März geteilt.\n\nWeiteres Vorgehen\n- Antrag beim Kostenträger stellen (Herr Brandt, bis Freitag)\n- Dienstplan Februar erstellen (Clara Wiese, bis 20.01.2027)\n\nOffene Fragen\n- Vertretung im März ist offen.",
+  "entwurf": true,
+  "ausformuliert": false,
+  "quelle": "Protokoll KI"
+ },
+ "fileBase": {
+  "pflegebericht": "Fallbesprechung Wohngruppe Nord (Pflegebericht)",
+  "aktenvermerk": "Fallbesprechung Wohngruppe Nord (Verlaufsdokumentation)",
+  "arztbrief": "Fallbesprechung Wohngruppe Nord (Arztbrief)",
+  "hilfeplan": "Fallbesprechung Wohngruppe Nord (Hilfeplan-Fortschreibung)",
+  "uebergabe_bericht": "Fallbesprechung Wohngruppe Nord (Übergabebericht)",
+  "protokoll": "Fallbesprechung Wohngruppe Nord (Protokoll)"
+ },
+ "wrap": [
+  [
+   "Kurz",
+   60,
+   [
+    "Kurz"
+   ]
+  ],
+  [
+   "Ein etwas längerer Satz, der umbrochen werden muss, weil er nicht passt.",
+   20,
+   [
+    "Ein etwas längerer",
+    "Satz, der umbrochen",
+    "werden muss, weil er",
+    "nicht passt."
+   ]
+  ],
+  [
+   "Donaudampfschifffahrtsgesellschaftskapitän sagt",
+   10,
+   [
+    "Donaudampf",
+    "schifffahr",
+    "tsgesellsc",
+    "haftskapit",
+    "än sagt"
+   ]
+  ],
+  [
+   "Zeile eins\n\n  Zeile   zwei  ",
+   60,
+   [
+    "Zeile eins",
+    "Zeile zwei"
+   ]
+  ]
+ ],
+ "normalize": [
+  [
+   "„Zitat“ – ‚so‘ … 5 €\tTab",
+   "\"Zitat\" - 'so' ... 5 EUR Tab"
+  ],
+  [
+   "Grüße, Straße — ok",
+   "Grüße, Straße - ok"
+  ]
+ ],
+ "sis": [
+  [
+   "Braucht Hilfe beim Waschen",
+   3
+  ],
+  [
+   "Schmerzen im Knie",
+   2
+  ],
+  [
+   "Sturz im Bad",
+   1
+  ],
+  [
+   "Ist zeitlich nicht orientiert",
+   0
+  ],
+  [
+   "Wetter",
+   -1
+  ],
+  [
+   "Tochter kommt",
+   4
+  ],
+  [
+   "Hausnotruf fehlt",
+   5
+  ]
+ ],
+ "sectionsFromText": [
+  [
+   "Datum: 23.11.2026\n\n## Themenfeld 3: Krankheitsbezogene Anforderungen\n- Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag.\n**Maßnahmen:**\nVereinbarte Maßnahmen:\n- Antrag beim Kostenträger durch Herrn Brandt bis Freitag.\n\n\n## Offene Punkte\n- Vertretung im März ist offen.",
+   "Pflegebericht",
+   [
+    [
+     "Pflegebericht",
+     "Datum: 23.11.2026"
+    ],
+    [
+     "Themenfeld 3: Krankheitsbezogene Anforderungen",
+     "- Frau Kaiser braucht ab 15. Januar zwei Stunden mehr Betreuung am Tag."
+    ],
+    [
+     "Vereinbarte Maßnahmen",
+     "- Antrag beim Kostenträger durch Herrn Brandt bis Freitag."
+    ],
+    [
+     "Offene Punkte",
+     "- Vertretung im März ist offen."
+    ]
+   ]
+  ],
+  [
+   "Nur ein Absatz.\nZweite Zeile.",
+   "Bericht",
+   [
+    [
+     "Bericht",
+     "Nur ein Absatz.\nZweite Zeile."
+    ]
+   ]
+  ],
+  [
+   "# Titel #\nText\nBeurteilung:\nGut.\nDatum: 1.1.2027",
+   "X",
+   [
+    [
+     "Titel",
+     "Text"
+    ],
+    [
+     "Beurteilung",
+     "Gut.\nDatum: 1.1.2027"
+    ]
+   ]
+  ]
+ ],
+ "defaultZiel": {
+  "MEDIZIN": "praxis",
+  "PFLEGE": "pflege",
+  "SOZIAL": "sozial",
+  "MITBESTIMMUNG": "allgemein",
+  "ALLGEMEIN": "allgemein",
+  "": "allgemein"
+ }
+}
