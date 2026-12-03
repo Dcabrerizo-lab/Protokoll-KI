@@ -33,7 +33,11 @@ Getestet in `.github/workflows/hausserver.yml` (Unit-Tests und Ende-zu-Ende mit 
 - Aufträge werden nach Abholung, spätestens nach der Löschfrist (Standard 24 h), vollständig gelöscht;
   nach einem Neustart sind keine Reste mehr da.
 - Kein Abgleich mit Besprechungen anderer Geräte; offene Aufgaben kommen nur vom sendenden Gerät.
-- Das Logbuch enthält keine Inhalte, nur Zeitpunkt, Gerät und Dauer.
+- Reste ohne Auftrag (Besprechungen im Arbeitsordner, mitgeschickte Vorlagen, liegen gebliebene
+  temporäre Dateien) werden beim stündlichen Aufräumen entfernt.
+- Das Logbuch enthält keine Inhalte, nur Zeitpunkt, Gerät und Dauer. Verwaltungsseite →
+  „Logbuch aufbewahren (Tage)“ (Standard 30): ältere Einträge in `hausserver.log` werden beim Start
+  und stündlich entfernt. Siehe auch `docs/datenschutz-pc.md`.
 
 ## Unterwegs (4G/5G)
 
