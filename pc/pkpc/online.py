@@ -32,16 +32,36 @@ _sc = None
 _sc_error: str | None = None
 
 
+_sc_lock = threading.Lock()
+
+
 def _soundcard():
-    """soundcard erst bei Bedarf laden (Linux: verbindet sich beim Import mit dem Tonserver)."""
+    """soundcard erst bei Bedarf laden (Linux: verbindet sich beim Import mit dem Tonserver).
+
+    Windows: soundcard initialisiert COM beim Import selbst und hält ein „schon initialisiert“ (S_FALSE)
+    für einen Fehler. Deshalb in einem frischen Thread ohne COM laden."""
     global _sc, _sc_error
-    if _sc is not None:
-        return _sc
-    if not sys.argv or not sys.argv[0]:      # soundcard leitet daraus den Programmnamen für Pulse ab
-        sys.argv = ["protokoll-ki"] + sys.argv[1:]
-    try:
-        with _com():
-            import soundcard as sc
+    with _sc_lock:
+        if _sc is not None:
+            return _sc
+        if not sys.argv or not sys.argv[0]:      # soundcard leitet daraus den Programmnamen für Pulse ab
+            sys.argv = ["protokoll-ki"] + sys.argv[1:]
+        box: dict = {}
+
+        def load():
+            try:
+                import soundcard
+                box["sc"] = soundcard
+            except BaseException as e:  # noqa: BLE001
+                box["err"] = e
+        t = threading.Thread(target=load, name="soundcard-laden", daemon=True)
+        t.start()
+        t.join(30)
+        if "sc" not in box:
+            e = box.get("err")
+            _sc_error = (str(e) or type(e).__name__) if e else "Zeitüberschreitung"
+            raise RuntimeError(unavailable_text(_sc_error)) from e
+        sc = box["sc"]
         _sc, _sc_error = sc, None
         try:
             if sys.platform.startswith("linux"):
@@ -49,9 +69,6 @@ def _soundcard():
         except Exception:  # noqa: BLE001
             pass
         return sc
-    except Exception as e:  # noqa: BLE001
-        _sc_error = str(e) or type(e).__name__
-        raise RuntimeError(unavailable_text(_sc_error)) from e
 
 
 def unavailable_text(detail: str = "") -> str:

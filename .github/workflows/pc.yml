@@ -50,10 +50,9 @@ jobs:
           import json, sys
           sys.argv = ["protokoll-ki"]
           from pkpc import online
-          import soundcard
-          d = online.devices()
+          d = online.devices()     # lädt soundcard selbst (wie im Programm), Runner ohne Tongeräte: leere Listen
           print(json.dumps(d, ensure_ascii=False)[:600])
-          assert "mics" in d and "systems" in d
+          assert d["available"] and "mics" in d and "systems" in d, d
           print("Besprechungsprogramm am Mikrofon:", online.detect_meeting())
           EOF
 
@@ -169,7 +168,7 @@ jobs:
           c.request("GET", "/api/online/devices", headers={"X-Token": info["token"]})   # Systemton-Paket im Programm
           r = c.getresponse(); d = json.loads(r.read())
           print("Online-Besprechung, Geräte:", d)
-          assert r.status == 200 and "systems" in d and "No module" not in (d.get("error") or ""), d
+          assert r.status == 200 and d["available"] and "systems" in d, d
           print("Oberfläche OK, Version", s["version"])
           EOF
           taskkill //F //IM ProtokollKI.exe || true
