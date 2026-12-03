@@ -496,6 +496,7 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Speicher & Gerät
             item(key = "houseServer") { HouseServerGroup() }
+            item(key = "houseConnect") { HouseConnectGroup() }
 
             item(key = "device") {
                 SettingsGroup(tr("Speicher & Gerät")) {
