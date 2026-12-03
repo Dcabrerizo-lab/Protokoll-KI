@@ -363,6 +363,8 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
             recognizer?.release()
         }
         liveReused = reused
+        if (live != null) Timing.report("live_fenster", "Verstärkung $asrGain, " +
+            windows.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.first, it.second) })
         if (live != null) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
         if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {

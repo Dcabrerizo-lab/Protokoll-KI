@@ -93,6 +93,10 @@ before=$(newest_meeting); live_rec live2.wav false; sleep 55
 kid=$(newest_meeting)
 lw=$(file_size "files/meetings/$kid/live-words.json")
 info "[Live/Abschuss] vor dem Abschuss: Status $(status_of "$kid"), live-words.json ${lw:-fehlt} Byte"
+info "[Live/Abschuss] Live-Fenster: $(adb shell "run-as $PKG cat files/meetings/$kid/live-words.json" 2>/dev/null | python3 -c "import json,sys
+try:
+    d=json.loads(sys.stdin.read()); print([(round(w['start'],2), round(w['end'],2), round(w['gain'],3), len(w['words'])) for w in d['windows']])
+except Exception as e: print('unlesbar', e)")"
 if kill9_app; then pass "[Live/Abschuss] Prozess während der Live-Aufnahme per kill -9 beendet"; else fail "[Live/Abschuss] kill -9 nicht möglich"; fi
 start_app; sleep 8
 st=$(status_of "$kid")
