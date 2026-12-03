@@ -532,12 +532,14 @@ class UiFlowTest {
         composeRule.onNodeWithText("Vorlagen von Caritas Musterstadt").assertExists()
         assertTrue(exists(hasTestTag("orgTemplatesStatus") and hasText("Gerade vom Hausserver aktualisiert", substring = true)))
 
-        // Menü: weder Bearbeiten noch Löschen, nur Duplizieren
-        composeRule.onNodeWithContentDescription("Aktionen für Fallbesprechung Träger").performClick()
+        // Menü: weder Bearbeiten noch Löschen, nur Duplizieren (Klicks per Semantik: auf kleinen
+        // Bildschirmen kann die Schaltfläche „Neue Vorlage“ über der Zeile liegen)
+        composeRule.onNodeWithContentDescription("Aktionen für Fallbesprechung Träger")
+            .performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasText("Duplizieren"))
         assertFalse(exists(hasText("Bearbeiten")))
         assertFalse(exists(hasText("Löschen")))
-        composeRule.onNodeWithText("Duplizieren").performClick()
+        composeRule.onNodeWithText("Duplizieren").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntil(5_000) { TemplateStore.templates.value.size == 2 }
         val copy = TemplateStore.templates.value.single { !it.isOrg }
         assertEquals("Fallbesprechung Träger (Kopie)", copy.name)
@@ -546,14 +548,16 @@ class UiFlowTest {
         assertTrue(TemplateStore.find("org-fall")!!.locked)
 
         // Antippen der gesperrten Vorlage: Hinweis statt Editor
-        composeRule.onNodeWithText("Fallbesprechung Träger").performClick()
+        composeRule.onNode(hasText("Fallbesprechung Träger") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasText("verwaltet", substring = true))
         assertFalse(exists(hasTestTag("templateName")))
         composeRule.onNodeWithText("Schließen").performClick()
         composeRule.waitUntil(5_000) { !exists(hasText("verwaltet", substring = true)) }
 
         // Die Kopie ist eine eigene Vorlage und lässt sich bearbeiten
-        composeRule.onNodeWithText("Fallbesprechung Träger (Kopie)").performClick()
+        scrollTo(hasText("Fallbesprechung Träger (Kopie)"))
+        composeRule.onNode(hasText("Fallbesprechung Träger (Kopie)") and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasTestTag("templateName"))
     }
 
