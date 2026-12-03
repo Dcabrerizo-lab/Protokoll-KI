@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -124,6 +126,14 @@ class KomfortUiTest {
 
     // ================================================================ Einwilligungs-Hinweis
 
+    /** Zustand für Fehlermeldungen: Hinweis sichtbar?, Recorder, neueste Besprechung, Oberfläche. */
+    private fun diag(): String {
+        val newest = MeetingRepository.meetings.value.maxByOrNull { it.createdAt }
+        val tree = runCatching { composeRule.onAllNodes(isRoot()).printToString(maxDepth = 12) }.getOrDefault("–")
+        return "hinweis=${exists(hasText("Alle Anwesenden informieren"))} consentNotice=${ComfortSettings.state.value.consentNotice} " +
+            "rec=${Recorder.state.value} neueste=${newest?.title}/${newest?.status}/${newest?.error}\n$tree"
+    }
+
     private fun startViaShortcut() {
         composeRule.runOnUiThread { QuickStart.pending.value = QuickRoute.Record }
     }
@@ -150,7 +160,8 @@ class KomfortUiTest {
         assertFalse("Aufnahme darf vor der Bestätigung nicht laufen", Recorder.state.value.active)
         composeRule.onNodeWithText("Nicht mehr anzeigen").performClick()
         composeRule.onNodeWithText("Alle sind informiert").performClick()
-        TestEnv.waitUntil("Aufnahme läuft", 15_000) { Recorder.state.value.active }
+        composeRule.waitForIdle()
+        TestEnv.waitUntil("Aufnahme läuft", 15_000, describe = ::diag) { Recorder.state.value.active }
         val first = Recorder.state.value.meetingId!!
         assertTrue("Vermerk im Protokollkopf fehlt", MeetingRepository.get(first)!!.consentNoted)
         assertFalse(ComfortSettings.state.value.consentNotice)
@@ -159,7 +170,7 @@ class KomfortUiTest {
         // Zweite Aufnahme: kein Hinweis mehr
         composeRule.waitForIdle()
         startViaShortcut()
-        TestEnv.waitUntil("zweite Aufnahme läuft", 15_000) { Recorder.state.value.active && Recorder.state.value.meetingId != first }
+        TestEnv.waitUntil("zweite Aufnahme läuft", 15_000, describe = ::diag) { Recorder.state.value.active && Recorder.state.value.meetingId != first }
         assertFalse("Hinweis erneut gezeigt", exists(hasText("Alle Anwesenden informieren")))
         stopAndWait()
     }
