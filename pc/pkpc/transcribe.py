@@ -403,6 +403,54 @@ def windows(total: float, quietest: Callable[[float, float], float], min_len: fl
     return out
 
 
+WINDOW_MAX = 25.0
+
+
+def turn_windows(turns: list[tuple[float, float]], total: float, pad: float = 0.2, max_len: float = WINDOW_MAX,
+                 quietest: Callable[[float, float], float] | None = None) -> list[tuple[float, float]]:
+    """Fenster je Sprecherabschnitt wie TokenAlign.turnWindows (nicht deutsche Besprechungen): Rand [pad] s in die
+    Pausen ohne Überlappung, Monologe in Stücke bis [max_len], mit [quietest] an der leisesten Stelle der letzten 10 s."""
+    ts = sorted([t for t in turns if t[1] > t[0]], key=lambda t: t[0])
+    out: list[tuple[float, float]] = []
+    for i, (s0, e0) in enumerate(ts):
+        prev_end = max(out[-1][1] if out else 0.0, ts[i - 1][1]) if i > 0 else 0.0
+        nxt = ts[i + 1][0] if i + 1 < len(ts) else total
+        s = max(s0 - pad, prev_end, 0.0)
+        e = min(e0 + pad, max(e0, (e0 + nxt) / 2), total)
+        if e - s <= 0.05:
+            continue
+        while e - s > max_len:
+            cut = min(max(quietest(s + max_len - 10, s + max_len), s + max_len - 10), s + max_len) \
+                if quietest else s + max_len
+            out.append((s, cut))
+            s = cut
+        out.append((s, e))
+    return out
+
+
+def join_overlapping(turns: list[Turn], min_gap: float = 0.1) -> list[tuple[float, float]]:
+    """Wie TokenAlign.joinOverlapping: Abschnitte ohne Pause dazwischen (Durcheinanderreden) in einem Fenster."""
+    out: list[tuple[float, float]] = []
+    for t in sorted(turns, key=lambda t: t.start):
+        if out and t.start - out[-1][1] < min_gap:
+            out[-1] = (out[-1][0], max(out[-1][1], t.end))
+        else:
+            out.append((t.start, t.end))
+    return out
+
+
+def parakeet_windows(samples: np.ndarray, chunks: list[Turn], language: str) -> list[tuple[float, float]]:
+    """Erkennungsfenster wie Transcriber.transcribeParakeet: Deutsch feste Fenster 15–25 s, andere Sprachen
+    (auch „automatisch“) je Sprecherabschnitt; nur Fenster mit Sprache."""
+    total = len(samples) / RATE
+    q = lambda a, b: _quietest(samples, a, b)  # noqa: E731
+    if language != "de" and chunks:
+        wins = turn_windows(join_overlapping(chunks), total, quietest=q)
+    else:
+        wins = windows(total, q)
+    return [w for w in wins if not chunks or any(c.end > w[0] and c.start < w[1] for c in chunks)]
+
+
 MERGE_ABOVE = 0.55   # wie TokenAlign.MERGE_ABOVE in der App
 
 
@@ -488,7 +536,8 @@ def refine_speakers(words: list[Word], turns: list[Turn], embed: Callable[[float
 def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
                         on_progress: Callable[[int, int, list[Segment]], bool],
                         expected_speakers: int = 0, names: list[str] | None = None,
-                        words_out: list[Word] | None = None, gain: float | None = None) -> list[Segment]:
+                        words_out: list[Word] | None = None, gain: float | None = None,
+                        language: str = "de") -> list[Segment]:
     """Fenster bis 25 s am Stück erkennen, jedes Wort über seinen Zeitstempel dem Sprecher zuordnen.
     [words_out] erhält die Wörter mit Zeitstempeln (für den zweiten Fachbegriff-Durchgang).
     [gain]: feste Verstärkung statt Pegelangleich über die ganze Aufnahme (Spur mit langen stummen Stellen)."""
@@ -500,9 +549,7 @@ def transcribe_parakeet(samples: np.ndarray, chunks: list[Turn],
         tokens=str(catalog.path("parakeet-tokens.txt")),
         num_threads=_threads(), decoding_method="greedy_search", model_type="nemo_transducer",
     )
-    total = len(samples) / RATE
-    wins = [w for w in windows(total, lambda a, b: _quietest(samples, a, b))
-            if not chunks or any(c.end > w[0] and c.start < w[1] for c in chunks)]
+    wins = parakeet_windows(samples, chunks, language)
     g = audio.gain(samples) if gain is None else gain  # Pegelangleich wie in der App (leise Aufnahmen)
     g = 1.0 if 0.9 <= g <= 1.1 else g
     words: list[Word] = words_out if words_out is not None else []
@@ -558,7 +605,8 @@ def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, lan
                expected_speakers: int = 0, names: list[str] | None = None,
                words_out: list[Word] | None = None, gain: float | None = None) -> list[Segment]:
     if whisper_prefix == "parakeet":
-        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers, names, words_out, gain)
+        return transcribe_parakeet(samples, chunks, on_progress, expected_speakers, names, words_out,
+                                   gain=gain, language=language)
     rec = Recognizer(whisper_prefix, language)
     segments: list[Segment] = []
     for i, c in enumerate(chunks):
