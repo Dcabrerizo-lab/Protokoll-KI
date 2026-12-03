@@ -755,6 +755,65 @@ class UiFlowTest {
         composeRule.onNode(checkbox, useUnmergedTree = true).assertIsOff()
     }
 
+    // ================================================================ Belege und Schwärzen beim Speichern
+
+    @Test
+    fun meeting_evidenceMarkPerSentence_jumpsToAlignedSegment() {
+        val m = seed.audio
+        val overview = de.protokollki.engine.Belege.resolve(m)["o"].orEmpty()
+        val i = overview.indexOfFirst { !it.isNullOrEmpty() }
+        assertTrue("Überblick ohne Beleg: ${m.summary.overview}", i >= 0)
+        val segment = m.segments[overview[i]!!.first()]
+        openMeeting(UI_AUDIO_TITLE)
+        val mark = hasTestTag("evidence_o_$i")
+        scrollTo(mark)
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNode(mark).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.mainClock.advanceTimeBy(1_500)
+            assertTrue("Zitatkarte erscheint nicht", exists(hasText("Im Transkript zeigen"), unmerged = true))
+            assertTrue("Zitatkarte zeigt nicht den belegten Redebeitrag „${segment.text}“",
+                exists(hasText("„${segment.text}“")))
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun settings_redactOnSave_storesOnlyPlaceholders() {
+        waitFor(hasContentDescription("Einstellungen"))
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        val toggle = hasAnyAncestor(hasTestTag("redactOnSave")) and isToggleable()
+        scrollTo(hasTestTag("redactOnSave"))
+        composeRule.onNode(toggle).assertIsOff().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(5_000) { de.protokollki.data.SaveOptions.state.value.redactOnSave }
+        assertTrue(TestEnv.context.getSharedPreferences("speichern", Context.MODE_PRIVATE)
+            .getBoolean("redactOnSave", false))
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+        // Abschluss der Verarbeitung wie im Dienst: danach nur noch Platzhalter gespeichert
+        val out = de.protokollki.service.AfterProcessing.finish(TestEnv.context, seed.audio.id)!!
+        assertTrue(out.redacted)
+        val stored = MeetingRepository.dirFor(seed.audio.id).walkTopDown()
+            .filter { it.isFile && it.extension == "json" }.joinToString("\n") { it.readText() }
+        assertFalse("Klarname auf dem Speicher", stored.contains("Becker") || stored.contains("Wagner"))
+        assertTrue(out.speakers.joinToString { it.name }, out.speakers.any { it.name.startsWith("Person ") })
+        out.history.filter { it.snapshot.isNotEmpty() }.forEach {
+            val text = de.protokollki.data.History.decompress(it.snapshot).orEmpty()
+            assertFalse("Klarname im Verlauf (${it.action})", text.contains("Becker"))
+        }
+        val table = java.io.File(TestEnv.context.filesDir, de.protokollki.privacy.PseudonymTable.FILE_NAME).readText()
+        assertFalse("Zuordnungstabelle enthält Namen", table.contains("Becker", ignoreCase = true))
+
+        openMeeting(UI_AUDIO_TITLE)
+        scrollToTop()
+        waitFor(hasText("Geschwärzt gespeichert"))
+        composeRule.onNode(tab("Transkript")).performClick()
+        waitFor(hasText("Person A", substring = true))
+        assertFalse(exists(hasText("Becker", substring = true)))
+    }
+
     // ================================================================ Einstellungen
 
     @Test

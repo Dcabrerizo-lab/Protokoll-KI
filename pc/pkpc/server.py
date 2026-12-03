@@ -162,7 +162,9 @@ class App:
                          "meetingRetentionDays": s.meeting_retention_days,
                          "fachZiel": s.fach_ziel, "gdtFolder": s.gdt_folder, "gdtReceiver": s.gdt_receiver,
                          "gdtSender": s.gdt_sender, "gdtVersion": s.gdt_version, "gdtCharset": s.gdt_charset,
-                         "gdtPdf": s.gdt_pdf, "consentSentence": s.consent_sentence},
+                         "gdtPdf": s.gdt_pdf, "consentSentence": s.consent_sentence,
+                         "redactOnSave": s.redact_on_save, "redactDeleteAudio": s.redact_delete_audio,
+                         "alwaysRedact": s.always_redact, "exportEvidence": s.export_evidence},
             "fachZiele": [{"key": z.key, "label": z.label, "hint": z.hint} for z in fachsystem.ZIELE],
             "fachZielAuto": fachsystem.default_ziel(s.branche).key,
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
@@ -830,6 +832,12 @@ def make_handler(app: App):
                                     ("consentSentence", "consent_sentence")):
                         if k in b:
                             kw[attr] = b[k]
+                    for k, attr in (("redactOnSave", "redact_on_save"), ("redactDeleteAudio", "redact_delete_audio"),
+                                    ("exportEvidence", "export_evidence")):
+                        if k in b:
+                            kw[attr] = bool(b[k])
+                    if isinstance(b.get("alwaysRedact"), list):
+                        kw["always_redact"] = [str(t).strip() for t in b["alwaysRedact"] if str(t).strip()][:200]
                     retention = False
                     for k, attr, allowed in (("audioRetentionDays", "audio_retention_days", core.AUDIO_RETENTION_CHOICES),
                                              ("meetingRetentionDays", "meeting_retention_days",

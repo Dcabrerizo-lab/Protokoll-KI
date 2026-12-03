@@ -203,7 +203,8 @@ class RedactionPlan:
         return target.replacement
 
     @staticmethod
-    def build(terms: list[str], participant_names: list[str]) -> "RedactionPlan":
+    def build(terms: list[str], participant_names: list[str], labeler=None) -> "RedactionPlan":
+        """labeler: Platzhalter je Person (Name ohne Anrede, klein → „Person A“), None = A, B, … der Reihe nach."""
         entries = []     # (index, term, core, person)
         seen: set[str] = set()
         for raw in terms:
@@ -237,7 +238,7 @@ class RedactionPlan:
         for e in entries:
             k = keys[e[0]]
             if e[3] and k not in labels:
-                labels[k] = "Person " + letters(len(labels))
+                labels[k] = labeler(k[2:]) if labeler else "Person " + letters(len(labels))
 
         def target_of(e) -> _Target:
             return _Target(labels[keys[e[0]]], True) if e[3] else _Target(REDACTED, False)
@@ -283,9 +284,9 @@ class RedactionPlan:
         return RedactionPlan(_regex_for(variants.values()), {k: v.target for k, v in variants.items()})
 
 
-def _plan(m: Meeting, extra_terms, keep, terms) -> RedactionPlan:
+def _plan(m: Meeting, extra_terms, keep, terms, labeler=None) -> RedactionPlan:
     base = list(m.sensitive_terms) if terms is None else list(terms)
-    plan = RedactionPlan.build(base + list(extra_terms or []), [s.name for s in m.speakers])
+    plan = RedactionPlan.build(base + list(extra_terms or []), [s.name for s in m.speakers], labeler)
     plan.keep = frozenset(normalize(k) for k in (keep or []) if str(k).strip())
     return plan
 
@@ -321,19 +322,21 @@ def _apply_plan(m: Meeting, plan: RedactionPlan, sink=None) -> Meeting:
     # Einwilligung: die Namen stünden sonst im Vermerk des Exports (wie die App)
     consent = (type(m.consent)(**{**m.consent.__dict__, "participants": [r(p) for p in m.consent.participants],
                                   "text": r(m.consent.text)}) if m.consent is not None else None)
+    # vorab eingegebene Namen (Kalender/Aufnahme-Dialog) stünden sonst im Klartext in der Datei (wie die App)
+    participants = [r(p) for p in m.participants]
     return m.copy(title=title, agenda=agenda, speakers=speakers, summary=s, tasks=tasks, follow_ups=follow,
                   segments=segments, error=error, location=loc, chair=chair, minute_taker=taker,
-                  versions=versions, consent=consent, sensitive_terms=[])
+                  versions=versions, consent=consent, participants=participants, sensitive_terms=[])
 
 
 def redact(m: Meeting, extra_terms: list[str] | None = None, keep: list[str] | None = None,
-           terms: list[str] | None = None) -> Meeting:
+           terms: list[str] | None = None, labeler=None) -> Meeting:
     """Kopie der Besprechung mit geschwärzten Texten; ``sensitive_terms`` wird geleert.
 
     terms: ersetzt ``m.sensitive_terms`` (Auswahl aus der Vorschau, None = Begriffe der Besprechung);
     keep: Fundstellen, die stehen bleiben (in der Vorschau abgewählt, z. B. eine Telefonnummer der Einrichtung).
     """
-    return _apply_plan(m, _plan(m, extra_terms, keep, terms))
+    return _apply_plan(m, _plan(m, extra_terms, keep, terms, labeler))
 
 
 def preview(m: Meeting, extra_terms: list[str] | None = None, keep: list[str] | None = None,

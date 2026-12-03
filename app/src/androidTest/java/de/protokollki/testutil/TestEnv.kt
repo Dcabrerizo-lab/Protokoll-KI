@@ -68,6 +68,8 @@ object TestEnv {
             SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId, autoTemplate = false)
         }
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().clear().commit()
+        de.protokollki.data.SaveOptions.reset()
+        runCatching { de.protokollki.service.AfterProcessing.resetTable(context) }
     }
 
     /** Wartet, bis keine Besprechung mehr verarbeitet wird (z. B. nach einem abgebrochenen Test). */

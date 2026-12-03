@@ -289,6 +289,8 @@ class Meeting:
     participants: list[str] = field(default_factory=list)  # Namen der Teilnehmenden (vorab/aus dem Kalender, wie Model.kt)
     tags: list[str] = field(default_factory=list)          # Schlagworte/Ordner für die Liste (wie Model.kt)
     consent_noted: bool = False                            # Aufnahme-Hinweis bestätigt: Einwilligungsvermerk
+    redacted: bool = False                                 # beim Speichern geschwärzt (saveredact.py, wie Model.kt)
+    evidence: dict | None = None                           # Belege je Satz (belege.py), None = nicht berechnet
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -406,6 +408,10 @@ def meeting_to_json(m: Meeting) -> dict:
         out["tags"] = list(m.tags)
     if m.consent_noted:
         out["consentNoted"] = True
+    if m.redacted:
+        out["redacted"] = True
+    if m.evidence:                      # Belege je Satz (belege.py): neues Feld am Ende, nur wenn vorhanden
+        out["belege"] = m.evidence
     return out
 
 
@@ -523,6 +529,8 @@ def meeting_from_json(o: dict) -> Meeting:
         participants=_strs(o.get("participants")),
         tags=[t.strip() for t in _strs(o.get("tags")) if t.strip()],
         consent_noted=bool(o.get("consentNoted")),
+        redacted=bool(o.get("redacted")),
+        evidence=o["belege"] if isinstance(o.get("belege"), dict) else None,
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

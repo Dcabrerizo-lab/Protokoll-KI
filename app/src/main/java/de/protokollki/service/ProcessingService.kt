@@ -221,9 +221,11 @@ class ProcessingService : LifecycleService() {
             if (cancelled.get()) { abort(id); return }
             summarize(id, set, keepEdits = !retranscribe)
             if (cancelled.get()) { abort(id); return }
+            // Schwärzen beim Speichern und Belege je Satz im selben Speichervorgang wie „fertig“
             val done = MeetingRepository.update(id) {
-                it.copy(status = MeetingStatus.DONE, progress = 1f, progressText = "")
+                AfterProcessing.transform(this, it.copy(status = MeetingStatus.DONE, progress = 1f, progressText = ""))
             }
+            AfterProcessing.afterSave(this, id)
             if (done != null) notifyDone(done.id, done.title)
             enqueueAutoVersions(id)
         } catch (e: LlmException) {
@@ -251,7 +253,8 @@ class ProcessingService : LifecycleService() {
                 progress(id, if (writing) MeetingStatus.SUMMARIZING else MeetingStatus.TRANSCRIBING, f, text)
                 !cancelled.get()
             }
-            notifyDone(done.id, done.title)
+            val saved = AfterProcessing.finish(this, id) ?: done
+            notifyDone(saved.id, saved.title)
             enqueueAutoVersions(id)     // was der Hausserver nicht mitgeliefert hat, entsteht am Handy
             true
         } catch (e: Throwable) {
@@ -617,6 +620,7 @@ class ProcessingService : LifecycleService() {
             }
             if (out.isNotEmpty()) {
                 MeetingRepository.update(id) { it.copy(versions = de.protokollki.engine.Versions.merge(it.versions, out)) }
+                AfterProcessing.finish(this, id)     // neue Fassungen: schwärzen (falls eingestellt) und belegen
             }
             VersionJobs.finished(id, VersionOutcome(reqs.size, out.size, cancelled = stopped()))
         } catch (e: LlmException) {
