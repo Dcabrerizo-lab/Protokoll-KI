@@ -340,9 +340,6 @@ fun HomeScreen(
             }
 
             if (tab == 1 && meetings.isNotEmpty()) {
-                item(key = "assistant") {
-                    AssistantEntries(onBriefing = { briefingEvent = null; showBriefing = true }, onWeekly = { showWeekly = true })
-                }
                 item(key = "decisions") { DecisionRegisterEntry() }
                 allTasksItems(
                     open = openTasks,
@@ -352,6 +349,11 @@ fun HomeScreen(
                     onToggle = toggleTask,
                     onOpen = { m -> onOpenTask(m.id) },
                 )
+                // unter der Liste: verschiebt die Aufgaben nicht (kleine Bildschirme)
+                item(key = "assistant") {
+                    AssistantEntries(onBriefing = { briefingEvent = null; showBriefing = true }, onWeekly = { showWeekly = true },
+                        modifier = Modifier.padding(top = 8.dp))
+                }
             } else if (meetings.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(

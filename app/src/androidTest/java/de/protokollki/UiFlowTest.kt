@@ -1062,6 +1062,8 @@ class UiFlowTest {
     fun assistant_briefingAndWeekly_fromTasksTab_packAddsTemplates() {
         waitFor(hasText("Aufgaben · $UI_OPEN_TASKS"))
         composeRule.onNodeWithText("Aufgaben · $UI_OPEN_TASKS").performClick()
+        waitFor(hasText("$UI_OPEN_TASKS offene Aufgaben"))
+        scrollTo(hasTestTag("briefingEntry"))
         waitForOrDump(hasTestTag("briefingEntry"))
         composeRule.onNode(hasTestTag("briefingEntry")).performSemanticsAction(SemanticsActions.OnClick)
         waitForOrDump(hasTestTag("briefingDialog"))
@@ -1069,6 +1071,7 @@ class UiFlowTest {
         composeRule.onNodeWithContentDescription("Schließen").performClick()
         composeRule.waitUntil(5_000) { !exists(hasTestTag("briefingDialog")) }
 
+        scrollTo(hasTestTag("weeklyEntry"))
         composeRule.onNode(hasTestTag("weeklyEntry")).performSemanticsAction(SemanticsActions.OnClick)
         waitForOrDump(hasTestTag("weeklyDialog"))
         waitFor(hasContentDescription("Vorherige Woche"))
