@@ -301,6 +301,10 @@ const EN = {
   // Sprache
   "Sprache der Oberfläche": "App language", "Standard-Besprechungssprache": "Default meeting language", "Besprechungssprache": "Meeting language",
   "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
+  "Türkisch": "Turkish", "Arabisch": "Arabic", "Russisch": "Russian", "Ukrainisch": "Ukrainian", "Polnisch": "Polish",
+  "Französisch": "French", "Spanisch": "Spanish", "Italienisch": "Italian",
+  "Protokoll in der Originalsprache": "Minutes in the original language",
+  "Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Türkisch und Arabisch brauchen das Paket „Fachbegriffe genauer“ (Whisper-Spracherkennung).": "For meetings in languages other than German and English; otherwise the minutes are written in German. Turkish and Arabic need the “More accurate technical terms” package (Whisper speech recognition).",
   "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
   // Bearbeiten
   "Absatz bearbeiten": "Edit paragraph", "✂ An Cursor teilen": "✂ Split at cursor",
@@ -339,9 +343,12 @@ function setUiLang(l) {
   document.documentElement.lang = uiLang;
   if (uiLang === "en") translateNode(document.body); else { lastMain = null; location.reload(); }
 }
+// Besprechungssprachen: Deutsch, Englisch, weitere (Türkisch und Arabisch über Whisper aus dem Paket „Fachbegriffe genauer“)
+const MEETING_LANGS = [["de", "Deutsch"], ["en", "Englisch"], ["tr", "Türkisch"], ["ar", "Arabisch"], ["ru", "Russisch"],
+  ["uk", "Ukrainisch"], ["pl", "Polnisch"], ["fr", "Französisch"], ["es", "Spanisch"], ["it", "Italienisch"]];
+function langOpts(withAuto) { return MEETING_LANGS.concat(withAuto ? [["auto", "Automatisch erkennen"]] : []); }
 function langSeg(id, cur, withAuto, onpick) {
-  const opts = [["de", "Deutsch"], ["en", "Englisch"]].concat(withAuto ? [["auto", "Automatisch erkennen"]] : []);
-  return `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" onclick="${onpick}('${k}')">${l}</button>`).join("")}</div>`;
+  return `<select id="${id}" onchange="${onpick}(this.value)">${langOpts(withAuto).map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 }
 let S = null;            // Programmzustand
 let sel = null;          // gewählte Besprechung
@@ -876,7 +883,7 @@ function regenerate() {
   modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
     <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
-    <div class="field"><label>Besprechungssprache</label><select id="rgLang">${[["de", "Deutsch"], ["en", "Englisch"]].map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="field"><label>Besprechungssprache</label><select id="rgLang">${langOpts(false).map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     ${hasEdits(M) ? `<label class="row" style="margin-bottom:8px"><input type="checkbox" id="rgKeep" checked> Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)</label>` : ""}
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
@@ -1169,7 +1176,9 @@ async function openSettings() {
   modal(`<h2>Einstellungen</h2>
     <div class="grid2">
       <div class="field"><label>Sprache der Oberfläche</label><select id="stUiLang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<option value="${k}" ${(st.uiLanguage || "de") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${[["de", "Deutsch"], ["en", "Englisch"], ["auto", "Automatisch erkennen"]].map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${langOpts(true).map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label><input type="checkbox" id="stProtoOrig" ${st.protocolOriginal ? "checked" : ""}> Protokoll in der Originalsprache</label>
+        <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Türkisch und Arabisch brauchen das Paket „Fachbegriffe genauer“ (Whisper-Spracherkennung).</span></div>
     </div>
     <div class="field"><label>KI-Qualität</label>
       <span class="hint" style="display:block;margin-bottom:6px">Erkannt: ${esc(md.hardware)}. ${md.onGpu ? "Das Protokoll wird auf der Grafikkarte erstellt (schnell)." : "Das Protokoll wird auf dem Prozessor erstellt."} „empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.</span>
@@ -1284,7 +1293,7 @@ async function saveSettings(confirmed) {
   await api("/api/settings", {audioRetentionDays, meetingRetentionDays, vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     ownName: $("#stOwn").value.trim(),
-    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
+    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, protocolOriginal: $("#stProtoOrig").checked, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
 }

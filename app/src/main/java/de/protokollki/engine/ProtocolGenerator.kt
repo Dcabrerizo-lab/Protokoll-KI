@@ -54,7 +54,13 @@ class LocalLlmModel(private val llm: LocalLlm) : TextModel {
  * deutsche Ablauf und seine Prompts bleiben unverändert (Paritätstests, vorberechneter Prompt-Anfang).
  */
 class ProtocolGenerator(private val model: TextModel, private val compactJson: Boolean = false,
-                        private val language: Lang = Lang.DE) {
+                        private val language: Lang = Lang.DE, private val spoken: Lang = language,
+                        private val alsoSpoken: List<Lang> = emptyList()) {
+    /**
+     * Deutsches Protokoll aus einem (ganz oder teilweise, [alsoSpoken]: Sprachwechsel) fremdsprachigen Transkript:
+     * deutsche Regeln greifen nicht am Wortlaut.
+     */
+    private val crossLingual get() = language == Lang.DE && (spoken != Lang.DE || alsoSpoken.any { it != Lang.DE })
     private val summaryGrammar get() = if (compactJson) compact(SUMMARY_GRAMMAR) else SUMMARY_GRAMMAR
     private val tasksGrammar get() = if (compactJson) compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
 
@@ -90,7 +96,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         notes: List<MeetingNote> = emptyList(),
         progress: Progress,
     ): Result {
-        if (language == Lang.EN) return EnglishProtocol(model, compactJson).generate(title, dateMillis, segments, speakers,
+        // Englisch und Protokolle in der Originalsprache (Türkisch, Polnisch …): englische Prompts und Regeln
+        if (language != Lang.DE) return EnglishProtocol(model, compactJson, language).generate(title, dateMillis, segments, speakers,
             wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes)
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
         // „Allgemein“) und werden per Grammatik als feste Themen erzwungen. Eingebaute Vorlagen: wie bisher.
@@ -127,6 +134,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             }
             // Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
             MeetingContext.promptBlock(notes, segments, Lang.DE).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
+            if (crossLingual) append("\n").append(crossLingualRule(spoken, alsoSpoken))
         }.trimEnd()
         val head = templateHead(custom?.let { customRule(it) }, header)
 
@@ -195,7 +203,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val commitments = TranscriptRules.commitments(segments)
         fun refine(list: List<TaskItem>) = list
             .map { it.copy(ref = checkRef(it.text, it.ref, segments, commitments)) }
-            .map { t -> t.copy(due = checkDue(t, segments, meetingDate)) }
+            // Fremdsprachiges Transkript: die deutsche Frist steht so nicht darin, die Angabe des Modells gilt
+            .map { t -> t.copy(due = if (crossLingual) crossLingualDue(t.due) else checkDue(t, segments, meetingDate)) }
             .map { it.copy(due = DateResolver.resolve(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
         // Einzelne Wörter ("Verschiedenes") sind keine Aufgaben
@@ -627,6 +636,20 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * sonst eine eindeutige "bis …"-Angabe aus dem Beleg, sonst "offen". Zahlwörter werden zu Ziffern.
          */
         private val PAST_DUE = Regex("\\b(?:vorgestern|gestern|letzte[nrs]?\\s+(?:woche|monat)|vergangene[nrs]?)\\b", RegexOption.IGNORE_CASE)
+
+        /** Kopfdaten-Zeile: Transkript in [spoken] (bei Sprachwechsel auch in [also]), Protokoll auf Deutsch. */
+        fun crossLingualRule(spoken: Lang, also: List<Lang> = emptyList()): String {
+            val all = (listOf(spoken) + also).distinct()
+            val names = if (all.size == 1) "Sprache des Transkripts: ${spoken.german}"
+            else "Sprachen des Transkripts: " + all.dropLast(1).joinToString(", ") { it.german } + " und " + all.last().german
+            return "$names. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+        }
+
+        /** Frist eines deutschen Protokolls aus fremdsprachigem Transkript: Vergangenes und Leeres werden „offen“. */
+        internal fun crossLingualDue(due: String): String {
+            val d = due.trim()
+            return if (d.isEmpty() || PAST_DUE.containsMatchIn(d)) "offen" else TranscriptRules.normalizeDue(d)
+        }
 
         internal fun checkDue(t: TaskItem, segments: List<Segment>, meeting: java.time.LocalDate): String {
             // Vergangenes ist keine Frist

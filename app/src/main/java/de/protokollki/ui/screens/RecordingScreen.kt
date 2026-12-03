@@ -340,13 +340,13 @@ fun RecordingScreen(
                         onClick = { showTemplates = true },
                     )
                     Spacer(Modifier.height(10.dp))
-                    // Besprechungssprache: antippen wechselt Deutsch → Englisch → automatisch
+                    // Besprechungssprache: antippen wechselt Deutsch → Englisch → (Standardsprache) → automatisch
                     val langCode = current?.language ?: AppSettings.state.value.language
                     LanguagePill(
                         code = langCode,
                         enabled = current != null,
                         onClick = {
-                            val opts = meetingLanguageOptions(true).map { it.first }
+                            val opts = quickLanguageCycle(AppSettings.state.value.language).let { if (langCode in it) it else it + langCode }
                             val next = opts[(opts.indexOf(langCode) + 1).mod(opts.size)]
                             current?.let { c -> MeetingRepository.update(c.id) { it.copy(language = next) } }
                         },

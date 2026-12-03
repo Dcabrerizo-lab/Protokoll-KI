@@ -65,11 +65,16 @@ else:
         done = [f for f in m.get("followUps", []) if f.get("done")]
         ok(len(done) >= exp["completed_tasks_min"], f"erledigte Aufgaben aus Vorsitzung erkannt: {len(done)}")
     ok(m.get("template") == sc["template"], f"Vorlage gespeichert: {m.get('template')}")
-    if sc.get("language", "de") != "de":
+    prose = " ".join([sm.get("overview", "")] + [t.get("title", "") for t in sm.get("topics", [])]).lower()
+    if sc.get("language", "de") == "en":
         ok(m.get("language") == sc["language"], f"Besprechungssprache gespeichert: {m.get('language')}")
         # Protokoll in der Besprechungssprache: keine deutschen Platzhalter oder Überschriften
-        prose = " ".join([sm.get("overview", "")] + [t.get("title", "") for t in sm.get("topics", [])]).lower()
         ok(not re.search(r"\b(und|der|die|das|wird|wurde|besprechung)\b", prose), "Protokoll auf Englisch")
+    elif sc.get("language", "de") not in ("de", "auto"):
+        # weitere Sprachen: Transkript in der Originalsprache, Protokoll auf Deutsch (Standardeinstellung)
+        ok(m.get("language") == sc["language"], f"Besprechungssprache gespeichert: {m.get('language')}")
+        ok(m.get("protocolLanguage") == "de", f"Protokollsprache Deutsch: {m.get('protocolLanguage')!r}")
+        ok(bool(re.search(r"\b(und|der|die|das|wird|wurde|ist|für)\b", prose)), "Protokoll auf Deutsch")
     if sc.get("agenda"):
         ok(m.get("agenda") == sc["agenda"], "Tagesordnung gespeichert")
 print("\n".join(out))

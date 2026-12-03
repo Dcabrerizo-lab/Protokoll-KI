@@ -45,6 +45,52 @@ class TextsTest {
         assertTrue("Platzhalter verschieden: $bad", bad.isEmpty())
     }
 
+    /** Weitere Oberflächensprachen: jeder Schlüssel der englischen Tabelle (und jeder Quelltext-Schlüssel) übersetzt. */
+    @Test
+    fun everyUiLanguageHasAllTexts() {
+        val keys = sourceKeys().keys + Texts.table(Lang.EN)!!.keys
+        for (l in Lang.uiLanguages.filter { it != Lang.DE && it != Lang.EN }) {
+            val table = Texts.table(l)!!
+            assertTrue("$l: keine eigene Tabelle", table !== Texts.table(Lang.EN))
+            val missing = keys.filter { !table.containsKey(it) || table[it].isNullOrBlank() }
+            assertTrue("$l ohne Übersetzung:\n" + missing.joinToString("\n"), missing.isEmpty())
+        }
+    }
+
+    @Test
+    fun placeholdersMatchInAllLanguages() {
+        val ph = Regex("""\{\d}""")
+        for (l in Lang.uiLanguages.filter { it != Lang.DE }) {
+            val bad = Texts.table(l)!!.filter { (de, v) ->
+                ph.findAll(de).map { it.value }.sorted().toList() != ph.findAll(v).map { it.value }.sorted().toList() ||
+                    de.contains("%.1f") != v.contains("%.1f") ||
+                    // zusammengesetzte Textbausteine behalten Leerzeichen am Rand
+                    de.startsWith(" ") != v.startsWith(" ") || de.endsWith(" ") != v.endsWith(" ")
+            }
+            assertTrue("$l: Platzhalter/Leerzeichen verschieden: $bad", bad.isEmpty())
+        }
+    }
+
+    /** Datums- und Zahlenformate der Übersetzungen sind gültig (sonst Absturz beim Anzeigen). */
+    @Test
+    fun formatsAreValidInAllLanguages() {
+        for (l in Lang.uiLanguages) {
+            for (k in listOf("EEE, d. MMMM yyyy", "dd.MM.yyyy", "EEEE, d. MMMM", "EEEE, d. MMMM yyyy")) {
+                val out = java.text.SimpleDateFormat(Texts.t(l, k), l.locale).format(java.util.Date(1795392000000))
+                assertTrue("$l $k: $out", out.contains("2026") || !k.contains("yyyy"))
+            }
+            assertTrue(String.format(l.locale, Texts.t(l, "%.1f GB"), 2.5).contains("GB"))
+        }
+    }
+
+    @Test
+    fun otherMeetingLanguagesUseEnglishHeadings() {
+        assertEquals("Tasks", Texts.t(Lang.FR, "Aufgaben"))
+        assertEquals("Görevler", Texts.t(Lang.TR, "Aufgaben"))
+        assertEquals("Zadania", Texts.t(Lang.PL, "Aufgaben"))
+        assertEquals("Turkish", Texts.t(Lang.EN, "Türkisch"))
+    }
+
     @Test
     fun germanIsIdentityAndFillWorks() {
         assertEquals("Einstellungen", Texts.t(Lang.DE, "Einstellungen"))

@@ -277,7 +277,9 @@ class Meeting:
     custom_template_id: str | None = None     # eigene Vorlage (templates.py); unbekannt = template
     template_chosen: bool = False             # Vorlage ausdrücklich gewählt (keine automatische Wahl)
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
-    language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
+    language: str = ""                        # Besprechungssprache ("de", "en", "tr" …, "auto"); leer = aus Paket/Einstellungen
+    protocol_language: str = ""               # Protokollsprache weiterer Sprachen ("de" oder Originalsprache; "" = wie language)
+    spoken_languages: list[str] = field(default_factory=list)   # Sprachwechsel: alle erkannten Sprachen, sonst leer
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
     notes: list[MeetingNote] = field(default_factory=list)  # Notizen und Fotos (Kontext fürs Protokoll)
     phone_call: bool = False                                 # Telefonat (Lautsprecher/Anrufaufnahme)
@@ -388,6 +390,10 @@ def meeting_to_json(m: Meeting) -> dict:
     out = _meeting_json(m)
     if m.language:                      # fehlt = Deutsch (wie Model.kt), leer = aus Paket/Einstellungen
         out["language"] = m.language
+    if m.protocol_language:             # wie Model.kt: nur, wenn gesetzt
+        out["protocolLanguage"] = m.protocol_language
+    if m.spoken_languages:
+        out["spokenLanguages"] = list(m.spoken_languages)
     if m.versions:                      # fehlt = keine weiteren Fassungen (ältere Dateien bleiben gleich)
         out["versions"] = [version_to_json(v) for v in m.versions]
     # neue Felder nur, wenn gesetzt: ältere Dateien bleiben Byte für Byte gleich
@@ -517,6 +523,8 @@ def meeting_from_json(o: dict) -> Meeting:
         template_chosen=bool(o.get("templateChosen")),
         template_auto=bool(o.get("templateAuto")),
         language=str(o.get("language") or ""),
+        protocol_language=str(o.get("protocolLanguage") or ""),
+        spoken_languages=[str(x) for x in (o.get("spokenLanguages") or []) if x],
         highlights=_floats(o.get("highlights")),
         notes=notes_from_json(o.get("notes")),
         phone_call=bool(o.get("phoneCall")),

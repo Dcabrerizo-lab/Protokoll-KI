@@ -167,7 +167,9 @@ data class Meeting(
     val customTemplateId: String? = null,           // eigene Vorlage (TemplateStore); unbekannt = [template]
     val templateChosen: Boolean = false,            // Vorlage ausdrücklich gewählt (keine automatische Wahl)
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
-    val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
+    val language: String = "de",                    // Besprechungssprache ("de", "en", "tr" …; "auto" bis zur Texterkennung)
+    val protocolLanguage: String = "",              // Protokollsprache fremdsprachiger Besprechungen ("" = wie [language])
+    val spokenLanguages: List<String> = emptyList(), // Sprachwechsel: alle erkannten Sprachen (Redezeit absteigend), sonst leer
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
     val notes: List<MeetingNote> = emptyList(),     // Notizen und Fotos zu Stellen der Besprechung
     val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
@@ -183,8 +185,18 @@ data class Meeting(
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
 
-    /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
-    val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
+    /**
+     * Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). Fremdsprachige Besprechungen:
+     * [protocolLanguage] (Deutsch oder Originalsprache, [de.protokollki.engine.ProtocolLanguage]).
+     */
+    val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.ProtocolLanguage.output(language, protocolLanguage)
+
+    /** Gesprochene Sprache (Spracherkennung, Transkript). */
+    val spokenLang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
+
+    /** Bei Sprachwechsel die übrigen gesprochenen Sprachen (ohne [spokenLang]), sonst leer. */
+    val otherSpokenLangs: List<de.protokollki.engine.Lang>
+        get() = spokenLanguages.mapNotNull { de.protokollki.engine.Lang.known(it) }.filter { it != spokenLang }.distinct()
 
     /** Wirksame Vorlage (eigene, falls vorhanden, sonst eingebaute). */
     val templateChoice: TemplateChoice get() = TemplateChoice(template, customTemplateId)
@@ -257,6 +269,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("templateChosen", templateChosen)
     put("templateAuto", templateAuto)
     put("language", language)
+    if (protocolLanguage.isNotEmpty()) put("protocolLanguage", protocolLanguage)
+    if (spokenLanguages.isNotEmpty()) put("spokenLanguages", spokenLanguages.toJson())
     put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
     put("notes", notesToJson(notes))
     put("phoneCall", phoneCall)
@@ -382,6 +396,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
         templateChosen = o.optBoolean("templateChosen", false),
         templateAuto = o.optBoolean("templateAuto", false),
         language = o.optString("language", "de").ifBlank { "de" },
+        protocolLanguage = o.optString("protocolLanguage", ""),
+        spokenLanguages = o.optJSONArray("spokenLanguages").strings(),
         highlights = o.optJSONArray("highlights").let { a ->
             if (a == null) emptyList()
             else (0 until a.length()).map { a.optDouble(it, Double.NaN) }.filterNot { it.isNaN() }.map { it.toFloat() }

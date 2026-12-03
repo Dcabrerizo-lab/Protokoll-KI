@@ -93,7 +93,10 @@ object ModelManager {
      * „Fachbegriffe genauer“ bleibt, solange es in den Einstellungen eingeschaltet ist.
      */
     fun deleteUnused() {
-        val files = filesOf(_state.value.set) + if (AppSettings.state.value.fachGenauer) listOf(ModelCatalog.fach) else emptyList()
+        // Sprachpaket (Türkisch, Arabisch) = dieselben Dateien wie „Fachbegriffe genauer“
+        val st = AppSettings.state.value
+        val files = filesOf(_state.value.set) + if (st.fachGenauer || Lang.needsPack(st.language) || st.language == Lang.AUTO)
+            listOf(ModelCatalog.fach) else emptyList()
         val keep = files.flatMap {
             if (it.extract.isEmpty()) listOf(it.target) else it.extract.values.toList()
         }.toSet()

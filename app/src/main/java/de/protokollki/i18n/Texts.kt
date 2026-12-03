@@ -20,6 +20,13 @@ object Texts {
     internal fun table(lang: Lang): Map<String, String>? = when (lang) {
         Lang.DE -> null
         Lang.EN -> EnTexts.map
+        Lang.TR -> TrTexts.map
+        Lang.AR -> ArTexts.map
+        Lang.RU -> RuTexts.map
+        Lang.UK -> UkTexts.map
+        Lang.PL -> PlTexts.map
+        // ohne eigene Oberfläche (nur Besprechungssprache): Export-Überschriften auf Englisch
+        Lang.FR, Lang.ES, Lang.IT -> EnTexts.map
     }
 
     fun fill(template: String, args: Array<out Any?>): String {

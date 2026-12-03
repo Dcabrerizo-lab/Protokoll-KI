@@ -20,6 +20,7 @@ from dataclasses import replace
 from . import __version__, approval, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
+from .versions import LANGUAGE_NAMES
 
 log = logging.getLogger("pkpc")
 
@@ -154,7 +155,7 @@ class App:
                             "bytes": x.download_bytes, "installed": catalog.is_installed(x)}
                            for x in catalog.EXTRAS],
             },
-            "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
+            "settings": {"language": s.language, "protocolOriginal": s.protocol_original, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
                          "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
@@ -299,7 +300,7 @@ class App:
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
-            if body.get("language") in ("de", "en", "auto"):     # Besprechungssprache
+            if body.get("language") == "auto" or body.get("language") in LANGUAGE_NAMES:     # Besprechungssprache
                 kw["language"] = body["language"]
             return m.copy(**kw)
         self.lib.update(mid, ch)
@@ -822,6 +823,7 @@ def make_handler(app: App):
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
+                                    ("protocolOriginal", "protocol_original"),
                                     ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),
                                     ("consentNote", "consent_note"), ("fachZiel", "fach_ziel"),
                                     ("gdtFolder", "gdt_folder"), ("gdtReceiver", "gdt_receiver"),

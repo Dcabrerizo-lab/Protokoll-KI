@@ -50,11 +50,12 @@ object AskEngine {
         val canAnswer = !busy && hits.isNotEmpty() && ModelManager.isInstalled(set)
         // Antwortsprache = Oberflächensprache; Deutsch bleibt unverändert
         val lang = Tr.ui
-        val en = lang == Lang.EN
+        // andere Oberflächensprachen: englische Anweisungen mit Antwort in der Oberflächensprache
+        val en = lang != Lang.DE
         _state.value = AskState(
             question = q, hits = hits, answering = canAnswer,
             progressText = if (canAnswer) Texts.t(lang, "Lade Sprachmodell …") else "",
-            answer = if (hits.isEmpty()) AskPrompt.nothingFound(en) else "",
+            answer = if (hits.isEmpty()) (if (lang.hasRules) AskPrompt.nothingFound(en) else Texts.t(lang, AskPrompt.NOTHING_FOUND)) else "",
             error = when {
                 hits.isEmpty() -> null
                 busy -> Texts.t(lang, BUSY_MESSAGE)
@@ -79,7 +80,7 @@ object AskEngine {
                 fun attempt(strict: Boolean): String {
                     val prompt = AskPrompt.build(q, top, meetings, strict, en)
                     // Zweiter Versuch ohne Zufall: gleiche Frage, gleiche Antwort
-                    val raw = model.complete(AskPrompt.system(en), prompt, 450, if (strict) 0.2f else 0.0f, null) { _, done, total ->
+                    val raw = model.complete(AskPrompt.system(lang), prompt, 450, if (strict) 0.2f else 0.0f, null) { _, done, total ->
                         if (total > 0) update { s ->
                             s.copy(progressText = Texts.t(lang, if (done < total) "Lese Fundstellen …" else "Formuliere Antwort …"))
                         }

@@ -363,7 +363,11 @@ private fun MeetingContent(
         if (code == m.language) return
         val hasProtocol = !m.summary.isEmpty || m.tasks.isNotEmpty()
         val offer = hasProtocol && canRegenerate && m.segments.isNotEmpty()
-        MeetingRepository.update(m.id) { it.copy(language = code) }
+        // Protokollsprache fremdsprachiger Besprechungen nach der Einstellung (Deutsch oder Originalsprache)
+        val protocol = de.protokollki.engine.Lang.known(code)?.let {
+            de.protokollki.engine.ProtocolLanguage.decide(it, de.protokollki.data.AppSettings.state.value.protocolOriginal)
+        } ?: ""
+        MeetingRepository.update(m.id) { it.copy(language = code, protocolLanguage = protocol) }
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             if (offer) {
@@ -741,7 +745,7 @@ private fun MeetingContent(
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text(trf("Besprechungssprache: {0}", meetingLanguageLabel(m.language))) },
+                                    text = { Text(trf("Besprechungssprache: {0}", meetingLanguagesLabel(m))) },
                                     leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null) },
                                     enabled = !busy && m.status != MeetingStatus.RECORDING,
                                     onClick = { menuOpen = false; showLanguage = true },

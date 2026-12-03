@@ -184,7 +184,7 @@ private fun PageDots(current: Int, count: Int) {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun WelcomeStep() {
     Column(
@@ -256,15 +256,16 @@ private fun WelcomeStep() {
         Spacer(Modifier.height(24.dp))
         // Sprache gleich auf der ersten Seite; gilt für App und neue Besprechungen
         val settings by AppSettings.state.collectAsStateWithLifecycle()
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val langs = de.protokollki.engine.Lang.entries
-            langs.forEachIndexed { i, l ->
-                SegmentedButton(
-                    selected = de.protokollki.engine.Lang.of(settings.uiLanguage) == l,
+        // Türkisch/Arabisch als Besprechungssprache brauchen das Sprachpaket (Hinweis unter Einstellungen > Sprache)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            de.protokollki.engine.Lang.uiLanguages.forEach { l ->
+                androidx.compose.material3.FilterChip(
+                    selected = AppSettings.uiLang(settings.uiLanguage) == l,
                     onClick = { AppSettings.update { it.copy(uiLanguage = l.code, language = l.code) } },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
+                    label = { Text(l.label, maxLines = 1) },
                     modifier = Modifier.testTag("onboardingLang_${l.code}"),
-                ) { Text(l.label, maxLines = 1) }
+                )
             }
         }
         Spacer(Modifier.height(32.dp))

@@ -162,6 +162,20 @@ CUSTOM_RULE_TAIL = """Je Abschnitt alle passenden Punkte aus dem Gespräch als v
 NO_ENTRY = "Keine Angaben."
 
 # Besprechung in einer weiteren Sprache (nicht Deutsch/Englisch): Protokoll in derselben Sprache (nur PC/Hausserver)
+# Deutsches Protokoll aus fremdsprachigem Transkript (wie ProtocolGenerator.crossLingualRule in der App)
+CROSS_LANGUAGE_RULE = "Sprache des Transkripts: %s. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+CROSS_LANGUAGES_RULE = "Sprachen des Transkripts: %s. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+
+
+def cross_language_rule(spoken: str, also: list[str] | None = None) -> str:
+    """Kopfdaten-Zeile: Transkript in [spoken] (bei Sprachwechsel auch in [also]), Protokoll auf Deutsch (wie
+    ProtocolGenerator.crossLingualRule in der App)."""
+    from .versions import language_name
+    langs = list(dict.fromkeys([spoken] + list(also or [])))
+    if len(langs) == 1:
+        return CROSS_LANGUAGE_RULE % language_name(spoken)
+    names = [language_name(x) for x in langs]
+    return CROSS_LANGUAGES_RULE % (", ".join(names[:-1]) + " und " + names[-1])
 LANGUAGE_RULE = """Sprache: Das Gespräch wurde auf %s geführt. Schreibe alle Texte im JSON ("zusammenfassung", "titel", "punkte", "beschluesse", "offene_punkte", "aufgabe") auf %s. Namen, Zahlen und Zeitangaben unverändert übernehmen."""
 
 
@@ -227,10 +241,13 @@ def compact(grammar: str) -> str:
 
 
 class ProtocolGenerator:
-    def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de"):
+    def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de", spoken: str | None = None,
+                 also_spoken: list[str] | None = None):
         self.model = model
         self.compact_json = compact_json
-        self.language = language          # Besprechungssprache: "de" (Standard) oder "en"
+        self.language = language          # Protokollsprache: "de" (Standard), "en" oder eine weitere Sprache
+        self.spoken = spoken or language  # gesprochene Sprache (Transkript); anders als language: deutsches Protokoll
+        self.also_spoken = [x for x in (also_spoken or []) if x != self.spoken]   # Sprachwechsel: weitere Sprachen
         self.summary_grammar = compact(SUMMARY_GRAMMAR) if compact_json else SUMMARY_GRAMMAR
         self.tasks_grammar = compact(TASKS_GRAMMAR) if compact_json else TASKS_GRAMMAR
 
@@ -281,6 +298,9 @@ class ProtocolGenerator:
         block = context.prompt_block(notes, segments, "de")
         if block:
             header += "\n" + block
+        if self.language == "de" and (self.spoken not in ("de", "en", "", "auto")
+                                      or any(x != "de" for x in self.also_spoken)):
+            header += "\n" + cross_language_rule(self.spoken, self.also_spoken)
         header = header.rstrip()
         head = template_head(custom_rule(custom) if custom is not None else None, header)
 
