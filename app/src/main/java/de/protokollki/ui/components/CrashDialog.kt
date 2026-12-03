@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.tr
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material3.AlertDialog
@@ -14,14 +15,13 @@ fun CrashDialog(onSend: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.BugReport, contentDescription = null) },
-        title = { Text("Protokoll KI wurde unerwartet beendet") },
+        title = { Text(tr("Protokoll KI wurde unerwartet beendet")) },
         text = {
             Text(
-                "Ihre Aufnahmen und Protokolle sind sicher. Möchten Sie uns einen technischen Bericht schicken? " +
-                    "Er enthält nur Gerät, Version und Fehlerstelle, keine Inhalte. Sie sehen ihn vor dem Senden in Ihrer E-Mail-App."
+                tr("Ihre Aufnahmen und Protokolle sind sicher. Möchten Sie uns einen technischen Bericht schicken? Er enthält nur Gerät, Version und Fehlerstelle, keine Inhalte. Sie sehen ihn vor dem Senden in Ihrer E-Mail-App.")
             )
         },
-        confirmButton = { TextButton(onClick = onSend) { Text("Bericht senden") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Nicht senden") } },
+        confirmButton = { TextButton(onClick = onSend) { Text(tr("Bericht senden")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Nicht senden")) } },
     )
 }

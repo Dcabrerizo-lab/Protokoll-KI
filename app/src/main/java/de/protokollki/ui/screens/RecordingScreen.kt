@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -141,9 +145,9 @@ fun RecordingScreen(
             runCatching { applyTemplate(context, id, AppSettings.state.value.defaultChoice, chosen = false) }
             permissionDenied = false
             startError = if (Recorder.state.value.active) null
-            else MeetingRepository.get(id)?.error ?: "Die Aufnahme konnte nicht gestartet werden."
+            else MeetingRepository.get(id)?.error ?: tr("Die Aufnahme konnte nicht gestartet werden.")
         } catch (e: Exception) {
-            startError = e.message ?: "Die Aufnahme konnte nicht gestartet werden."
+            startError = e.message ?: tr("Die Aufnahme konnte nicht gestartet werden.")
         }
     }
 
@@ -230,12 +234,12 @@ fun RecordingScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "Minimieren",
+                        contentDescription = tr("Minimieren"),
                         tint = Color.White,
                     )
                 }
                 Text(
-                    "Neue Aufnahme",
+                    tr("Neue Aufnahme"),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     modifier = Modifier.weight(1f),
@@ -254,7 +258,7 @@ fun RecordingScreen(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "Nur auf diesem Gerät",
+                        tr("Nur auf diesem Gerät"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.8f),
                     )
@@ -307,6 +311,18 @@ fun RecordingScreen(
                         onClick = { showTemplates = true },
                     )
                     Spacer(Modifier.height(10.dp))
+                    // Besprechungssprache: antippen wechselt Deutsch → Englisch → automatisch
+                    val langCode = current?.language ?: AppSettings.state.value.language
+                    LanguagePill(
+                        code = langCode,
+                        enabled = current != null,
+                        onClick = {
+                            val opts = meetingLanguageOptions(true).map { it.first }
+                            val next = opts[(opts.indexOf(langCode) + 1).mod(opts.size)]
+                            current?.let { c -> MeetingRepository.update(c.id) { it.copy(language = next) } }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
                     AgendaPill(
                         agenda = agenda,
                         formal = template.isFormal,
@@ -318,7 +334,7 @@ fun RecordingScreen(
                         LiveTranscriptPanel(live)
                     } else {
                         Text(
-                            "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden.",
+                            tr("Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center,
@@ -337,7 +353,7 @@ fun RecordingScreen(
                 ) {
                     RoundControl(
                         icon = Icons.Filled.Delete,
-                        label = "Verwerfen",
+                        label = tr("Verwerfen"),
                         enabled = rec.active,
                         onClick = { confirmDiscard = true },
                     )
@@ -345,7 +361,7 @@ fun RecordingScreen(
                     AnimatedContent(targetState = rec.paused, label = "pauseResume") { paused ->
                         RoundControl(
                             icon = if (paused) Icons.Filled.Mic else Icons.Filled.Pause,
-                            label = if (paused) "Fortsetzen" else "Pause",
+                            label = if (paused) tr("Fortsetzen") else tr("Pause"),
                             enabled = rec.active,
                             onClick = { if (paused) Recorder.resume() else Recorder.pause() },
                         )
@@ -374,16 +390,16 @@ fun RecordingScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-            title = { Text("Aufnahme verwerfen?") },
-            text = { Text("Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden.") },
+            title = { Text(tr("Aufnahme verwerfen?")) },
+            text = { Text(tr("Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden.")) },
             confirmButton = {
                 TextButton(
                     onClick = { confirmDiscard = false; discard() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Verwerfen") }
+                ) { Text(tr("Verwerfen")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Weiter aufnehmen") }
+                TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter aufnehmen")) }
             },
         )
     }
@@ -403,7 +419,7 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Live-Mitschrift · vorläufig, ohne Sprecher",
+                tr("Live-Mitschrift · vorläufig, ohne Sprecher"),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.5f),
                 modifier = Modifier.weight(1f),
@@ -412,7 +428,7 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
             )
             state.pausedReason?.let {
                 Text(
-                    "pausiert: $it",
+                    trf("pausiert: {0}", it),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.5f),
                     maxLines = 1,
@@ -438,7 +454,7 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
-                state.text.ifEmpty { "Der Text erscheint nach etwa einer halben Minute …" },
+                state.text.ifEmpty { tr("Der Text erscheint nach etwa einer halben Minute …") },
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = if (state.text.isEmpty()) 0.45f else 0.72f),
                 modifier = Modifier
@@ -478,9 +494,9 @@ private fun StatusPill(active: Boolean, paused: Boolean) {
         Spacer(Modifier.width(8.dp))
         Text(
             when {
-                !active -> "Wird gestartet …"
-                paused -> "Pausiert"
-                else -> "Aufnahme läuft"
+                !active -> tr("Wird gestartet …")
+                paused -> tr("Pausiert")
+                else -> tr("Aufnahme läuft")
             },
             style = MaterialTheme.typography.labelLarge,
             color = Color.White,
@@ -563,7 +579,7 @@ private fun StopControl(enabled: Boolean, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text("Fertig", style = MaterialTheme.typography.labelLarge, color = Color.White)
+        Text(tr("Fertig"), style = MaterialTheme.typography.labelLarge, color = Color.White)
     }
 }
 
@@ -593,28 +609,27 @@ private fun PermissionOrErrorView(
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            if (error != null) "Aufnahme nicht möglich" else "Mikrofon-Zugriff benötigt",
+            if (error != null) tr("Aufnahme nicht möglich") else tr("Mikrofon-Zugriff benötigt"),
             style = MaterialTheme.typography.headlineSmall,
             color = Color.White,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            error ?: ("Um Besprechungen aufzunehmen, braucht Protokoll KI Zugriff auf das Mikrofon. " +
-                "Die Aufnahme wird ausschließlich auf diesem Gerät gespeichert und verarbeitet."),
+            error ?: (tr("Um Besprechungen aufzunehmen, braucht Protokoll KI Zugriff auf das Mikrofon. Die Aufnahme wird ausschließlich auf diesem Gerät gespeichert und verarbeitet.")),
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.7f),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Erneut versuchen") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(tr("Erneut versuchen")) }
         Spacer(Modifier.height(8.dp))
         if (error == null) {
             OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("App-Einstellungen öffnen", color = Color.White)
+                Text(tr("App-Einstellungen öffnen"), color = Color.White)
             }
         }
-        TextButton(onClick = onBack) { Text("Zurück", color = Color.White.copy(alpha = 0.8f)) }
+        TextButton(onClick = onBack) { Text(tr("Zurück"), color = Color.White.copy(alpha = 0.8f)) }
     }
 }
 
@@ -632,13 +647,35 @@ private fun TemplatePill(template: TemplateChoice, enabled: Boolean, onClick: ()
         Icon(templateIcon(template), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(
-            "Vorlage: ${template.label}",
+            trf("Vorlage: {0}", tr(template.label)),
             style = MaterialTheme.typography.labelLarge,
             color = Color.White,
         )
         Icon(
-            Icons.Filled.ArrowDropDown, contentDescription = "Vorlage ändern",
+            Icons.Filled.ArrowDropDown, contentDescription = tr("Vorlage ändern"),
             tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** Besprechungssprache der laufenden Aufnahme: „Besprechungssprache: Deutsch“. */
+@Composable
+private fun LanguagePill(code: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .testTag("recordingLanguage"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Translate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            trf("Besprechungssprache: {0}", meetingLanguageLabel(code)),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White,
         )
     }
 }
@@ -664,9 +701,9 @@ private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, 
             Spacer(Modifier.width(8.dp))
             Text(
                 when (agenda.size) {
-                    0 -> if (formal) "Sitzungsdaten & Tagesordnung" else "Tagesordnung hinzufügen"
-                    1 -> "Tagesordnung · 1 TOP"
-                    else -> "Tagesordnung · ${agenda.size} TOPs"
+                    0 -> if (formal) tr("Sitzungsdaten & Tagesordnung") else tr("Tagesordnung hinzufügen")
+                    1 -> tr("Tagesordnung · 1 TOP")
+                    else -> trf("Tagesordnung · {0} TOPs", agenda.size)
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White,
@@ -686,7 +723,7 @@ private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, 
             }
             if (agenda.size > 3) {
                 Text(
-                    "… und ${agenda.size - 3} weitere",
+                    trf("… und {0} weitere", agenda.size - 3),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.5f),
                 )

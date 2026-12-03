@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.trf
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -34,12 +35,18 @@ val UiScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 enum class DueState { NONE, OVERDUE, TODAY, SOON, LATER }
 
 private val DueDateRegex = Regex("""(\d{1,2})\.(\d{1,2})\.(\d{4})""")
+private val DueDateEnRegex = Regex("""(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* (\d{4})""")
+private val EnMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-/** Liest ein Datum „dd.MM.yyyy“ (auch „d.M.yyyy“) aus einem Fälligkeitstext; Tagesbeginn in Millis. */
+/**
+ * Liest ein Datum „dd.MM.yyyy“ (auch „d.M.yyyy“) oder englisch „27 Nov 2026“ (englische Besprechungen) aus einem
+ * Fälligkeitstext; Tagesbeginn in Millis.
+ */
 fun parseDueDate(due: String): Long? {
-    val match = DueDateRegex.find(due) ?: return null
+    val en = DueDateEnRegex.find(due)
+    val match = en ?: DueDateRegex.find(due) ?: return null
     val d = match.groupValues[1].toIntOrNull() ?: return null
-    val mo = match.groupValues[2].toIntOrNull() ?: return null
+    val mo = (if (en != null) EnMonths.indexOf(en.groupValues[2]) + 1 else match.groupValues[2].toIntOrNull()) ?: return null
     val y = match.groupValues[3].toIntOrNull() ?: return null
     if (d !in 1..31 || mo !in 1..12 || y < 2000) return null
     return runCatching {

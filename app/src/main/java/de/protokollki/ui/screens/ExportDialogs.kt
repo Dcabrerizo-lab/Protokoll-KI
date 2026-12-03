@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -83,9 +85,8 @@ import java.util.concurrent.CancellationException
 import kotlin.math.min
 
 /** Hinweis im Teilen-Dialog der Aufnahme (Audio lässt sich nicht schwärzen). */
-const val AUDIO_PRIVACY_HINT =
-    "Die Aufnahme enthält die Stimmen aller Beteiligten und lässt sich nicht anonymisieren. " +
-        "Teilen Sie sie nur, wenn alle einverstanden sind und es datenschutzrechtlich zulässig ist."
+val AUDIO_PRIVACY_HINT get() =
+    tr("Die Aufnahme enthält die Stimmen aller Beteiligten und lässt sich nicht anonymisieren. Teilen Sie sie nur, wenn alle einverstanden sind und es datenschutzrechtlich zulässig ist.")
 
 /**
  * Exportiert im Hintergrund und öffnet danach das Teilen-Menü; Fehler als Toast.
@@ -101,9 +102,9 @@ fun shareExtraAsync(
     scope.launch {
         try {
             val file = withContext(Dispatchers.IO) { Exporter.exportExtra(context, m, f, anonymized) }
-            Exporter.shareFile(context, file, f.mime, file.nameWithoutExtension, "Teilen")
+            Exporter.shareFile(context, file, f.mime, file.nameWithoutExtension, tr("Teilen"))
         } catch (e: Exception) {
-            Toast.makeText(context, "Export fehlgeschlagen: ${e.message ?: "unbekannter Fehler"}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -132,20 +133,20 @@ fun MindmapDialog(m: Meeting, onDismiss: () -> Unit) {
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
                     TopAppBar(
-                        title = { Text("Mindmap") },
+                        title = { Text(tr("Mindmap")) },
                         navigationIcon = {
                             IconButton(onClick = onDismiss) {
-                                Icon(Icons.Filled.Close, contentDescription = "Schließen")
+                                Icon(Icons.Filled.Close, contentDescription = tr("Schließen"))
                             }
                         },
                         actions = {
                             Box {
                                 IconButton(onClick = { shareMenu = true }, enabled = !model.isEmpty) {
-                                    Icon(Icons.Filled.Share, contentDescription = "Mindmap teilen")
+                                    Icon(Icons.Filled.Share, contentDescription = tr("Mindmap teilen"))
                                 }
                                 DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
                                     DropdownMenuItem(
-                                        text = { Text("Anonymisiert") },
+                                        text = { Text(tr("Anonymisiert")) },
                                         leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
                                         trailingIcon = {
                                             Switch(checked = anonymized, onCheckedChange = { anonymized = it },
@@ -156,7 +157,7 @@ fun MindmapDialog(m: Meeting, onDismiss: () -> Unit) {
                                     HorizontalDivider()
                                     for (f in listOf(ExtraFormat.MINDMAP_PNG, ExtraFormat.MINDMAP_SVG)) {
                                         DropdownMenuItem(
-                                            text = { Text(if (anonymized) "${f.label} (anonymisiert)" else f.label) },
+                                            text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
                                             leadingIcon = { Icon(Icons.Filled.Image, contentDescription = null) },
                                             onClick = {
                                                 shareMenu = false
@@ -174,7 +175,7 @@ fun MindmapDialog(m: Meeting, onDismiss: () -> Unit) {
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     if (model.isEmpty) {
                         Text(
-                            "Für eine Mindmap fehlen noch Themen, Beschlüsse oder Aufgaben.",
+                            tr("Für eine Mindmap fehlen noch Themen, Beschlüsse oder Aufgaben."),
                             modifier = Modifier.align(Alignment.Center).padding(24.dp),
                             style = MaterialTheme.typography.bodyLarge,
                         )
@@ -237,7 +238,7 @@ private fun MindmapCanvas(m: Meeting, model: MindmapModel) {
             onDispose { }
         }
 
-        val description = "Mindmap „${model.title}“ mit ${model.branches.size} Ästen: " +
+        val description = trf("Mindmap „{0}“ mit {1} Ästen: ", model.title, model.branches.size) +
             model.branches.joinToString(", ") { it.title }
         Canvas(
             Modifier
@@ -270,13 +271,13 @@ private fun MindmapCanvas(m: Meeting, model: MindmapModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SmallFloatingActionButton(onClick = { zoomBy(1.4f) }) {
-                Icon(Icons.Filled.Add, contentDescription = "Vergrößern")
+                Icon(Icons.Filled.Add, contentDescription = tr("Vergrößern"))
             }
             SmallFloatingActionButton(onClick = { zoomBy(1 / 1.4f) }) {
-                Icon(Icons.Filled.Remove, contentDescription = "Verkleinern")
+                Icon(Icons.Filled.Remove, contentDescription = tr("Verkleinern"))
             }
             SmallFloatingActionButton(onClick = { fit() }) {
-                Icon(Icons.Filled.FitScreen, contentDescription = "Einpassen")
+                Icon(Icons.Filled.FitScreen, contentDescription = tr("Einpassen"))
             }
         }
     }
@@ -307,13 +308,13 @@ fun AudioShareDialog(m: Meeting, onDismiss: () -> Unit) {
                 val file = withContext(Dispatchers.IO) {
                     Exporter.exportAudio(context, m, format, progress = { p -> progress = p }, cancelled = { cancel.get() })
                 }
-                Exporter.shareFile(context, file, format.mime, m.title.ifBlank { "Aufnahme" }, "Aufnahme teilen")
+                Exporter.shareFile(context, file, format.mime, m.title.ifBlank { tr("Aufnahme") }, tr("Aufnahme teilen"))
                 onDismiss()
             } catch (e: CancellationException) {
                 running = false
             } catch (e: Exception) {
                 running = false
-                Toast.makeText(context, e.message ?: "Audio-Export fehlgeschlagen", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, e.message ?: tr("Audio-Export fehlgeschlagen"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -321,7 +322,7 @@ fun AudioShareDialog(m: Meeting, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (!running) onDismiss() },
         icon = { Icon(Icons.Filled.AudioFile, contentDescription = null) },
-        title = { Text("Aufnahme teilen") },
+        title = { Text(tr("Aufnahme teilen")) },
         text = {
             Column {
                 Text(
@@ -343,7 +344,7 @@ fun AudioShareDialog(m: Meeting, onDismiss: () -> Unit) {
                             RadioButton(selected = format == f, onClick = null, enabled = !running)
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text(f.label, style = MaterialTheme.typography.bodyLarge)
+                                Text(tr(f.label), style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     f.hint,
                                     style = MaterialTheme.typography.bodySmall,
@@ -356,8 +357,8 @@ fun AudioShareDialog(m: Meeting, onDismiss: () -> Unit) {
                 if (running) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        if (format == AudioFormat.M4A) "Wird umgewandelt … ${(progress * 100).toInt()} %"
-                        else "Wird vorbereitet … ${(progress * 100).toInt()} %",
+                        if (format == AudioFormat.M4A) trf("Wird umgewandelt … {0} %", (progress * 100).toInt())
+                        else trf("Wird vorbereitet … {0} %", (progress * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -366,12 +367,12 @@ fun AudioShareDialog(m: Meeting, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { start() }, enabled = !running) { Text("Teilen") }
+            TextButton(onClick = { start() }, enabled = !running) { Text(tr("Teilen")) }
         },
         dismissButton = {
             TextButton(onClick = {
                 if (running) cancel.set(true) else onDismiss()
-            }) { Text("Abbrechen") }
+            }) { Text(tr("Abbrechen")) }
         },
     )
 }

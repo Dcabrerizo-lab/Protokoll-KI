@@ -176,7 +176,7 @@ def sections_grammar(sections: list[Section]) -> str:
     return SUMMARY_GRAMMAR.replace(themen, rule)
 
 
-def align_sections(s: Summary, sections: list[Section]) -> Summary:
+def align_sections(s: Summary, sections: list[Section], no_entry: str = NO_ENTRY) -> Summary:
     """Themen in die Abschnitte der Vorlage bringen; leere Abschnitte mit NO_ENTRY, weitere Themen danach."""
     def key(t: str) -> str:
         return t.lower().strip().rstrip(":.").strip()
@@ -193,7 +193,7 @@ def align_sections(s: Summary, sections: list[Section]) -> Summary:
             if p.strip():
                 points[i].append(p)
                 refs[i].append(t.refs[j] if j < len(t.refs) else -1)
-    fixed = [Topic(sec.title, points[i] or [NO_ENTRY], refs[i] if points[i] else [-1])
+    fixed = [Topic(sec.title, points[i] or [no_entry], refs[i] if points[i] else [-1])
              for i, sec in enumerate(sections)]
     return Summary(s.overview, fixed + rest, s.decisions, s.open_points, s.decision_refs, s.open_point_refs)
 
@@ -213,9 +213,10 @@ def compact(grammar: str) -> str:
 
 
 class ProtocolGenerator:
-    def __init__(self, model: TextModel, compact_json: bool = False):
+    def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de"):
         self.model = model
         self.compact_json = compact_json
+        self.language = language          # Besprechungssprache: "de" (Standard) oder "en"
         self.summary_grammar = compact(SUMMARY_GRAMMAR) if compact_json else SUMMARY_GRAMMAR
         self.tasks_grammar = compact(TASKS_GRAMMAR) if compact_json else TASKS_GRAMMAR
 
@@ -228,6 +229,10 @@ class ProtocolGenerator:
         agenda = agenda or []
         open_tasks = open_tasks or []
         vocabulary = vocabulary or []
+        if self.language == "en":
+            from . import english
+            return english.generate(self, title, date_millis, segments, speakers, want_summary, agenda, open_tasks,
+                                    template, vocabulary, custom, progress)
         names = {s.id: s.name for s in speakers}
 
         def name_of(i: int) -> str:

@@ -1,5 +1,6 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.tr
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -118,18 +119,18 @@ private fun RecordingCard(recordingThis: Boolean, onOpenRecording: () -> Unit, m
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (recordingThis) "Aufnahme läuft" else "Aufnahme wird gespeichert …",
+                    if (recordingThis) tr("Aufnahme läuft") else tr("Aufnahme wird gespeichert …"),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    if (recordingThis) "Nach dem Beenden wird die Besprechung hier verarbeitet."
-                    else "Einen Moment – die Audiodatei wird abgeschlossen.",
+                    if (recordingThis) tr("Nach dem Beenden wird die Besprechung hier verarbeitet.")
+                    else tr("Einen Moment – die Audiodatei wird abgeschlossen."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (recordingThis) {
-                Button(onClick = onOpenRecording) { Text("Öffnen") }
+                Button(onClick = onOpenRecording) { Text(tr("Öffnen")) }
             }
         }
     }
@@ -168,9 +169,9 @@ private fun ReadyCard(
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Bereit zur Verarbeitung", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Bereit zur Verarbeitung"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Transkript, Sprecher, Protokoll und Aufgaben – komplett offline.",
+                        tr("Transkript, Sprecher, Protokoll und Aufgaben – komplett offline."),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -185,7 +186,7 @@ private fun ReadyCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(16.dp), tint = cs.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
-                Text("Anzahl Teilnehmender", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                Text(tr("Anzahl Teilnehmender"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
             }
             Spacer(Modifier.height(6.dp))
             SpeakerCountSelector(value = count, onChange = { count = it })
@@ -194,9 +195,9 @@ private fun ReadyCard(
                 value = names,
                 onValueChange = { names = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Namen der Teilnehmenden (optional)") },
-                placeholder = { Text("z. B. Frau Schmidt, Herr Yilmaz") },
-                supportingText = { Text("Mit Komma trennen. Verbessert Schreibweise und Zuordnung der Aufgaben.") },
+                label = { Text(tr("Namen der Teilnehmenden (optional)")) },
+                placeholder = { Text(tr("z. B. Frau Schmidt, Herr Yilmaz")) },
+                supportingText = { Text(tr("Mit Komma trennen. Verbessert Schreibweise und Zuordnung der Aufgaben.")) },
                 singleLine = false,
                 maxLines = 3,
             )
@@ -209,7 +210,7 @@ private fun ReadyCard(
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Jetzt verarbeiten")
+                    Text(tr("Jetzt verarbeiten"))
                 }
             } else {
                 OutlinedButton(
@@ -219,7 +220,7 @@ private fun ReadyCard(
                 ) {
                     Icon(Icons.Filled.CloudDownload, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Zuerst KI-Modelle herunterladen")
+                    Text(tr("Zuerst KI-Modelle herunterladen"))
                 }
             }
             if (onSendToPc != null) {
@@ -229,7 +230,7 @@ private fun ReadyCard(
                 ) {
                     Icon(Icons.Filled.Computer, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Lieber am PC auswerten")
+                    Text(tr("Lieber am PC auswerten"))
                 }
             }
         }
@@ -239,10 +240,10 @@ private fun ReadyCard(
 private data class Phase(val label: String, val icon: ImageVector)
 
 private val Phases = listOf(
-    Phase("Sprecher", Icons.Filled.RecordVoiceOver),
-    Phase("Transkription", Icons.Filled.GraphicEq),
-    Phase("Protokoll", Icons.Filled.Description),
-    Phase("Aufgaben", Icons.Filled.TaskAlt),
+    Phase(tr("Sprecher"), Icons.Filled.RecordVoiceOver),
+    Phase(tr("Transkription"), Icons.Filled.GraphicEq),
+    Phase(tr("Protokoll"), Icons.Filled.Description),
+    Phase(tr("Aufgaben"), Icons.Filled.TaskAlt),
 )
 
 /** Aktuelle Phase (0..3) aus Status und Fortschrittstext; -1 = Warteschlange. */
@@ -268,14 +269,14 @@ private fun ProcessingCard(m: Meeting, onCancel: () -> Unit, modifier: Modifier,
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (phase < 0) "In der Warteschlange" else "Wird verarbeitet …",
+                        if (phase < 0) tr("In der Warteschlange") else tr("Wird verarbeitet …"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(11.dp), tint = cs.onSurfaceVariant)
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            "Offline auf Ihrem Gerät · App darf geschlossen werden",
+                            tr("Offline auf Ihrem Gerät · App darf geschlossen werden"),
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -318,7 +319,7 @@ private fun ProcessingCard(m: Meeting, onCancel: () -> Unit, modifier: Modifier,
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) {
-                Text("Abbrechen")
+                Text(tr("Abbrechen"))
             }
         }
     }
@@ -366,7 +367,7 @@ private fun PhaseStep(phase: Phase, state: Int, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            phase.label,
+            tr(phase.label),
             style = MaterialTheme.typography.labelSmall,
             color = if (state == 0) cs.onSurfaceVariant else cs.onSurface,
             textAlign = TextAlign.Center,
@@ -384,10 +385,10 @@ private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit,
                 Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = cs.onErrorContainer)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Verarbeitung fehlgeschlagen", style = MaterialTheme.typography.titleMedium, color = cs.onErrorContainer)
+                    Text(tr("Verarbeitung fehlgeschlagen"), style = MaterialTheme.typography.titleMedium, color = cs.onErrorContainer)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        m.error ?: "Unbekannter Fehler.",
+                        m.error ?: tr("Unbekannter Fehler."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onErrorContainer,
                     )
@@ -399,7 +400,7 @@ private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit,
                     Button(onClick = onRetry) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Erneut versuchen")
+                        Text(tr("Erneut versuchen"))
                     }
                 }
             }

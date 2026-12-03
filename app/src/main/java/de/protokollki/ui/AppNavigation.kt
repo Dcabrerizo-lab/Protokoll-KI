@@ -1,5 +1,6 @@
 package de.protokollki.ui
 
+import de.protokollki.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -172,7 +173,7 @@ fun AppNavigation(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                importError = e.message ?: "Die Datei konnte nicht gelesen werden."
+                importError = e.message ?: tr("Die Datei konnte nicht gelesen werden.")
             } finally {
                 importing = false
             }
@@ -303,9 +304,9 @@ fun AppNavigation(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(40.dp))
-                    Text("Datei wird importiert …", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Datei wird importiert …"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Die Datei wird für die Offline-Verarbeitung vorbereitet.",
+                        tr("Die Datei wird für die Offline-Verarbeitung vorbereitet."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -319,7 +320,7 @@ fun AppNavigation(
         AlertDialog(
             onDismissRequest = { importError = null },
             icon = { Icon(Icons.Filled.ErrorOutline, contentDescription = null) },
-            title = { Text("Import fehlgeschlagen") },
+            title = { Text(tr("Import fehlgeschlagen")) },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { importError = null }) { Text("OK") } },
         )

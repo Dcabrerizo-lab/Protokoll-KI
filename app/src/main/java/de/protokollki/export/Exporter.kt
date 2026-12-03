@@ -8,6 +8,8 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
+import de.protokollki.i18n.Texts
+import de.protokollki.i18n.tr
 import de.protokollki.privacy.Redactor
 import java.io.File
 import java.io.FileOutputStream
@@ -63,7 +65,8 @@ object Exporter {
         val tmp = File(dir, file.name + ".tmp")
         try {
             when (f) {
-                ExportFormat.PDF -> ProtocolPdf.write(blocks, src.title.ifBlank { "Protokoll" }, tmp)
+                ExportFormat.PDF -> ProtocolPdf.write(blocks, src.title.ifBlank { Texts.t(src.lang, "Protokoll") }, tmp,
+                    Texts.t(src.lang, "Seite {0} von {1}"))
                 ExportFormat.DOCX -> FileOutputStream(tmp).use { DocxWriter.write(blocks, it) }
                 ExportFormat.MARKDOWN -> tmp.writeText(renderMarkdown(blocks), Charsets.UTF_8)
                 ExportFormat.TEXT -> tmp.writeText(renderPlainText(blocks), Charsets.UTF_8)
@@ -111,7 +114,7 @@ object Exporter {
     fun shareExtra(context: Context, m: Meeting, f: ExtraFormat, anonymized: Boolean = false) {
         val src = prepare(m, anonymized)
         val file = writeExtra(context, src, f, anonymized)
-        shareFile(context, file, f.mime, src.title, "Teilen")
+        shareFile(context, file, f.mime, src.title, tr("Teilen"))
     }
 
     /**
@@ -147,7 +150,7 @@ object Exporter {
         val src = prepare(m, anonymized)
         val file = writeExport(context, src, f, anonymized)
         // Betreff ebenfalls aus dem (ggf. geschwärzten) Titel – sonst stünde der Name doch in der Mail
-        shareFile(context, file, f.mime, src.title, "Protokoll teilen")
+        shareFile(context, file, f.mime, src.title, tr("Protokoll teilen"))
     }
 
     /** Protokoll als Klartext (z. B. für die Zwischenablage), optional anonymisiert. */

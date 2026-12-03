@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -101,13 +103,13 @@ fun TitleDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit
     var text by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Titel ändern") },
+        title = { Text(tr("Titel ändern")) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                label = { Text("Titel der Besprechung") },
+                label = { Text(tr("Titel der Besprechung")) },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done,
@@ -116,9 +118,9 @@ fun TitleDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("Speichern") }
+            TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text(tr("Speichern")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -153,8 +155,8 @@ fun SpeakerDialog(
                     value = name,
                     onValueChange = { name = it; if (it.isNotBlank()) mergeInto = null },
                     singleLine = true,
-                    label = { Text("Name") },
-                    placeholder = { Text("z. B. Anna Schmidt") },
+                    label = { Text(tr("Name")) },
+                    placeholder = { Text(tr("z. B. Anna Schmidt")) },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
                         imeAction = ImeAction.Done,
@@ -171,7 +173,7 @@ fun SpeakerDialog(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "Automatisch an der Stimme erkannt",
+                            tr("Automatisch an der Stimme erkannt"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -200,11 +202,11 @@ fun SpeakerDialog(
                         Spacer(Modifier.width(4.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Stimme für künftige Besprechungen merken",
+                                tr("Stimme für künftige Besprechungen merken"),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
-                                "Die Person wird dann automatisch mit Namen erkannt.",
+                                tr("Die Person wird dann automatisch mit Namen erkannt."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -222,11 +224,11 @@ fun SpeakerDialog(
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Mit anderer Person zusammenführen", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Mit anderer Person zusammenführen"), style = MaterialTheme.typography.titleSmall)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Falls die KI eine Person fälschlich doppelt erkannt hat.",
+                        tr("Falls die KI eine Person fälschlich doppelt erkannt hat."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -252,9 +254,9 @@ fun SpeakerDialog(
                     else onRename(name.trim(), canRememberVoice && rememberVoice)
                 },
                 enabled = target != null || name.isNotBlank(),
-            ) { Text(if (target != null) "Zusammenführen" else "Speichern") }
+            ) { Text(if (target != null) tr("Zusammenführen") else tr("Speichern")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -299,7 +301,7 @@ fun ReassignSegmentDialog(
     val newId = (people.maxOfOrNull { it.first } ?: -1) + 1
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sprecher ändern") },
+        title = { Text(tr("Sprecher ändern")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
@@ -329,14 +331,14 @@ fun ReassignSegmentDialog(
                         ) {
                             Icon(Icons.Filled.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
-                            Text("Neue Person (Person ${newId + 1})", style = MaterialTheme.typography.bodyLarge)
+                            Text(trf("Neue Person (Person {0})", newId + 1), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -350,7 +352,7 @@ fun SpeakerCountSelector(value: Int, onChange: (Int) -> Unit, modifier: Modifier
         FilterChip(
             selected = value == 0,
             onClick = { onChange(0) },
-            label = { Text("Automatisch") },
+            label = { Text(tr("Automatisch")) },
         )
         (2..8).forEach { n ->
             FilterChip(
@@ -373,11 +375,11 @@ fun SpeakerCountDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Groups, contentDescription = null) },
-        title = { Text(if (retranscribe) "Neu transkribieren" else "Aufnahme verarbeiten") },
+        title = { Text(if (retranscribe) tr("Neu transkribieren") else tr("Aufnahme verarbeiten")) },
         text = {
             Column(Modifier.heightIn(max = 400.dp)) {
                 Text(
-                    "Wie viele Personen haben gesprochen? Eine genaue Angabe verbessert die Sprechererkennung.",
+                    tr("Wie viele Personen haben gesprochen? Eine genaue Angabe verbessert die Sprechererkennung."),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(14.dp))
@@ -385,7 +387,7 @@ fun SpeakerCountDialog(
                 if (retranscribe) {
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Transkript, Sprecherzuordnung, Namen und Protokoll werden komplett neu erstellt.",
+                        tr("Transkript, Sprecherzuordnung, Namen und Protokoll werden komplett neu erstellt."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -394,9 +396,9 @@ fun SpeakerCountDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(count) }) {
-                Text(if (retranscribe) "Neu transkribieren" else "Verarbeiten")
+                Text(if (retranscribe) tr("Neu transkribieren") else tr("Verarbeiten"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Abbrechen")) } },
     )
 }

@@ -127,7 +127,11 @@ data class Meeting(
     val customTemplateId: String? = null,           // eigene Vorlage (TemplateStore); unbekannt = [template]
     val templateChosen: Boolean = false,            // Vorlage ausdrücklich gewählt (keine automatische Wahl)
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
+    val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
 ) {
+    /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
+    val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
+
     /** Wirksame Vorlage (eigene, falls vorhanden, sonst eingebaute). */
     val templateChoice: TemplateChoice get() = TemplateChoice(template, customTemplateId)
 
@@ -163,6 +167,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("customTemplateId", customTemplateId)
     put("templateChosen", templateChosen)
     put("templateAuto", templateAuto)
+    put("language", language)
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -263,6 +268,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         customTemplateId = if (o.isNull("customTemplateId")) null else o.optString("customTemplateId").ifBlank { null },
         templateChosen = o.optBoolean("templateChosen", false),
         templateAuto = o.optBoolean("templateAuto", false),
+        language = o.optString("language", "de").ifBlank { "de" },
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)

@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -99,18 +101,18 @@ fun LazyListScope.summaryItems(
         item(key = "sumEmpty") {
             EmptyState(
                 icon = Icons.Filled.AutoAwesome,
-                title = if (m.isBusy) "Protokoll wird erstellt …" else "Noch keine Zusammenfassung",
+                title = if (m.isBusy) tr("Protokoll wird erstellt …") else tr("Noch keine Zusammenfassung"),
                 message = when {
-                    m.isBusy -> "Die KI arbeitet gerade offline auf Ihrem Gerät. Das Ergebnis erscheint hier automatisch."
-                    m.segments.isEmpty() -> "Sobald das Transkript fertig ist, entsteht hier das Ergebnisprotokoll mit Themen, Beschlüssen und offenen Punkten."
-                    else -> "Für diese Besprechung gibt es noch kein Ergebnisprotokoll."
+                    m.isBusy -> tr("Die KI arbeitet gerade offline auf Ihrem Gerät. Das Ergebnis erscheint hier automatisch.")
+                    m.segments.isEmpty() -> tr("Sobald das Transkript fertig ist, entsteht hier das Ergebnisprotokoll mit Themen, Beschlüssen und offenen Punkten.")
+                    else -> tr("Für diese Besprechung gibt es noch kein Ergebnisprotokoll.")
                 },
                 action = if (canGenerate && m.segments.isNotEmpty() && !m.isBusy) {
                     {
                         FilledTonalButton(onClick = onGenerate) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Zusammenfassung erstellen")
+                            Text(tr("Zusammenfassung erstellen"))
                         }
                     }
                 } else null,
@@ -128,20 +130,20 @@ fun LazyListScope.summaryItems(
                 OutlinedButton(onClick = onOpenMindmap) {
                     Icon(Icons.Filled.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Als Mindmap anzeigen")
+                    Text(tr("Als Mindmap anzeigen"))
                 }
             }
         }
     }
     if (s.topics.isNotEmpty()) {
         item(key = "topicsHeader") {
-            SectionHeader("Themen", icon = Icons.Filled.Topic, modifier = ItemPadding.padding(top = 12.dp))
+            SectionHeader(tr("Themen"), icon = Icons.Filled.Topic, modifier = ItemPadding.padding(top = 12.dp))
         }
         itemsIndexed(s.topics, key = { i, _ -> "topic_$i" }) { i, t -> TopicCard(i + 1, t, m, onCite) }
     }
     if (s.decisions.isNotEmpty()) {
         item(key = "decHeader") {
-            SectionHeader("Beschlüsse", icon = Icons.Filled.Gavel, modifier = ItemPadding.padding(top = 12.dp))
+            SectionHeader(tr("Beschlüsse"), icon = Icons.Filled.Gavel, modifier = ItemPadding.padding(top = 12.dp))
         }
         item(key = "decisions") {
             NumberedCard(s.decisions, MaterialTheme.colorScheme.primary, s.decisionRefs, m, onCite)
@@ -149,7 +151,7 @@ fun LazyListScope.summaryItems(
     }
     if (s.openPoints.isNotEmpty()) {
         item(key = "openHeader") {
-            SectionHeader("Offene Punkte", icon = Icons.Filled.Flag, modifier = ItemPadding.padding(top = 12.dp))
+            SectionHeader(tr("Offene Punkte"), icon = Icons.Filled.Flag, modifier = ItemPadding.padding(top = 12.dp))
         }
         item(key = "openPoints") {
             BulletCard(s.openPoints, MaterialTheme.colorScheme.tertiary, s.openPointRefs, m, onCite)
@@ -179,7 +181,7 @@ private fun OverviewCard(text: String) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Überblick",
+                    tr("Überblick"),
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.onPrimaryContainer,
                 )
@@ -328,9 +330,9 @@ fun LazyListScope.transcriptItems(
         item(key = "trEmpty") {
             EmptyState(
                 icon = Icons.Filled.Forum,
-                title = if (m.isBusy) "Transkript entsteht …" else "Noch kein Transkript",
-                message = if (m.isBusy) "Die Sprache wird gerade offline in Text umgewandelt."
-                else "Verarbeiten Sie die Aufnahme, um ein Transkript mit Sprechern zu erhalten.",
+                title = if (m.isBusy) tr("Transkript entsteht …") else tr("Noch kein Transkript"),
+                message = if (m.isBusy) tr("Die Sprache wird gerade offline in Text umgewandelt.")
+                else tr("Verarbeiten Sie die Aufnahme, um ein Transkript mit Sprechern zu erhalten."),
             )
         }
         return
@@ -348,9 +350,8 @@ fun LazyListScope.transcriptItems(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                if (imported) "Originaltext · ${m.segments.size} Absätze · importiert aus ${m.importedFrom}"
-                else (if (verbatim) "Wortprotokoll · " else "") + "${m.segments.size} Redebeiträge · " +
-                    "Tippen zum Abspielen, lange drücken zum Ändern des Sprechers",
+                if (imported) trf("Originaltext · {0} Absätze · importiert aus {1}", m.segments.size, m.importedFrom)
+                else (if (verbatim) tr("Wortprotokoll · ") else "") + trf("{0} Redebeiträge · Tippen zum Abspielen, lange drücken zum Ändern des Sprechers", m.segments.size),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -466,8 +467,8 @@ fun LazyListScope.taskItems(
     if (m.tasks.isEmpty() && m.followUps.isNotEmpty()) {
         item(key = "taskNone") {
             Text(
-                if (m.isBusy) "Neue Aufgaben werden ermittelt …"
-                else "In dieser Besprechung wurden keine neuen Aufgaben vereinbart.",
+                if (m.isBusy) tr("Neue Aufgaben werden ermittelt …")
+                else tr("In dieser Besprechung wurden keine neuen Aufgaben vereinbart."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = ItemPadding.padding(top = 8.dp),
@@ -479,9 +480,9 @@ fun LazyListScope.taskItems(
         item(key = "taskEmpty") {
             EmptyState(
                 icon = Icons.Filled.TaskAlt,
-                title = if (m.isBusy) "Aufgaben werden ermittelt …" else "Keine Aufgaben erkannt",
-                message = if (m.isBusy) "Die KI sucht im Gespräch nach Vereinbarungen: wer macht was bis wann."
-                else "In dieser Besprechung wurden keine konkreten Aufgaben vereinbart.",
+                title = if (m.isBusy) tr("Aufgaben werden ermittelt …") else tr("Keine Aufgaben erkannt"),
+                message = if (m.isBusy) tr("Die KI sucht im Gespräch nach Vereinbarungen: wer macht was bis wann.")
+                else tr("In dieser Besprechung wurden keine konkreten Aufgaben vereinbart."),
             )
         }
         return
@@ -492,7 +493,7 @@ fun LazyListScope.taskItems(
         Column(ItemPadding.padding(bottom = 4.dp, top = if (m.followUps.isNotEmpty()) 12.dp else 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "$done von $total erledigt",
+                    trf("{0} von {1} erledigt", done, total),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
@@ -562,7 +563,7 @@ private fun TaskCard(task: TaskItem, onToggle: () -> Unit, source: @Composable (
                 ) {
                     MiniChip(
                         icon = Icons.Filled.Person,
-                        text = if (isOpenValue(task.owner)) "Verantwortlich: offen" else task.owner,
+                        text = if (isOpenValue(task.owner)) tr("Verantwortlich: offen") else task.owner,
                         muted = isOpenValue(task.owner),
                     )
                     DueChip(task.due, done = task.done)
@@ -597,7 +598,7 @@ private fun MiniChip(icon: ImageVector, text: String, muted: Boolean) {
 fun DueChip(due: String, done: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     if (isOpenValue(due)) {
-        MiniChip(icon = Icons.Filled.CalendarToday, text = "Termin: offen", muted = true)
+        MiniChip(icon = Icons.Filled.CalendarToday, text = tr("Termin: offen"), muted = true)
         return
     }
     val state = if (done) DueState.NONE else dueState(due)
@@ -607,8 +608,8 @@ fun DueChip(due: String, done: Boolean = false) {
         else -> cs.primaryContainer.copy(alpha = 0.7f) to cs.onPrimaryContainer
     }
     val label = when (state) {
-        DueState.OVERDUE -> "Überfällig · $due"
-        DueState.TODAY -> "Heute · $due"
+        DueState.OVERDUE -> trf("Überfällig · {0}", due)
+        DueState.TODAY -> trf("Heute · {0}", due)
         else -> due
     }
     Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
@@ -644,7 +645,7 @@ private fun AgendaCard(agenda: List<String>, onEdit: (() -> Unit)?) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Tagesordnung",
+                    tr("Tagesordnung"),
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.primary,
                     modifier = Modifier.weight(1f),
@@ -653,7 +654,7 @@ private fun AgendaCard(agenda: List<String>, onEdit: (() -> Unit)?) {
                     TextButton(onClick = onEdit) {
                         Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Bearbeiten")
+                        Text(tr("Bearbeiten"))
                     }
                 } else {
                     Spacer(Modifier.height(40.dp))
@@ -694,13 +695,13 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                 Icon(Icons.Filled.History, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Aus früheren Besprechungen",
+                    tr("Aus früheren Besprechungen"),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
                 val doneCount = m.followUps.count { it.done }
                 Text(
-                    "$doneCount von ${m.followUps.size} erledigt",
+                    trf("{0} von {1} erledigt", doneCount, m.followUps.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = cs.onSurfaceVariant,
                 )
@@ -717,7 +718,7 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                 ) {
                     Icon(
                         if (fu.done) Icons.Filled.CheckCircle else Icons.Filled.Schedule,
-                        contentDescription = if (fu.done) "erledigt" else "offen",
+                        contentDescription = if (fu.done) tr("erledigt") else tr("offen"),
                         tint = if (fu.done) success else WarningAmber,
                         modifier = Modifier.padding(top = 2.dp).size(18.dp),
                     )
@@ -730,10 +731,10 @@ private fun FollowUpCard(m: Meeting, onCite: (Int) -> Unit, onOpenMeeting: (Stri
                         )
                         Spacer(Modifier.height(2.dp))
                         val owner = if (isOpenValue(fu.owner)) "" else "${fu.owner} · "
-                        val from = if (origin != null) "aus „${origin.title}“ vom ${formatDateShort(origin.createdAt)}"
-                        else "aus einer gelöschten Besprechung"
+                        val from = if (origin != null) trf("aus „{0}“ vom {1}", origin.title, formatDateShort(origin.createdAt))
+                        else tr("aus einer gelöschten Besprechung")
                         Text(
-                            (if (fu.done) "✓ erledigt · " else "offen · ") + owner + from,
+                            (if (fu.done) tr("✓ erledigt · ") else tr("offen · ")) + owner + from,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (fu.done) success else cs.onSurfaceVariant,
                         )

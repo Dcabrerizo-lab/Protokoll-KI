@@ -1,5 +1,7 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -120,13 +122,13 @@ fun StatusChip(meeting: Meeting, modifier: Modifier = Modifier) {
     val success = successColor()
     val pct = (meeting.progress.coerceIn(0f, 1f) * 100).toInt()
     val look = when (meeting.status) {
-        MeetingStatus.RECORDING -> ChipLook("Aufnahme läuft", RecordRed.copy(alpha = 0.14f), RecordRed, Icons.Filled.FiberManualRecord, false)
-        MeetingStatus.RECORDED -> ChipLook("Nicht verarbeitet", cs.surfaceContainerHighest, cs.onSurfaceVariant, Icons.Filled.PlayCircleOutline, false)
-        MeetingStatus.QUEUED -> ChipLook("Wartet …", cs.secondaryContainer, cs.onSecondaryContainer, Icons.Filled.HourglassTop, false)
-        MeetingStatus.TRANSCRIBING -> ChipLook("Transkription $pct %", cs.primaryContainer, cs.onPrimaryContainer, null, true)
-        MeetingStatus.SUMMARIZING -> ChipLook("Protokoll $pct %", cs.primaryContainer, cs.onPrimaryContainer, null, true)
-        MeetingStatus.DONE -> ChipLook("Fertig", success.copy(alpha = 0.14f), success, Icons.Filled.CheckCircle, false)
-        MeetingStatus.ERROR -> ChipLook("Fehler", cs.errorContainer, cs.onErrorContainer, Icons.Filled.ErrorOutline, false)
+        MeetingStatus.RECORDING -> ChipLook(tr("Aufnahme läuft"), RecordRed.copy(alpha = 0.14f), RecordRed, Icons.Filled.FiberManualRecord, false)
+        MeetingStatus.RECORDED -> ChipLook(tr("Nicht verarbeitet"), cs.surfaceContainerHighest, cs.onSurfaceVariant, Icons.Filled.PlayCircleOutline, false)
+        MeetingStatus.QUEUED -> ChipLook(tr("Wartet …"), cs.secondaryContainer, cs.onSecondaryContainer, Icons.Filled.HourglassTop, false)
+        MeetingStatus.TRANSCRIBING -> ChipLook(trf("Transkription {0} %", pct), cs.primaryContainer, cs.onPrimaryContainer, null, true)
+        MeetingStatus.SUMMARIZING -> ChipLook(trf("Protokoll {0} %", pct), cs.primaryContainer, cs.onPrimaryContainer, null, true)
+        MeetingStatus.DONE -> ChipLook(tr("Fertig"), success.copy(alpha = 0.14f), success, Icons.Filled.CheckCircle, false)
+        MeetingStatus.ERROR -> ChipLook(tr("Fehler"), cs.errorContainer, cs.onErrorContainer, Icons.Filled.ErrorOutline, false)
     }
     Surface(
         modifier = modifier,
@@ -195,7 +197,7 @@ fun SectionHeader(
 
 /** Kleines „Offline“-Abzeichen (Datenschutz-Versprechen). */
 @Composable
-fun OfflineBadge(modifier: Modifier = Modifier, label: String = "Offline") {
+fun OfflineBadge(modifier: Modifier = Modifier, label: String = tr("Offline")) {
     val c = successColor()
     Surface(
         modifier = modifier,

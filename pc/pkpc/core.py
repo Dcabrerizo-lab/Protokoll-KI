@@ -24,7 +24,8 @@ log = logging.getLogger("pkpc")
 
 @dataclass
 class Settings:
-    language: str = "de"
+    language: str = "de"                                # Standard-Besprechungssprache: de, en oder auto
+    ui_language: str = "de"                             # Sprache der Oberfläche
     vocabulary: list[str] = field(default_factory=list)
     organization: str = ""
     model_set: str = ""
@@ -310,15 +311,26 @@ class Processor:
                        f"Schreibe mit … {int(100 * done / total)} %")
             return not self.cancelled.is_set()
 
-        lang = self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
+        lang = self.language(mid)
         words: list = []
-        raw = tr.transcribe(samples, chunks, s.whisper, lang, on_prog, m.expected_speakers, self.vocab(mid),
-                            words_out=words)
+        raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
+                            m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():
             return
-        vocab, domain = self.vocab(mid), self.domain()
+        if lang == "auto":
+            # Sprache am erkannten Text bestimmen (Deutsch, wenn unklar)
+            from . import english
+            lang = english.detect(" ".join(g.text for g in raw[:60])) or "de"
+            self.lib.update(mid, lambda x: x.copy(language=lang))
+        # Fachwortschatz und Fachkorrektur nur für deutsche Besprechungen
+        vocab, domain = (self.vocab(mid), self.domain()) if lang == "de" else ([], [])
         segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
             if vocab or domain else raw
+        if lang == "en":   # buchstabierte Anrede, verhörte Namen nach Anrede (Teilnehmer/Wörterbuch)
+            from . import english
+            names = self.vocab(mid)
+            segs = [type(g)(g.speaker_id, g.start, g.end, english.snap_names(english.normalize_titles(g.text), names))
+                    for g in segs]
         t_asr = time.time() - t_start
         timing = {"erkennung": round(t_asr, 1), "audio": round(len(samples) / 16000, 1)}
         if fach and segs and lang == "de":
@@ -333,6 +345,12 @@ class Processor:
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
         if not segs:
             raise RuntimeError("In der Aufnahme wurde keine Sprache erkannt.")
+
+    def language(self, mid: str) -> str:
+        """Besprechungssprache: an der Besprechung, sonst aus dem Handy-Paket, sonst Einstellung ("de", "en", "auto")."""
+        m = self.lib.get(mid)
+        lang = (m.language if m else "") or self.lib.extra.get(mid, {}).get("language") or self.settings.value.language
+        return lang if lang in ("de", "en", "auto") else "de"
 
     def _fach_pass(self, mid: str, samples, words, segs, vocab, domain, base: float):
         """Zweiter Erkennungsdurchgang für Fachbegriffe (fach_zweitdurchgang.py). Fehler: Transkript wie bisher."""
@@ -403,13 +421,18 @@ class Processor:
         llm = LocalLlm(catalog.path(s.llm.name), s.context, s.no_think)
         self._llm = llm
         try:
-            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt")
+            lang = self.language(mid)
+            if lang == "auto":
+                from . import english
+                lang = english.detect(" ".join(g.text for g in m.segments[:60])) or "de"
+            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt", language=lang)
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
                 template=m.template, custom=self.lib.custom_template(m),
                 # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
-                vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain()),
+                vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain())
+                if lang == "de" else self.vocab(mid),
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
         finally:
@@ -420,7 +443,8 @@ class Processor:
         for t in res.completed:
             if self.lib.get(t.meeting_id):
                 self.lib.set_task_done(t.meeting_id, t.task_id, True,
-                                       f"Erledigt laut Besprechung „{m.title}“ vom {date_text}")
+                                       f"Done according to meeting “{m.title}” on {date_text}" if lang == "en"
+                                       else f"Erledigt laut Besprechung „{m.title}“ vom {date_text}")
         follow = [FollowUp(t.task_id, t.meeting_id, t.text, t.owner, t.task_id in done_ids,
                            res.completed_refs.get(t.task_id, -1)) for t in open_tasks]
 
@@ -439,6 +463,8 @@ class Processor:
 
     def write_outputs(self, m: Meeting) -> dict[str, str]:
         """Word, PDF, Markdown und die Datei fürs Handy in den Ergebnisordner schreiben."""
+        lang = self.language(m.id)
+        m = m.copy(language=lang if lang in ("de", "en") else "de")   # Überschriften in der Besprechungssprache
         old = self.lib.extra.get(m.id, {}).get("folder")
         folder = output_folder(m, self.docs)
         if old and Path(old).exists() and Path(old) != folder:

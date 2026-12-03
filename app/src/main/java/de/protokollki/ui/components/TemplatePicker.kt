@@ -1,5 +1,7 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -121,8 +123,8 @@ fun TemplateSheet(
     selected: TemplateChoice,
     onSelect: (TemplateChoice) -> Unit,
     onDismiss: () -> Unit,
-    title: String = "Vorlage wählen",
-    subtitle: String = "Bestimmt Gliederung und Formulierungen des Protokolls.",
+    title: String = tr("Vorlage wählen"),
+    subtitle: String = tr("Bestimmt Gliederung und Formulierungen des Protokolls."),
     onManage: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -148,15 +150,15 @@ fun TemplateSheet(
                 ProtocolTemplate.entries.forEach { t ->
                     val c = TemplateChoice(t)
                     TemplateOption(
-                        icon = templateIcon(t), label = t.label, description = t.description,
-                        formalLine = if (t.isFormal) "„${t.documentTitle}“ · mit Unterschriftsfeld" else null,
+                        icon = templateIcon(t), label = tr(t.label), description = tr(t.description),
+                        formalLine = if (t.isFormal) trf("„{0}“ · mit Unterschriftsfeld", tr(t.documentTitle)) else null,
                         selected = c.sameAs(selected), onClick = { onSelect(c) },
                     )
                 }
                 if (own.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Eigene Vorlagen",
+                        tr("Eigene Vorlagen"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -165,11 +167,11 @@ fun TemplateSheet(
                     val c = TemplateChoice.of(t)
                     val sections = t.usedSections.size
                     TemplateOption(
-                        icon = Icons.Filled.Tune, label = t.name, description = t.summaryLine,
+                        icon = Icons.Filled.Tune, label = t.name, description = tr(t.summaryLine),
                         formalLine = buildList {
-                            add("„${t.documentTitle.trim().ifEmpty { t.name }}“")
-                            if (sections > 0) add(if (sections == 1) "1 Abschnitt" else "$sections Abschnitte")
-                            if (t.signatures.any { it.isNotBlank() }) add("mit Unterschriftsfeld")
+                            add("„${tr(t.documentTitle).trim().ifEmpty { t.name }}“")
+                            if (sections > 0) add(if (sections == 1) tr("1 Abschnitt") else trf("{0} Abschnitte", sections))
+                            if (t.signatures.any { it.isNotBlank() }) add(tr("mit Unterschriftsfeld"))
                         }.joinToString(" · "),
                         selected = c.sameAs(selected), onClick = { onSelect(c) },
                     )
@@ -180,7 +182,7 @@ fun TemplateSheet(
                 TextButton(onClick = onManage) {
                     Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (own.isEmpty()) "Eigene Vorlage anlegen" else "Eigene Vorlagen verwalten")
+                    Text(if (own.isEmpty()) tr("Eigene Vorlage anlegen") else tr("Eigene Vorlagen verwalten"))
                 }
             }
         }
@@ -247,7 +249,7 @@ private fun TemplateOption(
             }
             if (selected) {
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = cs.primary)
+                Icon(Icons.Filled.CheckCircle, contentDescription = tr("Ausgewählt"), tint = cs.primary)
             }
         }
     }
@@ -271,7 +273,7 @@ fun TemplateChip(template: TemplateChoice, onClick: (() -> Unit)?, modifier: Mod
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                if (auto) "${template.label} · automatisch" else template.label,
+                if (auto) trf("{0} · automatisch", tr(template.label)) else tr(template.label),
                 style = MaterialTheme.typography.labelMedium,
                 color = cs.onSecondaryContainer,
                 maxLines = 1,
@@ -279,7 +281,7 @@ fun TemplateChip(template: TemplateChoice, onClick: (() -> Unit)?, modifier: Mod
             )
             if (onClick != null) {
                 Icon(
-                    Icons.Filled.ArrowDropDown, contentDescription = "Vorlage ändern",
+                    Icons.Filled.ArrowDropDown, contentDescription = tr("Vorlage ändern"),
                     tint = cs.onSecondaryContainer, modifier = Modifier.size(18.dp),
                 )
             }

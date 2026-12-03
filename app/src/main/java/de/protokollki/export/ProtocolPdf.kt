@@ -106,7 +106,8 @@ internal object ProtocolPdf {
 
     // ------------------------------------------------------------------ öffentlich
 
-    fun write(blocks: List<Block>, docTitle: String, file: File) {
+    /** [pageLabel]: Fußzeile mit {0} = Seite, {1} = Seitenzahl (Besprechungssprache). */
+    fun write(blocks: List<Block>, docTitle: String, file: File, pageLabel: String = "Seite {0} von {1}") {
         val p = Paints()
         val items = buildItems(blocks, p)
         val pages = paginate(items, p)
@@ -117,7 +118,7 @@ internal object ProtocolPdf {
                 val page = doc.startPage(info)
                 val c = page.canvas
                 ops.forEach { it(c) }
-                drawFooter(c, i + 1, pages.size, docTitle, p)
+                drawFooter(c, i + 1, pages.size, docTitle, p, pageLabel)
                 doc.finishPage(page)
             }
             FileOutputStream(file).use { doc.writeTo(it) }
@@ -202,7 +203,7 @@ internal object ProtocolPdf {
                     val colW = (CONTENT_W - SIGN_GAP) / 2f
                     b.lines.chunked(2).forEachIndexed { i, pair ->
                         val cells = pair.map { l ->
-                            layout(SIGNATURE_PLACE_DATE, p.signSmall, colW) to layout(l.label, p.signRole, colW)
+                            layout(b.placeDate, p.signSmall, colW) to layout(l.label, p.signRole, colW)
                         }
                         val h = SIGN_SPACE + 4f +
                             (cells.maxOfOrNull { it.first.height + 2 + it.second.height } ?: 0)
@@ -340,12 +341,12 @@ internal object ProtocolPdf {
         }
     }
 
-    private fun drawFooter(c: Canvas, page: Int, total: Int, title: String, p: Paints) {
+    private fun drawFooter(c: Canvas, page: Int, total: Int, title: String, p: Paints, pageLabel: String) {
         val y = PAGE_H - 28f
         c.drawLine(MARGIN, y - 12f, MARGIN + CONTENT_W, y - 12f, p.line)
         val left = TextUtils.ellipsize(title, p.footer, CONTENT_W * 0.65f, TextUtils.TruncateAt.END)
         c.drawText(left, 0, left.length, MARGIN, y, p.footer)
-        val label = "Seite $page von $total"
+        val label = de.protokollki.i18n.Texts.fill(pageLabel, arrayOf(page, total))
         val w = p.footer.measureText(label)
         c.drawText(label, MARGIN + CONTENT_W - w, y, p.footer)
     }

@@ -323,7 +323,11 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     ): List<Segment> {
         val totalSec = samples.size / sampleRate.toFloat()
         // Nur Fenster mit Sprache (laut Sprechererkennung) verarbeiten
-        val windows = TokenAlign.windows(totalSec) { a, b -> quietestPoint(samples, a, b) }
+        // Nicht deutsche Besprechungen: je Sprecherabschnitt ein Fenster (in festen 15–25-s-Fenstern ließ die
+        // Erkennung bei Englisch ganze Sätze anderer Stimmen aus). Deutsch unverändert.
+        val windows = if (language != "de" && chunks.isNotEmpty()) {
+            TokenAlign.turnWindows(chunks.map { it.start to it.end }, totalSec)
+        } else TokenAlign.windows(totalSec) { a, b -> quietestPoint(samples, a, b) }
             .filter { (a, b) -> chunks.isEmpty() || chunks.any { it.end > a && it.start < b } }
         // Pegelangleich wie bei der Sprechererkennung: leise Aufnahmen (Fernmikrofon) ergaben sonst fast
         // nur Fehler oder leeren Text (Messung: 91 % → 73 % Wortfehler bei -35 dBFS). Je Fenster, damit
@@ -364,6 +368,8 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         }
         liveReused = reused
         lastWords = words.toList()
+        if (live != null) Timing.report("live_fenster", "Verstärkung $asrGain, " +
+            windows.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.first, it.second) })
         if (live != null) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
         if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {

@@ -156,6 +156,116 @@ svg{flex:none}
 <div class="toast" id="toast"></div>
 <script>
 const TOKEN = "__TOKEN__";
+
+// ---------------------------------------------------------------- Sprache der Oberfläche
+// Deutsch ist Standard. Bei Englisch werden feste Texte nach jedem Zeichnen ersetzt (Text, title, placeholder).
+const EN = {
+  "Aufnehmen": "Record", "Datei öffnen": "Open file", "Offline · bleibt auf diesem PC": "Offline · stays on this PC",
+  "Alle Aufnahmen und Protokolle bleiben auf diesem PC.": "All recordings and minutes stay on this PC.",
+  "Einstellungen": "Settings", "für Windows": "for Windows", "Loslassen zum Übernehmen": "Drop to import",
+  "Noch keine Besprechungen.": "No meetings yet.", "Nimm etwas auf oder ziehe eine Datei hierher.": "Record something or drag a file here.",
+  "Abbrechen": "Cancel", "Ignorieren": "Ignore", "Übernehmen": "Import", "Neue Aufnahme vom Handy gefunden": "New recording from the phone found",
+  "KI wird eingerichtet …": "Setting up the AI …", "Anhalten": "Pause", "Einmalig: KI einrichten": "One-time: set up the AI",
+  "Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.": "One time only. After that Protokoll KI works completely without internet.",
+  "Andere Qualität wählen": "Choose other quality", "Besprechung protokollieren": "Take minutes of a meeting",
+  "Aufnehmen, Datei hineinziehen oder vom Handy schicken. Protokoll, Aufgaben und Sprecher entstehen automatisch, komplett offline.":
+    "Record, drag in a file or send it from the phone. Minutes, tasks and speakers are created automatically, completely offline.",
+  "Aufnahme hierher ziehen": "Drag recording here", "Datei auswählen": "Choose file", "Am PC aufnehmen": "Record on the PC",
+  "Mit dem Mikrofon des PCs oder einem Konferenzmikrofon. Danach wertet der PC sofort aus.": "With the PC's microphone or a conference microphone. The PC then processes it right away.",
+  "Aufnahme starten": "Start recording", "Vom Handy": "From the phone", "So geht’s": "How it works", "Ergebnis": "Result",
+  "Word und PDF landen automatisch im Ordner „Dokumente\\Protokoll KI“. Auf Wunsch zurück aufs Handy.": "Word and PDF are saved automatically in the folder “Documents\\Protokoll KI”. Back to the phone if you like.",
+  "Ordner öffnen": "Open folder", "Aufnahme läuft": "Recording", "● Aufnahme läuft": "● Recording",
+  "Die Aufnahme wird laufend gespeichert. Beim Beenden beginnt die Auswertung.": "The recording is saved continuously. Processing starts when you stop.",
+  "Pause": "Pause", "Beenden": "Stop", "Titel (optional)": "Title (optional)", "Auswertung": "Processing", "Titel": "Title",
+  "Art des Protokolls": "Type of minutes", "Vorlage": "Template", "Ort": "Place", "Leitung": "Chair", "Protokollführung": "Minute-taker",
+  "Wie viele Personen sprechen?": "How many people are speaking?", "Wenn bekannt, wird die Sprechererkennung genauer.": "If known, speaker recognition is more accurate.",
+  "Personen": "people", "Tagesordnung": "Agenda", "Protokoll erstellen": "Create minutes", "Bereit zum Auswerten": "Ready to process",
+  "Alles, was gesagt wurde, mit Namen und Uhrzeit, dazu die Aufgaben.": "Everything that was said, with names and times, plus the tasks.",
+  "Zusammenfassung, Themen, Beschlüsse, offene Punkte und Aufgaben.": "Summary, topics, decisions, open points and tasks.",
+  "Protokoll entsteht …": "Creating minutes …", "Wartet auf Verarbeitung …": "Waiting for processing …",
+  "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
+  "Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
+  "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Besprochene Themen": "Topics discussed",
+  "Beschlüsse": "Decisions", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
+  "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
+  "📝 Word öffnen": "📝 Open Word", "📄 PDF öffnen": "📄 Open PDF", "📁 Ordner": "📁 Folder", "🗺️ Mindmap": "🗺️ Mind map",
+  "📅 Termine": "📅 Dates", "💬 Untertitel": "💬 Subtitles", "📱 Zurück aufs Handy": "📱 Back to the phone", "↻ Neu erstellen": "↻ Recreate",
+  "Mindmap der Zusammenfassung (SVG, im Browser öffnen)": "Mind map of the summary (SVG, open in the browser)",
+  "Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)": "Due dates and follow-up meeting as a calendar file (Outlook, Thunderbird …)",
+  "Untertitel liegen als .srt und .vtt im Ordner": "Subtitles are in the folder as .srt and .vtt",
+  "Protokoll mit anderer Vorlage oder neu erstellen": "Recreate minutes, optionally with another template",
+  "Protokoll": "Minutes", "Transkript": "Transcript", "Aufgaben": "Tasks", "Sprecher": "Speakers",
+  "Stand offener Aufgaben aus früheren Besprechungen": "Status of open tasks from earlier meetings",
+  "Kein Transkript vorhanden.": "No transcript available.", "▶ anhören": "▶ listen",
+  "Gib den erkannten Personen Namen. Protokoll, Aufgaben, Word und PDF werden sofort angepasst.": "Name the recognised people. Minutes, tasks, Word and PDF are updated immediately.",
+  "Namen übernehmen": "Apply names", "Namen übernommen, Word und PDF aktualisiert.": "Names applied, Word and PDF updated.",
+  "Protokoll neu erstellen": "Recreate minutes",
+  "Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.": "Choose another template or type of minutes. The transcript is kept, only the minutes are rewritten.",
+  "Art": "Type", "Auch Sprecher und Transkript neu erkennen": "Also recognise speakers and transcript again", "Neu erstellen": "Recreate",
+  "Besprechung löschen?": "Delete meeting?", "Löschen": "Delete", "Aufnahme vom Handy auf den PC": "Recording from the phone to the PC",
+  "Weg 2: USB-Kabel": "Option 2: USB cable", "Download-Ordner öffnen": "Open downloads folder", "Verstanden": "Got it",
+  "Protokoll zurück aufs Handy": "Minutes back to the phone", "Schließen": "Close", "zeigen": "show", "KI-Qualität": "AI quality",
+  "aktiv": "active", "Verwenden": "Use", "Laden": "Download", "empfohlen": "recommended", "Arbeitsfeld": "Field of work",
+  "Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor.": "Activates matching terms for spelling correction (German meetings) and suggests a template.",
+  "Eigene Fachbegriffe und Namen": "Own terms and names", "Ein Begriff pro Zeile, z. B. Meier-Lüdenscheidt, SGB XI": "One term per line, e.g. Meier-Lüdenscheidt, SGB XI",
+  "Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.": "Spelled correctly in transcript and minutes and take precedence over the field of work. Terms from the phone app are included automatically.",
+  "Einrichtung": "Organisation", "erscheint in formalen Protokollen": "appears in formal minutes", "Standard-Vorlage": "Default template",
+  "Offene Aufgaben früherer Besprechungen abgleichen": "Check open tasks from earlier meetings",
+  "Download-Ordner auf Aufnahmen vom Handy prüfen": "Watch the downloads folder for recordings from the phone",
+  "Datenschutz": "Privacy", "Impressum": "Legal notice", "Open-Source-Lizenzen": "Open-source licences",
+  "Protokoll KI nutzt das Internet nur für das einmalige Laden der KI. Aufnahmen und Protokolle verlassen den PC nie.": "Protokoll KI only uses the internet to download the AI once. Recordings and minutes never leave the PC.",
+  "Ergebnisordner öffnen": "Open results folder", "Programm beenden": "Quit program", "Speichern": "Save", "Gespeichert.": "Saved.",
+  "Titel geändert.": "Title changed.", "Bitte zuerst die Aufnahme beenden.": "Please stop the recording first.",
+  "Bitte zuerst die KI einrichten.": "Please set up the AI first.", "Das hat nicht geklappt": "That did not work",
+  "Die Datei konnte nicht übernommen werden.": "The file could not be imported.", "Übertragung fehlgeschlagen.": "Transfer failed.",
+  "Aufnahme vom Handy übernommen.": "Recording from the phone imported.", "Fertiges Protokoll übernommen.": "Finished minutes imported.",
+  "Übernommen. Jetzt Vorlage wählen und „Protokoll erstellen“.": "Imported. Now choose a template and “Create minutes”.",
+  "Fertig": "Done", "Fehler": "Error", "Besprechung": "Meeting", "🎙️ am PC aufgenommen": "🎙️ recorded on the PC", "📱 vom Handy": "📱 from the phone",
+  "Das Protokoll wird auf dem Prozessor erstellt.": "The minutes are created on the processor.",
+  "Das Protokoll wird auf der Grafikkarte erstellt (schnell).": "The minutes are created on the graphics card (fast).",
+  "„empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.": "“recommended” is the fastest setting with the best quality for this PC.",
+  "Protokoll KI wurde beendet. Dieses Fenster kann geschlossen werden.": "Protokoll KI has quit. This window can be closed.",
+  "Text nicht gefunden.": "Text not found.",
+  // Arten und Vorlagen (vom Programm)
+  "Ergebnisprotokoll": "Summary minutes", "Wortprotokoll": "Verbatim minutes", "Allgemein": "General", "Für jede Art von Besprechung": "For any kind of meeting",
+  "Dienstbesprechung": "Team meeting", "Team, Organisation, Termine": "Team, organisation, dates", "Fallbesprechung": "Case review",
+  "Je Fall: Lage, Einschätzung, Maßnahmen": "Per case: situation, assessment, measures", "Übergabe": "Handover",
+  "Schicht- oder Dienstübergabe je Person": "Shift handover per person", "Vereinssitzung": "Association meeting",
+  "TOPs, Abstimmungen, Beschlussfähigkeit": "Agenda items, votes, quorum", "Betriebsrats-/MAV-Sitzung": "Works council meeting",
+  "Beschlüsse mit Abstimmung, Mitbestimmung": "Resolutions with votes, co-determination",
+  // Fortschritt
+  "Schreibe Protokoll und Aufgaben …": "Writing minutes and tasks …", "Ermittle Aufgaben …": "Finding tasks …",
+  "Prüfe Aufgaben …": "Checking tasks …", "Lade Sprachmodell …": "Loading language model …",
+  // Sprache
+  "Sprache der Oberfläche": "App language", "Standard-Besprechungssprache": "Default meeting language", "Besprechungssprache": "Meeting language",
+  "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
+  "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
+};
+let uiLang = "de";
+function T(s) { return uiLang === "en" && Object.prototype.hasOwnProperty.call(EN, s) ? EN[s] : s; }
+function translateNode(root) {
+  if (uiLang !== "en" || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.nodeValue.trim();
+    if (t && EN[t] !== undefined) n.nodeValue = n.nodeValue.replace(t, EN[t]);
+  }
+  if (root.querySelectorAll) for (const el of root.querySelectorAll("[title],[placeholder]")) {
+    for (const a of ["title", "placeholder"]) { const v = el.getAttribute(a); if (v && EN[v] !== undefined) el.setAttribute(a, EN[v]); }
+  }
+}
+new MutationObserver(ms => { if (uiLang === "en") for (const m of ms) m.addedNodes.forEach(n => translateNode(n.nodeType === 1 ? n : n.parentNode)); })
+  .observe(document.body, {childList: true, subtree: true});
+function setUiLang(l) {
+  if (l === uiLang) return;
+  uiLang = l === "en" ? "en" : "de";
+  document.documentElement.lang = uiLang;
+  if (uiLang === "en") translateNode(document.body); else { lastMain = null; location.reload(); }
+}
+function langSeg(id, cur, withAuto, onpick) {
+  const opts = [["de", "Deutsch"], ["en", "Englisch"]].concat(withAuto ? [["auto", "Automatisch erkennen"]] : []);
+  return `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" onclick="${onpick}('${k}')">${l}</button>`).join("")}</div>`;
+}
 let S = null;            // Programmzustand
 let sel = null;          // gewählte Besprechung
 let M = null;            // Details der gewählten Besprechung
@@ -307,6 +417,7 @@ function renderRecording() {
 function setupForm(m) {
   if (cfg.id !== m.id) {
     cfg = {id: m.id, title: m.title, mode: m.mode, template: m.template, speakers: m.expectedSpeakers || 0,
+            language: m.language || S.settings.language || "de",
             agenda: (m.agenda || []).join("\n"), location: m.location || "", chair: m.chair || "", minuteTaker: m.minuteTaker || ""};
   }
 }
@@ -356,6 +467,9 @@ function renderSetup(m) {
       <div class="field"><label>Ort</label><input type="text" value="${esc(cfg.location)}" oninput="cfg.location=this.value" onfocus="editing=true" onblur="editing=false"></div>
       <div class="field"><label>Leitung</label><input type="text" value="${esc(cfg.chair)}" oninput="cfg.chair=this.value" onfocus="editing=true" onblur="editing=false"></div>
       <div class="field"><label>Protokollführung</label><input type="text" value="${esc(cfg.minuteTaker)}" oninput="cfg.minuteTaker=this.value" onfocus="editing=true" onblur="editing=false"></div></div>` : ""}
+    <div class="field"><label>Besprechungssprache</label>
+      ${langSeg("fLang", cfg.language, true, "pickLang")}
+      <span class="hint">Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.</span></div>
     <div class="grid2">
       <div class="field"><label>Wie viele Personen sprechen?</label>
         <select onchange="cfg.speakers=+this.value">${[0,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${cfg.speakers === n ? "selected" : ""}>${n ? n + " Personen" : "Automatisch erkennen"}</option>`).join("")}</select>
@@ -469,6 +583,7 @@ function peopleHtml(m) {
 async function refresh() {
   try {
     S = await api("/api/state");
+    setUiLang((S.settings || {}).uiLanguage || "de");
     if (S.focus && S.focus !== lastFocus) { lastFocus = S.focus; }
     if (S.recorder.active) { sel = S.recorder.meetingId; }
     if (sel && !S.meetings.find(m => m.id === sel)) { sel = null; M = null; }
@@ -522,22 +637,25 @@ async function stopRec() {
     if (S.models.ready && j.seconds) { cfg = {}; setupForm(M); }
   }
 }
+function pickLang(l) { cfg.language = l; render(); }
 async function processNow() {
   const agenda = cfg.agenda.split("\n").map(s => s.trim()).filter(Boolean);
   await api("/api/process", {id: M.id, title: cfg.title, mode: cfg.mode, template: cfg.template, expectedSpeakers: cfg.speakers,
-    agenda, location: cfg.location, chair: cfg.chair, minuteTaker: cfg.minuteTaker});
+    agenda, location: cfg.location, chair: cfg.chair, minuteTaker: cfg.minuteTaker, language: cfg.language});
   M = null; refresh();
 }
 function regenerate() {
   modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
     <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
+    <div class="field"><label>Besprechungssprache</label><select id="rgLang">${[["de", "Deutsch"], ["en", "Englisch"]].map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
     <button class="btn primary" onclick="doRegenerate()">Neu erstellen</button></div>`);
 }
 async function doRegenerate() {
-  await api("/api/process", {id: M.id, mode: $("#rgMode").value, template: $("#rgTpl").value, summaryOnly: !$("#rgFull").checked});
+  await api("/api/process", {id: M.id, mode: $("#rgMode").value, template: $("#rgTpl").value, language: $("#rgLang").value,
+    summaryOnly: !$("#rgFull").checked});
   closeModal(); M = null; refresh();
 }
 async function openFile(kind) { await api("/api/open", {id: M.id, kind}); }
@@ -590,6 +708,10 @@ async function backToPhone() {
 async function openSettings() {
   const st = S.settings, md = S.models;
   modal(`<h2>Einstellungen</h2>
+    <div class="grid2">
+      <div class="field"><label>Sprache der Oberfläche</label><select id="stUiLang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<option value="${k}" ${(st.uiLanguage || "de") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${[["de", "Deutsch"], ["en", "Englisch"], ["auto", "Automatisch erkennen"]].map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    </div>
     <div class="field"><label>KI-Qualität</label>
       <span class="hint" style="display:block;margin-bottom:6px">Erkannt: ${esc(md.hardware)}. ${md.onGpu ? "Das Protokoll wird auf der Grafikkarte erstellt (schnell)." : "Das Protokoll wird auf dem Prozessor erstellt."} „empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.</span>
       ${md.sets.map(x => `<div class="setrow ${md.active === x.id ? "on" : ""}"><div style="flex:1"><b>${esc(x.label)}</b>${x.id === md.recommended ? ' <span class="chip">empfohlen</span>' : ""}<br><span class="muted" style="font-size:13px">${esc(x.description)} · ${gb(x.bytes)}</span></div>
@@ -663,7 +785,7 @@ async function useSet(id) { await api("/api/models/use", {set: id}); await refre
 async function saveSettings() {
   await api("/api/settings", {vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
-    trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked,
+    trackTasks: $("#stTrack").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {})});
   closeModal(); toast("Gespeichert."); refresh();
 }

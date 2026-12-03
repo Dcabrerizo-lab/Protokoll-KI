@@ -47,7 +47,12 @@ class LocalLlmModel(private val llm: LocalLlm) : TextModel {
  * Modell (Kompakt) 35 % weniger Tokens und weniger Fehler; bei Standard/Premium nur 7–10 % weniger Tokens,
  * aber zusätzliche erfundene Aufgaben. Daher nur für Kompakt.
  */
-class ProtocolGenerator(private val model: TextModel, private val compactJson: Boolean = false) {
+/**
+ * [language]: Besprechungssprache. Englisch läuft über [EnglishProtocol] (eigene Prompts und Regeln); der
+ * deutsche Ablauf und seine Prompts bleiben unverändert (Paritätstests, vorberechneter Prompt-Anfang).
+ */
+class ProtocolGenerator(private val model: TextModel, private val compactJson: Boolean = false,
+                        private val language: Lang = Lang.DE) {
     private val summaryGrammar get() = if (compactJson) compact(SUMMARY_GRAMMAR) else SUMMARY_GRAMMAR
     private val tasksGrammar get() = if (compactJson) compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
 
@@ -81,6 +86,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         custom: CustomTemplate? = null,
         progress: Progress,
     ): Result {
+        if (language == Lang.EN) return EnglishProtocol(model, compactJson).generate(title, dateMillis, segments, speakers,
+            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress)
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
         // „Allgemein“) und werden per Grammatik als feste Themen erzwungen. Eingebaute Vorlagen: wie bisher.
         val sections = custom?.usedSections.orEmpty()

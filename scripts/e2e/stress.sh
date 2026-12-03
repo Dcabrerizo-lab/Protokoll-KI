@@ -210,6 +210,7 @@ before=$(newest_meeting)
 adb shell am start -n $PKG/.MainActivity -a de.protokollki.DEBUG_IMPORT \
   --es path "/data/data/$PKG/files/in/gross.wav" --es model_set "$SET" --ez auto_process false > /dev/null
 sleep 40; shot stress-speicher-import
+info "[Speicher voll] Besprechung vorher ${before:-keine}, jetzt $(newest_meeting), App läuft: $(app_alive && echo ja || echo nein), Oberfläche: $(ui_texts | head -c 300)"
 if app_alive && [ "$(newest_meeting)" = "$before" ] && ui_has "Speicherplatz"; then pass "[Speicher voll] Import abgebrochen mit Meldung „Speicherplatz“"
 elif app_alive && [ "$(newest_meeting)" = "$before" ]; then fail "[Speicher voll] Import abgebrochen, aber ohne verständliche Meldung: $(ui_texts)"
 else fail "[Speicher voll] Import: App weg oder Besprechung trotzdem angelegt"; fi

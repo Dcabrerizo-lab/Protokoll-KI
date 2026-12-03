@@ -81,6 +81,7 @@ jobs:
           - { name: "Szenarien B · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt vereinssitzung uebergabe drei_personen_laerm drei_personen_leise" }
           - { name: "Lange Besprechung · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt lang" }
           - { name: "Modell Standard · Android 14", api: 34, set: standard, ram: 8192M, cmd: "scenarios.sh standard drei_personen vereinssitzung fallbesprechung" }
+          - { name: "Englisch · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt en_two_people en_three_people" }
           - { name: "Android 9", api: 28, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
           - { name: "Android 11", api: 30, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen uebergabe" }
           - { name: "Android 13", api: 33, set: kompakt, cmd: "scenarios.sh kompakt fallbesprechung" }

@@ -1,5 +1,6 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.tr
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,10 +54,10 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(doc.title) },
+                title = { Text(tr(doc.title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
                     }
                 },
             )

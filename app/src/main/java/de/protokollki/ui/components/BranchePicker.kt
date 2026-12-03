@@ -1,5 +1,7 @@
 package de.protokollki.ui.components
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +62,9 @@ fun brancheIcon(b: Branche): ImageVector = when (b) {
 
 /** Kurzinfo zur Branche: Anzahl Fachbegriffe und vorgeschlagene Vorlage. */
 fun brancheSummary(b: Branche, subareas: Set<Unterbereich>): String {
-    if (b == Branche.ALLGEMEIN) return "Ohne Fachwortschatz · eigene Begriffe bleiben ergänzbar"
+    if (b == Branche.ALLGEMEIN) return tr("Ohne Fachwortschatz · eigene Begriffe bleiben ergänzbar")
     val n = Branchenwortschatz.terms(b, subareas).size
-    return "$n Fachbegriffe · Vorlage „${b.template.label}“"
+    return trf("{0} Fachbegriffe · Vorlage „{1}“", n, tr(b.template.label))
 }
 
 /**
@@ -84,7 +86,7 @@ fun BrancheList(
             if (b == selected && b.subareas.isNotEmpty()) {
                 Column(Modifier.padding(start = 12.dp, end = 4.dp, bottom = 4.dp)) {
                     Text(
-                        "Unterbereiche (optional, mehrere möglich)",
+                        tr("Unterbereiche (optional, mehrere möglich)"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -95,7 +97,7 @@ fun BrancheList(
                             FilterChip(
                                 selected = on,
                                 onClick = { onSubareas(if (on) subareas - u else subareas + u) },
-                                label = { Text(u.label) },
+                                label = { Text(tr(u.label)) },
                                 leadingIcon = if (on) {
                                     { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                                 } else null,
@@ -137,19 +139,19 @@ private fun BrancheOption(b: Branche, selected: Boolean, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    b.label,
+                    tr(b.label),
                     style = MaterialTheme.typography.titleSmall,
                     color = if (selected) cs.onPrimaryContainer else cs.onSurface,
                 )
                 Text(
-                    b.description,
+                    tr(b.description),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) cs.onPrimaryContainer.copy(alpha = 0.8f) else cs.onSurfaceVariant,
                 )
             }
             if (selected) {
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.Filled.CheckCircle, contentDescription = "Ausgewählt", tint = cs.primary)
+                Icon(Icons.Filled.CheckCircle, contentDescription = tr("Ausgewählt"), tint = cs.primary)
             }
         }
     }
@@ -175,10 +177,10 @@ fun BrancheSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 16.dp),
         ) {
-            Text("Ihr Arbeitsfeld", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Ihr Arbeitsfeld"), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor.",
+                tr("Aktiviert passende Fachbegriffe für die Schreibkorrektur und schlägt eine Vorlage vor."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

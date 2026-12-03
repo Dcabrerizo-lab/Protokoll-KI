@@ -30,6 +30,8 @@ def main():
     words = first = second = 0
     for path in sorted(glob.glob(os.path.join(bb.ROOT, "scripts/e2e/scenarios/out/*.wav"))):
         name = os.path.basename(path)
+        if name.startswith("en_"):          # englische Szenarien: Fachkorrektur gilt nur für Deutsch
+            continue
         if name not in cache:
             rec = rec or fach_asr.recognizer(a.parakeet)
             x, sr = sf.read(path, dtype="float32")

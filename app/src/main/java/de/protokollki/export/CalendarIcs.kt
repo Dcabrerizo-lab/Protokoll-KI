@@ -3,6 +3,9 @@ package de.protokollki.export
 import de.protokollki.data.Meeting
 import de.protokollki.data.TaskItem
 import de.protokollki.engine.DateResolver
+import de.protokollki.engine.EnglishRules
+import de.protokollki.engine.Lang
+import de.protokollki.i18n.Texts
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -43,9 +46,14 @@ object CalendarIcs {
     fun datedTasks(m: Meeting, zone: ZoneId = ZoneId.systemDefault()): List<Pair<TaskItem, LocalDate>> {
         val day = meetingDate(m, zone)
         return m.tasks.filter { !it.done && it.text.isNotBlank() }
-            .mapNotNull { t -> DateResolver.parse(t.due, day)?.let { t to it } }
+            .mapNotNull { t -> parseDue(m, t.due, day)?.let { t to it } }
             .sortedBy { it.second }
     }
+
+    /** Frist als Datum: deutsche Angaben über [DateResolver], englische („Fri, 27 Nov 2026“) über [EnglishRules]. */
+    private fun parseDue(m: Meeting, due: String, day: LocalDate): LocalDate? =
+        if (m.lang == Lang.EN) EnglishRules.parseDate(due, day) ?: DateResolver.parse(due, day)
+        else DateResolver.parse(due, day)
 
     fun available(m: Meeting, zone: ZoneId = ZoneId.systemDefault()): Boolean =
         datedTasks(m, zone).isNotEmpty() || NextMeetingDetector.detect(m, zone) != null
@@ -58,19 +66,22 @@ object CalendarIcs {
             "PRODID:-//Protokoll KI//Protokoll KI//DE",
             "CALSCALE:GREGORIAN",
             "METHOD:PUBLISH",
-            "X-WR-CALNAME:" + escape(m.title.ifBlank { "Besprechung" }),
+            "X-WR-CALNAME:" + escape(m.title.ifBlank { Texts.t(m.lang, "Besprechung") }),
         )
+        val en = m.lang == Lang.EN
+        fun tx(de: String) = Texts.t(m.lang, de)
         val stamp = UTC_STAMP.format(now)
-        val title = m.title.ifBlank { "Besprechung" }
-        val origin = "Aus der Besprechung „$title“ vom ${GERMAN_DAY.format(meetingDate(m, zone))}."
+        val title = m.title.ifBlank { tx("Besprechung") }
+        val origin = if (en) "From the meeting “$title” on ${EN_DAY.format(meetingDate(m, zone))}."
+        else "Aus der Besprechung „$title“ vom ${GERMAN_DAY.format(meetingDate(m, zone))}."
 
         for ((t, date) in datedTasks(m, zone)) {
             val owner = t.owner.trim().takeUnless { isOpen(it) }
-            val summary = "Frist: " + t.text.trim() + (owner?.let { " – $it" } ?: "")
+            val summary = tx("Frist") + ": " + t.text.trim() + (owner?.let { " – $it" } ?: "")
             val desc = buildList {
-                add("Aufgabe: ${t.text.trim()}")
-                add("Verantwortlich: ${owner ?: "offen"}")
-                add("Frist laut Protokoll: ${t.due.trim()}")
+                add(tx("Aufgabe") + ": ${t.text.trim()}")
+                add(tx("Verantwortlich") + ": ${owner ?: tx("offen")}")
+                add(tx("Frist laut Protokoll") + ": ${t.due.trim()}")
                 add(origin)
                 add(FOOTER)
             }.joinToString("\n")
@@ -100,10 +111,11 @@ object CalendarIcs {
                 lines += "DTEND;VALUE=DATE:" + DAY.format(n.date.plusDays(1))
                 lines += "TRANSP:TRANSPARENT"
             }
-            lines += "SUMMARY:" + escape("Folgetermin: $title")
+            lines += "SUMMARY:" + escape(tx("Folgetermin") + ": $title")
             if (m.location.isNotBlank()) lines += "LOCATION:" + escape(m.location.trim())
             lines += "DESCRIPTION:" + escape(
-                "Im Protokoll erkannt: „${n.source}“\nBitte Datum und Uhrzeit prüfen.\n$origin\n$FOOTER"
+                if (en) "Found in the minutes: “${n.source}”\nPlease check date and time.\n$origin\n$FOOTER_EN"
+                else "Im Protokoll erkannt: „${n.source}“\nBitte Datum und Uhrzeit prüfen.\n$origin\n$FOOTER"
             )
             lines += "CATEGORIES:Besprechung"
             lines += "END:VEVENT"
@@ -113,6 +125,8 @@ object CalendarIcs {
     }
 
     private const val FOOTER = "Erstellt mit Protokoll KI (offline)."
+    private const val FOOTER_EN = "Created with Protokoll KI (offline)."
+    private val EN_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK)
 
     private fun isOpen(v: String) = v.isBlank() || v.equals("offen", ignoreCase = true)
 

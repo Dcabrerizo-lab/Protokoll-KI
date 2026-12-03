@@ -560,4 +560,55 @@ class UiFlowTest {
         }
         waitFor(tab("Aufgaben") and isSelected(), timeoutMs = 15_000)
     }
+
+    // ================================================================ Englische Oberfläche
+
+    @Test
+    fun englishUi_switchInSettings_translatesScreens_andMeetingLanguage() {
+        val prefs = TestEnv.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        waitFor(hasContentDescription("Einstellungen"))
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+
+        // Einstellungen > Sprache > English
+        scrollTo(hasText("Sprache der App"))
+        composeRule.onNode(hasTestTag("uiLang_en")).performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "en" }
+        assertEquals("en", prefs.getString("uiLanguage", null))
+        waitFor(hasText("App language"))
+        assertTrue(exists(hasText("Settings")))
+        assertTrue(exists(hasText("Default meeting language")))
+        assertFalse(exists(hasText("Einstellungen")))
+
+        // Standard-Besprechungssprache Englisch: neue Besprechungen übernehmen sie
+        composeRule.onNode(hasTestTag("meetLang_en")).performClick()
+        composeRule.waitUntil(5_000) { AppSettings.state.value.language == "en" }
+
+        // Startseite und Besprechung auf Englisch
+        composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
+        waitFor(hasText("Search or ask about meetings …"))
+        openMeetingEn(UI_AUDIO_TITLE)
+        assertTrue(exists(tab("Transcript")))
+
+        // Besprechungssprache der Besprechung ändern (Menü)
+        composeRule.onAllNodesWithContentDescription("More")[0].performClick()
+        waitFor(hasTestTag("meetingLanguageMenu"))
+        composeRule.onNode(hasTestTag("meetingLanguageMenu")).performClick()
+        waitFor(hasTestTag("meetLang_en"))
+        composeRule.onNode(hasTestTag("meetLang_en")).performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(seed.audio.id)?.language == "en" }
+
+        // zurück auf Deutsch: alles wieder wie vorher
+        AppSettings.update { it.copy(uiLanguage = "de", language = "de") }
+        waitFor(tab("Aufgaben"))
+        assertFalse(exists(tab("Tasks")))
+    }
+
+    /** Wie [openMeeting], wartet aber auf den englischen Reiter. */
+    private fun openMeetingEn(title: String) {
+        waitFor(hasScrollToIndexAction())
+        scrollTo(hasText(title))
+        composeRule.onNode(hasText(title) and hasClickAction()).performClick()
+        waitFor(tab("Tasks"))
+    }
 }

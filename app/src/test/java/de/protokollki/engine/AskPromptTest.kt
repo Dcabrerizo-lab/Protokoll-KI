@@ -46,4 +46,19 @@ class AskPromptTest {
         assertTrue(!p.contains(AskPrompt.NOTHING_FOUND))
         assertTrue(p.contains("[1]") && p.contains("Tour Nord wird geteilt"))
     }
+
+    @Test
+    fun englishPromptForEnglishUi() {
+        val p = AskPrompt.build("What is the budget?", listOf(hit(1)), listOf(m), en = true)
+        assertTrue(p.startsWith("Question: What is the budget?"))
+        assertTrue(p.contains("[1] Meeting “Teamsitzung” on"))
+        assertTrue(p.contains("Herr Yilmaz: 4000 Euro."))
+        assertTrue(p.contains(AskPrompt.NOTHING_FOUND_EN) && !p.contains("Fundstellen"))
+        assertTrue(AskPrompt.system(true).contains("English") && AskPrompt.system(false) == AskPrompt.SYSTEM)
+        assertEquals("Budget is 4000 [1].", AskPrompt.clean("Answer: Budget is 4000 [1] .", 1, en = true))
+        assertEquals(AskPrompt.NOTHING_FOUND_EN, AskPrompt.clean(" ", 1, en = true))
+        // Deutsch unverändert
+        assertEquals(AskPrompt.build("Frage?", listOf(hit(1)), listOf(m)),
+            AskPrompt.build("Frage?", listOf(hit(1)), listOf(m), en = false))
+    }
 }

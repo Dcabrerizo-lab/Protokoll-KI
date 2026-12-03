@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,10 +99,10 @@ fun TemplatesScreen(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTopAppBar(
-                title = { Text("Eigene Vorlagen") },
+                title = { Text(tr("Eigene Vorlagen")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -114,7 +116,7 @@ fun TemplatesScreen(onBack: () -> Unit) {
             ExtendedFloatingActionButton(
                 onClick = { choosingStart = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Neue Vorlage") },
+                text = { Text(tr("Neue Vorlage")) },
                 modifier = Modifier.testTag("newTemplate"),
             )
         },
@@ -130,8 +132,7 @@ fun TemplatesScreen(onBack: () -> Unit) {
         ) {
             item(key = "intro") {
                 Text(
-                    "Eigene Gliederung für Ihre Protokolle: Abschnitte mit Überschrift und kurzem Hinweis, was hinein soll. " +
-                        "Eigene Vorlagen erscheinen bei der Vorlagenwahl unter den eingebauten.",
+                    tr("Eigene Gliederung für Ihre Protokolle: Abschnitte mit Überschrift und kurzem Hinweis, was hinein soll. Eigene Vorlagen erscheinen bei der Vorlagenwahl unter den eingebauten."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -145,7 +146,7 @@ fun TemplatesScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            "Noch keine eigene Vorlage. Tippen Sie auf „Neue Vorlage“ – leer oder als Kopie einer eingebauten Vorlage.",
+                            tr("Noch keine eigene Vorlage. Tippen Sie auf „Neue Vorlage“ – leer oder als Kopie einer eingebauten Vorlage."),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(16.dp),
                         )
@@ -171,7 +172,7 @@ fun TemplatesScreen(onBack: () -> Unit) {
     if (choosingStart) {
         AlertDialog(
             onDismissRequest = { choosingStart = false },
-            title = { Text("Neue Vorlage") },
+            title = { Text(tr("Neue Vorlage")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     TextButton(onClick = {
@@ -179,11 +180,11 @@ fun TemplatesScreen(onBack: () -> Unit) {
                         editing = CustomTemplate(name = "", sections = listOf(TemplateSection("")),
                             branche = settings.branche.takeIf { it != Branche.ALLGEMEIN })
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Leere Vorlage", modifier = Modifier.fillMaxWidth())
+                        Text(tr("Leere Vorlage"), modifier = Modifier.fillMaxWidth())
                     }
                     HorizontalDivider()
                     Text(
-                        "Als Kopie übernehmen:",
+                        tr("Als Kopie übernehmen:"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp, start = 12.dp),
@@ -193,22 +194,22 @@ fun TemplatesScreen(onBack: () -> Unit) {
                             choosingStart = false; isNew = true
                             editing = CustomTemplate.fromBuiltin(b)
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text(b.label, modifier = Modifier.fillMaxWidth())
+                            Text(tr(b.label), modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { choosingStart = false }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { choosingStart = false }) { Text(tr("Abbrechen")) } },
         )
     }
 
     deleting?.let { t ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Vorlage löschen?") },
+            title = { Text(tr("Vorlage löschen?")) },
             text = {
-                Text("„${t.name}“ wird gelöscht. Besprechungen mit dieser Vorlage verwenden danach die Vorlage „Allgemein“.")
+                Text(trf("„{0}“ wird gelöscht. Besprechungen mit dieser Vorlage verwenden danach die Vorlage „Allgemein“.", t.name))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -217,9 +218,9 @@ fun TemplatesScreen(onBack: () -> Unit) {
                         AppSettings.update { it.copy(defaultCustomTemplateId = null) }
                     }
                     deleting = null
-                }) { Text("Löschen") }
+                }) { Text(tr("Löschen")) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Abbrechen")) } },
         )
     }
 
@@ -265,35 +266,35 @@ private fun TemplateRow(
             Column(Modifier.weight(1f)) {
                 Text(template.name, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    template.summaryLine,
+                    tr(template.summaryLine),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 val n = template.usedSections.size
                 val extra = listOfNotNull(
-                    if (n == 1) "1 Abschnitt" else "$n Abschnitte",
-                    template.branche?.label,
-                    "Standard".takeIf { isDefault },
+                    if (n == 1) tr("1 Abschnitt") else trf("{0} Abschnitte", n),
+                    template.branche?.label?.let { tr(it) },
+                    tr("Standard").takeIf { isDefault },
                 )
                 Text(extra.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = cs.primary)
             }
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Aktionen für ${template.name}")
+                    Icon(Icons.Filled.MoreVert, contentDescription = trf("Aktionen für {0}", template.name))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Bearbeiten") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                    DropdownMenuItem(text = { Text(tr("Bearbeiten")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; onEdit() })
-                    DropdownMenuItem(text = { Text("Duplizieren") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+                    DropdownMenuItem(text = { Text(tr("Duplizieren")) }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
                         onClick = { menu = false; onDuplicate() })
-                    if (canUp) DropdownMenuItem(text = { Text("Nach oben") }, leadingIcon = { Icon(Icons.Filled.ArrowUpward, null) },
+                    if (canUp) DropdownMenuItem(text = { Text(tr("Nach oben")) }, leadingIcon = { Icon(Icons.Filled.ArrowUpward, null) },
                         onClick = { menu = false; onMove(-1) })
-                    if (canDown) DropdownMenuItem(text = { Text("Nach unten") }, leadingIcon = { Icon(Icons.Filled.ArrowDownward, null) },
+                    if (canDown) DropdownMenuItem(text = { Text(tr("Nach unten")) }, leadingIcon = { Icon(Icons.Filled.ArrowDownward, null) },
                         onClick = { menu = false; onMove(1) })
-                    if (!isDefault) DropdownMenuItem(text = { Text("Als Standardvorlage") }, leadingIcon = { Icon(Icons.Filled.Star, null) },
+                    if (!isDefault) DropdownMenuItem(text = { Text(tr("Als Standardvorlage")) }, leadingIcon = { Icon(Icons.Filled.Star, null) },
                         onClick = { menu = false; onDefault() })
-                    DropdownMenuItem(text = { Text("Löschen") }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                    DropdownMenuItem(text = { Text(tr("Löschen")) }, leadingIcon = { Icon(Icons.Filled.Delete, null) },
                         onClick = { menu = false; onDelete() })
                 }
             }
@@ -318,7 +319,7 @@ private fun TemplateEditor(
     var participants by remember { mutableStateOf(initial.showParticipants) }
     var withSignatures by remember { mutableStateOf(initial.signatures.isNotEmpty()) }
     var signatures by remember {
-        mutableStateOf(initial.signatures.ifEmpty { listOf("Protokollführung", "Leitung") }.joinToString(", "))
+        mutableStateOf(initial.signatures.ifEmpty { listOf(tr("Protokollführung"), tr("Leitung")) }.joinToString(", "))
     }
     var branche by remember { mutableStateOf(initial.branche) }
     var keywords by remember { mutableStateOf(initial.keywords.joinToString(", ")) }
@@ -350,13 +351,13 @@ private fun TemplateEditor(
             modifier = Modifier.fillMaxSize().imePadding(),
             topBar = {
                 TopAppBar(
-                    title = { Text(if (isNew) "Neue Vorlage" else "Vorlage bearbeiten") },
+                    title = { Text(if (isNew) tr("Neue Vorlage") else tr("Vorlage bearbeiten")) },
                     navigationIcon = {
-                        IconButton(onClick = { close() }) { Icon(Icons.Filled.Close, contentDescription = "Schließen") }
+                        IconButton(onClick = { close() }) { Icon(Icons.Filled.Close, contentDescription = tr("Schließen")) }
                     },
                     actions = {
                         TextButton(onClick = { onSave(build()) }, enabled = valid,
-                            modifier = Modifier.testTag("templateSave")) { Text("Speichern") }
+                            modifier = Modifier.testTag("templateSave")) { Text(tr("Speichern")) }
                     },
                 )
             },
@@ -371,29 +372,29 @@ private fun TemplateEditor(
             ) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it.take(60) },
-                    label = { Text("Name") }, singleLine = true,
-                    placeholder = { Text("z. B. Übergabe Wohngruppe") },
+                    label = { Text(tr("Name")) }, singleLine = true,
+                    placeholder = { Text(tr("z. B. Übergabe Wohngruppe")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().testTag("templateName"),
                 )
                 OutlinedTextField(
                     value = description, onValueChange = { description = it.take(120) },
-                    label = { Text("Kurze Beschreibung (optional)") }, singleLine = true,
+                    label = { Text(tr("Kurze Beschreibung (optional)")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = docTitle, onValueChange = { docTitle = it.take(80) },
-                    label = { Text("Protokolltitel (optional)") }, singleLine = true,
-                    placeholder = { Text(name.ifBlank { "z. B. Übergabeprotokoll" }) },
-                    supportingText = { Text("Überschrift des Dokuments beim Export") },
+                    label = { Text(tr("Protokolltitel (optional)")) }, singleLine = true,
+                    placeholder = { Text(name.ifBlank { tr("z. B. Übergabeprotokoll") }) },
+                    supportingText = { Text(tr("Überschrift des Dokuments beim Export")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Text("Abschnitte", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Abschnitte"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Das Protokoll wird genau in diese Abschnitte gegliedert. Der Hinweis sagt der KI, was hinein soll.",
+                    tr("Das Protokoll wird genau in diese Abschnitte gegliedert. Der Hinweis sagt der KI, was hinein soll."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -408,27 +409,27 @@ private fun TemplateEditor(
                                 Text("${i + 1}.", style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(28.dp))
                                 OutlinedTextField(
                                     value = titles[i], onValueChange = { titles[i] = it.take(80) },
-                                    label = { Text("Überschrift") }, singleLine = true,
+                                    label = { Text(tr("Überschrift")) }, singleLine = true,
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                     modifier = Modifier.weight(1f).testTag("sectionTitle$i"),
                                 )
                             }
                             OutlinedTextField(
                                 value = hints[i], onValueChange = { hints[i] = it.take(300) },
-                                label = { Text("Was gehört hinein? (optional)") },
-                                placeholder = { Text("z. B. Je Bewohner: Befinden, Maßnahmen") },
+                                label = { Text(tr("Was gehört hinein? (optional)")) },
+                                placeholder = { Text(tr("z. B. Je Bewohner: Befinden, Maßnahmen")) },
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                 modifier = Modifier.fillMaxWidth().testTag("sectionHint$i"),
                             )
                             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                                 IconButton(onClick = {
                                     titles.add(i - 1, titles.removeAt(i)); hints.add(i - 1, hints.removeAt(i))
-                                }, enabled = i > 0) { Icon(Icons.Filled.ArrowUpward, contentDescription = "Abschnitt nach oben") }
+                                }, enabled = i > 0) { Icon(Icons.Filled.ArrowUpward, contentDescription = tr("Abschnitt nach oben")) }
                                 IconButton(onClick = {
                                     titles.add(i + 1, titles.removeAt(i)); hints.add(i + 1, hints.removeAt(i))
-                                }, enabled = i < titles.lastIndex) { Icon(Icons.Filled.ArrowDownward, contentDescription = "Abschnitt nach unten") }
+                                }, enabled = i < titles.lastIndex) { Icon(Icons.Filled.ArrowDownward, contentDescription = tr("Abschnitt nach unten")) }
                                 IconButton(onClick = { titles.removeAt(i); hints.removeAt(i) }, enabled = titles.size > 1) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Abschnitt entfernen")
+                                    Icon(Icons.Filled.Delete, contentDescription = tr("Abschnitt entfernen"))
                                 }
                             }
                         }
@@ -441,41 +442,41 @@ private fun TemplateEditor(
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Abschnitt hinzufügen")
+                    Text(tr("Abschnitt hinzufügen"))
                 }
 
                 HorizontalDivider()
-                SwitchRow("Teilnehmerliste im Kopf", "Namen der Teilnehmenden unter Datum und Ort", participants) { participants = it }
-                SwitchRow("Unterschriftsfeld", "Linien für Unterschriften am Ende des Protokolls", withSignatures) { withSignatures = it }
+                SwitchRow(tr("Teilnehmerliste im Kopf"), tr("Namen der Teilnehmenden unter Datum und Ort"), participants) { participants = it }
+                SwitchRow(tr("Unterschriftsfeld"), tr("Linien für Unterschriften am Ende des Protokolls"), withSignatures) { withSignatures = it }
                 if (withSignatures) {
                     OutlinedTextField(
                         value = signatures, onValueChange = { signatures = it.take(200) },
-                        label = { Text("Unterschriften (durch Komma getrennt)") },
+                        label = { Text(tr("Unterschriften (durch Komma getrennt)")) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
                 HorizontalDivider()
-                Text("Branche (optional)", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Branche (optional)"), style = MaterialTheme.typography.titleSmall)
                 Box {
                     OutlinedButton(onClick = { brancheMenu = true }) {
-                        Text(branche?.label ?: "Für alle Branchen")
+                        Text(branche?.label?.let { tr(it) } ?: tr("Für alle Branchen"))
                         Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                     }
                     DropdownMenu(expanded = brancheMenu, onDismissRequest = { brancheMenu = false }) {
-                        DropdownMenuItem(text = { Text("Für alle Branchen") }, onClick = { branche = null; brancheMenu = false })
+                        DropdownMenuItem(text = { Text(tr("Für alle Branchen")) }, onClick = { branche = null; brancheMenu = false })
                         Branche.entries.filter { it != Branche.ALLGEMEIN }.forEach { b ->
-                            DropdownMenuItem(text = { Text(b.label) }, onClick = { branche = b; brancheMenu = false })
+                            DropdownMenuItem(text = { Text(tr(b.label)) }, onClick = { branche = b; brancheMenu = false })
                         }
                     }
                 }
                 OutlinedTextField(
                     value = keywords, onValueChange = { keywords = it.take(300) },
-                    label = { Text("Stichwörter für die automatische Wahl (optional)") },
-                    placeholder = { Text("z. B. Wohngruppe, Bewohner, Nachtdienst") },
+                    label = { Text(tr("Stichwörter für die automatische Wahl (optional)")) },
+                    placeholder = { Text(tr("z. B. Wohngruppe, Bewohner, Nachtdienst")) },
                     supportingText = {
-                        Text("Fallen mehrere davon im Gespräch, wird diese Vorlage automatisch gewählt (Einstellung „Vorlage automatisch wählen“).")
+                        Text(tr("Fallen mehrere davon im Gespräch, wird diese Vorlage automatisch gewählt (Einstellung „Vorlage automatisch wählen“)."))
                     },
                     modifier = Modifier.fillMaxWidth().testTag("templateKeywords"),
                 )
@@ -487,10 +488,10 @@ private fun TemplateEditor(
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Änderungen verwerfen?") },
-            text = { Text("Die Vorlage wurde noch nicht gespeichert.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text("Verwerfen") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Weiter bearbeiten") } },
+            title = { Text(tr("Änderungen verwerfen?")) },
+            text = { Text(tr("Die Vorlage wurde noch nicht gespeichert.")) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text(tr("Verwerfen")) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Weiter bearbeiten")) } },
         )
     }
 }

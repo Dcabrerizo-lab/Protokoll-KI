@@ -1,6 +1,7 @@
 package de.protokollki.export
 
 import de.protokollki.data.Meeting
+import de.protokollki.i18n.Texts
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,20 +30,20 @@ data class MindmapModel(val title: String, val branches: List<MindmapBranch>) {
             s.topics.forEach { t ->
                 val pts = t.points.map { it.trim() }.filter { it.isNotEmpty() }
                 if (t.title.isNotBlank() || pts.isNotEmpty()) {
-                    branches += MindmapBranch(t.title.trim().ifBlank { "Thema" }, BranchKind.TOPIC, limit(pts, MAX_LEAVES))
+                    branches += MindmapBranch(t.title.trim().ifBlank { Texts.t(m.lang, "Thema") }, BranchKind.TOPIC, limit(pts, MAX_LEAVES))
                 }
             }
             val dec = s.decisions.map { it.trim() }.filter { it.isNotEmpty() }
-            if (dec.isNotEmpty()) branches += MindmapBranch("Beschlüsse", BranchKind.DECISIONS, limit(dec, MAX_LEAVES))
+            if (dec.isNotEmpty()) branches += MindmapBranch(Texts.t(m.lang, "Beschlüsse"), BranchKind.DECISIONS, limit(dec, MAX_LEAVES))
             val open = s.openPoints.map { it.trim() }.filter { it.isNotEmpty() }
-            if (open.isNotEmpty()) branches += MindmapBranch("Offene Punkte", BranchKind.OPEN, limit(open, MAX_LEAVES))
+            if (open.isNotEmpty()) branches += MindmapBranch(Texts.t(m.lang, "Offene Punkte"), BranchKind.OPEN, limit(open, MAX_LEAVES))
             val tasks = m.tasks.filter { it.text.isNotBlank() }.map { t ->
                 val extra = listOf(t.owner, t.due).map { it.trim() }
                     .filter { it.isNotEmpty() && !it.equals("offen", ignoreCase = true) }
                 (if (t.done) "✓ " else "") + t.text.trim() + if (extra.isEmpty()) "" else " (" + extra.joinToString(", ") + ")"
             }
-            if (tasks.isNotEmpty()) branches += MindmapBranch("Aufgaben", BranchKind.TASKS, limit(tasks, MAX_TASK_LEAVES))
-            return MindmapModel(m.title.trim().ifBlank { "Besprechung" }, branches)
+            if (tasks.isNotEmpty()) branches += MindmapBranch(Texts.t(m.lang, "Aufgaben"), BranchKind.TASKS, limit(tasks, MAX_TASK_LEAVES))
+            return MindmapModel(m.title.trim().ifBlank { Texts.t(m.lang, "Besprechung") }, branches)
         }
 
         private fun limit(items: List<String>, max: Int): List<String> =

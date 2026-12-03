@@ -1,5 +1,7 @@
 package de.protokollki.service
 
+import de.protokollki.i18n.trf
+import de.protokollki.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -42,11 +44,10 @@ object PowerStatus {
     fun warning(context: Context): String? {
         val b = battery(context)
         if (b != null && !b.plugged && b.percent < LOW_BATTERY_PERCENT) {
-            return "Akku bei ${b.percent} % ohne Ladegerät: Die Verarbeitung braucht viel Strom und kann " +
-                "abbrechen, wenn sich das Handy ausschaltet. Bitte Ladegerät anschließen."
+            return trf("Akku bei {0} % ohne Ladegerät: Die Verarbeitung braucht viel Strom und kann abbrechen, wenn sich das Handy ausschaltet. Bitte Ladegerät anschließen.", b.percent)
         }
         if (powerSaveMode(context)) {
-            return "Energiesparmodus ist an: Die Verarbeitung dauert länger. Mit Ladegerät geht es schneller."
+            return tr("Energiesparmodus ist an: Die Verarbeitung dauert länger. Mit Ladegerät geht es schneller.")
         }
         return null
     }

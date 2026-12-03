@@ -123,7 +123,7 @@ class App:
                             "bytes": x.download_bytes, "installed": catalog.is_installed(x)}
                            for x in catalog.EXTRAS],
             },
-            "settings": {"language": s.language, "vocabulary": s.vocabulary, "organization": s.organization,
+            "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
                          "fachGenauer": s.fach_genauer},
@@ -181,6 +181,8 @@ class App:
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
+            if body.get("language") in ("de", "en", "auto"):     # Besprechungssprache
+                kw["language"] = body["language"]
             return m.copy(**kw)
         self.lib.update(mid, ch)
         self.proc.enqueue(mid, summary_only=bool(body.get("summaryOnly")))
@@ -484,7 +486,8 @@ def make_handler(app: App):
                                 app.settings.value.default_template, app.settings.value.branche, new)
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
-                                    ("language", "language"), ("fachGenauer", "fach_genauer")):
+                                    ("language", "language"), ("uiLanguage", "ui_language"),
+                                    ("fachGenauer", "fach_genauer")):
                         if k in b:
                             kw[attr] = b[k]
                     app.settings.update(**kw)

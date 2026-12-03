@@ -7,10 +7,15 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gold import GOLD  # noqa: E402
 from holdout import HOLDOUT  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "e2e", "scenarios"))
+from scenarios_en import GOLD_EN  # noqa: E402
 import export_scenarios  # noqa: E402,F401  (nur für gleiche Pfade)
 
 NUMWORDS = {"1": ["1", "eine", "einer", "eins"], "2": ["2", "zwei"], "3": ["3", "drei"], "4": ["4", "vier"],
             "5": ["5", "fünf"], "6": ["6", "sechs"], "7": ["7", "sieben"]}
+for _k, _w in {"1": ["one"], "2": ["two"], "3": ["three"], "4": ["four"], "5": ["five"], "6": ["six"], "7": ["seven"]}.items():
+    NUMWORDS[_k] = NUMWORDS[_k] + _w
+OTHER_RESULT = {"angenommen": "abgelehnt", "abgelehnt": "angenommen", "carried": "rejected", "rejected": "carried"}
 METRICS = [("tasks", "Aufgaben gefunden"), ("precision", "Aufgaben ohne Fehlgriffe"), ("owner", "Verantwortliche"),
            ("due", "Fristen"), ("decisions", "Beschlüsse inkl. Abstimmung"), ("names", "Namen richtig geschrieben"),
            ("sensitive", "Sensible Daten erkannt"), ("sens_fp", "Sensibel-Meldungen ohne Mitarbeitende"),
@@ -20,6 +25,10 @@ METRICS = [("tasks", "Aufgaben gefunden"), ("precision", "Aufgaben ohne Fehlgrif
 def gold_for(name):
     if name in GOLD:
         return GOLD[name]
+    if name in GOLD_EN:
+        return GOLD_EN[name]
+    if name.startswith("asr_") and name[4:] in GOLD_EN:
+        return GOLD_EN[name[4:]]
     if name in HOLDOUT:
         return HOLDOUT[name]["gold"]
     if name.startswith("asr_"):
@@ -106,7 +115,7 @@ def score(r):
         ok = bool(hit)
         if ok and gd.get("vote"):
             res, nums = gd["vote"]
-            other = "abgelehnt" if res == "angenommen" else "angenommen"
+            other = OTHER_RESULT[res]
             ok = any(res in d.lower() and other not in d.lower() and
                      all(any(re.search(r"\b" + w + r"\b", d.lower()) for w in NUMWORDS[n]) for n in nums) for d in hit)
         s["decisions"][0] += ok
@@ -147,7 +156,7 @@ def score(r):
     titles = [t["title"] for t in r.get("topics", [])]
     for st in g.get("structure", []):
         s["structure"][1] += 1
-        ok = any(t.startswith("TOP") for t in titles) if st == "agenda" else any(t.startswith(st) for t in titles)
+        ok = any(t.startswith(("TOP", "Item")) for t in titles) if st == "agenda" else any(t.startswith(st) for t in titles)
         s["structure"][0] += ok
         if not ok:
             notes.append(f"Gliederung {st} fehlt: {titles}")
@@ -189,7 +198,7 @@ def main():
         per.append((r["stage"], r["variant"], r["scenario"], tot, r.get("ms", 0), r.get("llm_calls", 0), notes))
     stages = sorted({k[0] for k in agg}, key=lambda x: ["kompakt", "standard", "premium", "ultra"].index(x.split("-")[0]) if x.split("-")[0] in ["kompakt", "standard", "premium", "ultra"] else 9)
     for v in sorted({k[1] for k in agg}, reverse=True):
-        for grp in ["normal", "hart", "neu"]:
+        for grp in ["normal", "hart", "neu", "en"]:
             keys = [(st, v, grp) for st in stages if (st, v, grp) in agg]
             if not keys:
                 continue

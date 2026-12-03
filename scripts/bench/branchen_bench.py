@@ -365,6 +365,8 @@ def scenario_changes(asr):
     pattern = os.path.join(ROOT, "scripts", "e2e", "scenarios", "out", "*.wav")
     words = 0
     for path in sorted(glob.glob(pattern)):
+        if os.path.basename(path).startswith("en_"):   # Fachwortschatz nur für deutsche Besprechungen
+            continue
         raw = asr.file(path)
         words += len(raw.split())
         fix = v.correct(raw, [], ALL_TERMS)

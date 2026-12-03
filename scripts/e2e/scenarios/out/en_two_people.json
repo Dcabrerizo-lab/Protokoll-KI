@@ -1,0 +1,57 @@
+{
+ "scenario": "en_two_people",
+ "template": "DIENSTBESPRECHUNG",
+ "language": "en",
+ "agenda": [],
+ "after": null,
+ "ref": [
+  {
+   "spk": "R",
+   "start": 0.0,
+   "end": 3.07,
+   "text": "Hello Ms Carter, just a quick check on the rota for December."
+  },
+  {
+   "spk": "A",
+   "start": 3.85,
+   "end": 7.53,
+   "text": "Sure. I'm still missing two night shifts in the second week."
+  },
+  {
+   "spk": "R",
+   "start": 8.12,
+   "end": 11.46,
+   "text": "I'll cover those myself. Could you finish the rota and put it up by Wednesday?"
+  },
+  {
+   "spk": "A",
+   "start": 12.29,
+   "end": 18.81,
+   "text": "Yes, it will be up by Wednesday. Also, the Christmas party is on the eighteenth of December in the community hall."
+  },
+  {
+   "spk": "R",
+   "start": 19.55,
+   "end": 22.84,
+   "text": "Great, then please invite everyone by the end of the week. Thank you."
+  }
+ ],
+ "expect": {
+  "speakers": [
+   2,
+   2
+  ],
+  "keywords": [
+   "rota",
+   "Christmas"
+  ],
+  "task_owners": [
+   "Carter"
+  ],
+  "min_tasks": 1,
+  "decisions_any": []
+ },
+ "vocabulary": [
+  "Carter"
+ ]
+}
