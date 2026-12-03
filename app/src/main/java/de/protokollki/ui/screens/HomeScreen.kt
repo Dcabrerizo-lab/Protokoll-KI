@@ -145,6 +145,8 @@ fun HomeScreen(
     onOpenAsk: () -> Unit = {},
     /** Anrufaufnahme der Telefon-App importieren (zwei Sprecher, Vorlage Telefonat). */
     onImportCall: (Uri) -> Unit = onImport,
+    /** Teambereich (gemeinsame Aufgaben, Protokolle, Team-Postfach) */
+    onOpenTeam: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
@@ -248,6 +250,7 @@ fun HomeScreen(
                 onTab = { tab = it },
                 showTabs = meetings.isNotEmpty(),
                 onOpenSettings = onOpenSettings,
+                onOpenTeam = onOpenTeam,
             )
         },
         bottomBar = {
@@ -455,6 +458,7 @@ private fun HomeTopBar(
     onTab: (Int) -> Unit,
     showTabs: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenTeam: (() -> Unit)? = null,
 ) {
   Column(
       modifier = Modifier
@@ -485,6 +489,7 @@ private fun HomeTopBar(
                 )
             }
         }
+        if (onOpenTeam != null) TeamHomeButton(onOpenTeam)
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Filled.Settings, contentDescription = tr("Einstellungen"))
         }

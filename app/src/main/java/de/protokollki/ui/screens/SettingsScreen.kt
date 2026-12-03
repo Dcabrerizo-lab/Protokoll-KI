@@ -102,6 +102,7 @@ fun SettingsScreen(
     onOpenVoices: () -> Unit = {},
     onOpenTemplates: () -> Unit = {},
     onOpenLegal: (LegalDoc) -> Unit = {},
+    onOpenTeam: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val settings by AppSettings.state.collectAsStateWithLifecycle()
@@ -496,6 +497,7 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Speicher & Gerät
             item(key = "houseServer") { HouseServerGroup() }
+            item(key = "team") { TeamSettingsGroup(onOpenTeam) }
 
             item(key = "device") {
                 SettingsGroup(tr("Speicher & Gerät")) {

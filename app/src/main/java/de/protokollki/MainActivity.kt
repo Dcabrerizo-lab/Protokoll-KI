@@ -213,6 +213,12 @@ class MainActivity : ComponentActivity() {
         val type = intent.type.orEmpty()
         // .protokoll-Datei vom PC geöffnet (Dateimanager) oder geteilt
         val isPcFile = type == "application/octet-stream" || type == "application/zip"
+        // Team-Einladung oder Mitteilung des Team-Postfachs
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "protokollki" &&
+            intent.data?.host in setOf("team", "teaminbox")) {
+            de.protokollki.team.TeamRepository.openLink(intent.data.toString())
+            return
+        }
         // Kopplungslink des Hausservers (QR-Code auf dessen Verwaltungsseite)
         if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "protokollki") {
             de.protokollki.transfer.HouseServer.pendingLink.value = intent.data.toString()

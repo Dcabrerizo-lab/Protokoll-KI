@@ -18,6 +18,7 @@ class ProtokollApp : Application() {
         ModelManager.init(this)
         de.protokollki.transfer.HouseServer.init(this)
         de.protokollki.engine.VoiceProfiles.init(this)
+        de.protokollki.team.TeamRepository.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_RECORDING, "Aufnahme", NotificationManager.IMPORTANCE_LOW)
