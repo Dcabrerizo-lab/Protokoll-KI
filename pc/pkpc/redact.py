@@ -318,9 +318,12 @@ def _apply_plan(m: Meeting, plan: RedactionPlan, sink=None) -> Meeting:
     versions = [type(v)(**{**v.__dict__, "role": r(v.role), "text": r(v.text),
                            "summary": summary(v.summary) if v.summary is not None else None,
                            "tasks": [task(t) for t in v.tasks]}) for v in m.versions]
+    # Einwilligung: die Namen stünden sonst im Vermerk des Exports (wie die App)
+    consent = (type(m.consent)(**{**m.consent.__dict__, "participants": [r(p) for p in m.consent.participants],
+                                  "text": r(m.consent.text)}) if m.consent is not None else None)
     return m.copy(title=title, agenda=agenda, speakers=speakers, summary=s, tasks=tasks, follow_ups=follow,
                   segments=segments, error=error, location=loc, chair=chair, minute_taker=taker,
-                  versions=versions, sensitive_terms=[])
+                  versions=versions, consent=consent, sensitive_terms=[])
 
 
 def redact(m: Meeting, extra_terms: list[str] | None = None, keep: list[str] | None = None,

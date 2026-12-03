@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -141,6 +142,8 @@ fun RecordingScreen(
     var sawActive by remember { mutableStateOf(false) }
     var showAgenda by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
+    var showConsent by remember { mutableStateOf(false) }
+    var consentAsked by rememberSaveable { mutableStateOf(false) }
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val current = meetings.firstOrNull { it.id == (rec.meetingId ?: meetingId) }
     val agenda = current?.agenda.orEmpty()
@@ -352,6 +355,12 @@ fun RecordingScreen(
                         onClick = { showAgenda = true },
                     )
                     OpenDecisionsPill(current)
+                    Spacer(Modifier.height(10.dp))
+                    ConsentPill(
+                        consent = current?.consent,
+                        enabled = current != null,
+                        onClick = { showConsent = true },
+                    )
                     Spacer(Modifier.height(20.dp))
                     if (showLive) {
                         LiveTranscriptPanel(live)
@@ -415,6 +424,18 @@ fun RecordingScreen(
     }
 
     val agendaMeetingId = rec.meetingId ?: meetingId
+    // „Einwilligung vor jeder Aufnahme abfragen“ (Einstellungen): gleich nach dem Start einmal anbieten
+    LaunchedEffect(rec.active, agendaMeetingId) {
+        if (rec.active && agendaMeetingId != null && !consentAsked && AppSettings.state.value.askConsent &&
+            MeetingRepository.get(agendaMeetingId)?.consent == null
+        ) {
+            consentAsked = true
+            showConsent = true
+        }
+    }
+    if (showConsent && agendaMeetingId != null) {
+        ConsentSheet(meetingId = agendaMeetingId, onDismiss = { showConsent = false })
+    }
     NoteDialogs(noteCtrl, agendaMeetingId, onMark = { at ->
         Recorder.mark(at)?.let { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     })
@@ -799,6 +820,30 @@ private fun LanguagePill(code: String, enabled: Boolean, onClick: () -> Unit) {
 }
 
 /** Tagesordnung während der Aufnahme: Knopf + kompakte Liste der TOPs. */
+/** Einwilligung während der Aufnahme erfassen (DatenschutzUi.kt). */
+@Composable
+private fun ConsentPill(consent: de.protokollki.data.MeetingConsent?, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .testTag("recConsent"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (consent == null) Icons.Filled.Add else Icons.Filled.HowToReg,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(consentChipLabel(consent), style = MaterialTheme.typography.labelLarge, color = Color.White,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -374,7 +374,7 @@ fun HomeScreen(
                     TextButton(
                         onClick = {
                             if (m.isBusy) ProcessingService.cancel(context)
-                            MeetingRepository.delete(m.id)
+                            de.protokollki.privacy.Retention.deleteByHand(context.applicationContext, m.id)
                             pendingDelete = null
                         },
                         colors = ButtonDefaults.textButtonColors(

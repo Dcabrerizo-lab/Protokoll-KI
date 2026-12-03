@@ -176,6 +176,7 @@ data class Meeting(
     val history: List<HistoryEntry> = emptyList(),  // Versionsverlauf (data/History.kt)
     val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
     val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
+    val keep: Boolean = false,                      // „Nicht automatisch löschen“: von Löschfristen ausgenommen
 ) {
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
@@ -307,6 +308,8 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     consent?.let { put("consent", it.toJson()) }
     // fehlt = Beschlüsse ohne gesetzten Stand (ältere Dateien bleiben unverändert)
     if (decisionStates.isNotEmpty()) put("decisionStates", DecisionRegister.statesToJson(decisionStates))
+    // nur wenn gesetzt (wie extra["keep"] am PC); ältere Dateien bleiben unverändert
+    if (keep) put("keep", true)
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -395,6 +398,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         history = historyFromJson(o.optJSONArray("history")),
         consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
         decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
+        keep = o.optBoolean("keep", false),
     )
 }
 
@@ -412,6 +416,7 @@ data class MeetingConsent(
     val text: String = "",
     val audioStart: Float = 0f,
     val audioEnd: Float = 0f,
+    val total: Int = 0,                 // bei "abgehakt": Zahl der aufgeführten Personen (0 = unbekannt)
 ) {
     companion object {
         const val METHOD_SPOKEN = "gesprochen"
@@ -422,6 +427,7 @@ data class MeetingConsent(
 fun MeetingConsent.toJson(): JSONObject = JSONObject().apply {
     put("method", method); put("at", at); put("participants", participants.toJson()); put("text", text)
     put("audioStart", audioStart.toDouble()); put("audioEnd", audioEnd.toDouble())
+    if (total > 0) put("total", total)   // Zusatzfeld der App; der PC reicht es unverändert durch
 }
 
 fun consentFromJson(o: JSONObject): MeetingConsent = MeetingConsent(
@@ -431,6 +437,7 @@ fun consentFromJson(o: JSONObject): MeetingConsent = MeetingConsent(
     text = o.optString("text"),
     audioStart = o.optDouble("audioStart", 0.0).toFloat(),
     audioEnd = o.optDouble("audioEnd", 0.0).toFloat(),
+    total = o.optInt("total", 0).coerceAtLeast(0),
 )
 
 // ---------------------------------------------------------------- weitere Fassungen

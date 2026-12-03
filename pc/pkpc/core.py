@@ -958,6 +958,8 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
                  "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks}
         # gewünschte weitere Fassungen (versions.py); leer = keine (auch eine frühere Anfrage gilt nicht mehr)
         extra["versions"] = pkg.versions
+        if pkg.keep:                    # „Nicht automatisch löschen“ vom Handy gilt auch hier
+            extra["keep"] = True
         lib.save(m, extra)
         return m, m.status == "DONE"
     from .audio import AUDIO_EXT

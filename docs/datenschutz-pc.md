@@ -83,6 +83,30 @@ transkribierten Schreibweisen und keine Angaben, die erst im Zusammenhang eine P
 **Das Ergebnis vor der Weitergabe immer lesen.** Die geschwärzte Fassung ist pseudonymisiert, nicht
 anonym im Sinne der DSGVO, solange das Original existiert.
 
+## In der App (Handy)
+
+Gleiche Regeln und Daten wie am PC, Paritätstest mit gemeinsamer Golden-Datei
+`app/src/test/resources/datenschutz_paritaet.json` (geprüft von `pc/tests/test_datenschutz_paritaet.py` und
+`app/src/test/java/de/protokollki/privacy/DatenschutzParitaetTest.kt`).
+
+- **Löschfristen** (Einstellungen → Datenschutz & Sicherheit): „Audio automatisch löschen nach“
+  (`audioRetentionDays`: nie, 7, 30, 90 Tage, 1 Jahr) und „Ganze Besprechung löschen nach“
+  (`meetingRetentionDays`: nie, 90 Tage, 1 Jahr, 10 Jahre). Regeln in `privacy/RetentionRules.kt`
+  (`retentionAction`), angewandt beim Start, beim Zurückkehren in die App (höchstens stündlich) und nach
+  Ändern einer Frist; beim Verkürzen zeigt eine Rückfrage, was sofort gelöscht würde.
+- **„Nicht automatisch löschen“**: Chip im Besprechungskopf; im Besprechungs-JSON als `"keep": true` (nur wenn
+  gesetzt). Beim Import eines Handy-Pakets übernimmt der PC es nach `extra["keep"]`.
+- **Löschprotokoll**: `loeschprotokoll.jsonl` im App-Speicher, gleiches Format wie am PC (auch „von Hand
+  gelöscht“ und „Alle Daten gelöscht“); ansehen und „Als CSV teilen“ unter der Besprechungsfrist.
+- **Einwilligung**: Chip im Besprechungskopf und in der Aufnahme („Einwilligung erfassen“): abhaken (Namen aus
+  Teilnehmenden, Sprechern, Leitung, Protokollführung) oder gesprochen (Beginn/Ende während der Aufnahme
+  markieren). Gespeichert in `consent` wie in `docs/freigabe.md`; die App ergänzt `total` (Zahl der aufgeführten
+  Personen, nur wenn bekannt). Einstellung „Einwilligung vor jeder Aufnahme abfragen“ (Standard aus, für
+  Medizin, Pflege, Soziale Arbeit und Betriebsrat empfohlen).
+- **Geschwärzt exportieren** (Teilen → „Geschwärzt exportieren …“): gleiche Vorschau wie am PC (Vorschläge wie
+  `redact.suggested_terms`, dazu „Immer schwärzen“), dann PDF, Word oder Text als `<Titel> (geschwärzt)`, ohne Fotos
+  und Unterschriftsbilder. Die Namen der Einwilligung werden mitgeschwärzt (App und PC).
+
 ## Hausserver
 
 - Aufträge werden nach Abholung, spätestens nach der Löschfrist (Standard 24 h, geschützte Aufträge

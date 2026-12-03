@@ -668,6 +668,58 @@ class UiFlowTest {
         }
     }
 
+    // ================================================================ Datenschutz (DatenschutzUi.kt)
+
+    @Test
+    fun meeting_consentCheckedShowsChip_redactedExportIsShared() {
+        val captured = java.util.concurrent.CopyOnWriteArrayList<Intent>()
+        VersionsTestHooks.startActivity = { captured += it }
+        try {
+            openMeeting(UI_AUDIO_TITLE)
+            // Einwilligung abhaken: alle drei Sprecher bestätigen
+            scrollTo(hasTestTag("consentChip"))
+            composeRule.onNode(hasTestTag("consentChip")).performSemanticsAction(SemanticsActions.OnClick)
+            waitFor(hasTestTag("consentName_Herr Wagner"))
+            for (name in listOf("Herr Wagner", "Frau Becker", "Herr Okafor")) {
+                composeRule.onNode(hasTestTag("consentName_$name")).performScrollTo()
+                    .performSemanticsAction(SemanticsActions.OnClick)
+            }
+            composeRule.onNode(hasTestTag("consentSave")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitUntil(5_000) { MeetingRepository.get(seed.audio.id)!!.consent != null }
+            val consent = MeetingRepository.get(seed.audio.id)!!.consent!!
+            assertEquals("abgehakt", consent.method)
+            assertEquals(listOf("Herr Wagner", "Frau Becker", "Herr Okafor"), consent.participants)
+            assertEquals(3, consent.total)
+            scrollTo(hasTestTag("consentChip"))
+            waitFor(hasText("Einwilligung: 3 von 3, abgehakt", substring = true))
+
+            // Geschwärzt exportieren: Herrn Okafor abwählen, als Text teilen
+            composeRule.onNodeWithContentDescription("Teilen").performClick()
+            waitFor(hasTestTag("shareRedacted"))
+            composeRule.onNode(hasTestTag("shareRedacted")).performScrollTo().performClick()
+            waitFor(hasTestTag("redactTerm_Herr Okafor"))
+            composeRule.onNode(hasTestTag("redactTerm_Herr Okafor")).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.onNode(hasTestTag("redactShare_TEXT")).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitUntil(10_000) { captured.isNotEmpty() }
+            val chooser = captured.last()
+            assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+            @Suppress("DEPRECATION")
+            val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            assertEquals("text/plain", send.type)
+            val file = java.io.File(TestEnv.context.cacheDir, "exports").listFiles()!!
+                .first { it.name == "$UI_AUDIO_TITLE (geschwärzt).txt" }
+            val text = file.readText()
+            assertFalse(text, text.contains("Becker") || text.contains("Wagner"))
+            assertTrue(text, text.contains("Person A") && text.contains("Person B"))
+            assertTrue("abgewählt bleibt stehen: $text", text.contains("Herr Okafor"))
+            assertTrue(text, text.contains("abgehakt: Person A, Person B, Herr Okafor"))
+        } finally {
+            VersionsTestHooks.startActivity = null
+        }
+    }
+
     // ================================================================ Aufgaben
 
     @Test

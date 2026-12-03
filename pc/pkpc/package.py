@@ -40,6 +40,7 @@ class Package:
     created_by: str = "pc"
     templates: list[tpl.CustomTemplate] = field(default_factory=list)
     versions: list[dict] = field(default_factory=list)     # gewünschte weitere Fassungen (versions.py)
+    keep: bool = False      # „Nicht automatisch löschen“ (App: Feld keep im Besprechungs-JSON, PC: extra["keep"])
 
 
 def is_package(path: str | Path) -> bool:
@@ -107,7 +108,8 @@ def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = N
         return Package(m, str(s.get("language") or "de"), [str(v) for v in s.get("vocabulary") or []],
                        str(s.get("organization") or ""), list(info.get("openTasks") or []),
                        str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []),
-                       [v for v in s.get("versions") or [] if isinstance(v, dict)])
+                       [v for v in s.get("versions") or [] if isinstance(v, dict)],
+                       bool(info["meeting"].get("keep")))
 
 
 def _copy(src, out) -> None:
@@ -131,6 +133,8 @@ def write(path: str | Path, pkg: Package, audio: Path | None, photo_dir: Path | 
     }
     if pkg.versions:
         info["settings"]["versions"] = list(pkg.versions)
+    if pkg.keep:                        # nur wenn gesetzt (wie Model.kt)
+        info["meeting"]["keep"] = True
     if pkg.templates:
         info["templates"] = [tpl.to_json(t) for t in pkg.templates]
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:

@@ -8,44 +8,92 @@ import de.protokollki.tts.ReadAloud
 import java.io.File
 
 /**
- * Löschfristen und „Alles löschen“.
+ * Löschfristen und „Alles löschen“ (Regeln in RetentionRules.kt, wie pc/pkpc/core.py, Klasse Retention).
  *
- * [apply] beim App-Start (und nach Ändern der Frist) aufrufen; die Arbeit ist klein
- * (nur Dateilöschungen), kann aber auch aus einem Hintergrund-Thread laufen.
+ * - Audio: nach `audioRetentionDays` wird `audio.wav` fertig ausgewerteter Besprechungen gelöscht.
+ * - Ganze Besprechung: nach `meetingRetentionDays` wird die Besprechung mit allen Dateien gelöscht –
+ *   außer freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen/Verarbeitungen.
+ * Jede Löschung steht ohne Inhalt im [DeletionLog].
+ *
+ * [apply] beim App-Start, beim Zurückkehren in die App (höchstens stündlich, [applyIfDue]) und nach
+ * Ändern einer Frist aufrufen; die Arbeit ist klein (nur Dateilöschungen), am besten im Hintergrund.
  */
 object Retention {
+    private const val HOUR_MS = 60L * 60 * 1000
+    @Volatile private var lastRun = 0L
+
+    fun log(context: Context): DeletionLog = DeletionLog.of(context.filesDir)
+
+    /** Wie [apply], aber höchstens einmal pro Stunde (z. B. bei jedem Zurückkehren in die App). */
+    fun applyIfDue(context: Context): Int {
+        val now = System.currentTimeMillis()
+        if (now - lastRun < HOUR_MS && now >= lastRun) return 0
+        return apply(context)
+    }
 
     /**
-     * Löscht `audio.wav` aller fertig verarbeiteten Besprechungen, die älter als
-     * `audioRetentionDays` sind, und setzt `audioDeleted = true`. Transkript und Protokoll bleiben.
-     * @return Anzahl der gelöschten Aufnahmen
+     * Wendet beide Fristen an. Audio: `audio.wav` löschen und `audioDeleted = true` setzen; Transkript
+     * und Protokoll bleiben. Ganze Besprechung: Ordner der Besprechung löschen.
+     * @return Anzahl der Löschungen (Besprechungen + Aufnahmen)
      */
+    @Synchronized
     fun apply(context: Context): Int {
-        val days = AppSettings.state.value.audioRetentionDays
-        if (days <= 0) return 0
+        val s = AppSettings.state.value
         val now = System.currentTimeMillis()
+        lastRun = now
+        if (s.audioRetentionDays <= 0 && s.meetingRetentionDays <= 0) return 0
+        val log = log(context)
         var count = 0
-        MeetingRepository.meetings.value
-            .filter { shouldDeleteAudio(it, now, days) }
-            .forEach { m ->
-                val f = File(m.audioFile)
-                val gone = !f.exists() || f.delete()
-                if (gone) {
-                    // Reste einer abgebrochenen Reparatur/Konvertierung gleich mit entfernen
-                    File(f.parentFile, f.name + ".tmp").delete()
-                    // Zwischenstand der Live-Mitschrift (Text aus dieser Aufnahme) gleich mit
-                    runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
-                    MeetingRepository.update(m.id) { it.copy(audioDeleted = true) }
-                    count++
+        MeetingRepository.meetings.value.forEach { m ->
+            runCatching {
+                when (retentionAction(m, now, s.audioRetentionDays, s.meetingRetentionDays)) {
+                    RetentionAction.MEETING -> {
+                        deleteMeetingFiles(m)
+                        MeetingRepository.delete(m.id)
+                        log.add(m.id, DeletionLog.WHAT_MEETING, retentionReason(s.meetingRetentionDays), now)
+                        count++
+                    }
+                    RetentionAction.AUDIO -> if (deleteAudio(m.id)) {
+                        log.add(m.id, DeletionLog.WHAT_AUDIO, retentionReason(s.audioRetentionDays), now)
+                        count++
+                    }
+                    RetentionAction.NONE -> Unit
                 }
-            }
+            }.onFailure { android.util.Log.w("Retention", "Löschfrist für ${m.id}: $it") }
+        }
         return count
+    }
+
+    private fun deleteAudio(id: String): Boolean {
+        val m = MeetingRepository.get(id) ?: return false
+        val f = File(m.audioFile)
+        val gone = !f.exists() || f.delete()
+        if (gone) {
+            // Reste einer abgebrochenen Reparatur/Konvertierung gleich mit entfernen
+            File(f.parentFile, f.name + ".tmp").delete()
+            // Zwischenstand der Live-Mitschrift (Text aus dieser Aufnahme) gleich mit
+            runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
+            MeetingRepository.update(m.id) { it.copy(audioDeleted = true) }
+        }
+        return gone
+    }
+
+    private fun deleteMeetingFiles(m: de.protokollki.data.Meeting) {
+        runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
+    }
+
+    /** Besprechung von Hand löschen (mit Eintrag im Löschprotokoll). */
+    fun deleteByHand(context: Context, id: String) {
+        val m = MeetingRepository.get(id)
+        if (m != null) deleteMeetingFiles(m)
+        MeetingRepository.delete(id)
+        log(context).add(id, DeletionLog.WHAT_MEETING, DeletionLog.REASON_MANUAL)
     }
 
     /**
      * Löscht alle Besprechungen (Audio, Transkripte, Protokolle) und alle Export-Dateien.
-     * Einstellungen und heruntergeladene Modelle bleiben erhalten. Eine gerade laufende Aufnahme
-     * oder Verarbeitung wird nicht angerührt (vorher stoppen).
+     * Einstellungen, heruntergeladene Modelle und das Löschprotokoll bleiben erhalten. Eine gerade
+     * laufende Aufnahme oder Verarbeitung wird nicht angerührt (vorher stoppen).
      * @return Anzahl der gelöschten Besprechungen
      */
     fun deleteAll(context: Context): Int {
@@ -53,7 +101,11 @@ object Retention {
         val all = MeetingRepository.meetings.value
         val active = all.filter { it.status == MeetingStatus.RECORDING || it.isBusy }.map { it.id }.toSet()
         val toDelete = all.filterNot { it.id in active }
-        toDelete.forEach { MeetingRepository.delete(it.id) }
+        val log = log(context)
+        toDelete.forEach {
+            MeetingRepository.delete(it.id)
+            log.add(it.id, DeletionLog.WHAT_MEETING, DeletionLog.REASON_DELETE_ALL)
+        }
         // Ordner auch dann leeren, wenn Dateien nicht (mehr) in der Liste stehen
         File(context.filesDir, "meetings").listFiles()
             ?.filterNot { it.name in active }

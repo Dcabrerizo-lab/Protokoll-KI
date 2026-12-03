@@ -12,6 +12,7 @@ import de.protokollki.data.MeetingVersion
 import de.protokollki.i18n.Texts
 import de.protokollki.i18n.tr
 import de.protokollki.engine.MindMap
+import de.protokollki.privacy.RedactionChoice
 import de.protokollki.privacy.Redactor
 import java.io.File
 import java.io.FileOutputStream
@@ -58,10 +59,29 @@ object Exporter {
     fun export(context: Context, m: Meeting, f: ExportFormat, anonymized: Boolean = false): File =
         writeExport(context, prepare(m, anonymized), f, anonymized)
 
-    private fun writeExport(context: Context, src: Meeting, f: ExportFormat, anonymized: Boolean): File {
+    /** Namenszusatz bei „Geschwärzt exportieren“ (wie REDACTED_SUFFIX am PC). */
+    const val REDACTED_SUFFIX = " (geschwärzt)"
+
+    /**
+     * „Geschwärzt exportieren“: Protokoll mit der Auswahl aus der Vorschau ([choice]) schwärzen. Dateiname
+     * aus dem geschwärzten Titel mit Zusatz „ (geschwärzt)“; Fotos und Unterschriftsbilder fehlen.
+     */
+    fun exportRedacted(context: Context, m: Meeting, f: ExportFormat, choice: RedactionChoice): File =
+        writeExport(context, prepare(m, choice), f, true, REDACTED_SUFFIX)
+
+    fun shareRedacted(context: Context, m: Meeting, f: ExportFormat, choice: RedactionChoice) {
+        val src = prepare(m, choice)
+        val file = writeExport(context, src, f, true, REDACTED_SUFFIX)
+        shareFile(context, file, f.mime, src.title, tr("Protokoll teilen"))
+    }
+
+    private fun writeExport(
+        context: Context, src: Meeting, f: ExportFormat, anonymized: Boolean,
+        suffix: String = ANONYMIZED_SUFFIX,
+    ): File {
         val dir = exportDir(context)
         cleanup(dir)
-        val baseName = sanitizeFileName(src.title) + if (anonymized) ANONYMIZED_SUFFIX else ""
+        val baseName = sanitizeFileName(src.title) + if (anonymized) suffix else ""
         val file = File(dir, baseName + "." + f.ext)
         // Fotos lassen sich nicht schwärzen: im anonymisierten Export nur die (geschwärzte) Beschriftung
         val blocks = buildBlocks(src, organization = AppSettings.state.value.organization, photoFile = { n ->
@@ -231,19 +251,18 @@ object Exporter {
         }
     }
 
-    private fun prepare(m: Meeting, anonymized: Boolean): Meeting {
-        if (!anonymized) return m
-        val custom = AppSettings.state.value.customTerms
-        val redacted = Redactor.redact(m, custom)
-        // Kopfangaben formaler Protokolle (Ort, Leitung, Protokollführung) ebenfalls schwärzen
-        val terms = m.sensitiveTerms + custom
-        val names = m.speakers.map { it.name }
-        fun r(s: String) = if (s.isBlank()) s else Redactor.redactText(s, terms, names)
+    private fun prepare(m: Meeting, anonymized: Boolean): Meeting =
+        if (!anonymized) m else prepare(m, RedactionChoice(extra = AppSettings.state.value.customTerms))
+
+    /** Geschwärzte Kopie für den Export (auch Ort, Leitung, Protokollführung und Einwilligung, siehe Redactor). */
+    private fun prepare(m: Meeting, choice: RedactionChoice): Meeting {
+        val redacted = Redactor.redact(m, choice)
+        val r = Redactor.textRedactor(m, choice)
         // Unterschriften: Namen geschwärzt, keine Bilder (der Freigabevermerk mit Prüfsumme bleibt)
         val a = m.approval
         val approval = a.copy(by = r(a.by), signature = "",
             signatures = a.signatures.map { it.copy(name = r(it.name), place = r(it.place), image = "") })
-        return redacted.copy(location = r(m.location), chair = r(m.chair), minuteTaker = r(m.minuteTaker), approval = approval)
+        return redacted.copy(approval = approval)
     }
 
     private fun findActivity(context: Context): Activity? {

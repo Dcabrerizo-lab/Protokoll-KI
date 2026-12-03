@@ -367,6 +367,50 @@ class PlatformTest {
     }
 
     @Test
+    fun retention_wholeMeeting_sparesApprovedKeptAndBusy_andLogsWithoutContent() {
+        val log = Retention.log(context)
+        val before = log.entries().size
+        val old = meetingWithAudio("Fallbesprechung Lena Schulz", 400, MeetingStatus.DONE, transcript = true)
+        val approved = meetingWithAudio("freigegeben", 400, MeetingStatus.DONE, transcript = true).let { m ->
+            MeetingRepository.update(m.id) {
+                it.copy(approval = de.protokollki.data.Approval(status = de.protokollki.data.ApprovalStatus.FREIGEGEBEN))
+            }!!
+        }
+        val kept = meetingWithAudio("behalten", 400, MeetingStatus.DONE, transcript = true).let { m ->
+            MeetingRepository.update(m.id) { it.copy(keep = true) }!!
+        }
+        val busy = meetingWithAudio("läuft", 400, MeetingStatus.TRANSCRIBING, transcript = false)
+        val fresh = meetingWithAudio("neu", 10, MeetingStatus.DONE, transcript = true)
+        try {
+            AppSettings.update { it.copy(audioRetentionDays = 30, meetingRetentionDays = 365) }
+            // ganze Besprechung „alt“ + Aufnahme der freigegebenen
+            assertEquals(2, Retention.apply(context))
+            assertEquals(null, MeetingRepository.get(old.id))
+            assertFalse("Ordner der Besprechung muss weg sein", File(context.filesDir, "meetings/${old.id}").exists())
+            val a = MeetingRepository.get(approved.id)!!
+            assertTrue("freigegeben: nur Audio", a.audioDeleted)
+            assertFalse(File(approved.audioFile).exists())
+            for (m in listOf(kept, busy, fresh)) {
+                assertTrue("${m.title}: Audio fehlt", File(m.audioFile).exists())
+                assertFalse(m.title, MeetingRepository.get(m.id)!!.audioDeleted)
+            }
+            val added = log.entries().drop(before)
+            assertEquals(listOf(old.id to "Besprechung", approved.id to "Aufnahme"), added.map { it.meeting to it.what })
+            assertEquals(listOf("Frist 365 Tage", "Frist 30 Tage"), added.map { it.reason })
+            val raw = File(context.filesDir, "loeschprotokoll.jsonl").readText()
+            assertFalse("keine Titel im Löschprotokoll", raw.contains("Lena") || raw.contains("Fallbesprechung"))
+            assertTrue(log.csv().startsWith("Datum;Besprechung (Kennung);Gelöscht;Grund"))
+            assertEquals("zweiter Lauf ist idempotent", 0, Retention.apply(context))
+
+            Retention.deleteByHand(context, fresh.id)
+            assertEquals(null, MeetingRepository.get(fresh.id))
+            assertEquals("von Hand gelöscht", log.entries().last().reason)
+        } finally {
+            AppSettings.update { it.copy(audioRetentionDays = 0, meetingRetentionDays = 0) }
+        }
+    }
+
+    @Test
     fun retention_deleteAll_removesMeetingsAndVoiceProfiles_keepsSettingsAndModels() {
         meetingWithAudio("Eins", 1, MeetingStatus.DONE, transcript = true)
         meetingWithAudio("Zwei", 2, MeetingStatus.RECORDED, transcript = false)
@@ -407,6 +451,8 @@ class PlatformTest {
             appLock = true,
             blockScreenshots = true,
             audioRetentionDays = 90,
+            meetingRetentionDays = 365,
+            askConsent = true,
             customTerms = listOf("Kolbe", "Meier-Lüdenscheidt"),
             trackTasks = false,
             defaultTemplate = ProtocolTemplate.UEBERGABE,

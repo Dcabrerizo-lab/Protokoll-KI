@@ -18,6 +18,8 @@ data class SettingsState(
     val appLock: Boolean = false,            // Sperre per Fingerabdruck/Geräte-PIN
     val blockScreenshots: Boolean = false,   // FLAG_SECURE: keine Screenshots, verdeckt in "Zuletzt"
     val audioRetentionDays: Int = 0,         // 0 = Audio behalten, sonst nach X Tagen löschen
+    val meetingRetentionDays: Int = 0,       // 0 = Besprechungen behalten, sonst ganz löschen (PC: meeting_retention_days)
+    val askConsent: Boolean = false,         // Einwilligung vor jeder Aufnahme abfragen
     val customTerms: List<String> = emptyList(), // eigene Begriffe, die immer geschwärzt werden
     val trackTasks: Boolean = true,          // offene Aufgaben in Folgebesprechungen abgleichen
     val defaultTemplate: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
@@ -70,6 +72,8 @@ object AppSettings {
             appLock = prefs.getBoolean("appLock", false),
             blockScreenshots = prefs.getBoolean("blockScreenshots", false),
             audioRetentionDays = prefs.getInt("audioRetentionDays", 0),
+            meetingRetentionDays = prefs.getInt("meetingRetentionDays", 0),
+            askConsent = prefs.getBoolean("askConsent", false),
             customTerms = (prefs.getString("customTerms", "") ?: "").split("\n")
                 .map { it.trim() }.filter { it.isNotEmpty() },
             trackTasks = prefs.getBoolean("trackTasks", true),
@@ -103,6 +107,8 @@ object AppSettings {
             .putBoolean("appLock", s.appLock)
             .putBoolean("blockScreenshots", s.blockScreenshots)
             .putInt("audioRetentionDays", s.audioRetentionDays)
+            .putInt("meetingRetentionDays", s.meetingRetentionDays)
+            .putBoolean("askConsent", s.askConsent)
             .putString("customTerms", s.customTerms.joinToString("\n"))
             .putBoolean("trackTasks", s.trackTasks)
             .putString("defaultTemplate", s.defaultTemplate.name)

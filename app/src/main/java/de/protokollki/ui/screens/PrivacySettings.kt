@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -49,16 +51,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.AppSettings
 import de.protokollki.data.MeetingRepository
-import de.protokollki.data.MeetingStatus
 import de.protokollki.privacy.AppLock
 import de.protokollki.privacy.PrivacyReport
+import de.protokollki.privacy.Consent
 import de.protokollki.privacy.Retention
+import de.protokollki.privacy.RetentionImpact
+import de.protokollki.privacy.retentionImpact
 import de.protokollki.service.ProcessingService
 import de.protokollki.tts.ReadAloud
 import de.protokollki.ui.components.UiScope
@@ -69,8 +74,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val DAY_MS = 24L * 60 * 60 * 1000
-private val RetentionOptions get() = listOf(0 to tr("Nie"), 7 to tr("7 Tage"), 30 to tr("30 Tage"), 90 to tr("90 Tage"))
+private val RetentionOptions get() = listOf(0 to tr("Nie"), 7 to tr("7 Tage"), 30 to tr("30 Tage"), 90 to tr("90 Tage"), 365 to tr("1 Jahr"))
+
+/** „Ganze Besprechung löschen nach“ (wie am PC: aus, 90 Tage, 1 Jahr, 10 Jahre). */
+private val MeetingRetentionOptions get() = listOf(0 to tr("Nie"), 90 to tr("90 Tage"), 365 to tr("1 Jahr"), 3650 to tr("10 Jahre"))
 
 private fun toastMain(context: Context, text: String) {
     Handler(Looper.getMainLooper()).post {
@@ -86,25 +93,27 @@ fun PrivacySecurityGroup() {
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val lockAvailable = remember { runCatching { AppLock.isAvailable(context) }.getOrDefault(false) }
 
-    var pendingRetention by remember { mutableStateOf<Int?>(null) }
+    var pendingRetention by remember { mutableStateOf<Pair<Int, Int>?>(null) }   // (Audio, Besprechung) in Tagen
+    var showDeletionLog by remember { mutableStateOf(false) }
     var creatingReport by remember { mutableStateOf(false) }
     var deleteStep by remember { mutableStateOf(0) }   // 0 = kein Dialog, 1 = erste, 2 = zweite Bestätigung
     var deleting by remember { mutableStateOf(false) }
 
-    fun applyRetention(days: Int) {
-        AppSettings.update { it.copy(audioRetentionDays = days) }
+    fun applyRetention(audioDays: Int, meetingDays: Int) {
+        AppSettings.update { it.copy(audioRetentionDays = audioDays, meetingRetentionDays = meetingDays) }
         val app = context.applicationContext
         UiScope.launch {
             withContext(Dispatchers.IO) { runCatching { Retention.apply(app) } }
         }
     }
 
-    fun affectedBy(days: Int): Int {
-        if (days <= 0) return 0
-        val cutoff = System.currentTimeMillis() - days * DAY_MS
-        return meetings.count {
-            !it.audioDeleted && it.status != MeetingStatus.RECORDING && !it.isBusy && it.createdAt < cutoff
-        }
+    /** Was neue Fristen sofort löschen würden (gleiche Regeln wie beim Anwenden). */
+    fun impactOf(audioDays: Int, meetingDays: Int): RetentionImpact =
+        retentionImpact(meetings, System.currentTimeMillis(), audioDays, meetingDays)
+
+    fun changeRetention(audioDays: Int, meetingDays: Int) {
+        if (impactOf(audioDays, meetingDays).isEmpty) applyRetention(audioDays, meetingDays)
+        else pendingRetention = audioDays to meetingDays
     }
 
     SettingsGroup(tr("Datenschutz & Sicherheit")) {
@@ -176,15 +185,64 @@ fun PrivacySecurityGroup() {
                     FilterChip(
                         selected = settings.audioRetentionDays == days,
                         onClick = {
-                            if (settings.audioRetentionDays != days) {
-                                if (affectedBy(days) > 0) pendingRetention = days else applyRetention(days)
-                            }
+                            if (settings.audioRetentionDays != days) changeRetention(days, settings.meetingRetentionDays)
                         },
                         label = { Text(label) },
                     )
                 }
             }
         }
+        GroupDivider()
+        // ------------------------------------------------ Ganze Besprechung
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RowIcon(Icons.Filled.DeleteSweep)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Ganze Besprechung löschen nach"), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        tr("Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MeetingRetentionOptions.forEach { (days, label) ->
+                    FilterChip(
+                        selected = settings.meetingRetentionDays == days,
+                        onClick = {
+                            if (settings.meetingRetentionDays != days) changeRetention(settings.audioRetentionDays, days)
+                        },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("meetingRetention_$days"),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = { showDeletionLog = true }, modifier = Modifier.testTag("deletionLog")) {
+                Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Löschprotokoll"))
+            }
+        }
+        GroupDivider()
+        // ------------------------------------------------ Einwilligung
+        SwitchRow(
+            icon = Icons.Filled.HowToReg,
+            title = tr("Einwilligung vor jeder Aufnahme abfragen"),
+            subtitle = if (!settings.askConsent && Consent.recommendedFor(settings.branche)) {
+                trf("Empfohlen für {0}: Zustimmung der Anwesenden abhaken oder zu Beginn aussprechen lassen.", tr(settings.branche.label))
+            } else {
+                tr("Zustimmung der Anwesenden abhaken oder zu Beginn aussprechen lassen; steht im Protokoll.")
+            },
+            checked = settings.askConsent,
+            onChange = { v -> AppSettings.update { it.copy(askConsent = v) } },
+        )
         GroupDivider()
         // ------------------------------------------------ Immer schwärzen
         Column(Modifier.padding(16.dp)) {
@@ -263,28 +321,36 @@ fun PrivacySecurityGroup() {
 
     // ---------------------------------------------------------------- Dialoge
 
-    pendingRetention?.let { days ->
-        val n = affectedBy(days)
+    pendingRetention?.let { (audioDays, meetingDays) ->
+        val impact = impactOf(audioDays, meetingDays)
         AlertDialog(
             onDismissRequest = { pendingRetention = null },
             icon = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
-            title = { Text(trf("Löschfrist {0} Tage", days)) },
+            title = { Text(tr("Löschfrist verkürzen?")) },
             text = {
-                Text(
-                    (if (n == 1) trf("Die Aufnahme von 1 Besprechung ist älter als {0} Tage und wird", days)
-                    else trf("Die Aufnahmen von {0} Besprechungen sind älter als {1} Tage und werden", n, days)) +
-                        tr(" sofort gelöscht. Transkripte und Protokolle bleiben erhalten.")
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("Würde sofort löschen:"))
+                    if (impact.meetings > 0) Text(trf("• {0} Besprechungen vollständig", impact.meetings))
+                    if (impact.audio > 0) Text(trf("• {0} Aufnahmen (Transkript und Protokoll bleiben)", impact.audio))
+                    Text(
+                        tr("Das kann nicht rückgängig gemacht werden. Jede Löschung steht im Löschprotokoll."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
-                    onClick = { pendingRetention = null; applyRetention(days) },
+                    onClick = { pendingRetention = null; applyRetention(audioDays, meetingDays) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("retentionConfirm"),
                 ) { Text(tr("Übernehmen")) }
             },
             dismissButton = { TextButton(onClick = { pendingRetention = null }) { Text(tr("Abbrechen")) } },
         )
     }
+
+    if (showDeletionLog) DeletionLogDialog(onDismiss = { showDeletionLog = false })
 
     if (deleteStep == 1) {
         val recording = Recorder.state.value.active

@@ -249,6 +249,8 @@ private fun MeetingContent(
     var anonymized by rememberSaveable { mutableStateOf(false) }
     var showAgenda by remember { mutableStateOf(false) }
     var showSensitive by remember { mutableStateOf(false) }
+    var showConsent by remember { mutableStateOf(false) }     // DatenschutzUi.kt
+    var showRedact by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showSendToPc by remember { mutableStateOf(false) }
@@ -562,6 +564,12 @@ private fun MeetingContent(
                                     },
                                     onClick = { anonymized = !anonymized },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Geschwärzt exportieren …")) },
+                                    leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                                    onClick = { menuOpen = false; showRedact = true },
+                                    modifier = Modifier.testTag("shareRedacted"),
+                                )
                                 HorizontalDivider()
                                 ExportFormat.entries.forEach { f ->
                                     DropdownMenuItem(
@@ -810,6 +818,11 @@ private fun MeetingContent(
                     onTemplateClick = if (busy) null else ({ showTemplates = true }),
                     onDetailsClick = { showAgenda = true },
                 )
+            }
+            if (m.importedFrom == null) {
+                item(key = "privacy") {
+                    MeetingPrivacyRow(m, onConsent = { showConsent = true }, modifier = Modifier.padding(horizontal = 20.dp))
+                }
             }
             item(key = "mode") {
                 ModeSelector(
@@ -1168,6 +1181,21 @@ private fun MeetingContent(
         )
     }
 
+    if (showConsent) {
+        ConsentSheet(meetingId = m.id, onDismiss = { showConsent = false })
+    }
+
+    if (showRedact) {
+        RedactExportSheet(
+            m = m,
+            onDismiss = { showRedact = false },
+            onShare = { f, choice ->
+                showRedact = false
+                shareRedactedAsync(context, m, f, choice)
+            },
+        )
+    }
+
     if (showSensitive) {
         SensitiveTermsSheet(
             meetingId = m.id,
@@ -1201,7 +1229,7 @@ private fun MeetingContent(
                             confirmDelete = false
                             player?.pause()
                             if (busy) ProcessingService.cancel(context)
-                            MeetingRepository.delete(m.id)
+                            de.protokollki.privacy.Retention.deleteByHand(context.applicationContext, m.id)
                             onBack()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),

@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
         applySecureFlag(AppSettings.state.value.blockScreenshots)
         if (savedInstanceState == null) {
             handleIntent(intent)
-            // Löschfrist für Audio anwenden (abseits des Main-Threads)
+            // Löschfristen anwenden (abseits des Main-Threads)
             val app = applicationContext
             Thread({ runCatching { Retention.apply(app) } }, "retention").apply {
                 isDaemon = true
@@ -116,6 +116,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         runCatching { AppLock.onAppForegrounded() }
+        // Löschfristen auch bei langer Laufzeit prüfen (höchstens stündlich, wie am PC)
+        val app = applicationContext
+        Thread({ runCatching { Retention.applyIfDue(app) } }, "retention-due").apply { isDaemon = true; start() }
     }
 
     override fun onStop() {

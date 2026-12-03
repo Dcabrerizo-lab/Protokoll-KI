@@ -107,7 +107,8 @@ object VersionsTestHooks {
     @Volatile var startActivity: ((Intent) -> Unit)? = null
 }
 
-private fun launchContext(context: Context): Context {
+/** Kontext zum Starten fremder Apps (im Test über [VersionsTestHooks] abgefangen). */
+internal fun launchContext(context: Context): Context {
     val capture = VersionsTestHooks.startActivity ?: return context
     return object : ContextWrapper(context) {
         override fun startActivity(intent: Intent) = capture(intent)
