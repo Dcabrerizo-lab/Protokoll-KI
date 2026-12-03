@@ -75,6 +75,7 @@ object AskEngine {
                 val model = llm?.takeIf { llmSetId == set.id } ?: run {
                     llm?.close()
                     llm = null
+                    LlmVorlauf.releaseNow()   // nie zwei Sprachmodelle gleichzeitig im RAM
                     LocalLlm(app, set).also { llm = it; llmSetId = set.id }
                 }
                 update { it.copy(progressText = Texts.f(lang, "Durchsuche {0} Besprechungen …", hits.distinctBy { h -> h.meetingId }.size)) }

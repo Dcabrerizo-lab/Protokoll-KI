@@ -95,6 +95,7 @@ for key, label, ref in (("live_kurz", "Aufnahme 69 s mit Live-Mitschrift", "kurz
             + (f" (Import derselben Datei: {g(ref + '.sekunden')} s)" if g(ref + ".sekunden") else "")
             + f" · Live-Fenster bei „Fertig“: {g(key + '.live_fenster_bei_fertig')}, übernommen: {g(key + '.wiederverwendet') or '?'}"
             + f" · pausiert: {g(key + '.pausiert')}"
+            + (f" · Vorlauf: {g(key + '.vorlauf')}" if g(key + ".vorlauf") else "")
             + (f" · Transkript wie beim Import: {'ja' if g(key + '.transkript_wie_import') == 'true' else 'NEIN'}" if g(key + ".transkript_wie_import") else "")
             + f" · App-Speicher max. {g(key + '.max_app_speicher_mb')} MB, freier RAM min. {g(key + '.min_frei_ram_mb')} MB"
             + power(key))
@@ -104,7 +105,7 @@ if g("fach_erzwungen") == "true":
                  + " · ".join(f"{k}: {g(k + '.fach')}" for k in ("kurz", "lang", "live_kurz", "live_lang") if g(k + ".fach")))
 # Zeitmessung je Schritt (App) und je Sprachmodell-Aufruf (nativ), in Reihenfolge des Protokolls
 timing = [m.group(1) + ": " + m.group(2).strip()
-          for m in re.finditer(r"PKREPORT ((?:schritt|llm)\.\d+|kerne|cpu|llmzwischen|schnell_erzwungen|gpu_erzwungen|lookup_erzwungen|gpu)=(.*)", logcat)]
+          for m in re.finditer(r"PKREPORT ((?:schritt|llm)\.\d+|kerne|cpu|llmzwischen|vorlauf|schnell_erzwungen|gpu_erzwungen|lookup_erzwungen|gpu)=(.*)", logcat)]
 if timing:
     lines += ["", "<details><summary>Zeiten je Schritt</summary>", ""] + [f"- {t}" for t in timing[:80]] + ["", "</details>"]
 lines.append("")

@@ -38,7 +38,7 @@ object LlmVorlauf {
 
     /** Danach je mindestens so viel neues Audio, und mindestens [GROWTH] mehr als beim letzten Lauf. */
     private const val MIN_NEW_SEC = 20f
-    private const val GROWTH = 0.25f
+    private const val GROWTH = 0.4f
 
     /** Darüber entsteht das Protokoll meist abschnittsweise (8k-Kontext): kein Vorlauf mehr. */
     private const val MAX_SEC = 12 * 60f
@@ -118,6 +118,20 @@ object LlmVorlauf {
         }
         val app = context ?: appContext ?: return null
         return draftFile(app, meetingId).takeIf { it.exists() && File(it.path + ".tok").exists() }?.path
+    }
+
+    /**
+     * Ein anderes Sprachmodell wird gebraucht (Fragen-Funktion): laufendes Einlesen abbrechen und warten, bis
+     * das Modell des Vorlaufs freigegeben ist (höchstens [timeoutMs]). Weitere Läufe warten, bis es wieder frei ist.
+     */
+    fun releaseNow(timeoutMs: Long = 10_000L) {
+        val s = session ?: return
+        s.llm?.cancel()
+        val until = System.currentTimeMillis() + timeoutMs
+        while (s.llm != null && System.currentTimeMillis() < until) {
+            runCatching { Thread.sleep(100) }
+            s.llm?.cancel()
+        }
     }
 
     /** Aufnahme beendet: keinen neuen Lauf mehr beginnen, der laufende Block wird noch fertig und gespeichert. */
@@ -263,7 +277,7 @@ object LlmVorlauf {
         var llm = LocalLlm(context, set, nCtx = nCtx, guard = false, nThreads = THREADS)
         s.llm = llm
         try {
-            if (s.stop) return null
+            if (s.stop || AskEngine.state.value.answering) return null
             val call = PromptCapture(llm::countTokens, planned).run { model ->
                 ProcessingService.generateProtocol(model, set, m, ProcessingService.openTasksFor(m)) { _, _ -> !s.stop }
             } ?: return null

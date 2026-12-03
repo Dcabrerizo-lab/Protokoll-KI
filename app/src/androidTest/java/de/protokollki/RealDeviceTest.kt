@@ -357,7 +357,8 @@ class RealDeviceTest {
      */
     @Test
     fun step4_recordingWithLiveTranscript_toFinishedProtocol() {
-        val variant = arg("live") ?: "kurz"
+        // "premium+livelang": Aufnahme mit lang.wav (über das Paketfeld des Workflows wählbar)
+        val variant = arg("live") ?: if ("livelang" in arg("modelSet")?.split('+').orEmpty()) "lang" else "kurz"
         if (variant == "aus") { report("live", "übersprungen"); return }
         prepareForProcessing()
         val (key, wav) = if (variant == "lang") "lang" to assetToCache("scenarios/out/lang.wav") else "kurz" to TestEnv.meetingWav()
@@ -393,6 +394,9 @@ class RealDeviceTest {
             report("$label.live_fenster_bei_fertig", maxWindows)
             report("$label.pausiert", paused.joinToString().ifEmpty { "nie" })
             LiveTranscriber.lastReuse?.let { (reused, total) -> report("$label.wiederverwendet", "$reused von $total") }
+            report("$label.vorlauf", "${de.protokollki.engine.LlmVorlauf.lastRuns} Läufe, " +
+                "${de.protokollki.engine.LlmVorlauf.lastTokens} Tokens vorab eingelesen" +
+                if (de.protokollki.engine.LlmVorlauf.deviceCapable(context)) "" else " (Gerät nicht geeignet)")
             val text = m.segments.joinToString(" ") { it.text }
             importedTranscript[key]?.let { report("$label.transkript_wie_import", it == text) }
             assertNull("[$label] Fehler: ${m.error}", m.error)
