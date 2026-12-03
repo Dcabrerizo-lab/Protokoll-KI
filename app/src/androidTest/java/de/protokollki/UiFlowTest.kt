@@ -179,14 +179,25 @@ class UiFlowTest {
     }
 
     /** Öffnet eine Besprechung über ihre Karte auf der Startseite. */
-    private fun openMeeting(title: String, waitForTabs: Boolean = true) {
+    private fun openMeeting(title: String) {
         waitFor(hasScrollToIndexAction())
         scrollTo(hasText(title))
         waitFor(hasText(title))
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
-        // Bei langen Kopfbereichen (Tagesordnung, Fassungen) liegt die Tab-Leiste auf 320x640
-        // unterhalb des sichtbaren Bereichs und ist dann noch nicht komponiert.
-        if (waitForTabs) waitFor(tab("Aufgaben")) else waitForOrDump(hasContentDescription("Mehr"))
+        waitFor(tab("Aufgaben"))
+    }
+
+    /**
+     * Öffnet eine weiter unten stehende Besprechung: die Karte kann auf 320x640 unter der Schaltfläche
+     * „Neue Aufnahme“ liegen (ein Tipp startet dann eine Aufnahme), daher Klick über die Semantik.
+     * Bei langen Kopfbereichen ist die Tab-Leiste noch nicht komponiert, daher Warten auf „Mehr“.
+     */
+    private fun openMeetingBelow(title: String) {
+        waitFor(hasScrollToIndexAction())
+        scrollTo(hasText(title))
+        waitFor(hasText(title))
+        composeRule.onNode(hasText(title) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasContentDescription("Mehr"))
     }
 
     /** Eintrag im Menü „Mehr“ antippen; das Menü ist auf 320x640 länger als der Bildschirm. */
@@ -802,7 +813,7 @@ class UiFlowTest {
     @Test
     fun approval_signAndApprove_locks_revoke_andRestoreFromHistory() {
         val id = seed.formal.id
-        openMeeting(UI_FORMAL_TITLE, waitForTabs = false)
+        openMeetingBelow(UI_FORMAL_TITLE)
         composeRule.onNodeWithContentDescription("Mehr").performClick()
         clickMenuItem("Freigabe & Unterschrift")
         waitForOrDump(hasText("Zur Freigabe vorlegen"))
@@ -951,7 +962,7 @@ class UiFlowTest {
         // Besprechungssprache der Besprechung ändern (Menü)
         composeRule.onAllNodesWithContentDescription("More")[0].performClick()
         waitFor(hasTestTag("meetingLanguageMenu"))
-        composeRule.onNode(hasTestTag("meetingLanguageMenu")).performClick()
+        composeRule.onNode(hasTestTag("meetingLanguageMenu")).performScrollTo().performClick()
         waitFor(hasTestTag("meetLang_en"))
         composeRule.onNode(hasTestTag("meetLang_en")).performClick()
         composeRule.waitUntil(5_000) { MeetingRepository.get(seed.audio.id)?.language == "en" }
