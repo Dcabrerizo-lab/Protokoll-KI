@@ -355,6 +355,7 @@ fun RecordingScreen(
                     Spacer(Modifier.height(20.dp))
                     if (showLive) {
                         LiveTranscriptPanel(live)
+                        CaptionsEntry()   // Vollbild-Untertitel (CaptionsScreen.kt)
                     } else {
                         Text(
                             tr("Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden."),

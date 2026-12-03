@@ -122,8 +122,12 @@ class EditController(
             scope.launch { snackbar.showSnackbar(tr("Während der Verarbeitung kann nichts geändert werden.")) }
             return false
         }
+        if (before.isLocked) {
+            scope.launch { snackbar.showSnackbar(tr("Freigegeben – zum Bearbeiten erst die Freigabe zurücknehmen.")) }
+            return false
+        }
         if (change(before) == before) return false
-        MeetingRepository.update(meetingId) { change(it) }
+        MeetingRepository.update(meetingId, note = message) { change(it) }
         history.addLast(before)
         while (history.size > 20) history.removeFirst()
         scope.launch {
@@ -142,7 +146,7 @@ class EditController(
     /** Letzte Änderung zurücknehmen. */
     fun undo() {
         val b = history.removeLastOrNull() ?: return
-        MeetingRepository.update(meetingId) {
+        MeetingRepository.update(meetingId, note = tr("Änderung rückgängig gemacht.")) {
             it.copy(segments = b.segments, speakers = b.speakers, summary = b.summary, tasks = b.tasks, followUps = b.followUps)
         }
         scope.launch { snackbar.showSnackbar(tr("Änderung rückgängig gemacht.")) }

@@ -90,3 +90,18 @@ Python: `json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(",", ":")
 - Hausserver: reicht `consent`, `approval` und `history` unverändert durch. Ein Paket mit
   `approval.status == "freigegeben"` lehnt er mit 409 `{"error": "Protokoll ist freigegeben. …", "code": "freigegeben"}`
   ab; `hausclient` meldet das als `ProtocolApprovedError` und sendet ein freigegebenes Paket in `run()` gar nicht erst.
+
+## App (Handy)
+
+- Logik: `data/Freigabe.kt` (Status, Sperre), `data/History.kt` (Verlauf, Vergleich), Oberfläche
+  `ui/screens/FreigabeScreen.kt` und `HistoryScreen.kt`. Prüfsumme immer über `ContentHash`.
+- Unterschriften je Rolle der Vorlage (ohne Unterschriftsfeld: „Protokollführung“) stehen alle in
+  `approval.signatures` als `{by, at, signature, role, place}`; `approval.signature` bleibt leer (die PC-Version
+  zeigt es zusätzlich). Unterschriften vom PC ohne `role` erscheinen im Export als „Unterschrift“.
+- Status: Die erste Unterschrift legt das Protokoll vor (`zur_freigabe`); freigeben erst, wenn alle Rollen
+  unterschrieben haben. Freigegeben verwirft `MeetingRepository.save` jede Inhaltsänderung (Erledigt-Haken
+  bleiben erlaubt), bis „Freigabe zurücknehmen“ (Eintrag `freigabe_zurueckgenommen` mit Grund).
+  Ändert sich der Inhalt während `zur_freigabe`, zurück auf `entwurf` (Eintrag `zurueck_entwurf`).
+- Verlaufsaktionen der App: `erstellt`, `neu_erstellt`, `bearbeitet`, `wiederhergestellt`, `ausgangsstand`,
+  `fassung`, `zur_freigabe`, `unterschrieben`, `freigegeben`, `freigabe_zurueckgenommen`, `zurueck_entwurf`.
+  Höchstens 60 Einträge, Schnappschüsse zusammen höchstens 600 000 Zeichen (ältere verlieren zuerst den Schnappschuss).

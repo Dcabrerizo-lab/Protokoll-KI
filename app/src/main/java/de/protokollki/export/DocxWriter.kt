@@ -37,21 +37,50 @@ internal object DocxWriter {
     internal class Media(val bytes: ByteArray, val ext: String, val cx: Long, val cy: Long)
 
     fun write(blocks: List<Block>, out: OutputStream) {
+        val images = signatureImages(blocks)
+        val footer = blocks.filterIsInstance<Block.Approval>().firstOrNull()?.footer.orEmpty()
         val zip = ZipOutputStream(out)
         val media = mutableListOf<Media>()
-        val doc = document(blocks, media)
-        put(zip, "[Content_Types].xml", contentTypes(media))
+        val doc = document(blocks, media, images, footer.isNotEmpty())
+        put(zip, "[Content_Types].xml", contentTypes(media, images.isNotEmpty(), footer.isNotEmpty()))
         put(zip, "_rels/.rels", rootRels())
-        put(zip, "word/_rels/document.xml.rels", documentRels(media))
+        put(zip, "word/_rels/document.xml.rels", documentRels(media, images.size, footer.isNotEmpty()))
         put(zip, "word/document.xml", doc)
         put(zip, "word/styles.xml", styles())
+        if (footer.isNotEmpty()) put(zip, "word/footer1.xml", footerXml(footer))
         media.forEachIndexed { i, m ->
             zip.putNextEntry(ZipEntry("word/media/image${i + 1}.${m.ext}"))
             zip.write(m.bytes)
             zip.closeEntry()
         }
+        images.forEachIndexed { i, img ->
+            zip.putNextEntry(ZipEntry("word/media/unterschrift${i + 1}.png"))
+            zip.write(img)
+            zip.closeEntry()
+        }
         zip.finish()
         zip.flush()
+    }
+
+    /** Unterschriftsbilder in Reihenfolge des Auftretens (gültige PNGs). */
+    internal fun signatureImages(blocks: List<Block>): List<ByteArray> =
+        blocks.filterIsInstance<Block.Signatures>().flatMap { it.lines }.mapNotNull { decodePng(it.image) }
+
+    /** Base64-PNG → Bytes; null, wenn leer oder kein PNG. */
+    internal fun decodePng(b64: String): ByteArray? {
+        if (b64.isEmpty()) return null
+        val bytes = runCatching { java.util.Base64.getDecoder().decode(b64) }.getOrNull() ?: return null
+        return if (pngSize(bytes) != null) bytes else null
+    }
+
+    /** Breite und Höhe aus dem PNG-Kopf (IHDR), null wenn kein PNG. */
+    internal fun pngSize(b: ByteArray): Pair<Int, Int>? {
+        if (b.size < 24 || b[0] != 0x89.toByte() || b[1] != 'P'.code.toByte() || b[2] != 'N'.code.toByte()) return null
+        fun int(o: Int) = ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
+            ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
+        val w = int(16)
+        val h = int(20)
+        return if (w > 0 && h > 0) w to h else null
     }
 
     /** Pixelmaße aus dem Dateikopf (PNG: IHDR, JPEG: SOF-Marker), null wenn unbekannt. */
@@ -119,12 +148,13 @@ internal object DocxWriter {
 
     private const val XML_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
 
-    private fun contentTypes(media: List<Media> = emptyList()) = XML_HEAD +
+    private fun contentTypes(media: List<Media> = emptyList(), png: Boolean = false, footer: Boolean = false) = XML_HEAD +
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
         "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
         (if (media.any { it.ext == "jpeg" }) "<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>" else "") +
-        (if (media.any { it.ext == "png" }) "<Default Extension=\"png\" ContentType=\"image/png\"/>" else "") +
+        (if (png || media.any { it.ext == "png" }) "<Default Extension=\"png\" ContentType=\"image/png\"/>" else "") +
+        (if (footer) "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" else "") +
         "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
         "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>" +
         "</Types>"
@@ -134,22 +164,43 @@ internal object DocxWriter {
         "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
         "</Relationships>"
 
-    private fun documentRels(media: List<Media> = emptyList()) = XML_HEAD +
+    private fun documentRels(media: List<Media> = emptyList(), images: Int = 0, footer: Boolean = false) = XML_HEAD +
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
         "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
         media.mapIndexed { i, m ->
             "<Relationship Id=\"rIdImg${i + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image${i + 1}.${m.ext}\"/>"
         }.joinToString("") +
+        (1..images).joinToString("") {
+            "<Relationship Id=\"rIdSig$it\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/unterschrift$it.png\"/>"
+        } +
+        (if (footer) "<Relationship Id=\"rIdFtr1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" else "") +
         "</Relationships>"
+
+    /** Fußzeile mit Freigabevermerk und Prüfsumme. */
+    private fun footerXml(text: String) = XML_HEAD +
+        "<w:ftr xmlns:w=\"$W_NS\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr>" +
+        "<w:r><w:rPr><w:color w:val=\"6B7280\"/><w:sz w:val=\"16\"/><w:szCs w:val=\"16\"/></w:rPr>" +
+        "<w:t xml:space=\"preserve\">" + xmlEscape(text) + "</w:t></w:r></w:p></w:ftr>"
 
     // ------------------------------------------------------------------ document.xml
 
-    internal fun document(blocks: List<Block>, media: MutableList<Media> = mutableListOf()): String {
+    internal fun document(
+        blocks: List<Block>,
+        media: MutableList<Media> = mutableListOf(),
+        images: List<ByteArray> = emptyList(),
+        footer: Boolean = false,
+    ): String {
         val sb = StringBuilder()
+        var imageNo = 0
         sb.append(XML_HEAD)
         sb.append("<w:document xmlns:w=\"").append(W_NS)
             .append("\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"")
-            .append(" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"><w:body>")
+            .append(" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"")
+        if (images.isNotEmpty()) {
+            sb.append(" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"")
+            sb.append(" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"")
+        }
+        sb.append("><w:body>")
         for (bl in blocks) {
             when (bl) {
                 is Block.Title -> {
@@ -183,10 +234,14 @@ internal object DocxWriter {
                     para(sb, "Caption", listOf(Run(bl.caption)))
                     if (bl.ocr.isNotBlank()) para(sb, "Caption", listOf(Run(bl.ocr)))
                 }
-                is Block.Signatures -> signatures(sb, bl)
+                is Block.Signatures -> imageNo = signatures(sb, bl, images, imageNo)
+                is Block.Approval -> bl.lines.forEachIndexed { i, l ->
+                    para(sb, "Meta", listOf(Run(l, bold = i == 0)))
+                }
             }
         }
         sb.append("<w:sectPr>")
+        if (footer) sb.append("<w:footerReference w:type=\"default\" r:id=\"rIdFtr1\"/>")
         sb.append("<w:pgSz w:w=\"11906\" w:h=\"16838\"/>")
         sb.append("<w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"709\" w:footer=\"709\" w:gutter=\"0\"/>")
         sb.append("</w:sectPr>")
@@ -271,8 +326,9 @@ internal object DocxWriter {
      * Unterschriftsfeld: rahmenlose Tabelle mit zwei Spalten; je Feld Platz zum Unterschreiben,
      * eine Linie (oberer Absatzrahmen), darunter „Ort, Datum“ und die Rolle.
      */
-    private fun signatures(sb: StringBuilder, s: Block.Signatures) {
-        if (s.lines.isEmpty()) return
+    private fun signatures(sb: StringBuilder, s: Block.Signatures, images: List<ByteArray>, first: Int): Int {
+        var next = first
+        if (s.lines.isEmpty()) return next
         val gap = 567 // 1 cm
         val col = (TEXT_WIDTH - gap) / 2
         val widths = intArrayOf(col, gap, col)
@@ -300,6 +356,17 @@ internal object DocxWriter {
                 }
                 if (line == null) {
                     sb.append("<w:p/>")
+                } else if (decodePng(line.image) != null && next < images.size) {
+                    // Unterschrift auf dem Bildschirm: Bild über der Linie
+                    next++
+                    sb.append("<w:p><w:pPr><w:keepNext/><w:spacing w:before=\"120\" w:after=\"0\"/></w:pPr>")
+                    drawing(sb, next, images[next - 1])
+                    sb.append("</w:p>")
+                    sb.append("<w:p><w:pPr><w:keepNext/><w:pBdr><w:top w:val=\"single\" w:sz=\"6\" w:space=\"2\" w:color=\"374151\"/></w:pBdr>")
+                    sb.append("<w:spacing w:after=\"0\"/></w:pPr>")
+                    sb.append("<w:r><w:rPr><w:color w:val=\"6B7280\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr>")
+                    sb.append("<w:t xml:space=\"preserve\">").append(xmlEscape(line.signed.ifEmpty { s.placeDate })).append("</w:t></w:r></w:p>")
+                    para(sb, "TableText", listOf(Run(line.label, bold = true)))
                 } else {
                     // Platz zum Unterschreiben
                     sb.append("<w:p><w:pPr><w:keepNext/><w:spacing w:before=\"720\" w:after=\"0\"/></w:pPr></w:p>")
@@ -315,6 +382,26 @@ internal object DocxWriter {
         }
         sb.append("</w:tbl>")
         sb.append("<w:p><w:pPr><w:spacing w:after=\"0\"/></w:pPr></w:p>")
+        return next
+    }
+
+    /** Eingebettetes Bild Nr. [no] (höchstens 5 × 1,6 cm, Seitenverhältnis bleibt). */
+    private fun drawing(sb: StringBuilder, no: Int, png: ByteArray) {
+        val (w, h) = pngSize(png) ?: return
+        val maxW = 1_800_000L   // EMU, 5 cm
+        val maxH = 576_000L     // 1,6 cm
+        var cx = maxW
+        var cy = cx * h / w
+        if (cy > maxH) { cy = maxH; cx = cy * w / h }
+        sb.append("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
+        sb.append("<wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
+        sb.append("<wp:docPr id=\"").append(1000 + no).append("\" name=\"Unterschrift ").append(no).append("\"/>")
+        sb.append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic>")
+        sb.append("<pic:nvPicPr><pic:cNvPr id=\"").append(1000 + no).append("\" name=\"unterschrift").append(no).append(".png\"/><pic:cNvPicPr/></pic:nvPicPr>")
+        sb.append("<pic:blipFill><a:blip r:embed=\"rIdSig").append(no).append("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>")
+        sb.append("<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/></a:xfrm>")
+        sb.append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>")
+        sb.append("</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
     }
 
     // ------------------------------------------------------------------ styles.xml

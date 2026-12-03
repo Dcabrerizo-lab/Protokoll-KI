@@ -172,9 +172,14 @@ data class Meeting(
     val notes: List<MeetingNote> = emptyList(),     // Notizen und Fotos zu Stellen der Besprechung
     val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
+    val approval: Approval = Approval(),            // Freigabe und Unterschriften (data/Approval.kt)
+    val history: List<HistoryEntry> = emptyList(),  // Versionsverlauf (data/History.kt)
     val consent: MeetingConsent? = null,            // Einwilligung der Anwesenden, null = keine erfasst
     val decisionStates: List<DecisionState> = emptyList(), // Stand der Beschlüsse (DecisionRegister)
 ) {
+    /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
+    val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
+
     /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
     val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
 
@@ -295,6 +300,9 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
     if (versions.isNotEmpty()) put("versions", JSONArray().also { a -> versions.forEach { a.put(it.toJson()) } })
+    // Freigabe und Verlauf nur, wenn gesetzt
+    if (!approval.isDefault) put("approval", approval.toJson())
+    if (history.isNotEmpty()) put("history", JSONArray().also { a -> history.forEach { a.put(it.toJson()) } })
     // fehlt = keine Einwilligung erfasst (ältere Dateien bleiben unverändert)
     consent?.let { put("consent", it.toJson()) }
     // fehlt = Beschlüsse ohne gesetzten Stand (ältere Dateien bleiben unverändert)
@@ -383,6 +391,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
         versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },
+        approval = approvalFromJson(o.optJSONObject("approval")),
+        history = historyFromJson(o.optJSONArray("history")),
         consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
         decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
     )

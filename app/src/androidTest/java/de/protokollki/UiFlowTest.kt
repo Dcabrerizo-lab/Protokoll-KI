@@ -39,6 +39,13 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import de.protokollki.data.ManualEdit
+import de.protokollki.data.ApprovalStatus
+import de.protokollki.data.Freigabe
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Branche
@@ -180,6 +187,25 @@ class UiFlowTest {
         waitFor(tab("Aufgaben"))
     }
 
+    /**
+     * Öffnet eine weiter unten stehende Besprechung: die Karte kann auf 320x640 unter der Schaltfläche
+     * „Neue Aufnahme“ liegen (ein Tipp startet dann eine Aufnahme), daher Klick über die Semantik.
+     * Bei langen Kopfbereichen ist die Tab-Leiste noch nicht komponiert, daher Warten auf „Mehr“.
+     */
+    private fun openMeetingBelow(title: String) {
+        waitFor(hasScrollToIndexAction())
+        scrollTo(hasText(title))
+        waitFor(hasText(title))
+        composeRule.onNode(hasText(title) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasContentDescription("Mehr"))
+    }
+
+    /** Eintrag im Menü „Mehr“ antippen; das Menü ist auf 320x640 länger als der Bildschirm. */
+    private fun clickMenuItem(label: String) {
+        waitFor(hasText(label))
+        composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+    }
+
     private fun secureFlagSet(): Boolean = composeRule.runOnUiThread {
         composeRule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
     }
@@ -277,8 +303,7 @@ class UiFlowTest {
         // 2) über das Menü „Mehr“ → „Vorlage ändern“
         scrollToTop()
         composeRule.onNodeWithContentDescription("Mehr").performClick()
-        waitFor(hasText("Vorlage ändern"))
-        composeRule.onNodeWithText("Vorlage ändern").performClick()
+        clickMenuItem("Vorlage ändern")
         waitFor(hasText("Vorlage wählen"))
         assertEquals(11, ProtocolTemplate.entries.size)   // inkl. Betriebsrats-/MAV-Sitzung, Fachvorlagen und Telefonat
         ProtocolTemplate.entries.forEach {
@@ -441,8 +466,7 @@ class UiFlowTest {
         MeetingRepository.update(id) { m -> m.copy(tasks = m.tasks.map { if (it.id == "ui-t3") it.copy(edited = true) else it }) }
         openMeeting(UI_AUDIO_TITLE)
         composeRule.onNodeWithContentDescription("Mehr").performClick()
-        waitFor(hasText("Protokoll neu erstellen"))
-        composeRule.onNodeWithText("Protokoll neu erstellen").performClick()
+        clickMenuItem("Protokoll neu erstellen")
         waitForOrDump(hasText("Protokoll enthält Änderungen von Hand"))
         composeRule.onNodeWithText("Nur Unverändertes neu erstellen").assertExists()
         composeRule.onNodeWithText("Alles neu erstellen (Änderungen verwerfen)").assertExists()
@@ -763,6 +787,93 @@ class UiFlowTest {
         assertTrue(Vocabulary.domainTerms().containsAll(listOf("BetrVG", "MVG-EKD", "Dienstgeber")))
     }
 
+    // ================================================================ Freigabe und Verlauf
+
+    /** Schließt den obersten Vollbild-Dialog über sein „Schließen“ (der Dialog liegt im neuesten Fenster). */
+    private fun closeTopDialog() {
+        val nodes = composeRule.onAllNodes(hasContentDescription("Schließen") and hasClickAction())
+        val n = nodes.fetchSemanticsNodes().size
+        nodes[n - 1].performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** Unterschreibt die offene Rolle [role] im Freigabe-Dialog (Name eintragen, Strich ins Feld). */
+    private fun signRole(role: String, name: String) {
+        waitForOrDump(hasTestTag("sign_$role"))
+        composeRule.onNode(hasTestTag("sign_$role")).performScrollTo().performClick()
+        waitFor(hasTestTag("signaturePad"))
+        composeRule.onNode(hasTestTag("signName")).performTextReplacement(name)
+        composeRule.onNode(hasTestTag("signaturePad")).performTouchInput {
+            swipe(start = Offset(width * 0.15f, height * 0.6f), end = Offset(width * 0.8f, height * 0.4f), durationMillis = 400)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasTestTag("signSave")).assertIsEnabled().performClick()
+    }
+
+    @Test
+    fun approval_signAndApprove_locks_revoke_andRestoreFromHistory() {
+        val id = seed.formal.id
+        openMeetingBelow(UI_FORMAL_TITLE)
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        clickMenuItem("Freigabe & Unterschrift")
+        waitForOrDump(hasText("Zur Freigabe vorlegen"))
+
+        // 1) alle Rollen der Vorlage unterschreiben, dann freigeben
+        val roles = Freigabe.roles(MeetingRepository.get(id)!!.templateChoice.signatures)
+        roles.forEach { role ->
+            signRole(role, "Anna Test")
+            composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.approval.signatureFor(role) != null }
+        }
+        val signed = MeetingRepository.get(id)!!
+        assertEquals(ApprovalStatus.ZUR_FREIGABE, signed.approval.status)
+        assertTrue("Unterschrift als PNG gespeichert", signed.approval.signatures.all { it.image.length > 100 })
+        assertEquals("Anna Test", signed.approval.signatures[0].name)
+        composeRule.onNode(hasTestTag("approveButton")).performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.isLocked }
+        val approved = MeetingRepository.get(id)!!
+        assertEquals(Freigabe.contentHash(approved), approved.approval.contentHash)
+        waitFor(hasTestTag("hashCheck") and hasText("Inhalt unverändert seit der Freigabe."))
+
+        // 2) gesperrt: Inhaltsänderungen werden verworfen, Bearbeiten ist aus
+        MeetingRepository.update(id) { it.copy(title = "Heimlich geändert", summary = it.summary.copy(overview = "anders")) }
+        assertEquals(approved.title, MeetingRepository.get(id)!!.title)
+        assertEquals(approved.summary, MeetingRepository.get(id)!!.summary)
+        closeTopDialog()
+        waitFor(hasTestTag("approvalBanner"))
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        waitFor(hasText("Titel ändern"))
+        composeRule.onNode(hasText("Titel ändern") and hasClickAction()).assertIsNotEnabled()
+
+        // 3) Freigabe ausdrücklich zurücknehmen (mit Grund im Verlauf)
+        clickMenuItem("Freigabe & Unterschrift")
+        waitFor(hasText("Freigabe zurücknehmen"))
+        composeRule.onNode(hasText("Freigabe zurücknehmen") and hasClickAction()).performScrollTo().performClick()
+        waitFor(hasTestTag("revokeReason"))
+        composeRule.onNode(hasTestTag("revokeReason")).performTextInput("Tippfehler")
+        composeRule.onNodeWithText("Zurücknehmen").performClick()
+        composeRule.waitUntil(5_000) { !MeetingRepository.get(id)!!.isLocked }
+        val revoked = MeetingRepository.get(id)!!.history.last()
+        assertEquals("freigabe_zurueckgenommen", revoked.action)
+        assertEquals("Tippfehler", revoked.note)
+        closeTopDialog()
+
+        // 4) ändern, dann im Verlauf vergleichen und den früheren Stand wiederherstellen
+        val before = MeetingRepository.get(id)!!.summary.overview
+        MeetingRepository.update(id) { ManualEdit.setOverview(it, "Ganz neuer Überblick") }
+        assertEquals("bearbeitet", MeetingRepository.get(id)!!.history.last().action)
+        composeRule.onNodeWithContentDescription("Mehr").performClick()
+        clickMenuItem("Verlauf")
+        waitForOrDump(hasText("Zur Freigabe vorgelegt"))
+        composeRule.onNode(hasText("Zur Freigabe vorgelegt") and hasClickAction()).performClick()
+        waitFor(hasTestTag("diffSummary"))
+        composeRule.onNode(hasTestTag("diffSummary")).assertTextContains("1 Zeilen neu", substring = true)
+        composeRule.onNode(hasText("Überblick: Ganz neuer Überblick", substring = true)).assertExists()
+        composeRule.onNode(hasTestTag("restoreButton")).assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Wiederherstellen").performClick()
+        composeRule.waitUntil(5_000) { MeetingRepository.get(id)!!.summary.overview == before }
+        assertEquals("wiederhergestellt", MeetingRepository.get(id)!!.history.last().action)
+    }
+
     // ================================================================ Importiertes Protokoll
 
     @Test
@@ -851,7 +962,7 @@ class UiFlowTest {
         // Besprechungssprache der Besprechung ändern (Menü)
         composeRule.onAllNodesWithContentDescription("More")[0].performClick()
         waitFor(hasTestTag("meetingLanguageMenu"))
-        composeRule.onNode(hasTestTag("meetingLanguageMenu")).performClick()
+        composeRule.onNode(hasTestTag("meetingLanguageMenu")).performScrollTo().performClick()
         waitFor(hasTestTag("meetLang_en"))
         composeRule.onNode(hasTestTag("meetLang_en")).performClick()
         composeRule.waitUntil(5_000) { MeetingRepository.get(seed.audio.id)?.language == "en" }

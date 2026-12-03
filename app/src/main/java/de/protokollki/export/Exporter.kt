@@ -239,7 +239,11 @@ object Exporter {
         val terms = m.sensitiveTerms + custom
         val names = m.speakers.map { it.name }
         fun r(s: String) = if (s.isBlank()) s else Redactor.redactText(s, terms, names)
-        return redacted.copy(location = r(m.location), chair = r(m.chair), minuteTaker = r(m.minuteTaker))
+        // Unterschriften: Namen geschwärzt, keine Bilder (der Freigabevermerk mit Prüfsumme bleibt)
+        val a = m.approval
+        val approval = a.copy(by = r(a.by), signature = "",
+            signatures = a.signatures.map { it.copy(name = r(it.name), place = r(it.place), image = "") })
+        return redacted.copy(location = r(m.location), chair = r(m.chair), minuteTaker = r(m.minuteTaker), approval = approval)
     }
 
     private fun findActivity(context: Context): Activity? {

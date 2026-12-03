@@ -76,6 +76,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -254,6 +256,9 @@ private fun MeetingContent(
     var showFachsystem by remember { mutableStateOf(false) }
     var showMindmap by rememberSaveable { mutableStateOf(false) }
     var showAudioShare by remember { mutableStateOf(false) }
+    var showFreigabe by rememberSaveable(m.id) { mutableStateOf(false) }   // FreigabeScreen.kt
+    var showHistory by rememberSaveable(m.id) { mutableStateOf(false) }    // HistoryScreen.kt
+    var leichteMissing by remember { mutableStateOf(false) }
     var segmentHandled by rememberSaveable(m.id) { mutableStateOf(false) }
     var quoteRef by remember { mutableStateOf<Int?>(null) }
     var lastQuote by remember { mutableIntStateOf(-1) }
@@ -268,12 +273,13 @@ private fun MeetingContent(
 
     val busy = m.isBusy
     val recordingThis = rec.active && rec.meetingId == m.id
+    val locked = m.isLocked   // freigegeben: Bearbeiten gesperrt
     val canRegenerate = m.segments.isNotEmpty() && !busy && ms.installed &&
-        m.status != MeetingStatus.RECORDING
+        m.status != MeetingStatus.RECORDING && !locked
     val canReadAloud = !m.summary.isEmpty || m.tasks.isNotEmpty()
-    val canEditAgenda = !busy && (m.status == MeetingStatus.RECORDED || m.status == MeetingStatus.DONE ||
+    val canEditAgenda = !busy && !locked && (m.status == MeetingStatus.RECORDED || m.status == MeetingStatus.DONE ||
         m.status == MeetingStatus.ERROR)
-    val canEdit = !busy && m.status != MeetingStatus.RECORDING
+    val canEdit = !busy && m.status != MeetingStatus.RECORDING && !locked
     val onEdit: ((EditRequest) -> Unit)? = if (canEdit) ({ r -> editRequest = r }) else null
     // Weitere Fassungen (VersionsSection.kt): nur aus einem fertigen Protokoll
     val canCreateVersion = !busy && m.status == MeetingStatus.DONE && m.segments.isNotEmpty() &&
@@ -581,6 +587,19 @@ private fun MeetingContent(
                                         )
                                     }
                                 }
+                                if (!m.summary.isEmpty) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text(tr("In Leichter Sprache")) },
+                                        leadingIcon = { Icon(Icons.Filled.Accessibility, contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            val v = LeichteSprache.version(m)
+                                            if (v != null) LeichteSprache.share(context, scope, m, v) else leichteMissing = true
+                                        },
+                                        modifier = Modifier.testTag("shareEasyLanguage"),
+                                    )
+                                }
                                 if (AudioExport.available(m)) {
                                     HorizontalDivider()
                                     DropdownMenuItem(
@@ -617,6 +636,24 @@ private fun MeetingContent(
                                         onClick = { menuOpen = false; showMindmap = true },
                                     )
                                 }
+                                DropdownMenuItem(
+                                    text = { Text(tr("Freigabe & Unterschrift")) },
+                                    leadingIcon = { Icon(Icons.Filled.Verified, contentDescription = null) },
+                                    trailingIcon = {
+                                        Text(
+                                            approvalStatusLabel(m.approval.status),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; showFreigabe = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Verlauf")) },
+                                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
+                                    onClick = { menuOpen = false; showHistory = true },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(tr("Weitere Fassung erstellen")) },
                                     leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
@@ -667,6 +704,7 @@ private fun MeetingContent(
                                 DropdownMenuItem(
                                     text = { Text(tr("Titel ändern")) },
                                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    enabled = !locked,
                                     onClick = { menuOpen = false; showTitleDialog = true },
                                 )
                                 DropdownMenuItem(
@@ -718,7 +756,7 @@ private fun MeetingContent(
                                     text = { Text(tr("Neu transkribieren")) },
                                     leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
                                     enabled = !busy && ms.installed && m.status != MeetingStatus.RECORDING &&
-                                        m.importedFrom == null && !m.audioDeleted,
+                                        m.importedFrom == null && !m.audioDeleted && !locked,
                                     onClick = {
                                         menuOpen = false
                                         if (m.hasTranscriptEdits || m.hasProtocolEdits) {
@@ -776,7 +814,7 @@ private fun MeetingContent(
             item(key = "mode") {
                 ModeSelector(
                     mode = m.mode,
-                    enabled = m.status != MeetingStatus.RECORDING,
+                    enabled = m.status != MeetingStatus.RECORDING && !locked,
                     onChange = { changeMode(it) },
                 )
             }
@@ -803,12 +841,19 @@ private fun MeetingContent(
                 }
             }
 
+            if (m.approval.status != de.protokollki.data.ApprovalStatus.ENTWURF) {
+                item(key = "approval") {
+                    FreigabeBanner(m = m, onOpen = { showFreigabe = true }, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
+
             // Noch ohne Transkript: Notizen und Fotos gleich hier (mit Transkript in der Zusammenfassung)
             if (!hasContent && m.status != MeetingStatus.RECORDING) {
                 item(key = "notesEarly") {
                     NotesSection(m, noteCtrl, noteAt, onJump = null, modifier = Modifier.padding(horizontal = 16.dp))
                 }
             }
+
             if (hasContent) {
                 stickyHeader(key = "tabs") {
                     Surface(color = MaterialTheme.colorScheme.background) {
@@ -1077,6 +1122,23 @@ private fun MeetingContent(
 
     if (showFachsystem) {
         FachsystemDialog(m = m, onDismiss = { showFachsystem = false })
+    }
+    if (showFreigabe) {
+        FreigabeDialog(m = m, onDismiss = { showFreigabe = false }, onOpenHistory = { showFreigabe = false; showHistory = true })
+    }
+    if (showHistory) {
+        HistoryDialog(m = m, onDismiss = { showHistory = false })
+    }
+    if (leichteMissing) {
+        val create = LeichteSprache.creator
+        LeichteSpracheMissingDialog(
+            onCreate = if (create != null && !busy) ({
+                leichteMissing = false
+                if (!create(context, m.id)) scope.launch { snackbar.showSnackbar(tr("Fassung konnte nicht gestartet werden.")) }
+                else scope.launch { snackbar.showSnackbar(tr("Fassung in Leichter Sprache wird erstellt …")) }
+            }) else null,
+            onDismiss = { leichteMissing = false },
+        )
     }
 
     if (showSendToPc) {
