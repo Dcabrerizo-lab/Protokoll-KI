@@ -90,6 +90,12 @@ def _count(t: str, *patterns) -> int | None:
     return None
 
 
+def vote_counts(text: str) -> tuple[int | None, int | None, int | None]:
+    """(Ja, Nein, Enthaltungen) aus dem Beschlusstext; None = nicht genannt."""
+    t = text.lower()
+    return _count(t, _YES_A, _YES_B), _count(t, _NO_A, _NO_B), _count(t, _ABST_A, _ABST_B)
+
+
 def parse_vote(text: str) -> tuple[str, str]:
     """(Abstimmung, Ergebnis) aus dem Beschlusstext: „einstimmig (7 Ja)“, „5 Ja, 1 Nein, 2 Enthaltungen“."""
     t = text.lower()
