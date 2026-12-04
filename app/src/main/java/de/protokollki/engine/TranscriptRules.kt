@@ -379,8 +379,16 @@ object TranscriptRules {
     data class Commitment(val ref: Int, val sentence: String, val kind: Kind = Kind.SELF)
 
     private const val STAFF_VERBS = "übernimmt|organisiert|beantragt|kümmert sich|klärt|erstellt|bestellt|fordert|ruft|schreibt|meldet|prüft|kontaktiert|informiert|besorgt|holt|plant|dokumentiert|trägt|schickt|lädt"
-    private val STAFF_VERB_AFTER = rx("^\\s+(?:$STAFF_VERBS)\\b")
-    private val STAFF_DOES = rx("\\b(?:Frau|Herr)\\s+(?:Dr\\.\\s+)?[A-ZÄÖÜ][\\p{L}-]{1,30}\\s+(?:übernimmt|organisiert|beantragt|kümmert sich|klärt|erstellt|bestellt|fordert|ruft|schreibt|meldet|prüft|kontaktiert|informiert|besorgt|holt|plant|dokumentiert|trägt|schickt|lädt)\\b")
+    /**
+     * Wie [STAFF_VERBS], das End-t darf fehlen: Bei Lärm verschluckt die Erkennung es oft („Frau Schmidt beantrag
+     * bis zum 20. Dezember …“, Stress-Szenario Café). Die verkürzten Formen sind keine eigenen deutschen Wörter.
+     */
+    private val STAFF_VERBS_LOOSE = STAFF_VERBS.split('|').joinToString("|") { v ->
+        val w = v.substringBefore(' ')
+        (if (w.endsWith("t")) "${w}?" else w) + v.substring(w.length)
+    }
+    private val STAFF_VERB_AFTER = rx("^\\s+(?:$STAFF_VERBS_LOOSE)\\b")
+    private val STAFF_DOES = rx("\\b(?:Frau|Herr)\\s+(?:Dr\\.\\s+)?[A-ZÄÖÜ][\\p{L}-]{1,30}\\s+(?:$STAFF_VERBS_LOOSE)\\b")
     private val PLEASE_DO = rx("\\bbitte\\s+(?:[\\p{L}-]+\\s+){0,5}[\\p{L}]+(?:en|ern|eln)\\s*[.!]?$", true)
 
     /**
