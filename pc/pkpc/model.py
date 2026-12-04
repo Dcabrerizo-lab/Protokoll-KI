@@ -77,6 +77,7 @@ class TaskItem:
     ref: int = -1
     done_note: str | None = None
     edited: bool = False            # von Hand angelegt oder geändert
+    done_at: int = 0                # Zeitpunkt des Abhakens (Epoch-Millis), 0 = unbekannt bzw. offen
 
 
 @dataclass
@@ -291,6 +292,8 @@ class Meeting:
     participants: list[str] = field(default_factory=list)  # Namen der Teilnehmenden (vorab/aus dem Kalender, wie Model.kt)
     tags: list[str] = field(default_factory=list)          # Schlagworte/Ordner für die Liste (wie Model.kt)
     consent_noted: bool = False                            # Aufnahme-Hinweis bestätigt: Einwilligungsvermerk
+    redacted: bool = False                                 # beim Speichern geschwärzt (saveredact.py, wie Model.kt)
+    evidence: dict | None = None                           # Belege je Satz (belege.py), None = nicht berechnet
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -412,6 +415,10 @@ def meeting_to_json(m: Meeting) -> dict:
         out["tags"] = list(m.tags)
     if m.consent_noted:
         out["consentNoted"] = True
+    if m.redacted:
+        out["redacted"] = True
+    if m.evidence:                      # Belege je Satz (belege.py): neues Feld am Ende, nur wenn vorhanden
+        out["belege"] = m.evidence
     return out
 
 
@@ -448,7 +455,8 @@ def _meeting_json(m: Meeting) -> dict:
             **({"openPointsEdited": True} if s.open_points_edited else {}),
         },
         "tasks": [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
-                   "ref": t.ref, "doneNote": t.done_note, **({"edited": True} if t.edited else {})}
+                   "ref": t.ref, "doneNote": t.done_note, **({"edited": True} if t.edited else {}),
+                   **({"doneAt": t.done_at} if t.done_at > 0 else {})}
                   for t in m.tasks],
     }
 
@@ -509,7 +517,8 @@ def meeting_from_json(o: dict) -> Meeting:
         tasks=[TaskItem(str(t.get("text") or ""), str(t.get("owner") or "offen"),
                         str(t.get("due") or "offen"), bool(t.get("done")),
                         id=str(t.get("id") or f"{mid}-{i}"), ref=int(t.get("ref", -1)),
-                        done_note=t.get("doneNote"), edited=bool(t.get("edited")))
+                        done_note=t.get("doneNote"), edited=bool(t.get("edited")),
+                        done_at=max(0, int(t.get("doneAt") or 0)))
                for i, t in enumerate(o.get("tasks") or [])],
         agenda=_strs(o.get("agenda")),
         sensitive_terms=_strs(o.get("sensitiveTerms")),
@@ -531,6 +540,8 @@ def meeting_from_json(o: dict) -> Meeting:
         participants=_strs(o.get("participants")),
         tags=[t.strip() for t in _strs(o.get("tags")) if t.strip()],
         consent_noted=bool(o.get("consentNoted")),
+        redacted=bool(o.get("redacted")),
+        evidence=o["belege"] if isinstance(o.get("belege"), dict) else None,
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))
@@ -571,6 +582,7 @@ def version_to_json(v: MeetingVersion) -> dict:
            "createdAt": v.created_at, "model": v.model}
     if v.summary is not None:
         out["summary"] = _summary_json(v.summary)
+    if v.summary is not None or v.tasks:   # Übersetzung bzw. Fristen als Aufgaben (Branchen-Fassungen)
         out["tasks"] = [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
                          "ref": t.ref, "doneNote": t.done_note} for t in v.tasks]
     return out

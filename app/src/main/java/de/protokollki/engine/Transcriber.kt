@@ -440,8 +440,11 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 lid.identify(samples, AudioLevel.gain(samples), LanguageId.speechPieces(chunks.map { it.start to it.end }, 30f))
             }
 
-        /** Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen). */
-        fun parakeetRecognizer(threads: Int): OfflineRecognizer = OfflineRecognizer(
+        /**
+         * Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen).
+         * [provider]: Ausführung in ONNX Runtime, "cpu" (Standard) oder z. B. "nnapi" (nur Messung, RealDeviceTest).
+         */
+        fun parakeetRecognizer(threads: Int, provider: String = "cpu"): OfflineRecognizer = OfflineRecognizer(
             config = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
@@ -451,6 +454,7 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                     ),
                     tokens = ModelManager.file("parakeet-tokens.txt").absolutePath,
                     numThreads = threads,
+                    provider = provider,
                     modelType = "nemo_transducer",
                 ),
                 decodingMethod = "greedy_search",

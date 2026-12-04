@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .kalender import write_tasks_csv
-from .model import PROTOCOL_MODES, Meeting, template_of
+from .model import PROTOCOL_MODES, Meeting, Summary, Topic, template_of
 from .paths import resource
 
 FOOTER_NOTE = "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf diesem Gerät verarbeitet."
@@ -80,13 +80,71 @@ def _chair(signatures) -> str:
     return next((s for s in signatures if s != MINUTE_TAKER_ROLE), "Leitung")
 
 
+EVIDENCE_HEADING = {"de": "Belege", "en": "Sources"}
+EVIDENCE_MISSING = {"de": "[?] = nicht im Transkript gefunden", "en": "[?] = not found in the transcript"}
+
+
+def evidence_notes(m: Meeting) -> tuple[Meeting, list[str]]:
+    """Kopie mit Fußnotenmarken hinter jedem Satz („[1]“, „[?]“ = nicht im Transkript gefunden) und die Fußnoten
+    („[1] 00:12 Anna: „…““); gleiche Belegstelle = gleiche Nummer (wie evidenceNotes in ExportContent.kt)."""
+    from . import belege
+    ev = belege.resolve(m)
+    numbers: dict[int, int] = {}
+    missing = False
+
+    def marker(r):
+        nonlocal missing
+        if r is None:
+            return ""
+        if not r:
+            missing = True
+            return "[?]"
+        numbers.setdefault(r[0], len(numbers) + 1)
+        return f"[{numbers[r[0]]}]"
+
+    def mark(key: str, text: str) -> str:
+        refs = ev.get(key)
+        return text if refs is None else belege.footnoted(text, refs, marker)
+
+    s = m.summary
+    summary = Summary(
+        mark("o", s.overview),
+        [Topic(t.title, [mark(f"t{i}.{j}", p) for j, p in enumerate(t.points)], list(t.refs), t.edited)
+         for i, t in enumerate(s.topics)],
+        [mark(f"d{i}", d) for i, d in enumerate(s.decisions)],
+        [mark(f"p{i}", d) for i, d in enumerate(s.open_points)],
+        list(s.decision_refs), list(s.open_point_refs), s.overview_edited, s.decisions_edited, s.open_points_edited)
+    tasks = [type(t)(**{**t.__dict__, "text": mark(f"a{i}", t.text)}) for i, t in enumerate(m.tasks)]
+    en = m.language == "en"
+    notes = []
+    for ref, n in numbers.items():
+        seg = m.segments[ref]
+        quote = seg.text.strip()
+        if len(quote) > 140:
+            quote = quote[:139].rstrip() + "…"
+        q = f"“{quote}”" if en else f"„{quote}“"
+        notes.append(f"[{n}] {format_timestamp(seg.start)} {m.speaker_name(seg.speaker_id)}: {q}")
+    if missing:
+        notes.append(EVIDENCE_MISSING["en" if en else "de"])
+    return m.copy(summary=summary, tasks=tasks), notes
+
+
 def build_blocks(m: Meeting, organization: str = "", custom=None, note: str = "",
-                 photo_dir: Path | None = None) -> list[Block]:
+                 photo_dir: Path | None = None, evidence: bool = False) -> list[Block]:
     """custom: eigene Vorlage der Besprechung (templates.CustomTemplate), falls vorhanden.
     Englische Besprechungen (m.language == "en") erhalten englische Überschriften und Datumsangaben.
     note: zusätzliche Kopfzeile „Hinweis“ (z. B. Einwilligung bei Online-Besprechungen).
-    photo_dir: Ordner der Besprechung mit den Fotos der Notizen (notes/…), None = ohne Bilder."""
+    photo_dir: Ordner der Besprechung mit den Fotos der Notizen (notes/…), None = ohne Bilder.
+    evidence: Belege je Satz als Fußnoten und Abschnitt „Belege“ (Einstellung export_evidence)."""
+    notes: list[str] = []
+    original = m
+    if evidence and m.segments:
+        m, notes = evidence_notes(m)
     blocks = _build_blocks(m, organization, custom, photo_dir)
+    if notes:
+        at = len(blocks) - 1 if blocks and blocks[-1].kind == "note" else len(blocks)
+        blocks[at:at] = [Block("heading", EVIDENCE_HEADING["en" if m.language == "en" else "de"])] + [Block("para", n) for n in notes]
+    m = original                        # Freigabevermerk aus dem unveränderten Inhalt
     if note.strip():
         at = next((i for i, bl in enumerate(blocks) if bl.kind == "divider"), len(blocks))
         blocks.insert(at, Block("meta", note.strip(), label="Hinweis"))
@@ -792,9 +850,9 @@ def write_pdf(blocks: list[Block], path: Path, title: str, page: str = "Seite") 
 
 
 def export_all(m: Meeting, folder: Path, organization: str = "", custom=None, note: str = "",
-               photo_dir: Path | None = None) -> dict[str, Path]:
+               photo_dir: Path | None = None, evidence: bool = False) -> dict[str, Path]:
     folder.mkdir(parents=True, exist_ok=True)
-    blocks = build_blocks(m, organization, custom, note, photo_dir)
+    blocks = build_blocks(m, organization, custom, note, photo_dir, evidence)
     base = sanitize_file_name(m.title)
     out = {
         "docx": write_docx(blocks, folder / f"{base}.docx"),

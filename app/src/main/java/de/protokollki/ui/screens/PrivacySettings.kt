@@ -266,6 +266,28 @@ fun PrivacySecurityGroup() {
             )
         }
         GroupDivider()
+        // ------------------------------------------------ Beim Speichern schwärzen
+        val save by de.protokollki.data.SaveOptions.state.collectAsStateWithLifecycle()
+        Box(Modifier.testTag("redactOnSave")) {
+            SwitchRow(
+                icon = Icons.Filled.VisibilityOff,
+                title = tr("Beim Speichern schwärzen"),
+                subtitle = tr("Nach der Verarbeitung werden Transkript, Protokoll, Aufgaben und Fassungen nur geschwärzt gespeichert: Namen werden zu „Person A“ (dieselbe Person bleibt über Sitzungen gleich), dazu „Immer schwärzen“, Telefonnummern, Adressen. Ein Original wird nicht aufbewahrt."),
+                checked = save.redactOnSave,
+                onChange = { v -> de.protokollki.data.SaveOptions.update { it.copy(redactOnSave = v) } },
+            )
+        }
+        Box(Modifier.testTag("redactDeleteAudio")) {
+            SwitchRow(
+                icon = Icons.Filled.DeleteSweep,
+                title = tr("Aufnahme danach löschen"),
+                subtitle = tr("Die Aufnahme enthält die Namen weiterhin. Ohne Aufnahme lassen sich Belege nur lesen, nicht abspielen."),
+                checked = save.deleteAudio && save.redactOnSave,
+                enabled = save.redactOnSave,
+                onChange = { v -> de.protokollki.data.SaveOptions.update { it.copy(deleteAudio = v) } },
+            )
+        }
+        GroupDivider()
         // ------------------------------------------------ Nachweis & Löschen
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(

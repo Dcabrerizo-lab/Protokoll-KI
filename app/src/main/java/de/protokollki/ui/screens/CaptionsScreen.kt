@@ -75,9 +75,22 @@ import de.protokollki.ui.components.findActivity
  * einstellbare Schrift, hoher Kontrast, läuft automatisch mit; auf Wunsch quer oder auf einem zweiten
  * Bildschirm (Presentation, z. B. per Kabel oder Bildschirmübertragung). Offen ist zusätzlich die
  * Vorschau des laufenden Fensters aktiv ([LiveTranscriber.previewWanted]) – die Verzögerung sinkt
- * von bis zu einer halben Minute auf wenige Sekunden. Sprecher sind live nicht bekannt (die
- * Sprechererkennung läuft erst nach der Aufnahme), daher ohne Sprecherfarben.
+ * von bis zu einer halben Minute auf wenige Sekunden. Mit Live-Sprechern ([LiveState.lines]) steht vor
+ * jedem Abschnitt der vorläufige Sprecher (Stimmprofil-Name oder „Person N“); die endgültige
+ * Sprechererkennung läuft nach der Aufnahme.
  */
+
+/** Abschnitte der Live-Sprecher: „Name: Text“, Name fett, jeder Sprecherwechsel in neuer Zeile. */
+internal fun liveSpeakerText(lines: List<de.protokollki.engine.LiveSpeakers.Line>, nameColor: Color) = buildAnnotatedString {
+    for ((i, l) in lines.withIndex()) {
+        if (i > 0) append("\n")
+        if (l.speaker.isNotEmpty()) {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = nameColor)) { append(l.speaker) }
+            append(": ")
+        }
+        append(l.text)
+    }
+}
 
 /** Farbschemata mit hohem Kontrast: Text, Hintergrund, Vorschau. */
 internal data class CaptionColors(val name: String, val text: Color, val background: Color)
@@ -166,7 +179,7 @@ fun CaptionsView(state: LiveState, onClose: () -> Unit) {
     }
 
     val text = buildAnnotatedString {
-        append(state.text)
+        if (state.lines.isNotEmpty()) append(liveSpeakerText(state.lines, colors.text)) else append(state.text)
         if (state.preview.isNotBlank()) {
             if (state.text.isNotEmpty()) append(" ")
             withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.text.copy(alpha = 0.75f))) { append(state.preview) }
@@ -215,6 +228,7 @@ fun CaptionsView(state: LiveState, onClose: () -> Unit) {
                 when {
                     state.pausedReason != null -> trf("Live-Mitschrift pausiert: {0}", state.pausedReason)
                     !state.running && state.text.isEmpty() -> tr("Live-Mitschrift ist für diese Aufnahme nicht aktiv.")
+                    state.speakersOn -> tr("Automatisch erkannt, Sprecher geschätzt. Verzögerung einige Sekunden; kursiver Text ist vorläufig.")
                     else -> tr("Automatisch erkannt, ohne Sprecher. Verzögerung einige Sekunden; kursiver Text ist vorläufig.")
                 },
                 color = colors.text.copy(alpha = 0.7f),

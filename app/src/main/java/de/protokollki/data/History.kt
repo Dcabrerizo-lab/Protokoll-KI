@@ -90,7 +90,8 @@ object History {
             // Ältere Besprechung ohne Verlauf: bisherigen fertigen Stand zuerst festhalten
             val oh = if (hist.isEmpty() && old.status == MeetingStatus.DONE && Freigabe.hasContent(old))
                 Freigabe.contentHash(old) else null
-            if (oh != null) hist = hist + HistoryEntry(now, by, "ausgangsstand", oh, "", snapshot(old))
+            // beim Speichern geschwärzt: kein Schnappschuss des ungeschwärzten Ausgangsstands
+            if (oh != null) hist = hist + HistoryEntry(now, by, "ausgangsstand", oh, "", if (new.redacted) "" else snapshot(old))
             if (oh != h) {
                 val a = action ?: when {
                     hist.isEmpty() -> "erstellt"

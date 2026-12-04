@@ -67,7 +67,7 @@ object ModelManager {
         if (f.extract.isEmpty()) File(dir, f.target).let { it.exists() && it.length() > 0 }
         else f.extract.values.all { File(dir, it).exists() }
 
-    fun isInstalled(set: ModelSet) = filesOf(set).all(::isComplete)
+    fun isInstalled(set: ModelSet) = filesOf(set).filterNot { it.optional }.all(::isComplete)
 
     /** Nur die Spracherkennung des Pakets liegt vollständig vor (für die Live-Mitschrift). */
     fun isAsrInstalled(set: ModelSet) = ::dir.isInitialized && isComplete(set.whisper)
@@ -185,7 +185,18 @@ object ModelManager {
                         status = text,
                     )
                 }
-                if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
+                if (f.optional) {
+                    // Optionale Datei (z. B. Sprachverbesserung): ein Fehler hält das Paket nicht auf
+                    try {
+                        val tmp = File(dir, f.target + ".part")
+                        download(f.url, tmp) { got, size -> report(got.toFloat() / (if (size > 0) size else f.bytes)) }
+                        tmp.renameTo(File(dir, f.target))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("ProtokollKI", "Optionale Datei ${f.target} nicht geladen: $e")
+                    }
+                } else if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
                     // fertig, ohne Entpacken
                 } else {
                     val tmp = File(dir, f.target + ".part")

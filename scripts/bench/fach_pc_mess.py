@@ -72,6 +72,9 @@ def run(a):
             calls.append([prompt, round(len(x) / 16000, 2), o])
             return o
 
+        def score(self, x, texts, prompt=""):
+            return wh.score(x, texts, prompt)
+
     si, sn = map(int, a.shard.split("/"))
     items = [i for i in json.load(open(os.path.join(a.wav, "manifest.json"), encoding="utf-8")) if i["set"] == "pruef"]
     nm = os.path.join(a.wav, "normal_manifest.json")
@@ -104,10 +107,12 @@ def run(a):
         calls.clear()
         res = fz.pruefe(x, words, segs, dom, [], Spy(), vad)
         after = " ".join(s.text for s in res.segments)
+        ohne = res.ohne_nachpruefung or after
         tot_audio += len(x) / 16000
         tot_fach += res.sekunden
         emit({"id": it["id"], "parakeet": para, "vorher": before, "nachher": after, "geprueft": res.geprueft,
               "uebersprungen": res.uebersprungen, "verbessert": res.verbessert, "sec": round(res.sekunden, 2),
+              "ohne_nachpruefung": ohne, "nachgeprueft": res.nachgeprueft, "nach_geaendert": res.nach_geaendert,
               "audio": round(len(x) / 16000, 2), "whisper": list(calls), "offen_max": round(omax, 3),
               "woerter": [[w.text, round(w.start, 2), round(w.end, 2)] for w in words]})
     for k, x in sorted(silence_clips().items())[si::sn]:
@@ -141,7 +146,7 @@ def evaluate(a):
             if thr < a.schwelle - 1e-9:
                 continue
             print(f"\n=== Schwelle {thr} (nachgebildet) ===")
-            evaluate_one(a, {k: (dict(x, nachher=x["vorher"], geprueft=0, verbessert=0)
+            evaluate_one(a, {k: (dict(x, nachher=x["vorher"], ohne_nachpruefung=x["vorher"], geprueft=0, verbessert=0)
                                  if x.get("offen_max", 1.0) < thr and "vorher" in x else x) for k, x in r.items()})
     else:
         evaluate_one(a, r)
@@ -150,7 +155,7 @@ def evaluate(a):
 def evaluate_one(a, r):
     man = [i for i in json.load(open(os.path.join(a.wav, "manifest.json"), encoding="utf-8")) if i["set"] == "pruef"]
     normal = {x["id"]: x for x in json.load(open(os.path.join(a.wav, "normal_manifest.json"), encoding="utf-8"))}
-    st = defaultdict(lambda: [0, 0, 0])
+    st = defaultdict(lambda: [0, 0, 0, 0])
     n_items = n_check = n_impr = 0
     for it in man:
         x = r.get(it["id"])
@@ -164,16 +169,20 @@ def evaluate_one(a, r):
                 st[c][0] += bb.found(t, x["vorher"])
                 st[c][1] += bb.found(t, x["nachher"])
                 st[c][2] += 1
+                st[c][3] += bb.found(t, x.get("ohne_nachpruefung") or x["nachher"])
     print(f"Prüfsatz: {n_items} Sätze, Whisper für {n_check}, übernommen {n_impr}")
     for c in ("klar", "laerm", "fern", "gesamt"):
         if st[c][2]:
             print(f"  {c:7} Parakeet+Korrektur {100 * st[c][0] / st[c][2]:5.1f}%  → mit zweitem Durchgang "
-                  f"{100 * st[c][1] / st[c][2]:5.1f}%  (n={st[c][2]})")
+                  f"{100 * st[c][1] / st[c][2]:5.1f}%  (ohne akustische Nachprüfung {100 * st[c][3] / st[c][2]:5.1f}%, "
+                  f"n={st[c][2]})")
     nn = [r[k] for k in normal if k in r]
     ch = [x for x in nn if x["vorher"] != x["nachher"]]
+    ch0 = [x for x in nn if x["vorher"] != (x.get("ohne_nachpruefung") or x["nachher"])]
     words = sum(len(x["vorher"].split()) for x in nn)
     print(f"Normale Sätze: {len(nn)}, Whisper für {sum(x['geprueft'] for x in nn)}, geändert {len(ch)} "
-          f"({words} Wörter)")
+          f"({words} Wörter), ohne akustische Nachprüfung {len(ch0)}; nachgeprüft "
+          f"{sum(x.get('nachgeprueft', 0) for x in nn)}")
     for x in ch[:10]:
         print(f"    {x['vorher']}  →  {x['nachher']}")
     sil = [x for k, x in sorted(r.items()) if k.startswith("still-")]
