@@ -358,6 +358,8 @@ fun SettingsScreen(
                             onCheckedChange = { v -> AppSettings.update { it.copy(trackTasks = v) } },
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    EvidenceExportRow()
                 }
             }
 

@@ -196,6 +196,10 @@ const EN = {
   "Löschprotokoll": "Deletion log", "Begriff hinzufügen": "Add term", "Als CSV speichern": "Save as CSV",
   "Zu schwärzende Begriffe": "Terms to redact", "Exportieren": "Export",
   "Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll": "New recordings: note “All attendees were informed about the recording.” in the minutes",
+  "Belege im Export: hinter jedem Satz eine Fußnote mit Zeitmarke und Sprecher („[?]“ = nicht im Transkript gefunden)": "Sources in exports: a footnote after every sentence with time and speaker (“[?]” = not found in the transcript)",
+  "Beim Speichern schwärzen: Namen werden zu „Person A“ (gleiche Person bleibt gleich), dazu Telefonnummern, Adressen und die Liste unten. Ein Original wird nicht aufbewahrt.": "Redact when saving: names become “Person A” (the same person keeps the same label), plus phone numbers, addresses and the list below. No original is kept.",
+  "Aufnahme danach löschen (sie enthält die Namen weiterhin)": "Then delete the recording (it still contains the names)",
+  "Immer schwärzen": "Always redact", "Ein Begriff pro Zeile, z. B. Name der Einrichtung": "One term per line, e.g. name of the facility",
   "Alle Schlagworte": "All tags", "Alle Personen": "All people", "Offene Aufgaben": "Open tasks",
   "Keine Besprechung passt zum Filter": "No meeting matches the filter", "Schlagworte:": "Tags:", "Schlagworte": "Tags",
   "Schlagworte zum Ordnen und Filtern": "Tags for organising and filtering",
@@ -1198,6 +1202,10 @@ async function openSettings() {
     ${fachSettingsHtml(st)}
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stConsent" ${st.consentSentence ? "checked" : ""}> Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll</label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stEvidence" ${st.exportEvidence ? "checked" : ""}> Belege im Export: hinter jedem Satz eine Fußnote mit Zeitmarke und Sprecher („[?]“ = nicht im Transkript gefunden)</label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stRedactSave" ${st.redactOnSave ? "checked" : ""}> Beim Speichern schwärzen: Namen werden zu „Person A“ (gleiche Person bleibt gleich), dazu Telefonnummern, Adressen und die Liste unten. Ein Original wird nicht aufbewahrt.</label>
+    <label class="row" style="margin:6px 0 6px 24px"><input type="checkbox" id="stRedactAudio" ${st.redactDeleteAudio ? "checked" : ""}> Aufnahme danach löschen (sie enthält die Namen weiterhin)</label>
+    <div class="field"><label>Immer schwärzen</label><textarea id="stAlwaysRedact" placeholder="Ein Begriff pro Zeile, z. B. Name der Einrichtung">${esc((st.alwaysRedact || []).join("\n"))}</textarea></div>
     <label class="row" style="margin:6px 0 16px"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>
     <div class="field"><label>Löschfristen</label>
       <div class="grid2">
@@ -1291,7 +1299,9 @@ async function saveSettings(confirmed) {
   await api("/api/settings", {audioRetentionDays, meetingRetentionDays, vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     ownName: $("#stOwn").value.trim(),
-    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
+    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, exportEvidence: $("#stEvidence").checked,
+    redactOnSave: $("#stRedactSave").checked, redactDeleteAudio: $("#stRedactAudio").checked,
+    alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
 }

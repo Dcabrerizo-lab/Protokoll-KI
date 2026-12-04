@@ -467,6 +467,8 @@ private fun MeetingContent(
         }
     }
     val openTasks = m.tasks.count { !it.done }
+    // Belege je Satz (gespeichert oder frisch berechnet), einmal je Stand der Besprechung
+    val evidence = de.protokollki.ui.components.rememberEvidence(m)
     val hasContent = m.segments.isNotEmpty() || m.status == MeetingStatus.DONE
     val noteCtrl = remember { NoteController() }
     // Zeitpunkt neuer Notizen: Stelle im Player, sonst Ende der Aufnahme
@@ -926,8 +928,9 @@ private fun MeetingContent(
                                 onEditAgenda = if (canEditAgenda) ({ showAgenda = true }) else null,
                                 onOpenMindmap = { showMindmap = true },
                                 onEdit = onEdit,
+                                evidence = evidence,
                             )
-                            if (!m.summary.isEmpty) versionsItems(m, canCreateVersion) { showVersionSheet = true }
+                            if (!m.summary.isEmpty) versionsItems(m, canCreateVersion, { showVersionSheet = true }, evidence) { cite(it) }
                             if (m.highlights.isNotEmpty()) {
                                 item(key = "marked") {
                                     MarkedSection(m, onCite = { cite(it) }, modifier = Modifier.padding(horizontal = 16.dp))
@@ -960,11 +963,12 @@ private fun MeetingContent(
                         onCite = { cite(it) },
                         onOpenMeeting = onOpenMeeting,
                         onEdit = onEdit,
+                        evidence = evidence,
                     )
                 }
                 // Wortprotokoll hat keine Zusammenfassung: weitere Fassungen unter den Aufgaben
                 if (selectedTab == TAB_TASKS && m.mode == ProtocolMode.WORT && m.segments.isNotEmpty()) {
-                    versionsItems(m, canCreateVersion) { showVersionSheet = true }
+                    versionsItems(m, canCreateVersion, { showVersionSheet = true }, evidence) { cite(it) }
                 }
             }
         }
@@ -1283,6 +1287,10 @@ private fun MeetingHeader(
         } else if (m.audioDeleted) {
             Spacer(Modifier.height(6.dp))
             MetaItem(Icons.Filled.DeleteSweep, tr("Audio per Löschfrist entfernt – Transkript bleibt erhalten"))
+        }
+        if (m.redacted) {
+            Spacer(Modifier.height(6.dp))
+            MetaItem(Icons.Filled.VisibilityOff, tr("Geschwärzt gespeichert"))
         }
         if (m.templateChoice.isFormal) {
             Spacer(Modifier.height(4.dp))

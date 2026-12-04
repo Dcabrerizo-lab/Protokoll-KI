@@ -12,6 +12,7 @@ class ProtokollApp : Application() {
         super.onCreate()
         CrashReporter.install(this)
         AppSettings.init(this)
+        de.protokollki.data.SaveOptions.init(this)
         de.protokollki.data.TemplateStore.init(filesDir)
         MeetingRepository.init(this)
         de.protokollki.reminder.Comfort.init(this)

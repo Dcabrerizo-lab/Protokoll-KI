@@ -137,7 +137,13 @@ private val ItemPad = Modifier.padding(horizontal = 16.dp)
  * Bereich „Weitere Fassungen“ unter dem Protokoll. [canCreate]: Protokoll fertig und keine Verarbeitung
  * dieser Besprechung läuft. [onCreate] öffnet [VersionCreateSheet].
  */
-fun LazyListScope.versionsItems(m: Meeting, canCreate: Boolean, onCreate: () -> Unit) {
+fun LazyListScope.versionsItems(
+    m: Meeting,
+    canCreate: Boolean,
+    onCreate: () -> Unit,
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
+    onCite: (Int) -> Unit = {},
+) {
     item(key = "versionsHeader") {
         val jobs by VersionJobs.jobs.collectAsStateWithLifecycle()
         SectionHeader(
@@ -168,7 +174,7 @@ fun LazyListScope.versionsItems(m: Meeting, canCreate: Boolean, onCreate: () -> 
             )
         }
     }
-    items(VersionsLogic.sorted(m.versions), key = { "version_${it.id}" }) { v -> VersionCard(m, v) }
+    items(VersionsLogic.sorted(m.versions), key = { "version_${it.id}" }) { v -> VersionCard(m, v, evidence["v:${v.id}"], onCite) }
 }
 
 /** Fortschritt eines laufenden Auftrags oder Ergebnis des letzten (mit Schließen). */
@@ -236,7 +242,7 @@ private fun VersionJobStatus(m: Meeting) {
 }
 
 @Composable
-private fun VersionCard(m: Meeting, v: MeetingVersion) {
+private fun VersionCard(m: Meeting, v: MeetingVersion, sentences: List<List<Int>?>? = null, onCite: (Int) -> Unit = {}) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     var expanded by remember(v.id) { mutableStateOf(false) }
@@ -274,6 +280,11 @@ private fun VersionCard(m: Meeting, v: MeetingVersion) {
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 MarkdownLines(if (expanded || !long) lines else lines.take(COLLAPSED_LINES))
+            }
+            // Belege je Satz der Fassung (Satz 1, 2, …), nur ausgeklappt
+            if (sentences != null && (expanded || !long)) {
+                de.protokollki.ui.components.EvidenceMarks(m, "v:${v.id}", sentences, -1, onCite, numbered = true,
+                    modifier = Modifier.padding(top = 6.dp, end = 8.dp))
             }
             if (long) {
                 TextButton(onClick = { expanded = !expanded }) {
