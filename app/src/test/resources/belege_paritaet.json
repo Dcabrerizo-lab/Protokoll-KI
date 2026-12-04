@@ -1,5 +1,5 @@
 {
- "_info": "Parität App/PC für Belege je Satz (Belege.kt / pc/pkpc/belege.py). Erzeugt von pc/tools/make_belege_golden.py; geprüft von pc/tests/test_belege.py und app/src/test/java/de/protokollki/engine/BelegeTest.kt. expect = von Hand geprüfte Belege (Messung), refs = Ausgabe des Verfahrens (Parität).",
+ "_info": "Parität App/PC für Belege je Satz (Belege.kt / pc/pkpc/belege.py). Erzeugt von pc/tools/make_belege_golden.py; geprüft von pc/tests/test_belege.py und app/src/test/java/de/protokollki/engine/BelegeTest.kt. expect = von Hand geprüfte Belege (Messung), refs = Ausgabe des Verfahrens (Parität). set: tuned/holdout = e2e-Szenarien, dev/kontrolle/final = pc/tools/belege_pruefsatz.py (final: blind gemessen).",
  "split": [
   {
    "text": "Einzug ist am 1. Februar. Danach folgt der Umbau.",
@@ -80,7 +80,10 @@
     "#1",
     "#m2",
     "#3",
-    "angebo"
+    "angebo",
+    "einhol",
+    "einers",
+    "eindrei"
    ]
   },
   {
@@ -117,6 +120,31 @@
     "genehmigung",
     "ordnungsam"
    ]
+  },
+  {
+   "text": "Ich sammle das Geld ein, der Kundendienst wurde angerufen und hängt den Plan aus.",
+   "tokens": [
+    "samml",
+    "geld",
+    "kundendien",
+    "anruf",
+    "häng",
+    "plan",
+    "einsamml",
+    "ausangeruf",
+    "aushäng"
+   ]
+  },
+  {
+   "text": "Der Gabelstapler ist defekt; Verzögerung beim Messdienst, bitte überprüfen und telefonieren.",
+   "tokens": [
+    "gabelstapl",
+    "kapu",
+    "verspätung",
+    "messdien",
+    "prüf",
+    "anruf"
+   ]
   }
  ],
  "hash": [
@@ -144,66 +172,77 @@
    "segments": [
     {
      "s": "T",
+     "n": "Thomas",
      "a": 0.0,
      "b": 7.34,
      "t": "Guten Morgen zusammen. Ich eröffne unsere Teambesprechung. Heute geht es um den Umzug des Pflegedienstes und um die neue Tourenplanung."
     },
     {
      "s": "B",
+     "n": "Frau Becker",
      "a": 7.87,
      "b": 14.94,
      "t": "Morgen. Zum Umzug: Der Mietvertrag für das neue Büro in der Hauptstraße ist unterschrieben. Einzug ist am ersten Februar."
     },
     {
      "s": "K",
+     "n": "Herr Wagner",
      "a": 15.39,
      "b": 21.01,
      "t": "Das ist gut. Wir brauchen dann aber noch neue Möbel und die Telefonanlage muss umgezogen werden."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 21.52,
      "b": 25.89,
      "t": "Richtig. Frau Becker, können Sie bis Freitag drei Angebote für die Möbel einholen?"
     },
     {
      "s": "B",
+     "n": "Frau Becker",
      "a": 26.43,
      "b": 29.74,
      "t": "Ja, das mache ich. Bis Freitag habe ich die Angebote."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 30.37,
      "b": 36.94,
      "t": "Sehr gut. Herr Wagner, kümmern Sie sich bitte um die Telefonanlage und klären Sie das mit dem Anbieter bis Ende Januar."
     },
     {
      "s": "K",
+     "n": "Herr Wagner",
      "a": 37.55,
      "b": 46.47,
      "t": "In Ordnung, ich rufe morgen beim Anbieter an. Zur Tourenplanung habe ich noch einen Punkt. Die Touren im Norden sind zu lang, wir verlieren jeden Tag fast eine Stunde."
     },
     {
      "s": "B",
+     "n": "Frau Becker",
      "a": 47.36,
      "b": 51.59,
      "t": "Das sehe ich auch so. Wir könnten die Tour Nord teilen und einen zweiten Wagen einsetzen."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 52.44,
      "b": 59.57,
      "t": "Dann beschließen wir: Ab März wird die Tour Nord in zwei Touren aufgeteilt. Herr Wagner erstellt dafür bis zur nächsten Sitzung einen Entwurf."
     },
     {
      "s": "K",
+     "n": "Herr Wagner",
      "a": 60.14,
      "b": 64.65,
      "t": "Mache ich. Offen ist noch, ob wir dafür eine zusätzliche Pflegekraft brauchen."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 65.09,
      "b": 70.16,
      "t": "Das klären wir in der nächsten Sitzung am fünfzehnten Januar. Vielen Dank, dann schließe ich die Besprechung."
@@ -215,7 +254,7 @@
      "text": "In der Teambesprechung ging es um den Umzug des Pflegedienstes und die neue Tourenplanung. Der Mietvertrag für das neue Büro in der Hauptstraße ist unterschrieben, Einzug ist am 1. Februar. Ab März wird die Tour Nord in zwei Touren aufgeteilt. Ob eine zusätzliche Pflegekraft nötig ist, wird in der nächsten Sitzung am 15. Januar geklärt. Die Kosten für den Umzug betragen 4.500 Euro.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "In der Teambesprechung ging es um den Umzug des Pflegedienstes und die neue Tourenplanung.",
       "Der Mietvertrag für das neue Büro in der Hauptstraße ist unterschrieben, Einzug ist am 1. Februar.",
@@ -263,7 +302,7 @@
      "topic": [
       1
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Mietvertrag für das neue Büro in der Hauptstraße ist unterschrieben."
      ],
@@ -285,7 +324,7 @@
      "topic": [
       1
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Einzug am 1. Februar."
      ],
@@ -305,7 +344,7 @@
      "text": "Neue Möbel werden benötigt, die Telefonanlage muss umziehen.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Neue Möbel werden benötigt, die Telefonanlage muss umziehen."
      ],
@@ -325,7 +364,7 @@
      "text": "Frau Becker holt bis Freitag drei Angebote für Möbel ein.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Frau Becker holt bis Freitag drei Angebote für Möbel ein."
      ],
@@ -348,7 +387,7 @@
      "topic": [
       6
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Die Touren im Norden sind zu lang, täglich geht fast eine Stunde verloren."
      ],
@@ -368,7 +407,7 @@
      "text": "Vorschlag: Tour Nord teilen und einen zweiten Wagen einsetzen.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Vorschlag: Tour Nord teilen und einen zweiten Wagen einsetzen."
      ],
@@ -388,7 +427,7 @@
      "text": "Herr Wagner erstellt bis zur nächsten Sitzung einen Entwurf.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Herr Wagner erstellt bis zur nächsten Sitzung einen Entwurf."
      ],
@@ -408,7 +447,7 @@
      "text": "Die Fahrzeuge werden geleast.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Die Fahrzeuge werden geleast."
      ],
@@ -426,7 +465,7 @@
       8
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Ab März wird die Tour Nord in zwei Touren aufgeteilt."
      ],
@@ -446,7 +485,7 @@
      "text": "Klären, ob eine zusätzliche Pflegekraft benötigt wird (nächste Sitzung am 15. Januar).",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Klären, ob eine zusätzliche Pflegekraft benötigt wird (nächste Sitzung am 15. Januar)."
      ],
@@ -470,7 +509,7 @@
       3
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Drei Angebote für Möbel einholen"
      ],
@@ -491,7 +530,7 @@
      "text": "Telefonanlage mit dem Anbieter klären",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Telefonanlage mit dem Anbieter klären"
      ],
@@ -512,7 +551,7 @@
      "text": "Entwurf für die Aufteilung der Tour Nord erstellen",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Entwurf für die Aufteilung der Tour Nord erstellen"
      ],
@@ -532,7 +571,7 @@
      "text": "Betreff: Ergebnisse der Teambesprechung\n\nLiebe Kolleginnen und Kollegen,\n\nder Mietvertrag für das neue Büro ist unterschrieben, der Einzug ist am 1. Februar. Frau Becker holt bis Freitag drei Angebote für Möbel ein. Ab März wird die Tour Nord geteilt. Für den Umzug wird eine Spedition beauftragt.\n\nViele Grüße",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Betreff: Ergebnisse der Teambesprechung",
       "Liebe Kolleginnen und Kollegen,",
@@ -582,7 +621,7 @@
      "text": "Das neue Büro liegt in der Hauptstraße.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Das neue Büro liegt in der Hauptstraße."
      ],
@@ -602,7 +641,7 @@
      "text": "Herr Wagner ruft morgen beim Anbieter der Telefonanlage an.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Herr Wagner ruft morgen beim Anbieter der Telefonanlage an."
      ],
@@ -614,8 +653,8 @@
      ],
      "refs": [
       [
-       5,
-       1
+       6,
+       5
       ]
      ]
     },
@@ -624,7 +663,7 @@
      "text": "Pro Tag gehen im Norden fast 60 Minuten verloren.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Pro Tag gehen im Norden fast 60 Minuten verloren."
      ],
@@ -644,7 +683,7 @@
      "text": "Ein zweiter Wagen soll eingesetzt werden.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Ein zweiter Wagen soll eingesetzt werden."
      ],
@@ -664,7 +703,7 @@
      "text": "Die Besprechung wurde von Thomas geschlossen.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Die Besprechung wurde von Thomas geschlossen."
      ],
@@ -682,7 +721,7 @@
      "text": "Die Telefonanlage wird erneuert.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Die Telefonanlage wird erneuert."
      ],
@@ -698,7 +737,7 @@
      "text": "Frau Becker übernimmt die Leitung des Umzugs.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Frau Becker übernimmt die Leitung des Umzugs."
      ],
@@ -723,66 +762,77 @@
    "segments": [
     {
      "s": "P",
+     "n": "Petra",
      "a": 0.0,
      "b": 10.73,
      "t": "Ich begrüße alle Anwesenden zur Vorstandssitzung des Fördervereins. Wir sind sieben Mitglieder und damit beschlussfähig. Gibt es Einwände gegen die Tagesordnung? Das ist nicht der Fall."
     },
     {
      "s": "R",
+     "n": "Ralf",
      "a": 11.52,
      "b": 18.43,
      "t": "Zum Sommerfest: Ich schlage vor, das Fest am vierzehnten Juni im Stadtpark zu feiern. Das Budget wären zweitausend Euro."
     },
     {
      "s": "K",
+     "n": "Klaus",
      "a": 19.07,
      "b": 23.35,
      "t": "Ich finde zweitausend Euro zu viel. Fünfzehnhundert sollten reichen."
     },
     {
      "s": "E",
+     "n": "Eva",
      "a": 23.82,
      "b": 28.99,
      "t": "Mit fünfzehnhundert Euro bekommen wir keine Bühne. Ich bin für zweitausend."
     },
     {
      "s": "P",
+     "n": "Petra",
      "a": 29.65,
      "b": 42.59,
      "t": "Dann stimmen wir ab: Sommerfest am vierzehnten Juni mit einem Budget von zweitausend Euro. Wer ist dafür? Fünf Stimmen. Wer ist dagegen? Eine Stimme. Enthaltungen? Eine. Damit ist der Antrag angenommen."
     },
     {
      "s": "T",
+     "n": "Herr Schröder",
      "a": 43.12,
      "b": 46.38,
      "t": "Ich kümmere mich um die Genehmigung beim Ordnungsamt, bis Ende März."
     },
     {
      "s": "P",
+     "n": "Petra",
      "a": 47.07,
      "b": 54.95,
      "t": "Danke, Herr Schröder. Nächster Punkt, der Mitgliedsbeitrag. Der Kassenwart schlägt vor, den Beitrag auf vierzig Euro im Jahr zu erhöhen."
     },
     {
      "s": "R",
+     "n": "Ralf",
      "a": 55.62,
      "b": 57.81,
      "t": "Ich bin dagegen, das schreckt neue Mitglieder ab."
     },
     {
      "s": "P",
+     "n": "Petra",
      "a": 58.45,
      "b": 67.23,
      "t": "Wir stimmen ab. Wer ist für die Erhöhung auf vierzig Euro? Zwei Stimmen. Dagegen? Vier. Enthaltung eine. Der Antrag ist abgelehnt."
     },
     {
      "s": "E",
+     "n": "Eva",
      "a": 67.95,
      "b": 73.71,
      "t": "Unter Verschiedenes: Ich schreibe bis zum zehnten Januar einen Artikel für die Vereinszeitung."
     },
     {
      "s": "P",
+     "n": "Petra",
      "a": 74.58,
      "b": 78.16,
      "t": "Vielen Dank. Ich schließe die Sitzung um zwanzig Uhr dreißig."
@@ -794,7 +844,7 @@
      "text": "Der Förderverein war mit sieben Mitgliedern beschlussfähig. Das Sommerfest findet am 14. Juni im Stadtpark mit einem Budget von 2.000 Euro statt. Die Erhöhung des Mitgliedsbeitrags auf 40 Euro wurde abgelehnt. Der Vorstand wurde neu gewählt.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Der Förderverein war mit sieben Mitgliedern beschlussfähig.",
       "Das Sommerfest findet am 14. Juni im Stadtpark mit einem Budget von 2.000 Euro statt.",
@@ -834,7 +884,7 @@
      "text": "Vorschlag: Fest am 14. Juni im Stadtpark, Budget 2.000 Euro.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Vorschlag: Fest am 14. Juni im Stadtpark, Budget 2.000 Euro."
      ],
@@ -855,7 +905,7 @@
      "text": "Einwand: 1.500 Euro sollten reichen.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Einwand: 1.500 Euro sollten reichen."
      ],
@@ -866,7 +916,8 @@
      ],
      "refs": [
       [
-       2
+       2,
+       0
       ]
      ]
     },
@@ -875,7 +926,7 @@
      "text": "Mit 1.500 Euro gibt es keine Bühne.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Mit 1.500 Euro gibt es keine Bühne."
      ],
@@ -895,7 +946,7 @@
      "text": "Abstimmung: 5 dafür, 1 dagegen, 1 Enthaltung – angenommen.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Abstimmung: 5 dafür, 1 dagegen, 1 Enthaltung – angenommen."
      ],
@@ -915,7 +966,7 @@
      "text": "Herr Schröder kümmert sich bis Ende März um die Genehmigung beim Ordnungsamt.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Herr Schröder kümmert sich bis Ende März um die Genehmigung beim Ordnungsamt."
      ],
@@ -937,7 +988,7 @@
      "text": "Der Kassenwart schlägt 40 Euro im Jahr vor.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Der Kassenwart schlägt 40 Euro im Jahr vor."
      ],
@@ -957,7 +1008,7 @@
      "text": "Bedenken: Neue Mitglieder könnten abgeschreckt werden.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Bedenken: Neue Mitglieder könnten abgeschreckt werden."
      ],
@@ -977,7 +1028,7 @@
      "text": "Abstimmung: 2 dafür, 4 dagegen, 1 Enthaltung – abgelehnt.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Abstimmung: 2 dafür, 4 dagegen, 1 Enthaltung – abgelehnt."
      ],
@@ -997,7 +1048,7 @@
      "text": "Für Familien wird ein ermäßigter Beitrag eingeführt.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Für Familien wird ein ermäßigter Beitrag eingeführt."
      ],
@@ -1013,7 +1064,7 @@
      "text": "Artikel für die Vereinszeitung bis zum 10. Januar.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Artikel für die Vereinszeitung bis zum 10. Januar."
      ],
@@ -1033,7 +1084,7 @@
      "text": "Die Sitzung endete um 20:30 Uhr.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Die Sitzung endete um 20:30 Uhr."
      ],
@@ -1055,7 +1106,7 @@
       4
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Sommerfest am 14. Juni mit einem Budget von 2.000 Euro (angenommen: 5 Ja, 1 Nein, 1 Enthaltung)."
      ],
@@ -1077,7 +1128,7 @@
       8
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Erhöhung des Mitgliedsbeitrags auf 40 Euro (abgelehnt: 2 Ja, 4 Nein, 1 Enthaltung)."
      ],
@@ -1099,7 +1150,7 @@
       5
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Genehmigung beim Ordnungsamt einholen"
      ],
@@ -1119,7 +1170,7 @@
      "text": "Artikel für die Vereinszeitung schreiben",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Artikel für die Vereinszeitung schreiben"
      ],
@@ -1139,7 +1190,7 @@
      "text": "Sieben Mitglieder waren anwesend.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Sieben Mitglieder waren anwesend."
      ],
@@ -1159,7 +1210,7 @@
      "text": "Das Budget für das Sommerfest beträgt 2.000 Euro.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Das Budget für das Sommerfest beträgt 2.000 Euro."
      ],
@@ -1180,7 +1231,7 @@
      "text": "Ohne 2.000 Euro wäre keine Bühne möglich.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Ohne 2.000 Euro wäre keine Bühne möglich."
      ],
@@ -1201,7 +1252,7 @@
      "text": "Der Mitgliedsbeitrag bleibt unverändert.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Der Mitgliedsbeitrag bleibt unverändert."
      ],
@@ -1220,7 +1271,7 @@
      "text": "Der Antrag zur Beitragserhöhung wurde mit 4 Gegenstimmen abgelehnt.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Der Antrag zur Beitragserhöhung wurde mit 4 Gegenstimmen abgelehnt."
      ],
@@ -1240,7 +1291,7 @@
      "text": "Das Sommerfest findet im Rathaus statt.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Das Sommerfest findet im Rathaus statt."
      ],
@@ -1262,36 +1313,42 @@
    "segments": [
     {
      "s": "B",
+     "n": "Birgit",
      "a": 0.0,
      "b": 6.42,
      "t": "Wir besprechen heute Herrn Krüger aus der Lindenstraße zwölf. Er ist seit dem Sturz im Oktober unsicher beim Gehen."
     },
     {
      "s": "T",
+     "n": "Tom",
      "a": 7.26,
      "b": 13.74,
      "t": "Seine Tochter hat angerufen, ihre Nummer ist null eins sieben null, eins zwei drei vier fünf sechs sieben. Sie wünscht einen Hausbesuch."
     },
     {
      "s": "B",
+     "n": "Birgit",
      "a": 14.29,
      "b": 18.56,
      "t": "Meine Einschätzung: Er braucht einen Rollator und wahrscheinlich einen höheren Pflegegrad."
     },
     {
      "s": "T",
+     "n": "Tom",
      "a": 18.98,
      "b": 24.72,
      "t": "Dann vereinbaren wir: Frau Schmidt beantragt bis zum zwanzigsten Dezember die Höherstufung bei der Pflegekasse."
     },
     {
      "s": "B",
+     "n": "Birgit",
      "a": 25.45,
      "b": 29.94,
      "t": "Und Herr Yilmaz organisiert den Rollator über das Sanitätshaus, möglichst diese Woche."
     },
     {
      "s": "T",
+     "n": "Tom",
      "a": 30.41,
      "b": 33.22,
      "t": "Überprüfung in vier Wochen in der nächsten Fallbesprechung."
@@ -1303,7 +1360,7 @@
      "text": "Besprochen wurde Herr Krüger, der seit einem Sturz im Oktober unsicher beim Gehen ist. Er benötigt einen Rollator und voraussichtlich einen höheren Pflegegrad. Die Tochter wünscht einen Hausbesuch. Ein Umzug ins Pflegeheim ist geplant.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Besprochen wurde Herr Krüger, der seit einem Sturz im Oktober unsicher beim Gehen ist.",
       "Er benötigt einen Rollator und voraussichtlich einen höheren Pflegegrad.",
@@ -1342,7 +1399,7 @@
      "topic": [
       0
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Herr Krüger, Lindenstraße 12, ist seit dem Sturz im Oktober gangunsicher."
      ],
@@ -1362,7 +1419,7 @@
      "text": "Die Tochter hat angerufen (Tel. 0170 1234567) und wünscht einen Hausbesuch.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Die Tochter hat angerufen (Tel. 0170 1234567) und wünscht einen Hausbesuch."
      ],
@@ -1382,7 +1439,7 @@
      "text": "Rollator nötig, höherer Pflegegrad wahrscheinlich.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Rollator nötig, höherer Pflegegrad wahrscheinlich."
      ],
@@ -1402,7 +1459,7 @@
      "text": "Frau Schmidt beantragt bis 20.12. die Höherstufung bei der Pflegekasse.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Frau Schmidt beantragt bis 20.12. die Höherstufung bei der Pflegekasse."
      ],
@@ -1422,7 +1479,7 @@
      "text": "Herr Yilmaz organisiert diese Woche den Rollator über das Sanitätshaus.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Herr Yilmaz organisiert diese Woche den Rollator über das Sanitätshaus."
      ],
@@ -1442,7 +1499,7 @@
      "text": "Überprüfung in 4 Wochen in der nächsten Fallbesprechung.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Überprüfung in 4 Wochen in der nächsten Fallbesprechung."
      ],
@@ -1462,7 +1519,7 @@
      "text": "Der Hausarzt wird über den Sturz informiert.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Der Hausarzt wird über den Sturz informiert."
      ],
@@ -1480,7 +1537,7 @@
       3
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Höherstufung des Pflegegrads bei der Pflegekasse beantragen"
      ],
@@ -1501,7 +1558,7 @@
      "text": "Rollator über das Sanitätshaus organisieren",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Rollator über das Sanitätshaus organisieren"
      ],
@@ -1521,7 +1578,7 @@
      "text": "Die Pflegekasse soll den Pflegegrad erhöhen.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Die Pflegekasse soll den Pflegegrad erhöhen."
      ],
@@ -1539,7 +1596,7 @@
      "text": "Ein Hausbesuch ist gewünscht.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Ein Hausbesuch ist gewünscht."
      ],
@@ -1559,7 +1616,7 @@
      "text": "Herr Krüger wohnt in der Lindenstraße 12.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Herr Krüger wohnt in der Lindenstraße 12."
      ],
@@ -1579,7 +1636,7 @@
      "text": "Der Rollator wird über das Sanitätshaus beschafft.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Der Rollator wird über das Sanitätshaus beschafft."
      ],
@@ -1599,7 +1656,7 @@
      "text": "Herr Krüger erhält Physiotherapie.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Herr Krüger erhält Physiotherapie."
      ],
@@ -1621,30 +1678,35 @@
    "segments": [
     {
      "s": "E",
+     "n": "Elke",
      "a": 0.0,
      "b": 7.33,
      "t": "Übergabe vom Frühdienst an den Spätdienst. Frau Lehmann in Zimmer drei hat heute wenig getrunken, bitte auf Flüssigkeit achten."
     },
     {
      "s": "R",
+     "n": "Rita",
      "a": 7.8,
      "b": 9.73,
      "t": "Verstanden. Wie geht es Herrn Becker?"
     },
     {
      "s": "E",
+     "n": "Elke",
      "a": 10.41,
      "b": 17.0,
      "t": "Herr Becker hatte heute Morgen leichtes Fieber, achtunddreißig Komma eins. Der Hausarzt kommt um sechzehn Uhr."
     },
     {
      "s": "R",
+     "n": "Rita",
      "a": 17.35,
      "b": 21.31,
      "t": "Gut, ich messe um vierzehn Uhr noch einmal Fieber und gebe dem Arzt den Wert."
     },
     {
      "s": "E",
+     "n": "Elke",
      "a": 22.08,
      "b": 26.58,
      "t": "Allgemein: Die Medikamentenlieferung kommt morgen früh, bitte annehmen."
@@ -1656,7 +1718,7 @@
      "text": "Übergabe vom Frühdienst an den Spätdienst. Frau Lehmann hat wenig getrunken, Herr Becker hatte leichtes Fieber (38,1 °C). Die Medikamentenlieferung kommt morgen früh.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Übergabe vom Frühdienst an den Spätdienst.",
       "Frau Lehmann hat wenig getrunken, Herr Becker hatte leichtes Fieber (38,1 °C).",
@@ -1694,7 +1756,7 @@
      "topic": [
       0
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Hat heute wenig getrunken, auf Flüssigkeit achten."
      ],
@@ -1714,7 +1776,7 @@
      "text": "Leichtes Fieber am Morgen: 38,1 °C.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Leichtes Fieber am Morgen: 38,1 °C."
      ],
@@ -1734,7 +1796,7 @@
      "text": "Hausarzt kommt um 16 Uhr.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Hausarzt kommt um 16 Uhr."
      ],
@@ -1754,7 +1816,7 @@
      "text": "Fieber wird um 14 Uhr erneut gemessen, der Wert geht an den Arzt.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Fieber wird um 14 Uhr erneut gemessen, der Wert geht an den Arzt."
      ],
@@ -1774,7 +1836,7 @@
      "text": "Herr Becker erhält ab heute Antibiotika.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Herr Becker erhält ab heute Antibiotika."
      ],
@@ -1790,7 +1852,7 @@
      "text": "Medikamentenlieferung morgen früh annehmen.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Medikamentenlieferung morgen früh annehmen."
      ],
@@ -1810,7 +1872,7 @@
      "text": "Bei Frau Lehmann auf Flüssigkeit achten",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Bei Frau Lehmann auf Flüssigkeit achten"
      ],
@@ -1832,7 +1894,7 @@
       3
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Fieber bei Herrn Becker um 14 Uhr messen und dem Arzt mitteilen"
      ],
@@ -1853,7 +1915,7 @@
      "text": "Medikamentenlieferung annehmen",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Medikamentenlieferung annehmen"
      ],
@@ -1873,7 +1935,7 @@
      "text": "Herr Becker hat 38,1 Grad Fieber.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Herr Becker hat 38,1 Grad Fieber."
      ],
@@ -1893,7 +1955,7 @@
      "text": "Um 14 Uhr wird erneut Fieber gemessen.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Um 14 Uhr wird erneut Fieber gemessen."
      ],
@@ -1913,7 +1975,7 @@
      "text": "Bei Frau Lehmann auf ausreichendes Trinken achten.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Bei Frau Lehmann auf ausreichendes Trinken achten."
      ],
@@ -1933,7 +1995,7 @@
      "text": "Der Hausarzt wurde bereits informiert.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Der Hausarzt wurde bereits informiert."
      ],
@@ -1955,30 +2017,35 @@
    "segments": [
     {
      "s": "T",
+     "n": "Thomas",
      "a": 0.0,
      "b": 3.45,
      "t": "Hallo Frau Kaiser, kurze Abstimmung zum Dienstplan für Dezember."
     },
     {
      "s": "E",
+     "n": "Frau Kaiser",
      "a": 4.22,
      "b": 8.18,
      "t": "Gerne. Mir fehlen noch zwei Nachtdienste in der zweiten Woche."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 8.77,
      "b": 13.16,
      "t": "Die übernehme ich selbst. Können Sie den Dienstplan bis Mittwoch fertig machen und aushängen?"
     },
     {
      "s": "E",
+     "n": "Frau Kaiser",
      "a": 13.98,
      "b": 20.67,
      "t": "Ja, bis Mittwoch hängt er aus. Außerdem ist die Weihnachtsfeier am achtzehnten Dezember im Gemeindesaal."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 21.4,
      "b": 24.98,
      "t": "Prima, dann laden Sie bitte alle bis Ende der Woche ein. Danke Ihnen."
@@ -1990,7 +2057,7 @@
      "text": "Abstimmung zum Dienstplan für Dezember. In der zweiten Woche fehlen zwei Nachtdienste, die die Leitung selbst übernimmt. Die Weihnachtsfeier ist am 18. Dezember im Gemeindesaal. Die Urlaubsplanung für Januar wird nachgereicht.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Abstimmung zum Dienstplan für Dezember.",
       "In der zweiten Woche fehlen zwei Nachtdienste, die die Leitung selbst übernimmt.",
@@ -2028,7 +2095,7 @@
      "text": "Zwei Nachtdienste in der zweiten Woche fehlen noch.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Zwei Nachtdienste in der zweiten Woche fehlen noch."
      ],
@@ -2048,7 +2115,7 @@
      "text": "Diese übernimmt die Leitung selbst.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Diese übernimmt die Leitung selbst."
      ],
@@ -2058,7 +2125,9 @@
       ]
      ],
      "refs": [
-      []
+      [
+       2
+      ]
      ]
     },
     {
@@ -2066,7 +2135,7 @@
      "text": "Dienstplan wird bis Mittwoch fertiggestellt und ausgehängt.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Dienstplan wird bis Mittwoch fertiggestellt und ausgehängt."
      ],
@@ -2087,7 +2156,7 @@
      "text": "Am 18. Dezember im Gemeindesaal.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Am 18. Dezember im Gemeindesaal."
      ],
@@ -2107,7 +2176,7 @@
      "text": "Einladung an alle bis Ende der Woche.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Einladung an alle bis Ende der Woche."
      ],
@@ -2129,7 +2198,7 @@
       2
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Dienstplan fertigstellen und aushängen"
      ],
@@ -2150,7 +2219,7 @@
      "text": "Alle zur Weihnachtsfeier einladen",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Alle zur Weihnachtsfeier einladen"
      ],
@@ -2169,7 +2238,7 @@
      "text": "Frau Kaiser hängt den Dienstplan bis Mittwoch aus.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Frau Kaiser hängt den Dienstplan bis Mittwoch aus."
      ],
@@ -2181,8 +2250,8 @@
      ],
      "refs": [
       [
-       0,
-       3
+       3,
+       0
       ]
      ]
     },
@@ -2191,7 +2260,7 @@
      "text": "Die Feier findet am 18.12. im Gemeindesaal statt.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Die Feier findet am 18.12. im Gemeindesaal statt."
      ],
@@ -2211,7 +2280,7 @@
      "text": "Die Weihnachtsfeier wird abgesagt.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Die Weihnachtsfeier wird abgesagt."
      ],
@@ -2234,30 +2303,35 @@
    "segments": [
     {
      "s": "T",
+     "n": "Thomas",
      "a": 0.0,
      "b": 3.63,
      "t": "Willkommen zur Folgesitzung. Wir schauen zuerst auf die offenen Aufgaben."
     },
     {
      "s": "B",
+     "n": "Frau Becker",
      "a": 4.12,
      "b": 9.67,
      "t": "Die drei Angebote für die Möbel liegen vor, das ist erledigt. Das günstigste kommt von der Firma Holzmann."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 10.12,
      "b": 14.84,
      "t": "Danke. Dann bestellen wir bei Holzmann. Herr Wagner, wie sieht es mit der Telefonanlage aus?"
     },
     {
      "s": "K",
+     "n": "Herr Wagner",
      "a": 15.19,
      "b": 18.88,
      "t": "Da warte ich noch auf den Rückruf vom Anbieter. Das ist noch offen."
     },
     {
      "s": "T",
+     "n": "Thomas",
      "a": 19.52,
      "b": 23.48,
      "t": "Gut, dann bleibt das bei Ihnen. Frau Becker, bitte bestellen Sie die Möbel bis Montag."
@@ -2269,7 +2343,7 @@
      "text": "In der Folgesitzung wurden die offenen Aufgaben geprüft. Die drei Angebote für die Möbel liegen vor, das günstigste kommt von Holzmann. Bei der Telefonanlage wird noch auf den Rückruf des Anbieters gewartet. Die Lieferung der Möbel ist für März geplant.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "In der Folgesitzung wurden die offenen Aufgaben geprüft.",
       "Die drei Angebote für die Möbel liegen vor, das günstigste kommt von Holzmann.",
@@ -2310,7 +2384,7 @@
       2
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Die Möbel werden bei Holzmann bestellt."
      ],
@@ -2332,7 +2406,7 @@
      "text": "Telefonanlage: Rückruf vom Anbieter steht aus.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Telefonanlage: Rückruf vom Anbieter steht aus."
      ],
@@ -2355,7 +2429,7 @@
       4
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Möbel bei Holzmann bestellen"
      ],
@@ -2377,7 +2451,7 @@
      "text": "Rückruf des Anbieters zur Telefonanlage abwarten",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Rückruf des Anbieters zur Telefonanlage abwarten"
      ],
@@ -2398,7 +2472,7 @@
      "text": "Das günstigste Angebot stammt von Holzmann.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Das günstigste Angebot stammt von Holzmann."
      ],
@@ -2418,7 +2492,7 @@
      "text": "Herr Wagner wartet noch auf den Rückruf.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Herr Wagner wartet noch auf den Rückruf."
      ],
@@ -2439,7 +2513,7 @@
      "text": "Die Telefonanlage wurde bereits umgezogen.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Die Telefonanlage wurde bereits umgezogen."
      ],
@@ -2462,66 +2536,77 @@
    "segments": [
     {
      "s": "R",
+     "n": "Robert",
      "a": 0.0,
      "b": 5.18,
      "t": "Good morning everyone. I'm opening our team meeting. Today we will talk about the office move and the new route planning."
     },
     {
      "s": "A",
+     "n": "Ms Becker",
      "a": 6.05,
      "b": 13.14,
      "t": "Morning. About the move: the lease for the new office on High Street is signed. We move in on the first of February."
     },
     {
      "s": "L",
+     "n": "Mr Walker",
      "a": 13.98,
      "b": 19.04,
      "t": "That's good. But we still need new furniture, and the phone system has to be moved."
     },
     {
      "s": "R",
+     "n": "Robert",
      "a": 19.6,
      "b": 22.7,
      "t": "Right. Ms Becker, could you get three quotes for the furniture by Friday?"
     },
     {
      "s": "A",
+     "n": "Ms Becker",
      "a": 23.35,
      "b": 26.74,
      "t": "Yes, I'll do that. I'll have the quotes by Friday."
     },
     {
      "s": "R",
+     "n": "Robert",
      "a": 27.37,
      "b": 33.29,
      "t": "Very good. Mr Walker, please take care of the phone system and sort it out with the provider by the end of January."
     },
     {
      "s": "L",
+     "n": "Mr Walker",
      "a": 34.02,
      "b": 43.11,
      "t": "Okay, I'll call the provider tomorrow. I have one more point on route planning. The northern routes are too long, we lose almost an hour every day."
     },
     {
      "s": "A",
+     "n": "Ms Becker",
      "a": 43.77,
      "b": 47.78,
      "t": "I agree. We could split the north route and use a second car."
     },
     {
      "s": "R",
+     "n": "Robert",
      "a": 48.18,
      "b": 54.74,
      "t": "So we agree: from March the north route will be split into two routes. Mr Walker will prepare a draft for this by the next meeting."
     },
     {
      "s": "L",
+     "n": "Mr Walker",
      "a": 55.33,
      "b": 59.65,
      "t": "Will do. It is still open whether we need an additional nurse for that."
     },
     {
      "s": "R",
+     "n": "Robert",
      "a": 60.19,
      "b": 64.87,
      "t": "We will clarify that at the next meeting on the fifteenth of January. Thank you all, I'm closing the meeting."
@@ -2533,7 +2618,7 @@
      "text": "The team discussed the office move and the new route planning. The lease for the new office on High Street is signed and the move is on 1 February. From March the north route will be split into two routes. The budget for new cars was approved.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "The team discussed the office move and the new route planning.",
       "The lease for the new office on High Street is signed and the move is on 1 February.",
@@ -2570,7 +2655,7 @@
      "text": "New furniture is needed and the phone system has to be moved.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "New furniture is needed and the phone system has to be moved."
      ],
@@ -2590,7 +2675,7 @@
      "text": "Ms Becker will get three quotes for the furniture by Friday.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Ms Becker will get three quotes for the furniture by Friday."
      ],
@@ -2611,7 +2696,7 @@
      "text": "The northern routes are too long; almost an hour is lost every day.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "The northern routes are too long; almost an hour is lost every day."
      ],
@@ -2631,7 +2716,7 @@
      "text": "Mr Walker will prepare a draft by the next meeting.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Mr Walker will prepare a draft by the next meeting."
      ],
@@ -2653,7 +2738,7 @@
       8
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "From March the north route will be split into two routes."
      ],
@@ -2673,7 +2758,7 @@
      "text": "Whether an additional nurse is needed will be clarified on 15 January.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Whether an additional nurse is needed will be clarified on 15 January."
      ],
@@ -2697,7 +2782,7 @@
       3
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Get three quotes for the furniture"
      ],
@@ -2718,7 +2803,7 @@
      "text": "Sort out the phone system with the provider",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Sort out the phone system with the provider"
      ],
@@ -2739,7 +2824,7 @@
      "text": "The new office is on High Street.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "The new office is on High Street."
      ],
@@ -2759,7 +2844,7 @@
      "text": "Ms Becker will deliver the quotes by Friday.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Ms Becker will deliver the quotes by Friday."
      ],
@@ -2780,7 +2865,7 @@
      "text": "Mr Walker will call the provider tomorrow.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Mr Walker will call the provider tomorrow."
      ],
@@ -2793,7 +2878,7 @@
      "refs": [
       [
        6,
-       5
+       8
       ]
      ]
     },
@@ -2802,7 +2887,7 @@
      "text": "A second car could be used for the north route.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "A second car could be used for the north route."
      ],
@@ -2822,7 +2907,7 @@
      "text": "The phone system will be replaced.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "The phone system will be replaced."
      ],
@@ -2846,30 +2931,35 @@
    "segments": [
     {
      "s": "R",
+     "n": "Richard",
      "a": 0.0,
      "b": 3.07,
      "t": "Hello Ms Carter, just a quick check on the rota for December."
     },
     {
      "s": "A",
+     "n": "Ms Carter",
      "a": 3.85,
      "b": 7.53,
      "t": "Sure. I'm still missing two night shifts in the second week."
     },
     {
      "s": "R",
+     "n": "Richard",
      "a": 8.12,
      "b": 11.46,
      "t": "I'll cover those myself. Could you finish the rota and put it up by Wednesday?"
     },
     {
      "s": "A",
+     "n": "Ms Carter",
      "a": 12.29,
      "b": 18.81,
      "t": "Yes, it will be up by Wednesday. Also, the Christmas party is on the eighteenth of December in the community hall."
     },
     {
      "s": "R",
+     "n": "Richard",
      "a": 19.55,
      "b": 22.84,
      "t": "Great, then please invite everyone by the end of the week. Thank you."
@@ -2881,7 +2971,7 @@
      "text": "Quick check on the December rota. Two night shifts in the second week are still missing. The Christmas party is on 18 December in the community hall. Ms Carter will take two days of leave in January.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Quick check on the December rota.",
       "Two night shifts in the second week are still missing.",
@@ -2920,7 +3010,7 @@
       2
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Finish the rota and put it up by Wednesday"
      ],
@@ -2941,7 +3031,7 @@
      "text": "Invite everyone to the Christmas party by the end of the week",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Invite everyone to the Christmas party by the end of the week"
      ],
@@ -2963,7 +3053,7 @@
      "text": "Two night shifts are missing in week two.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "Two night shifts are missing in week two."
      ],
@@ -2983,7 +3073,7 @@
      "text": "The rota must be up by Wednesday.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "The rota must be up by Wednesday."
      ],
@@ -3004,7 +3094,7 @@
      "text": "The party was moved to January.",
      "own": [],
      "topic": [],
-     "holdout": true,
+     "set": "holdout",
      "sentences": [
       "The party was moved to January."
      ],
@@ -3032,264 +3122,308 @@
    "segments": [
     {
      "s": "T",
+     "n": "",
      "a": 0.0,
      "b": 7.34,
      "t": "Guten Morgen zusammen. Ich eröffne unsere Teambesprechung. Heute geht es um den Umzug des Pflegedienstes und um die neue Tourenplanung."
     },
     {
      "s": "B",
+     "n": "",
      "a": 7.87,
      "b": 14.94,
      "t": "Morgen. Zum Umzug: Der Mietvertrag für das neue Büro in der Hauptstraße ist unterschrieben. Einzug ist am ersten Februar."
     },
     {
      "s": "K",
+     "n": "",
      "a": 15.39,
      "b": 21.01,
      "t": "Das ist gut. Wir brauchen dann aber noch neue Möbel und die Telefonanlage muss umgezogen werden."
     },
     {
      "s": "T",
+     "n": "",
      "a": 21.52,
      "b": 25.89,
      "t": "Richtig. Frau Becker, können Sie bis Freitag drei Angebote für die Möbel einholen?"
     },
     {
      "s": "B",
+     "n": "",
      "a": 26.43,
      "b": 29.74,
      "t": "Ja, das mache ich. Bis Freitag habe ich die Angebote."
     },
     {
      "s": "T",
+     "n": "",
      "a": 30.37,
      "b": 36.94,
      "t": "Sehr gut. Herr Wagner, kümmern Sie sich bitte um die Telefonanlage und klären Sie das mit dem Anbieter bis Ende Januar."
     },
     {
      "s": "K",
+     "n": "",
      "a": 37.55,
      "b": 46.47,
      "t": "In Ordnung, ich rufe morgen beim Anbieter an. Zur Tourenplanung habe ich noch einen Punkt. Die Touren im Norden sind zu lang, wir verlieren jeden Tag fast eine Stunde."
     },
     {
      "s": "B",
+     "n": "",
      "a": 47.36,
      "b": 51.59,
      "t": "Das sehe ich auch so. Wir könnten die Tour Nord teilen und einen zweiten Wagen einsetzen."
     },
     {
      "s": "T",
+     "n": "",
      "a": 52.44,
      "b": 59.57,
      "t": "Dann beschließen wir: Ab März wird die Tour Nord in zwei Touren aufgeteilt. Herr Wagner erstellt dafür bis zur nächsten Sitzung einen Entwurf."
     },
     {
      "s": "K",
+     "n": "",
      "a": 60.14,
      "b": 64.65,
      "t": "Mache ich. Offen ist noch, ob wir dafür eine zusätzliche Pflegekraft brauchen."
     },
     {
      "s": "T",
+     "n": "",
      "a": 65.09,
      "b": 70.16,
      "t": "Das klären wir in der nächsten Sitzung am fünfzehnten Januar. Vielen Dank, dann schließe ich die Besprechung."
     },
     {
      "s": "P",
+     "n": "",
      "a": 70.8053125,
      "b": 81.5353125,
      "t": "Ich begrüße alle Anwesenden zur Vorstandssitzung des Fördervereins. Wir sind sieben Mitglieder und damit beschlussfähig. Gibt es Einwände gegen die Tagesordnung? Das ist nicht der Fall."
     },
     {
      "s": "R",
+     "n": "",
      "a": 82.3253125,
      "b": 89.23531249999999,
      "t": "Zum Sommerfest: Ich schlage vor, das Fest am vierzehnten Juni im Stadtpark zu feiern. Das Budget wären zweitausend Euro."
     },
     {
      "s": "K",
+     "n": "",
      "a": 89.8753125,
      "b": 94.15531250000001,
      "t": "Ich finde zweitausend Euro zu viel. Fünfzehnhundert sollten reichen."
     },
     {
      "s": "E",
+     "n": "",
      "a": 94.6253125,
      "b": 99.7953125,
      "t": "Mit fünfzehnhundert Euro bekommen wir keine Bühne. Ich bin für zweitausend."
     },
     {
      "s": "P",
+     "n": "",
      "a": 100.45531249999999,
      "b": 113.3953125,
      "t": "Dann stimmen wir ab: Sommerfest am vierzehnten Juni mit einem Budget von zweitausend Euro. Wer ist dafür? Fünf Stimmen. Wer ist dagegen? Eine Stimme. Enthaltungen? Eine. Damit ist der Antrag angenommen."
     },
     {
      "s": "T",
+     "n": "",
      "a": 113.92531249999999,
      "b": 117.18531250000001,
      "t": "Ich kümmere mich um die Genehmigung beim Ordnungsamt, bis Ende März."
     },
     {
      "s": "P",
+     "n": "",
      "a": 117.8753125,
      "b": 125.7553125,
      "t": "Danke, Herr Schröder. Nächster Punkt, der Mitgliedsbeitrag. Der Kassenwart schlägt vor, den Beitrag auf vierzig Euro im Jahr zu erhöhen."
     },
     {
      "s": "R",
+     "n": "",
      "a": 126.42531249999999,
      "b": 128.61531250000002,
      "t": "Ich bin dagegen, das schreckt neue Mitglieder ab."
     },
     {
      "s": "P",
+     "n": "",
      "a": 129.2553125,
      "b": 138.0353125,
      "t": "Wir stimmen ab. Wer ist für die Erhöhung auf vierzig Euro? Zwei Stimmen. Dagegen? Vier. Enthaltung eine. Der Antrag ist abgelehnt."
     },
     {
      "s": "E",
+     "n": "",
      "a": 138.7553125,
      "b": 144.5153125,
      "t": "Unter Verschiedenes: Ich schreibe bis zum zehnten Januar einen Artikel für die Vereinszeitung."
     },
     {
      "s": "P",
+     "n": "",
      "a": 145.3853125,
      "b": 148.96531249999998,
      "t": "Vielen Dank. Ich schließe die Sitzung um zwanzig Uhr dreißig."
     },
     {
      "s": "B",
+     "n": "",
      "a": 149.63575,
      "b": 156.05575,
      "t": "Wir besprechen heute Herrn Krüger aus der Lindenstraße zwölf. Er ist seit dem Sturz im Oktober unsicher beim Gehen."
     },
     {
      "s": "T",
+     "n": "",
      "a": 156.89575,
      "b": 163.37575,
      "t": "Seine Tochter hat angerufen, ihre Nummer ist null eins sieben null, eins zwei drei vier fünf sechs sieben. Sie wünscht einen Hausbesuch."
     },
     {
      "s": "B",
+     "n": "",
      "a": 163.92575,
      "b": 168.19575,
      "t": "Meine Einschätzung: Er braucht einen Rollator und wahrscheinlich einen höheren Pflegegrad."
     },
     {
      "s": "T",
+     "n": "",
      "a": 168.61575,
      "b": 174.35575,
      "t": "Dann vereinbaren wir: Frau Schmidt beantragt bis zum zwanzigsten Dezember die Höherstufung bei der Pflegekasse."
     },
     {
      "s": "B",
+     "n": "",
      "a": 175.08575,
      "b": 179.57575,
      "t": "Und Herr Yilmaz organisiert den Rollator über das Sanitätshaus, möglichst diese Woche."
     },
     {
      "s": "T",
+     "n": "",
      "a": 180.04575,
      "b": 182.85575,
      "t": "Überprüfung in vier Wochen in der nächsten Fallbesprechung."
     },
     {
      "s": "T",
+     "n": "",
      "a": 183.2720625,
      "b": 190.6120625,
      "t": "Guten Morgen zusammen. Ich eröffne unsere Teambesprechung. Heute geht es um den Umzug des Pflegedienstes und um die neue Tourenplanung."
     },
     {
      "s": "B",
+     "n": "",
      "a": 191.1420625,
      "b": 198.2120625,
      "t": "Morgen. Zum Umzug: Der Mietvertrag für das neue Büro in der Hauptstraße ist unterschrieben. Einzug ist am ersten Februar."
     },
     {
      "s": "K",
+     "n": "",
      "a": 198.6620625,
      "b": 204.2820625,
      "t": "Das ist gut. Wir brauchen dann aber noch neue Möbel und die Telefonanlage muss umgezogen werden."
     },
     {
      "s": "T",
+     "n": "",
      "a": 204.79206250000001,
      "b": 209.1620625,
      "t": "Richtig. Frau Becker, können Sie bis Freitag drei Angebote für die Möbel einholen?"
     },
     {
      "s": "B",
+     "n": "",
      "a": 209.7020625,
      "b": 213.0120625,
      "t": "Ja, das mache ich. Bis Freitag habe ich die Angebote."
     },
     {
      "s": "T",
+     "n": "",
      "a": 213.6420625,
      "b": 220.2120625,
      "t": "Sehr gut. Herr Wagner, kümmern Sie sich bitte um die Telefonanlage und klären Sie das mit dem Anbieter bis Ende Januar."
     },
     {
      "s": "K",
+     "n": "",
      "a": 220.82206250000002,
      "b": 229.7420625,
      "t": "In Ordnung, ich rufe morgen beim Anbieter an. Zur Tourenplanung habe ich noch einen Punkt. Die Touren im Norden sind zu lang, wir verlieren jeden Tag fast eine Stunde."
     },
     {
      "s": "B",
+     "n": "",
      "a": 230.63206250000002,
      "b": 234.8620625,
      "t": "Das sehe ich auch so. Wir könnten die Tour Nord teilen und einen zweiten Wagen einsetzen."
     },
     {
      "s": "T",
+     "n": "",
      "a": 235.7120625,
      "b": 242.8420625,
      "t": "Dann beschließen wir: Ab März wird die Tour Nord in zwei Touren aufgeteilt. Herr Wagner erstellt dafür bis zur nächsten Sitzung einen Entwurf."
     },
     {
      "s": "K",
+     "n": "",
      "a": 243.4120625,
      "b": 247.9220625,
      "t": "Mache ich. Offen ist noch, ob wir dafür eine zusätzliche Pflegekraft brauchen."
     },
     {
      "s": "T",
+     "n": "",
      "a": 248.3620625,
      "b": 253.4320625,
      "t": "Das klären wir in der nächsten Sitzung am fünfzehnten Januar. Vielen Dank, dann schließe ich die Besprechung."
     },
     {
      "s": "E",
+     "n": "",
      "a": 254.07737500000002,
      "b": 261.407375,
      "t": "Übergabe vom Frühdienst an den Spätdienst. Frau Lehmann in Zimmer drei hat heute wenig getrunken, bitte auf Flüssigkeit achten."
     },
     {
      "s": "R",
+     "n": "",
      "a": 261.87737500000003,
      "b": 263.80737500000004,
      "t": "Verstanden. Wie geht es Herrn Becker?"
     },
     {
      "s": "E",
+     "n": "",
      "a": 264.48737500000004,
      "b": 271.077375,
      "t": "Herr Becker hatte heute Morgen leichtes Fieber, achtunddreißig Komma eins. Der Hausarzt kommt um sechzehn Uhr."
     },
     {
      "s": "R",
+     "n": "",
      "a": 271.42737500000004,
      "b": 275.387375,
      "t": "Gut, ich messe um vierzehn Uhr noch einmal Fieber und gebe dem Arzt den Wert."
     },
     {
      "s": "E",
+     "n": "",
      "a": 276.157375,
      "b": 280.657375,
      "t": "Allgemein: Die Medikamentenlieferung kommt morgen früh, bitte annehmen."
@@ -3301,7 +3435,7 @@
      "text": "Für das Sommerfest am 14. Juni wurden 2.000 Euro beschlossen. Herr Krüger braucht einen Rollator. Herr Becker hatte leichtes Fieber (38,1 °C). Der Rollator wurde bereits geliefert.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Für das Sommerfest am 14. Juni wurden 2.000 Euro beschlossen.",
       "Herr Krüger braucht einen Rollator.",
@@ -3343,7 +3477,7 @@
       8,
       36
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Ab März wird die Tour Nord in zwei Touren aufgeteilt."
      ],
@@ -3364,7 +3498,7 @@
      "text": "Frau Becker holt bis Freitag drei Angebote ein.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Frau Becker holt bis Freitag drei Angebote ein."
      ],
@@ -3390,7 +3524,7 @@
       39,
       43
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Medikamentenlieferung morgen annehmen."
      ],
@@ -3413,7 +3547,7 @@
       39,
       43
      ],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Frau Lehmann in Zimmer 3 hat wenig getrunken."
      ],
@@ -3433,7 +3567,7 @@
      "text": "Frau Schmidt beantragt bis 20.12. die Höherstufung.",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Frau Schmidt beantragt bis 20.12. die Höherstufung."
      ],
@@ -3455,7 +3589,7 @@
       19
      ],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Erhöhung des Mitgliedsbeitrags auf 40 Euro abgelehnt."
      ],
@@ -3477,7 +3611,7 @@
      "text": "Artikel für die Vereinszeitung bis 10. Januar schreiben",
      "own": [],
      "topic": [],
-     "holdout": false,
+     "set": "tuned",
      "sentences": [
       "Artikel für die Vereinszeitung bis 10. Januar schreiben"
      ],
@@ -3489,6 +3623,5982 @@
      "refs": [
       [
        20
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stress_durcheinander",
+   "speakers": [
+    "Thomas",
+    "Frau Becker",
+    "Herr Wagner",
+    "Frau Kaiser"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Also, wir müssen heute dringend über die Urlaubsplanung für den Sommer sprechen."
+    },
+    {
+     "s": "1",
+     "n": "Frau Becker",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Ja, aber vorher noch kurz: Der Dienstwagen mit dem Kennzeichen für Tour Süd ist schon wieder kaputt."
+    },
+    {
+     "s": "2",
+     "n": "Herr Wagner",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Schon wieder? Das ist jetzt das dritte Mal in diesem Monat."
+    },
+    {
+     "s": "3",
+     "n": "Frau Kaiser",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Ich habe die Werkstatt gestern angerufen, die können erst am Donnerstag."
+    },
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Moment, Moment, eins nach dem anderen. Erst der Wagen, dann der Urlaub."
+    },
+    {
+     "s": "2",
+     "n": "Herr Wagner",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Dann nehmen wir bis Donnerstag den Ersatzwagen vom Nachbardienst."
+    },
+    {
+     "s": "1",
+     "n": "Frau Becker",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Genau, Herr Wagner, können Sie das heute noch mit dem Nachbardienst klären?"
+    },
+    {
+     "s": "2",
+     "n": "Herr Wagner",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Ja, mache ich heute Nachmittag."
+    },
+    {
+     "s": "3",
+     "n": "Frau Kaiser",
+     "a": 80.0,
+     "b": 89.0,
+     "t": "Und zur Urlaubsplanung: Ich brauche die ersten zwei Augustwochen frei, das ist schon lange angemeldet."
+    },
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 90.0,
+     "b": 99.0,
+     "t": "Das geht nicht, da sind schon drei Kolleginnen im Urlaub."
+    },
+    {
+     "s": "1",
+     "n": "Frau Becker",
+     "a": 100.0,
+     "b": 109.0,
+     "t": "Vielleicht können wir tauschen, ich nehme stattdessen den Juli."
+    },
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 110.0,
+     "b": 119.0,
+     "t": "Gut, dann beschließen wir: Frau Becker hat Urlaub im Juli, Frau Kaiser im August. Frau Kaiser trägt das bis Freitag in die Urlaubsliste ein."
+    },
+    {
+     "s": "3",
+     "n": "Frau Kaiser",
+     "a": 120.0,
+     "b": 129.0,
+     "t": "Mache ich, danke euch."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Besprochen wurden der defekte Dienstwagen und die Urlaubsplanung für den Sommer. Der Wagen der Tour Süd ist zum dritten Mal in diesem Monat kaputt, die Werkstatt hat erst am Donnerstag Zeit. Bis dahin wird der Ersatzwagen des Nachbardienstes genutzt. Frau Becker nimmt Urlaub im Juli, Frau Kaiser im August.",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Besprochen wurden der defekte Dienstwagen und die Urlaubsplanung für den Sommer.",
+      "Der Wagen der Tour Süd ist zum dritten Mal in diesem Monat kaputt, die Werkstatt hat erst am Donnerstag Zeit.",
+      "Bis dahin wird der Ersatzwagen des Nachbardienstes genutzt.",
+      "Frau Becker nimmt Urlaub im Juli, Frau Kaiser im August."
+     ],
+     "expect": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       5
+      ],
+      [
+       11
+      ]
+     ],
+     "refs": [
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       5
+      ],
+      [
+       11
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Der Dienstwagen für Tour Süd ist wieder defekt.",
+     "own": [],
+     "topic": [
+      1,
+      3
+     ],
+     "set": "dev",
+     "sentences": [
+      "Der Dienstwagen für Tour Süd ist wieder defekt."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Werkstatt kann erst am Donnerstag.",
+     "own": [],
+     "topic": [
+      1,
+      3
+     ],
+     "set": "dev",
+     "sentences": [
+      "Die Werkstatt kann erst am Donnerstag."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Herr Wagner klärt heute Nachmittag den Ersatzwagen mit dem Nachbardienst ab.",
+     "own": [],
+     "topic": [
+      1,
+      3
+     ],
+     "set": "dev",
+     "sentences": [
+      "Herr Wagner klärt heute Nachmittag den Ersatzwagen mit dem Nachbardienst ab."
+     ],
+     "expect": [
+      [
+       6,
+       7,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       5,
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Frau Kaiser wünscht sich die ersten beiden Augustwochen frei.",
+     "own": [],
+     "topic": [
+      8,
+      11
+     ],
+     "set": "dev",
+     "sentences": [
+      "Frau Kaiser wünscht sich die ersten beiden Augustwochen frei."
+     ],
+     "expect": [
+      [
+       8
+      ]
+     ],
+     "refs": [
+      [
+       8,
+       11
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Im August sind bereits drei Kolleginnen im Urlaub.",
+     "own": [],
+     "topic": [
+      8,
+      11
+     ],
+     "set": "dev",
+     "sentences": [
+      "Im August sind bereits drei Kolleginnen im Urlaub."
+     ],
+     "expect": [
+      [
+       9
+      ]
+     ],
+     "refs": [
+      [
+       11,
+       9
+      ]
+     ]
+    },
+    {
+     "key": "t1.2",
+     "text": "Frau Becker tauscht und nimmt den Juli.",
+     "own": [],
+     "topic": [
+      8,
+      11
+     ],
+     "set": "dev",
+     "sentences": [
+      "Frau Becker tauscht und nimmt den Juli."
+     ],
+     "expect": [
+      [
+       10,
+       11
+      ]
+     ],
+     "refs": [
+      [
+       10,
+       11
+      ]
+     ]
+    },
+    {
+     "key": "t1.3",
+     "text": "Die Urlaubssperre gilt ab Juni.",
+     "own": [],
+     "topic": [
+      8,
+      11
+     ],
+     "set": "dev",
+     "sentences": [
+      "Die Urlaubssperre gilt ab Juni."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Frau Becker hat im Juli Urlaub, Frau Kaiser im August.",
+     "own": [
+      11
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Frau Becker hat im Juli Urlaub, Frau Kaiser im August."
+     ],
+     "expect": [
+      [
+       11
+      ]
+     ],
+     "refs": [
+      [
+       11
+      ]
+     ]
+    },
+    {
+     "key": "d1",
+     "text": "Ein neuer Dienstwagen wird angeschafft.",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Ein neuer Dienstwagen wird angeschafft."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Ersatzwagen mit dem Nachbardienst klären",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Ersatzwagen mit dem Nachbardienst klären"
+     ],
+     "expect": [
+      [
+       6,
+       5,
+       7
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Urlaub in die Urlaubsliste eintragen",
+     "own": [
+      11
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Urlaub in die Urlaubsliste eintragen"
+     ],
+     "expect": [
+      [
+       11
+      ]
+     ],
+     "refs": [
+      [
+       11
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stress_fachvokabular",
+   "speakers": [
+    "Birgit",
+    "Tom",
+    "Rita",
+    "Frau Wolf",
+    "Herr Neumann"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Birgit",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Fallbesprechung Frau Hoffmann, vierundachtzig Jahre, Pflegegrad drei, Diagnosen Diabetes mellitus Typ zwei, Herzinsuffizienz und beginnende Demenz."
+    },
+    {
+     "s": "1",
+     "n": "Tom",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Am Sakrum hat sich ein Dekubitus Kategorie zwei entwickelt. Die Wundversorgung erfolgt mit Hydrokolloidverband, Verbandswechsel alle drei Tage."
+    },
+    {
+     "s": "0",
+     "n": "Birgit",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Laut Braden-Skala besteht ein hohes Dekubitusrisiko. Wir brauchen eine Wechseldruckmatratze und einen Lagerungsplan."
+    },
+    {
+     "s": "2",
+     "n": "Rita",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Die Insulintherapie ist umgestellt: Basalinsulin abends sechzehn Einheiten, dazu Korrekturschema nach Blutzuckermessung."
+    },
+    {
+     "s": "1",
+     "n": "Tom",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Der Medikationsplan muss aktualisiert werden, Metformin wurde wegen der Niereninsuffizienz abgesetzt. Neu ist ein Diuretikum, Torasemid morgens zehn Milligramm."
+    },
+    {
+     "s": "2",
+     "n": "Rita",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Achtung Sturzrisiko durch das Diuretikum, nächtliche Toilettengänge. Wir sollten ein Sturzprotokoll führen."
+    },
+    {
+     "s": "0",
+     "n": "Birgit",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Für die Verwaltung: Der Antrag auf Höherstufung beim Medizinischen Dienst ist gestellt, die Begutachtung ist am dritten März. Die Verordnung häuslicher Krankenpflege läuft Ende Februar aus."
+    },
+    {
+     "s": "1",
+     "n": "Tom",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Dann beschließen wir: Frau Wolf fordert beim Hausarzt eine Folgeverordnung an und bestellt die Wechseldruckmatratze über das Sanitätshaus."
+    },
+    {
+     "s": "2",
+     "n": "Rita",
+     "a": 80.0,
+     "b": 89.0,
+     "t": "In Ordnung. Ich dokumentiere außerdem die Vitalzeichen und die Flüssigkeitsbilanz täglich im Pflegebericht."
+    },
+    {
+     "s": "0",
+     "n": "Birgit",
+     "a": 90.0,
+     "b": 99.0,
+     "t": "Evaluation der Pflegeplanung in zwei Wochen, Herr Neumann übernimmt das Assessment."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Frau Hoffmann (84 Jahre, Pflegegrad 3) hat einen Dekubitus Kategorie 2 am Sakrum entwickelt. Die Insulintherapie wurde umgestellt, Metformin wurde abgesetzt. Wegen des Diuretikums besteht ein erhöhtes Sturzrisiko. Die Höherstufung ist beantragt, die Begutachtung findet am 3. März statt.",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Frau Hoffmann (84 Jahre, Pflegegrad 3) hat einen Dekubitus Kategorie 2 am Sakrum entwickelt.",
+      "Die Insulintherapie wurde umgestellt, Metformin wurde abgesetzt.",
+      "Wegen des Diuretikums besteht ein erhöhtes Sturzrisiko.",
+      "Die Höherstufung ist beantragt, die Begutachtung findet am 3. März statt."
+     ],
+     "expect": [
+      [
+       1,
+       0
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       5
+      ],
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       0,
+       1
+      ],
+      [
+       4,
+       3
+      ],
+      [
+       5,
+       2
+      ],
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Wundversorgung mit Hydrokolloidverband, Wechsel alle drei Tage.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "dev",
+     "sentences": [
+      "Wundversorgung mit Hydrokolloidverband, Wechsel alle drei Tage."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Hohes Dekubitusrisiko nach Braden-Skala, daher Wechseldruckmatratze und Lagerungsplan.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "dev",
+     "sentences": [
+      "Hohes Dekubitusrisiko nach Braden-Skala, daher Wechseldruckmatratze und Lagerungsplan."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Abends 16 Einheiten Basalinsulin, zusätzlich Korrekturschema nach BZ-Messung.",
+     "own": [],
+     "topic": [
+      3,
+      4,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Abends 16 Einheiten Basalinsulin, zusätzlich Korrekturschema nach BZ-Messung."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Neu: Torasemid 10 mg morgens.",
+     "own": [],
+     "topic": [
+      3,
+      4,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Neu: Torasemid 10 mg morgens."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t1.2",
+     "text": "Ein Sturzprotokoll wird geführt.",
+     "own": [],
+     "topic": [
+      3,
+      4,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Ein Sturzprotokoll wird geführt."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t1.3",
+     "text": "Die Ernährung wird auf Diabeteskost umgestellt.",
+     "own": [],
+     "topic": [
+      3,
+      4,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Die Ernährung wird auf Diabeteskost umgestellt."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t2.0",
+     "text": "Die Verordnung häuslicher Krankenpflege endet Ende Februar.",
+     "own": [],
+     "topic": [
+      6,
+      8
+     ],
+     "set": "dev",
+     "sentences": [
+      "Die Verordnung häuslicher Krankenpflege endet Ende Februar."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t2.1",
+     "text": "Vitalzeichen und Flüssigkeitsbilanz werden täglich dokumentiert.",
+     "own": [],
+     "topic": [
+      6,
+      8
+     ],
+     "set": "dev",
+     "sentences": [
+      "Vitalzeichen und Flüssigkeitsbilanz werden täglich dokumentiert."
+     ],
+     "expect": [
+      [
+       8
+      ]
+     ],
+     "refs": [
+      [
+       8
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Frau Wolf fordert eine Folgeverordnung beim Hausarzt an.",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Frau Wolf fordert eine Folgeverordnung beim Hausarzt an."
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "p0",
+     "text": "Evaluation der Pflegeplanung in zwei Wochen.",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Evaluation der Pflegeplanung in zwei Wochen."
+     ],
+     "expect": [
+      [
+       9
+      ]
+     ],
+     "refs": [
+      [
+       9
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Wechseldruckmatratze über das Sanitätshaus bestellen",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Wechseldruckmatratze über das Sanitätshaus bestellen"
+     ],
+     "expect": [
+      [
+       7,
+       2
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Assessment durchführen",
+     "own": [
+      9
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Assessment durchführen"
+     ],
+     "expect": [
+      [
+       9
+      ]
+     ],
+     "refs": [
+      [
+       9
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Angehörige über den Dekubitus informieren",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Angehörige über den Dekubitus informieren"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neu_elternabend",
+   "speakers": [
+    "Frau Seidel",
+    "Herr Kurz",
+    "Herr Demir",
+    "Frau Albers"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Frau Seidel",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Guten Abend, ich eröffne den Elternabend der Klasse vier b. Erstes Thema ist die Klassenfahrt."
+    },
+    {
+     "s": "1",
+     "n": "Herr Kurz",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Die Jugendherberge in Bad Harzburg hätte im Mai noch Plätze, die Kosten liegen bei etwa hundertachtzig Euro pro Kind."
+    },
+    {
+     "s": "2",
+     "n": "Herr Demir",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Das ist für manche Familien viel. Gibt es einen Zuschuss vom Förderverein?"
+    },
+    {
+     "s": "0",
+     "n": "Frau Seidel",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Herr Demir, könnten Sie beim Förderverein nachfragen?"
+    },
+    {
+     "s": "2",
+     "n": "Herr Demir",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Klar, das kläre ich bis nächsten Donnerstag."
+    },
+    {
+     "s": "0",
+     "n": "Frau Seidel",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Wer ist für die Fahrt nach Bad Harzburg? Das ist die große Mehrheit, dagegen niemand. Damit ist die Klassenfahrt beschlossen."
+    },
+    {
+     "s": "1",
+     "n": "Herr Kurz",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Ich sammle das Geld ein, bitte bis Ende März überweisen."
+    },
+    {
+     "s": "0",
+     "n": "Frau Seidel",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Frau Albers übernimmt die Elternbriefe. Vielen Dank für Ihr Kommen."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Beim Elternabend der Klasse 4b ging es um die Klassenfahrt. Die Fahrt geht im Mai in die Jugendherberge Bad Harzburg und kostet etwa 180 Euro pro Kind. Herr Demir fragt beim Förderverein nach einem Zuschuss. Die Elternbriefe schreibt Frau Albers.",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Beim Elternabend der Klasse 4b ging es um die Klassenfahrt.",
+      "Die Fahrt geht im Mai in die Jugendherberge Bad Harzburg und kostet etwa 180 Euro pro Kind.",
+      "Herr Demir fragt beim Förderverein nach einem Zuschuss.",
+      "Die Elternbriefe schreibt Frau Albers."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       3,
+       2,
+       4
+      ],
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Für einige Familien sind die Kosten hoch.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Für einige Familien sind die Kosten hoch."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Eltern stimmten mit großer Mehrheit für Bad Harzburg.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Die Eltern stimmten mit großer Mehrheit für Bad Harzburg."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Das Geld wird bis Ende März überwiesen.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Das Geld wird bis Ende März überwiesen."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t0.3",
+     "text": "Die Busfahrt wird vom Schulträger bezahlt.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      5
+     ],
+     "set": "dev",
+     "sentences": [
+      "Die Busfahrt wird vom Schulträger bezahlt."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Die Klassenfahrt nach Bad Harzburg ist beschlossen.",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Die Klassenfahrt nach Bad Harzburg ist beschlossen."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Beim Förderverein wegen eines Zuschusses nachfragen",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Beim Förderverein wegen eines Zuschusses nachfragen"
+     ],
+     "expect": [
+      [
+       3,
+       4,
+       2
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       2
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Geld für die Klassenfahrt einsammeln",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Geld für die Klassenfahrt einsammeln"
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Elternbriefe übernehmen",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Elternbriefe übernehmen"
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "en_budget",
+   "speakers": [
+    "Anna",
+    "Sarah",
+    "Tom"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Anna",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Good morning everyone, let's start with the budget review for the first quarter."
+    },
+    {
+     "s": "1",
+     "n": "Sarah",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Our marketing spend was twelve thousand pounds, which is about ten percent over plan."
+    },
+    {
+     "s": "2",
+     "n": "Tom",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Most of that came from the trade fair in Birmingham, the stand cost more than expected."
+    },
+    {
+     "s": "0",
+     "n": "Anna",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Sarah, could you prepare a breakdown of the trade fair costs by next Tuesday?"
+    },
+    {
+     "s": "1",
+     "n": "Sarah",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Sure, I'll send it round on Monday evening."
+    },
+    {
+     "s": "2",
+     "n": "Tom",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "We should also cancel the print adverts, they bring in almost no leads."
+    },
+    {
+     "s": "0",
+     "n": "Anna",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Agreed, we stop the print adverts from April and move that money to online campaigns."
+    },
+    {
+     "s": "1",
+     "n": "Sarah",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Then I need access to the new analytics tool."
+    },
+    {
+     "s": "0",
+     "n": "Anna",
+     "a": 80.0,
+     "b": 89.0,
+     "t": "Tom will set up your account this week. Thanks, that's all for today."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "The meeting reviewed the first-quarter budget. Marketing spending reached twelve thousand pounds, roughly ten percent above plan. The overspend was mainly caused by the trade fair in Birmingham. Print adverts will be stopped from April.",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "The meeting reviewed the first-quarter budget.",
+      "Marketing spending reached twelve thousand pounds, roughly ten percent above plan.",
+      "The overspend was mainly caused by the trade fair in Birmingham.",
+      "Print adverts will be stopped from April."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       6,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       1
+      ],
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "The stand at the Birmingham fair was more expensive than expected.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "dev",
+     "sentences": [
+      "The stand at the Birmingham fair was more expensive than expected."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Sarah will prepare a breakdown of the fair costs.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "dev",
+     "sentences": [
+      "Sarah will prepare a breakdown of the fair costs."
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Print adverts generate hardly any leads.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "dev",
+     "sentences": [
+      "Print adverts generate hardly any leads."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "The money moves to online campaigns.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "dev",
+     "sentences": [
+      "The money moves to online campaigns."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t1.2",
+     "text": "The website will be redesigned in summer.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "dev",
+     "sentences": [
+      "The website will be redesigned in summer."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Print adverts stop in April; the budget goes to online campaigns.",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Print adverts stop in April; the budget goes to online campaigns."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Send the breakdown of trade fair costs",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Send the breakdown of trade fair costs"
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Set up an account for the analytics tool",
+     "own": [
+      8
+     ],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Set up an account for the analytics tool"
+     ],
+     "expect": [
+      [
+       8,
+       7
+      ]
+     ],
+     "refs": [
+      [
+       8,
+       7
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Book the stand for next year's fair",
+     "own": [],
+     "topic": [],
+     "set": "dev",
+     "sentences": [
+      "Book the stand for next year's fair"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      [
+       2,
+       3
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stress_grossteam",
+   "speakers": [
+    "Frau Pohl",
+    "Herr Roth",
+    "Herr Brandt",
+    "Frau Graf",
+    "Herr Kuhn",
+    "Frau Lange",
+    "Frau Busch",
+    "Herr Klein"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Frau Pohl",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Guten Tag allerseits, ich begrüße Sie zum Qualitätszirkel. Heute sind alle acht Teamleitungen dabei."
+    },
+    {
+     "s": "1",
+     "n": "Herr Roth",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Ich fange mit der Tagespflege an: Die Auslastung liegt bei neunzig Prozent, wir haben eine Warteliste."
+    },
+    {
+     "s": "2",
+     "n": "Herr Brandt",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Im ambulanten Dienst fehlen uns zwei Pflegefachkräfte. Die Stellenanzeige läuft seit drei Wochen."
+    },
+    {
+     "s": "3",
+     "n": "Frau Graf",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "In der Verwaltung haben wir die Abrechnung mit den Pflegekassen für Oktober abgeschlossen."
+    },
+    {
+     "s": "4",
+     "n": "Herr Kuhn",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Beim Fuhrpark stehen zwei Fahrzeuge zur Hauptuntersuchung an, das mache ich nächste Woche."
+    },
+    {
+     "s": "5",
+     "n": "Frau Lange",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Die Hauswirtschaft braucht neue Wäschewagen, die alten sind kaputt."
+    },
+    {
+     "s": "6",
+     "n": "Frau Busch",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Für die Fortbildung habe ich den Erste-Hilfe-Kurs am zwölften Februar organisiert."
+    },
+    {
+     "s": "7",
+     "n": "Herr Klein",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Und im betreuten Wohnen ziehen im Januar drei neue Mieter ein."
+    },
+    {
+     "s": "0",
+     "n": "Frau Pohl",
+     "a": 80.0,
+     "b": 89.0,
+     "t": "Danke. Frau Lange, holen Sie bitte bis Monatsende zwei Angebote für die Wäschewagen ein."
+    },
+    {
+     "s": "5",
+     "n": "Frau Lange",
+     "a": 90.0,
+     "b": 99.0,
+     "t": "Ja, das übernehme ich."
+    },
+    {
+     "s": "0",
+     "n": "Frau Pohl",
+     "a": 100.0,
+     "b": 109.0,
+     "t": "Herr Brandt, bitte schalten Sie die Stellenanzeige zusätzlich bei der Arbeitsagentur."
+    },
+    {
+     "s": "2",
+     "n": "Herr Brandt",
+     "a": 110.0,
+     "b": 119.0,
+     "t": "Mache ich bis Mittwoch."
+    },
+    {
+     "s": "3",
+     "n": "Frau Graf",
+     "a": 120.0,
+     "b": 129.0,
+     "t": "Noch ein Hinweis: Die Datenschutzschulung ist für alle Pflicht, bitte bis Ende Januar absolvieren."
+    },
+    {
+     "s": "1",
+     "n": "Herr Roth",
+     "a": 130.0,
+     "b": 139.0,
+     "t": "Können wir die Schulung auch online machen?"
+    },
+    {
+     "s": "3",
+     "n": "Frau Graf",
+     "a": 140.0,
+     "b": 149.0,
+     "t": "Ja, es gibt eine Online-Variante."
+    },
+    {
+     "s": "0",
+     "n": "Frau Pohl",
+     "a": 150.0,
+     "b": 159.0,
+     "t": "Dann beschließen wir: Die Datenschutzschulung findet online statt, Frist ist Ende Januar. Vielen Dank, bis zum nächsten Qualitätszirkel."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Im Qualitätszirkel berichteten alle acht Teamleitungen. Die Tagespflege ist zu 90 Prozent ausgelastet und hat eine Warteliste. Im ambulanten Dienst fehlen zwei Pflegefachkräfte. Die Datenschutzschulung wird online angeboten und muss bis Ende Januar abgeschlossen sein.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Im Qualitätszirkel berichteten alle acht Teamleitungen.",
+      "Die Tagespflege ist zu 90 Prozent ausgelastet und hat eine Warteliste.",
+      "Im ambulanten Dienst fehlen zwei Pflegefachkräfte.",
+      "Die Datenschutzschulung wird online angeboten und muss bis Ende Januar abgeschlossen sein."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       15,
+       12,
+       14
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       15
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Die Abrechnung mit den Pflegekassen für Oktober ist fertig.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Abrechnung mit den Pflegekassen für Oktober ist fertig."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Zwei Fahrzeuge müssen nächste Woche zur Hauptuntersuchung.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Zwei Fahrzeuge müssen nächste Woche zur Hauptuntersuchung."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Die Hauswirtschaft benötigt neue Wäschewagen.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Hauswirtschaft benötigt neue Wäschewagen."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t0.3",
+     "text": "Am 12. Februar findet ein Erste-Hilfe-Kurs statt.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Am 12. Februar findet ein Erste-Hilfe-Kurs statt."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t0.4",
+     "text": "Im betreuten Wohnen ziehen im Januar drei Mieter ein.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Im betreuten Wohnen ziehen im Januar drei Mieter ein."
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t0.5",
+     "text": "Die Kantine bleibt im Dezember geschlossen.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Kantine bleibt im Dezember geschlossen."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Die Stellenanzeige läuft seit drei Wochen ohne Erfolg.",
+     "own": [],
+     "topic": [
+      2,
+      10
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Stellenanzeige läuft seit drei Wochen ohne Erfolg."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Die Anzeige wird zusätzlich bei der Arbeitsagentur geschaltet.",
+     "own": [],
+     "topic": [
+      2,
+      10
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Anzeige wird zusätzlich bei der Arbeitsagentur geschaltet."
+     ],
+     "expect": [
+      [
+       10,
+       11
+      ]
+     ],
+     "refs": [
+      [
+       10
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Die Datenschutzschulung findet online statt, Frist Ende Januar.",
+     "own": [
+      15
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Datenschutzschulung findet online statt, Frist Ende Januar."
+     ],
+     "expect": [
+      [
+       15,
+       12
+      ]
+     ],
+     "refs": [
+      [
+       15
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Zwei Angebote für Wäschewagen einholen",
+     "own": [
+      8
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Zwei Angebote für Wäschewagen einholen"
+     ],
+     "expect": [
+      [
+       8,
+       9
+      ]
+     ],
+     "refs": [
+      [
+       8
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Stellenanzeige bei der Arbeitsagentur schalten",
+     "own": [
+      10
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Stellenanzeige bei der Arbeitsagentur schalten"
+     ],
+     "expect": [
+      [
+       10,
+       11
+      ]
+     ],
+     "refs": [
+      [
+       10
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Hauptuntersuchung für zwei Fahrzeuge durchführen lassen",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Hauptuntersuchung für zwei Fahrzeuge durchführen lassen"
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a3",
+     "text": "Dienstplan für Februar erstellen",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Dienstplan für Februar erstellen"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stress_akzente",
+   "speakers": [
+    "Thomas",
+    "Rita",
+    "Birgit",
+    "Herr Wagner",
+    "Frau Petrović",
+    "Herr Okafor"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Guten Morgen. Wir sprechen heute über die Einarbeitung der neuen Kollegen aus dem Anerkennungsverfahren."
+    },
+    {
+     "s": "1",
+     "n": "Rita",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Ich betreue Frau Petrović, sie kommt gut zurecht, braucht aber noch Unterstützung bei der Dokumentation."
+    },
+    {
+     "s": "2",
+     "n": "Birgit",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Herr Okafor fängt nächsten Montag an. Wer übernimmt die Praxisanleitung?"
+    },
+    {
+     "s": "3",
+     "n": "Herr Wagner",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Das kann ich machen, ich habe die Weiterbildung zum Praxisanleiter."
+    },
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Sehr gut. Herr Wagner ist also Praxisanleiter für Herrn Okafor. Bitte erstellen Sie bis Freitag einen Einarbeitungsplan."
+    },
+    {
+     "s": "3",
+     "n": "Herr Wagner",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Ja, bis Freitag liegt der Plan vor."
+    },
+    {
+     "s": "1",
+     "n": "Rita",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Außerdem brauchen beide einen Sprachkurs für Fachsprache Pflege, die Anmeldung läuft bis zum fünfzehnten."
+    },
+    {
+     "s": "2",
+     "n": "Birgit",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Ich melde beide bis zum fünfzehnten beim Sprachkurs an."
+    },
+    {
+     "s": "0",
+     "n": "Thomas",
+     "a": 80.0,
+     "b": 89.0,
+     "t": "Danke, dann ist das beschlossen. Wir treffen uns wieder in vier Wochen."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Thema war die Einarbeitung der neuen Kolleginnen und Kollegen aus dem Anerkennungsverfahren. Frau Petrović kommt gut zurecht, braucht aber noch Hilfe bei der Dokumentation. Herr Okafor beginnt am Montag, Herr Wagner übernimmt seine Praxisanleitung. Beide werden für einen Sprachkurs angemeldet.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Thema war die Einarbeitung der neuen Kolleginnen und Kollegen aus dem Anerkennungsverfahren.",
+      "Frau Petrović kommt gut zurecht, braucht aber noch Hilfe bei der Dokumentation.",
+      "Herr Okafor beginnt am Montag, Herr Wagner übernimmt seine Praxisanleitung.",
+      "Beide werden für einen Sprachkurs angemeldet."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       4,
+       2,
+       3
+      ],
+      [
+       7,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Herr Wagner hat eine Weiterbildung zum Praxisanleiter.",
+     "own": [],
+     "topic": [
+      2,
+      3,
+      4
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Herr Wagner hat eine Weiterbildung zum Praxisanleiter."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Bis Freitag liegt ein Einarbeitungsplan vor.",
+     "own": [],
+     "topic": [
+      2,
+      3,
+      4
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Bis Freitag liegt ein Einarbeitungsplan vor."
+     ],
+     "expect": [
+      [
+       4,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Frau Petrović wechselt in den Nachtdienst.",
+     "own": [],
+     "topic": [
+      2,
+      3,
+      4
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Frau Petrović wechselt in den Nachtdienst."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Anmeldung zum Fachsprachkurs Pflege bis zum 15.",
+     "own": [],
+     "topic": [
+      6,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Anmeldung zum Fachsprachkurs Pflege bis zum 15."
+     ],
+     "expect": [
+      [
+       6,
+       7
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Herr Wagner ist Praxisanleiter für Herrn Okafor.",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Herr Wagner ist Praxisanleiter für Herrn Okafor."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "p0",
+     "text": "Nächstes Treffen in vier Wochen.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Nächstes Treffen in vier Wochen."
+     ],
+     "expect": [
+      [
+       8
+      ]
+     ],
+     "refs": [
+      [
+       8
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Einarbeitungsplan für Herrn Okafor erstellen",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Einarbeitungsplan für Herrn Okafor erstellen"
+     ],
+     "expect": [
+      [
+       4,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Beide beim Sprachkurs anmelden",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Beide beim Sprachkurs anmelden"
+     ],
+     "expect": [
+      [
+       7,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neu_lager",
+   "speakers": [
+    "Herr Hansen",
+    "Herr Meyer",
+    "Frau Petersen"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Herr Hansen",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Moin zusammen. Kurzer Stand zur Inventur am Samstag."
+    },
+    {
+     "s": "1",
+     "n": "Herr Meyer",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Die Lagerliste ist noch nicht vollständig, mir fehlen die Ersatzteile aus Halle zwei."
+    },
+    {
+     "s": "0",
+     "n": "Herr Hansen",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Frau Petersen, übernehmen Sie bitte Halle zwei bis Freitagmittag."
+    },
+    {
+     "s": "2",
+     "n": "Frau Petersen",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Geht klar."
+    },
+    {
+     "s": "1",
+     "n": "Herr Meyer",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Außerdem ist der Gabelstapler wieder defekt. Ich rufe heute noch den Kundendienst an."
+    },
+    {
+     "s": "0",
+     "n": "Herr Hansen",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Gut. Und wir haben entschieden, dass ab Januar die Frühschicht um sechs Uhr beginnt."
+    },
+    {
+     "s": "2",
+     "n": "Frau Petersen",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Dann muss der Aushang geändert werden, das mache ich morgen."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Kurzer Stand zur Inventur am Samstag. Die Lagerliste ist noch unvollständig, weil die Ersatzteile aus Halle 2 fehlen. Der Gabelstapler ist erneut kaputt. Ab Januar beginnt die Frühschicht um 6 Uhr.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Kurzer Stand zur Inventur am Samstag.",
+      "Die Lagerliste ist noch unvollständig, weil die Ersatzteile aus Halle 2 fehlen.",
+      "Der Gabelstapler ist erneut kaputt.",
+      "Ab Januar beginnt die Frühschicht um 6 Uhr."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       4
+      ],
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       4
+      ],
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Frau Petersen erfasst Halle 2 bis Freitagmittag.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Frau Petersen erfasst Halle 2 bis Freitagmittag."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Inventur wird auf Sonntag verschoben.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Inventur wird auf Sonntag verschoben."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Der Kundendienst wird heute angerufen.",
+     "own": [],
+     "topic": [
+      4,
+      5
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Der Kundendienst wird heute angerufen."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Der Aushang wird morgen angepasst.",
+     "own": [],
+     "topic": [
+      4,
+      5
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Der Aushang wird morgen angepasst."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Ab Januar beginnt die Frühschicht um sechs Uhr.",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Ab Januar beginnt die Frühschicht um sechs Uhr."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Halle zwei übernehmen",
+     "own": [
+      2
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Halle zwei übernehmen"
+     ],
+     "expect": [
+      [
+       2,
+       3
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Kundendienst für den Gabelstapler anrufen",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Kundendienst für den Gabelstapler anrufen"
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Aushang ändern",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Aushang ändern"
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neu_sportverein",
+   "speakers": [
+    "Herr Vogel",
+    "Herr Arnold",
+    "Frau Okonkwo"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Herr Vogel",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Ich eröffne die Sitzung, wir sind neun Mitglieder und damit beschlussfähig."
+    },
+    {
+     "s": "1",
+     "n": "Herr Arnold",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Der Kassenbericht zeigt einen Überschuss von dreihundert Euro."
+    },
+    {
+     "s": "0",
+     "n": "Herr Vogel",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Zum Thema Trikots: Der Antrag lautet, zwanzig neue Trikots für achthundert Euro zu kaufen. Wer stimmt dafür? Sieben. Wer stimmt dagegen? Zwei. Enthaltungen keine. Der Antrag ist angenommen."
+    },
+    {
+     "s": "2",
+     "n": "Frau Okonkwo",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Ich hole bis zum fünften Februar drei Angebote ein."
+    },
+    {
+     "s": "0",
+     "n": "Herr Vogel",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Danke, Frau Okonkwo. Dann noch die Entlastung des Kassenwarts. Alle dafür? Das ist einstimmig angenommen."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Die Sitzung war mit neun Mitgliedern beschlussfähig. Der Kassenbericht weist einen Überschuss von 300 Euro aus. Der Kauf von 20 neuen Trikots für 800 Euro wurde mit 7 zu 2 Stimmen beschlossen. Der Kassenwart wurde einstimmig entlastet.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Sitzung war mit neun Mitgliedern beschlussfähig.",
+      "Der Kassenbericht weist einen Überschuss von 300 Euro aus.",
+      "Der Kauf von 20 neuen Trikots für 800 Euro wurde mit 7 zu 2 Stimmen beschlossen.",
+      "Der Kassenwart wurde einstimmig entlastet."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Frau Okonkwo holt bis zum 5. Februar drei Angebote ein.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Frau Okonkwo holt bis zum 5. Februar drei Angebote ein."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Trikots werden in Vereinsfarben bestickt.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Trikots werden in Vereinsfarben bestickt."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Kauf von zwanzig Trikots für 800 Euro (7 Ja, 2 Nein).",
+     "own": [
+      2
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Kauf von zwanzig Trikots für 800 Euro (7 Ja, 2 Nein)."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "d1",
+     "text": "Entlastung des Kassenwarts (einstimmig).",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Entlastung des Kassenwarts (einstimmig)."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "d2",
+     "text": "Der Mitgliedsbeitrag bleibt unverändert.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Der Mitgliedsbeitrag bleibt unverändert."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Drei Angebote für Trikots einholen",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Drei Angebote für Trikots einholen"
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       2
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "kita",
+   "speakers": [
+    "Frau Lorenz",
+    "Herr Maier",
+    "Frau Yıldız"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Frau Lorenz",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Hallo zusammen, ich fange mit dem Laternenfest an. Es findet am elften November um siebzehn Uhr statt."
+    },
+    {
+     "s": "1",
+     "n": "Herr Maier",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Die Eltern haben gefragt, ob es wieder Punsch gibt. Ich würde Kinderpunsch und Tee anbieten."
+    },
+    {
+     "s": "2",
+     "n": "Frau Yıldız",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Ich bastle mit der Igelgruppe die Laternen, dafür brauchen wir noch Transparentpapier."
+    },
+    {
+     "s": "0",
+     "n": "Frau Lorenz",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Frau Yıldız, können Sie das Bastelmaterial bis Mittwoch bestellen?"
+    },
+    {
+     "s": "2",
+     "n": "Frau Yıldız",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Ja, ich bestelle es morgen früh."
+    },
+    {
+     "s": "1",
+     "n": "Herr Maier",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Dann zum Personal: Frau Krause ist ab Montag drei Wochen krankgeschrieben."
+    },
+    {
+     "s": "0",
+     "n": "Frau Lorenz",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Das heißt, die Spätbetreuung müssen wir neu verteilen. Ich schlage vor, dass wir die Gruppe am Freitag schon um fünfzehn Uhr schließen."
+    },
+    {
+     "s": "1",
+     "n": "Herr Maier",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Damit bin ich einverstanden, aber wir müssen die Eltern rechtzeitig informieren."
+    },
+    {
+     "s": "0",
+     "n": "Frau Lorenz",
+     "a": 80.0,
+     "b": 89.0,
+     "t": "Gut, dann ist entschieden: freitags schließen wir bis Ende des Monats um fünfzehn Uhr. Ich schreibe heute noch einen Elternbrief."
+    },
+    {
+     "s": "2",
+     "n": "Frau Yıldız",
+     "a": 90.0,
+     "b": 99.0,
+     "t": "Und denkt bitte an die Brandschutzübung nächste Woche Dienstag."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Das Laternenfest findet am 11. November um 17 Uhr statt. Wegen eines Personalausfalls schließt die Kita freitags bis Monatsende schon um 15 Uhr. Die Eltern werden per Elternbrief informiert. Außerdem steht nächsten Dienstag eine Brandschutzübung an.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Das Laternenfest findet am 11. November um 17 Uhr statt.",
+      "Wegen eines Personalausfalls schließt die Kita freitags bis Monatsende schon um 15 Uhr.",
+      "Die Eltern werden per Elternbrief informiert.",
+      "Außerdem steht nächsten Dienstag eine Brandschutzübung an."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       8,
+       6,
+       5
+      ],
+      [
+       8,
+       7
+      ],
+      [
+       9
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       6
+      ],
+      [
+       7
+      ],
+      [
+       9
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Es gibt Kinderpunsch und Tee.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Es gibt Kinderpunsch und Tee."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Igelgruppe bastelt die Laternen.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Igelgruppe bastelt die Laternen."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Für die Laternen fehlt noch Transparentpapier.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Für die Laternen fehlt noch Transparentpapier."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.3",
+     "text": "Der Elternbeirat organisiert den Laternenumzug.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Der Elternbeirat organisiert den Laternenumzug."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Frau Krause fällt ab Montag für drei Wochen aus.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Frau Krause fällt ab Montag für drei Wochen aus."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Die Spätbetreuung muss neu verteilt werden.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Spätbetreuung muss neu verteilt werden."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Bis Monatsende schließt die Kita freitags um 15 Uhr.",
+     "own": [
+      8
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Bis Monatsende schließt die Kita freitags um 15 Uhr."
+     ],
+     "expect": [
+      [
+       8,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       8
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Bastelmaterial bestellen",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Bastelmaterial bestellen"
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Elternbrief zur verkürzten Öffnungszeit schreiben",
+     "own": [
+      8
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Elternbrief zur verkürzten Öffnungszeit schreiben"
+     ],
+     "expect": [
+      [
+       8
+      ]
+     ],
+     "refs": [
+      [
+       8
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Vertretung für Frau Krause bei der Zeitarbeitsfirma anfragen",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Vertretung für Frau Krause bei der Zeitarbeitsfirma anfragen"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "hausverwaltung",
+   "speakers": [
+    "Herr Vogt",
+    "Frau Weber",
+    "Herr Xander"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Herr Vogt",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Willkommen zur Eigentümerversammlung. Es sind elf von vierzehn Parteien anwesend, wir sind beschlussfähig."
+    },
+    {
+     "s": "1",
+     "n": "Frau Weber",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Zum ersten Punkt: Das Dach über dem Treppenhaus ist undicht. Ein Dachdecker hat die Reparatur auf achttausendvierhundert Euro geschätzt."
+    },
+    {
+     "s": "2",
+     "n": "Herr Xander",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Das sollten wir aus der Instandhaltungsrücklage bezahlen, die ist ja gut gefüllt."
+    },
+    {
+     "s": "0",
+     "n": "Herr Vogt",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Wir stimmen ab: Wer ist dafür, die Dachreparatur aus der Rücklage zu finanzieren? Zehn dafür, einer dagegen. Angenommen."
+    },
+    {
+     "s": "1",
+     "n": "Frau Weber",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Ich beauftrage den Dachdecker gleich morgen."
+    },
+    {
+     "s": "2",
+     "n": "Herr Xander",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Zweiter Punkt: Im Keller stehen seit Monaten alte Fahrräder herum."
+    },
+    {
+     "s": "0",
+     "n": "Herr Vogt",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Ich hänge einen Zettel aus. Wer sein Rad bis zum dreißigsten April nicht markiert, dessen Rad wird entsorgt."
+    },
+    {
+     "s": "1",
+     "n": "Frau Weber",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Und die Heizkostenabrechnung kommt dieses Jahr erst im Juni, der Messdienst ist im Verzug."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "An der Eigentümerversammlung nahmen elf von vierzehn Parteien teil. Die Reparatur des undichten Dachs über dem Treppenhaus kostet rund 8.400 Euro und wird aus der Instandhaltungsrücklage bezahlt. Nicht markierte Fahrräder im Keller werden nach dem 30. April entsorgt. Die Heizkostenabrechnung verzögert sich bis Juni.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "An der Eigentümerversammlung nahmen elf von vierzehn Parteien teil.",
+      "Die Reparatur des undichten Dachs über dem Treppenhaus kostet rund 8.400 Euro und wird aus der Instandhaltungsrücklage bezahlt.",
+      "Nicht markierte Fahrräder im Keller werden nach dem 30. April entsorgt.",
+      "Die Heizkostenabrechnung verzögert sich bis Juni."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       6
+      ],
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       6,
+       5
+      ],
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Ein Dachdecker schätzt die Kosten auf 8.400 Euro.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Ein Dachdecker schätzt die Kosten auf 8.400 Euro."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Rücklage ist ausreichend gefüllt.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Rücklage ist ausreichend gefüllt."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Frau Weber beauftragt morgen den Dachdecker.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Frau Weber beauftragt morgen den Dachdecker."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.3",
+     "text": "Zusätzlich wird die Fassade gestrichen.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Zusätzlich wird die Fassade gestrichen."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Im Keller stehen seit Monaten alte Fahrräder.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Im Keller stehen seit Monaten alte Fahrräder."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Grund für die Verspätung ist der Messdienst.",
+     "own": [],
+     "topic": [
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Grund für die Verspätung ist der Messdienst."
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Dachreparatur aus der Rücklage (10 Ja, 1 Nein).",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Dachreparatur aus der Rücklage (10 Ja, 1 Nein)."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       1
+      ]
+     ]
+    },
+    {
+     "key": "d1",
+     "text": "Die Hausordnung wird geändert.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Hausordnung wird geändert."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Dachdecker beauftragen",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Dachdecker beauftragen"
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Aushang zu den Kellerfahrrädern machen",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Aushang zu den Kellerfahrrädern machen"
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "it_projekt",
+   "speakers": [
+    "Frau Albrecht",
+    "Herr Berg",
+    "Frau Conrad"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Frau Albrecht",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Kurzes Update zum Umstieg auf das neue Ticketsystem. Die Datenübernahme aus dem alten System ist zu achtzig Prozent erledigt."
+    },
+    {
+     "s": "1",
+     "n": "Herr Berg",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Wir haben ein Problem mit den Anhängen, Dateien über zwanzig Megabyte werden nicht importiert."
+    },
+    {
+     "s": "0",
+     "n": "Frau Albrecht",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Kann der Hersteller das Limit hochsetzen?"
+    },
+    {
+     "s": "1",
+     "n": "Herr Berg",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Ich habe gestern ein Ticket beim Support aufgemacht, Antwort steht noch aus."
+    },
+    {
+     "s": "2",
+     "n": "Frau Conrad",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Die Schulungen für die Fachabteilungen sind für die Kalenderwoche zwölf geplant."
+    },
+    {
+     "s": "0",
+     "n": "Frau Albrecht",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Gut. Dann verschieben wir den Livegang vom ersten auf den fünfzehnten April, damit wir Puffer haben."
+    },
+    {
+     "s": "2",
+     "n": "Frau Conrad",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Ich passe den Projektplan an und informiere die Abteilungsleitungen."
+    },
+    {
+     "s": "1",
+     "n": "Herr Berg",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Und ich teste bis Freitag die Schnittstelle zur Buchhaltung."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Die Datenübernahme in das neue Ticketsystem ist zu 80 Prozent abgeschlossen. Anhänge über 20 MB lassen sich nicht importieren. Der Livegang wird auf den 15. April verschoben. Die Schulungen sind für KW 12 geplant.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Datenübernahme in das neue Ticketsystem ist zu 80 Prozent abgeschlossen.",
+      "Anhänge über 20 MB lassen sich nicht importieren.",
+      "Der Livegang wird auf den 15. April verschoben.",
+      "Die Schulungen sind für KW 12 geplant."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       5
+      ],
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       5
+      ],
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Beim Support des Herstellers wurde ein Ticket eröffnet, die Antwort fehlt noch.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Beim Support des Herstellers wurde ein Ticket eröffnet, die Antwort fehlt noch."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Herr Berg prüft bis Freitag die Buchhaltungsschnittstelle.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Herr Berg prüft bis Freitag die Buchhaltungsschnittstelle."
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Die Lizenzkosten steigen um 15 Prozent.",
+     "own": [],
+     "topic": [
+      1,
+      3,
+      7
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Die Lizenzkosten steigen um 15 Prozent."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Livegang am 15. April statt am 1. April.",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Livegang am 15. April statt am 1. April."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Projektplan anpassen und Abteilungsleitungen informieren",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Projektplan anpassen und Abteilungsleitungen informieren"
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Schnittstelle zur Buchhaltung testen",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Schnittstelle zur Buchhaltung testen"
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Limit für Anhänge mit dem Hersteller klären",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Limit für Anhänge mit dem Hersteller klären"
+     ],
+     "expect": [
+      [
+       3,
+       2,
+       1
+      ]
+     ],
+     "refs": [
+      [
+       2,
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "en_handover",
+   "speakers": [
+    "Grace",
+    "Ben"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Grace",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Handover from the night shift. Mr Patel in room five slept badly and complained of back pain around three a.m."
+    },
+    {
+     "s": "1",
+     "n": "Ben",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Did he get anything for the pain?"
+    },
+    {
+     "s": "0",
+     "n": "Grace",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Yes, one paracetamol at three fifteen, and he settled after that."
+    },
+    {
+     "s": "0",
+     "n": "Grace",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Mrs Green's blood sugar was low this morning, three point two, so we gave her juice and rechecked after twenty minutes."
+    },
+    {
+     "s": "1",
+     "n": "Ben",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "I'll let the GP know when she does her round at ten."
+    },
+    {
+     "s": "0",
+     "n": "Grace",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Also, the hoist in the east wing is making a grinding noise. Please don't use it until maintenance has looked at it."
+    },
+    {
+     "s": "1",
+     "n": "Ben",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "I'll report it to maintenance straight away."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Mr Patel had back pain during the night and received paracetamol. Mrs Green's blood sugar was low in the morning. The hoist in the east wing must not be used until it has been checked.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Mr Patel had back pain during the night and received paracetamol.",
+      "Mrs Green's blood sugar was low in the morning.",
+      "The hoist in the east wing must not be used until it has been checked."
+     ],
+     "expect": [
+      [
+       0,
+       2
+      ],
+      [
+       3
+      ],
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       0,
+       2
+      ],
+      [
+       3
+      ],
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Mr Patel slept poorly.",
+     "own": [],
+     "topic": [
+      0,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Mr Patel slept poorly."
+     ],
+     "expect": [
+      [
+       0
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "After the medication he calmed down.",
+     "own": [],
+     "topic": [
+      0,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "After the medication he calmed down."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Mrs Green received juice and her blood sugar was checked again twenty minutes later.",
+     "own": [],
+     "topic": [
+      0,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Mrs Green received juice and her blood sugar was checked again twenty minutes later."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.3",
+     "text": "Mr Patel's family will visit on Sunday.",
+     "own": [],
+     "topic": [
+      0,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Mr Patel's family will visit on Sunday."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "The GP will be informed during her ten o'clock round.",
+     "own": [],
+     "topic": [
+      4,
+      5
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "The GP will be informed during her ten o'clock round."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Inform the GP about Mrs Green's low blood sugar",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Inform the GP about Mrs Green's low blood sugar"
+     ],
+     "expect": [
+      [
+       4,
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Report the hoist to maintenance",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Report the hoist to maintenance"
+     ],
+     "expect": [
+      [
+       6,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Order new incontinence pads",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Order new incontinence pads"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "en_committee",
+   "speakers": [
+    "Helen",
+    "Mark",
+    "Priya"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Helen",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Welcome to the committee meeting. First item is the summer fair on the twenty-first of June."
+    },
+    {
+     "s": "1",
+     "n": "Mark",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "We've booked the bouncy castle and the ice cream van, the total so far is six hundred and fifty pounds."
+    },
+    {
+     "s": "2",
+     "n": "Priya",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "We still need volunteers for the cake stall. Last year we only had three people."
+    },
+    {
+     "s": "0",
+     "n": "Helen",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Priya, could you put a call for volunteers in the newsletter?"
+    },
+    {
+     "s": "2",
+     "n": "Priya",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Yes, it goes out on Thursday, I'll add it."
+    },
+    {
+     "s": "1",
+     "n": "Mark",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Second item: the treasurer is stepping down at the end of the year."
+    },
+    {
+     "s": "0",
+     "n": "Helen",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Let's vote on whether to advertise the role publicly. All in favour? That's unanimous."
+    },
+    {
+     "s": "1",
+     "n": "Mark",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "I'll draft the advert and circulate it next week."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "The summer fair takes place on 21 June. The bouncy castle and ice cream van are booked for £650 so far. Volunteers are still needed for the cake stall. The treasurer role will be advertised publicly.",
+     "own": [],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "The summer fair takes place on 21 June.",
+      "The bouncy castle and ice cream van are booked for £650 so far.",
+      "Volunteers are still needed for the cake stall.",
+      "The treasurer role will be advertised publicly."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       6,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       6,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Only three people helped at the cake stall last year.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Only three people helped at the cake stall last year."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Priya will add a volunteer call to Thursday's newsletter.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "Priya will add a volunteer call to Thursday's newsletter."
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "A raffle with prizes from local shops is planned.",
+     "own": [],
+     "topic": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "A raffle with prizes from local shops is planned."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "The treasurer is leaving at the end of the year.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "kontrolle",
+     "sentences": [
+      "The treasurer is leaving at the end of the year."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "The treasurer role will be advertised publicly (unanimous).",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "The treasurer role will be advertised publicly (unanimous)."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Add a call for volunteers to the newsletter",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Add a call for volunteers to the newsletter"
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Draft and circulate the treasurer advert",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "kontrolle",
+     "sentences": [
+      "Draft and circulate the treasurer advert"
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7,
+       5
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "praxis_team",
+   "speakers": [
+    "Dr. Hartmann",
+    "Frau Simon",
+    "Herr Lutz",
+    "Frau Kern"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Dr. Hartmann",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Guten Morgen. Erstes Thema: Die Grippeimpfungen starten ab dem ersten Oktober, wir haben zweihundert Dosen bestellt."
+    },
+    {
+     "s": "1",
+     "n": "Frau Simon",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Die Terminvergabe läuft über die Online-Buchung, die ist ab Montag freigeschaltet."
+    },
+    {
+     "s": "2",
+     "n": "Herr Lutz",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Wir haben ein Problem mit dem Kartenlesegerät am Empfang, es stürzt mehrmals am Tag ab."
+    },
+    {
+     "s": "0",
+     "n": "Dr. Hartmann",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Herr Lutz, rufen Sie bitte heute noch die IT-Firma an."
+    },
+    {
+     "s": "2",
+     "n": "Herr Lutz",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Mache ich direkt nach der Besprechung."
+    },
+    {
+     "s": "1",
+     "n": "Frau Simon",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Außerdem geht Frau Kern ab November in Elternzeit. Wir brauchen eine Vertretung für die Abrechnung."
+    },
+    {
+     "s": "0",
+     "n": "Dr. Hartmann",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Ich schalte eine Stellenanzeige für eine Teilzeitkraft, zwanzig Stunden pro Woche."
+    },
+    {
+     "s": "1",
+     "n": "Frau Simon",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Und die Praxis bleibt am vierundzwanzigsten Dezember geschlossen, das hänge ich am Empfang aus."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Die Grippeimpfungen beginnen am 1. Oktober, 200 Dosen sind bestellt. Das Kartenlesegerät am Empfang stürzt mehrfach täglich ab. Für Frau Kern, die ab November in Elternzeit geht, wird eine Vertretung gesucht. Am 24. Dezember ist die Praxis geschlossen.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Die Grippeimpfungen beginnen am 1. Oktober, 200 Dosen sind bestellt.",
+      "Das Kartenlesegerät am Empfang stürzt mehrfach täglich ab.",
+      "Für Frau Kern, die ab November in Elternzeit geht, wird eine Vertretung gesucht.",
+      "Am 24. Dezember ist die Praxis geschlossen."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       2
+      ],
+      [
+       5,
+       6
+      ],
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       2
+      ],
+      [
+       5
+      ],
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Termine werden über die Online-Buchung vergeben, freigeschaltet ab Montag.",
+     "own": [],
+     "topic": [
+      0,
+      1
+     ],
+     "set": "final",
+     "sentences": [
+      "Termine werden über die Online-Buchung vergeben, freigeschaltet ab Montag."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Es wurden 200 Impfdosen bestellt.",
+     "own": [],
+     "topic": [
+      0,
+      1
+     ],
+     "set": "final",
+     "sentences": [
+      "Es wurden 200 Impfdosen bestellt."
+     ],
+     "expect": [
+      [
+       0
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Patienten über 60 werden zuerst geimpft.",
+     "own": [],
+     "topic": [
+      0,
+      1
+     ],
+     "set": "final",
+     "sentences": [
+      "Patienten über 60 werden zuerst geimpft."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Herr Lutz ruft heute die IT-Firma an.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "Herr Lutz ruft heute die IT-Firma an."
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Das Gerät wird durch ein neues Modell ersetzt.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "Das Gerät wird durch ein neues Modell ersetzt."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t2.0",
+     "text": "Gesucht wird eine Teilzeitkraft mit 20 Wochenstunden.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "final",
+     "sentences": [
+      "Gesucht wird eine Teilzeitkraft mit 20 Wochenstunden."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Die Praxis bleibt am 24.12. geschlossen.",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Die Praxis bleibt am 24.12. geschlossen."
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "IT-Firma wegen des Kartenlesegeräts anrufen",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "IT-Firma wegen des Kartenlesegeräts anrufen"
+     ],
+     "expect": [
+      [
+       3,
+       2,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       2
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Stellenanzeige für die Vertretung schalten",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Stellenanzeige für die Vertretung schalten"
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Aushang zur Schließung am 24. Dezember anbringen",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Aushang zur Schließung am 24. Dezember anbringen"
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "a3",
+     "text": "Impfstoff nachbestellen",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Impfstoff nachbestellen"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "baubesprechung",
+   "speakers": [
+    "Herr Krause",
+    "Frau Engel",
+    "Herr Polat"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Herr Krause",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Stand Rohbau: Die Decke über dem zweiten Obergeschoss wird am Donnerstag betoniert."
+    },
+    {
+     "s": "1",
+     "n": "Frau Engel",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Der Betonlieferant hat bestätigt, Lieferung um sieben Uhr morgens."
+    },
+    {
+     "s": "2",
+     "n": "Herr Polat",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Wir haben aber noch keinen Kran für Freitag, der Verleiher hat abgesagt."
+    },
+    {
+     "s": "0",
+     "n": "Herr Krause",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Frau Engel, kümmern Sie sich bitte um einen Ersatzkran."
+    },
+    {
+     "s": "1",
+     "n": "Frau Engel",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Ich frage morgen bei zwei anderen Firmen an."
+    },
+    {
+     "s": "2",
+     "n": "Herr Polat",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Bei den Fenstern gibt es Lieferverzug von drei Wochen."
+    },
+    {
+     "s": "0",
+     "n": "Herr Krause",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Dann verschieben wir den Innenputz auf Anfang März. Das gebe ich an den Bauherrn weiter."
+    },
+    {
+     "s": "2",
+     "n": "Herr Polat",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Und am Montag kommt der Prüfstatiker zur Abnahme der Bewehrung."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Die Decke über dem 2. OG wird am Donnerstag betoniert. Für Freitag fehlt noch ein Kran, weil der Verleiher abgesagt hat. Die Fenster kommen drei Wochen später. Der Innenputz wird deshalb auf Anfang März verschoben.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Die Decke über dem 2. OG wird am Donnerstag betoniert.",
+      "Für Freitag fehlt noch ein Kran, weil der Verleiher abgesagt hat.",
+      "Die Fenster kommen drei Wochen später.",
+      "Der Innenputz wird deshalb auf Anfang März verschoben."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       2
+      ],
+      [
+       5
+      ],
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       2
+      ],
+      [
+       5,
+       7
+      ],
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Der Beton wird um 7 Uhr geliefert.",
+     "own": [],
+     "topic": [
+      0,
+      1
+     ],
+     "set": "final",
+     "sentences": [
+      "Der Beton wird um 7 Uhr geliefert."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Frau Engel fragt morgen bei zwei weiteren Firmen nach einem Kran an.",
+     "own": [],
+     "topic": [
+      2,
+      3,
+      4
+     ],
+     "set": "final",
+     "sentences": [
+      "Frau Engel fragt morgen bei zwei weiteren Firmen nach einem Kran an."
+     ],
+     "expect": [
+      [
+       4,
+       3
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Die Baustelle wird am Wochenende bewacht.",
+     "own": [],
+     "topic": [
+      0,
+      1
+     ],
+     "set": "final",
+     "sentences": [
+      "Die Baustelle wird am Wochenende bewacht."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Der Prüfstatiker nimmt am Montag die Bewehrung ab.",
+     "own": [],
+     "topic": [
+      7
+     ],
+     "set": "final",
+     "sentences": [
+      "Der Prüfstatiker nimmt am Montag die Bewehrung ab."
+     ],
+     "expect": [
+      [
+       7
+      ]
+     ],
+     "refs": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Der Innenputz beginnt Anfang März.",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Der Innenputz beginnt Anfang März."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "d1",
+     "text": "Die Fassade wird in Weiß gestrichen.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Die Fassade wird in Weiß gestrichen."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Ersatzkran organisieren",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Ersatzkran organisieren"
+     ],
+     "expect": [
+      [
+       3,
+       4
+      ]
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Bauherrn über die Verschiebung informieren",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Bauherrn über die Verschiebung informieren"
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "hilfeplan",
+   "speakers": [
+    "Frau Brandt",
+    "Herr Okoye",
+    "Frau Lindner"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Frau Brandt",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Wir besprechen heute die Hilfeplanung für Jonas, vierzehn Jahre, seit Juni in der Wohngruppe."
+    },
+    {
+     "s": "1",
+     "n": "Herr Okoye",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Jonas geht wieder regelmäßig zur Schule, die Fehlzeiten sind deutlich zurückgegangen."
+    },
+    {
+     "s": "2",
+     "n": "Frau Lindner",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "In Mathe steht er aber auf einer Fünf. Die Schule empfiehlt Nachhilfe."
+    },
+    {
+     "s": "0",
+     "n": "Frau Brandt",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Die Kosten für die Nachhilfe würde das Jugendamt übernehmen, ich stelle den Antrag bis Ende der Woche."
+    },
+    {
+     "s": "1",
+     "n": "Herr Okoye",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Der Kontakt zur Mutter ist schwierig, sie hat die letzten zwei Besuchstermine abgesagt."
+    },
+    {
+     "s": "2",
+     "n": "Frau Lindner",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Ich rufe sie nächste Woche an und biete einen neuen Termin an."
+    },
+    {
+     "s": "0",
+     "n": "Frau Brandt",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Gut. Die nächste Hilfeplankonferenz ist am zwölften März."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Besprochen wurde die Hilfeplanung für Jonas (14), der seit Juni in der Wohngruppe lebt. Er besucht wieder regelmäßig die Schule. In Mathematik braucht er Nachhilfe. Die Mutter hat zwei Besuchstermine abgesagt.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Besprochen wurde die Hilfeplanung für Jonas (14), der seit Juni in der Wohngruppe lebt.",
+      "Er besucht wieder regelmäßig die Schule.",
+      "In Mathematik braucht er Nachhilfe.",
+      "Die Mutter hat zwei Besuchstermine abgesagt."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1,
+       4
+      ],
+      [],
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Die Fehlzeiten sind stark gesunken.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "final",
+     "sentences": [
+      "Die Fehlzeiten sind stark gesunken."
+     ],
+     "expect": [
+      [
+       1
+      ]
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Das Jugendamt übernimmt die Kosten der Nachhilfe.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "Das Jugendamt übernimmt die Kosten der Nachhilfe."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Jonas wechselt nach den Ferien die Schule.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "final",
+     "sentences": [
+      "Jonas wechselt nach den Ferien die Schule."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      [
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Frau Lindner ruft die Mutter nächste Woche an.",
+     "own": [],
+     "topic": [
+      4,
+      5
+     ],
+     "set": "final",
+     "sentences": [
+      "Frau Lindner ruft die Mutter nächste Woche an."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5,
+       4
+      ]
+     ]
+    },
+    {
+     "key": "p0",
+     "text": "Nächste Hilfeplankonferenz am 12. März.",
+     "own": [
+      6
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Nächste Hilfeplankonferenz am 12. März."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Antrag auf Nachhilfe stellen",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Antrag auf Nachhilfe stellen"
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Neuen Besuchstermin mit der Mutter vereinbaren",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Neuen Besuchstermin mit der Mutter vereinbaren"
+     ],
+     "expect": [
+      [
+       5,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4,
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Bericht an das Familiengericht schicken",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Bericht an das Familiengericht schicken"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "en_product",
+   "speakers": [
+    "Liam",
+    "Olivia",
+    "Noah"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Liam",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Quick update on the mobile app release. We're aiming for version two point three on the fifteenth of May."
+    },
+    {
+     "s": "1",
+     "n": "Olivia",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "The login bug on Android is fixed, but the payment screen still crashes on older iPhones."
+    },
+    {
+     "s": "2",
+     "n": "Noah",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "I can take the iPhone crash, I think it's a memory issue."
+    },
+    {
+     "s": "0",
+     "n": "Liam",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Great, Noah, please have a fix ready by Thursday."
+    },
+    {
+     "s": "1",
+     "n": "Olivia",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "We also need new screenshots for the app store listing."
+    },
+    {
+     "s": "0",
+     "n": "Liam",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Olivia will do the screenshots once the design is final."
+    },
+    {
+     "s": "2",
+     "n": "Noah",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "One more thing: the test server is down since last night, I've already contacted hosting."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "The team is targeting version 2.3 of the mobile app for 15 May. The Android login bug has been fixed. The payment screen still crashes on older iPhones. The test server has been down since last night.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "The team is targeting version 2.3 of the mobile app for 15 May.",
+      "The Android login bug has been fixed.",
+      "The payment screen still crashes on older iPhones.",
+      "The test server has been down since last night."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ],
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Noah suspects a memory problem behind the iPhone crash.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "Noah suspects a memory problem behind the iPhone crash."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "A fix is expected by Thursday.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "A fix is expected by Thursday."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "The Android version will be released a week earlier.",
+     "own": [],
+     "topic": [
+      1,
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "The Android version will be released a week earlier."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      [
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "New app store screenshots are needed.",
+     "own": [],
+     "topic": [
+      4,
+      5
+     ],
+     "set": "final",
+     "sentences": [
+      "New app store screenshots are needed."
+     ],
+     "expect": [
+      [
+       4,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Release of version 2.3 planned for 15 May.",
+     "own": [
+      0
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Release of version 2.3 planned for 15 May."
+     ],
+     "expect": [
+      [
+       0
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Fix the payment screen crash on older iPhones",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Fix the payment screen crash on older iPhones"
+     ],
+     "expect": [
+      [
+       3,
+       2,
+       1
+      ]
+     ],
+     "refs": [
+      [
+       1,
+       3
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Create screenshots for the app store",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Create screenshots for the app store"
+     ],
+     "expect": [
+      [
+       5,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Update the privacy policy",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Update the privacy policy"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "en_care_review",
+   "speakers": [
+    "Dr Evans",
+    "Fatima",
+    "Josh"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Dr Evans",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Let's review Mrs Hughes. She's ninety-one and has had two falls in the last month."
+    },
+    {
+     "s": "1",
+     "n": "Fatima",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Both falls happened at night on the way to the bathroom."
+    },
+    {
+     "s": "2",
+     "n": "Josh",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Her new blood pressure tablets might make her dizzy when she stands up."
+    },
+    {
+     "s": "0",
+     "n": "Dr Evans",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "I'll reduce the dose and we'll review it in two weeks."
+    },
+    {
+     "s": "1",
+     "n": "Fatima",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "We should also put a sensor mat by her bed."
+    },
+    {
+     "s": "0",
+     "n": "Dr Evans",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Agreed. Josh, can you order the sensor mat today?"
+    },
+    {
+     "s": "2",
+     "n": "Josh",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Yes, I'll order it this afternoon."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Mrs Hughes, aged 91, has fallen twice in the past month. Both falls occurred at night on the way to the bathroom. The blood pressure medication will be reduced. A sensor mat will be placed by her bed.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Mrs Hughes, aged 91, has fallen twice in the past month.",
+      "Both falls occurred at night on the way to the bathroom.",
+      "The blood pressure medication will be reduced.",
+      "A sensor mat will be placed by her bed."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       3,
+       2
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "The new tablets may cause dizziness on standing.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "The new tablets may cause dizziness on standing."
+     ],
+     "expect": [
+      [
+       2
+      ]
+     ],
+     "refs": [
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "The dose will be reviewed in two weeks.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "The dose will be reviewed in two weeks."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Her daughter has been informed about the falls.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "Her daughter has been informed about the falls."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "A sensor mat will be ordered.",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "A sensor mat will be ordered."
+     ],
+     "expect": [
+      [
+       5,
+       6,
+       4
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Order the sensor mat",
+     "own": [
+      5
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Order the sensor mat"
+     ],
+     "expect": [
+      [
+       5,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Reduce the blood pressure dose",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Reduce the blood pressure dose"
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3,
+       2
+      ]
+     ]
+    },
+    {
+     "key": "a2",
+     "text": "Arrange a physiotherapy assessment",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Arrange a physiotherapy assessment"
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bauausschuss",
+   "speakers": [
+    "Herr Lang",
+    "Frau Ziegler",
+    "Herr Ott",
+    "Frau Haas"
+   ],
+   "segments": [
+    {
+     "s": "0",
+     "n": "Herr Lang",
+     "a": 0.0,
+     "b": 9.0,
+     "t": "Ich eröffne die Sitzung des Bauausschusses. Einziger größerer Punkt ist die Sanierung der Grundschule."
+    },
+    {
+     "s": "1",
+     "n": "Frau Ziegler",
+     "a": 10.0,
+     "b": 19.0,
+     "t": "Das Gutachten liegt vor: Das Dach und die Heizung müssen dringend erneuert werden, Kosten rund eins Komma zwei Millionen Euro."
+    },
+    {
+     "s": "2",
+     "n": "Herr Ott",
+     "a": 20.0,
+     "b": 29.0,
+     "t": "Das Land fördert solche Maßnahmen mit bis zu fünfzig Prozent, der Antrag muss bis zum dreißigsten Juni gestellt sein."
+    },
+    {
+     "s": "3",
+     "n": "Frau Haas",
+     "a": 30.0,
+     "b": 39.0,
+     "t": "Dann sollten wir den Förderantrag sofort vorbereiten. Ich übernehme das mit der Kämmerei."
+    },
+    {
+     "s": "0",
+     "n": "Herr Lang",
+     "a": 40.0,
+     "b": 49.0,
+     "t": "Wer ist dafür, die Sanierung zu beginnen, sobald die Förderung bewilligt ist? Einstimmig."
+    },
+    {
+     "s": "1",
+     "n": "Frau Ziegler",
+     "a": 50.0,
+     "b": 59.0,
+     "t": "Während der Bauzeit müssen die Kinder ausweichen, die Containerlösung kostet etwa achtzigtausend Euro."
+    },
+    {
+     "s": "2",
+     "n": "Herr Ott",
+     "a": 60.0,
+     "b": 69.0,
+     "t": "Alternativ könnten die Klassen in das alte Rathaus ziehen, dort stehen Räume leer."
+    },
+    {
+     "s": "0",
+     "n": "Herr Lang",
+     "a": 70.0,
+     "b": 79.0,
+     "t": "Das prüft die Verwaltung bis zur nächsten Sitzung. Danke, dann schließe ich."
+    }
+   ],
+   "items": [
+    {
+     "key": "o",
+     "text": "Im Bauausschuss ging es um die Sanierung der Grundschule. Dach und Heizung müssen erneuert werden, die Kosten liegen bei etwa 1,2 Millionen Euro. Das Land fördert bis zu 50 Prozent, Antragsfrist ist der 30. Juni. Für die Bauzeit wird eine Ausweichlösung gesucht.",
+     "own": [],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Im Bauausschuss ging es um die Sanierung der Grundschule.",
+      "Dach und Heizung müssen erneuert werden, die Kosten liegen bei etwa 1,2 Millionen Euro.",
+      "Das Land fördert bis zu 50 Prozent, Antragsfrist ist der 30. Juni.",
+      "Für die Bauzeit wird eine Ausweichlösung gesucht."
+     ],
+     "expect": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       5,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "key": "t0.0",
+     "text": "Frau Haas bereitet den Förderantrag mit der Kämmerei vor.",
+     "own": [],
+     "topic": [
+      2,
+      3
+     ],
+     "set": "final",
+     "sentences": [
+      "Frau Haas bereitet den Förderantrag mit der Kämmerei vor."
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "t0.1",
+     "text": "Die Sanierung beginnt nach Bewilligung der Förderung (einstimmig).",
+     "own": [],
+     "topic": [
+      3,
+      4
+     ],
+     "set": "final",
+     "sentences": [
+      "Die Sanierung beginnt nach Bewilligung der Förderung (einstimmig)."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "t0.2",
+     "text": "Die Turnhalle wird ebenfalls saniert.",
+     "own": [],
+     "topic": [
+      1,
+      2
+     ],
+     "set": "final",
+     "sentences": [
+      "Die Turnhalle wird ebenfalls saniert."
+     ],
+     "expect": [
+      []
+     ],
+     "refs": [
+      []
+     ]
+    },
+    {
+     "key": "t1.0",
+     "text": "Container würden rund 80.000 Euro kosten.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "final",
+     "sentences": [
+      "Container würden rund 80.000 Euro kosten."
+     ],
+     "expect": [
+      [
+       5
+      ]
+     ],
+     "refs": [
+      [
+       5,
+       1
+      ]
+     ]
+    },
+    {
+     "key": "t1.1",
+     "text": "Im alten Rathaus stehen Räume leer.",
+     "own": [],
+     "topic": [
+      5,
+      6
+     ],
+     "set": "final",
+     "sentences": [
+      "Im alten Rathaus stehen Räume leer."
+     ],
+     "expect": [
+      [
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6
+      ]
+     ]
+    },
+    {
+     "key": "d0",
+     "text": "Sanierungsbeginn nach Bewilligung der Fördermittel.",
+     "own": [
+      4
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Sanierungsbeginn nach Bewilligung der Fördermittel."
+     ],
+     "expect": [
+      [
+       4
+      ]
+     ],
+     "refs": [
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "key": "p0",
+     "text": "Die Verwaltung prüft bis zur nächsten Sitzung die Nutzung des alten Rathauses.",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Die Verwaltung prüft bis zur nächsten Sitzung die Nutzung des alten Rathauses."
+     ],
+     "expect": [
+      [
+       7,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       7,
+       6
+      ]
+     ]
+    },
+    {
+     "key": "a0",
+     "text": "Förderantrag vorbereiten",
+     "own": [
+      3
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Förderantrag vorbereiten"
+     ],
+     "expect": [
+      [
+       3
+      ]
+     ],
+     "refs": [
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "key": "a1",
+     "text": "Ausweichquartier im alten Rathaus prüfen",
+     "own": [
+      7
+     ],
+     "topic": [],
+     "set": "final",
+     "sentences": [
+      "Ausweichquartier im alten Rathaus prüfen"
+     ],
+     "expect": [
+      [
+       7,
+       6
+      ]
+     ],
+     "refs": [
+      [
+       6,
+       7,
+       5
       ]
      ]
     }

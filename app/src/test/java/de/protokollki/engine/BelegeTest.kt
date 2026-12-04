@@ -56,7 +56,8 @@ class BelegeTest {
             val c = cases.getJSONObject(i)
             val segs = c.getJSONArray("segments")
             val texts = (0 until segs.length()).map { segs.getJSONObject(it).getString("t") }
-            val al = Belege.Aligner(texts, c.getJSONArray("speakers").strings())
+            val speakers = (0 until segs.length()).map { segs.getJSONObject(it).getString("n") }
+            val al = Belege.Aligner(texts, c.getJSONArray("speakers").strings(), speakers)
             val items = c.getJSONArray("items")
             for (k in 0 until items.length()) {
                 val it = items.getJSONObject(k)
@@ -65,7 +66,7 @@ class BelegeTest {
                 val prior = Belege.priorFor(it.getJSONArray("own").ints(), texts.size, it.getJSONArray("topic").ints())
                 val got = al.align(text, prior)
                 assertEquals("${c.getString("name")} ${it.getString("key")}", refs(it.getJSONArray("refs")), got)
-                if (!it.getBoolean("holdout")) {
+                if (it.getString("set") == "tuned") {
                     refs(it.getJSONArray("expect")).zip(got).forEach { (e, g) ->
                         if (e != null) { tot++; if (if (e.isEmpty()) g?.isEmpty() == true else g?.firstOrNull()?.let { r -> r in e } == true) ok++ }
                     }

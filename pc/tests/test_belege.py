@@ -32,34 +32,43 @@ def _prior(item, n):
 
 def test_ausrichtung_wie_golden():
     for case in GOLDEN["align"]:
-        al = B.Aligner([s["t"] for s in case["segments"]], case["speakers"])
-        n = len(case["segments"])
+        segs = case["segments"]
+        al = B.Aligner([s["t"] for s in segs], case["speakers"], [s["n"] for s in segs])
         for it in case["items"]:
             assert B.sentences(it["text"]) == it["sentences"]
-            assert al.align(it["text"], _prior(it, n)) == it["refs"], (case["name"], it["key"])
+            assert al.align(it["text"], _prior(it, len(segs))) == it["refs"], (case["name"], it["key"])
 
 
-def _quote(holdout: bool) -> tuple[int, int]:
-    ok = tot = 0
+def _quote(sets: tuple[str, ...]) -> tuple[int, int, int, int]:
+    """(richtig, Sätze, belegbare Sätze, davon fälschlich „nicht gefunden“)."""
+    ok = tot = sup = miss = 0
     for case in GOLDEN["align"]:
         for it in case["items"]:
-            if it["holdout"] != holdout:
+            if it["set"] not in sets:
                 continue
             for e, g in zip(it["expect"], it["refs"]):
                 if e is None:
                     continue
                 tot += 1
                 ok += (bool(g) and g[0] in e) if e else g == []
-    return ok, tot
+                if e:
+                    sup += 1
+                    miss += g == []
+    return ok, tot, sup, miss
 
 
-def test_trefferquote_auf_szenarien():
-    """Anteil korrekt belegter Sätze (erfundene Sätze müssen unbelegt bleiben)."""
-    ok, tot = _quote(False)
-    ok_h, tot_h = _quote(True)
-    print(f"\nBelege: {ok}/{tot} = {ok / tot:.1%} (abgestimmt), Kontrollmenge {ok_h}/{tot_h} = {ok_h / tot_h:.1%}")
-    assert ok / tot >= 0.95
-    assert ok_h / tot_h >= 0.80
+def test_trefferquote():
+    """Anteil korrekt belegter Sätze (erfundene Sätze müssen unbelegt bleiben) und Anteil belegbarer Sätze, die
+    fälschlich „nicht im Transkript gefunden“ heißen. final = blind gemessener Prüfsatz (belege_pruefsatz.py)."""
+    limits = {("tuned",): 0.95, ("holdout",): 0.80, ("dev",): 0.92, ("kontrolle",): 0.95, ("final",): 0.92,
+              ("holdout", "final"): 0.90}
+    for sets, low in limits.items():
+        ok, tot, sup, miss = _quote(sets)
+        print(f"\nBelege {'+'.join(sets)}: {ok}/{tot} = {ok / tot:.1%}, fälschlich nicht gefunden {miss}/{sup} = "
+              f"{miss / sup:.1%}")
+        assert ok / tot >= low, sets
+    ok, tot, sup, miss = _quote(("final",))
+    assert miss / sup <= 0.05
 
 
 def _meeting() -> Meeting:

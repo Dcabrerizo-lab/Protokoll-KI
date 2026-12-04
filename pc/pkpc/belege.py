@@ -3,13 +3,14 @@
 Gleiche Regeln wie app/src/main/java/de/protokollki/engine/Belege.kt (Golden-Datei
 app/src/test/resources/belege_paritaet.json). Das Sprachmodell gibt dafür nichts zusätzlich aus:
 lexikalische Ausrichtung (gewichtete Token-Überdeckung mit BM25-IDF, Namen und Zahlen stärker,
-Zahlwörter → Ziffern), vorhandene Belege (Topic.refs usw.) als bevorzugter Suchraum.
+Zahlwörter → Ziffern, abgetrennte Verbteile, Ablaut/Endungen bis zwei Zeichen, wenige Synonyme, sprechende Person,
+nur angesprochene Namen schwächer), vorhandene Belege (Topic.refs usw.) als bevorzugter Suchraum.
 
 Ergebnis je Text (Schlüssel siehe :func:`items`): je Satz eine Liste von Segment-Indizes (bestes zuerst),
 ``[]`` = nicht im Transkript gefunden, ``None`` = nichts zu belegen (Gruß, Überschrift, „Keine.“).
 
 Gespeichert als optionales Feld ``belege`` am Ende der Besprechung (nur wenn vorhanden):
-``{"v": 1, "items": {"o": {"h": "<8 hex>", "s": [[3], [], null]}, "t0.1": …}}``.
+``{"v": 2, "items": {"o": {"h": "<8 hex>", "s": [[3], [], null]}, "t0.1": …}}``.
 ``h`` = Anfang der SHA-256 des Textes: passt er nicht mehr (Text geändert), wird neu berechnet.
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ import unicodedata
 
 from .model import Meeting
 
-VERSION = 1
+VERSION = 2
 
 # Schwellen (gleich in Belege.kt)
 MIN_COVERAGE = 0.40          # Anteil der gewichteten Satzwörter, die im Redebeitrag vorkommen
@@ -33,7 +34,12 @@ PRIOR_NEAR = 1.05            # direkt daneben
 PRIOR_TOPIC = 1.10           # Bereich der Belege des Themas (±3)
 ABSENT_WEIGHT = 0.5          # Wort fehlt im ganzen Transkript (Umschreibung): wenig Gewicht
 NAME_BOOST = 1.5             # Namen und Zahlen zählen mehr
+PAIR_COVERAGE = 0.6         # zwei benachbarte Beiträge zusammen (Satz fasst mehrere Aussagen zusammen)
+PAIR_MIN_WORDS = 4           # nur für längere Sätze (kurze würden aus zwei Zufallstreffern belegt)
+SPEAKER_MATCH = 0.6          # Name = sprechende Person: zählt zur Abdeckung, aber nicht als eigener Treffer
 PARTIAL = 0.7                # Wortanfang/-ende gleich (Komposita: „Tourenplanung“ ~ „Planung“)
+FUZZY_MIN = 6                # ab dieser Länge zählt ein Zeichen Unterschied als Teiltreffer (Ablaut, Endungen)
+FUZZY_TWO = 8                # ab dieser Länge zwei Zeichen (übernehm ~ übernimm)
 
 _SPLIT_ABBREV = {
     "bzw", "ca", "dr", "nr", "fr", "hr", "prof", "str", "tel", "usw", "vgl", "ggf", "evtl", "inkl", "etc",
@@ -57,8 +63,11 @@ those i you he she we they me him her us them my your our their will would shall
 must do does did have has had not no yes so then than there here what which who whom when where why how all
 any each also just about into over under up down out more most very too only own same such thanks thank
 hello hi dear regards best please mr mrs ms today
+wegen aufgrund ausserdem zusätzlich zusaetzlich laut erst stattdessen because due erneut nochmals again
 """.split())
 
+_GENERIC_WORDS = ("durchführen durchgeführt durchführt erledigen erledigt machen macht gemacht kümmern kümmert "
+                  "übernehmen übernimmt übernommen handle handled carry")
 _HONORIFIC = {"frau", "herr", "herrn", "ms", "mr", "mrs", "dr"}
 
 _DE_UNITS = {"null": 0, "eins": 1, "ein": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fuenf": 5, "fünf": 5,
@@ -205,6 +214,12 @@ def _number(w: str) -> int | None:
     return None
 
 
+# abtrennbare Verbteile am Satzende: „ich sammle das Geld ein“ ~ „einsammeln“
+_PARTICLES = {"ab", "an", "auf", "aus", "bei", "durch", "ein", "fest", "fort", "her", "hin", "los", "mit", "nach",
+              "um", "vor", "weg", "weiter", "zu", "zurück", "zusammen"}
+_PARTICLE_ORDER = tuple(sorted(_PARTICLES, key=lambda p: (-len(p), p)))
+
+
 def stem(w: str, lower_case: bool = False) -> str:
     """Grobe Grundform: bis zu zwei Endungen ab (Anbieters → anbiet); klein geschriebenes Partizip ohne „ge“
     (gemessen → mess). [lower_case]: Wort stand klein im Text (kein Substantiv wie „Gemeinden“)."""
@@ -212,6 +227,12 @@ def stem(w: str, lower_case: bool = False) -> str:
         return w
     if lower_case and len(w) >= 7 and w.startswith("ge") and (w.endswith("t") or w.endswith("en")):
         w = w[2:]
+    elif lower_case and len(w) >= 8 and (w.endswith("t") or w.endswith("en")):
+        # Partizip trennbarer Verben: angerufen → anrufen, ausgehängt → aushängt
+        for p in _PARTICLE_ORDER:
+            if w.startswith(p + "ge") and len(w) - len(p) >= 7:
+                w = p + w[len(p) + 2:]
+                break
     for _ in range(2):
         for suf in _STEM_SUFFIXES:
             if w.endswith(suf) and len(w) - len(suf) >= 4:
@@ -220,6 +241,32 @@ def stem(w: str, lower_case: bool = False) -> str:
         else:
             break
     return w
+
+
+_GENERIC = frozenset(stem(w.replace("ß", "ss"), True) for w in _GENERIC_WORDS.split())
+
+# gleichbedeutende Wörter, die Protokolle oft statt des gesagten Worts schreiben (erstes = Grundwort)
+_SYNONYMS = (
+    "kaputt defekt beschädigt", "verspätung verzug verzögerung verzögert verspätet", "anrufen telefonieren",
+    "beginnen anfangen starten begin start", "prüfen überprüfen kontrollieren checken check verify",
+    "informieren benachrichtigen inform notify", "bestellen ordern order", "broken faulty damaged",
+    "delay delayed", "finish complete",
+)
+
+
+def _syn_map() -> dict[str, str]:
+    out: dict[str, str] = {}
+    for group in _SYNONYMS:
+        ws = group.split()
+        base = stem(ws[0].replace("ß", "ss"), True)
+        for w in ws:
+            w = w.replace("ß", "ss")
+            for low in (True, False):
+                out.setdefault(stem(w, low), base)
+    return out
+
+
+_SYN = _syn_map()
 
 
 class Token:
@@ -231,11 +278,32 @@ class Token:
         self.name = name
 
 
+def _norm(text: str) -> str:
+    return _DATE.sub(lambda mr: f"{mr.group(1)} m{int(mr.group(2))} ",
+                     _THOUSANDS.sub("", unicodedata.normalize("NFC", text)))
+
+
 def _words(text: str) -> list[tuple[str, bool]]:
     """(Wort klein, ß → ss; stand klein im Text), Tausenderpunkte entfernt (2.000 → 2000), Datum 20.12. → 20 m12."""
-    t = _DATE.sub(lambda mr: f"{mr.group(1)} m{int(mr.group(2))} ",
-                  _THOUSANDS.sub("", unicodedata.normalize("NFC", text)))
-    return [(w.lower().replace("ß", "ss"), w[0].islower()) for w in _TOKEN.findall(t)]
+    return [(w.lower().replace("ß", "ss"), w[0].islower()) for w in _TOKEN.findall(_norm(text))]
+
+
+_CLAUSE = re.compile(r"[,;:.!?…()\[\]\"„“”–—\n]")
+
+
+def _separable(text: str) -> list[str]:
+    """Zusammengesetzte Verben aus Teilsätzen, die mit einem Verbteil enden: Verbteil + jedes klein geschriebene
+    Inhaltswort davor (lade … ein → einlade)."""
+    out: list[str] = []
+    for clause in _CLAUSE.split(_norm(text)):
+        ws = [(w.lower().replace("ß", "ss"), w[0].islower()) for w in _TOKEN.findall(clause)]
+        if len(ws) < 2 or ws[-1][0] not in _PARTICLES:
+            continue
+        part = ws[-1][0]
+        for w, low in ws[:-1]:
+            if low and len(w) >= 3 and w not in STOP and w not in _PARTICLES and not w.isdecimal():
+                out.append(part + w)
+    return out
 
 
 def raw_tokens(text: str) -> list[str]:
@@ -265,7 +333,11 @@ def tokens(text: str, names: set[str] | frozenset = frozenset()) -> list[Token]:
         if n is not None:
             out.append(Token(str(n), True, False))
             continue
-        out.append(Token(stem(w, low), False, after_honorific or w in names))
+        st = stem(w, low)
+        out.append(Token(_SYN.get(st, st), False, after_honorific or w in names))
+    for w in _separable(text):
+        st = stem(w, True)
+        out.append(Token(_SYN.get(st, st), False, False))
     return out
 
 
@@ -274,12 +346,32 @@ def token_strings(text: str) -> list[str]:
     return [("#" if t.number else "@" if t.name else "") + t.stem for t in tokens(text)]
 
 
+def _edits(a: str, b: str, limit: int) -> int:
+    """Levenshtein-Abstand, abgebrochen über [limit] (dann limit + 1)."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [0] * len(b)
+        low = cur[0]
+        for j in range(1, len(b) + 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+            low = min(low, cur[j])
+        if low > limit:
+            return limit + 1
+        prev = cur
+    return prev[len(b)]
+
+
 def _match(q: str, d: str) -> float:
     if q == d:
         return 1.0
-    if len(q) >= 5 and len(d) >= 5 and not q.isdecimal() and not d.isdecimal() and (
-            d.startswith(q) or q.startswith(d) or d.endswith(q) or q.endswith(d)):
-        return PARTIAL
+    if len(q) >= 5 and len(d) >= 5 and not q.isdecimal() and not d.isdecimal():
+        if d.startswith(q) or q.startswith(d) or d.endswith(q) or q.endswith(d):
+            return PARTIAL
+        short = min(len(q), len(d))
+        if short >= FUZZY_MIN and _edits(q, d, 2 if short >= FUZZY_TWO else 1) <= (2 if short >= FUZZY_TWO else 1):
+            return PARTIAL
     return 0.0
 
 
@@ -290,12 +382,35 @@ def _q(x: float) -> int:
 
 # ------------------------------------------------------------------ Ausrichtung
 
+_ADDRESS = re.compile(r"(?:^|[,.!?:;] *)(?:danke|vielen dank|thanks|thank you)?[, ]*(?:frau|herr|herrn|ms|mr|mrs|dr)\.? +"
+                      r"([^\W_]+)(?= *[,?!.])", re.IGNORECASE)
+
+
+def _name_stems(name: str) -> frozenset:
+    return frozenset(stem(w) for w in raw_tokens(name or "")
+                     if len(w) >= 2 and w not in STOP and not w.isdecimal() and w != "person")
+
+
+def _addressed(segment: str) -> frozenset:
+    """Stämme der Namen, die im Beitrag nur angesprochen werden (Anrede am Satzanfang, danach Komma/Fragezeichen)."""
+    t = _norm(segment)
+    found = {stem(m.group(1).lower().replace("ß", "ss")) for m in _ADDRESS.finditer(t)}
+    if not found:
+        return frozenset()
+    count: dict[str, int] = {}
+    for w, _ in _words(segment):
+        st = stem(w)
+        if st in found:
+            count[st] = count.get(st, 0) + 1
+    return frozenset(x for x in found if count.get(x, 0) == 1)
+
 class Aligner:
     """Index über die Redebeiträge einer Besprechung; [align] belegt einen Text Satz für Satz."""
 
-    def __init__(self, segments: list[str], names: list[str] = ()):
+    def __init__(self, segments: list[str], names: list[str] = (), speakers: list[str] | None = None):
+        """speakers: Name der sprechenden Person je Beitrag („ich mache das“ belegt einen Satz über sie)."""
         name_set: set[str] = set()
-        for n in names:
+        for n in [*names, *(speakers or [])]:
             for w in raw_tokens(n):
                 if len(w) >= 2 and w not in STOP and not w.isdecimal() and w != "person":
                     name_set.add(w)
@@ -307,6 +422,10 @@ class Aligner:
                     name_set.add(b)
         self.names = frozenset(name_set)
         self.docs = [sorted({t.stem for t in tokens(s, self.names)}) for s in segments]
+        # nur angesprochene Namen („Frau Becker, können Sie …“): Treffer zählt weniger als eine Aussage über sie
+        self.addressed = [_addressed(s) for s in segments]
+        self.speaker = [_name_stems(speakers[i]) if speakers and i < len(speakers) else frozenset()
+                        for i in range(len(segments))]
         self.n = len(segments)
         self._df: dict[str, int] = {}
 
@@ -320,7 +439,7 @@ class Aligner:
     def idf(self, df: int) -> float:
         return math.log(1.0 + (self.n - df + 0.5) / (df + 0.5))
 
-    def _seg_match(self, q: str, i: int) -> float:
+    def _seg_match(self, q: str, i: int, name: bool = False) -> float:
         best = 0.0
         for x in self.docs[i]:
             m = _match(q, x)
@@ -328,6 +447,10 @@ class Aligner:
                 best = m
                 if best >= 1.0:
                     break
+        if best >= 1.0 and q in self.addressed[i]:
+            return PARTIAL
+        if name and best < SPEAKER_MATCH and q in self.speaker[i]:
+            return SPEAKER_MATCH
         return best
 
     def sentence(self, text: str, prior: dict[int, float] | None = None) -> list[int] | None:
@@ -356,8 +479,9 @@ class Aligner:
                 w = self.idf(df) * (NAME_BOOST if (t.number or t.name) else 1.0)
             weights.append(w)
         total = sum(weights)
-        need = min(len(q), 2)
-        matches = [[self._seg_match(t.stem, i) for t in q] for i in range(self.n)]
+        # allgemeine Tätigkeitswörter („durchführen“) zählen nicht als eigener Treffer
+        need = max(1, min(sum(1 for t in q if t.stem not in _GENERIC), 2))
+        matches = [[self._seg_match(t.stem, i, t.name) for t in q] for i in range(self.n)]
 
         def score(i: int, mask: list[bool] | None = None) -> tuple[int, int]:
             got = 0.0
@@ -379,10 +503,14 @@ class Aligner:
                 s = min(_q(1.0), _q(s / 1_000_000 * boost))
             if s > best_s:
                 best, best_s = i, s
-        if best < 0 or best_s < _q(MIN_COVERAGE):
-            return []
-        refs = [best]
-        covered = [m >= PARTIAL for m in matches[best]]
+        if best >= 0 and best_s >= _q(MIN_COVERAGE):
+            refs = [best]
+        else:
+            refs = self._pair(matches, weights, total, need) if len(q) >= PAIR_MIN_WORDS else []
+            if not refs:
+                return []
+            best = refs[0]
+        covered = [any(matches[r][k] >= PARTIAL for r in refs) for k in range(len(q))]
         while len(refs) < MAX_REFS:
             cand, cand_s = -1, -1
             for i in range(max(0, best - NEIGHBOURHOOD), min(self.n, best + NEIGHBOURHOOD + 1)):
@@ -396,6 +524,32 @@ class Aligner:
             refs.append(cand)
             covered = [c or m >= PARTIAL for c, m in zip(covered, matches[cand])]
         return refs
+
+    def _pair(self, matches: list[list[float]], weights: list[float], total: float, need: int) -> list[int]:
+        """Zwei nahe Beiträge, die den Satz erst zusammen decken (je mindestens ein eigener Treffer)."""
+        best, best_s = [], -1
+        for i in range(self.n):
+            for j in range(i + 1, min(self.n, i + NEIGHBOURHOOD + 1)):
+                got, hits, own_i, own_j = 0.0, 0, 0, 0
+                for k in range(len(weights)):
+                    a, b = matches[i][k], matches[j][k]
+                    m = max(a, b)
+                    if m > 0:
+                        got += weights[k] * m
+                    if m >= PARTIAL:
+                        hits += 1
+                        if a >= PARTIAL and b < PARTIAL:
+                            own_i += 1
+                        if b >= PARTIAL and a < PARTIAL:
+                            own_j += 1
+                s = _q(got / total)
+                if hits < max(3, (len(weights) + 1) // 2) or own_i == 0 or own_j == 0 or s < _q(PAIR_COVERAGE):
+                    continue
+                if s > best_s:
+                    si = sum(weights[k] * matches[i][k] for k in range(len(weights)))
+                    sj = sum(weights[k] * matches[j][k] for k in range(len(weights)))
+                    best, best_s = ([i, j] if _q(si) >= _q(sj) else [j, i]), s
+        return best
 
     def align(self, text: str, prior: dict[int, float] | None = None) -> list[list[int] | None]:
         return [self.sentence(text[a:b], prior) for a, b in split_sentences(text)]
@@ -470,7 +624,7 @@ def compute(m: Meeting) -> dict | None:
     its = items(m)
     if not m.segments or not its:
         return None
-    al = Aligner([g.text for g in m.segments], names_of(m))
+    al = Aligner([g.text for g in m.segments], names_of(m), [m.speaker_name(g.speaker_id) for g in m.segments])
     out = {}
     for key, text, prior in its:
         out[key] = {"h": text_hash(text), "s": al.align(text, prior)}
@@ -490,7 +644,7 @@ def resolve(m: Meeting, stored: dict | None = None) -> dict[str, list[list[int] 
             out[key] = [None if x is None else [int(r) for r in x if 0 <= int(r) < n] for x in e["s"]]
             continue
         if al is None:
-            al = Aligner([g.text for g in m.segments], names_of(m))
+            al = Aligner([g.text for g in m.segments], names_of(m), [m.speaker_name(g.speaker_id) for g in m.segments])
         out[key] = al.align(text, prior)
     return out
 

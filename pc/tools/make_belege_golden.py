@@ -16,6 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pkpc import belege as B  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from belege_pruefsatz import PRUEF  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "app/src/test/resources/belege_paritaet.json"
 SCEN = ROOT / "scripts/e2e/scenarios/out"
@@ -229,6 +232,8 @@ TOKENS = [
     "We move in on the first of February; twenty-first, fifteenth, eighteenth.",
     "Die Sitzung endete um 20:30 Uhr, Budget 2.000 € und 1.500 Euro.",
     "Herr Schröder kümmert sich um die Genehmigungen beim Ordnungsamt.",
+    "Ich sammle das Geld ein, der Kundendienst wurde angerufen und hängt den Plan aus.",
+    "Der Gabelstapler ist defekt; Verzögerung beim Messdienst, bitte überprüfen und telefonieren.",
 ]
 
 
@@ -247,26 +252,39 @@ def prior_of(key: str, prior: list[int], n: int) -> dict[int, float]:
 
 def main() -> None:
     cases = []
-    for name, (speakers, its) in LABELS.items():
-        sc = json.loads((SCEN / f"{name}.json").read_text("utf-8"))
-        segs = [{"s": r["spk"], "a": r["start"], "b": r["end"], "t": r["text"]} for r in sc["ref"]]
-        al = B.Aligner([s["t"] for s in segs], speakers)
+
+    def case(name, names, segs, its):
+        al = B.Aligner([s["t"] for s in segs], names, [s["n"] for s in segs])
         out_items = []
-        hold = [(k, x, [], [e]) for k, x, e in HOLDOUT.get(name, [])]
-        for key, text, prior, expect in its + hold:
+        for st, key, text, prior, expect in its:
             n = len(segs)
             pr = prior_of(key, prior, n)
             sents = B.sentences(text)
             assert len(sents) == len(expect), (name, key, sents)
             out_items.append({"key": key, "text": text, "own": own_of(key, prior), "topic": topic_of(key, prior),
-                              "holdout": key.startswith("h"), "sentences": sents,
-                              "expect": expect, "refs": al.align(text, pr)})
-        cases.append({"name": name, "speakers": speakers, "segments": segs, "items": out_items})
+                              "set": st, "sentences": sents, "expect": expect, "refs": al.align(text, pr)})
+        cases.append({"name": name, "speakers": names, "segments": segs, "items": out_items})
+
+    for name, (speakers, its) in LABELS.items():
+        sc = json.loads((SCEN / f"{name}.json").read_text("utf-8"))
+        # Sprechende in der Reihenfolge ihres ersten Beitrags; passt die Zahl nicht (lang: Dialoge
+        # hintereinander, Kürzel mehrfach vergeben), ohne Sprechernamen
+        order = list(dict.fromkeys(r["spk"] for r in sc["ref"]))
+        who = (lambda c: speakers[order.index(c)]) if len(order) == len(speakers) else (lambda c: "")
+        segs = [{"s": r["spk"], "n": who(r["spk"]), "a": r["start"], "b": r["end"], "t": r["text"]}
+                for r in sc["ref"]]
+        hold = [("holdout", k, x, [], [e]) for k, x, e in HOLDOUT.get(name, [])]
+        case(name, speakers, segs, [("tuned", *it) for it in its] + hold)
+    for name, d in PRUEF.items():
+        segs = [{"s": str(x), "n": d["speakers"][x], "a": 10.0 * i, "b": 10.0 * i + 9, "t": t}
+                for i, (x, t) in enumerate(zip(d["spk"], d["lines"]))]
+        case(name, d["speakers"] + d.get("participants", []), segs, [(d["split"], *it) for it in d["items"]])
     golden = {
         "_info": "Parität App/PC für Belege je Satz (Belege.kt / pc/pkpc/belege.py). Erzeugt von "
                  "pc/tools/make_belege_golden.py; geprüft von pc/tests/test_belege.py und "
                  "app/src/test/java/de/protokollki/engine/BelegeTest.kt. expect = von Hand geprüfte Belege "
-                 "(Messung), refs = Ausgabe des Verfahrens (Parität).",
+                 "(Messung), refs = Ausgabe des Verfahrens (Parität). set: tuned/holdout = e2e-Szenarien, "
+                 "dev/kontrolle/final = pc/tools/belege_pruefsatz.py (final: blind gemessen).",
         "split": [{"text": t, "sentences": B.sentences(t)} for t in SPLIT],
         "tokens": [{"text": t, "tokens": B.token_strings(t)} for t in TOKENS],
         "hash": [{"text": t, "h": B.text_hash(t)} for t in ["", "Überblick mit Umlauten ä ö ü ß.", "abc"]],

@@ -14,12 +14,13 @@ import kotlin.math.ln
  * app/src/test/resources/belege_paritaet.json.
  *
  * Das Sprachmodell gibt dafür nichts zusätzlich aus: lexikalische Ausrichtung (gewichtete Token-Überdeckung mit
- * BM25-IDF, Namen und Zahlen stärker, Zahlwörter → Ziffern), vorhandene Belege (Topic.refs usw.) als bevorzugter
+ * BM25-IDF, Namen und Zahlen stärker, Zahlwörter → Ziffern, abgetrennte Verbteile, Ablaut/Endungen, wenige Synonyme,
+ * sprechende Person, nur angesprochene Namen schwächer), vorhandene Belege (Topic.refs usw.) als bevorzugter
  * Suchraum. Je Satz: Segment-Indizes (bestes zuerst), leer = „nicht im Transkript gefunden“, null = nichts zu
  * belegen (Gruß, „Keine.“).
  */
 object Belege {
-    const val VERSION = 1
+    const val VERSION = 2
 
     // Schwellen (gleich in belege.py)
     private const val MIN_COVERAGE = 0.40
@@ -31,7 +32,12 @@ object Belege {
     const val PRIOR_TOPIC = 1.10
     private const val ABSENT_WEIGHT = 0.5
     private const val NAME_BOOST = 1.5
+    private const val PAIR_COVERAGE = 0.6
+    private const val PAIR_MIN_WORDS = 4
+    private const val SPEAKER_MATCH = 0.6
     private const val PARTIAL = 0.7
+    private const val FUZZY_MIN = 6
+    private const val FUZZY_TWO = 8
 
     private val SPLIT_ABBREV = setOf(
         "bzw", "ca", "dr", "nr", "fr", "hr", "prof", "str", "tel", "usw", "vgl", "ggf", "evtl", "inkl", "etc",
@@ -55,9 +61,25 @@ object Belege {
         must do does did have has had not no yes so then than there here what which who whom when where why how all
         any each also just about into over under up down out more most very too only own same such thanks thank
         hello hi dear regards best please mr mrs ms today
+        wegen aufgrund ausserdem zusätzlich zusaetzlich laut erst stattdessen because due erneut nochmals again
     """.trim().split(Regex("\\s+")).toSet()
 
+    private const val GENERIC_WORDS = "durchführen durchgeführt durchführt erledigen erledigt machen macht gemacht " +
+        "kümmern kümmert übernehmen übernimmt übernommen handle handled carry"
     private val HONORIFIC = setOf("frau", "herr", "herrn", "ms", "mr", "mrs", "dr")
+
+    /** Abtrennbare Verbteile am Satzende: „ich sammle das Geld ein“ ~ „einsammeln“. */
+    private val PARTICLES = setOf("ab", "an", "auf", "aus", "bei", "durch", "ein", "fest", "fort", "her", "hin", "los",
+        "mit", "nach", "um", "vor", "weg", "weiter", "zu", "zurück", "zusammen")
+    private val PARTICLE_ORDER = PARTICLES.sortedWith(compareBy({ -it.length }, { it }))
+
+    /** Gleichbedeutende Wörter (erstes = Grundwort), wie _SYNONYMS in belege.py. */
+    private val SYNONYMS = listOf(
+        "kaputt defekt beschädigt", "verspätung verzug verzögerung verzögert verspätet", "anrufen telefonieren",
+        "beginnen anfangen starten begin start", "prüfen überprüfen kontrollieren checken check verify",
+        "informieren benachrichtigen inform notify", "bestellen ordern order", "broken faulty damaged",
+        "delay delayed", "finish complete",
+    )
     private val DE_UNITS = mapOf("null" to 0, "eins" to 1, "ein" to 1, "zwei" to 2, "zwo" to 2, "drei" to 3, "vier" to 4,
         "fuenf" to 5, "fünf" to 5, "sechs" to 6, "sieben" to 7, "acht" to 8, "neun" to 9)
     private val DE_TEENS = mapOf("zehn" to 10, "elf" to 11, "zwölf" to 12, "zwoelf" to 12, "dreizehn" to 13,
@@ -193,7 +215,17 @@ object Belege {
     fun stem(word: String, lowerCase: Boolean = false): String {
         var w = word
         if (isDecimal(w) || (w.startsWith("m") && isDecimal(w.substring(1)))) return w
-        if (lowerCase && w.length >= 7 && w.startsWith("ge") && (w.endsWith("t") || w.endsWith("en"))) w = w.substring(2)
+        if (lowerCase && w.length >= 7 && w.startsWith("ge") && (w.endsWith("t") || w.endsWith("en"))) {
+            w = w.substring(2)
+        } else if (lowerCase && w.length >= 8 && (w.endsWith("t") || w.endsWith("en"))) {
+            // Partizip trennbarer Verben: angerufen → anrufen, ausgehängt → aushängt
+            for (p in PARTICLE_ORDER) {
+                if (w.startsWith(p + "ge") && w.length - p.length >= 7) {
+                    w = p + w.substring(p.length + 2)
+                    break
+                }
+            }
+        }
         repeat(2) {
             val suf = STEM_SUFFIXES.firstOrNull { w.endsWith(it) && w.length - it.length >= 4 } ?: return w
             w = w.dropLast(suf.length)
@@ -201,14 +233,47 @@ object Belege {
         return w
     }
 
+    private val GENERIC: Set<String> by lazy { GENERIC_WORDS.split(" ").map { stem(it.replace("ß", "ss"), true) }.toSet() }
+
+    private val SYN: Map<String, String> by lazy {
+        val out = LinkedHashMap<String, String>()
+        for (group in SYNONYMS) {
+            val ws = group.split(" ")
+            val base = stem(ws[0].replace("ß", "ss"), true)
+            for (w0 in ws) {
+                val w = w0.replace("ß", "ss")
+                for (low in listOf(true, false)) out.putIfAbsent(stem(w, low), base)
+            }
+        }
+        out
+    }
+
     class Token(val stem: String, val number: Boolean, val name: Boolean)
 
-    private fun words(text: String): List<Pair<String, Boolean>> {
+    private fun norm(text: String): String {
         val nfc = Normalizer.normalize(text, Normalizer.Form.NFC)
-        val t = DATE.replace(THOUSANDS.replace(nfc, "")) { mr ->
-            "${mr.groupValues[1]} m${mr.groupValues[2].toInt()} "
+        return DATE.replace(THOUSANDS.replace(nfc, "")) { mr -> "${mr.groupValues[1]} m${mr.groupValues[2].toInt()} " }
+    }
+
+    private fun wordsOf(t: String): List<Pair<String, Boolean>> =
+        TOKEN.findAll(t).map { it.value.lowercase().replace("ß", "ss") to it.value[0].isLowerCase() }.toList()
+
+    private fun words(text: String): List<Pair<String, Boolean>> = wordsOf(norm(text))
+
+    private val CLAUSE = Regex("[,;:.!?…()\\[\\]\"„“”–—\n]")
+
+    /** Zusammengesetzte Verben aus Teilsätzen, die mit einem Verbteil enden (lade … ein → einlade). */
+    private fun separable(text: String): List<String> {
+        val out = mutableListOf<String>()
+        for (clause in norm(text).split(CLAUSE)) {
+            val ws = wordsOf(clause)
+            if (ws.size < 2 || ws.last().first !in PARTICLES) continue
+            val part = ws.last().first
+            for ((w, low) in ws.dropLast(1)) {
+                if (low && w.length >= 3 && w !in STOP && w !in PARTICLES && !isDecimal(w)) out += part + w
+            }
         }
-        return TOKEN.findAll(t).map { it.value.lowercase().replace("ß", "ss") to it.value[0].isLowerCase() }.toList()
+        return out
     }
 
     fun rawTokens(text: String): List<String> = words(text).map { it.first }
@@ -234,7 +299,12 @@ object Belege {
                 out += Token(n.toString(), true, false)
                 continue
             }
-            out += Token(stem(w, low), false, afterHonorific || w in names)
+            val st = stem(w, low)
+            out += Token(SYN[st] ?: st, false, afterHonorific || w in names)
+        }
+        for (w in separable(text)) {
+            val st = stem(w, true)
+            out += Token(SYN[st] ?: st, false, false)
         }
         return out
     }
@@ -243,10 +313,32 @@ object Belege {
     fun tokenStrings(text: String): List<String> =
         tokens(text).map { (if (it.number) "#" else if (it.name) "@" else "") + it.stem }
 
+    /** Levenshtein-Abstand, abgebrochen über [limit] (dann limit + 1). */
+    private fun edits(a: String, b: String, limit: Int): Int {
+        if (kotlin.math.abs(a.length - b.length) > limit) return limit + 1
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            var low = cur[0]
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] != b[j - 1]) 1 else 0)
+                low = minOf(low, cur[j])
+            }
+            if (low > limit) return limit + 1
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
     private fun match(q: String, d: String): Double {
         if (q == d) return 1.0
-        if (q.length >= 5 && d.length >= 5 && !isDecimal(q) && !isDecimal(d) &&
-            (d.startsWith(q) || q.startsWith(d) || d.endsWith(q) || q.endsWith(d))) return PARTIAL
+        if (q.length >= 5 && d.length >= 5 && !isDecimal(q) && !isDecimal(d)) {
+            if (d.startsWith(q) || q.startsWith(d) || d.endsWith(q) || q.endsWith(d)) return PARTIAL
+            val short = minOf(q.length, d.length)
+            val limit = if (short >= FUZZY_TWO) 2 else 1
+            if (short >= FUZZY_MIN && edits(q, d, limit) <= limit) return PARTIAL
+        }
         return 0.0
     }
 
@@ -255,16 +347,41 @@ object Belege {
 
     // ------------------------------------------------------------------ Ausrichtung
 
-    /** Index über die Redebeiträge einer Besprechung (wie Aligner in belege.py). */
-    class Aligner(segments: List<String>, names: List<String> = emptyList()) {
+    private val ADDRESS = Regex(
+        "(?:^|[,.!?:;] *)(?:danke|vielen dank|thanks|thank you)?[, ]*(?:frau|herr|herrn|ms|mr|mrs|dr)\\.? +" +
+            "([\\p{L}\\p{N}]+)(?= *[,?!.])", RegexOption.IGNORE_CASE,
+    )
+
+    private fun nameStems(name: String): Set<String> =
+        rawTokens(name).filter { it.length >= 2 && it !in STOP && !isDecimal(it) && it != "person" }.map { stem(it) }.toSet()
+
+    /** Stämme der Namen, die im Beitrag nur angesprochen werden (Anrede am Satzanfang, danach Satzzeichen). */
+    private fun addressed(segment: String): Set<String> {
+        val found = ADDRESS.findAll(norm(segment)).map { stem(it.groupValues[1].lowercase().replace("ß", "ss")) }.toSet()
+        if (found.isEmpty()) return emptySet()
+        val count = HashMap<String, Int>()
+        for ((w, _) in words(segment)) {
+            val st = stem(w)
+            if (st in found) count[st] = (count[st] ?: 0) + 1
+        }
+        return found.filter { (count[it] ?: 0) == 1 }.toSet()
+    }
+
+    /**
+     * Index über die Redebeiträge einer Besprechung (wie Aligner in belege.py).
+     * [speakers]: Name der sprechenden Person je Beitrag („ich mache das“ belegt einen Satz über sie).
+     */
+    class Aligner(segments: List<String>, names: List<String> = emptyList(), speakers: List<String>? = null) {
         val names: Set<String>
         private val docs: List<List<String>>
+        private val addressedNames: List<Set<String>>
+        private val speakerNames: List<Set<String>>
         private val n = segments.size
         private val dfCache = HashMap<String, Int>()
 
         init {
             val set = HashSet<String>()
-            for (nm in names) for (w in rawTokens(nm)) {
+            for (nm in names + speakers.orEmpty()) for (w in rawTokens(nm)) {
                 if (w.length >= 2 && w !in STOP && !isDecimal(w) && w != "person") set += w
             }
             for (s in segments) {
@@ -275,12 +392,14 @@ object Belege {
             }
             this.names = set
             docs = segments.map { s -> tokens(s, set).map { it.stem }.toSortedSet().toList() }
+            addressedNames = segments.map { addressed(it) }
+            speakerNames = segments.indices.map { i -> speakers?.getOrNull(i)?.let { nameStems(it) } ?: emptySet() }
         }
 
         private fun df(q: String): Int = dfCache.getOrPut(q) { docs.count { d -> d.any { match(q, it) > 0 } } }
         private fun idf(df: Int): Double = ln(1.0 + (n - df + 0.5) / (df + 0.5))
 
-        private fun segMatch(q: String, i: Int): Double {
+        private fun segMatch(q: String, i: Int, name: Boolean): Double {
             var best = 0.0
             for (x in docs[i]) {
                 val m = match(q, x)
@@ -289,6 +408,8 @@ object Belege {
                     if (best >= 1.0) break
                 }
             }
+            if (best >= 1.0 && q in addressedNames[i]) return PARTIAL
+            if (name && best < SPEAKER_MATCH && q in speakerNames[i]) return SPEAKER_MATCH
             return best
         }
 
@@ -308,8 +429,9 @@ object Belege {
                 else idf(df) * (if (t.number || t.name) NAME_BOOST else 1.0)
             }
             val total = weights.sum()
-            val need = minOf(q.size, 2)
-            val matches = (0 until n).map { i -> q.map { segMatch(it.stem, i) } }
+            // allgemeine Tätigkeitswörter („durchführen“) zählen nicht als eigener Treffer
+            val need = maxOf(1, minOf(q.count { it.stem !in GENERIC }, 2))
+            val matches = (0 until n).map { i -> q.map { segMatch(it.stem, i, it.name) } }
 
             fun score(i: Int, mask: List<Boolean>? = null): Pair<Long, Int> {
                 var got = 0.0
@@ -332,9 +454,15 @@ object Belege {
                 if (boost != null && boost > 0) s = minOf(quant(1.0), quant(s / 1_000_000.0 * boost))
                 if (s > bestS) { best = i; bestS = s }
             }
-            if (best < 0 || bestS < quant(MIN_COVERAGE)) return emptyList()
-            val refs = mutableListOf(best)
-            var covered = matches[best].map { it >= PARTIAL }
+            val refs = mutableListOf<Int>()
+            if (best >= 0 && bestS >= quant(MIN_COVERAGE)) {
+                refs += best
+            } else {
+                if (q.size >= PAIR_MIN_WORDS) refs += pair(matches, weights, total)
+                if (refs.isEmpty()) return emptyList()
+                best = refs[0]
+            }
+            var covered = q.indices.map { k -> refs.any { r -> matches[r][k] >= PARTIAL } }
             while (refs.size < MAX_REFS) {
                 var cand = -1
                 var candS = -1L
@@ -348,6 +476,41 @@ object Belege {
                 covered = covered.zip(matches[cand]) { c, m -> c || m >= PARTIAL }
             }
             return refs
+        }
+
+        /** Zwei nahe Beiträge, die den Satz erst zusammen decken (je mindestens ein eigener Treffer). */
+        private fun pair(matches: List<List<Double>>, weights: List<Double>, total: Double): List<Int> {
+            var best = emptyList<Int>()
+            var bestS = -1L
+            for (i in 0 until n) {
+                for (j in i + 1 until minOf(n, i + NEIGHBOURHOOD + 1)) {
+                    var got = 0.0
+                    var hits = 0
+                    var ownI = 0
+                    var ownJ = 0
+                    for (k in weights.indices) {
+                        val a = matches[i][k]
+                        val b = matches[j][k]
+                        val m = maxOf(a, b)
+                        if (m > 0) got += weights[k] * m
+                        if (m >= PARTIAL) {
+                            hits++
+                            if (a >= PARTIAL && b < PARTIAL) ownI++
+                            if (b >= PARTIAL && a < PARTIAL) ownJ++
+                        }
+                    }
+                    val s = quant(got / total)
+                    if (hits < maxOf(3, (weights.size + 1) / 2) || ownI == 0 || ownJ == 0 || s < quant(PAIR_COVERAGE)) continue
+                    if (s > bestS) {
+                        var si = 0.0
+                        var sj = 0.0
+                        for (k in weights.indices) { si += weights[k] * matches[i][k]; sj += weights[k] * matches[j][k] }
+                        best = if (quant(si) >= quant(sj)) listOf(i, j) else listOf(j, i)
+                        bestS = s
+                    }
+                }
+            }
+            return best
         }
 
         fun align(text: String, prior: Map<Int, Double> = emptyMap()): List<List<Int>?> =
@@ -411,7 +574,7 @@ object Belege {
     fun compute(m: Meeting): Evidence? {
         val its = items(m)
         if (m.segments.isEmpty() || its.isEmpty()) return null
-        val al = Aligner(m.segments.map { it.text }, namesOf(m))
+        val al = Aligner(m.segments.map { it.text }, namesOf(m), m.segments.map { m.speakerName(it.speakerId) })
         return Evidence(its.associate { it.key to ItemEvidence(textHash(it.text), al.align(it.text, it.prior)) })
     }
 
@@ -430,7 +593,7 @@ object Belege {
                 out[it.key] = e.sentences.map { s -> s?.filter { r -> r in 0 until n } }
                 continue
             }
-            val a = al ?: Aligner(m.segments.map { s -> s.text }, namesOf(m)).also { a -> al = a }
+            val a = al ?: Aligner(m.segments.map { s -> s.text }, namesOf(m), m.segments.map { s -> m.speakerName(s.speakerId) }).also { a -> al = a }
             out[it.key] = a.align(it.text, it.prior)
         }
         return out
