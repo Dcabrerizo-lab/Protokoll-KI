@@ -3,6 +3,7 @@ package de.protokollki.engine
 import de.protokollki.data.Meeting
 import de.protokollki.data.Segment
 import de.protokollki.data.Speaker
+import de.protokollki.data.TaskItem
 import de.protokollki.data.meetingFromJson
 import de.protokollki.data.toJson
 import org.junit.Assert.assertEquals
@@ -179,5 +180,86 @@ class SprachenTest {
         val back = meetingFromJson(m.toJson())
         assertEquals(listOf(Lang.TR), back.otherSpokenLangs)
         assertFalse(meetingFromJson(Meeting(id = "m4", title = "T", createdAt = monday, audioFile = "/a.wav").toJson()).toJson().has("spokenLanguages"))
+    }
+
+    // ------------------------------------------------------------ Fremdsprachige Namen, abgeschriebene Aufgaben
+
+    private val turkishOneSpeaker = listOf(
+        Segment(0, 0f, 24f, "Günaydın Yılmaz Bey, Aralık ayının nöbet planına kısaca bakalım. O nöbetleri ben alırım. " +
+            "Planı tamamlayıp Çarşamba'ya kadar panoya asabilir misiniz? Evet, Çarşamba'ya kadar asarım."),
+    )
+
+    @Test
+    fun foreignAddressGivesSpeakerNames() {
+        val pl = listOf(
+            Segment(0, 0f, 4f, "Dzień dobry, Pani Nowak, krótko o grafiku dyżurów na grudzień."),
+            Segment(1, 4.5f, 8f, "Oczywiście, w drugim tygodniu brakuje mi jeszcze dwóch nocnych dyżurów."),
+            Segment(0, 8.5f, 12f, "Czy może Pani dokończyć grafik i wywiesić go do środy?"),
+        )
+        assertEquals(mapOf(1 to "Pani Nowak"), ForeignNames.speakerNames(pl))
+        assertEquals(listOf("Yılmaz Bey"), ForeignNames.addressedAll(turkishOneSpeaker))
+        assertEquals(listOf("Mrs Brown"), ForeignNames.addressed("Thank you, Mrs Brown."))
+        assertEquals("Yılmaz", ForeignNames.surname("Yılmaz Bey"))
+        // kleingeschriebene Höflichkeitsform ist kein Name
+        assertTrue(ForeignNames.addressed("Czy może pani dokończyć grafik?").isEmpty())
+        // Sprecherbezeichnung mit bekanntem Namen; Bezeichnung ohne Sprecher -> einziger angeredeter Name
+        assertEquals("Pani Nowak", ForeignNames.owner("Person 2", "Grafik fertigstellen", pl, mapOf(1 to "Pani Nowak")))
+        assertEquals("Yılmaz Bey", ForeignNames.owner("Person 2", "Plan aushängen", turkishOneSpeaker, emptyMap()))
+        assertEquals("Person 1", ForeignNames.owner("Person 1", "Nachtdienste übernehmen", turkishOneSpeaker, emptyMap()))
+        assertEquals("Yılmaz Bey", ForeignNames.owner("offen", "Yılmaz hängt den Plan aus", turkishOneSpeaker, emptyMap()))
+    }
+
+    @Test
+    fun polishTranscriptOwnerFromAddress() {
+        val pl = listOf(
+            Segment(0, 0f, 4f, "Dzień dobry, Pani Nowak, krótko o grafiku dyżurów na grudzień."),
+            Segment(1, 4.5f, 8f, "Oczywiście, w drugim tygodniu brakuje mi jeszcze dwóch nocnych dyżurów."),
+            Segment(0, 8.5f, 12f, "Czy może Pani dokończyć grafik i wywiesić go do środy?"),
+            Segment(1, 12.5f, 15f, "Tak, do środy będzie wywieszony."),
+        )
+        val model = FakeModel("""{"zusammenfassung": "", "themen": [], "beschluesse": [], "offene_punkte": [],
+            "aufgaben": [{"aufgabe": "Grafik fertigstellen und aushängen [2]", "verantwortlich": "Person 2", "frist": "Mittwoch"}],
+            "erledigte_aufgaben": [], "sensible_daten": []}""")
+        val r = ProtocolGenerator(model, language = Lang.DE, spoken = Lang.PL)
+            .generate("Dienstplan", monday, pl, listOf(Speaker(0, "Person 1"), Speaker(1, "Person 2")), wantSummary = true) { _, _ -> true }
+        // im Prompt steht der Name statt der Bezeichnung, die Aufgabe bekommt ihn
+        assertTrue(model.prompts[0].contains("Pani Nowak: Oczywiście"))
+        assertEquals("Pani Nowak", r.tasks.single().owner)
+    }
+
+    @Test
+    fun copiedOpenTasksOfOtherMeetingAreDropped() {
+        // Modell schreibt die offenen Aufgaben einer früheren (polnischen) Besprechung ab, auch beim Nachfassen
+        val copied = """{"zusammenfassung": "Nöbetplanung.", "themen": [{"titel": "Nöbetplanung", "punkte": ["Plan bis Mittwoch. [0]"]}],
+            "beschluesse": [], "offene_punkte": [],
+            "aufgaben": [{"aufgabe": "Erledigen der Grafik und Aushängen am Freitagnachmittag [0]", "verantwortlich": "Person 2", "frist": "Freitag"},
+                         {"aufgabe": "Organisieren des Späthandlings am 8. Grudnia", "verantwortlich": "Person 2", "frist": "offen"}],
+            "erledigte_aufgaben": [], "sensible_daten": []}"""
+        val open = listOf(
+            ProtocolGenerator.OpenTask("A1", "t1", "pl", "Erledigen der Grafik und Aushängen am Freitagnachmittag", "Person 2"),
+            ProtocolGenerator.OpenTask("A2", "t2", "pl", "Organisieren des Späthandlings am 8. Grudnia", "Person 2"),
+        )
+        val model = FakeModel(copied)
+        val r = ProtocolGenerator(model, language = Lang.DE, spoken = Lang.TR)
+            .generate("Nöbet", monday, turkishOneSpeaker, listOf(Speaker(0, "Person 1")), wantSummary = true,
+                openTasks = open) { _, _ -> true }
+        assertTrue(r.tasks.joinToString { it.text }, r.tasks.none { it.text.contains("Grafik") || it.text.contains("Grudnia") })
+        assertTrue(model.prompts.size >= 2)   // gezielt nachgefasst, Abschriften auch dort verworfen
+        // Deutsche Folgesitzung: dieselbe Aufgabe mit Beleg im Gespräch bleibt
+        val de = listOf(Segment(0, 0f, 5f, "Frau Kurz, erledigen Sie bitte die Grafik und das Aushängen bis Freitagnachmittag?"))
+        val kept = TaskItem("Erledigen der Grafik und Aushängen am Freitagnachmittag", ref = 0)
+        assertFalse(ProtocolGenerator.isCopiedOpenTask(kept, open, de))
+        assertTrue(ProtocolGenerator.isCopiedOpenTask(kept, open, turkishOneSpeaker))
+    }
+
+    @Test
+    fun openTaskCandidatesOnlyFromSameLanguage() {
+        val pl = Meeting(id = "a", title = "A", createdAt = monday, audioFile = "/a.wav", language = "pl")
+        val tr = Meeting(id = "b", title = "B", createdAt = monday + 1, audioFile = "/b.wav", language = "tr")
+        val de = Meeting(id = "c", title = "C", createdAt = monday + 2, audioFile = "/c.wav", language = "de")
+        val auto = Meeting(id = "d", title = "D", createdAt = monday + 3, audioFile = "/d.wav", language = "auto")
+        assertFalse(de.protokollki.data.TaskTracker.sameLanguage(pl, tr))
+        assertTrue(de.protokollki.data.TaskTracker.sameLanguage(de, auto))
+        assertTrue(de.protokollki.data.TaskTracker.sameLanguage(tr, tr.copy(id = "e")))
     }
 }

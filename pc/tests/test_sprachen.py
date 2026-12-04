@@ -96,3 +96,70 @@ def test_meeting_json_keeps_spoken_languages():
     back = meeting_from_json(meeting_to_json(m))
     assert back.spoken_languages == ["de", "tr"]
     assert "spokenLanguages" not in meeting_to_json(Meeting(id="m2", title="T", created_at=1, audio_file="/a.wav"))
+
+
+# ------------------------------------------------------------------ Fremdsprachige Namen, abgeschriebene Aufgaben
+
+class AnswerModel(RecordingModel):
+    def __init__(self, answer):
+        super().__init__()
+        self.answer = answer
+
+    def complete(self, system, user, max_tokens, temperature, grammar, progress):
+        self.calls.append(user)
+        return self.answer
+
+
+PL = [Segment(0, 0.0, 4.0, "Dzień dobry, Pani Nowak, krótko o grafiku dyżurów na grudzień."),
+      Segment(1, 4.5, 8.0, "Oczywiście, w drugim tygodniu brakuje mi jeszcze dwóch nocnych dyżurów."),
+      Segment(0, 8.5, 12.0, "Czy może Pani dokończyć grafik i wywiesić go do środy?"),
+      Segment(1, 12.5, 15.0, "Tak, do środy będzie wywieszony.")]
+TR1 = [Segment(0, 0.0, 24.0, "Günaydın Yılmaz Bey, Aralık ayının nöbet planına kısaca bakalım. O nöbetleri ben alırım. "
+                             "Planı tamamlayıp Çarşamba'ya kadar panoya asabilir misiniz? Evet, Çarşamba'ya kadar asarım.")]
+
+
+def test_foreign_address_names():
+    from pkpc import fremdnamen as fn
+    assert fn.speaker_names(PL) == {1: "Pani Nowak"}
+    assert fn.addressed_all(TR1) == ["Yılmaz Bey"]
+    assert fn.addressed("Thank you, Mrs Brown.") == ["Mrs Brown"]
+    assert fn.addressed("Czy może pani dokończyć grafik?") == []
+    assert fn.surname("Yılmaz Bey") == "Yılmaz"
+    assert fn.owner("Person 2", "Plan aushängen", TR1, {}) == "Yılmaz Bey"
+    assert fn.owner("Person 1", "Nachtdienste übernehmen", TR1, {}) == "Person 1"
+    assert fn.owner("offen", "Yılmaz hängt den Plan aus", TR1, {}) == "Yılmaz Bey"
+
+
+def test_polish_owner_from_address():
+    model = AnswerModel('{"zusammenfassung":"","themen":[],"beschluesse":[],"offene_punkte":[],"aufgaben":[{"aufgabe":'
+                        '"Grafik fertigstellen und aushängen [2]","verantwortlich":"Person 2","frist":"Mittwoch"}],'
+                        '"erledigte_aufgaben":[],"sensible_daten":[]}')
+    res = g.ProtocolGenerator(model, language="de", spoken="pl").generate(
+        "Dienstplan", 1795392000000, PL, [Speaker(0, "Person 1"), Speaker(1, "Person 2")], True)
+    assert "Pani Nowak: Oczywiście" in model.calls[0]
+    assert [t.owner for t in res.tasks] == ["Pani Nowak"]
+
+
+def test_copied_open_tasks_of_other_meeting_are_dropped():
+    copied = ('{"zusammenfassung":"Nöbetplanung.","themen":[{"titel":"Nöbetplanung","punkte":["Plan. [0]"]}],'
+              '"beschluesse":[],"offene_punkte":[],"aufgaben":['
+              '{"aufgabe":"Erledigen der Grafik und Aushängen am Freitagnachmittag [0]","verantwortlich":"Person 2","frist":"Freitag"},'
+              '{"aufgabe":"Organisieren des Späthandlings am 8. Grudnia","verantwortlich":"Person 2","frist":"offen"}],'
+              '"erledigte_aufgaben":[],"sensible_daten":[]}')
+    opens = [g.OpenTask("A1", "t1", "pl", "Erledigen der Grafik und Aushängen am Freitagnachmittag", "Person 2"),
+             g.OpenTask("A2", "t2", "pl", "Organisieren des Späthandlings am 8. Grudnia", "Person 2")]
+    model = AnswerModel(copied)
+    res = g.ProtocolGenerator(model, language="de", spoken="tr").generate(
+        "Nöbet", 1795392000000, TR1, [Speaker(0, "Person 1")], True, open_tasks=opens)
+    assert res.tasks == []
+    assert "Im Gespräch angeredet: Yılmaz Bey" in model.calls[0]
+    # deutsche Folgesitzung: dieselbe Aufgabe mit Beleg im Gespräch bleibt
+    de = [Segment(0, 0, 5, "Frau Kurz, erledigen Sie bitte die Grafik und das Aushängen bis Freitagnachmittag?")]
+    kept = g.TaskItem("Erledigen der Grafik und Aushängen am Freitagnachmittag", ref=0)
+    assert not g.is_copied_open_task(kept, opens, de)
+    assert g.is_copied_open_task(kept, opens, TR1)
+
+
+def test_open_task_candidates_only_same_language():
+    assert not core._same_language("pl", "tr")
+    assert core._same_language("auto", "de") and core._same_language("", "de") and core._same_language("pt-BR", "pt")

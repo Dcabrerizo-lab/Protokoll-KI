@@ -13,6 +13,7 @@ from typing import Callable, Protocol
 
 from . import dates
 from . import context
+from . import fremdnamen
 from .model import MeetingNote, Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
 from .templates import CustomTemplate, Section, clean_title
 
@@ -268,9 +269,14 @@ class ProtocolGenerator:
             return english.generate(self, title, date_millis, segments, speakers, want_summary, agenda, open_tasks,
                                     template, vocabulary, custom, progress, highlights or [], notes)
         names = {s.id: s.name for s in speakers}
+        cross = self.language == "de" and (self.spoken not in ("de", "en", "", "auto")
+                                           or any(x != "de" for x in self.also_spoken))
+        # Fremdsprachiges Transkript: Sprecherbezeichnungen mit Namen aus direkter Anrede ("Pani Nowak")
+        known = {k: v for k, v in fremdnamen.speaker_names(segments).items()
+                 if re.fullmatch(r"Person \d+", names.get(k, "Person")) or k not in names} if cross else {}
 
         def name_of(i: int) -> str:
-            return names.get(i, f"Person {i + 1}")
+            return known.get(i) or names.get(i, f"Person {i + 1}")
 
         # Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
         marked = highlighted_segments(segments, highlights or [])
@@ -298,9 +304,12 @@ class ProtocolGenerator:
         block = context.prompt_block(notes, segments, "de")
         if block:
             header += "\n" + block
-        if self.language == "de" and (self.spoken not in ("de", "en", "", "auto")
-                                      or any(x != "de" for x in self.also_spoken)):
+        if cross:
             header += "\n" + cross_language_rule(self.spoken, self.also_spoken)
+            # Angeredete Personen ohne eigene Sprecherbezeichnung: als mögliche Verantwortliche
+            extra = [n for n in fremdnamen.addressed_all(segments) if all(n.lower() != k.lower() for k in known.values())]
+            if extra:
+                header += "\nIm Gespräch angeredet: " + ", ".join(extra)
         header = header.rstrip()
         head = template_head(custom_rule(custom) if custom is not None else None, header)
 
@@ -407,6 +416,12 @@ class ProtocolGenerator:
                 if t.ref < 0:
                     t.ref = locate_ref(t.text, segments)
                 t.owner = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
+                if cross:
+                    t.owner = fremdnamen.owner(t.owner, t.text, segments, known)
+                # Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript (auch beim
+                # gezielten Nachfassen): wird schon als offen geführt
+                if is_copied_open_task(t, open_tasks, segments):
+                    continue
                 tasks.append(t)
         done_keys: dict[str, int] = {}
         for r in raws:
@@ -498,6 +513,18 @@ _STOP = {"bitte", "sich", "sind", "wird", "werden", "noch", "dann", "auch", "ein
 
 def _words(t: str) -> set[str]:
     return {w[:6] for w in _WORD.findall(t.lower()) if w[:6] not in _STOP}
+
+
+def _content_words(t: str) -> set[str]:
+    return _words(ADDRESS.sub(" ", t))
+
+
+def is_copied_open_task(t: TaskItem, open_tasks: list, segments: list[Segment]) -> bool:
+    """Fast wortgleich mit einer offenen Aufgabe (zwei gemeinsame Wörter) und ohne Grundlage im Transkript: kein
+    Beleg, oder der Beleg teilt keine zwei Wörter (auch Namen, Zahlen) mit ihr. Sprachunabhängig (wie die App)."""
+    if not any(len(_words(o.text) & _words(t.text)) >= 2 for o in open_tasks):
+        return False
+    return not (0 <= t.ref < len(segments)) or len(_content_words(t.text) & _content_words(segments[t.ref].text)) < 2
 
 
 def locate_ref(task_text: str, segments: list[Segment]) -> int:

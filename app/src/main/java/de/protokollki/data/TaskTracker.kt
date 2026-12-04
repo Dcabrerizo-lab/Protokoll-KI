@@ -44,10 +44,17 @@ object TaskTracker {
      * Offene Aufgaben aus früheren Besprechungen, die in einer neuen Besprechung
      * abgeglichen werden sollen (max. [limit], aus den letzten [days] Tagen).
      */
+    /** Gleiche Besprechungssprache (bei Sprachwechsel: gleiche Hauptsprache; „automatisch“ zählt als Deutsch). */
+    internal fun sameLanguage(a: Meeting, b: Meeting): Boolean =
+        de.protokollki.engine.Lang.of(a.language) == de.protokollki.engine.Lang.of(b.language)
+
     fun candidatesFor(meeting: Meeting, limit: Int = 20, days: Int = 90): List<Pair<Meeting, TaskItem>> {
         val from = meeting.createdAt - days * 24L * 3600 * 1000
         return openTasks()
             .filter { (m, _) -> m.id != meeting.id && m.createdAt < meeting.createdAt && m.createdAt >= from }
+            // Nur Besprechungen in derselben Sprache: Aufgaben einer polnischen Besprechung gehören nicht in eine
+            // türkische (kleine Modelle schreiben angebotene offene Aufgaben sonst einfach ab)
+            .filter { (m, _) -> sameLanguage(m, meeting) }
             .take(limit)
     }
 }

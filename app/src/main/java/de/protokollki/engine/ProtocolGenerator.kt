@@ -106,7 +106,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val names = speakers.associate { it.id to it.name }
         // Sprecherbezeichnungen ("Person 2"), deren Name aus direkter Anrede eindeutig folgt, mit Namen zeigen:
         // das Modell ordnet Aufgaben dann richtig zu ("[4] Frau Becker: Ja, das mache ich.")
-        val known = TranscriptRules.speakerNames(segments)
+        // Fremdsprachiges Transkript: zusätzlich Anrede in anderen Sprachen ("Pani Nowak", "Yılmaz Bey")
+        val known = (if (crossLingual) ForeignNames.speakerNames(segments) + TranscriptRules.speakerNames(segments)
+        else TranscriptRules.speakerNames(segments))
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
         fun nameOf(id: Int) = known[id] ?: names[id] ?: "Person ${id + 1}"
         // Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
@@ -134,7 +136,12 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             }
             // Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
             MeetingContext.promptBlock(notes, segments, Lang.DE).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
-            if (crossLingual) append("\n").append(crossLingualRule(spoken, alsoSpoken))
+            if (crossLingual) {
+                append("\n").append(crossLingualRule(spoken, alsoSpoken))
+                // Angeredete Personen ohne eigene Sprecherbezeichnung (z. B. Sprecher zusammengelegt): als mögliche Verantwortliche
+                ForeignNames.addressedAll(segments).filter { n -> known.values.none { it.equals(n, true) } }
+                    .takeIf { it.isNotEmpty() }?.let { append("\nIm Gespräch angeredet: ").append(it.joinToString(", ")) }
+            }
         }.trimEnd()
         val head = templateHead(custom?.let { customRule(it) }, header)
 
@@ -207,17 +214,19 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             .map { t -> t.copy(due = if (crossLingual) crossLingualDue(t.due) else checkDue(t, segments, meetingDate)) }
             .map { it.copy(due = DateResolver.resolve(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
+            .map { if (crossLingual) it.copy(owner = ForeignNames.owner(it.owner, it.text, segments, known)) else it }
+        // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
+        // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
+        // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht. Gilt auch
+        // für das gezielte Nachfassen unten (dort wurden Abschriften früher nicht verworfen).
+        fun copied(t: TaskItem) = isCopiedOpenTask(t, openTasks, segments)
         // Einzelne Wörter ("Verschiedenes") sind keine Aufgaben
         var tasks = refine(raws.flatMap { r -> runCatching { parseTasks(r, n) }.getOrDefault(emptyList()) }
             .filter { it.text.trim().contains(' ') && !TranscriptRules.procedural(it.text) && !TOPIC_LIKE(it.text) })
             // Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
             .filterNot { t -> t.ref in segments.indices && commitments.none { it.ref == t.ref } &&
                 TranscriptRules.reportedDone(t.text, segments[t.ref].text) }
-            // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
-            // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
-            // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht.
-            .filterNot { t -> openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
-                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2) }
+            .filterNot(::copied)
 
         // Aufgaben-Nachfassen ohne zusätzliche Modellrunde: Zusagen und Aufträge im Transkript, die keine
         // Aufgabe abdeckt (kleine Modelle übersehen sie oft), werden regelbasiert als Aufgabe formuliert.
@@ -238,7 +247,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 val r = model.completeCached(SYSTEM, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tasksGrammar, null,
                     fixedPart(TASKS_PROMPT, extras))
                 raws += r
-                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList()))
+                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList())).filterNot(::copied)
             }
         }
         val doneKeys = mutableMapOf<String, Int>()
@@ -609,6 +618,16 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * Beleg einer Aufgabe prüfen: fehlt er oder teilt er kein Wort mit der Aufgabe, den passendsten Beitrag
          * nehmen. Passt eine Zusage/ein Auftrag deutlich (zwei Wörter) und der Beleg enthält keinen, die Zusage.
          */
+        /**
+         * Aufgabe ist (fast) wortgleich mit einer offenen Aufgabe früherer Besprechungen (zwei gemeinsame Wörter) und
+         * hat im aktuellen Transkript keine Grundlage: kein Beleg, oder der Beleg teilt keine zwei Wörter (auch Namen,
+         * Zahlen) mit ihr. Sprachunabhängig: eine abgeschriebene deutsche Aufgabe passt nicht zu einem fremdsprachigen
+         * Beleg.
+         */
+        internal fun isCopiedOpenTask(t: TaskItem, openTasks: List<OpenTask>, segments: List<Segment>): Boolean =
+            openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
+                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2)
+
         internal fun checkRef(taskText: String, ref: Int, segments: List<Segment>,
                               commitments: List<TranscriptRules.Commitment> = emptyList()): Int {
             val own = if (ref in segments.indices) (words(taskText) intersect words(segments[ref].text)).size else 0

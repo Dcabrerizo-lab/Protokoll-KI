@@ -147,10 +147,12 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
             .map { t -> t.copy(due = if (outLang == Lang.EN) checkDue(t, segments) else t.due.trim().ifEmpty { "offen" }) }
             .map { it.copy(due = EnglishRules.resolveDate(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
+        // Abschrift einer offenen Aufgabe ohne Grundlage im Transkript (auch beim gezielten Nachfassen unten)
+        fun copied(t: TaskItem) = openTasks.any { (EnglishRules.contentWords(it.text) intersect EnglishRules.contentWords(t.text)).size >= 2 } &&
+            (t.ref !in segments.indices || (EnglishRules.contentWords(t.text) intersect EnglishRules.contentWords(segments[t.ref].text)).size < 2)
         var tasks = refine(raws.flatMap { r -> runCatching { parseTasks(r, n) }.getOrDefault(emptyList()) }
             .filter { it.text.trim().contains(' ') && !PROCEDURAL.containsMatchIn(it.text) })
-            .filterNot { t -> openTasks.any { (EnglishRules.contentWords(it.text) intersect EnglishRules.contentWords(t.text)).size >= 2 } &&
-                (t.ref !in segments.indices || (EnglishRules.contentWords(t.text) intersect EnglishRules.contentWords(segments[t.ref].text)).size < 2) }
+            .filterNot(::copied)
 
         // Zusagen und Aufträge, die keine Aufgabe abdeckt, regelbasiert ergänzen (wie im Deutschen)
         val pending = commitments.filter { c -> tasks.none { covers(it, c) } }
@@ -172,7 +174,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                 val r = model.completeCached(system, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tGrammar, null,
                     ProtocolGenerator.fixedPart(TASKS_PROMPT, extras))
                 raws += r
-                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList()))
+                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList())).filterNot(::copied)
             }
         }
         val doneKeys = mutableMapOf<String, Int>()

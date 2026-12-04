@@ -22,6 +22,14 @@ from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_jso
 log = logging.getLogger("pkpc")
 
 
+def _same_language(a: str | None, b: str | None) -> bool:
+    """Gleiche Besprechungssprache; „automatisch“, leer und Regionsangaben wie die App ("auto" zählt als Deutsch)."""
+    def norm(c):
+        c = (c or "de").lower().replace("_", "-").split("-")[0]
+        return "de" if c in ("", "auto") else c
+    return norm(a) == norm(b)
+
+
 # ------------------------------------------------------------------ Einstellungen
 
 @dataclass
@@ -192,6 +200,9 @@ class Library:
         out = []
         for m in self.all():
             if m.id == meeting.id or not (start <= m.created_at < meeting.created_at):
+                continue
+            # nur Besprechungen derselben Sprache (Aufgaben einer polnischen Besprechung gehören nicht in eine türkische)
+            if not _same_language(m.language, meeting.language):
                 continue
             out += [(m, t) for t in m.tasks if not t.done]
         return out[:limit]
