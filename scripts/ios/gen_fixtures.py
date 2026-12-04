@@ -379,7 +379,8 @@ def fx_align() -> dict:
             return None
         k = tr.speaker_at((a + b) / 2, turns)
         noise = np.array([np.sin(a * 7.1), np.cos(b * 3.3), np.sin(a + b), np.cos(a * b)]) * 0.35
-        return (base[k if (int(a * 10) % 5) else (k + 1) % 4] + noise).tolist()
+        # auf 12 Stellen gerundet: cos/sin unterscheiden sich je nach System in der letzten Stelle (Windows)
+        return [round(x, 12) for x in (base[k if (int(a * 10) % 5) else (k + 1) % 4] + noise).tolist()]
     emb_log = {}
 
     def embed_logged(a, b):
