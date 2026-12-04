@@ -52,6 +52,7 @@ from pathlib import Path
 
 from . import __version__, catalog, core, package
 from . import templates as tpl
+from . import hausanbindung            # Anbindungen und Meeting-Bot (eigene Module)
 from .llm import LocalLlm as _RealLlm   # vor jedem Austausch in HausProcessor._summarize
 from .paths import app_data
 
@@ -502,6 +503,7 @@ class HausProcessor(core.Processor):
     def __init__(self, lib, settings, docs, model_set: catalog.ModelSet):
         self._set = model_set
         self._warm = _WarmLlm()
+        self.before_summary: dict = {}      # Besprechung → Schritt vor der Zusammenfassung (Meeting-Bot: Namen)
         super().__init__(lib, settings, docs)
 
     def model_set(self):
@@ -523,6 +525,12 @@ class HausProcessor(core.Processor):
 
     def _summarize(self, mid, s, keep_edits=False):
         from . import llm
+        hook = self.before_summary.pop(mid, None)
+        if hook is not None:
+            try:
+                hook(mid)
+            except Exception:  # noqa: BLE001  Zugabe, das Protokoll entsteht trotzdem
+                log.warning("Schritt vor der Zusammenfassung übersprungen", exc_info=True)
         real_cls = llm.LocalLlm
         llm.LocalLlm = lambda path, ctx, no_think=False, **_: self._warm.get(path, ctx, no_think)
         try:
@@ -941,6 +949,7 @@ class Haus:
         self.urls: list[str] = []
         self.started = time.time()
         self.downloader = catalog.Downloader()
+        hausanbindung.attach(self)
 
     def info(self) -> dict:
         s = self.jobs.model_set
@@ -1003,6 +1012,8 @@ def make_handler(haus: Haus):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "GET", p, q):
+                return
             if p in ("", "/health"):
                 return self._json(200, {"ok": True})
             if p == f"{API}/info":
@@ -1046,6 +1057,8 @@ def make_handler(haus: Haus):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "POST", p, q):
+                return
             try:
                 if p == f"{API}/pair":
                     b = self._body_json()
@@ -1142,7 +1155,10 @@ def make_handler(haus: Haus):
             return self._err(404, "Unbekannt")
 
         def do_DELETE(self):  # noqa: N802
-            p = urllib.parse.urlparse(self.path).path.rstrip("/")
+            u = urllib.parse.urlparse(self.path)
+            p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "DELETE", p, urllib.parse.parse_qs(u.query)):
+                return
             if p.startswith(f"{API}/jobs/"):
                 did = self._device()
                 if not did:
@@ -1239,6 +1255,7 @@ Verwaltung sieht nicht, welches Gerät sendet. Grenze: Während der Auswertung l
 Arbeitsspeicher des Servers.</p>{groups}
 <p><input id="gname" placeholder="Name des Gremiums"> <button onclick="act('group',{{name:document.getElementById('gname').value}})">Gremium anlegen</button></p></section>
 {templates}
+{hausanbindung.admin_section(haus)}
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
 <script>const t=new URLSearchParams(location.search).get('t');
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
@@ -1320,6 +1337,8 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     haus.urls = [f"{scheme}://{a}:{real_port}" for a in addrs]
     extra = extra_urls(haus.cfg, real_port) if tls else []
     haus.urls += [u for u in extra if u not in haus.urls]
+    if extra and os.environ.get("PK_PUBLIC_ONLY") == "1":
+        haus.urls = list(extra)       # Container/Mietserver: interne Adressen gehören nicht in den Kopplungslink
     hosts = [urllib.parse.urlparse(u).hostname for u in extra]
     addrs = addrs + [h for h in hosts if h and h not in addrs]
     if tls:
@@ -1334,12 +1353,39 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     return srv
 
 
+def download_only(s: catalog.ModelSet) -> int:
+    """Lädt das Paket in PK_MODELS_DIR (fortsetzbar). 0 = vollständig, 1 = Fehler."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if catalog.is_installed(s):
+        log.info("Modelle %s sind vollständig.", s.id)
+        return 0
+    d = catalog.Downloader()
+    d.start(s)
+    time.sleep(0.2)
+    last = ""
+    while d.running:
+        snap = d.snapshot()
+        if snap["status"] != last:
+            last = snap["status"]
+            log.info("%s", last)
+        time.sleep(2)
+    if d.error or not catalog.is_installed(s):
+        log.error("%s", d.error or "Modelle unvollständig")
+        return 1
+    log.info("Modelle %s vollständig geladen.", s.id)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="protokoll-ki-hausserver", description=__doc__.split("\n")[0])
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8443)
     ap.add_argument("--no-download", action="store_true", help="Modelle nicht automatisch laden")
+    ap.add_argument("--download-only", action="store_true",
+                    help="nur die Modelle laden und beenden (Mietserver: gemeinsamer, danach schreibgeschützter Ordner)")
     a = ap.parse_args(argv)
+    if a.download_only:
+        return download_only(server_set())
     root = app_data() / "hausserver"
     root.mkdir(parents=True, exist_ok=True)
     os.chmod(root, 0o700)

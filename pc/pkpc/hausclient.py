@@ -195,3 +195,65 @@ class HausClient:
                 self.delete(job)
             except Exception:  # noqa: BLE001  Löschfrist auf dem Server greift ohnehin
                 pass
+
+
+# ------------------------------------------------------------ Anbindungen und Meeting-Bot (Hausserver ab 12/2026)
+
+def _client_ext():
+    """Methoden für Teilen und Meeting-Bot; ältere Server antworten mit 404 (dann ausblenden)."""
+
+    def connectors(self) -> dict:
+        """{"enabled", "targets": [{"id","label","levels","email","defaultRecipients","tasksOnly"}], …}."""
+        try:
+            return self._json("GET", "/api/v1/connectors")
+        except HausError:
+            return {"enabled": False, "targets": []}
+
+    def share(self, meeting_json: dict, targets: list[str], level: str = "ergebnis",
+              task_ids: list[str] | None = None, recipients: list[str] | None = None, note: str = "") -> dict:
+        """Teilen an Ziele des Servers; confirmed=True heißt: ein Mensch hat es gerade ausdrücklich ausgelöst."""
+        body = {"meeting": meeting_json, "targets": targets, "level": level, "confirmed": True,
+                "recipients": recipients or [], "note": note}
+        if task_ids is not None:
+            body["taskIds"] = task_ids
+        return self._json("POST", "/api/v1/share", body, ok=(202,))
+
+    def share_status(self, share_id: str) -> dict:
+        return self._json("GET", f"/api/v1/share/{share_id}")
+
+    def share_wait(self, *a, poll: float = 1.0, max_wait: float = 180, **kw) -> dict:
+        s = self.share(*a, **kw)
+        end = time.time() + max_wait
+        while not s.get("done") and time.time() < end:
+            time.sleep(poll)
+            s = self.share_status(s["shareId"])
+        return s
+
+    def bot(self) -> dict:
+        try:
+            return self._json("GET", "/api/v1/bot")
+        except HausError:
+            return {"enabled": False, "sessions": []}
+
+    def bot_send(self, url: str, title: str = "", start_ms: int | None = None, language: str = "de",
+                 key: bytes | None = None) -> dict:
+        import base64
+        body = json.dumps({"url": url, "title": title, "startAt": start_ms, "language": language}).encode()
+        extra = {"X-Job-Key": base64.urlsafe_b64encode(key).decode().rstrip("=")} if key else None
+        st, raw = self._req("POST", "/api/v1/bot/sessions", body, headers=extra)
+        data = json.loads(raw or b"{}")
+        if st != 201:
+            raise HausError(data.get("error") or f"Hausserver antwortet mit Fehler {st}")
+        return data
+
+    def bot_stop(self, session_id: str) -> dict:
+        return self._json("POST", f"/api/v1/bot/sessions/{session_id}/stop", {})
+
+    def bot_remove(self, session_id: str) -> None:
+        self._json("DELETE", f"/api/v1/bot/sessions/{session_id}")
+
+    for f in (connectors, share, share_status, share_wait, bot, bot_send, bot_stop, bot_remove):
+        setattr(HausClient, f.__name__, f)
+
+
+_client_ext()

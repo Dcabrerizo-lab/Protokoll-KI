@@ -18,6 +18,7 @@ from pathlib import Path
 from dataclasses import replace
 
 from . import __version__, approval, assistentserver, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
+from . import pcanbindung                 # Anbindungen am PC (standardmäßig aus)
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -589,6 +590,8 @@ def make_handler(app: App):
                 return self._json({"ok": True, "app": "protokoll-ki"})
             if not self._authorized():
                 return self._json({"error": "forbidden"}, 403)
+            if pcanbindung.handle(self, app, "GET", p):     # Anbindungen (Outlook, Planner …), standardmäßig aus
+                return
             if p == "/api/state":
                 app.last_seen = time.time()
                 return self._json(app.state())
@@ -679,6 +682,8 @@ def make_handler(app: App):
             if not self._authorized():
                 return self._json({"error": "forbidden"}, 403)
             p = urllib.parse.urlparse(self.path).path
+            if pcanbindung.handle(self, app, "POST", p):
+                return
             try:
                 if p == "/api/upload":
                     return self._upload()
