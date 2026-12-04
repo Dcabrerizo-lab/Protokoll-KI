@@ -611,7 +611,12 @@ class Processor:
                            f"Schreibe mit … {int(100 * done / total)} %")
                 return not self.cancelled.is_set()
 
-            raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
+            # Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf, wie die App)
+            from . import enhance
+            if enhance.needed(samples) and enhance.available():
+                self._prog(mid, "TRANSCRIBING", 0.2, "Verbessere Sprache bei Lärm …")
+            asr_samples, _ = enhance.prepare(samples)
+            raw = tr.transcribe(asr_samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
                                 m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():
             return

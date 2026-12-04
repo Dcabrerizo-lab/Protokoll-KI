@@ -24,6 +24,9 @@ EMBEDDING = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 CLUSTER_THRESHOLD = 0.6
 # Versatz der Segmentierungsfenster (sherpa-Standard 0,1); 0,2 halbiert die Rechenarbeit bei gleicher Güte
 SEGMENTATION_SHIFT = 0.2
+# Sprachverbesserung bei Lärm (enhance.py, wie SpeechEnhancer.kt): DPDFNet-Grundmodell, Apache-2.0, 8,8 MB.
+# Optional: bestehende Installationen gelten ohne die Datei weiter als vollständig (dann ohne Entrauschen).
+ENHANCER = "dpdfnet_baseline.onnx"
 
 
 @dataclass
@@ -32,6 +35,7 @@ class ModelFile:
     urls: list[str]                 # werden der Reihe nach versucht
     size: int
     archive_member: str | None = None   # bei .tar.bz2: Pfad im Archiv
+    optional: bool = False              # wird mitgeladen, zählt aber nicht für „vollständig installiert“
 
 
 @dataclass
@@ -60,6 +64,7 @@ def common_files() -> list[ModelFile]:
                                  f"{GH}/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"],
                   5_992_913, "sherpa-onnx-pyannote-segmentation-3-0/model.onnx"),
         ModelFile(EMBEDDING, [f"{GH}/speaker-recongition-models/{EMBEDDING}"], 29_596_979),
+        ModelFile(ENHANCER, [f"{GH}/speech-enhancement-models/{ENHANCER}"], 8_791_035, optional=True),
     ]
 
 
@@ -189,7 +194,7 @@ def path(name: str) -> Path:
 
 
 def is_installed(s: "ModelSet | ExtraPack") -> bool:
-    return all(path(f.name).exists() and path(f.name).stat().st_size > 0 for f in s.all_files())
+    return all(path(f.name).exists() and path(f.name).stat().st_size > 0 for f in s.all_files() if not f.optional)
 
 
 def installed_sets() -> list[ModelSet]:
@@ -236,7 +241,11 @@ class Downloader:
                     self.done_bytes += f.size
                     continue
                 self.status = f"Lade {f.name} ({i + 1}/{len(files)}) …"
-                self._fetch(f)
+                try:
+                    self._fetch(f)
+                except Exception:  # noqa: BLE001 – optionale Datei: Paket bleibt nutzbar
+                    if not f.optional:
+                        raise
                 if self.cancel:
                     self.status = "Abgebrochen"
                     return

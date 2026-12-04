@@ -339,6 +339,37 @@ class ProcessingService : LifecycleService() {
         return f
     }
 
+    /**
+     * Sprachverbesserung bei Lärm ([de.protokollki.engine.SpeechEnhancer]): schätzt den Störabstand und
+     * entrauscht nur darunter in eine temporäre Datei (wird mit [MappedPcm16Audio.close] gelöscht). null, wenn
+     * nicht nötig, das Modell fehlt oder etwas schiefgeht (dann wie bisher auf dem Original).
+     */
+    private fun enhanceIfNoisy(id: String, samples: MappedPcm16Audio): MappedPcm16Audio? {
+        val enh = de.protokollki.engine.SpeechEnhancer
+        val t0 = System.currentTimeMillis()
+        val noise = runCatching { enh.measure(samples) }.getOrDefault(de.protokollki.engine.SpeechEnhancer.Noise(99f, 0f))
+        val text = noise.toString()
+        if (!enh.needed(noise) || !enh.available()) {
+            de.protokollki.engine.Timing.report("entrauschen", "$text, nicht nötig" + if (enh.needed(noise)) " (Modell fehlt)" else "")
+            return null
+        }
+        progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Verbessere Sprache bei Lärm …"))
+        val out = File(File(cacheDir, "audio").apply { mkdirs() }, "entrauscht-$id.wav")
+        return runCatching {
+            // Ein Thread: das Modell rechnet Rahmen für Rahmen, mehr Threads machten es langsamer (Messung 03.12.)
+            val ok = enh.enhanceToFile(samples, out, threads = 1) { f ->
+                progress(id, MeetingStatus.TRANSCRIBING, 0.2f, trf("Verbessere Sprache bei Lärm … {0} %", (100 * f).toInt()))
+                !cancelled.get()
+            }
+            if (!ok) null else MappedPcm16Audio.openOwned(out)
+        }.onFailure {
+            android.util.Log.w(TAG, "Entrauschen übersprungen: $it")
+            out.delete()
+        }.getOrNull().also {
+            de.protokollki.engine.Timing.since("entrauschen", t0, text + if (it == null) ", übersprungen" else ", entrauscht")
+        }
+    }
+
     private fun transcribeWith(
         id: String,
         samples: MappedPcm16Audio,
@@ -385,8 +416,11 @@ class ProcessingService : LifecycleService() {
             LiveTranscriber.takeover(id)
             transcriber.live = LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.let { LiveWords.Lookup(it) }
         }
+        // Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf, Sprechererkennung bleibt beim Original)
+        val enhanced = enhanceIfNoisy(id, samples)
+        if (cancelled.get()) { enhanced?.close(); return }
         t0 = System.currentTimeMillis()
-        val raw = transcriber.transcribe(samples, chunks) { done, total, partial ->
+        val raw = try { transcriber.transcribe(enhanced ?: samples, chunks) { done, total, partial ->
             MeetingRepository.update(id, persist = false) {
                 it.copy(
                     status = MeetingStatus.TRANSCRIBING,
@@ -396,7 +430,7 @@ class ProcessingService : LifecycleService() {
                 )
             }
             !cancelled.get()
-        }
+        } } finally { enhanced?.close() }
         if (cancelled.get()) return
         de.protokollki.engine.Timing.since("text", t0, trf("{0} Beiträge", raw.size))
         if (transcriber.live != null) LiveTranscriber.lastReuse = transcriber.liveReused to transcriber.windowCount

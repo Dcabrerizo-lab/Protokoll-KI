@@ -620,6 +620,8 @@ internal object EnTexts {
         "Audio {0} s" to "Audio {0} s",
         "Erkenne bekannte Stimmen …" to "Recognising known voices …",
         "Übernehme Live-Mitschrift …" to "Taking over live transcript …",
+        "Verbessere Sprache bei Lärm …" to "Enhancing speech in noise …",
+        "Verbessere Sprache bei Lärm … {0} %" to "Enhancing speech in noise … {0} %",
         "Transkribiere … {0} %" to "Transcribing … {0} %",
         "{0} Beiträge" to "{0} contributions",
         "In der Aufnahme wurde keine Sprache erkannt." to "No speech was recognised in the recording.",
