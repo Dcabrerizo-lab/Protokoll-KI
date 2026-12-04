@@ -996,7 +996,7 @@ class UiFlowTest {
         // Einstellungen > Sprache > English
         scrollTo(hasText("Sprache der App"))
         scrollTo(hasTestTag("uiLang_en"))
-        composeRule.onNode(hasTestTag("uiLang_en")).performScrollTo().performClick()
+        composeRule.onNode(hasTestTag("uiLang_en")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "en" }
         assertEquals("en", prefs.getString("uiLanguage", null))
         waitFor(hasText("App language"))
@@ -1006,7 +1006,7 @@ class UiFlowTest {
 
         // Standard-Besprechungssprache Englisch: neue Besprechungen übernehmen sie
         scrollTo(hasTestTag("meetLang_en"))
-        composeRule.onNode(hasTestTag("meetLang_en")).performScrollTo().performClick()
+        composeRule.onNode(hasTestTag("meetLang_en")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntil(5_000) { AppSettings.state.value.language == "en" }
 
         // Startseite und Besprechung auf Englisch
