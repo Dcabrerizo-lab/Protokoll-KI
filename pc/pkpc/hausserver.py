@@ -261,6 +261,34 @@ class Config:
         self.save()
         return t
 
+    def import_org_pack(self, b: dict) -> int:
+        """Vorlagenpaket (.json wie templates.json der App oder assistent.pack_file) als Vorlagen der Einrichtung
+        übernehmen: gleichnamige Vorlagen der Einrichtung werden ersetzt, neue angehängt. Liefert die Anzahl."""
+        content = b.get("content")
+        o = json.loads(str(content).lstrip("\ufeff")) if content is not None else b
+        items = tpl.list_from_json(o)
+        if not items:
+            raise ValueError("Die Datei enthält keine Vorlagen.")
+        current = self.org_templates()
+        raw = [tpl.to_json(x) for x in current]
+        stamp = self._stamp()
+        n = 0
+        for src in items:
+            old = next((x for x in current if x.name.strip().lower() == src.name.strip().lower()), None)
+            if old is None and len(raw) >= ORG_MAX_TEMPLATES:
+                break
+            t = clean_org_template(tpl.to_json(src), old.id if old else tpl.ORG_ID_PREFIX + secrets.token_hex(8),
+                                   stamp, self.data["name"])
+            i = next((i for i, x in enumerate(raw) if x.get("id") == t.id), -1)
+            if i >= 0:
+                raw[i] = tpl.to_json(t)
+            else:
+                raw.append(tpl.to_json(t))
+            n += 1
+        self.data["templates"] = raw
+        self.save()
+        return n
+
     def delete_org_template(self, tid: str) -> bool:
         items = self.org_templates()
         keep = [tpl.to_json(t) for t in items if t.id != tid]
@@ -964,9 +992,9 @@ def make_handler(haus: Haus):
             key = (q.get("t") or [""])[0] or self.headers.get("X-Admin-Key", "")
             return bool(key) and hmac.compare_digest(key, haus.cfg.data["adminKey"])
 
-        def _body_json(self) -> dict:
+        def _body_json(self, limit: int = 65536) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 65536:
+            if n > limit:
                 raise ValueError("zu groß")
             return json.loads(self.rfile.read(n) or b"{}")
 
@@ -1071,7 +1099,7 @@ def make_handler(haus: Haus):
                 if p.startswith("/admin/"):
                     if not self._admin(q):
                         return self._err(403, "Kein Zugriff")
-                    b = self._body_json()
+                    b = self._body_json(2_000_000 if p == "/admin/template-pack" else 65536)
                     if p == "/admin/block":
                         d = haus.cfg.data["devices"].get(str(b.get("deviceId")))
                         if d:
@@ -1092,6 +1120,8 @@ def make_handler(haus: Haus):
                         haus.cfg.save()
                     elif p == "/admin/template":
                         haus.cfg.save_org_template(b)
+                    elif p == "/admin/template-pack":
+                        haus.cfg.import_org_pack(b)
                     elif p == "/admin/template-remove":
                         haus.cfg.delete_org_template(str(b.get("id") or ""))
                     elif p == "/admin/settings":
@@ -1234,7 +1264,8 @@ def _templates_section(items: list[dict]) -> str:
 erreichen. Auf den Geräten sind sie gesperrt: Änderungen nur hier. Gelöschte Vorlagen verschwinden beim
 nächsten Abgleich von den Geräten.</p>
 <table><tr><th>Vorlage</th><th>Abschnitte</th><th>Geändert</th><th></th></tr>{rows}</table>
-<p><button onclick="tplEdit(-1)">Neue Vorlage</button></p>
+<p><button onclick="tplEdit(-1)">Neue Vorlage</button>
+<label style="margin-left:12px">Vorlagenpaket importieren (.json): <input type="file" accept=".json,application/json" onchange="tplPack(this)"></label></p>
 <div id="tplForm" style="display:none;border-top:1px solid #eee;margin-top:12px;padding-top:8px">
 <h3 id="tplHead">Neue Vorlage</h3><input type="hidden" id="tplId">
 <p><label>Name<br><input id="tplName" maxlength="80" style="width:100%"></label></p>
@@ -1261,6 +1292,9 @@ el('tplForm').scrollIntoView()}}
 function tplBaseChanged(){{const b=BUILTIN[el('tplBase').value];if(!b)return;if(!el('tplTitle').value)el('tplTitle').value=b.documentTitle;
 if(!el('tplSigs').value)el('tplSigs').value=b.signatures.join('\\n')}}
 function tplCancel(){{editing=false;el('tplForm').style.display='none'}}
+async function tplPack(inp){{const f=inp.files&&inp.files[0];if(!f)return;const content=await f.text();
+const r=await fetch('/admin/template-pack?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{content}})}});
+if(r.ok){{location.reload()}}else{{const e=await r.json().catch(()=>({{}}));alert(e.error||'Import fehlgeschlagen')}}}}
 async function tplSave(){{const secs=[...document.querySelectorAll('#tplSecs .sec')].map(d=>({{title:d.querySelector('.st').value,hint:d.querySelector('.sh').value}}));
 const b={{id:el('tplId').value,name:el('tplName').value,description:el('tplDesc').value,documentTitle:el('tplTitle').value,base:el('tplBase').value,
 sections:secs,signatures:el('tplSigs').value.split('\\n'),showParticipants:el('tplPart').checked}};

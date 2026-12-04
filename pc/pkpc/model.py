@@ -77,6 +77,7 @@ class TaskItem:
     ref: int = -1
     done_note: str | None = None
     edited: bool = False            # von Hand angelegt oder geändert
+    done_at: int = 0                # Zeitpunkt des Abhakens (Epoch-Millis), 0 = unbekannt bzw. offen
 
 
 @dataclass
@@ -442,7 +443,8 @@ def _meeting_json(m: Meeting) -> dict:
             **({"openPointsEdited": True} if s.open_points_edited else {}),
         },
         "tasks": [{"text": t.text, "owner": t.owner, "due": t.due, "done": t.done, "id": t.id,
-                   "ref": t.ref, "doneNote": t.done_note, **({"edited": True} if t.edited else {})}
+                   "ref": t.ref, "doneNote": t.done_note, **({"edited": True} if t.edited else {}),
+                   **({"doneAt": t.done_at} if t.done_at > 0 else {})}
                   for t in m.tasks],
     }
 
@@ -503,7 +505,8 @@ def meeting_from_json(o: dict) -> Meeting:
         tasks=[TaskItem(str(t.get("text") or ""), str(t.get("owner") or "offen"),
                         str(t.get("due") or "offen"), bool(t.get("done")),
                         id=str(t.get("id") or f"{mid}-{i}"), ref=int(t.get("ref", -1)),
-                        done_note=t.get("doneNote"), edited=bool(t.get("edited")))
+                        done_note=t.get("doneNote"), edited=bool(t.get("edited")),
+                        done_at=max(0, int(t.get("doneAt") or 0)))
                for i, t in enumerate(o.get("tasks") or [])],
         agenda=_strs(o.get("agenda")),
         sensitive_terms=_strs(o.get("sensitiveTerms")),

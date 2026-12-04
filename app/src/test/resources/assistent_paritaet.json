@@ -1,0 +1,692 @@
+{
+ "today": "2026-12-03",
+ "now": 1796302800000,
+ "meetings": [
+  {
+   "id": "m5",
+   "title": "Besprechung 03.12.2026",
+   "createdAt": 1796288400000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "RECORDING",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "ALLGEMEIN",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [],
+   "speakers": [],
+   "summary": {
+    "overview": "",
+    "topics": [],
+    "decisions": [],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": []
+  },
+  {
+   "id": "m4",
+   "title": "Elterngespräch Familie K.",
+   "createdAt": 1796212800000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "ELTERNGESPRAECH",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [],
+   "speakers": [],
+   "summary": {
+    "overview": "Schule und Freizeit.",
+    "topics": [],
+    "decisions": [],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "Termin beim Jugendamt vereinbaren",
+     "owner": "Frau Becker",
+     "due": "Fr, 04.12.2026",
+     "done": false,
+     "id": "t7",
+     "ref": -1,
+     "doneNote": null
+    },
+    {
+     "text": "Unterlagen kopieren",
+     "owner": "Frau Becker",
+     "due": "offen",
+     "done": true,
+     "id": "t8",
+     "ref": -1,
+     "doneNote": null,
+     "doneAt": 1795176000000
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "title": "Teamsitzung Nord",
+   "createdAt": 1796126400000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "TEAMSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [],
+   "speakers": [],
+   "summary": {
+    "overview": "Fahrzeuge.",
+    "topics": [],
+    "decisions": [],
+    "openPoints": [
+     "Fahrzeugwartung",
+     "Urlaubsplanung 2027 klären"
+    ],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "Fahrzeuge zur Inspektion bringen",
+     "owner": "Herr Wagner",
+     "due": "Mo, 07.12.2026",
+     "done": false,
+     "id": "t4",
+     "ref": -1,
+     "doneNote": null
+    },
+    {
+     "text": "Schlüssel abgeben",
+     "owner": "Frau Becker",
+     "due": "offen",
+     "done": true,
+     "id": "t5",
+     "ref": -1,
+     "doneNote": null
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "title": "Teamsitzung Nord",
+   "createdAt": 1795089600000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "TEAMSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [],
+   "speakers": [],
+   "summary": {
+    "overview": "Touren und Dienstplan.",
+    "topics": [],
+    "decisions": [
+     "Die Tour Nord wird ab März geteilt.",
+     "Herr Wagner erstellt bis 01.12.2026 den Dienstplan."
+    ],
+    "openPoints": [
+     "Urlaubsplanung 2027 klären",
+     "Neue Software testen"
+    ],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "Angebote einholen",
+     "owner": "Frau Becker",
+     "due": "Fr, 27.11.2026",
+     "done": false,
+     "id": "t1",
+     "ref": -1,
+     "doneNote": null
+    },
+    {
+     "text": "Dienstplan aktualisieren",
+     "owner": "offen",
+     "due": "offen",
+     "done": false,
+     "id": "t2",
+     "ref": -1,
+     "doneNote": null
+    },
+    {
+     "text": "Protokoll verschicken",
+     "owner": "Herr Wagner",
+     "due": "offen",
+     "done": true,
+     "id": "t3",
+     "ref": -1,
+     "doneNote": null,
+     "doneAt": 1796119200000
+    }
+   ]
+  },
+  {
+   "id": "m3",
+   "title": "Vorstandssitzung Förderverein",
+   "createdAt": 1792065600000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "VEREINSSITZUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [],
+   "speakers": [],
+   "summary": {
+    "overview": "Sommerfest und Beitrag.",
+    "topics": [],
+    "decisions": [
+     "Das Sommerfest wird organisiert, bis 30.11.2026 Angebote vorlegen.",
+     "Der Beitrag wurde einstimmig genehmigt."
+    ],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "Kassenprüfung organisieren",
+     "owner": "Frau Kaiser",
+     "due": "Do, 10.12.2026",
+     "done": false,
+     "id": "t6",
+     "ref": -1,
+     "doneNote": null
+    }
+   ]
+  },
+  {
+   "id": "m6",
+   "title": "Dienstbesprechung Sommer",
+   "createdAt": 1785585600000,
+   "durationSec": 0.0,
+   "audioFile": "",
+   "status": "DONE",
+   "mode": "ERGEBNIS",
+   "expectedSpeakers": 0,
+   "error": null,
+   "agenda": [],
+   "sensitiveTerms": [],
+   "audioDeleted": false,
+   "template": "DIENSTBESPRECHUNG",
+   "location": "",
+   "chair": "",
+   "minuteTaker": "",
+   "importedFrom": null,
+   "customTemplateId": null,
+   "templateChosen": false,
+   "templateAuto": false,
+   "highlights": [],
+   "notes": [],
+   "phoneCall": false,
+   "followUps": [],
+   "segments": [],
+   "speakers": [],
+   "summary": {
+    "overview": "Sommerplanung.",
+    "topics": [],
+    "decisions": [],
+    "openPoints": [],
+    "decisionRefs": [],
+    "openPointRefs": []
+   },
+   "tasks": [
+    {
+     "text": "Hitzeschutzplan aushängen",
+     "owner": "Herr Wagner",
+     "due": "Di, 01.09.2026",
+     "done": false,
+     "id": "t9",
+     "ref": -1,
+     "doneNote": null
+    }
+   ]
+  }
+ ],
+ "briefings": [
+  {
+   "name": "titel",
+   "title": "Teamsitzung Nord",
+   "art": null,
+   "agenda": [],
+   "want": {
+    "title": "Teamsitzung Nord",
+    "last": "m2",
+    "series": [
+     "m2",
+     "m1"
+    ],
+    "tasks": [
+     [
+      "t1",
+      true,
+      "2026-11-27"
+     ],
+     [
+      "t4",
+      false,
+      "2026-12-07"
+     ],
+     [
+      "t2",
+      false,
+      ""
+     ]
+    ],
+    "otherDue": [
+     "t7",
+     "t6"
+    ],
+    "decisions": [
+     [
+      "m1",
+      2,
+      true
+     ],
+     [
+      "m1",
+      1,
+      false
+     ]
+    ],
+    "openPoints": [
+     "Fahrzeugwartung",
+     "Urlaubsplanung 2027 klären"
+    ],
+    "deadlines": [
+     [
+      "2026-11-27",
+      "Angebote einholen",
+      false,
+      true
+     ],
+     [
+      "2026-12-01",
+      "Herr Wagner erstellt bis 01.12.2026 den Dienstplan.",
+      true,
+      true
+     ],
+     [
+      "2026-12-04",
+      "Termin beim Jugendamt vereinbaren",
+      false,
+      false
+     ],
+     [
+      "2026-12-07",
+      "Fahrzeuge zur Inspektion bringen",
+      false,
+      false
+     ],
+     [
+      "2026-12-10",
+      "Kassenprüfung organisieren",
+      false,
+      false
+     ]
+    ],
+    "agenda": [
+     "Eröffnung und Genehmigung des Protokolls vom 01.12.2026",
+     "Fahrzeugwartung",
+     "Urlaubsplanung 2027 klären",
+     "Stand der offenen Aufgaben (3, davon 1 überfällig)",
+     "Umsetzung offener Beschlüsse (2)",
+     "Termine und Fristen",
+     "Verschiedenes"
+    ],
+    "empty": false,
+    "text": "Für die nächste Sitzung: Teamsitzung Nord\nLetztes Protokoll: Teamsitzung Nord vom 01.12.2026\n\nVorschlag Tagesordnung\n1. Eröffnung und Genehmigung des Protokolls vom 01.12.2026\n2. Fahrzeugwartung\n3. Urlaubsplanung 2027 klären\n4. Stand der offenen Aufgaben (3, davon 1 überfällig)\n5. Umsetzung offener Beschlüsse (2)\n6. Termine und Fristen\n7. Verschiedenes\n\nOffene Punkte aus dem letzten Protokoll\n• Fahrzeugwartung\n• Urlaubsplanung 2027 klären\n\nOffene Aufgaben\n• Angebote einholen (Frau Becker, bis 27.11.2026, überfällig)\n• Fahrzeuge zur Inspektion bringen (Herr Wagner, bis 07.12.2026)\n• Dienstplan aktualisieren\n• Termin beim Jugendamt vereinbaren (Frau Becker, bis 04.12.2026)\n• Kassenprüfung organisieren (Frau Kaiser, bis 10.12.2026)\n\nOffene Beschlüsse\n• Herr Wagner erstellt bis 01.12.2026 den Dienstplan. (19.11.2026, Frist 01.12.2026, überfällig)\n• Die Tour Nord wird ab März geteilt. (19.11.2026)\n\nFristen\n• 27.11.2026: Angebote einholen (überfällig)\n• 01.12.2026: Herr Wagner erstellt bis 01.12.2026 den Dienstplan. (überfällig)\n• 04.12.2026: Termin beim Jugendamt vereinbaren\n• 07.12.2026: Fahrzeuge zur Inspektion bringen\n• 10.12.2026: Kassenprüfung organisieren"
+   }
+  },
+  {
+   "name": "art",
+   "title": null,
+   "art": "VEREINSSITZUNG",
+   "agenda": [],
+   "want": {
+    "title": "Vorstandssitzung Förderverein",
+    "last": "m3",
+    "series": [
+     "m3"
+    ],
+    "tasks": [
+     [
+      "t6",
+      false,
+      "2026-12-10"
+     ]
+    ],
+    "otherDue": [
+     "t1",
+     "t7",
+     "t4"
+    ],
+    "decisions": [
+     [
+      "m3",
+      1,
+      true
+     ]
+    ],
+    "openPoints": [],
+    "deadlines": [
+     [
+      "2026-11-27",
+      "Angebote einholen",
+      false,
+      true
+     ],
+     [
+      "2026-11-30",
+      "Das Sommerfest wird organisiert, bis 30.11.2026 Angebote vorlegen.",
+      true,
+      true
+     ],
+     [
+      "2026-12-04",
+      "Termin beim Jugendamt vereinbaren",
+      false,
+      false
+     ],
+     [
+      "2026-12-07",
+      "Fahrzeuge zur Inspektion bringen",
+      false,
+      false
+     ],
+     [
+      "2026-12-10",
+      "Kassenprüfung organisieren",
+      false,
+      false
+     ]
+    ],
+    "agenda": [
+     "Eröffnung und Genehmigung des Protokolls vom 15.10.2026",
+     "Stand der offenen Aufgaben (1)",
+     "Umsetzung offener Beschlüsse (1)",
+     "Termine und Fristen",
+     "Verschiedenes"
+    ],
+    "empty": false,
+    "text": "Für die nächste Sitzung: Vorstandssitzung Förderverein\nLetztes Protokoll: Vorstandssitzung Förderverein vom 15.10.2026\n\nVorschlag Tagesordnung\n1. Eröffnung und Genehmigung des Protokolls vom 15.10.2026\n2. Stand der offenen Aufgaben (1)\n3. Umsetzung offener Beschlüsse (1)\n4. Termine und Fristen\n5. Verschiedenes\n\nOffene Aufgaben\n• Kassenprüfung organisieren (Frau Kaiser, bis 10.12.2026)\n• Angebote einholen (Frau Becker, bis 27.11.2026, überfällig)\n• Termin beim Jugendamt vereinbaren (Frau Becker, bis 04.12.2026)\n• Fahrzeuge zur Inspektion bringen (Herr Wagner, bis 07.12.2026)\n\nOffene Beschlüsse\n• Das Sommerfest wird organisiert, bis 30.11.2026 Angebote vorlegen. (15.10.2026, Frist 30.11.2026, überfällig)\n\nFristen\n• 27.11.2026: Angebote einholen (überfällig)\n• 30.11.2026: Das Sommerfest wird organisiert, bis 30.11.2026 Angebote vorlegen. (überfällig)\n• 04.12.2026: Termin beim Jugendamt vereinbaren\n• 07.12.2026: Fahrzeuge zur Inspektion bringen\n• 10.12.2026: Kassenprüfung organisieren"
+   }
+  },
+  {
+   "name": "neueste",
+   "title": null,
+   "art": null,
+   "agenda": [],
+   "want": {
+    "title": "Elterngespräch Familie K.",
+    "last": "m4",
+    "series": [
+     "m4"
+    ],
+    "tasks": [
+     [
+      "t7",
+      false,
+      "2026-12-04"
+     ]
+    ],
+    "otherDue": [
+     "t1",
+     "t4",
+     "t6"
+    ],
+    "decisions": [],
+    "openPoints": [],
+    "deadlines": [
+     [
+      "2026-11-27",
+      "Angebote einholen",
+      false,
+      true
+     ],
+     [
+      "2026-12-04",
+      "Termin beim Jugendamt vereinbaren",
+      false,
+      false
+     ],
+     [
+      "2026-12-07",
+      "Fahrzeuge zur Inspektion bringen",
+      false,
+      false
+     ],
+     [
+      "2026-12-10",
+      "Kassenprüfung organisieren",
+      false,
+      false
+     ]
+    ],
+    "agenda": [
+     "Eröffnung und Genehmigung des Protokolls vom 02.12.2026",
+     "Stand der offenen Aufgaben (1)",
+     "Termine und Fristen",
+     "Verschiedenes"
+    ],
+    "empty": false,
+    "text": "Für die nächste Sitzung: Elterngespräch Familie K.\nLetztes Protokoll: Elterngespräch Familie K. vom 02.12.2026\n\nVorschlag Tagesordnung\n1. Eröffnung und Genehmigung des Protokolls vom 02.12.2026\n2. Stand der offenen Aufgaben (1)\n3. Termine und Fristen\n4. Verschiedenes\n\nOffene Aufgaben\n• Termin beim Jugendamt vereinbaren (Frau Becker, bis 04.12.2026)\n• Angebote einholen (Frau Becker, bis 27.11.2026, überfällig)\n• Fahrzeuge zur Inspektion bringen (Herr Wagner, bis 07.12.2026)\n• Kassenprüfung organisieren (Frau Kaiser, bis 10.12.2026)\n\nFristen\n• 27.11.2026: Angebote einholen (überfällig)\n• 04.12.2026: Termin beim Jugendamt vereinbaren\n• 07.12.2026: Fahrzeuge zur Inspektion bringen\n• 10.12.2026: Kassenprüfung organisieren"
+   }
+  },
+  {
+   "name": "termin",
+   "title": "Fallbesprechung Wohngruppe",
+   "art": null,
+   "agenda": [
+    "Neue Klientin",
+    "Verschiedenes"
+   ],
+   "want": {
+    "title": "Fallbesprechung Wohngruppe",
+    "last": null,
+    "series": [],
+    "tasks": [],
+    "otherDue": [
+     "t1",
+     "t7",
+     "t4",
+     "t6"
+    ],
+    "decisions": [],
+    "openPoints": [],
+    "deadlines": [
+     [
+      "2026-11-27",
+      "Angebote einholen",
+      false,
+      true
+     ],
+     [
+      "2026-12-04",
+      "Termin beim Jugendamt vereinbaren",
+      false,
+      false
+     ],
+     [
+      "2026-12-07",
+      "Fahrzeuge zur Inspektion bringen",
+      false,
+      false
+     ],
+     [
+      "2026-12-10",
+      "Kassenprüfung organisieren",
+      false,
+      false
+     ]
+    ],
+    "agenda": [
+     "Neue Klientin",
+     "Termine und Fristen",
+     "Verschiedenes"
+    ],
+    "empty": false,
+    "text": "Für die nächste Sitzung: Fallbesprechung Wohngruppe\n\nVorschlag Tagesordnung\n1. Neue Klientin\n2. Termine und Fristen\n3. Verschiedenes\n\nOffene Aufgaben\n• Angebote einholen (Frau Becker, bis 27.11.2026, überfällig)\n• Termin beim Jugendamt vereinbaren (Frau Becker, bis 04.12.2026)\n• Fahrzeuge zur Inspektion bringen (Herr Wagner, bis 07.12.2026)\n• Kassenprüfung organisieren (Frau Kaiser, bis 10.12.2026)\n\nFristen\n• 27.11.2026: Angebote einholen (überfällig)\n• 04.12.2026: Termin beim Jugendamt vereinbaren\n• 07.12.2026: Fahrzeuge zur Inspektion bringen\n• 10.12.2026: Kassenprüfung organisieren"
+   }
+  }
+ ],
+ "weeks": [
+  {
+   "day": "2026-12-03",
+   "want": {
+    "from": "2026-11-30",
+    "to": "2026-12-06",
+    "week": 49,
+    "meetings": [
+     "m2",
+     "m4"
+    ],
+    "newTasks": [
+     "t7",
+     "t8",
+     "t4",
+     "t5"
+    ],
+    "doneTasks": [
+     "t5",
+     "t3"
+    ],
+    "overdueTasks": [
+     "t9",
+     "t1"
+    ],
+    "dueNextWeek": [
+     "t7",
+     "t4",
+     "t6"
+    ],
+    "decisions": [],
+    "overdueDecisions": [
+     [
+      "m1",
+      2
+     ],
+     [
+      "m3",
+      1
+     ]
+    ],
+    "empty": false
+   }
+  },
+  {
+   "day": "2026-11-26",
+   "want": {
+    "from": "2026-11-23",
+    "to": "2026-11-29",
+    "week": 48,
+    "meetings": [],
+    "newTasks": [],
+    "doneTasks": [],
+    "overdueTasks": [
+     "t9",
+     "t1"
+    ],
+    "dueNextWeek": [
+     "t7",
+     "t4",
+     "t6"
+    ],
+    "decisions": [],
+    "overdueDecisions": [
+     [
+      "m1",
+      2
+     ],
+     [
+      "m3",
+      1
+     ]
+    ],
+    "empty": false
+   }
+  }
+ ]
+}

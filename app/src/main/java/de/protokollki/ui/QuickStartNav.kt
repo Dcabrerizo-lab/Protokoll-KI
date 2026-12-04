@@ -41,6 +41,15 @@ fun QuickStartEffect(nav: NavHostController, currentRoute: String?, onImport: (U
                     launchSingleTop = true
                 }
             }
+            QuickRoute.Briefing, QuickRoute.Weekly -> {
+                // Startseite öffnet die Vorbereitung bzw. Wochenübersicht (AssistantUi.kt)
+                de.protokollki.ui.screens.AssistantUi.request.value =
+                    if (q == QuickRoute.Briefing) de.protokollki.ui.screens.AssistantUi.BRIEFING else de.protokollki.ui.screens.AssistantUi.WEEKLY
+                nav.navigate(Routes.HOME) {
+                    popUpTo(Routes.HOME) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
             is QuickRoute.Meeting -> nav.navigate(Routes.meeting(q.id, "tasks")) { launchSingleTop = true }
         }
     }

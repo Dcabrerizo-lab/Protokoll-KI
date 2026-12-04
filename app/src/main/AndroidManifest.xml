@@ -97,6 +97,9 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".assistent.AssistantReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".quick.RecordWidget"
             android:exported="true"
             android:label="@string/app_name">
