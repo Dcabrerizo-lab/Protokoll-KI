@@ -26,6 +26,7 @@ with wave.open(dst, "wb") as w:
 print(f"{dst}: {written / 16000 / 60:.1f} min")
 PY
 push_app "$WAV" files/in/live_long.wav && rm -f "$WAV"
+adb logcat -G 16M 2>/dev/null   # 30 min Aufnahme + Verarbeitung: Berichtszeilen nicht verlieren
 adb logcat -c
 start_app; sleep 5
 batt() { adb shell dumpsys battery 2>/dev/null | tr -d '\r' | awk -F': ' '/level|temperature|charge counter/{printf "%s=%s ", $1, $2}' | sed 's/  */ /g'; }
@@ -77,8 +78,8 @@ while [ $((SECONDS - t1)) -lt 3600 ]; do
   app_alive || { sleep 5; app_alive || break; }
 done
 info "[Live lang] Verarbeitung nach Fertig: $((SECONDS - t1)) s, Status $st"
-rep() { adb logcat -d | grep -o "PKREPORT schritt\.[0-9]*=$1[^ ]*: .*" | tail -1 | sed 's/^PKREPORT schritt\.[0-9]*=//'; }
-lm=$(rep live_mitschrift); ls_=$(rep "live_sprecher:"); lv=$(rep live_sprecher_vergleich); lr=$(rep "live:")
+rep() { adb logcat -d | grep -o "PKREPORT schritt\.[0-9]*=$1: .*" | tail -1 | sed 's/^PKREPORT schritt\.[0-9]*=//'; }
+lm=$(rep live_mitschrift); ls_=$(rep live_sprecher); lv=$(rep live_sprecher_vergleich); lr=$(rep live)
 info "[Live lang] $lm"
 info "[Live lang] $ls_"
 info "[Live lang] $lr"
