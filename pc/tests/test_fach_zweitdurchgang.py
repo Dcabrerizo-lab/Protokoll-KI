@@ -332,6 +332,14 @@ def test_gleiche_schreibung_gewinnt_ohne_akustik():
     assert fz.entscheide(-20.0, vs, [-18.0, -25.0], {}, st) == {0: 1}
 
 
+def test_sehr_aehnlicher_vorschlag_mit_spielraum():
+    st = [fz.Stelle(0, 5, "Haubehandlung", [("Hauptverhandlung", 0.9)]), fz.Stelle(10, 15, "Plann", [("Hilfeplan", 0.8)])]
+    vs = [(0, 0, "a"), (1, 0, "b")]
+    assert fz.anwaerter(-20.0, [-21.5, -21.5], vs, st) == [0]
+    assert fz.entscheide(-20.0, vs, [-21.5, -21.5], {0: -1.0}, st) == {0: 0}
+    assert fz.entscheide(-20.0, vs, [-22.5, -21.5], {0: 0.0}, st) == {}
+
+
 def test_weitere_kandidaten_wie_die_app():
     def beste(text, b):
         return [(g.window, g.vorschlaege[0][0]) for g in fz.stellen(text, branchen.terms(b, list(branchen.UNTERBEREICHE)))]

@@ -53,7 +53,9 @@ NACHPRUEFUNG = True
 NACH_SUCHE = 0.62
 NACH_SCHWELLE = 0.72   # Mindest-Ähnlichkeit eines Vorschlags, der bewertet wird (FachStellen.SCHWELLE)
 NACH_ABSTAND = 0.0
-NACH_GEWICHT_OHNE = 0.1   # Gegenprobe ohne Prompt (FachStellen.GEWICHT_OHNE)
+NACH_GEWICHT_OHNE = 0.15  # Gegenprobe ohne Prompt (FachStellen.GEWICHT_OHNE)
+NACH_HOCH = 0.85          # ab dieser Ähnlichkeit Spielraum NACH_HOCH_ABSTAND (FachStellen.HOCH_AEHNLICH)
+NACH_HOCH_ABSTAND = 2.0
 
 _WORD = re.compile(r"[\wÄÖÜäöüß]+(?:-[\wÄÖÜäöüß]+)*")
 _STOP = {"und", "oder", "aber", "die", "der", "das", "den", "dem", "des", "ein", "eine", "einen", "einem",
@@ -321,9 +323,16 @@ def nach_prompt(st: list[Stelle]) -> str:
     return ", ".join(terms) + "." if terms else ""
 
 
-def anwaerter(original: float, scores: list[float]) -> list[int]:
+def spielraum(st: list[Stelle] | None, gi: int, ci: int) -> float:
+    """NACH_HOCH_ABSTAND für Vorschläge ab NACH_HOCH, sonst 0 (wie FachStellen.spielraum)."""
+    return NACH_HOCH_ABSTAND if st is not None and st[gi].vorschlaege[ci][1] >= NACH_HOCH else 0.0
+
+
+def anwaerter(original: float, scores: list[float], vs: list[tuple[int, int, str]] | None = None,
+              st: list[Stelle] | None = None) -> list[int]:
     """Varianten, die mit Prompt das Original übertreffen (nur sie brauchen die Gegenprobe ohne Prompt)."""
-    return [k for k, s in enumerate(scores) if s - original > NACH_ABSTAND]
+    return [k for k, s in enumerate(scores)
+            if s - original > NACH_ABSTAND - (spielraum(st, vs[k][0], vs[k][1]) if vs else 0.0)]
 
 
 def entscheide(original: float, vs: list[tuple[int, int, str]], scores: list[float],
@@ -337,10 +346,11 @@ def entscheide(original: float, vs: list[tuple[int, int, str]], scores: list[flo
             if gi not in best or best[gi][1] < float("inf"):
                 best[gi] = (ci, float("inf"))
             continue
+        m = spielraum(st, gi, ci)
         if ohne is not None:
-            if k not in ohne or s - original + NACH_GEWICHT_OHNE * ohne[k] <= 0:
+            if k not in ohne or s - original + m + NACH_GEWICHT_OHNE * ohne[k] <= 0:
                 continue
-        if s - original > NACH_ABSTAND and (gi not in best or s > best[gi][1]):
+        if s - original > NACH_ABSTAND - m and (gi not in best or s > best[gi][1]):
             best[gi] = (ci, s)
     return {gi: ci for gi, (ci, _) in best.items()}
 
@@ -640,7 +650,7 @@ def _nachpruefen(x: np.ndarray, grp: list[int], final: list[str], domain: list[s
             return " ".join(satz if j == i else final[j] for j in grp)
         try:
             scores = erkenner.score(x, [mit(final[i])] + [mit(t) for _, _, t in vs], nach_prompt(st))
-            anw = anwaerter(scores[0], scores[1:])
+            anw = anwaerter(scores[0], scores[1:], vs, st)
             o = erkenner.score(x, [mit(final[i])] + [mit(vs[k][2]) for k in anw]) if anw else [0.0]
         except Exception as e:  # noqa: BLE001  Bewertung misslingt: Satz bleibt
             log.warning("Fachbegriff-Nachprüfung übersprungen: %s", e)

@@ -95,6 +95,18 @@ jobs:
           python scripts/bench/fach_handy_mess.py score --wav fach_wav --asr asr.jsonl --whisper models/small \
             --normal-every 2 --modes none,stellen --var-min 0.62 --log --out hres.jsonl
           S=$(echo "${{ matrix.shard }}" | tr / _); mv hres.jsonl hres-$S.jsonl
+      - name: Vergleich frühere Kandidatensuche (nur mit „[ab]“)
+        if: contains(github.event.head_commit.message, '[ab]')
+        run: |
+          python scripts/bench/fach_handy_mess.py score --wav fach_wav --asr asr.jsonl --whisper models/small \
+            --normal-every 2 --modes none,stellen --var-min 0.62 --kand-v1 --out v1.jsonl
+          S=$(echo "${{ matrix.shard }}" | tr / _); mkdir -p v1; mv v1.jsonl v1/v1-$S.jsonl
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[ab]')
+        with:
+          name: v1-${{ strategy.job-index }}
+          path: v1/*.jsonl
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: hres-${{ strategy.job-index }}
@@ -104,6 +116,7 @@ jobs:
   entrauscht:
     name: Entrauscht ${{ matrix.art }} ${{ matrix.shard }}
     needs: audio
+    if: contains(github.event.head_commit.message, '[entrauscht]')
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -176,14 +189,25 @@ jobs:
           path: res
           merge-multiple: true
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: enh-*
           path: enh
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: v1-*
+          path: v1
           merge-multiple: true
       - name: Auswerten
         run: |
           pip install -q -r pc/requirements.txt
           python scripts/bench/fach_handy_mess.py auswerten --wav fach_wav --normal-every 2 --res 'res/*.jsonl' | tee auswertung.txt
+          if ls v1/*.jsonl >/dev/null 2>&1; then
+            echo "=== frühere Kandidatensuche (gleiche Audios) ===" | tee -a auswertung.txt
+            python scripts/bench/fach_handy_mess.py auswerten --wav fach_wav --normal-every 2 --res 'v1/*.jsonl' | tee -a auswertung.txt
+          fi
           for art in laerm immer; do
             if ls enh/enh-$art-*.jsonl >/dev/null 2>&1; then
               echo "=== entrauscht ($art) ===" | tee -a auswertung.txt

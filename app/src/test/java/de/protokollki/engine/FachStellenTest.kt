@@ -140,6 +140,17 @@ class FachStellenTest {
         assertEquals(mapOf(0 to 1), FachStellen.entscheide(-20.0, v, doubleArrayOf(-18.0, -25.0), st, emptyMap()))
     }
 
+    @Test fun `sehr aehnlicher vorschlag mit spielraum`() {
+        val st = listOf(FachStellen.Stelle(0, 5, "Haubehandlung", listOf(FachStellen.Vorschlag("Hauptverhandlung", 0.9))),
+            FachStellen.Stelle(10, 15, "Plann", listOf(FachStellen.Vorschlag("Hilfeplan", 0.8))))
+        val v = listOf(FachStellen.Variante(0, 0, "a"), FachStellen.Variante(1, 0, "b"))
+        // beide 1,5 schlechter: nur der sehr ähnliche ist Anwärter und gewinnt (Gegenprobe −1: −1,5 + 2 − 0,15 > 0)
+        assertEquals(listOf(0), FachStellen.anwaerter(-20.0, v, doubleArrayOf(-21.5, -21.5), st))
+        assertEquals(mapOf(0 to 0), FachStellen.entscheide(-20.0, v, doubleArrayOf(-21.5, -21.5), st, mapOf(0 to -1.0)))
+        // 2,5 schlechter: nicht
+        assertTrue(FachStellen.entscheide(-20.0, v, doubleArrayOf(-22.5, -21.5), st, mapOf(0 to 0.0)).isEmpty())
+    }
+
     @Test fun `weitere kandidaten abkuerzung fuellwort langer begriff`() {
         fun beste(text: String, b: Branche) = FachStellen.stellen(text, dom(b)).map { it.window to it.vorschlaege.first().term }
         assertTrue(FachStellen.abkuerzung("SAPV") && FachStellen.abkuerzung("beA") && !FachStellen.abkuerzung("Satzung"))

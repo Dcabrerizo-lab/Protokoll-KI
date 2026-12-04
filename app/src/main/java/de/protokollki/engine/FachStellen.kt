@@ -18,8 +18,9 @@ import java.math.RoundingMode
  *    verliert. Gleiche Schreibung bis auf Leerzeichen/Bindestriche/Punkte gewinnt ohne Akustik.
  *  - Entscheidung: Whisper bewertet Original und Varianten per Teacher Forcing auf derselben Audiostelle,
  *    mit den Vorschlägen als Kontext-Prompt ([prompt]). Je Stelle gewinnt der Vorschlag mit dem höchsten
- *    Gewinn gegenüber dem Original, wenn er positiv ist ([ABSTAND]) und auch ohne Prompt nicht deutlich
- *    unwahrscheinlicher ist (Gewinn + [GEWICHT_OHNE] × Gewinn ohne Prompt > 0). Sonst bleibt der Satz.
+ *    Gewinn gegenüber dem Original, wenn er positiv ist ([ABSTAND]; sehr ähnliche Vorschläge mit Spielraum
+ *    [HOCH_ABSTAND]) und auch ohne Prompt nicht deutlich unwahrscheinlicher ist (Gewinn + Spielraum +
+ *    [GEWICHT_OHNE] × Gewinn ohne Prompt > 0). Sonst bleibt der Satz.
  *
  * Messung (scripts/bench/fach_handy_mess.py: Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes
  * Encoder-Fenster; Python-Nachbau dieser Regel): klar 88,6 → 96,7 %, Lärm 82,6 → 93,9 %, kein richtiger
@@ -37,7 +38,10 @@ object FachStellen {
     /** Abstand der Log-Wahrscheinlichkeit, um den ein Vorschlag das Original übertreffen muss. */
     const val ABSTAND = 0.0
     /** Gewicht des Gewinns ohne Prompt: Prompt-Gewinn + GEWICHT_OHNE × Gewinn ohne Prompt muss positiv sein. */
-    const val GEWICHT_OHNE = 0.1
+    const val GEWICHT_OHNE = 0.15
+    /** Sehr ähnliche Vorschläge (ab [HOCH_AEHNLICH]) dürfen mit Prompt bis zu [HOCH_ABSTAND] schlechter sein. */
+    const val HOCH_AEHNLICH = 0.85
+    const val HOCH_ABSTAND = 2.0
 
     private val WORD = Regex("[\\p{L}\\p{N}_]+(?:-[\\p{L}\\p{N}_]+)*")
     private val SPACE = Regex("\\s+")
@@ -252,13 +256,20 @@ object FachStellen {
         return if (terms.isEmpty()) "" else terms.joinToString(", ") + "."
     }
 
+    /** Spielraum einer Variante: [HOCH_ABSTAND] für Vorschläge ab [HOCH_AEHNLICH], sonst 0. */
+    internal fun spielraum(stellen: List<Stelle>, v: Variante): Double =
+        if (stellen[v.stelle].vorschlaege[v.vorschlag].score >= HOCH_AEHNLICH) HOCH_ABSTAND else 0.0
+
     /** Varianten (Indizes), deren Bewertung mit Prompt das Original übertrifft: nur sie brauchen die zweite Bewertung. */
     fun anwaerter(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>): List<Int> =
-        varianten.indices.filter { scores[it] - original > ABSTAND && stellen[varianten[it].stelle].vorschlaege[varianten[it].vorschlag].score >= SCHWELLE }
+        varianten.indices.filter {
+            scores[it] - original > ABSTAND - spielraum(stellen, varianten[it]) &&
+                stellen[varianten[it].stelle].vorschlaege[varianten[it].vorschlag].score >= SCHWELLE
+        }
 
     /**
      * Auswahlregel: je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als
-     * [ABSTAND] übertrifft (Gleichstand: der zuerst bewertete). [ohne]: wenn angegeben (Bewertung mit Prompt),
+     * [ABSTAND] − [spielraum] übertrifft (Gleichstand: der zuerst bewertete). [ohne]: wenn angegeben (Bewertung mit Prompt),
      * je Variante der Gewinn ohne Prompt; fehlt er, gewinnt die Variante nicht. Gleiche Schreibung
      * ([gleicheSchreibung]) gewinnt immer (die erste). Ergebnis: Stelle → Vorschlag.
      */
@@ -272,11 +283,12 @@ object FachStellen {
                 if (b == null || b.second < Double.POSITIVE_INFINITY) best[v.stelle] = v.vorschlag to Double.POSITIVE_INFINITY
                 continue
             }
+            val m = spielraum(stellen, v)
             if (ohne != null) {
                 val o = ohne[i] ?: continue
-                if (s - original + GEWICHT_OHNE * o <= 0) continue
+                if (s - original + m + GEWICHT_OHNE * o <= 0) continue
             }
-            if (s - original > ABSTAND && stellen[v.stelle].vorschlaege[v.vorschlag].score >= SCHWELLE) {
+            if (s - original > ABSTAND - m && stellen[v.stelle].vorschlaege[v.vorschlag].score >= SCHWELLE) {
                 val b = best[v.stelle]
                 if (b == null || s > b.second) best[v.stelle] = v.vorschlag to s
             }

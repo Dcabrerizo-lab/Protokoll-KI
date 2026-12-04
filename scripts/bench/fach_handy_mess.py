@@ -333,7 +333,8 @@ def decide(rec, mode, margin=0.0, thr=SCHWELLE, norm=None):
     return {gi: c for gi, (c, _) in best.items()}
 
 
-GEWICHT_OHNE = 0.1   # FachStellen.GEWICHT_OHNE
+GEWICHT_OHNE = 0.15  # FachStellen.GEWICHT_OHNE
+HOCH = (0.85, 2.0)   # FachStellen.HOCH_AEHNLICH, HOCH_ABSTAND
 
 
 def zulaessig(window, term, neu, vorher, kompositum=False):
@@ -350,7 +351,7 @@ def zulaessig(window, term, neu, vorher, kompositum=False):
 
 
 def app_rule(rec, dom, mode="stellen", thr=SCHWELLE, gewicht=GEWICHT_OHNE, dekodiert=None, kompositum=False,
-             gleich=True, hoch=None):
+             gleich=True, hoch=HOCH):
     """Regel der App (FachNachpruefung.pruefe): zulässige Varianten, Bewertung mit Prompt [mode], Gegenprobe
     ohne Prompt (Gewinn + gewicht × Gewinn ohne Prompt > 0), je Stelle der höchste Gewinn mit Prompt.
     gleich: Vorschlag mit gleichem Schlüssel wie das Fenster (nur Leerzeichen, Bindestriche, Groß/klein,
@@ -424,12 +425,14 @@ def evaluate(a):
                 r["korr"], r["groups"], decide(r, m, margin)))(m, margin)
     for m in modes:
         if m != "none" and "none" in modes:
-            for g in (0.05, 0.1, 0.2):
+            for g in (0.1, 0.15, 0.2):
                 rules[f"App-Regel {m} Gewicht {g}"] = (lambda m, g: lambda r: app_rule(
                     r, bb.domain_terms(r["_branche"]), m, gewicht=g))(m, g)
             rules[f"frühere App-Regel {m}"] = (lambda m: lambda r: app_rule(
-                r, bb.domain_terms(r["_branche"]), m, kompositum=True, gleich=False))(m)
-            for hoch in ((0.9, 2.0), (0.85, 2.0), (0.85, 3.0)):
+                r, bb.domain_terms(r["_branche"]), m, gewicht=0.1, kompositum=True, gleich=False, hoch=None))(m)
+            rules[f"App-Regel {m} ohne Spielraum"] = (lambda m: lambda r: app_rule(
+                r, bb.domain_terms(r["_branche"]), m, hoch=None))(m)
+            for hoch in ((0.9, 2.0), (0.85, 3.0)):
                 rules[f"App-Regel {m} hoch {hoch[0]}/{hoch[1]}"] = (lambda m, hoch: lambda r: app_rule(
                     r, bb.domain_terms(r["_branche"]), m, hoch=hoch))(m, hoch)
             for thr in (0.62, 0.67):
