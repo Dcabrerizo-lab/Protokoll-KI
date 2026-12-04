@@ -995,7 +995,8 @@ class UiFlowTest {
 
         // Einstellungen > Sprache > English
         scrollTo(hasText("Sprache der App"))
-        composeRule.onNode(hasTestTag("uiLang_en")).performClick()
+        scrollTo(hasTestTag("uiLang_en"))
+        composeRule.onNode(hasTestTag("uiLang_en")).performScrollTo().performClick()
         composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "en" }
         assertEquals("en", prefs.getString("uiLanguage", null))
         waitFor(hasText("App language"))
@@ -1004,7 +1005,8 @@ class UiFlowTest {
         assertFalse(exists(hasText("Einstellungen")))
 
         // Standard-Besprechungssprache Englisch: neue Besprechungen übernehmen sie
-        composeRule.onNode(hasTestTag("meetLang_en")).performClick()
+        scrollTo(hasTestTag("meetLang_en"))
+        composeRule.onNode(hasTestTag("meetLang_en")).performScrollTo().performClick()
         composeRule.waitUntil(5_000) { AppSettings.state.value.language == "en" }
 
         // Startseite und Besprechung auf Englisch
@@ -1038,7 +1040,7 @@ class UiFlowTest {
         try {
             // Türkisch: Einstellungen übersetzt, deutsche Texte weg
             scrollTo(hasText("Sprache der App"))
-            composeRule.onNode(hasTestTag("uiLang_tr")).performClick()
+            composeRule.onNode(hasTestTag("uiLang_tr")).performScrollTo().performClick()
             composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "tr" }
             waitFor(hasText(t(Lang.TR, "Sprache der App")))
             assertTrue(exists(hasText(t(Lang.TR, "Einstellungen"))))
