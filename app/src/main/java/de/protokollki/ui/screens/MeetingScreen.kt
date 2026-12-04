@@ -610,6 +610,7 @@ private fun MeetingContent(
                                         modifier = Modifier.testTag("shareEasyLanguage"),
                                     )
                                 }
+                                ServiceShareMenuItem(m) { menuOpen = false }
                                 if (AudioExport.available(m)) {
                                     HorizontalDivider()
                                     DropdownMenuItem(
@@ -1157,6 +1158,8 @@ private fun MeetingContent(
             onDismiss = { leichteMissing = false },
         )
     }
+
+    ServiceShareHost(m)
 
     if (showSendToPc) {
         SendToPcDialog(

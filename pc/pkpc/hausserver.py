@@ -52,6 +52,7 @@ from pathlib import Path
 
 from . import __version__, catalog, core, package
 from . import templates as tpl
+from . import hausanbindung            # Anbindungen und Meeting-Bot (eigene Module)
 from .llm import LocalLlm as _RealLlm   # vor jedem Austausch in HausProcessor._summarize
 from .paths import app_data
 
@@ -260,6 +261,34 @@ class Config:
         self.data["templates"] = raw
         self.save()
         return t
+
+    def import_org_pack(self, b: dict) -> int:
+        """Vorlagenpaket (.json wie templates.json der App oder assistent.pack_file) als Vorlagen der Einrichtung
+        übernehmen: gleichnamige Vorlagen der Einrichtung werden ersetzt, neue angehängt. Liefert die Anzahl."""
+        content = b.get("content")
+        o = json.loads(str(content).lstrip("\ufeff")) if content is not None else b
+        items = tpl.list_from_json(o)
+        if not items:
+            raise ValueError("Die Datei enthält keine Vorlagen.")
+        current = self.org_templates()
+        raw = [tpl.to_json(x) for x in current]
+        stamp = self._stamp()
+        n = 0
+        for src in items:
+            old = next((x for x in current if x.name.strip().lower() == src.name.strip().lower()), None)
+            if old is None and len(raw) >= ORG_MAX_TEMPLATES:
+                break
+            t = clean_org_template(tpl.to_json(src), old.id if old else tpl.ORG_ID_PREFIX + secrets.token_hex(8),
+                                   stamp, self.data["name"])
+            i = next((i for i, x in enumerate(raw) if x.get("id") == t.id), -1)
+            if i >= 0:
+                raw[i] = tpl.to_json(t)
+            else:
+                raw.append(tpl.to_json(t))
+            n += 1
+        self.data["templates"] = raw
+        self.save()
+        return n
 
     def delete_org_template(self, tid: str) -> bool:
         items = self.org_templates()
@@ -474,6 +503,7 @@ class HausProcessor(core.Processor):
     def __init__(self, lib, settings, docs, model_set: catalog.ModelSet):
         self._set = model_set
         self._warm = _WarmLlm()
+        self.before_summary: dict = {}      # Besprechung → Schritt vor der Zusammenfassung (Meeting-Bot: Namen)
         super().__init__(lib, settings, docs)
 
     def model_set(self):
@@ -495,6 +525,12 @@ class HausProcessor(core.Processor):
 
     def _summarize(self, mid, s, keep_edits=False):
         from . import llm
+        hook = self.before_summary.pop(mid, None)
+        if hook is not None:
+            try:
+                hook(mid)
+            except Exception:  # noqa: BLE001  Zugabe, das Protokoll entsteht trotzdem
+                log.warning("Schritt vor der Zusammenfassung übersprungen", exc_info=True)
         real_cls = llm.LocalLlm
         llm.LocalLlm = lambda path, ctx, no_think=False, **_: self._warm.get(path, ctx, no_think)
         try:
@@ -913,6 +949,7 @@ class Haus:
         self.urls: list[str] = []
         self.started = time.time()
         self.downloader = catalog.Downloader()
+        hausanbindung.attach(self)
 
     def info(self) -> dict:
         s = self.jobs.model_set
@@ -964,9 +1001,9 @@ def make_handler(haus: Haus):
             key = (q.get("t") or [""])[0] or self.headers.get("X-Admin-Key", "")
             return bool(key) and hmac.compare_digest(key, haus.cfg.data["adminKey"])
 
-        def _body_json(self) -> dict:
+        def _body_json(self, limit: int = 65536) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 65536:
+            if n > limit:
                 raise ValueError("zu groß")
             return json.loads(self.rfile.read(n) or b"{}")
 
@@ -975,6 +1012,8 @@ def make_handler(haus: Haus):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "GET", p, q):
+                return
             if p in ("", "/health"):
                 return self._json(200, {"ok": True})
             if p == f"{API}/info":
@@ -1018,6 +1057,8 @@ def make_handler(haus: Haus):
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "POST", p, q):
+                return
             try:
                 if p == f"{API}/pair":
                     b = self._body_json()
@@ -1071,7 +1112,7 @@ def make_handler(haus: Haus):
                 if p.startswith("/admin/"):
                     if not self._admin(q):
                         return self._err(403, "Kein Zugriff")
-                    b = self._body_json()
+                    b = self._body_json(2_000_000 if p == "/admin/template-pack" else 65536)
                     if p == "/admin/block":
                         d = haus.cfg.data["devices"].get(str(b.get("deviceId")))
                         if d:
@@ -1092,6 +1133,8 @@ def make_handler(haus: Haus):
                         haus.cfg.save()
                     elif p == "/admin/template":
                         haus.cfg.save_org_template(b)
+                    elif p == "/admin/template-pack":
+                        haus.cfg.import_org_pack(b)
                     elif p == "/admin/template-remove":
                         haus.cfg.delete_org_template(str(b.get("id") or ""))
                     elif p == "/admin/settings":
@@ -1112,7 +1155,10 @@ def make_handler(haus: Haus):
             return self._err(404, "Unbekannt")
 
         def do_DELETE(self):  # noqa: N802
-            p = urllib.parse.urlparse(self.path).path.rstrip("/")
+            u = urllib.parse.urlparse(self.path)
+            p = u.path.rstrip("/")
+            if hausanbindung.handle(self, haus, "DELETE", p, urllib.parse.parse_qs(u.query)):
+                return
             if p.startswith(f"{API}/jobs/"):
                 did = self._device()
                 if not did:
@@ -1209,6 +1255,7 @@ Verwaltung sieht nicht, welches Gerät sendet. Grenze: Während der Auswertung l
 Arbeitsspeicher des Servers.</p>{groups}
 <p><input id="gname" placeholder="Name des Gremiums"> <button onclick="act('group',{{name:document.getElementById('gname').value}})">Gremium anlegen</button></p></section>
 {templates}
+{hausanbindung.admin_section(haus)}
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
 <script>const t=new URLSearchParams(location.search).get('t');
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
@@ -1234,7 +1281,8 @@ def _templates_section(items: list[dict]) -> str:
 erreichen. Auf den Geräten sind sie gesperrt: Änderungen nur hier. Gelöschte Vorlagen verschwinden beim
 nächsten Abgleich von den Geräten.</p>
 <table><tr><th>Vorlage</th><th>Abschnitte</th><th>Geändert</th><th></th></tr>{rows}</table>
-<p><button onclick="tplEdit(-1)">Neue Vorlage</button></p>
+<p><button onclick="tplEdit(-1)">Neue Vorlage</button>
+<label style="margin-left:12px">Vorlagenpaket importieren (.json): <input type="file" accept=".json,application/json" onchange="tplPack(this)"></label></p>
 <div id="tplForm" style="display:none;border-top:1px solid #eee;margin-top:12px;padding-top:8px">
 <h3 id="tplHead">Neue Vorlage</h3><input type="hidden" id="tplId">
 <p><label>Name<br><input id="tplName" maxlength="80" style="width:100%"></label></p>
@@ -1261,6 +1309,9 @@ el('tplForm').scrollIntoView()}}
 function tplBaseChanged(){{const b=BUILTIN[el('tplBase').value];if(!b)return;if(!el('tplTitle').value)el('tplTitle').value=b.documentTitle;
 if(!el('tplSigs').value)el('tplSigs').value=b.signatures.join('\\n')}}
 function tplCancel(){{editing=false;el('tplForm').style.display='none'}}
+async function tplPack(inp){{const f=inp.files&&inp.files[0];if(!f)return;const content=await f.text();
+const r=await fetch('/admin/template-pack?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{content}})}});
+if(r.ok){{location.reload()}}else{{const e=await r.json().catch(()=>({{}}));alert(e.error||'Import fehlgeschlagen')}}}}
 async function tplSave(){{const secs=[...document.querySelectorAll('#tplSecs .sec')].map(d=>({{title:d.querySelector('.st').value,hint:d.querySelector('.sh').value}}));
 const b={{id:el('tplId').value,name:el('tplName').value,description:el('tplDesc').value,documentTitle:el('tplTitle').value,base:el('tplBase').value,
 sections:secs,signatures:el('tplSigs').value.split('\\n'),showParticipants:el('tplPart').checked}};
@@ -1286,6 +1337,8 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     haus.urls = [f"{scheme}://{a}:{real_port}" for a in addrs]
     extra = extra_urls(haus.cfg, real_port) if tls else []
     haus.urls += [u for u in extra if u not in haus.urls]
+    if extra and os.environ.get("PK_PUBLIC_ONLY") == "1":
+        haus.urls = list(extra)       # Container/Mietserver: interne Adressen gehören nicht in den Kopplungslink
     hosts = [urllib.parse.urlparse(u).hostname for u in extra]
     addrs = addrs + [h for h in hosts if h and h not in addrs]
     if tls:
@@ -1300,12 +1353,39 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     return srv
 
 
+def download_only(s: catalog.ModelSet) -> int:
+    """Lädt das Paket in PK_MODELS_DIR (fortsetzbar). 0 = vollständig, 1 = Fehler."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if catalog.is_installed(s):
+        log.info("Modelle %s sind vollständig.", s.id)
+        return 0
+    d = catalog.Downloader()
+    d.start(s)
+    time.sleep(0.2)
+    last = ""
+    while d.running:
+        snap = d.snapshot()
+        if snap["status"] != last:
+            last = snap["status"]
+            log.info("%s", last)
+        time.sleep(2)
+    if d.error or not catalog.is_installed(s):
+        log.error("%s", d.error or "Modelle unvollständig")
+        return 1
+    log.info("Modelle %s vollständig geladen.", s.id)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="protokoll-ki-hausserver", description=__doc__.split("\n")[0])
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8443)
     ap.add_argument("--no-download", action="store_true", help="Modelle nicht automatisch laden")
+    ap.add_argument("--download-only", action="store_true",
+                    help="nur die Modelle laden und beenden (Mietserver: gemeinsamer, danach schreibgeschützter Ordner)")
     a = ap.parse_args(argv)
+    if a.download_only:
+        return download_only(server_set())
     root = app_data() / "hausserver"
     root.mkdir(parents=True, exist_ok=True)
     os.chmod(root, 0o700)

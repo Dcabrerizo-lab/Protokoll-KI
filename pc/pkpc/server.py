@@ -17,7 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dataclasses import replace
 
-from . import __version__, approval, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
+from . import __version__, approval, assistentserver, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
+from . import pcanbindung                 # Anbindungen am PC (standardmäßig aus)
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 
@@ -591,6 +592,8 @@ def make_handler(app: App):
                 return self._json({"ok": True, "app": "protokoll-ki"})
             if not self._authorized():
                 return self._json({"error": "forbidden"}, 403)
+            if pcanbindung.handle(self, app, "GET", p):     # Anbindungen (Outlook, Planner …), standardmäßig aus
+                return
             if p == "/api/state":
                 app.last_seen = time.time()
                 return self._json(app.state())
@@ -607,6 +610,12 @@ def make_handler(app: App):
             q = urllib.parse.parse_qs(url.query)
             if p == "/api/decisions":
                 return self._json(fachserver.decisions(app, q))
+            if p == "/api/briefing":
+                return self._json(assistentserver.briefing(app, q))
+            if p == "/api/weekly":
+                return self._json(assistentserver.weekly(app, q))
+            if p == "/api/template-packs":
+                return self._json(assistentserver.packs(app))
             if p == "/api/decisions/open":
                 return self._json(fachserver.open_decisions(app, (q.get("id") or [""])[0], (q.get("template") or [""])[0]))
             m = re.fullmatch(r"/api/meeting/([\w-]+)/fachsystem", p)
@@ -675,6 +684,8 @@ def make_handler(app: App):
             if not self._authorized():
                 return self._json({"error": "forbidden"}, 403)
             p = urllib.parse.urlparse(self.path).path
+            if pcanbindung.handle(self, app, "POST", p):
+                return
             try:
                 if p == "/api/upload":
                     return self._upload()
@@ -775,6 +786,17 @@ def make_handler(app: App):
                 if p == "/api/open":
                     app.open(b.get("id"), b.get("kind", "folder"))
                     return self._json({})
+                if p in ("/api/briefing/export", "/api/weekly/export", "/api/templates/export"):
+                    fn = {"/api/briefing/export": assistentserver.export_briefing,
+                          "/api/weekly/export": assistentserver.export_weekly,
+                          "/api/templates/export": assistentserver.export_templates}[p]
+                    r = fn(app, b)
+                    _reveal(Path(r["path"]), select=True)
+                    return self._json(r)
+                if p == "/api/template-packs/add":
+                    return self._json(assistentserver.add_pack(app, b))
+                if p == "/api/templates/import":
+                    return self._json(assistentserver.import_templates(app, b))
                 if p == "/api/decisions/state":
                     return self._json(fachserver.set_decision(app, b))
                 if p == "/api/decisions/export":

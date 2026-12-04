@@ -70,6 +70,7 @@ object TestEnv {
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().clear().commit()
         de.protokollki.data.SaveOptions.reset()
         runCatching { de.protokollki.service.AfterProcessing.resetTable(context) }
+        runCatching { de.protokollki.assistent.AssistantSettings.reset() }
     }
 
     /** Wartet, bis keine Besprechung mehr verarbeitet wird (z. B. nach einem abgebrochenen Test). */

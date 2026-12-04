@@ -93,7 +93,8 @@ object MeetingRepository {
      */
     @Synchronized
     fun save(m0: Meeting, action: String? = null, note: String = "") {
-        val m = withHistory(get(m0.id), m0, action, note)
+        val old = get(m0.id)
+        val m = withHistory(old, runCatching { TaskTracker.stampDone(old, m0, System.currentTimeMillis()) }.getOrDefault(m0), action, note)
         _meetings.value = (_meetings.value.filterNot { it.id == m.id } + m)
             .sortedByDescending { it.createdAt }
         try {

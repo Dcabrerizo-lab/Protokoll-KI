@@ -343,6 +343,9 @@ fun SettingsScreen(
             // ------------------------------------------------ Komfort (Erinnerungen, Kalender, Einwilligung, Mikrofon)
             item(key = "comfort") { ComfortSettingsGroup() }
 
+            // ------------------------------------------------ Assistent (Vorbereitung, Wochenübersicht, Live-Hinweis)
+            item(key = "assistant") { AssistantSettingsGroup() }
+
             // ------------------------------------------------ Arbeitsfeld (Branchen-Wortschatz)
             item(key = "branche") {
                 SettingsGroup(tr("Arbeitsfeld")) {
@@ -498,6 +501,7 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Speicher & Gerät
             item(key = "houseServer") { HouseServerGroup() }
+            item(key = "houseConnect") { HouseConnectGroup() }
 
             item(key = "device") {
                 SettingsGroup(tr("Speicher & Gerät")) {

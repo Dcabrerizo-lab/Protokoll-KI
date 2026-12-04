@@ -1,0 +1,739 @@
+{
+ "version": 1,
+ "packs": [
+  {
+   "id": "allgemein",
+   "name": "Allgemein",
+   "branche": "ALLGEMEIN",
+   "description": "Gespräche, die in jeder Einrichtung vorkommen",
+   "templates": [
+    "paket-mitarbeitergespraech",
+    "paket-krisengespraech",
+    "paket-qualitaetszirkel"
+   ]
+  },
+  {
+   "id": "medizin",
+   "name": "Medizin / Praxis",
+   "branche": "MEDIZIN",
+   "description": "Arztpraxis, MVZ, Klinik",
+   "templates": [
+    "paket-teambesprechung-praxis",
+    "paket-qualitaetszirkel",
+    "paket-entlassmanagement",
+    "paket-mitarbeitergespraech"
+   ]
+  },
+  {
+   "id": "pflege",
+   "name": "Pflege",
+   "branche": "PFLEGE",
+   "description": "Ambulant, stationär, Tagespflege",
+   "templates": [
+    "paket-pflegevisite",
+    "paket-entlassmanagement",
+    "paket-qualitaetszirkel",
+    "paket-mitarbeitergespraech"
+   ]
+  },
+  {
+   "id": "sozial",
+   "name": "Wohlfahrtspflege und Soziale Arbeit",
+   "branche": "SOZIAL",
+   "description": "Kinderschutz, Krisen, Kita und Schule",
+   "templates": [
+    "paket-fallkonferenz-8a",
+    "paket-krisengespraech",
+    "paket-elternabend",
+    "paket-mitarbeitergespraech"
+   ]
+  },
+  {
+   "id": "recht",
+   "name": "Recht / Kanzlei",
+   "branche": "RECHT",
+   "description": "Mandate, Fristen, Verfahren",
+   "templates": [
+    "paket-mandantengespraech",
+    "paket-mitarbeitergespraech"
+   ]
+  },
+  {
+   "id": "verwaltung",
+   "name": "Behörde / Verwaltung",
+   "branche": "VERWALTUNG",
+   "description": "Personal, Gesundheit, Qualität",
+   "templates": [
+    "paket-mitarbeitergespraech",
+    "paket-bem-gespraech",
+    "paket-qualitaetszirkel"
+   ]
+  },
+  {
+   "id": "mitbestimmung",
+   "name": "Betriebsrat und Mitarbeitervertretung",
+   "branche": "MITBESTIMMUNG",
+   "description": "Beteiligung in Personalgesprächen und im BEM",
+   "templates": [
+    "paket-personalgespraech-mav",
+    "paket-bem-gespraech"
+   ]
+  },
+  {
+   "id": "verein",
+   "name": "Verein",
+   "branche": "VEREIN",
+   "description": "Vorstand und Mitgliederversammlung",
+   "templates": [
+    "paket-vorstandssitzung",
+    "paket-mitgliederversammlung"
+   ]
+  }
+ ],
+ "templates": [
+  {
+   "id": "paket-pflegevisite",
+   "name": "Pflegevisite",
+   "description": "Befinden, pflegerische Einschätzung, Risiken, Maßnahmenplan",
+   "documentTitle": "Protokoll der Pflegevisite",
+   "sections": [
+    {
+     "title": "Anlass und Beteiligte",
+     "hint": "Geplante oder anlassbezogene Pflegevisite; pflegebedürftige Person (Kürzel), Angehörige, Bezugspflegekraft"
+    },
+    {
+     "title": "Befinden und Sicht der pflegebedürftigen Person",
+     "hint": "Wünsche, Zufriedenheit mit der Versorgung, Beschwerden"
+    },
+    {
+     "title": "Pflegerische Einschätzung",
+     "hint": "Je Themenfeld der SIS: Kognition und Kommunikation, Mobilität, krankheitsbezogene Anforderungen, Selbstversorgung, soziale Beziehungen, Wohnen/Haushalt"
+    },
+    {
+     "title": "Risiken und Prophylaxen",
+     "hint": "Sturz, Dekubitus, Ernährung und Flüssigkeit, Schmerz, Kontinenz – jeweils Einschätzung und Maßnahme"
+    },
+    {
+     "title": "Medikation und ärztliche Verordnungen",
+     "hint": "Änderungen, Behandlungspflege, Rücksprache mit Ärztin oder Arzt"
+    },
+    {
+     "title": "Anpassung des Maßnahmenplans",
+     "hint": "Was wird geändert, ab wann"
+    },
+    {
+     "title": "Vereinbarungen und Zuständigkeiten",
+     "hint": "Wer macht was bis wann"
+    },
+    {
+     "title": "Nächste Pflegevisite",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [
+    "Durchführende Pflegefachkraft",
+    "Pflegedienstleitung"
+   ],
+   "showParticipants": true,
+   "branche": "PFLEGE",
+   "keywords": [
+    "pflegevisite",
+    "maßnahmenplan",
+    "sis",
+    "prophylaxe"
+   ],
+   "base": "FALLBESPRECHUNG"
+  },
+  {
+   "id": "paket-fallkonferenz-8a",
+   "name": "Fallkonferenz § 8a SGB VIII",
+   "description": "Gefährdungseinschätzung mit insoweit erfahrener Fachkraft, Schutzplan",
+   "documentTitle": "Protokoll der Fallkonferenz nach § 8a SGB VIII",
+   "sections": [
+    {
+     "title": "Anlass und gewichtige Anhaltspunkte",
+     "hint": "Beobachtungen mit Datum und Quelle, ohne Wertung; Kind oder Jugendliche(r) nur mit Kürzel"
+    },
+    {
+     "title": "Hinzuziehung der insoweit erfahrenen Fachkraft",
+     "hint": "Name bzw. Stelle und ihre Einschätzung"
+    },
+    {
+     "title": "Gefährdungseinschätzung",
+     "hint": "Gefährdungsrisiko (nicht erkennbar, latent, akut) mit Begründung; Risiko- und Schutzfaktoren"
+    },
+    {
+     "title": "Beteiligung der Erziehungsberechtigten und des Kindes",
+     "hint": "Ob und wie beteiligt; falls nicht, warum (wirksamer Schutz sonst in Frage gestellt)"
+    },
+    {
+     "title": "Schutzplan und Hilfen",
+     "hint": "Konkrete Schritte, Hinwirken auf Hilfen, Absprachen mit den Erziehungsberechtigten"
+    },
+    {
+     "title": "Information des Jugendamts",
+     "hint": "Erforderlich ja oder nein, mit Begründung; wann und durch wen"
+    },
+    {
+     "title": "Zuständigkeiten und Fristen",
+     "hint": "Wer macht was bis wann"
+    },
+    {
+     "title": "Nächste Überprüfung",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [
+    "Fallverantwortliche Fachkraft",
+    "Insoweit erfahrene Fachkraft",
+    "Leitung"
+   ],
+   "showParticipants": true,
+   "branche": "SOZIAL",
+   "keywords": [
+    "kindeswohl",
+    "gefährdung",
+    "8a",
+    "kinderschutz",
+    "insoweit erfahrene fachkraft"
+   ],
+   "base": "FALLBESPRECHUNG"
+  },
+  {
+   "id": "paket-mandantengespraech",
+   "name": "Mandantengespräch",
+   "description": "Sachverhalt, Ziele, Einschätzung, Fristen, Kosten",
+   "documentTitle": "Gesprächsvermerk Mandantengespräch",
+   "sections": [
+    {
+     "title": "Mandat und Beteiligte",
+     "hint": "Aktenzeichen, Gegenseite, Prüfung auf Interessenkollision"
+    },
+    {
+     "title": "Sachverhalt aus Sicht der Mandantschaft",
+     "hint": "Chronologisch, mit Daten"
+    },
+    {
+     "title": "Ziele und Interessen",
+     "hint": "Was soll erreicht werden, was ist ausgeschlossen"
+    },
+    {
+     "title": "Rechtliche Einschätzung und Risiken",
+     "hint": "Erfolgsaussichten, Alternativen (Vergleich, Mediation)"
+    },
+    {
+     "title": "Fristen",
+     "hint": "Je Frist: Art (Verjährung, Klage-, Rechtsmittel-, Stellungnahmefrist) und Datum"
+    },
+    {
+     "title": "Kosten und Vergütung",
+     "hint": "RVG oder Vergütungsvereinbarung, Rechtsschutzversicherung, Beratungs- oder Prozesskostenhilfe"
+    },
+    {
+     "title": "Vereinbartes Vorgehen und Unterlagen",
+     "hint": "Nächste Schritte, angeforderte Unterlagen"
+    },
+    {
+     "title": "Nächster Termin",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [],
+   "showParticipants": true,
+   "branche": "RECHT",
+   "keywords": [
+    "mandant",
+    "mandantin",
+    "mandat",
+    "aktenzeichen",
+    "gegenseite"
+   ],
+   "base": "ALLGEMEIN"
+  },
+  {
+   "id": "paket-mitarbeitergespraech",
+   "name": "Mitarbeitergespräch",
+   "description": "Jahresgespräch: Rückblick, Zusammenarbeit, Ziele, Entwicklung",
+   "documentTitle": "Protokoll des Mitarbeitergesprächs",
+   "sections": [
+    {
+     "title": "Rückblick",
+     "hint": "Aufgaben, Erfolge und Schwierigkeiten seit dem letzten Gespräch; Stand der damaligen Ziele"
+    },
+    {
+     "title": "Zusammenarbeit und Führung",
+     "hint": "Rückmeldungen in beide Richtungen"
+    },
+    {
+     "title": "Arbeitsbedingungen und Belastung",
+     "hint": "Arbeitszeit, Arbeitsplatz, Arbeitsmenge"
+    },
+    {
+     "title": "Ziele für den nächsten Zeitraum",
+     "hint": "Konkret und überprüfbar, mit Termin"
+    },
+    {
+     "title": "Fortbildung und Entwicklung",
+     "hint": "Wünsche, vereinbarte Maßnahmen"
+    },
+    {
+     "title": "Vereinbarungen",
+     "hint": "Wer macht was bis wann"
+    },
+    {
+     "title": "Nächstes Gespräch",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [
+    "Mitarbeiterin/Mitarbeiter",
+    "Führungskraft"
+   ],
+   "showParticipants": true,
+   "branche": "ALLGEMEIN",
+   "keywords": [
+    "mitarbeitergespräch",
+    "jahresgespräch",
+    "zielvereinbarung"
+   ],
+   "base": "ALLGEMEIN"
+  },
+  {
+   "id": "paket-elternabend",
+   "name": "Elternabend",
+   "description": "Berichte, pädagogische Themen, Termine, Wahlen",
+   "documentTitle": "Protokoll des Elternabends",
+   "sections": [
+    {
+     "title": "Begrüßung und Formalien",
+     "hint": "Anwesenheit, Tagesordnung"
+    },
+    {
+     "title": "Berichte aus der Gruppe bzw. Klasse",
+     "hint": "Entwicklung, Projekte, Besonderheiten – ohne Namen einzelner Kinder"
+    },
+    {
+     "title": "Pädagogische Themen",
+     "hint": "Je Thema die wesentlichen Inhalte"
+    },
+    {
+     "title": "Termine und Organisation",
+     "hint": "Je Termin mit Datum; Ausflüge, Feste, Schließzeiten"
+    },
+    {
+     "title": "Wahlen und Abstimmungen",
+     "hint": "Elternvertretung: Kandidierende, Stimmen, Annahme der Wahl"
+    },
+    {
+     "title": "Fragen und Anliegen der Eltern",
+     "hint": ""
+    },
+    {
+     "title": "Vereinbarungen",
+     "hint": "Wer macht was bis wann"
+    }
+   ],
+   "signatures": [
+    "Leitung des Elternabends",
+    "Protokollführung"
+   ],
+   "showParticipants": true,
+   "branche": "SOZIAL",
+   "keywords": [
+    "elternabend",
+    "elternvertretung",
+    "elternbeirat",
+    "elternsprecher"
+   ],
+   "base": "ALLGEMEIN"
+  },
+  {
+   "id": "paket-vorstandssitzung",
+   "name": "Vorstandssitzung",
+   "description": "Berichte, Finanzen, Beschlüsse mit Abstimmung",
+   "documentTitle": "Protokoll der Vorstandssitzung",
+   "sections": [
+    {
+     "title": "Eröffnung und Formalien",
+     "hint": "Ordnungsgemäße Einladung, Anwesenheit, Beschlussfähigkeit, Genehmigung der Tagesordnung und des letzten Protokolls"
+    },
+    {
+     "title": "Berichte der Vorstandsmitglieder",
+     "hint": ""
+    },
+    {
+     "title": "Finanzen",
+     "hint": "Kassenstand, größere Ausgaben, Haushalt, Fördermittel"
+    },
+    {
+     "title": "Beschlüsse",
+     "hint": "Je Beschluss: Wortlaut und Abstimmungsergebnis (Ja, Nein, Enthaltungen)"
+    },
+    {
+     "title": "Mitglieder und Veranstaltungen",
+     "hint": ""
+    },
+    {
+     "title": "Verschiedenes",
+     "hint": ""
+    },
+    {
+     "title": "Nächste Sitzung",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [
+    "Sitzungsleitung",
+    "Protokollführung"
+   ],
+   "showParticipants": true,
+   "branche": "VEREIN",
+   "keywords": [
+    "vorstandssitzung",
+    "vorstand",
+    "kassenstand"
+   ],
+   "base": "VEREINSSITZUNG"
+  },
+  {
+   "id": "paket-mitgliederversammlung",
+   "name": "Mitgliederversammlung",
+   "description": "Formalien, Berichte, Entlastung, Wahlen, Anträge",
+   "documentTitle": "Protokoll der Mitgliederversammlung",
+   "sections": [
+    {
+     "title": "Eröffnung und Formalien",
+     "hint": "Form- und fristgerechte Einladung, Zahl der stimmberechtigten Mitglieder, Beschlussfähigkeit, Versammlungsleitung und Protokollführung"
+    },
+    {
+     "title": "Genehmigung der Tagesordnung und des letzten Protokolls",
+     "hint": ""
+    },
+    {
+     "title": "Bericht des Vorstands",
+     "hint": ""
+    },
+    {
+     "title": "Kassenbericht und Bericht der Kassenprüfung",
+     "hint": ""
+    },
+    {
+     "title": "Entlastung des Vorstands",
+     "hint": "Abstimmungsergebnis (Ja, Nein, Enthaltungen)"
+    },
+    {
+     "title": "Wahlen",
+     "hint": "Je Amt: Kandidierende, Stimmen, Annahme der Wahl"
+    },
+    {
+     "title": "Anträge und Satzungsänderungen",
+     "hint": "Wortlaut, erforderliche Mehrheit, Ergebnis"
+    },
+    {
+     "title": "Verschiedenes",
+     "hint": ""
+    }
+   ],
+   "signatures": [
+    "Versammlungsleitung",
+    "Protokollführung"
+   ],
+   "showParticipants": true,
+   "branche": "VEREIN",
+   "keywords": [
+    "mitgliederversammlung",
+    "jahreshauptversammlung",
+    "entlastung",
+    "kassenprüfung"
+   ],
+   "base": "VEREINSSITZUNG"
+  },
+  {
+   "id": "paket-teambesprechung-praxis",
+   "name": "Teambesprechung Praxis",
+   "description": "Praxisablauf, Personal, Hygiene, QM, Abrechnung",
+   "documentTitle": "Protokoll der Teambesprechung",
+   "sections": [
+    {
+     "title": "Organisation und Praxisablauf",
+     "hint": "Terminvergabe, Sprechstunden, Wartezeiten, Telefon"
+    },
+    {
+     "title": "Personal und Dienstplan",
+     "hint": "Urlaub, Vertretungen, Einarbeitung"
+    },
+    {
+     "title": "Hygiene und Medizinprodukte",
+     "hint": "Begehungen, Aufbereitung, Unterweisungen, Prüffristen"
+    },
+    {
+     "title": "Qualitätsmanagement",
+     "hint": "QM-Handbuch, Beschwerden, Fehlerberichte"
+    },
+    {
+     "title": "Abrechnung und IT",
+     "hint": "EBM/GOÄ, Telematikinfrastruktur, Praxissoftware"
+    },
+    {
+     "title": "Termine",
+     "hint": "Je Termin mit Datum bzw. Zeitangabe"
+    },
+    {
+     "title": "Sonstiges",
+     "hint": ""
+    }
+   ],
+   "signatures": [
+    "Praxisleitung",
+    "Protokollführung"
+   ],
+   "showParticipants": true,
+   "branche": "MEDIZIN",
+   "keywords": [
+    "teambesprechung",
+    "praxis",
+    "sprechstunde",
+    "hygiene"
+   ],
+   "base": "DIENSTBESPRECHUNG"
+  },
+  {
+   "id": "paket-qualitaetszirkel",
+   "name": "Qualitätszirkel",
+   "description": "Fragestellung, Ist-Analyse, Maßnahmen, Erfolgskontrolle",
+   "documentTitle": "Protokoll des Qualitätszirkels",
+   "sections": [
+    {
+     "title": "Thema und Fragestellung",
+     "hint": ""
+    },
+    {
+     "title": "Ist-Analyse",
+     "hint": "Daten, Fallbeispiele (anonymisiert), Erfahrungen"
+    },
+    {
+     "title": "Fachlicher Input",
+     "hint": "Leitlinien, Expertenstandards, Literatur"
+    },
+    {
+     "title": "Diskussion und Ergebnisse",
+     "hint": ""
+    },
+    {
+     "title": "Vereinbarte Maßnahmen",
+     "hint": "Je Maßnahme: verantwortlich und bis wann"
+    },
+    {
+     "title": "Erfolgskontrolle",
+     "hint": "Woran wird die Wirkung gemessen, Überprüfung bis"
+    },
+    {
+     "title": "Nächstes Treffen",
+     "hint": "Datum und Thema"
+    }
+   ],
+   "signatures": [
+    "Moderation",
+    "Protokollführung"
+   ],
+   "showParticipants": true,
+   "branche": "MEDIZIN",
+   "keywords": [
+    "qualitätszirkel",
+    "leitlinie",
+    "expertenstandard"
+   ],
+   "base": "ALLGEMEIN"
+  },
+  {
+   "id": "paket-krisengespraech",
+   "name": "Krisengespräch",
+   "description": "Situation, Gefährdungseinschätzung, Sofortmaßnahmen, Notfallplan",
+   "documentTitle": "Protokoll des Krisengesprächs",
+   "sections": [
+    {
+     "title": "Anlass und aktuelle Situation",
+     "hint": ""
+    },
+    {
+     "title": "Gefährdungseinschätzung",
+     "hint": "Selbst- und Fremdgefährdung, Schutzfaktoren"
+    },
+    {
+     "title": "Sichtweise der betroffenen Person",
+     "hint": ""
+    },
+    {
+     "title": "Sofortmaßnahmen und Absprachen",
+     "hint": "Wer macht was bis wann"
+    },
+    {
+     "title": "Einbezogene Stellen",
+     "hint": "Krisendienst, Ärztin oder Arzt, Jugendamt, Polizei – jeweils mit Zeitpunkt"
+    },
+    {
+     "title": "Erreichbarkeit und Notfallplan",
+     "hint": "Wen erreicht die Person wann, was tun im Notfall"
+    },
+    {
+     "title": "Nächster Kontakt",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [
+    "Gesprächsführung"
+   ],
+   "showParticipants": true,
+   "branche": "SOZIAL",
+   "keywords": [
+    "krise",
+    "krisengespräch",
+    "gefährdung",
+    "notfallplan"
+   ],
+   "base": "FALLBESPRECHUNG"
+  },
+  {
+   "id": "paket-entlassmanagement",
+   "name": "Entlassmanagement",
+   "description": "Versorgungsbedarf, Verordnungen, Weiterversorgung, Anträge",
+   "documentTitle": "Protokoll Entlassmanagement",
+   "sections": [
+    {
+     "title": "Patientin/Patient und geplante Entlassung",
+     "hint": "Kürzel, voraussichtliches Entlassdatum"
+    },
+    {
+     "title": "Versorgungsbedarf nach der Entlassung",
+     "hint": "Pflegerisch, medizinisch, therapeutisch, sozial"
+    },
+    {
+     "title": "Verordnungen und Medikation",
+     "hint": "Hilfsmittel, Heilmittel, Entlassrezept, Medikationsplan, Arbeitsunfähigkeit"
+    },
+    {
+     "title": "Weiterversorgung",
+     "hint": "Hausärztin oder Hausarzt, Pflegedienst, Pflegeheim, Reha, Angehörige – jeweils informiert ja oder nein"
+    },
+    {
+     "title": "Anträge und Kostenträger",
+     "hint": "Pflegegrad, Kurzzeitpflege, Reha, Hilfsmittel"
+    },
+    {
+     "title": "Information und Einwilligung",
+     "hint": "Patientin oder Patient informiert, Einwilligung in die Weitergabe"
+    },
+    {
+     "title": "Zuständigkeiten und Termine",
+     "hint": "Wer macht was bis wann"
+    }
+   ],
+   "signatures": [
+    "Entlassmanagement",
+    "Behandelnde Ärztin/behandelnder Arzt"
+   ],
+   "showParticipants": true,
+   "branche": "PFLEGE",
+   "keywords": [
+    "entlassmanagement",
+    "entlassung",
+    "überleitung",
+    "weiterversorgung"
+   ],
+   "base": "FALLBESPRECHUNG"
+  },
+  {
+   "id": "paket-bem-gespraech",
+   "name": "BEM-Gespräch",
+   "description": "Betriebliches Eingliederungsmanagement nach § 167 Abs. 2 SGB IX",
+   "documentTitle": "Protokoll des BEM-Gesprächs",
+   "sections": [
+    {
+     "title": "Beteiligte und Einwilligung",
+     "hint": "Freiwilligkeit, Einwilligung in Verfahren und Datenschutz, auf Wunsch Interessenvertretung bzw. Schwerbehindertenvertretung"
+    },
+    {
+     "title": "Ausgangslage",
+     "hint": "Arbeitsunfähigkeitszeiten; Gesundheitsangaben nur, soweit die betroffene Person sie mitteilen möchte"
+    },
+    {
+     "title": "Arbeitsplatz und Belastungen",
+     "hint": "Tätigkeit, Arbeitszeit, Umgebung"
+    },
+    {
+     "title": "Mögliche Maßnahmen",
+     "hint": "Stufenweise Wiedereingliederung, Anpassung des Arbeitsplatzes, Arbeitszeit, Qualifizierung, Leistungen von Reha-Trägern oder Integrationsamt"
+    },
+    {
+     "title": "Vereinbarte Maßnahmen",
+     "hint": "Je Maßnahme: verantwortlich und bis wann"
+    },
+    {
+     "title": "Nächstes Gespräch",
+     "hint": "Mit Datum bzw. Zeitangabe; Überprüfung der Wirksamkeit"
+    }
+   ],
+   "signatures": [
+    "Beschäftigte/Beschäftigter",
+    "BEM-Beauftragte/Arbeitgeber"
+   ],
+   "showParticipants": true,
+   "branche": "VERWALTUNG",
+   "keywords": [
+    "bem",
+    "eingliederungsmanagement",
+    "wiedereingliederung"
+   ],
+   "base": "FALLBESPRECHUNG"
+  },
+  {
+   "id": "paket-personalgespraech-mav",
+   "name": "Personalgespräch mit MAV",
+   "description": "Personalgespräch mit Beteiligung der Mitarbeitervertretung",
+   "documentTitle": "Protokoll des Personalgesprächs",
+   "sections": [
+    {
+     "title": "Anlass und Teilnehmende",
+     "hint": "Dienstgeber, Mitarbeiterin oder Mitarbeiter, Mitglied der MAV auf Wunsch"
+    },
+    {
+     "title": "Hinweis auf das Beteiligungsrecht",
+     "hint": "Recht auf Hinzuziehung eines MAV-Mitglieds (MAVO, MVG-EKD bzw. AVR) gegeben"
+    },
+    {
+     "title": "Sachverhalt aus Sicht des Dienstgebers",
+     "hint": ""
+    },
+    {
+     "title": "Stellungnahme der Mitarbeiterin bzw. des Mitarbeiters",
+     "hint": ""
+    },
+    {
+     "title": "Stellungnahme der Mitarbeitervertretung",
+     "hint": ""
+    },
+    {
+     "title": "Ergebnis und Vereinbarungen",
+     "hint": ""
+    },
+    {
+     "title": "Weiteres Vorgehen und Fristen",
+     "hint": "Mit Datum bzw. Zeitangabe"
+    }
+   ],
+   "signatures": [
+    "Dienstgeber",
+    "Mitarbeiterin/Mitarbeiter",
+    "Mitglied der MAV"
+   ],
+   "showParticipants": true,
+   "branche": "MITBESTIMMUNG",
+   "keywords": [
+    "personalgespräch",
+    "mitarbeitervertretung",
+    "dienstgeber"
+   ],
+   "base": "ALLGEMEIN"
+  }
+ ]
+}

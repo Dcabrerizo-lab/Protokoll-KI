@@ -115,6 +115,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.pow
 
 @Composable
@@ -149,6 +150,17 @@ fun RecordingScreen(
     val agenda = current?.agenda.orEmpty()
     val template = current?.templateChoice ?: AppSettings.state.value.defaultChoice
 
+    // Live-Hinweis „TOP noch offen“: Tagesordnung mit der Live-Mitschrift abgleichen (AgendaCoverage, abschaltbar)
+    val assistant by de.protokollki.assistent.AssistantSettings.state.collectAsStateWithLifecycle()
+    val coverage by de.protokollki.assistent.AgendaCoverage.state.collectAsStateWithLifecycle()
+    val coverageId = rec.meetingId ?: meetingId
+    LaunchedEffect(live.text, agenda, coverageId, assistant.liveAgenda) {
+        val id = coverageId
+        if (assistant.liveAgenda && id != null && agenda.isNotEmpty() && live.meetingId == id && live.text.isNotBlank()) {
+            withContext(Dispatchers.Default) { de.protokollki.assistent.AgendaCoverage.update(id, agenda, live.text) }
+        }
+    }
+
     fun startRecording() {
         try {
             val phone = Recorder.requestPhoneCall
@@ -159,6 +171,11 @@ fun RecordingScreen(
             runCatching {
                 applyTemplate(context, id, if (phone) TemplateChoice(ProtocolTemplate.TELEFONAT)
                     else AppSettings.state.value.defaultChoice, chosen = phone)
+            }
+            // „Aufnahme mit dieser Tagesordnung starten“ aus der Vorbereitung (AssistantUi)
+            de.protokollki.ui.screens.AssistantUi.pendingAgenda.value?.let { (title, items) ->
+                de.protokollki.ui.screens.AssistantUi.pendingAgenda.value = null
+                MeetingRepository.update(id) { m -> m.copy(agenda = items, title = title.trim().ifEmpty { m.title }) }
             }
             permissionDenied = false
             startError = if (Recorder.state.value.active) null
@@ -273,6 +290,7 @@ fun RecordingScreen(
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                 )
+                RecordingBriefingButton(current)   // Vorbereitung „Für die nächste Sitzung“ (AssistantUi.kt)
                 Row(
                     modifier = Modifier
                         .padding(end = 12.dp)
@@ -358,6 +376,9 @@ fun RecordingScreen(
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showAgenda = true },
                     )
+                    if (showLive && assistant.liveAgenda && agenda.isNotEmpty()) {
+                        LiveAgendaHint(agenda, coverage.indices(liveId, agenda))
+                    }
                     OpenDecisionsPill(current)
                     Spacer(Modifier.height(10.dp))
                     ConsentPill(

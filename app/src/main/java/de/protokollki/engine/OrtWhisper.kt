@@ -3,9 +3,12 @@ package de.protokollki.engine
 import java.io.Closeable
 import java.io.File
 
-/** Bewertet Texte akustisch: Log-Wahrscheinlichkeit je Text auf derselben Audiostelle (16 kHz, verstärkt). */
+/**
+ * Bewertet Texte akustisch: Log-Wahrscheinlichkeit je Text auf derselben Audiostelle (16 kHz, verstärkt).
+ * [prompt]: Kontext vor dem Text (Whisper: „<|startofprev|> prompt“), leer = ohne.
+ */
 interface AkustikModell : Closeable {
-    fun score(clip: FloatArray, texts: List<String>): DoubleArray
+    fun score(clip: FloatArray, texts: List<String>, prompt: String = ""): DoubleArray
 }
 
 /**
@@ -53,6 +56,7 @@ class OrtWhisper(dir: File, prefix: String, threads: Int, language: String = "de
     private val tokenizer: WhisperTokenizer
     private val prefixTokens: IntArray
     private val eot: Int
+    private val sotPrev: Int
 
     /** Varianten je Decoder-Lauf. 1: am schnellsten (Host-Messung 0,43 statt 0,49 s je Satz), wenigsten Speicher
      *  (~65 MB Caches je Zeile bei small) und jede Bewertung unabhängig von den anderen Varianten. */
@@ -74,19 +78,46 @@ class OrtWhisper(dir: File, prefix: String, threads: Int, language: String = "de
         val lang = langs[codes.indexOf(if (language in codes) language else "de")]
         prefixTokens = intArrayOf(meta("sot").toInt(), lang, meta("transcribe").toInt(), meta("no_timestamps").toInt())
         eot = meta("eot").toInt()
+        sotPrev = meta("sot_prev").toInt()
         tokenizer = WhisperTokenizer.load(File(dir, "$prefix-tokens.txt"))
     }
 
-    /** Token-Folge eines Textes wie beim Bewerten (Präfix + Text + Ende). */
-    fun sequence(text: String): IntArray = prefixTokens + tokenizer.encode(" " + text.trim()) + eot
+    /** Präfix vor dem Text: ohne Prompt „<|sot|> de transcribe notimestamps“, sonst „<|startofprev|> prompt“ davor. */
+    fun prefix(prompt: String = ""): IntArray {
+        if (prompt.isBlank()) return prefixTokens
+        val p = tokenizer.encode(" " + prompt.trim())
+        return intArrayOf(sotPrev) + p.copyOfRange(maxOf(0, p.size - MAX_PROMPT), p.size) + prefixTokens
+    }
 
-    override fun score(clip: FloatArray, texts: List<String>): DoubleArray {
+    /** Token-Folge eines Textes wie beim Bewerten (Präfix + Text + Ende). */
+    fun sequence(text: String, prompt: String = ""): IntArray = prefix(prompt) + tokenizer.encode(" " + text.trim()) + eot
+
+    /** Encoder-Ergebnis des zuletzt bewerteten Ausschnitts (dasselbe Array noch einmal: ohne neuen Encoder-Lauf). */
+    private var lastClip: FloatArray? = null
+    private var lastKv = 0L
+
+    private fun encode(clip: FloatArray): Long {
+        if (clip === lastClip && lastKv != 0L) return lastKv
+        freeKv()
         val x = if (clip.size > WhisperMel.MAX_FRAMES * WhisperMel.HOP) clip.copyOf(WhisperMel.MAX_FRAMES * WhisperMel.HOP) else clip
         val frames = WhisperMel.shortFrames(x.size)
         val mel = WhisperMel.logMel(x, nMels, frames)
-        val kv = OrtWhisperNative.nativeEncode(enc, mel, nMels, frames)
+        lastKv = OrtWhisperNative.nativeEncode(enc, mel, nMels, frames)
+        lastClip = clip
+        return lastKv
+    }
+
+    private fun freeKv() {
+        if (lastKv != 0L) OrtWhisperNative.nativeFreeKv(lastKv)
+        lastKv = 0L
+        lastClip = null
+    }
+
+    override fun score(clip: FloatArray, texts: List<String>, prompt: String): DoubleArray {
+        val kv = encode(clip)
         try {
-            val seqs = texts.map { sequence(it) }
+            val pre = prefix(prompt).size
+            val seqs = texts.map { sequence(it, prompt) }
             val out = DoubleArray(texts.size)
             var i = 0
             while (i < seqs.size) {
@@ -95,17 +126,24 @@ class OrtWhisper(dir: File, prefix: String, threads: Int, language: String = "de
                 val toks = IntArray(part.size * len) { eot }
                 for ((b, s) in part.withIndex()) s.copyInto(toks, b * len)
                 val r = OrtWhisperNative.nativeScore(dec, kv, toks, part.size, len,
-                    IntArray(part.size) { part[it].size }, prefixTokens.size)
+                    IntArray(part.size) { part[it].size }, pre)
                 r.copyInto(out, i)
                 i += part.size
             }
             return out
-        } finally {
-            OrtWhisperNative.nativeFreeKv(kv)
+        } catch (t: Throwable) {
+            freeKv()
+            throw t
         }
     }
 
+    companion object {
+        /** Höchstens so viele Prompt-Tokens (Whisper: halber Kontext von 448). */
+        const val MAX_PROMPT = 223
+    }
+
     override fun close() {
+        freeKv()
         OrtWhisperNative.nativeClose(dec)
         OrtWhisperNative.nativeClose(enc)
     }

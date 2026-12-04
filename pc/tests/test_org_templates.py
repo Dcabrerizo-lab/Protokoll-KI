@@ -181,7 +181,7 @@ def test_admin_page_escapes_template_texts(server):
     haus, url = server
     haus.cfg.save_org_template({**TPL, "name": "<b>X</b></script>", "description": "<img src=x>"})
     page = hausserver.admin_page(haus)
-    assert "<b>X</b>" not in page and "<img src=x>" not in page and page.count("</script>") == 2
+    assert "<b>X</b>" not in page and "<img src=x>" not in page and page.count("</script>") == page.count("<script")   # kein Text beendet ein Skript
 
 
 def test_api_templates_needs_pairing_and_serves_groups(server):

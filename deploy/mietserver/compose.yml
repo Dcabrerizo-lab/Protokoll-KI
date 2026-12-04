@@ -1,0 +1,44 @@
+# Mietserver: ein gemeinsamer Inferenzdienst (llm) und je Mandant ein eigener Container
+# (eigene Daten, eigene Schlüssel, eigenes Zertifikat, eigener Port). Mandanten legt ./mandant.sh an
+# (Datei mandanten/<name>.yml), nicht von Hand. Start: docker compose up -d
+# Werte in .env (Vorlage: env.beispiel). Grafikkarte: compose.gpu.yml (ohne GPU: PK_GPU=0 in .env).
+
+name: protokoll-ki
+
+networks:
+  intern:            # nur zwischen den Containern, kein Weg nach außen
+    internal: true
+  aussen: {}
+
+services:
+  # Einmalig: Modelle in den gemeinsamen Ordner laden (danach für alle schreibgeschützt).
+  #   docker compose run --rm modelle
+  modelle:
+    build: {context: ../.., dockerfile: deploy/mietserver/Dockerfile}
+    image: protokoll-ki-haus
+    profiles: ["einmalig"]
+    user: "10001"
+    environment:
+      PK_MODEL_SET: ${PK_MODEL_SET:-haus-mittel}
+    volumes:
+      - ${PK_ROOT:-/srv/protokoll-ki}/models:/models
+    networks: [aussen]
+    command: ["python", "-m", "pkpc.hausserver", "--download-only"]
+
+  # Gemeinsames Sprachmodell. Hält nichts auf der Platte, Texte nur im Grafikspeicher während der
+  # Auswertung. --no-slots: die Statusseite mit Prompts ist aus. Erreichbar nur im internen Netz, mit Schlüssel.
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:${LLAMA_TAG:-server-cuda}
+    restart: unless-stopped
+    networks: [intern]
+    volumes:
+      - ${PK_ROOT:-/srv/protokoll-ki}/models:/models:ro
+      - ${PK_ROOT:-/srv/protokoll-ki}/geheim/llm.key:/run/llm.key:ro
+    command: >
+      -m /models/${LLM_MODEL:-Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf}
+      --host 0.0.0.0 --port 8080 --api-key-file /run/llm.key --no-slots --no-webui
+      -c ${LLM_CTX:-65536} -np ${LLM_PARALLEL:-2} -ngl 999 ${LLM_EXTRA---n-cpu-moe 6}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      start_period: 300s

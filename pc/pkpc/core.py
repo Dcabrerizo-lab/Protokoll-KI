@@ -147,6 +147,11 @@ class Library:
         with self.lock:
             if extra is not None:
                 self.extra[m.id] = {**self.extra.get(m.id, {}), **extra}
+            try:                     # Zeitpunkt des Abhakens für die Wochenübersicht (assistent.stamp_done)
+                from .assistent import stamp_done
+                m = stamp_done(self.meetings.get(m.id), m, int(time.time() * 1000))
+            except Exception:  # noqa: BLE001  nie das Speichern verhindern
+                pass
             self.meetings[m.id] = m
             f = self.dir_for(m.id) / "meeting.json"
             tmp = f.with_suffix(".tmp")

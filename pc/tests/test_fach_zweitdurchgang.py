@@ -226,6 +226,119 @@ def test_fehler_im_whisper_behaelt_parakeet():
     assert res.segments == segs and res.geprueft == 1 and res.verbessert == 0
 
 
+def test_whisper_darf_keinen_parakeet_begriff_verlieren():
+    pflege = branchen.terms("PFLEGE", list(branchen.UNTERBEREICHE))
+    p = "Die Wurm-Bereichleitung bespricht die Kontrakturenprophylaxe und die Thromboseprophylaxe."
+    # Whisper schreibt die Prompt-Liste ab: mehr Begriffe, aber zwei richtige verloren
+    w = "Die Wohnbereichsleitung, Sturzprophylaxe, Dekubitusprophylaxe."
+    assert fz.treffer(w, pflege) > fz.treffer(p, pflege)
+    assert fz.waehle(p, w, pflege) == (p, False)
+    w2 = "Die Wohnbereichsleitung bespricht die Kontrakturenprophylaxe und die Thromboseprophylaxe."
+    assert fz.waehle(p, w2, pflege) == (w2, True)
+
+
+# ------------------------------------------------------------------ Akustische Nachprüfung
+
+def test_stellen_varianten_und_entscheidung_wie_die_app():
+    text = "Der Antrag beim Job Zentrum läuft noch."
+    st = fz.stellen(text, SOZIAL)
+    assert any(t == "Jobcenter" for g in st for t, _ in g.vorschlaege)
+    assert all(len(g.vorschlaege) <= 3 for g in st)
+    vs = fz.varianten(text, st)
+    assert vs and all(st[gi].vorschlaege[ci][1] >= fz.NACH_SCHWELLE for gi, ci, _ in vs)
+    i = next(k for k, (gi, ci, _) in enumerate(vs) if st[gi].vorschlaege[ci][0] == "Jobcenter")
+    assert vs[i][2] == "Der Antrag beim Jobcenter läuft noch."
+    scores = [-5.0] * len(vs)
+    assert fz.entscheide(-3.0, vs, scores) == {}                       # Original wahrscheinlicher
+    scores[i] = -2.0
+    assert fz.entscheide(-3.0, vs, scores) == {vs[i][0]: vs[i][1]}
+    assert fz.einsetzen(text, st, fz.entscheide(-3.0, vs, scores)) == vs[i][2]
+    assert fz.stellen("Er bekommt jetzt Pflegegrad drei.", SOZIAL) == [] or all(
+        t != "Pflegegrad" for g in fz.stellen("Er bekommt jetzt Pflegegrad drei.", SOZIAL) for t, _ in g.vorschlaege)
+    assert fz.stellen("", SOZIAL) == [] and fz.stellen(text, []) == []
+
+
+def test_stellen_gleich_der_app_golden():
+    """Gleiche Golden-Datei wie FachStellenTest.kt (app/src/test/resources/fach_handy/stellen.json)."""
+    import json
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[2] / "app/src/test/resources/fach_handy/stellen.json"
+    cases = json.loads(f.read_text("utf-8"))
+    assert len(cases) >= 250
+    for c in cases:
+        dom = branchen.terms(c["branche"], list(branchen.UNTERBEREICHE))
+        got = [(g.start, g.end, g.window, [[t, s] for t, s in g.vorschlaege]) for g in fz.stellen(c["text"], dom)]
+        exp = [(g["start"], g["end"], g["win"], g["cands"]) for g in c["groups"]]
+        assert got == exp, c["text"]
+
+
+class ScoringWhisper(FakeWhisper):
+    """Whisper-Attrappe mit Bewertung: Texte mit dem Begriff „gut“ sind wahrscheinlicher."""
+
+    def __init__(self, answers, gut):
+        super().__init__(answers)
+        self.gut = gut
+        self.scored = []
+
+    def score(self, x, texts, prompt=""):
+        self.scored.append(texts)
+        self.prompts = getattr(self, "prompts", []) + [prompt]
+        return [-1.0 if self.gut in t else -4.0 for t in texts]
+
+
+def test_nachpruefung_nach_whisper_ohne_gewinn():
+    words, segs, samples, (s1, s2, s3) = _setup()
+    fake = ScoringWhisper(["Der Antrag beim Job-Zentrum läuft noch."], gut="Jobcenter")
+    res = fz.pruefe(samples, words, segs, SOZIAL, [], fake, vad=lambda x: 0.9)
+    assert res.verbessert == 0 and res.nachgeprueft == 1 and res.nach_geaendert == 1
+    assert res.segments[0].text.startswith("Der Antrag beim Jobcenter läuft noch.")
+    assert res.ohne_nachpruefung.startswith("Der Antrag beim Job Zentrum")
+    assert fake.scored and fake.scored[0][0].startswith("Der Antrag beim Job Zentrum")
+    # erst mit den Vorschlägen als Prompt, dann Gegenprobe ohne Prompt (wie die App)
+    assert len(fake.scored) == 2 and "Jobcenter" in fake.prompts[0] and fake.prompts[1] == ""
+
+
+def test_abgeschriebene_prompt_liste_wird_verworfen():
+    terms = ["Delegiertenversammlung", "Landessportbund", "Mitgliederversammlung", "Satzungszweck", "Satzung",
+             "Terminservicestelle", "Akutsprechstunde"]
+    p = "Die Delegiertenversammlung des Landessportboden ist im November."
+    assert fz.prompt_kopie("Die Delegiertenversammlung, Landessportbund, Mitgliederversammlung", p, terms)
+    p2 = "Wir planen eine hybride Mitgliederversammlung. Die Satzung muss das erlauben."
+    assert fz.prompt_kopie("Wir planen eine hybride Mitgliederversammlung. die Satzungszweck", p2, terms)
+    # richtige Fassung, die auf einen Begriff endet und zerlegte Wörter zusammenzieht: bleibt
+    p3 = "Die Thermen sehr wickestelle schickt uns viele Patienten in die Akut Sprekstunde."
+    assert not fz.prompt_kopie("Die Terminservicestelle schickt uns viele Patienten in die Akutsprechstunde.", p3, terms)
+    assert not fz.prompt_kopie("Wir planen eine hybride Mitgliederversammlung. Die Satzung muss das erlauben.", p2, terms)
+
+
+def test_varianten_wie_die_app_zulaessig():
+    assert not fz.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", [])
+    assert fz.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", [])
+    assert fz.zulaessig("Fallberatung", "Pflegeberatung", "die Pflegeberatung", [])
+    assert not fz.zulaessig("Haushaltssperre", "Haushaltsstelle", "Wegen der Haushaltsstelle", ["Haushaltssperre"])
+    assert fz.nach_prompt([fz.Stelle(0, 3, "x", [("A", 0.8), ("B", 0.7)]), fz.Stelle(5, 6, "y", [("A", 0.9)])]) == "A, B."
+    assert fz.nach_prompt([]) == ""
+    vs = [(0, 0, "a"), (1, 0, "b")]
+    assert fz.anwaerter(-20.0, [-18.0, -21.0]) == [0]
+    assert fz.entscheide(-20.0, vs, [-18.0, -19.5], {0: -5.0, 1: -6.0}) == {0: 0}
+    assert fz.entscheide(-20.0, vs, [-18.0, -19.5], {}) == {}
+
+
+def test_nachpruefung_aendert_nichts_wenn_original_wahrscheinlicher():
+    words, segs, samples, _ = _setup()
+    fake = ScoringWhisper([""], gut="Zentrum")
+    res = fz.pruefe(samples, words, segs, SOZIAL, [], fake, vad=lambda x: 0.9)
+    assert res.nachgeprueft == 1 and res.nach_geaendert == 0 and res.segments == segs
+
+
+def test_nachpruefung_aus(monkeypatch):
+    words, segs, samples, _ = _setup()
+    monkeypatch.setattr(fz, "NACHPRUEFUNG", False)
+    fake = ScoringWhisper([""], gut="Jobcenter")
+    res = fz.pruefe(samples, words, segs, SOZIAL, [], fake, vad=lambda x: 0.9)
+    assert fake.scored == [] and res.segments == segs
+
+
 # ------------------------------------------------------------------ Paket und Einbindung
 
 def test_zusatzpaket_aus_oeffentlichen_quellen():

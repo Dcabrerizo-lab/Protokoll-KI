@@ -76,8 +76,10 @@ class VersionsLogicTest {
         assertNull("nicht in die eigene Sprache", VersionsLogic.request(m, "uebersetzung", lang = "de"))
         assertNull(VersionsLogic.request(m, "uebersetzung", lang = "xx"))
         assertNull(VersionsLogic.request(m, "unbekannt"))
-        // Fachsystem-Entwürfe (Versions.FACH_KINDS) haben einen eigenen Einstieg (Fachsystem-Export).
-        assertEquals(Versions.KINDS.toSet(), VersionsLogic.CREATE_KINDS.toSet() + Versions.FACH_KINDS)
+        // Fachsystem-Entwürfe (Versions.FACH_KINDS) haben einen eigenen Einstieg (Fachsystem-Export),
+        // Branchen-Fassungen erscheinen nur für die gewählte Branche (VersionsLogic.branchKinds).
+        assertEquals(Versions.KINDS.toSet(), VersionsLogic.CREATE_KINDS.toSet() + Versions.FACH_KINDS +
+            Versions.BRANCH_LLM_KINDS + Versions.RULE_KINDS)
     }
 
     @Test
@@ -155,5 +157,32 @@ class VersionsLogicTest {
         val merged = Versions.merge(m.versions, out)
         assertNotNull(merged.firstOrNull { it.kind == "kurzfassung" })
         assertTrue(VersionsLogic.missing(m.copy(versions = merged), listOf(req)).isEmpty())
+    }
+
+    @Test
+    fun branchKindsOnlyForChosenBranche() {
+        assertEquals(listOf("fortbildungsnachweis"), VersionsLogic.branchKinds("ALLGEMEIN"))
+        assertEquals(listOf("fristen", "stellungnahme", "fortbildungsnachweis"), VersionsLogic.branchKinds("MITBESTIMMUNG"))
+        assertFalse("hilfeplan" in VersionsLogic.branchKinds("SOZIAL", listOf("EINGLIEDERUNGSHILFE")))
+        val all = de.protokollki.data.Branche.entries.flatMap { VersionsLogic.branchKinds(it.name) }.toSet()
+        all.forEach { k ->
+            assertTrue(k, VersionsLogic.kindLabel(k) != k)
+            assertTrue(k, VersionsLogic.kindHint(k).isNotEmpty())
+            assertTrue(k, k in Versions.KINDS)
+        }
+        assertFalse(VersionsLogic.needsModel("fristen"))
+        assertTrue(VersionsLogic.needsModel("sis"))
+    }
+
+    @Test
+    fun branchRequestsKeepRole() {
+        val m = meeting()
+        assertEquals(Versions.Request("fristen", "MAVO"), VersionsLogic.request(m, "fristen", "MAVO"))
+        assertEquals(Versions.Request("sis", "Frau Becker"), VersionsLogic.request(m, "sis", " Frau Becker "))
+        assertEquals(Versions.Request("mitgliederinfo"), VersionsLogic.request(m, "mitgliederinfo", "egal"))
+        assertEquals("12/30/50%", VersionsLogic.quorumRole("12", "30", "50 %"))
+        assertEquals("12", VersionsLogic.quorumRole("12", "", ""))
+        assertEquals("BetrVG", VersionsLogic.defaultRole(m, "fristen", "MITBESTIMMUNG"))
+        assertEquals("", VersionsLogic.defaultRole(m, "fristen", "RECHT"))
     }
 }
