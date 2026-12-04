@@ -5,15 +5,17 @@ import java.math.RoundingMode
 
 /**
  * Unsichere Fachbegriff-Stellen eines (schon korrigierten) Satzes und die Auswahlregel der akustischen
- * Nachprüfung, genau wie in der Messung (scripts/bench: fach_kandidaten.candidates, fach_llm.groups,
- * fach_rescore.decide, fach_llm.apply; Golden-Datei test/resources/fach_handy/stellen.json):
+ * Nachprüfung, genau wie im PC-Programm und in der Messung (pc/pkpc/fach_zweitdurchgang.kandidaten und
+ * .stellen, scripts/bench/fach_handy_mess.app_rule; Golden-Datei test/resources/fach_handy/stellen.json):
  *
- *  - Kandidaten: Branchenbegriffe, deren Schreibweise oder Klang einem Fenster aus 1–4 Wörtern ähnelt
- *    (streng: keine Füllwörter am Rand, Teile von Komposita abgewertet), höchstens [TOP] je Satz.
+ *  - Kandidaten: Branchenbegriffe, deren Schreibweise oder Klang einem Fenster ähnelt (bis zur Wortzahl des
+ *    Begriffs + 1, mindestens 4 Wörter; auch Teile von Bindestrich-Wörtern; Abkürzungen auch über ihre
+ *    Buchstabennamen; Füllwörter am Rand nur als Erweiterung; Teile von Komposita abgewertet), höchstens
+ *    [TOP] je Satz.
  *  - Offene Stelle: Kandidat, dessen Begriff noch nicht genau so im Satz steht; überlappende Kandidaten
  *    bilden eine Stelle mit höchstens 3 Vorschlägen.
  *  - Varianten: je Vorschlag ≥ [SCHWELLE] eine; keine, die einen schon richtig geschriebenen Begriff
- *    verliert oder ein einzelnes Wort nur zum längeren Kompositum ergänzt („Beratungen“ → Beratungsschein).
+ *    verliert. Gleiche Schreibung bis auf Leerzeichen/Bindestriche/Punkte gewinnt ohne Akustik.
  *  - Entscheidung: Whisper bewertet Original und Varianten per Teacher Forcing auf derselben Audiostelle,
  *    mit den Vorschlägen als Kontext-Prompt ([prompt]). Je Stelle gewinnt der Vorschlag mit dem höchsten
  *    Gewinn gegenüber dem Original, wenn er positiv ist ([ABSTAND]) und auch ohne Prompt nicht deutlich
@@ -83,31 +85,92 @@ object FachStellen {
         return 1.0 - dist.toDouble() / total
     }
 
-    /** Kandidaten (streng), beste zuerst; je Begriff das ähnlichste Fenster. */
+    private val LETTERS = Regex("[\\p{L}\\p{N}_]+")
+    private val BUCHSTABE = mapOf('a' to "a", 'b' to "be", 'c' to "ze", 'd' to "de", 'e' to "e", 'f' to "ef",
+        'g' to "ge", 'h' to "ha", 'i' to "i", 'j' to "jot", 'k' to "ka", 'l' to "el", 'm' to "em", 'n' to "en",
+        'o' to "o", 'p' to "pe", 'q' to "ku", 'r' to "er", 's' to "es", 't' to "te", 'u' to "u", 'v' to "fau",
+        'w' to "we", 'x' to "ix", 'y' to "ypsilon", 'z' to "zet")
+
+    /** Abkürzung: höchstens 5 Buchstaben, ein Großbuchstabe nach dem ersten Zeichen (SAPV, VOB, beA). */
+    internal fun abkuerzung(term: String): Boolean =
+        Fachkorrektur.key(term).length <= 5 && term.drop(1).any { it.isUpperCase() }
+
+    /** Gesprochene Form: Einzelbuchstaben und Großbuchstaben-Wörter (bis 5) als Buchstabennamen. */
+    internal fun buchstabiert(w: String): String = buildString {
+        for (m in LETTERS.findAll(w)) {
+            val tok = m.value
+            val upper = tok.any { it.isUpperCase() } && tok.none { it.isLowerCase() }
+            if (tok.length == 1 || (upper && tok.length <= 5)) {
+                for (c in Fachkorrektur.key(tok)) append(BUCHSTABE[c] ?: c.toString())
+            } else append(Fachkorrektur.key(tok))
+        }
+    }
+
+    private fun wortzahl(t: String) = WORD.findAll(t).count()
+
+    /**
+     * Kandidaten (streng), beste zuerst; je Begriff das ähnlichste Fenster. Fenster bis zur Wortzahl des
+     * Begriffs + 1 (mindestens 4 Wörter), auch Teile von Bindestrich-Wörtern; Abkürzungen auch über ihre
+     * Buchstabennamen („A P V“ → SAPV). Fenster mit Füllwort am Rand nur als Erweiterung eines Kandidaten
+     * („noch frisst“ statt „frisst“ → Notfrist).
+     */
     fun kandidaten(text: String, domain: List<String>, top: Int = TOP, minScore: Double = SUCHE): List<Kandidat> {
         val toks = WORD.findAll(text).toList()
-        class Win(val s: Int, val e: Int, val w: String, val key: String, val code: String, val skip: Boolean)
+        val terms = prep(domain)
+        val kmax = maxOf(4, terms.maxOfOrNull { wortzahl(it.term) + 1 } ?: 4)
+        class Win(val s: Int, val e: Int, val w: String, val n: Int) {
+            val key = Fachkorrektur.key(w)
+            val code = Vocabulary.colognePhonetic(w)
+            val spelled = buchstabiert(w)
+            val parts = w.split(SPACE)
+            val stop = w.lowercase() in STOP || parts.first().lowercase() in STOP || parts.last().lowercase() in STOP
+            val core: Pair<Int, Int>? = if (!stop || w.lowercase() in STOP) null else {
+                val ts = WORD.findAll(w).toList()
+                var a = 0
+                var b = ts.size
+                while (a < b && ts[a].value.lowercase() in STOP) a++
+                while (b > a && ts[b - 1].value.lowercase() in STOP) b--
+                if (a < b) (s + ts[a].range.first) to (s + ts[b - 1].range.last + 1) else null
+            }
+        }
         val wins = ArrayList<Win>()
         for (i in toks.indices) {
-            for (k in 1..minOf(4, toks.size - i)) {
+            for (k in 1..minOf(kmax, toks.size - i)) {
                 val s = toks[i].range.first
                 val e = toks[i + k - 1].range.last + 1
-                val w = text.substring(s, e)
-                val kw = Fachkorrektur.key(w)
-                if (kw.isEmpty()) continue
-                val parts = w.split(SPACE)
-                val skip = kw.length < 4 || w.lowercase() in STOP || parts.first().lowercase() in STOP ||
-                    parts.last().lowercase() in STOP
-                wins += Win(s, e, w, kw, Vocabulary.colognePhonetic(w), skip)
+                val w = Win(s, e, text.substring(s, e), k)
+                if (w.key.isNotEmpty()) wins += w
+            }
+            if ('-' in toks[i].value) {
+                var pos = toks[i].range.first
+                for (part in toks[i].value.split('-')) {
+                    if (part.isNotEmpty()) {
+                        val w = Win(pos, pos + part.length, part, 1)
+                        if (w.key.isNotEmpty()) wins += w
+                    }
+                    pos += part.length + 1
+                }
             }
         }
         val best = LinkedHashMap<String, Kandidat>()
-        for (t in prep(domain)) {
+        val ext = HashMap<Triple<String, Int, Int>, Kandidat>()
+        for (t in terms) {
             val kt = t.key
             val short = kt.length <= 5
+            val abk = abkuerzung(t.term)
+            val bt = if (abk) buchstabiert(t.term) else ""
+            val nmax = maxOf(4, wortzahl(t.term) + 1)
             for (w in wins) {
+                if (w.n > nmax) continue
+                if (abk) {
+                    if (Math.abs(w.spelled.length - bt.length) > maxOf(3, bt.length / 2) || w.stop) continue
+                    val sc = maxOf(sim(w.key, kt), sim(w.spelled, bt)) - 0.1
+                    val old = best[t.term]
+                    if (sc >= minScore && (old == null || sc > old.score)) best[t.term] = Kandidat(t.term, sc, w.s, w.e, w.w)
+                    continue
+                }
                 if (Math.abs(w.key.length - kt.length) > maxOf(3, kt.length / 2)) continue
-                if (w.skip) continue
+                if (w.key.length < 4 || (w.stop && w.core == null)) continue
                 var sc = sim(w.key, kt)
                 if (t.code.isNotEmpty() && w.code.isNotEmpty() && kt.length >= 7 && t.code.length >= 4 && sc >= 0.6) {
                     sc = maxOf(sc, 0.95 * sim(w.code, t.code))
@@ -116,9 +179,20 @@ object FachStellen {
                 if (w.key.length < kt.length && (kt.endsWith(w.key) || kt.startsWith(w.key)) && ' ' !in w.w) {
                     sc -= 0.1   // Teil eines Kompositums ("Beratung" in Fallberatung) ist meist richtig
                 }
+                if (w.stop) {   // nur als Erweiterung desselben Kandidaten ohne Füllwort am Rand
+                    val c = w.core!!
+                    val k3 = Triple(t.term, c.first, c.second)
+                    val old = ext[k3]
+                    if (old == null || sc > old.score) ext[k3] = Kandidat(t.term, sc, w.s, w.e, w.w)
+                    continue
+                }
                 val old = best[t.term]
                 if (sc >= minScore && (old == null || sc > old.score)) best[t.term] = Kandidat(t.term, sc, w.s, w.e, w.w)
             }
+        }
+        for ((term, c) in best.entries.toList()) {
+            val x = ext[Triple(term, c.start, c.end)]
+            if (x != null && x.score > c.score) best[term] = x
         }
         return best.values.sortedByDescending { it.score }.take(top)
     }
@@ -161,16 +235,16 @@ object FachStellen {
         return out
     }
 
+    /** Variante zulässig: kein Begriff aus [vorher] (richtig im Original) geht verloren. */
+    internal fun zulaessig(window: String, term: String, neu: String, vorher: List<String>): Boolean =
+        vorher.all { gefunden(it, neu) }
+
     /**
-     * Variante zulässig: kein Begriff aus [vorher] (richtig im Original) geht verloren, und ein einzelnes Wort
-     * wird nicht nur zum längeren Kompositum ergänzt (Stamm des Worts ab 5 Buchstaben ist Anfang des Begriffs).
+     * Vorschlag unterscheidet sich vom Fenster nur in Leerzeichen, Bindestrichen, Punkten oder Groß-/Klein-
+     * schreibung (gleicher Schlüssel, „schwer behinderten“ → schwerbehinderten): gewinnt ohne Akustik.
      */
-    internal fun zulaessig(window: String, term: String, neu: String, vorher: List<String>): Boolean {
-        if (vorher.any { !gefunden(it, neu) }) return false
-        if (window.any { it.isWhitespace() }) return true
-        val kt = Fachkorrektur.key(term)
-        return Vocabulary.stems(Fachkorrektur.key(window)).none { it.length >= 5 && kt.startsWith(it) && kt.length > it.length + 2 }
-    }
+    internal fun gleicheSchreibung(stellen: List<Stelle>, v: Variante): Boolean =
+        Fachkorrektur.key(stellen[v.stelle].window) == Fachkorrektur.key(stellen[v.stelle].vorschlaege[v.vorschlag].term)
 
     /** Kontext-Prompt der Nachprüfung: alle Vorschläge der offenen Stellen als Komma-Liste („A, B, C.“). */
     fun prompt(stellen: List<Stelle>): String {
@@ -185,13 +259,19 @@ object FachStellen {
     /**
      * Auswahlregel: je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als
      * [ABSTAND] übertrifft (Gleichstand: der zuerst bewertete). [ohne]: wenn angegeben (Bewertung mit Prompt),
-     * je Variante der Gewinn ohne Prompt; fehlt er, gewinnt die Variante nicht. Ergebnis: Stelle → Vorschlag.
+     * je Variante der Gewinn ohne Prompt; fehlt er, gewinnt die Variante nicht. Gleiche Schreibung
+     * ([gleicheSchreibung]) gewinnt immer (die erste). Ergebnis: Stelle → Vorschlag.
      */
     fun entscheide(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>,
                    ohne: Map<Int, Double>? = null): Map<Int, Int> {
         val best = HashMap<Int, Pair<Int, Double>>()
         for ((i, v) in varianten.withIndex()) {
             val s = scores[i]
+            if (stellen[v.stelle].vorschlaege[v.vorschlag].score >= SCHWELLE && gleicheSchreibung(stellen, v)) {
+                val b = best[v.stelle]
+                if (b == null || b.second < Double.POSITIVE_INFINITY) best[v.stelle] = v.vorschlag to Double.POSITIVE_INFINITY
+                continue
+            }
             if (ohne != null) {
                 val o = ohne[i] ?: continue
                 if (s - original + GEWICHT_OHNE * o <= 0) continue

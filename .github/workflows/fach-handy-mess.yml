@@ -1,8 +1,9 @@
 name: Messung Fachbegriff-Nachprüfung (Handy)
 
-# Misst die akustische Fachbegriff-Nachprüfung der Handy-App (FachNachpruefung.kt, Whisper small mit
-# Teacher Forcing), nachgebaut in scripts/bench/fach_handy_mess.py: ohne/mit Kandidaten-Prompt und freie
-# Dekodierung. Nur auf Zweigen fach98*, nur mit „[handy]“ in der Commit-Nachricht. Ergebnisse als HRES-Zeilen
+# Misst die akustische Fachbegriff-Nachprüfung der Handy-App (FachNachpruefung.kt, Teacher Forcing),
+# nachgebaut in scripts/bench/fach_handy_mess.py: ohne/mit Kontext-Prompt. Zusätzlich Lärm und Fernmikrofon
+# nach Entrauschen wie in Branch „laerm“ (scripts/bench/fach_enhance.py; fern auch immer entrauscht).
+# Nur auf Zweigen fach98*, nur mit „[handy]“ in der Commit-Nachricht. Ergebnisse als HRES-Zeilen
 # im Log und Auswertung in der Zusammenfassung.
 on:
   push:
@@ -92,7 +93,7 @@ jobs:
       - name: Nachprüfung (Whisper small)
         run: |
           python scripts/bench/fach_handy_mess.py score --wav fach_wav --asr asr.jsonl --whisper models/small \
-            --normal-every 2 --modes none,stellen --var-min 0.62 --decode --log --out hres.jsonl
+            --normal-every 2 --modes none,stellen --var-min 0.62 --log --out hres.jsonl
           S=$(echo "${{ matrix.shard }}" | tr / _); mv hres.jsonl hres-$S.jsonl
       - uses: actions/upload-artifact@v4
         with:
@@ -100,9 +101,64 @@ jobs:
           path: hres-*.jsonl
           retention-days: 7
 
+  entrauscht:
+    name: Entrauscht ${{ matrix.art }} ${{ matrix.shard }}
+    needs: audio
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        art: ["laerm", "immer"]
+        shard: ["0/4", "1/4", "2/4", "3/4"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: fach-wav
+          path: fach_wav
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: fach-handy-models-v1
+      - name: Pakete und Modelle
+        run: |
+          set -e
+          pip install -q -r pc/requirements.txt soundfile tiktoken faster-whisper
+          mkdir -p models/small && cd models
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          if [ ! -f parakeet/encoder.int8.onnx ]; then
+            $C $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+            mv sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 parakeet
+          fi
+          for f in small-encoder.int8.onnx small-decoder.int8.onnx small-tokens.txt; do
+            [ -f small/$f ] || $C -o small/$f https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1/$f
+          done
+          [ -f dpdfnet_baseline.onnx ] || $C -o dpdfnet_baseline.onnx $GH/speech-enhancement-models/dpdfnet_baseline.onnx
+      - name: Entrauschen
+        run: |
+          if [ "${{ matrix.art }}" = immer ]; then X="--immer"; CONDS=fern; else X=""; CONDS=laerm,fern; fi
+          python scripts/bench/fach_enhance.py --wav fach_wav --model models/dpdfnet_baseline.onnx --conds $CONDS --out enh $X
+          echo "CONDS=$CONDS" >> "$GITHUB_ENV"
+      - name: Parakeet und Nachprüfung
+        run: |
+          python scripts/bench/fach_handy_mess.py asr --wav enh --parakeet models/parakeet --shard ${{ matrix.shard }} \
+            --conds $CONDS --normal-every 0 --out asr.jsonl
+          python scripts/bench/fach_handy_mess.py score --wav enh --asr asr.jsonl --whisper models/small --conds $CONDS \
+            --normal-every 0 --modes none,stellen --var-min 0.62 --log --out hres.jsonl
+          S=$(echo "${{ matrix.shard }}" | tr / _); mv hres.jsonl enh-${{ matrix.art }}-$S.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enh-${{ strategy.job-index }}
+          path: enh-*.jsonl
+          retention-days: 7
+
   auswertung:
     name: Auswertung
-    needs: mess
+    needs: [mess, entrauscht]
     if: always() && needs.mess.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
@@ -119,8 +175,20 @@ jobs:
           pattern: hres-*
           path: res
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: enh-*
+          path: enh
+          merge-multiple: true
       - name: Auswerten
         run: |
           pip install -q -r pc/requirements.txt
           python scripts/bench/fach_handy_mess.py auswerten --wav fach_wav --normal-every 2 --res 'res/*.jsonl' | tee auswertung.txt
+          for art in laerm immer; do
+            if ls enh/enh-$art-*.jsonl >/dev/null 2>&1; then
+              echo "=== entrauscht ($art) ===" | tee -a auswertung.txt
+              python scripts/bench/fach_handy_mess.py auswerten --wav fach_wav --conds laerm,fern --normal-every 0 \
+                --res "enh/enh-$art-*.jsonl" | tee -a auswertung.txt
+            fi
+          done
           cat auswertung.txt >> "$GITHUB_STEP_SUMMARY"

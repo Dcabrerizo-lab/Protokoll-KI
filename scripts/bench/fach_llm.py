@@ -21,6 +21,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "..", "pc"))
 
 THR = 0.72
 TOP = 6
@@ -41,8 +42,8 @@ SYSTEM = (
 def groups(text, dom, thr=THR, top=TOP):
     """Stellen mit offenen Kandidaten: [{"start", "end", "win", "cands": [[Begriff, Score], ...]}]."""
     import branchen_bench as bb
-    import fach_kandidaten as fk
-    cs = [(t, sc, s, e, w) for t, sc, (s, e, w) in fk.candidates(text, dom, top=top, min_score=thr, strict=True)
+    from pkpc import fach_zweitdurchgang as fz   # gleiche Kandidaten wie PC-Programm und App
+    cs = [(t, sc, s, e, w) for t, sc, (s, e, w) in fz.kandidaten(text, dom, top=top, min_score=thr, strict=True)
           if not bb.found(t, text)]
     out = []
     for t, sc, s, e, w in sorted(cs, key=lambda x: -x[1]):
