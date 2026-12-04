@@ -496,8 +496,9 @@ fun RecordingScreen(
 }
 
 /**
- * Live-Mitschrift während der Aufnahme: dezent, ohne Sprecher, scrollt mit dem neuesten Text mit.
- * Der endgültige Text (mit Sprechern) entsteht bei der Verarbeitung.
+ * Live-Mitschrift während der Aufnahme: dezent, scrollt mit dem neuesten Text mit. Mit Live-Sprechern
+ * ([LiveState.lines]) je Abschnitt der vorläufige Sprecher. Der endgültige Text (mit Sprechern)
+ * entsteht bei der Verarbeitung.
  */
 @Composable
 fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
@@ -509,7 +510,8 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr("Live-Mitschrift · vorläufig, ohne Sprecher"),
+                if (state.speakersOn) tr("Live-Mitschrift · vorläufig, Sprecher geschätzt")
+                else tr("Live-Mitschrift · vorläufig, ohne Sprecher"),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.5f),
                 modifier = Modifier.weight(1f),
@@ -544,12 +546,14 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
-                state.text.ifEmpty { tr("Der Text erscheint nach etwa einer halben Minute …") },
+                if (state.lines.isNotEmpty()) liveSpeakerText(state.lines, Color.White.copy(alpha = 0.95f))
+                else androidx.compose.ui.text.AnnotatedString(state.text.ifEmpty { tr("Der Text erscheint nach etwa einer halben Minute …") }),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = if (state.text.isEmpty()) 0.45f else 0.72f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(scroll),
+                    .verticalScroll(scroll)
+                    .testTag("liveText"),
             )
         }
     }

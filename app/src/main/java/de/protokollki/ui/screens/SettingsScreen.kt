@@ -314,6 +314,32 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val liveOn = settings.liveTranscript && liveCapable
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (de.protokollki.data.LIVE_SPEAKERS_DEFAULT) tr("Sprecher live anzeigen")
+                                else tr("Sprecher live anzeigen (experimentell)"),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                tr("Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.liveSpeakers && liveOn,
+                            enabled = liveOn,
+                            onCheckedChange = { v -> AppSettings.update { it.copy(liveSpeakers = v) } },
+                            modifier = Modifier.testTag("liveSpeakersSwitch"),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
