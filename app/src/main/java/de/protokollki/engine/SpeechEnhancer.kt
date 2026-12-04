@@ -8,29 +8,40 @@ import kotlin.math.log10
 /**
  * Sprachverbesserung bei Lärm vor der Spracherkennung (gleich in pc/pkpc/enhance.py).
  *
- * Nur bei Bedarf: [snrDb] schätzt aus den 25-ms-Rahmen, wie weit die lauten (Sprache) über den leisen
- * (Störgeräusch) liegen. Unter [SNR_LIMIT] dB (Café, Straße, Fernmikrofon mit Hall und Lärm) wird die
- * Aufnahme mit DPDFNet (Apache-2.0, 8,8 MB, über sherpa-onnx) in Blöcken entrauscht und die Spracherkennung
- * liest die entrauschte Fassung. Saubere Aufnahmen bleiben unverändert und kosten keine Zeit.
- * Die Sprechererkennung bleibt beim Original (Stimm-Vektoren leiden unter den Filterspuren).
+ * Nur bei Bedarf ([measure], [needed]): aus den 25-ms-Rahmen werden der Störabstand (laute gegen leise
+ * Rahmen) und die Schwankung des Störgeräuschs geschätzt. Entrauscht wird nur bei geringem Störabstand
+ * (unter [SNR_LIMIT] dB) UND schwankendem Störgeräusch (ab [SPREAD_MIN] dB: Stimmengewirr, Verkehr, Hall),
+ * mit DPDFNet (Apache-2.0, 8,8 MB, über sherpa-onnx) in Blöcken; die Spracherkennung liest dann die
+ * entrauschte Fassung. Gleichmäßiges Rauschen (Lüfter, Rauschen ~10 dB) bleibt unverändert: dort brachte das
+ * Entrauschen im Mittel nichts und kostete im Emulator einen Namen („Herr Wagner“ wurde „warten“).
+ * Messung 03.12. (Host, 6 Szenarien x 8 Störarten + Stress-Szenarien): Wortfehler 23,5 % -> 22,0 %;
+ * Fernmikrofon+Hall+Lärm 87 % -> 72 %, saubere Aufnahmen nie betroffen.
+ * Die Sprechererkennung bleibt beim Original.
  */
 object SpeechEnhancer {
     /** Modelldatei unter models/ (optional: fehlt sie, wird nicht entrauscht). */
     const val MODEL = ModelCatalog.ENHANCER
     const val SNR_LIMIT = 18f
+    /** Mindest-Schwankung des Störgeräuschs (dB, 30. zu 5. Perzentil der Rahmenenergie). Rauschen: ~1, Café: ~6. */
+    const val SPREAD_MIN = 4f
     const val BLOCK_SEC = 30f
     const val OVERLAP_SEC = 0.5f
     /** Höchste Dämpfung des Störgeräuschs (dB). Volle Dämpfung hinterließ Filterspuren, die die Erkennung störten. */
     const val ATTENUATION_LIMIT_DB = 12f
     private const val FRAME = AudioLevel.FRAME
 
+    /** Störabstand (90. zu 10. Perzentil der Rahmenenergie) und Schwankung des Störgeräuschs (30. zu 5.), dB. */
+    data class Noise(val snrDb: Float, val spreadDb: Float) {
+        override fun toString() = "Störabstand %.1f dB, Schwankung %.1f dB".format(java.util.Locale.ROOT, snrDb, spreadDb)
+    }
+
     /**
-     * Abstand (dB) der Rahmenenergie zwischen lauten (90. Perzentil) und leisen (10. Perzentil) 25-ms-Rahmen.
-     * Liest das Audio abschnittsweise; Zusatzspeicher ein Float je Rahmen. Unter 20 Rahmen: 99 (nie entrauschen).
+     * Misst [Noise]. Liest das Audio abschnittsweise; Zusatzspeicher ein Double je Rahmen.
+     * Unter 20 Rahmen: Störabstand 99 (nie entrauschen).
      */
-    fun snrDb(audio: Audio16k): Float {
+    fun measure(audio: Audio16k): Noise {
         val frames = audio.size / FRAME
-        if (frames < 20) return 99f
+        if (frames < 20) return Noise(99f, 0f)
         val e = DoubleArray(frames)
         val perBlock = 4096
         var f = 0
@@ -45,12 +56,13 @@ object SpeechEnhancer {
             f += n
         }
         e.sort()
-        val lo = e[(0.1 * (frames - 1)).toInt()] + 1e-12
-        val hi = e[(0.9 * (frames - 1)).toInt()] + 1e-12
-        return (10 * log10(hi / lo)).toFloat()
+        fun q(p: Double) = e[(p * (frames - 1)).toInt()] + 1e-12
+        return Noise((10 * log10(q(0.9) / q(0.1))).toFloat(), (10 * log10(q(0.3) / q(0.05))).toFloat())
     }
 
-    fun needed(snr: Float): Boolean = snr < SNR_LIMIT
+    fun snrDb(audio: Audio16k): Float = measure(audio).snrDb
+
+    fun needed(noise: Noise): Boolean = noise.snrDb < SNR_LIMIT && noise.spreadDb >= SPREAD_MIN
 
     /** Modell liegt vor (ältere Installationen haben es nicht, dann bleibt alles wie bisher). */
     fun available(): Boolean = runCatching { ModelManager.file(MODEL).let { it.isFile && it.length() > 0 } }.getOrDefault(false)

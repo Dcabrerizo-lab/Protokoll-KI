@@ -63,18 +63,21 @@ def normalize(x):
     return x if 0.9 <= g <= 1.1 else np.clip(x * g, -1, 1).astype(np.float32)
 
 
-def snr_db(x):
-    """SpeechEnhancer.snrDb: Rahmenenergie lautes (90. Perzentil) zu leises (10. Perzentil) Zehntel, dB."""
+def noise_db(x):
+    """SpeechEnhancer.measure: Störabstand (Rahmenenergie 90. zu 10. Perzentil) und Schwankung (30. zu 5.), dB."""
     n = len(x) // 400
     if n < 20:
-        return 99.0
+        return 99.0, 0.0
     e = np.sort((x[: n * 400].astype(np.float64).reshape(n, 400) ** 2).mean(axis=1))
-    return float(10 * np.log10((e[int(0.9 * (n - 1))] + 1e-12) / (e[int(0.1 * (n - 1))] + 1e-12)))
+    q = lambda p: e[int(p * (n - 1))] + 1e-12  # noqa: E731
+    return float(10 * np.log10(q(0.9) / q(0.1))), float(10 * np.log10(q(0.3) / q(0.05)))
 
 
-def enhance_like_app(x, model, limit=18.0, att=12.0, block=30.0, overlap=0.5):
-    """SpeechEnhancer: unter [limit] dB Störabstand pegelangeglichen blockweise mit DPDFNet entrauschen."""
-    if snr_db(x) >= limit:
+def enhance_like_app(x, model, limit=18.0, spread_min=4.0, att=12.0, block=30.0, overlap=0.5):
+    """SpeechEnhancer: Störabstand unter [limit] dB und schwankendes Störgeräusch -> pegelangeglichen
+    blockweise mit DPDFNet entrauschen."""
+    snr, spread = noise_db(x)
+    if snr >= limit or spread < spread_min:
         return x, False
     den = sherpa_onnx.OfflineSpeechDenoiser(sherpa_onnx.OfflineSpeechDenoiserConfig(
         model=sherpa_onnx.OfflineSpeechDenoiserModelConfig(

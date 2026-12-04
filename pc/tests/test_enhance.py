@@ -12,10 +12,21 @@ def _signal():
     return x
 
 
-def test_snr_like_app():
-    assert abs(enhance.snr_db(_signal()) - 40.0175) < 0.01
-    assert enhance.snr_db(np.zeros(1000, np.float32)) == 99.0
+def _fluctuating():
+    i = np.arange(64000)
+    x = ((0.001 * (1 + (i % 8000) / 800.0)) * np.sin(2 * np.pi * i * 1234 / 16000)).astype(np.float32)
+    x[16000:20000] += (0.05 * np.sin(2 * np.pi * i[16000:20000] * 440 / 16000)).astype(np.float32)
+    return x
+
+
+def test_measure_like_app():
+    snr, spread = enhance.measure(_signal())
+    assert abs(snr - 40.0175) < 0.01 and abs(spread - 0.0213) < 0.01
     assert not enhance.needed(_signal())
+    snr, spread = enhance.measure(_fluctuating())
+    assert abs(snr - 13.5798) < 0.01 and abs(spread - 7.7228) < 0.01
+    assert enhance.needed(_fluctuating())
+    assert enhance.snr_db(np.zeros(1000, np.float32)) == 99.0
 
 
 class _Identity:
@@ -46,3 +57,6 @@ def test_prepare_without_model_keeps_audio(monkeypatch):
     x = (rng.standard_normal(16000 * 5) * 0.1).astype(np.float32)   # reines Rauschen: Störabstand klein
     y, info = enhance.prepare(x)
     assert y is x and info["enhanced"] is False and info["snr"] < enhance.SNR_LIMIT
+    assert not enhance.needed(x)    # gleichmäßiges Rauschen wird nie entrauscht
+    y, info = enhance.prepare(_fluctuating())
+    assert info["enhanced"] is False   # Modell fehlt

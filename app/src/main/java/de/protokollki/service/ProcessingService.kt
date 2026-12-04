@@ -344,10 +344,10 @@ class ProcessingService : LifecycleService() {
     private fun enhanceIfNoisy(id: String, samples: MappedPcm16Audio): MappedPcm16Audio? {
         val enh = de.protokollki.engine.SpeechEnhancer
         val t0 = System.currentTimeMillis()
-        val snr = runCatching { enh.snrDb(samples) }.getOrDefault(99f)
-        val text = "Störabstand %.1f dB".format(java.util.Locale.ROOT, snr)
-        if (!enh.needed(snr) || !enh.available()) {
-            de.protokollki.engine.Timing.report("entrauschen", "$text, nicht nötig" + if (enh.needed(snr)) " (Modell fehlt)" else "")
+        val noise = runCatching { enh.measure(samples) }.getOrDefault(de.protokollki.engine.SpeechEnhancer.Noise(99f, 0f))
+        val text = noise.toString()
+        if (!enh.needed(noise) || !enh.available()) {
+            de.protokollki.engine.Timing.report("entrauschen", "$text, nicht nötig" + if (enh.needed(noise)) " (Modell fehlt)" else "")
             return null
         }
         progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Verbessere Sprache bei Lärm …"))
