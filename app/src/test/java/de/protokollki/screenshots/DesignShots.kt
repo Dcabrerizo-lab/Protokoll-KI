@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = ShotApp::class)
 class DesignShots(private val device: Device) {
 
-    data class Device(val name: String, val qualifiers: String, val dark: Boolean, val fontScale: Float = 1f) {
+    data class Device(val name: String, val qualifiers: String, val dark: Boolean, val fontScale: Float = 1f, val ui: String = "de") {
         override fun toString() = name
     }
 
@@ -57,6 +57,11 @@ class DesignShots(private val device: Device) {
             Device("5-grosse-schrift", "w384dp-h832dp-xxhdpi", false, 1.3f),
             Device("6-tablet-hell", "w800dp-h1280dp-xhdpi", false),
             Device("7-ganze-seite", "w384dp-h2600dp-xhdpi", false),
+            // Vertriebsreife: größte Systemschrift auf schmalem Gerät, große Schrift dunkel, englische Oberfläche
+            Device("8-schrift-200-schmal", "w320dp-h640dp-xhdpi", false, 2.0f),
+            Device("9-schrift-150-dunkel", "w360dp-h760dp-night-xhdpi", true, 1.5f),
+            Device("10-englisch", "w360dp-h760dp-xhdpi", false, 1f, "en"),
+            Device("11-querformat", "w760dp-h360dp-xhdpi", false),
         ).map { arrayOf<Any>(it) }
     }
 
@@ -65,6 +70,7 @@ class DesignShots(private val device: Device) {
             override fun evaluate() {
                 RuntimeEnvironment.setQualifiers(device.qualifiers)
                 RuntimeEnvironment.setFontScale(device.fontScale)
+                de.protokollki.data.AppSettings.update { it.copy(uiLanguage = device.ui) }
                 base.evaluate()
             }
         }
@@ -190,6 +196,18 @@ class DesignShots(private val device: Device) {
         SampleData.fill()
         shotAfter("13-teilen", { compose.onNodeWithContentDescription("Teilen").performClick() }) {
             MeetingScreen(meetingId = SampleData.MAIN, onBack = {}, onOpenRecording = {}, initialTab = "summary")
+        }
+    }
+
+    @Test fun o_team() {
+        SampleData.clear()
+        shot("15-team-leer") { de.protokollki.ui.screens.TeamScreen(onBack = {}) }
+    }
+
+    @Test fun p_settingsServer() {
+        SampleData.fill()
+        shotAfter("16-einstellungen-hausserver", { compose.onNode(hasTestTag("settingsSection_server")).performClick() }) {
+            SettingsScreen(onBack = {})
         }
     }
 
