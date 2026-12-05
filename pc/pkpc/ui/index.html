@@ -196,6 +196,10 @@ const EN = {
   "Löschprotokoll": "Deletion log", "Begriff hinzufügen": "Add term", "Als CSV speichern": "Save as CSV",
   "Zu schwärzende Begriffe": "Terms to redact", "Exportieren": "Export",
   "Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll": "New recordings: note “All attendees were informed about the recording.” in the minutes",
+  "Belege im Export: hinter jedem Satz eine Fußnote mit Zeitmarke und Sprecher („[?]“ = nicht im Transkript gefunden)": "Sources in exports: a footnote after every sentence with time and speaker (“[?]” = not found in the transcript)",
+  "Beim Speichern schwärzen: Namen werden zu „Person A“ (gleiche Person bleibt gleich), dazu Telefonnummern, Adressen und die Liste unten. Ein Original wird nicht aufbewahrt.": "Redact when saving: names become “Person A” (the same person keeps the same label), plus phone numbers, addresses and the list below. No original is kept.",
+  "Aufnahme danach löschen (sie enthält die Namen weiterhin)": "Then delete the recording (it still contains the names)",
+  "Immer schwärzen": "Always redact", "Ein Begriff pro Zeile, z. B. Name der Einrichtung": "One term per line, e.g. name of the facility",
   "Alle Schlagworte": "All tags", "Alle Personen": "All people", "Offene Aufgaben": "Open tasks",
   "Keine Besprechung passt zum Filter": "No meeting matches the filter", "Schlagworte:": "Tags:", "Schlagworte": "Tags",
   "Schlagworte zum Ordnen und Filtern": "Tags for organising and filtering",
@@ -498,6 +502,12 @@ function renderHome() {
         <button class="btn small" onclick="phoneHelp()">So geht’s</button></div>
       <div class="way"><div class="ic">📋</div><b>Beschlussregister</b><p>Alle Beschlüsse aller Besprechungen mit Abstimmung, Frist und Stand.</p>
         <button class="btn small" onclick="openRegister()">Öffnen</button></div>
+      <div class="way"><div class="ic">🗓️</div><b>Für die nächste Sitzung</b><p>Offene Punkte, Fristen und ein Vorschlag für die Tagesordnung aus dem letzten Protokoll der Reihe.</p>
+        <button class="btn small" onclick="openBriefing()">Vorbereiten</button></div>
+      <div class="way"><div class="ic">📅</div><b>Diese Woche</b><p>Besprechungen, neue, erledigte und überfällige Aufgaben und Beschlüsse der Woche.</p>
+        <button class="btn small" onclick="openWeekly()">Wochenübersicht</button></div>
+      <div class="way"><div class="ic">🧩</div><b>Vorlagenpakete</b><p>Fertige Vorlagen je Arbeitsfeld übernehmen oder eine Vorlagendatei (.json) importieren.</p>
+        <button class="btn small" onclick="openPacks()">Vorlagen</button></div>
       <div class="way"><div class="ic">📄</div><b>Ergebnis</b><p>Word und PDF landen automatisch im Ordner „Dokumente\\Protokoll KI“. Auf Wunsch zurück aufs Handy.</p>
         <button class="btn small" onclick="api('/api/open',{kind:'outputDir'})">Ordner öffnen</button></div>
     </div></div>`);
@@ -668,6 +678,7 @@ function renderResult(m) {
       ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
       <button class="btn" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">🕶️ Geschwärzt exportieren</button>
       <button class="btn" onclick="openFach()" title="Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware">🏥 Ins Fachsystem</button>
+      <button class="btn" onclick="shareServices(M.id)" title="An Outlook, Planner, Teams, Notion, Slack, E-Mail oder Webhook senden (nur nach Einrichtung, verlässt den PC)">🔗 Teilen an …</button>
       <span class="spacer"></span>
       <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
       <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>
@@ -1191,6 +1202,10 @@ async function openSettings() {
     ${fachSettingsHtml(st)}
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stConsent" ${st.consentSentence ? "checked" : ""}> Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll</label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stEvidence" ${st.exportEvidence ? "checked" : ""}> Belege im Export: hinter jedem Satz eine Fußnote mit Zeitmarke und Sprecher („[?]“ = nicht im Transkript gefunden)</label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stRedactSave" ${st.redactOnSave ? "checked" : ""}> Beim Speichern schwärzen: Namen werden zu „Person A“ (gleiche Person bleibt gleich), dazu Telefonnummern, Adressen und die Liste unten. Ein Original wird nicht aufbewahrt.</label>
+    <label class="row" style="margin:6px 0 6px 24px"><input type="checkbox" id="stRedactAudio" ${st.redactDeleteAudio ? "checked" : ""}> Aufnahme danach löschen (sie enthält die Namen weiterhin)</label>
+    <div class="field"><label>Immer schwärzen</label><textarea id="stAlwaysRedact" placeholder="Ein Begriff pro Zeile, z. B. Name der Einrichtung">${esc((st.alwaysRedact || []).join("\n"))}</textarea></div>
     <label class="row" style="margin:6px 0 16px"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>
     <div class="field"><label>Löschfristen</label>
       <div class="grid2">
@@ -1284,7 +1299,9 @@ async function saveSettings(confirmed) {
   await api("/api/settings", {audioRetentionDays, meetingRetentionDays, vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     ownName: $("#stOwn").value.trim(),
-    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
+    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, exportEvidence: $("#stEvidence").checked,
+    redactOnSave: $("#stRedactSave").checked, redactDeleteAudio: $("#stRedactAudio").checked,
+    alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
 }
@@ -1419,6 +1436,115 @@ function fachSettingsValues() {
     gdtCharset: +$("#stGdtCharset").value, gdtPdf: $("#stGdtPdf").checked};
 }
 
+// ------------------------------------------------------------------ Assistent (assistentserver.py)
+Object.assign(EN, {
+  "Für die nächste Sitzung": "For the next meeting", "Vorbereiten": "Prepare", "Diese Woche": "This week",
+  "Wochenübersicht": "Weekly overview", "Vorlagenpakete": "Template packs", "Vorlagen": "Templates",
+  "Offene Punkte, Fristen und ein Vorschlag für die Tagesordnung aus dem letzten Protokoll der Reihe.": "Open items, deadlines and a suggested agenda from the last minutes of the series.",
+  "Besprechungen, neue, erledigte und überfällige Aufgaben und Beschlüsse der Woche.": "Meetings, new, completed and overdue tasks and decisions of the week.",
+  "Fertige Vorlagen je Arbeitsfeld übernehmen oder eine Vorlagendatei (.json) importieren.": "Add ready-made templates for your field of work or import a template file (.json).",
+  "Reihe": "Series", "automatisch (neueste Besprechung)": "automatic (latest meeting)",
+  "Vorschlag Tagesordnung": "Suggested agenda", "Offene Punkte aus dem letzten Protokoll": "Open items from the last minutes",
+  "Offene Aufgaben": "Open tasks", "Offene Beschlüsse": "Open decisions", "Fristen": "Deadlines",
+  "Letztes Protokoll": "Last minutes", "Text kopieren": "Copy text", "Kopiert.": "Copied.",
+  "Aufgabe": "Task", "Verantwortlich": "Responsible",
+  "Noch nichts vorzubereiten: keine frühere Sitzung dieser Reihe und keine offenen Aufgaben.": "Nothing to prepare yet: no earlier meeting of this series and no open tasks.",
+  "Besprechungen": "Meetings", "Neue Aufgaben": "New tasks", "Erledigte Aufgaben": "Completed tasks",
+  "Überfällige Aufgaben": "Overdue tasks", "In den nächsten 7 Tagen fällig": "Due in the next 7 days", "Beschlüsse": "Decisions",
+  "In dieser Woche gab es keine Besprechungen und nichts ist überfällig.": "There were no meetings this week and nothing is overdue.",
+  "◀ Vorherige Woche": "◀ Previous week", "Nächste Woche ▶": "Next week ▶",
+  "Hinzufügen": "Add", "Übernommen": "Added", "Aus Datei importieren": "Import from file",
+  "Eigene Vorlagen als Datei speichern": "Save custom templates as a file",
+  "Übernommene Vorlagen sind eigene, änderbare Vorlagen. Für alle Geräte der Einrichtung: Paket auf dem Hausserver importieren.": "Added templates are your own, editable templates. For all devices of your organisation: import the pack on the house server.",
+  "Alle Vorlagen sind schon vorhanden.": "All templates are already there.",
+});
+const DE_DATE = iso => iso ? iso.split("-").reverse().join(".") : "";
+let brief = {art: ""};
+async function openBriefing() {
+  let b;
+  try { b = await api("/api/briefing?" + new URLSearchParams(brief).toString()); } catch (e) { return toast(e.message); }
+  const tasks = (b.tasks || []).concat(b.otherDue || []);
+  const sec = (h, body) => body ? `<h3 style="margin:14px 0 6px">${T(h)}</h3>${body}` : "";
+  modal(`<h2 style="margin-top:0">Für die nächste Sitzung</h2>
+    <div class="row" style="flex-wrap:wrap"><label>Reihe</label>
+      <select onchange="brief.art=this.value;openBriefing()"><option value="">${T("automatisch (neueste Besprechung)")}</option>${b.arts.map(([k, l]) => `<option value="${esc(k)}" ${brief.art === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    ${b.title ? `<p style="margin:8px 0 0"><b>${esc(b.title)}</b>${b.last ? ` <span class="muted">· ${T("Letztes Protokoll")}: ${esc(b.last.title)} (${esc(b.last.date)})</span>` : ""}</p>` : ""}
+    <div style="max-height:56vh;overflow:auto">
+    ${b.empty ? `<div class="empty">Noch nichts vorzubereiten: keine frühere Sitzung dieser Reihe und keine offenen Aufgaben.</div>` : ""}
+    ${sec("Vorschlag Tagesordnung", b.agenda.length ? `<ol style="margin:0">${b.agenda.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "")}
+    ${sec("Offene Punkte aus dem letzten Protokoll", b.openPoints.length ? `<ul style="margin:0">${b.openPoints.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "")}
+    ${sec("Offene Aufgaben", tasks.length ? `<table class="tasks"><tr><th>${T("Aufgabe")}</th><th style="width:18%">${T("Verantwortlich")}</th><th style="width:14%">${T("Frist")}</th></tr>${tasks.map(t =>
+      `<tr><td>${esc(t.text)}<div class="muted" style="font-size:12px">${esc(t.meetingTitle)}</div></td><td>${esc(t.owner)}</td><td style="${t.overdue ? "color:var(--err);font-weight:600" : ""}">${esc(t.dueDate ? DE_DATE(t.dueDate) : t.due)}</td></tr>`).join("")}</table>` : "")}
+    ${sec("Offene Beschlüsse", b.decisions.length ? `<ul style="margin:0">${b.decisions.map(e => `<li>${esc(e.text)} <span class="muted" style="font-size:12.5px">(${esc(e.date)}${e.dueText ? " · " + T("Frist") + " " + esc(e.dueText) : ""})</span>${e.overdue ? ` <span class="chip err">${T("überfällig")}</span>` : ""}</li>`).join("")}</ul>` : "")}
+    ${sec("Fristen", b.deadlines.length ? `<ul style="margin:0">${b.deadlines.map(d => `<li>${DE_DATE(d.date)}: ${esc(d.text)}${d.overdue ? ` <span class="chip err">${T("überfällig")}</span>` : ""}</li>`).join("")}</ul>` : "")}
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn small" onclick="copyBriefing()">Text kopieren</button>
+      <button class="btn small" onclick="exportAssist('briefing','pdf')">📄 PDF</button><button class="btn small" onclick="exportAssist('briefing','docx')">📝 Word</button>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>`);
+  window._briefText = b.text;
+}
+async function copyBriefing() {
+  const v = window._briefText || "";
+  try { await navigator.clipboard.writeText(v); } catch (e) {
+    const t = document.createElement("textarea"); t.value = v; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  toast(T("Kopiert."));
+}
+let weekOffset = 0;
+async function openWeekly(delta) {
+  if (delta) weekOffset = Math.min(0, weekOffset + delta);
+  let r;
+  try { r = await api("/api/weekly?offset=" + weekOffset); } catch (e) { return toast(e.message); }
+  const tl = (h, ts) => ts.length ? `<h3 style="margin:14px 0 6px">${T(h)} (${ts.length})</h3><ul style="margin:0">${ts.map(t =>
+    `<li>${esc(t.text)} <span class="muted" style="font-size:12.5px">(${esc(t.owner)}${t.dueDate ? " · " + DE_DATE(t.dueDate) : ""} · ${esc(t.meetingTitle)})</span></li>`).join("")}</ul>` : "";
+  const decs = (r.decisions || []).concat((r.overdueDecisions || []).filter(e => !(r.decisions || []).some(x => x.meetingId === e.meetingId && x.key === e.key)));
+  modal(`<h2 style="margin-top:0">${weekOffset === 0 ? T("Diese Woche") : T("Wochenübersicht")}</h2>
+    <div class="row"><button class="btn small" onclick="openWeekly(-1)">◀ Vorherige Woche</button>
+      <b style="flex:1;text-align:center">KW ${r.week}: ${DE_DATE(r.from)} – ${DE_DATE(r.to)}</b>
+      <button class="btn small" onclick="openWeekly(1)" ${weekOffset === 0 ? "disabled" : ""}>Nächste Woche ▶</button></div>
+    <div class="row" style="flex-wrap:wrap;margin-top:8px"><span class="chip">${r.meetings.length} ${T("Besprechungen")}</span>
+      <span class="chip">${r.newTasks.length} ${T("Neue Aufgaben")}</span><span class="chip">${r.doneTasks.length} ${T("Erledigte Aufgaben")}</span>
+      <span class="chip ${r.overdueTasks.length ? "err" : ""}">${r.overdueTasks.length} ${T("Überfällige Aufgaben")}</span><span class="chip">${r.decisions.length} ${T("Beschlüsse")}</span></div>
+    <div style="max-height:52vh;overflow:auto">
+    ${r.empty ? `<div class="empty">In dieser Woche gab es keine Besprechungen und nichts ist überfällig.</div>` : ""}
+    ${r.meetings.length ? `<h3 style="margin:14px 0 6px">${T("Besprechungen")}</h3><ul style="margin:0">${r.meetings.map(m => `<li>${esc(m.date)} · ${esc(m.title)} <span class="muted">(${esc(m.label)})</span></li>`).join("")}</ul>` : ""}
+    ${tl("Überfällige Aufgaben", r.overdueTasks)}${tl("Neue Aufgaben", r.newTasks)}${tl("Erledigte Aufgaben", r.doneTasks)}${tl("In den nächsten 7 Tagen fällig", r.dueNextWeek)}
+    ${decs.length ? `<h3 style="margin:14px 0 6px">${T("Beschlüsse")}</h3><ul style="margin:0">${decs.map(e => `<li>${esc(e.text)} <span class="muted" style="font-size:12.5px">(${esc(e.date)} · ${T(e.status)}${e.dueText ? " · " + T("Frist") + " " + esc(e.dueText) : ""})</span>${e.overdue ? ` <span class="chip err">${T("überfällig")}</span>` : ""}</li>`).join("")}</ul>` : ""}
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn small" onclick="exportAssist('weekly','pdf')">📄 PDF</button><button class="btn small" onclick="exportAssist('weekly','docx')">📝 Word</button>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>`);
+}
+async function exportAssist(kind, fmt) {
+  const body = kind === "weekly" ? {fmt, offset: weekOffset} : {fmt, ...brief};
+  try { const r = await api(`/api/${kind}/export`, body); toast(T("Datei erstellt.") + " " + r.path, 5000); } catch (e) { toast(e.message); }
+}
+async function openPacks() {
+  let d;
+  try { d = await api("/api/template-packs"); } catch (e) { return toast(e.message); }
+  modal(`<h2 style="margin-top:0">Vorlagenpakete</h2>
+    <p class="muted" style="margin-top:-6px;font-size:13px">Übernommene Vorlagen sind eigene, änderbare Vorlagen. Für alle Geräte der Einrichtung: Paket auf dem Hausserver importieren.</p>
+    <div style="max-height:50vh;overflow:auto">${d.packs.map(p => `<div class="card" style="margin:8px 0;padding:12px"><div class="row"><div style="flex:1"><b>${esc(p.name)}</b>
+      <div class="muted" style="font-size:13px">${p.templates.map(t => esc(t.name)).join(", ")}</div></div>
+      ${p.added ? `<span class="chip">${T("Übernommen")}</span>` : `<button class="btn small" onclick="addPack('${esc(p.id)}')">Hinzufügen</button>`}</div></div>`).join("")}</div>
+    <div class="row" style="margin-top:12px"><button class="btn small" onclick="$('#packFile').click()">Aus Datei importieren</button>
+      <input type="file" id="packFile" accept=".json,application/json" style="display:none" onchange="importPack(this)">
+      <button class="btn small" onclick="exportTemplates()">Eigene Vorlagen als Datei speichern</button>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">Schließen</button></div>`);
+}
+function packResult(r) { toast(r.added.length ? r.added.join(", ") + " ✓" : T("Alle Vorlagen sind schon vorhanden."), 4000); }
+async function addPack(id) {
+  try { packResult(await api("/api/template-packs/add", {id})); } catch (e) { return toast(e.message); }
+  refresh(); openPacks();
+}
+async function importPack(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  try { packResult(await api("/api/templates/import", {content: await f.text()})); } catch (e) { return toast(e.message); }
+  refresh(); openPacks();
+}
+async function exportTemplates() {
+  try { const r = await api("/api/templates/export", {}); toast(T("Datei erstellt.") + " " + r.path, 5000); } catch (e) { toast(e.message); }
+}
+
 // Ziehen und Ablegen überall im Fenster
 let dragDepth = 0;
 window.addEventListener("dragenter", e => { if ([...(e.dataTransfer.types || [])].includes("Files")) { dragDepth++; $("#overlay").classList.add("on"); } e.preventDefault(); });
@@ -1431,5 +1557,6 @@ refresh();
 setInterval(() => { if (!$("#modal").classList.contains("on")) refresh(); else api("/api/state").then(x => S = x).catch(() => {}); }, 1000);
 setInterval(() => { if (S && S.recorder.active) api("/api/state").then(x => { S = x; renderRecording(); }).catch(() => {}); }, 150);
 </script>
+<script src="/anbindung.js?t=__TOKEN__"></script>
 </body>
 </html>

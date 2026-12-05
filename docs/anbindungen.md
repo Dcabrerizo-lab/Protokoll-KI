@@ -65,8 +65,9 @@ Dateien neu geschrieben. Darauf lässt sich lokal aufbauen:
 - **Handy → PC:** Der PC übernimmt `.protokoll`-Dateien aus dem Download-Ordner von selbst
   (Quick Share/USB); die Ergebnisse landen danach automatisch im Ergebnisordner.
 
-Ein Webhook am Hausserver ist bewusst nicht eingebaut: Er würde Inhalte aktiv an andere Dienste
-senden. Wer das braucht, baut es mit den Dateien oben gezielt für ein Ziel im eigenen Netz.
+Wer Inhalte aktiv an Dienste senden will (Outlook, To Do, Planner, Teams, Notion, Slack, E-Mail oder ein
+eigener Webhook), kann das seit Dezember 2026 als abschaltbare Zusatzfunktion tun – ab Werk aus, nur nach
+ausdrücklicher Bestätigung je Besprechung: siehe [hausserver-anbindungen.md](hausserver-anbindungen.md).
 
 ## 3. Lokaler MCP-Server für KI-Assistenten
 

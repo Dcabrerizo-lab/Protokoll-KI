@@ -6,6 +6,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Live-Sprecher standardmäßig an? Nur wenn die Messung (scripts/bench/live_speaker_bench.py) zuverlässig ist,
+ * sonst als „experimentell“ in den Einstellungen.
+ */
+const val LIVE_SPEAKERS_DEFAULT = false
+
 data class SettingsState(
     val defaultMode: ProtocolMode = ProtocolMode.ERGEBNIS,
     val autoProcess: Boolean = true,        // nach Aufnahme automatisch verarbeiten
@@ -28,6 +34,7 @@ data class SettingsState(
     val branche: Branche = Branche.ALLGEMEIN, // Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
     val subareas: Set<Unterbereich> = emptySet(), // angekreuzte Unterbereiche der Branche
     val liveTranscript: Boolean = true,      // Live-Mitschrift während der Aufnahme (wo das Gerät es kann)
+    val liveSpeakers: Boolean = LIVE_SPEAKERS_DEFAULT, // Sprecher schon in der Live-Mitschrift anzeigen
     val defaultCustomTemplateId: String? = null, // eigene Standardvorlage (statt [defaultTemplate])
     val autoTemplate: Boolean = true,        // Vorlage nach der Texterkennung automatisch wählen
     val fachGenauer: Boolean = true,         // Fachbegriffe akustisch nachprüfen (nur mit Zusatzpaket, Branche, Deutsch)
@@ -85,6 +92,7 @@ object AppSettings {
             subareas = (prefs.getString("subareas", "") ?: "").split("\n")
                 .mapNotNull { Unterbereich.of(it.trim()) }.toSet(),
             liveTranscript = prefs.getBoolean("liveTranscript", true),
+            liveSpeakers = prefs.getBoolean("liveSpeakers", LIVE_SPEAKERS_DEFAULT),
             defaultCustomTemplateId = prefs.getString("defaultCustomTemplateId", null)?.ifBlank { null },
             autoTemplate = prefs.getBoolean("autoTemplate", true),
             fachGenauer = prefs.getBoolean("fachGenauer", true),
@@ -117,6 +125,7 @@ object AppSettings {
             .putString("branche", s.branche.name)
             .putString("subareas", s.subareas.joinToString("\n") { it.name })
             .putBoolean("liveTranscript", s.liveTranscript)
+            .putBoolean("liveSpeakers", s.liveSpeakers)
             .putString("defaultCustomTemplateId", s.defaultCustomTemplateId)
             .putBoolean("autoTemplate", s.autoTemplate)
             .putBoolean("fachGenauer", s.fachGenauer)

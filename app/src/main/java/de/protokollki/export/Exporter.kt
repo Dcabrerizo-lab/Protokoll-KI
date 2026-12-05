@@ -86,7 +86,7 @@ object Exporter {
         // Fotos lassen sich nicht schwärzen: im anonymisierten Export nur die (geschwärzte) Beschriftung
         val blocks = buildBlocks(src, organization = AppSettings.state.value.organization, photoFile = { n ->
             if (anonymized) null else de.protokollki.data.MeetingNotes.imageFile(src.id, n)?.takeIf { it.exists() }?.path
-        })
+        }, evidence = de.protokollki.data.SaveOptions.state.value.exportEvidence)
         val tmp = File(dir, file.name + ".tmp")
         try {
             when (f) {

@@ -281,14 +281,78 @@ internal fun approvalBlock(m: Meeting, tz: TimeZone = TimeZone.getDefault()): Bl
 
 /**
  * Baut die Abschnitte des Protokolls. [organization] (Einrichtung aus den Einstellungen)
- * erscheint nur im Kopf formaler Vorlagen.
+ * erscheint nur im Kopf formaler Vorlagen. [evidence]: Belege je Satz als Fußnoten („[1]“ hinter dem Satz,
+ * „[?]“ = nicht im Transkript gefunden) und Abschnitt „Belege“ mit Zeitmarke, Sprecher und Zitat
+ * (Einstellung „Belege im Export“, wie export_evidence am PC).
  */
 internal fun buildBlocks(
     m: Meeting,
     tz: TimeZone = TimeZone.getDefault(),
     organization: String = "",
+    /** Belege je Satz als Fußnoten (Einstellung „Belege im Export“); vor [photoFile], damit es letzter Parameter bleibt. */
+    evidence: Boolean = false,
     /** Bilddatei einer Foto-Notiz (null: kein Bild, z. B. anonymisierter Export). */
     photoFile: (MeetingNote) -> String? = { null },
+): List<Block> {
+    if (!evidence || m.segments.isEmpty()) return buildPlainBlocks(m, tz, organization, photoFile)
+    val (marked, notes) = evidenceNotes(m)
+    val b = buildPlainBlocks(marked, tz, organization, photoFile).toMutableList()
+    // Freigabevermerk aus dem unveränderten Inhalt (die Marken gehören nicht zur Prüfsumme)
+    val approval = approvalBlock(m, tz)
+    if (approval != null) for (i in b.indices) if (b[i] is Block.Approval) b[i] = approval
+    if (notes.isNotEmpty()) {
+        val at = b.indexOfLast { it is Block.Note }.let { if (it < 0) b.size else it }
+        b.addAll(at, listOf<Block>(Block.Heading(Texts.t(m.lang, EVIDENCE_HEADING))) + notes.map { Block.Paragraph(it) })
+    }
+    return b
+}
+
+internal const val EVIDENCE_HEADING = "Belege"
+internal const val EVIDENCE_MISSING = "[?] = nicht im Transkript gefunden"
+
+/**
+ * Kopie der Besprechung mit Fußnotenmarken hinter jedem Satz und die Fußnoten („[1] 00:12 Anna: „…““). Gleiche
+ * Belegstelle = gleiche Nummer. Wie evidence_notes in pc/pkpc/export.py.
+ */
+internal fun evidenceNotes(m: Meeting): Pair<Meeting, List<String>> {
+    val ev = de.protokollki.engine.Belege.resolve(m)
+    val numbers = LinkedHashMap<Int, Int>()
+    var missing = false
+    fun mark(key: String, text: String): String {
+        val refs = ev[key] ?: return text
+        return de.protokollki.engine.Belege.footnoted(text, refs) { r ->
+            when {
+                r == null -> ""
+                r.isEmpty() -> { missing = true; "[?]" }
+                else -> "[" + numbers.getOrPut(r.first()) { numbers.size + 1 } + "]"
+            }
+        }
+    }
+    val s = m.summary
+    val marked = m.copy(
+        summary = s.copy(
+            overview = mark("o", s.overview),
+            topics = s.topics.mapIndexed { i, t -> t.copy(points = t.points.mapIndexed { j, p -> mark("t$i.$j", p) }) },
+            decisions = s.decisions.mapIndexed { i, d -> mark("d$i", d) },
+            openPoints = s.openPoints.mapIndexed { i, d -> mark("p$i", d) },
+        ),
+        tasks = m.tasks.mapIndexed { i, t -> t.copy(text = mark("a$i", t.text)) },
+    )
+    val en = m.lang == Lang.EN
+    val notes = numbers.map { (ref, n) ->
+        val seg = m.segments[ref]
+        val quote = seg.text.trim().let { if (it.length > 140) it.take(139).trimEnd() + "…" else it }
+        val q = if (en) "“$quote”" else "„$quote“"
+        "[$n] ${formatTimestamp(seg.start)} ${m.speakerName(seg.speakerId)}: $q"
+    } + if (missing) listOf(Texts.t(m.lang, EVIDENCE_MISSING)) else emptyList()
+    return marked to notes
+}
+
+private fun buildPlainBlocks(
+    m: Meeting,
+    tz: TimeZone,
+    organization: String,
+    photoFile: (MeetingNote) -> String?,
 ): List<Block> {
     val b = mutableListOf<Block>()
     val template = m.templateChoice

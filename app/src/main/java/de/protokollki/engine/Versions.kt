@@ -36,8 +36,16 @@ object Versions {
     /** Dokumentationsentwürfe für Fachsysteme (intern; role = optionale Person oder Bereich). */
     val FACH_KINDS = listOf("pflegebericht", "hilfeplan", "arztbrief", "uebergabe_bericht")
     /** Besonders strenge Prüfung: keine Medikamente, Diagnosen oder Mengen mit Einheit, die nicht im Material stehen. */
-    val STRICT_KINDS = listOf("pflegebericht", "arztbrief")
-    val KINDS = listOf("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") + FACH_KINDS
+    val STRICT_KINDS = listOf("pflegebericht", "arztbrief", "sis", "patientenbrief")
+    /** Branchen-Fassungen ([Branchenarbeit]): mit Sprachmodell bzw. regelbasiert ohne Sprachmodell. */
+    val BRANCH_LLM_KINDS = Branchenarbeit.LLM_KINDS
+    val RULE_KINDS = Branchenarbeit.RULE_KINDS
+    /** Intern, auf eine Person eingrenzbar (role = optionale Person oder Bereich), wie die Fachsystem-Entwürfe. */
+    val PERSON_KINDS = FACH_KINDS + listOf("sis", "teilhabeplan", "verlaufsbericht", "patientenbrief")
+    /** Für Leser außerhalb des Gremiums: sensible Begriffe werden anonymisiert. */
+    val EXTERNAL_KINDS = listOf("mitgliederinfo")
+    val KINDS = listOf("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") +
+        FACH_KINDS + BRANCH_LLM_KINDS + RULE_KINDS
 
     /** ISO-Code → deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen). */
     val LANGUAGE_NAMES: Map<String, String> = linkedMapOf(
@@ -64,7 +72,7 @@ object Versions {
 
     const val ANON = "[anonym]"
 
-    val PROMPTS: Map<String, String> = mapOf(
+    private val BASE_PROMPTS: Map<String, String> = mapOf(
         "rolle" to """Schreibe eine Fassung dieser Besprechung für folgende Zielgruppe: %s.
 - Wähle aus, was für diese Zielgruppe wichtig ist, und lass weg, was sie nicht betrifft.
 - Passe Ton und Fachsprache an die Zielgruppe an.
@@ -120,6 +128,80 @@ object Versions {
 - Knapp und stichwortartig. Höchstens 250 Wörter.""",
     )
 
+    /** Prompts der Branchen-Fassungen (wortgleich mit pc/pkpc/versions.py BRANCH_PROMPTS). */
+    val BRANCH_PROMPTS: Map<String, String> = linkedMapOf(
+        "sis" to """Strukturiere die Informationen für die Strukturierte Informationssammlung (SIS) und einen Maßnahmenplan.
+- Betrifft die Besprechung mehrere Personen, schreibe für jede Person einen eigenen Teil mit "# <Name>" als Überschrift.
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge, jeweils nur, wenn das Material dazu etwas enthält: "Sicht der pflegebedürftigen Person", "1. Kognitive und kommunikative Fähigkeiten", "2. Mobilität und Beweglichkeit", "3. Krankheitsbezogene Anforderungen und Belastungen", "4. Selbstversorgung", "5. Leben in sozialen Beziehungen", "6. Haushaltsführung bzw. Wohnen und Häuslichkeit".
+- Unter jeder Überschrift Stichpunkte mit "- ": Beobachtungen, Ressourcen und Unterstützungsbedarf, wie besprochen.
+- Danach "## Hinweise für die Risikomatrix": Stichpunkte zu Dekubitus, Sturz, Inkontinenz, Schmerz, Ernährung nur, wenn das Material dazu etwas sagt. Keine eigene Risikoeinschätzung.
+- Zum Schluss "## Maßnahmenplan": Stichpunkte "- <Maßnahme> – <wann bzw. wie oft> – <wer>" nur so, wie es besprochen wurde.
+- Keine Diagnosen, Medikamente oder Werte, die nicht im Material stehen. Höchstens 350 Wörter.""",
+        "teilhabeplan" to """Schreibe einen Entwurf für den Teilhabe- bzw. Gesamtplan nach ICF (bio-psycho-soziales Modell).
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Wünsche und Ziele der leistungsberechtigten Person", "Gesundheitsproblem und Körperfunktionen", "Aktivitäten und Teilhabe", "Umweltfaktoren", "Personbezogene Faktoren", "Ziele", "Maßnahmen und Leistungen", "Zuständigkeiten und Überprüfung".
+- Unter "Aktivitäten und Teilhabe" Stichpunkte nach den ICF-Lebensbereichen, nur wenn besprochen: Lernen und Wissensanwendung; Allgemeine Aufgaben und Anforderungen; Kommunikation; Mobilität; Selbstversorgung; Häusliches Leben; Interpersonelle Interaktionen und Beziehungen; Bedeutende Lebensbereiche (Bildung, Arbeit); Gemeinschafts-, soziales und staatsbürgerliches Leben. Format: "- <Lebensbereich>: <Inhalt>".
+- Unter "Umweltfaktoren" Förderfaktoren und Barrieren getrennt benennen, wie besprochen.
+- Ziele nur so konkret, messbar und terminiert, wie sie im Material stehen. Nichts ergänzen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Keine ICF-Kodes erfinden. Höchstens 350 Wörter.""",
+        "verlaufsbericht" to """Schreibe einen Entwurf für einen Entwicklungs- bzw. Verlaufsbericht an den Kostenträger.
+- Erste Zeile: "Berichtszeitraum: bis <Datum der Besprechung>".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Anlass und Auftrag", "Entwicklung seit dem letzten Bericht", "Stand der Ziele", "Erbrachte Hilfen", "Einschätzung und weiterer Bedarf", "Vorschlag zum weiteren Vorgehen".
+- Unter "Stand der Ziele" je Ziel ein Stichpunkt: "- <Ziel>: erreicht, teilweise erreicht oder nicht erreicht – <Begründung>", nur wie besprochen.
+- Sachlich, beschreibend und nachprüfbar. Keine Wertungen und keine Angaben über andere Personen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Höchstens 350 Wörter.""",
+        "stellungnahme" to """Schreibe den Entwurf einer Stellungnahme der Mitarbeitervertretung bzw. des Betriebsrats an den Arbeitgeber bzw. die Dienststellenleitung.
+- Erste Zeile: "Betreff: Stellungnahme zu <Maßnahme>".
+- Dann: Bezug auf die Unterrichtung oder den Antrag, das Ergebnis der Beratung (Zustimmung, Zustimmungsverweigerung, Bedenken oder Einwendungen), wie im Gremium beschlossen, mit Abstimmungsergebnis, falls genannt.
+- Gründe als Stichpunkte mit "- ", nur die im Gremium genannten. Keine Paragrafen nennen, die nicht im Material stehen.
+- Bitten oder Forderungen an den Arbeitgeber, wenn besprochen.
+- Wurde nichts beschlossen, schreibe nach dem Betreff den Satz "Ein Beschluss des Gremiums liegt laut Protokoll noch nicht vor." und fasse nur die Beratungspunkte zusammen.
+- Sachlich und förmlich, ohne Gruß und ohne Unterschrift. Höchstens 250 Wörter.""",
+        "patientenbrief" to """Schreibe einen Patientenbrief in einfacher Sprache für die Patientin bzw. den Patienten.
+- Anrede mit "Sie".
+- Abschnitte mit "## " als Überschrift: "Warum waren Sie bei uns?", "Was wurde festgestellt?", "Was wurde besprochen?", "Was sollen Sie jetzt tun?", "Wann kommen Sie wieder?".
+- Kurze Sätze, jeder Satz mit einer Aussage. Fachwörter direkt in einfachen Worten erklären.
+- Medikamente, Dosierungen, Diagnosen und Werte nur, wenn sie wörtlich im Material stehen.
+- Steht zu einem Abschnitt nichts im Material, lass ihn weg.
+- Höchstens 300 Wörter.""",
+        "mandantenmemo" to """Schreibe eine Gesprächsnotiz mit Mandantenmemo zur internen Akte.
+- Erste Zeilen: "Gesprächsnotiz", "Datum: <Datum der Besprechung>", "Teilnehmende: <Teilnehmende>".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Sachverhalt", "Anliegen und Ziel der Mandantschaft", "Rechtliche Fragen", "Besprochenes Vorgehen", "Fristen und Termine", "Fehlende Unterlagen und Aufgaben".
+- Unter "Rechtliche Fragen" nur die im Gespräch genannten Fragen und Einschätzungen, keine eigene rechtliche Bewertung und keine Paragrafen, die nicht im Material stehen.
+- Unter "Fristen und Termine" jede genannte Frist mit Datum bzw. Auslöser, wie besprochen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Sachlich, Stichpunkte mit "- ". Höchstens 350 Wörter.""",
+        "anhoerung" to """Schreibe ein Anhörungsprotokoll (Niederschrift über die Anhörung eines Beteiligten).
+- Erste Zeilen: "Niederschrift über die Anhörung", "Datum: <Datum der Besprechung>", "Anwesend: <Teilnehmende>", "Gegenstand: <Titel>".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Belehrung und Hinweise", "Erklärungen des Beteiligten", "Vorgelegte Unterlagen", "Weiteres Vorgehen".
+- Unter "Erklärungen des Beteiligten" die Aussagen sachlich in indirekter Rede, ohne Wertung, in der Reihenfolge des Gesprächs.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Am Ende die Zeile "Die Niederschrift wurde nicht vorgelesen und nicht genehmigt." Höchstens 350 Wörter.""",
+        "bescheid_bausteine" to """Schreibe Textbausteine als Vorlage für einen Bescheid.
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Sachverhalt", "Vorbringen des Beteiligten", "Entscheidungserhebliche Punkte", "Offene Prüfungen".
+- "Sachverhalt" in ganzen Sätzen im Präteritum, nur mit Tatsachen aus dem Material.
+- "Entscheidungserhebliche Punkte" als Stichpunkte mit "- ", nur wie besprochen. Keine Rechtsgrundlagen, Beträge oder Fristen, die nicht im Material stehen.
+- Keine Entscheidung und keine Rechtsbehelfsbelehrung formulieren.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Höchstens 350 Wörter.""",
+        "mitgliederinfo" to """Schreibe eine kurze Information an die Vereinsmitglieder über die Ergebnisse der Sitzung.
+- Erste Zeile: "Betreff: " und der Titel der Sitzung.
+- Freundliche Anrede an die Mitglieder und ein Satz zum Anlass.
+- Abschnitt "Beschlüsse:" mit Stichpunkten "- ", mit Abstimmungsergebnis, falls genannt.
+- Abschnitt "Termine:" nur, wenn Termine genannt wurden.
+- Keine internen Personalangelegenheiten und keine Angaben über einzelne Mitglieder.
+- Kurzer Gruß am Ende "Der Vorstand". Höchstens 200 Wörter.""",
+        "fortbildungsnachweis" to """Schreibe einen Nachweis über die Teilnahme an einer internen Fortbildung bzw. Teamsitzung mit Fortbildungsanteil.
+- Erste Zeilen: "Teilnahmenachweis", "Datum: <Datum der Besprechung>", "Thema: <Titel>", "Teilnehmende: <Teilnehmende>", "Leitung: <Leitung, wenn genannt, sonst keine Angaben>".
+- Abschnitt "## Inhalte" mit Stichpunkten "- ": die fachlichen Inhalte, die vermittelt oder besprochen wurden.
+- Abschnitt "## Ergebnisse für die Praxis" nur, wenn besprochen.
+- Keine Bewertung der Teilnehmenden. Höchstens 200 Wörter.""",
+    )
+
+    val PROMPTS: Map<String, String> get() = ALL_PROMPTS
+    private val ALL_PROMPTS: Map<String, String> by lazy { BASE_PROMPTS + BRANCH_PROMPTS }
+
     /** Fachsystem-Entwürfe, auf eine Person oder einen Bereich eingegrenzt (%s = role). */
     const val FILTER_RULE = "Eingrenzung: Schreibe nur über %s. Lass alles weg, was andere Klienten, Bewohner oder Patienten " +
         "betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind."
@@ -130,6 +212,11 @@ object Versions {
     const val FACH_RULE = "Interner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft."
 
     const val ARZTBRIEF_MARK = "Entwurf – ärztlich zu prüfen"
+
+    /** Prüfvermerk am Anfang je Art ([finish]). */
+    val DRAFT_MARKS = mapOf("arztbrief" to ARZTBRIEF_MARK, "patientenbrief" to ARZTBRIEF_MARK,
+        "bescheid_bausteine" to "Entwurf – vor Erlass rechtlich zu prüfen",
+        "stellungnahme" to "Entwurf – vom Gremium zu beschließen")
 
     val ROLE_HINTS: Map<String, String> = mapOf(
         "leitung" to "Schwerpunkt: Entscheidungen, Risiken, Ressourcen und Fristen sowie alles, was die Leitung entscheiden oder freigeben muss.",
@@ -148,7 +235,10 @@ object Versions {
         "klient", "klientin", "klienten", "betreuer", "betreuerin", "jugendamt", "gericht", "krankenkasse")
 
     val MAX_TOKENS = mapOf("rolle" to 700, "kurzfassung" to 350, "email" to 700, "aktenvermerk" to 900, "leichte_sprache" to 900,
-        "pflegebericht" to 800, "hilfeplan" to 900, "arztbrief" to 900, "uebergabe_bericht" to 800)
+        "pflegebericht" to 800, "hilfeplan" to 900, "arztbrief" to 900, "uebergabe_bericht" to 800,
+        "sis" to 1000, "teilhabeplan" to 1000, "verlaufsbericht" to 1000, "stellungnahme" to 700, "patientenbrief" to 900,
+        "mandantenmemo" to 1000, "anhoerung" to 1000, "bescheid_bausteine" to 1000, "mitgliederinfo" to 600,
+        "fortbildungsnachweis" to 600)
 
     const val TRANSLATE_SYSTEM = "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und " +
         "vollständig und fügst nichts hinzu."
@@ -208,6 +298,9 @@ Zeilen:
     /** Bezeichnung für Oberfläche und Export. */
     fun label(v: MeetingVersion): String = when (v.kind) {
         in FACH_LABELS -> FACH_LABELS.getValue(v.kind) + if (v.role.isNotBlank()) " für ${v.role.trim()}" else ""
+        "fristen" -> BRANCH_LABELS.getValue(v.kind) + Branchenarbeit.normalizeLaw(v.role).let { if (it.isNotEmpty()) " ($it)" else "" }
+        "beschlusspruefung" -> BRANCH_LABELS.getValue(v.kind)
+        in BRANCH_LABELS -> BRANCH_LABELS.getValue(v.kind) + if (v.role.isNotBlank()) " für ${v.role.trim()}" else ""
         "rolle" -> "Fassung für ${v.role}"
         "kurzfassung" -> "Kurzfassung"
         "email" -> "E-Mail-Entwurf"
@@ -220,6 +313,13 @@ Zeilen:
 
     val FACH_LABELS = mapOf("pflegebericht" to "Pflegebericht", "hilfeplan" to "Hilfeplan-Fortschreibung",
         "arztbrief" to "Arztbrief-Entwurf", "uebergabe_bericht" to "Dienstübergabe")
+
+    val BRANCH_LABELS = mapOf("sis" to "SIS und Maßnahmenplan", "teilhabeplan" to "Teilhabeplan (ICF)",
+        "verlaufsbericht" to "Verlaufsbericht", "stellungnahme" to "Stellungnahme an den Arbeitgeber",
+        "patientenbrief" to "Patientenbrief", "mandantenmemo" to "Mandantenmemo", "anhoerung" to "Anhörungsprotokoll",
+        "bescheid_bausteine" to "Bescheid-Bausteine", "mitgliederinfo" to "Mitgliederinfo",
+        "fortbildungsnachweis" to "Fortbildungsnachweis", "fristen" to "Fristen", "risikohinweise" to "Risikohinweise",
+        "icd_vorschlaege" to "ICD-10-Vorschläge", "beschlusspruefung" to "Beschlussprüfung")
 
     // ------------------------------------------------------------------ Material
 
@@ -324,7 +424,7 @@ Zeilen:
         val rules = mutableListOf(if (kind == "rolle") PROMPTS.getValue(kind).replace("%s", role) else PROMPTS.getValue(kind))
         if (kind == "rolle") roleHint(role)?.let { rules += it }
         if (external) rules += EXTERNAL_RULE
-        if (kind in FACH_KINDS) {
+        if (kind in PERSON_KINDS) {
             if (role.isNotBlank()) rules += FILTER_RULE.replace("%s", role.trim())
             if (kind in STRICT_KINDS) rules += MEDICAL_RULE
             rules += FACH_RULE
@@ -335,7 +435,7 @@ Zeilen:
     }
 
     /** Externe Zielgruppe? Fachsystem-Entwürfe sind intern (role ist dort eine Person oder ein Bereich). */
-    fun isExternalFor(kind: String, role: String): Boolean = kind !in FACH_KINDS && isExternal(role)
+    fun isExternalFor(kind: String, role: String): Boolean = kind in EXTERNAL_KINDS || (kind !in PERSON_KINDS && isExternal(role))
 
     /** (System, Nutzer) für eine Fassung (nicht für meine_aufgaben und uebersetzung). */
     fun buildPrompt(m: Meeting, kind: String, role: String, lang: String, date: String, contextSize: Int): Pair<String, String> {
@@ -559,8 +659,10 @@ Zeilen:
     }
 
     /** Nachbearbeitung je Art: Arztbrief-Entwurf beginnt immer mit dem Prüfvermerk. */
-    fun finish(kind: String, text: String): String =
-        if (kind == "arztbrief" && !text.startsWith(ARZTBRIEF_MARK)) ARZTBRIEF_MARK + "\n\n" + text else text
+    fun finish(kind: String, text: String): String {
+        val mark = DRAFT_MARKS[kind] ?: return text
+        return if (text.startsWith(mark)) text else mark + "\n\n" + text
+    }
 
     fun cleanOutput(raw: String): String {
         var t = Regex("(?s)<think>.*?</think>").replace(raw, "")
@@ -707,11 +809,15 @@ Zeilen:
         val lang = r.lang.ifEmpty { baseLang(m.language) }
         if (r.kind == "meine_aufgaben") return newVersion(r, lang, myTasksText(m, r.role, date), "")
         if (r.kind == "uebersetzung") return translate(m, r, model, modelName, progress)
+        if (r.kind in RULE_KINDS) {
+            val (text, tasks) = Branchenarbeit.generateText(m, r.kind, r.role)
+            return newVersion(r, lang, text, "", tasks = tasks)
+        }
         val (head, rules) = promptParts(m, r.kind, r.role, lang, date, model.contextSize)
         val user = head + "\n\n" + rules
         val source = head + "\n" + r.role
         val forbidden = if (isExternalFor(r.kind, r.role)) redactTerms(m, r.role) else emptyList()
-        val persons = if (r.kind in FACH_KINDS) personFilter(m, r.role, head) else null
+        val persons = if (r.kind in PERSON_KINDS) personFilter(m, r.role, head) else null
         for (temp in listOf(0.2f, 0.0f)) {
             // Material vorn: das Handy rechnet es für mehrere Fassungen nur einmal vor
             val raw = model.completeCached(SYSTEM, user, MAX_TOKENS.getValue(r.kind), temp, null, progress, head)

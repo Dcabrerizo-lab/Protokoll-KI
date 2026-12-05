@@ -64,6 +64,13 @@ object Retention {
         return count
     }
 
+    /** Aufnahme sofort löschen (z. B. nach „Beim Speichern schwärzen“), mit Eintrag im Löschprotokoll. */
+    fun deleteAudioNow(context: Context, id: String, reason: String): Boolean {
+        val ok = deleteAudio(id)
+        if (ok) log(context).add(id, DeletionLog.WHAT_AUDIO, reason)
+        return ok
+    }
+
     private fun deleteAudio(id: String): Boolean {
         val m = MeetingRepository.get(id) ?: return false
         val f = File(m.audioFile)
@@ -112,6 +119,7 @@ object Retention {
             ?.forEach { it.deleteRecursively() }
         File(context.cacheDir, "exports").deleteRecursively()
         runCatching { de.protokollki.engine.VoiceProfiles.deleteAll() }
+        runCatching { de.protokollki.service.AfterProcessing.resetTable(context) }   // Zuordnungstabelle der Platzhalter
         return toDelete.size
     }
 }

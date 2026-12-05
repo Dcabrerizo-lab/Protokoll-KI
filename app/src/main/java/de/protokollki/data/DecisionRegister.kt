@@ -88,6 +88,12 @@ object DecisionRegister {
         "prüfen|klären|beschaffen|einführen|beauftragt|überarbeiten|erarbeiten|einladen|informieren|vorlegen)(?!\\p{L})")
     private val ACCEPTED = Regex("angenommen|beschlossen|einstimmig|zugestimmt|stimmt zu|stimmen zu|genehmigt|ohne gegenstimme|mehrheitlich")
 
+    /** (Ja, Nein, Enthaltungen) aus dem Beschlusstext; null = nicht genannt. */
+    fun voteCounts(text: String): Triple<Int?, Int?, Int?> {
+        val t = text.lowercase()
+        return Triple(count(t, YES_A, YES_B), count(t, NO_A, NO_B), count(t, ABST_A, ABST_B))
+    }
+
     /** Abstimmung aus dem Beschlusstext: „einstimmig (7 Ja)“, „5 Ja, 1 Nein, 2 Enthaltungen“ und das Ergebnis. */
     fun parseVote(text: String): Vote {
         val t = text.lowercase()

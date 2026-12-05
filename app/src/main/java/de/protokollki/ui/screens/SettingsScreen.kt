@@ -314,6 +314,32 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val liveOn = settings.liveTranscript && liveCapable
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (de.protokollki.data.LIVE_SPEAKERS_DEFAULT) tr("Sprecher live anzeigen")
+                                else tr("Sprecher live anzeigen (experimentell)"),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                tr("Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.liveSpeakers && liveOn,
+                            enabled = liveOn,
+                            onCheckedChange = { v -> AppSettings.update { it.copy(liveSpeakers = v) } },
+                            modifier = Modifier.testTag("liveSpeakersSwitch"),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -332,6 +358,8 @@ fun SettingsScreen(
                             onCheckedChange = { v -> AppSettings.update { it.copy(trackTasks = v) } },
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    EvidenceExportRow()
                 }
             }
 
@@ -340,6 +368,9 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Komfort (Erinnerungen, Kalender, Einwilligung, Mikrofon)
             item(key = "comfort") { ComfortSettingsGroup() }
+
+            // ------------------------------------------------ Assistent (Vorbereitung, Wochenübersicht, Live-Hinweis)
+            item(key = "assistant") { AssistantSettingsGroup() }
 
             // ------------------------------------------------ Arbeitsfeld (Branchen-Wortschatz)
             item(key = "branche") {
@@ -496,6 +527,7 @@ fun SettingsScreen(
 
             // ------------------------------------------------ Speicher & Gerät
             item(key = "houseServer") { HouseServerGroup() }
+            item(key = "houseConnect") { HouseConnectGroup() }
 
             item(key = "device") {
                 SettingsGroup(tr("Speicher & Gerät")) {

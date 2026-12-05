@@ -115,6 +115,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.pow
 
 @Composable
@@ -149,6 +150,17 @@ fun RecordingScreen(
     val agenda = current?.agenda.orEmpty()
     val template = current?.templateChoice ?: AppSettings.state.value.defaultChoice
 
+    // Live-Hinweis „TOP noch offen“: Tagesordnung mit der Live-Mitschrift abgleichen (AgendaCoverage, abschaltbar)
+    val assistant by de.protokollki.assistent.AssistantSettings.state.collectAsStateWithLifecycle()
+    val coverage by de.protokollki.assistent.AgendaCoverage.state.collectAsStateWithLifecycle()
+    val coverageId = rec.meetingId ?: meetingId
+    LaunchedEffect(live.text, agenda, coverageId, assistant.liveAgenda) {
+        val id = coverageId
+        if (assistant.liveAgenda && id != null && agenda.isNotEmpty() && live.meetingId == id && live.text.isNotBlank()) {
+            withContext(Dispatchers.Default) { de.protokollki.assistent.AgendaCoverage.update(id, agenda, live.text) }
+        }
+    }
+
     fun startRecording() {
         try {
             val phone = Recorder.requestPhoneCall
@@ -159,6 +171,11 @@ fun RecordingScreen(
             runCatching {
                 applyTemplate(context, id, if (phone) TemplateChoice(ProtocolTemplate.TELEFONAT)
                     else AppSettings.state.value.defaultChoice, chosen = phone)
+            }
+            // „Aufnahme mit dieser Tagesordnung starten“ aus der Vorbereitung (AssistantUi)
+            de.protokollki.ui.screens.AssistantUi.pendingAgenda.value?.let { (title, items) ->
+                de.protokollki.ui.screens.AssistantUi.pendingAgenda.value = null
+                MeetingRepository.update(id) { m -> m.copy(agenda = items, title = title.trim().ifEmpty { m.title }) }
             }
             permissionDenied = false
             startError = if (Recorder.state.value.active) null
@@ -273,6 +290,7 @@ fun RecordingScreen(
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                 )
+                RecordingBriefingButton(current)   // Vorbereitung „Für die nächste Sitzung“ (AssistantUi.kt)
                 Row(
                     modifier = Modifier
                         .padding(end = 12.dp)
@@ -358,6 +376,9 @@ fun RecordingScreen(
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showAgenda = true },
                     )
+                    if (showLive && assistant.liveAgenda && agenda.isNotEmpty()) {
+                        LiveAgendaHint(agenda, coverage.indices(liveId, agenda))
+                    }
                     OpenDecisionsPill(current)
                     Spacer(Modifier.height(10.dp))
                     ConsentPill(
@@ -475,8 +496,9 @@ fun RecordingScreen(
 }
 
 /**
- * Live-Mitschrift während der Aufnahme: dezent, ohne Sprecher, scrollt mit dem neuesten Text mit.
- * Der endgültige Text (mit Sprechern) entsteht bei der Verarbeitung.
+ * Live-Mitschrift während der Aufnahme: dezent, scrollt mit dem neuesten Text mit. Mit Live-Sprechern
+ * ([LiveState.lines]) je Abschnitt der vorläufige Sprecher. Der endgültige Text (mit Sprechern)
+ * entsteht bei der Verarbeitung.
  */
 @Composable
 fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
@@ -488,7 +510,8 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                tr("Live-Mitschrift · vorläufig, ohne Sprecher"),
+                if (state.speakersOn) tr("Live-Mitschrift · vorläufig, Sprecher geschätzt")
+                else tr("Live-Mitschrift · vorläufig, ohne Sprecher"),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.5f),
                 modifier = Modifier.weight(1f),
@@ -523,12 +546,14 @@ fun LiveTranscriptPanel(state: LiveState, modifier: Modifier = Modifier) {
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
-                state.text.ifEmpty { tr("Der Text erscheint nach etwa einer halben Minute …") },
+                if (state.lines.isNotEmpty()) liveSpeakerText(state.lines, Color.White.copy(alpha = 0.95f))
+                else androidx.compose.ui.text.AnnotatedString(state.text.ifEmpty { tr("Der Text erscheint nach etwa einer halben Minute …") }),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = if (state.text.isEmpty()) 0.45f else 0.72f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(scroll),
+                    .verticalScroll(scroll)
+                    .testTag("liveText"),
             )
         }
     }

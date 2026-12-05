@@ -82,6 +82,7 @@ data class TaskItem(
     val ref: Int = -1,                  // Index des Belegsegments in Meeting.segments, -1 = keiner
     val doneNote: String? = null,       // z. B. "Erledigt laut Besprechung vom 30.11.2026"
     val edited: Boolean = false,        // von Hand angelegt oder geändert: bleibt bei „Neu erstellen“ erhalten
+    val doneAt: Long = 0L,              // Zeitpunkt des Abhakens (Epoch-Millis), 0 = unbekannt bzw. offen (Wochenübersicht)
 )
 
 /** Stand einer offenen Aufgabe aus einer früheren Besprechung, erkannt in dieser Besprechung. */
@@ -179,6 +180,8 @@ data class Meeting(
     val keep: Boolean = false,                      // „Nicht automatisch löschen“: von Löschfristen ausgenommen
     val tags: List<String> = emptyList(),           // Schlagworte/Ordner für die Liste (Filter)
     val consentNoted: Boolean = false,              // Aufnahme-Hinweis bestätigt: Vermerk „Alle Anwesenden wurden … informiert“
+    val redacted: Boolean = false,                  // beim Speichern geschwärzt (privacy/SaveRedaction.kt)
+    val evidence: Evidence? = null,                 // Belege je Satz (engine/Belege.kt), null = nicht berechnet
 ) {
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
@@ -298,7 +301,10 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
         tasks.forEach {
             a.put(JSONObject().put("text", it.text).put("owner", it.owner)
                 .put("due", it.due).put("done", it.done).put("id", it.id).put("ref", it.ref)
-                .put("doneNote", it.doneNote).also { o -> if (it.edited) o.put("edited", true) })
+                .put("doneNote", it.doneNote).also { o ->
+                    if (it.edited) o.put("edited", true)
+                    if (it.doneAt > 0L) o.put("doneAt", it.doneAt)   // nur wenn bekannt (ältere Dateien bleiben gleich)
+                })
         }
     })
     // fehlt = keine weiteren Fassungen (ältere Dateien und Ausgaben bleiben unverändert)
@@ -314,6 +320,9 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     if (keep) put("keep", true)
     if (tags.isNotEmpty()) put("tags", tags.toJson())
     if (consentNoted) put("consentNoted", true)
+    if (redacted) put("redacted", true)
+    // Belege je Satz: neues Feld am Ende, nur wenn vorhanden (ältere Versionen ignorieren es)
+    evidence?.let { put("belege", it.toJson()) }
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -367,7 +376,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
                 id = t.optString("id").ifEmpty { "${o.getString("id")}-$it" },
                 ref = t.optInt("ref", -1),
                 doneNote = if (t.isNull("doneNote")) null else t.optString("doneNote"),
-                edited = t.optBoolean("edited", false))
+                edited = t.optBoolean("edited", false),
+                doneAt = t.optLong("doneAt", 0L).coerceAtLeast(0L))
         },
         agenda = o.optJSONArray("agenda").strings(),
         participants = o.optJSONArray("participants").strings(),
@@ -405,7 +415,49 @@ fun meetingFromJson(o: JSONObject): Meeting {
         consent = o.optJSONObject("consent")?.let { consentFromJson(it) },
         decisionStates = DecisionRegister.statesFromJson(o.optJSONArray("decisionStates")),
         keep = o.optBoolean("keep", false),
+        redacted = o.optBoolean("redacted", false),
+        evidence = o.optJSONObject("belege")?.let { evidenceFromJson(it) },
     )
+}
+
+// ---------------------------------------------------------------- Belege je Satz
+
+/**
+ * Belege je Satz (engine/Belege.kt, pc/pkpc/belege.py). [items]: Schlüssel des Textes („o“, „t0.1“, „d2“, „a0“,
+ * „v:<id>“ …) → Belege seiner Sätze.
+ */
+data class Evidence(val items: Map<String, ItemEvidence>)
+
+/**
+ * [hash]: Anfang der SHA-256 des belegten Textes (passt er nicht mehr, wird neu berechnet). [sentences]: je Satz die
+ * Segment-Indizes (bestes zuerst), leer = nicht im Transkript gefunden, null = nichts zu belegen.
+ */
+data class ItemEvidence(val hash: String, val sentences: List<List<Int>?>)
+
+fun Evidence.toJson(): JSONObject = JSONObject().apply {
+    put("v", de.protokollki.engine.Belege.VERSION)
+    put("items", JSONObject().also { o ->
+        items.forEach { (k, e) ->
+            o.put(k, JSONObject().put("h", e.hash).put("s", JSONArray().also { a ->
+                e.sentences.forEach { s -> a.put(if (s == null) JSONObject.NULL else s.intsToJson()) }
+            }))
+        }
+    })
+}
+
+/** null bei unbekannter Version (neuere App): dann wird bei Bedarf neu berechnet. */
+fun evidenceFromJson(o: JSONObject): Evidence? {
+    if (o.optInt("v", -1) != de.protokollki.engine.Belege.VERSION) return null
+    val items = o.optJSONObject("items") ?: return null
+    val out = LinkedHashMap<String, ItemEvidence>()
+    items.keys().forEach { k ->
+        val e = items.optJSONObject(k) ?: return@forEach
+        val arr = e.optJSONArray("s") ?: JSONArray()
+        out[k] = ItemEvidence(e.optString("h"), (0 until arr.length()).map { i ->
+            if (arr.isNull(i)) null else arr.optJSONArray(i).ints().filter { it >= 0 }
+        })
+    }
+    return Evidence(out)
 }
 
 // ---------------------------------------------------------------- Einwilligung
@@ -480,8 +532,8 @@ private fun Summary.versionJson(): JSONObject = JSONObject().apply {
 fun MeetingVersion.toJson(): JSONObject = JSONObject().apply {
     put("id", id); put("kind", kind); put("role", role); put("lang", lang); put("text", text)
     put("createdAt", createdAt); put("model", model)
-    if (summary != null) {
-        put("summary", summary.versionJson())
+    if (summary != null) put("summary", summary.versionJson())
+    if (summary != null || tasks.isNotEmpty()) {   // Übersetzung bzw. Fristen als Aufgaben (Branchen-Fassungen)
         put("tasks", JSONArray().also { a ->
             tasks.forEach {
                 a.put(JSONObject().put("text", it.text).put("owner", it.owner).put("due", it.due).put("done", it.done)

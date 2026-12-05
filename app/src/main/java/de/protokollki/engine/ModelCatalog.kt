@@ -15,6 +15,8 @@ data class ModelFile(
      * Schlägt das fehl, wird das Archiv geladen und entpackt.
      */
     val direct: List<String> = emptyList(),
+    /** Optional: wird mitgeladen, fehlt sie (ältere Installation), gilt das Paket trotzdem als vollständig. */
+    val optional: Boolean = false,
 )
 
 /** Ein Paket aus Spracherkennung + Sprachmodell, passend zur Geräteleistung. */
@@ -56,6 +58,12 @@ object ModelCatalog {
     /** Stimmprofile bleiben beim bisherigen Modell, damit gespeicherte Profile weiter passen. */
     const val VOICE_EMBEDDING = "wespeaker_en_voxceleb_resnet34_LM.onnx"
 
+    /**
+     * Sprachverbesserung bei Lärm ([SpeechEnhancer]): DPDFNet-Grundmodell (Apache-2.0, Ceva), 8,8 MB.
+     * Optional, damit bestehende Installationen nicht neu laden müssen (ohne Datei wird nicht entrauscht).
+     */
+    const val ENHANCER = "dpdfnet_baseline.onnx"
+
     /** Sprechererkennung, für alle Pakete gleich. */
     val common = listOf(
         ModelFile(
@@ -74,6 +82,12 @@ object ModelCatalog {
             url = "$GH/speaker-recongition-models/$VOICE_EMBEDDING",
             target = VOICE_EMBEDDING,
             bytes = 26_530_550,
+        ),
+        ModelFile(
+            url = "$GH/speech-enhancement-models/$ENHANCER",
+            target = ENHANCER,
+            bytes = 8_791_035,
+            optional = true,
         ),
     )
 

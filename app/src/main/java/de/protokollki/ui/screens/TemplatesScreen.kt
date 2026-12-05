@@ -98,6 +98,7 @@ fun TemplatesScreen(onBack: () -> Unit) {
     var isNew by remember { mutableStateOf(false) }
     var choosingStart by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<CustomTemplate?>(null) }
+    var showPacks by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -142,6 +143,13 @@ fun TemplatesScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
+            }
+            item(key = "packs") {
+                // Vorlagenpakete je Branche und Import aus Datei (TemplatePacksUi.kt)
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { showPacks = true },
+                    modifier = Modifier.fillMaxWidth().testTag("templatePacks"),
+                ) { Text(tr("Vorlagenpakete und Import")) }
             }
             if (templates.any { it.isOrg }) {
                 item(key = "orgInfo") { OrgTemplatesInfo(templates.filter { it.isOrg }) }
@@ -213,6 +221,8 @@ fun TemplatesScreen(onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { choosingStart = false }) { Text(tr("Abbrechen")) } },
         )
     }
+
+    if (showPacks) TemplatePacksDialog(onDismiss = { showPacks = false })
 
     viewingLocked?.let { t ->
         AlertDialog(
