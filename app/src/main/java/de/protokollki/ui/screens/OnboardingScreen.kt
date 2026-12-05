@@ -212,7 +212,7 @@ private fun WelcomeStep() {
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone."),
+            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

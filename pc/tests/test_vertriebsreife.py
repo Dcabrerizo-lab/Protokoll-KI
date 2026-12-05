@@ -61,3 +61,11 @@ def test_lizenzliste_nennt_alle_modelle_und_bibliotheken():
             continue
         alias = {"av": "pyav", "sherpa-onnx": "sherpa-onnx", "onnxruntime": "onnx runtime"}.get(pkg, pkg)
         assert alias in text, f"Bibliothek {pkg} fehlt in lizenzen.md"
+
+
+def test_datum_im_format_der_oberflaechensprache():
+    html = UI.read_text(encoding="utf-8")
+    # Kein fest verdrahtetes deutsches Datumsformat mehr; loc() richtet sich nach uiLang
+    assert '"de-DE"' in html.split("function loc()")[1].split("\n")[0]
+    assert html.count('"de-DE"') == 1
+    assert "toLocaleDateString(loc()" in html

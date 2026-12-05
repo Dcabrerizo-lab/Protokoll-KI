@@ -493,7 +493,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                                 TextButton(onClick = { openAppSettings(context) }) { Text(tr("App-Einstellungen öffnen")) }
                             } else {
                                 Text(
-                                    tr("Ruhige Umgebung, Smartphone in normalem Gesprächsabstand."),
+                                    tr("Ruhige Umgebung, Handy in normalem Gesprächsabstand."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,

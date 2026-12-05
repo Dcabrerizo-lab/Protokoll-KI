@@ -112,11 +112,17 @@ Befunde der ersten Bilderrunde (Lauf 47507119753) und Behebung:
 | A | Datenschutz-Abschnitt Teamarbeit neu | rechtlich gegenlesen lassen (J3) |
 | B | Fehlertext der Verarbeitung wird beim Speichern in der damaligen Sprache abgelegt; Sprachwechsel danach zeigt ihn teils deutsch | Fehlercodes statt Texte speichern (Umbau ProcessingService, Branch tempo2 berühren) |
 | B | Meldungen des lokalen Sprachmodells (`LocalLlm`) nur deutsch | in `tr()` fassen, sobald tempo2 gemergt ist |
-| C | Doppelter Import derselben Datei legt zweite Besprechung an | Prüfsumme der Quelldatei speichern und nachfragen |
-| C | „Smartphone“ (3×) neben „Handy“ | vereinheitlichen, wenn Texte ohnehin angefasst werden |
-| C | Einladungs-Knöpfe im Team (zwei nebeneinander) bei 200 % Schrift eng | in Spalte stapeln, falls design-shots das zeigt |
-| C | Start bei 200 % auf 320 dp: untere Leiste kürzt „Importieren/Einstellungen“, Karte „Notiz“ gekürzt | Leiste bei großer Schrift nur mit Symbolen + Beschriftung darunter klein |
-| C | PC-Oberfläche: Datumsformat immer deutsch, auch bei englischer Oberfläche | `toLocaleDateString(uiLang)` |
+
+### Nachträglich behoben (zweite Runde)
+
+- Doppelter Import derselben Audiodatei: Fingerabdruck (Größe + Anfang der Datei) wird gespeichert; beim zweiten
+  Import Rückfrage „Schon vorhanden – trotzdem importieren?“ mit „Vorhandene öffnen“ (Test `DuplicateImportTest`).
+- Einheitlich „Handy“ statt „Smartphone“ (Übersetzungsschlüssel mitgezogen).
+- Startseite bei 200 % auf 320 dp: untere Leiste zeigt nur das Symbol, wenn die Beschriftung nicht passt;
+  Notiz-Karte stellt „Ordner“ unter den Text, Titel und Erklärung brechen um.
+- Aufnahme: Beschriftungen „Verwerfen/Fertig/Pause“ wachsen höchstens bis 130 % (kein „Paus/e“ mehr).
+- Team-Einladungsknöpfe brechen bei großer Schrift untereinander um.
+- PC: Datum, Uhrzeit und Dauer im Format der Oberflächensprache (`loc()`), Test in `test_vertriebsreife.py`.
 
 ## 4. Wiederholen für iPhone, PC und Hausserver
 

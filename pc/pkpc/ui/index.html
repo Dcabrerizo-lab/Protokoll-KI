@@ -187,6 +187,7 @@ const TOKEN = "__TOKEN__";
 // ---------------------------------------------------------------- Sprache der Oberfläche
 // Deutsch ist Standard. Bei Englisch werden feste Texte nach jedem Zeichnen ersetzt (Text, title, placeholder).
 const EN = {
+  "Heute": "Today", "Gestern": "Yesterday",
   "Aufnehmen": "Record", "Datei öffnen": "Open file", "Offline · bleibt auf diesem PC": "Offline · stays on this PC",
   "Alle Aufnahmen und Protokolle bleiben auf diesem PC.": "All recordings and minutes stay on this PC.",
   "Einstellungen": "Settings", "für Windows": "for Windows", "Loslassen zum Übernehmen": "Drop to import",
@@ -450,13 +451,17 @@ async function api(path, body) {
   return j;
 }
 function toast(t, ms = 3200) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), ms); }
-function fmtDur(s) { s = Math.round(s || 0); if (s < 60) return s + " Sek."; const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h ? `${h} Std. ${m} Min.` : `${m} Min.`; }
+// Datum, Uhrzeit und Zahlen im Format der Oberflächensprache (vorher immer deutsch)
+function loc() { return uiLang === "en" ? "en-GB" : "de-DE"; }
+function fmtDur(s) { s = Math.round(s || 0); const en = uiLang === "en";
+  if (s < 60) return s + (en ? " sec" : " Sek."); const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return h ? (en ? `${h} h ${m} min` : `${h} Std. ${m} Min.`) : (en ? `${m} min` : `${m} Min.`); }
 function fmtTime(s) { s = Math.floor(s || 0); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; const p = n => String(n).padStart(2,"0"); return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`; }
-function fmtDate(ms) { const d = new Date(ms); return d.toLocaleDateString("de-DE", {weekday:"short", day:"2-digit", month:"2-digit", year:"numeric"}) + ", " + d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}) + " Uhr"; }
+function fmtDate(ms) { const d = new Date(ms); return d.toLocaleDateString(loc(), {weekday:"short", day:"2-digit", month:"2-digit", year:"numeric"}) + ", " + d.toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}) + (uiLang === "en" ? "" : " Uhr"); }
 function dayKey(ms) { const d = new Date(ms), t = new Date(); const y = new Date(); y.setDate(t.getDate()-1);
-  if (d.toDateString() === t.toDateString()) return "Heute"; if (d.toDateString() === y.toDateString()) return "Gestern";
-  return d.toLocaleDateString("de-DE", {month:"long", year:"numeric"}); }
-function gb(b) { return (b/1e9).toLocaleString("de-DE", {maximumFractionDigits:1}) + " GB"; }
+  if (d.toDateString() === t.toDateString()) return T("Heute"); if (d.toDateString() === y.toDateString()) return T("Gestern");
+  return d.toLocaleDateString(loc(), {month:"long", year:"numeric"}); }
+function gb(b) { return (b/1e9).toLocaleString(loc(), {maximumFractionDigits:1}) + " GB"; }
 const BUSY = ["QUEUED","TRANSCRIBING","SUMMARIZING"];
 function statusChip(b) {
   if (b.status === "DONE") return `<span class="chip ok">Fertig</span>`;
@@ -784,7 +789,7 @@ function renderResult(m) {
 }
 
 // ------------------------------------------------------------------ Freigabe
-function fmtStamp(ms) { const d = new Date(ms); return d.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}); }
+function fmtStamp(ms) { const d = new Date(ms); return d.toLocaleDateString(loc(), {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}); }
 function approvalChip(m) {
   const a = m.approval;
   if (m.approvalValid) return `<span class="chip ok" title="Prüfsumme ${esc(a.contentHash)}">✔ Freigegeben von ${esc(a.by)} am ${fmtStamp(a.at)}</span>`;
@@ -1380,7 +1385,7 @@ async function quitApp() {
 }
 async function showDeletionLog() {
   const r = await api("/api/deletion-log");
-  const rows = r.entries.slice().reverse().map(e => `<tr><td>${new Date(e.time).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})}</td><td style="font-family:monospace;font-size:12px">${esc(String(e.meeting).slice(0, 8))}…</td><td>${esc(e.what)}</td><td>${esc(e.reason)}</td></tr>`).join("");
+  const rows = r.entries.slice().reverse().map(e => `<tr><td>${new Date(e.time).toLocaleString(loc(), {dateStyle: "short", timeStyle: "short"})}</td><td style="font-family:monospace;font-size:12px">${esc(String(e.meeting).slice(0, 8))}…</td><td>${esc(e.what)}</td><td>${esc(e.reason)}</td></tr>`).join("");
   modal(`<h2>Löschprotokoll</h2>
     <p class="muted" style="font-size:13px">Nachweis, was wann gelöscht wurde – ohne Inhalte: nur Datum, Kennung der Besprechung, was gelöscht wurde und warum. Keine Titel, keine Namen.</p>
     <div style="max-height:50vh;overflow:auto">${rows ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">Datum</th><th align="left">Besprechung</th><th align="left">Gelöscht</th><th align="left">Grund</th></tr>${rows}</table>` : `<p class="muted">Noch nichts gelöscht.</p>`}</div>

@@ -426,7 +426,7 @@ fun RecordingScreen(
                         CaptionsEntry()   // Vollbild-Untertitel (CaptionsScreen.kt)
                     } else {
                         Text(
-                            tr("Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden."),
+                            tr("Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center,
@@ -663,6 +663,17 @@ private fun Waveform(levels: List<Float>, paused: Boolean, modifier: Modifier = 
     }
 }
 
+/** Beschriftung der Bedienknöpfe wächst höchstens bis 130 % mit (bei 200 % brach „Pause“ sonst in „Paus/e“ um). */
+@Composable
+private fun cappedLabel(style: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle {
+    val fs = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+    val cap = fs.coerceAtMost(1.3f) / fs
+    return style.copy(
+        fontSize = if (style.fontSize.isUnspecified) style.fontSize else style.fontSize * cap,
+        lineHeight = if (style.lineHeight.isUnspecified) style.lineHeight else style.lineHeight * cap,
+    )
+}
+
 @Composable
 private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -682,7 +693,8 @@ private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onC
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
+        Text(label, style = cappedLabel(MaterialTheme.typography.labelMedium), color = Color.White.copy(alpha = 0.75f),
+            maxLines = 1, softWrap = false)
     }
 }
 
@@ -780,7 +792,8 @@ private fun StopControl(enabled: Boolean, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(tr("Fertig"), style = MaterialTheme.typography.labelLarge, color = Color.White)
+        Text(tr("Fertig"), style = cappedLabel(MaterialTheme.typography.labelLarge), color = Color.White,
+            maxLines = 1, softWrap = false)
     }
 }
 

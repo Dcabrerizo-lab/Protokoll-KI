@@ -417,13 +417,17 @@ private fun MembersTab(s: TeamSession, canEdit: Boolean, onLeave: () -> Unit) {
             }
         }
         if (canEdit) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // FlowRow: bei großer Schrift untereinander statt abgeschnitten nebeneinander
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf("edit" to tr("Einladen (bearbeiten)"), "read" to tr("Einladen (nur lesen)")).forEach { (role, label) ->
                     OutlinedButton(onClick = {
                         scope.launch {
                             try { link = TeamRepository.invite(s.membership.teamId, role) } catch (e: Exception) { error = e.message?.let { tr(it) } ?: tr("Einladung fehlgeschlagen") }
                         }
-                    }) { Text(label) }
+                    }) { Text(label, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                 }
             }
         }
