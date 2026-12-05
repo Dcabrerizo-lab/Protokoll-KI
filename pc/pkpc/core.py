@@ -1003,7 +1003,8 @@ class Processor:
         if m is None or m.mode != "ERGEBNIS" or m.summary.is_empty:
             return reqs
         langs = list(self.guest_requests.get(mid, []))
-        if self.settings.value.guest_summary:
+        ms = self.model_set()      # mit „kompakt“ nur auf Knopfdruck (Messung: Sinn oft falsch)
+        if self.settings.value.guest_summary and ms is not None and gaeste.auto_allowed(ms.id):
             langs += gaeste.missing_languages(m)
         have = {r.lang for r in reqs if r.kind == gaeste.KIND}
         for lang in langs:

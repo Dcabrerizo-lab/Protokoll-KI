@@ -696,7 +696,10 @@ class ProcessingService : LifecycleService() {
         runCatching {
             val m = MeetingRepository.get(id) ?: return
             if (m.mode != ProtocolMode.ERGEBNIS || m.summary.isEmpty) return
-            val guests = if (AppSettings.state.value.guestSummary) de.protokollki.ui.screens.VersionsLogic.guestRequests(m) else emptyList()
+            // Kurzfassung für Gäste: automatisch nur mit Standard/Premium/Ultra, mit „kompakt“ nur auf Knopfdruck
+            val auto = AppSettings.state.value.guestSummary &&
+                de.protokollki.engine.GuestSummary.autoAllowed(ModelManager.state.value.set.id)
+            val guests = if (auto) de.protokollki.ui.screens.VersionsLogic.guestRequests(m) else emptyList()
             val reqs = de.protokollki.ui.screens.VersionsLogic.missing(m,
                 de.protokollki.data.VersionDefaults.requests(applicationContext) + guests)
             if (reqs.isNotEmpty() && VersionJobs.queued(id, reqs)) queue.trySend(Job(id, false, reqs))

@@ -67,14 +67,29 @@ def test_versions_request_label_export(tmp_path):
     assert "Özet · Türkçe" not in [b.text for b in export.build_blocks(m) if b.kind == "heading"]
 
 
+def test_notice_and_compact_model():
+    m = meeting_from_json(GOLDEN["meeting"])
+    v = G.generate(m, "tr", Answers(GOLDEN["answers"][0]["raw"]), "m", GOLDEN["date"])
+    assert "⚠ Makine çevirisidir" in v.text and "⚠ Maschinell übersetzt – vor Weitergabe bitte prüfen." in v.text
+    paras = [b.text for b in export.build_blocks(m.copy(versions=[v])) if b.kind == "para"]
+    assert "⚠ Maschinell übersetzt – vor Weitergabe bitte prüfen." in paras
+    assert all(w.notice for w in G.WORDS.values())
+    assert G.compact_model("qwen2.5-1.5b-instruct-q4_k_m.gguf") and not G.compact_model("Qwen3-4B-Instruct-2507-Q4_0.gguf")
+    assert G.accurate("tr") and not G.accurate("tr", compact=True) and not G.auto_allowed("kompakt") and G.auto_allowed("premium")
+
+
 def test_processor_requests_setting_and_button(tmp_path):
     from pkpc import core
     lib, settings = core.Library(tmp_path), core.SettingsStore(tmp_path)
     proc = core.Processor(lib, settings, tmp_path / "docs")
+    from types import SimpleNamespace
     m = meeting_from_json(GOLDEN["meeting"]).copy(status="DONE")
     lib.save(m)
-    # Standard an: Türkisch wird nach der Verarbeitung miterstellt
+    # Standard an: Türkisch wird nach der Verarbeitung miterstellt, mit „kompakt“ nur auf Knopfdruck
     assert settings.value.guest_summary is True
+    proc.model_set = lambda: SimpleNamespace(id="kompakt")
+    assert proc.version_requests(m.id) == []
+    proc.model_set = lambda: SimpleNamespace(id="standard")
     assert [(r.kind, r.lang) for r in proc.version_requests(m.id)] == [("gaeste", "tr")]
     settings.update(guest_summary=False)
     assert proc.version_requests(m.id) == []

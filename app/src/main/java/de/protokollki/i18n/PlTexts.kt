@@ -1447,7 +1447,7 @@ internal object PlTexts {
         "Verbessere Sprache bei Lärm …" to "Poprawiam mowę w hałasie …",
         "Verbessere Sprache bei Lärm … {0} %" to "Poprawiam mowę w hałasie … {0} %",
         "Kurzfassung für Gäste in ihrer Sprache" to "Podsumowanie dla gości w ich języku",
-        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "Jeśli na spotkaniu z protokołem po niemiecku mówiono też w innych językach: dodatkowo najważniejsze punkty, decyzje i zadania w każdym z tych języków.",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Jeśli na spotkaniu z protokołem po niemiecku mówiono też w innych językach: dodatkowo najważniejsze punkty, decyzje i zadania w każdym z tych języków. Tłumaczenie maszynowe, sprawdź przed przekazaniem. Z pakietem modeli „Kompakt” tylko przyciskiem przy protokole.",
         "Kurzfassung auf {0}" to "Podsumowanie – {0}",
         "Kurzfassung auf {0} (ungenauer)" to "Podsumowanie – {0} (mniej dokładne)",
         "Kurzfassung in {0} erstellen" to "Utwórz podsumowanie – {0}",

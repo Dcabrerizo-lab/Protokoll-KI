@@ -1447,7 +1447,7 @@ internal object RuTexts {
         "Verbessere Sprache bei Lärm …" to "Улучшаю речь при шуме …",
         "Verbessere Sprache bei Lärm … {0} %" to "Улучшаю речь при шуме … {0} %",
         "Kurzfassung für Gäste in ihrer Sprache" to "Краткое изложение для гостей на их языке",
-        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "Если на встрече с протоколом на немецком говорили и на других языках: дополнительно основные пункты, решения и задачи на каждом из этих языков.",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Если на встрече с протоколом на немецком говорили и на других языках: дополнительно основные пункты, решения и задачи на каждом из этих языков. Машинный перевод, проверьте перед передачей. С пакетом моделей «Компактный» только по кнопке в протоколе.",
         "Kurzfassung auf {0}" to "Краткое изложение: {0}",
         "Kurzfassung auf {0} (ungenauer)" to "Краткое изложение: {0} (менее точно)",
         "Kurzfassung in {0} erstellen" to "Создать краткое изложение: {0}",

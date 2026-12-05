@@ -25,29 +25,41 @@ object GuestSummary {
     val LESS_ACCURATE = listOf("ru", "uk", "cs", "ro", "ar", "id", "vi", "zh")
 
     fun offered(code: String): Boolean = code in RELIABLE || code in LESS_ACCURATE
-    fun accurate(code: String): Boolean = code in RELIABLE
+    fun accurate(code: String, compact: Boolean = false): Boolean = !compact && code in RELIABLE
 
-    /** Feste Wörter je Sprache: Titel, Kernpunkte, Beschlüsse, Aufgaben, verantwortlich, Frist, offen, Sprachname. */
+    /** Feste Wörter je Sprache: Titel, Kernpunkte, Beschlüsse, Aufgaben, verantwortlich, Frist, offen, Sprachname, Hinweis. */
     data class Words(val title: String, val keyPoints: String, val decisions: String, val tasks: String,
-                     val owner: String, val due: String, val open: String, val native: String)
+                     val owner: String, val due: String, val open: String, val native: String, val notice: String)
+
+    /** Hinweis unter dem Titel jeder Kurzfassung, zusätzlich zur Zielsprache (siehe [Words.notice]). */
+    const val NOTICE_DE = "Maschinell übersetzt – vor Weitergabe bitte prüfen."
+
+    /** Modellpaket „kompakt“: Kurzfassung nur auf Knopfdruck, alle Sprachen „ungenauer“ (Messung: Sinn oft falsch). */
+    const val COMPACT_SET = "kompakt"
+
+    /** Mit dem Sprachmodell des Pakets „kompakt“ erstellt (Dateiname wie in beiden Modellkatalogen)? */
+    fun compactModel(modelName: String): Boolean = modelName.lowercase().contains("qwen2.5-1.5b")
+
+    /** Nach der Verarbeitung automatisch erstellen (Einstellung an und nicht das kompakte Paket)? */
+    fun autoAllowed(setId: String): Boolean = setId != COMPACT_SET
 
     val WORDS: Map<String, Words> = mapOf(
-        "en" to Words("Summary", "Key points", "Decisions", "Tasks", "responsible", "due", "open", "English"),
-        "fr" to Words("Résumé", "Points clés", "Décisions", "Tâches", "responsable", "échéance", "ouvert", "Français"),
-        "es" to Words("Resumen", "Puntos clave", "Decisiones", "Tareas", "responsable", "plazo", "abierto", "Español"),
-        "it" to Words("Sintesi", "Punti chiave", "Decisioni", "Compiti", "responsabile", "scadenza", "aperto", "Italiano"),
-        "nl" to Words("Samenvatting", "Kernpunten", "Besluiten", "Taken", "verantwoordelijk", "termijn", "open", "Nederlands"),
-        "pt" to Words("Resumo", "Pontos principais", "Decisões", "Tarefas", "responsável", "prazo", "em aberto", "Português"),
-        "pl" to Words("Podsumowanie", "Najważniejsze punkty", "Decyzje", "Zadania", "odpowiedzialny", "termin", "otwarte", "Polski"),
-        "tr" to Words("Özet", "Ana noktalar", "Kararlar", "Görevler", "sorumlu", "son tarih", "açık", "Türkçe"),
-        "ru" to Words("Краткое изложение", "Основные пункты", "Решения", "Задачи", "ответственный", "срок", "открыто", "Русский"),
-        "uk" to Words("Короткий виклад", "Основні пункти", "Рішення", "Завдання", "відповідальний", "строк", "відкрито", "Українська"),
-        "cs" to Words("Shrnutí", "Hlavní body", "Rozhodnutí", "Úkoly", "odpovídá", "termín", "otevřeno", "Čeština"),
-        "ro" to Words("Rezumat", "Puncte principale", "Decizii", "Sarcini", "responsabil", "termen", "deschis", "Română"),
-        "ar" to Words("ملخص", "النقاط الرئيسية", "القرارات", "المهام", "المسؤول", "الموعد النهائي", "مفتوح", "العربية"),
-        "id" to Words("Ringkasan", "Poin utama", "Keputusan", "Tugas", "penanggung jawab", "tenggat", "terbuka", "Bahasa Indonesia"),
-        "vi" to Words("Tóm tắt", "Điểm chính", "Quyết định", "Nhiệm vụ", "người phụ trách", "hạn", "chưa xác định", "Tiếng Việt"),
-        "zh" to Words("摘要", "要点", "决定", "任务", "负责人", "期限", "待定", "中文"),
+        "en" to Words("Summary", "Key points", "Decisions", "Tasks", "responsible", "due", "open", "English", "Machine-translated – please check before passing it on."),
+        "fr" to Words("Résumé", "Points clés", "Décisions", "Tâches", "responsable", "échéance", "ouvert", "Français", "Traduction automatique – à vérifier avant toute diffusion."),
+        "es" to Words("Resumen", "Puntos clave", "Decisiones", "Tareas", "responsable", "plazo", "abierto", "Español", "Traducción automática – revísela antes de compartirla."),
+        "it" to Words("Sintesi", "Punti chiave", "Decisioni", "Compiti", "responsabile", "scadenza", "aperto", "Italiano", "Traduzione automatica – verificare prima di inoltrarla."),
+        "nl" to Words("Samenvatting", "Kernpunten", "Besluiten", "Taken", "verantwoordelijk", "termijn", "open", "Nederlands", "Machinaal vertaald – controleer dit vóór het doorsturen."),
+        "pt" to Words("Resumo", "Pontos principais", "Decisões", "Tarefas", "responsável", "prazo", "em aberto", "Português", "Tradução automática – verifique antes de partilhar."),
+        "pl" to Words("Podsumowanie", "Najważniejsze punkty", "Decyzje", "Zadania", "odpowiedzialny", "termin", "otwarte", "Polski", "Tłumaczenie maszynowe – sprawdź przed przekazaniem."),
+        "tr" to Words("Özet", "Ana noktalar", "Kararlar", "Görevler", "sorumlu", "son tarih", "açık", "Türkçe", "Makine çevirisidir – paylaşmadan önce lütfen kontrol edin."),
+        "ru" to Words("Краткое изложение", "Основные пункты", "Решения", "Задачи", "ответственный", "срок", "открыто", "Русский", "Машинный перевод – проверьте перед передачей."),
+        "uk" to Words("Короткий виклад", "Основні пункти", "Рішення", "Завдання", "відповідальний", "строк", "відкрито", "Українська", "Машинний переклад – перевірте перед передаванням."),
+        "cs" to Words("Shrnutí", "Hlavní body", "Rozhodnutí", "Úkoly", "odpovídá", "termín", "otevřeno", "Čeština", "Strojový překlad – před předáním zkontrolujte."),
+        "ro" to Words("Rezumat", "Puncte principale", "Decizii", "Sarcini", "responsabil", "termen", "deschis", "Română", "Traducere automată – verificați înainte de transmitere."),
+        "ar" to Words("ملخص", "النقاط الرئيسية", "القرارات", "المهام", "المسؤول", "الموعد النهائي", "مفتوح", "العربية", "ترجمة آلية – يرجى المراجعة قبل المشاركة."),
+        "id" to Words("Ringkasan", "Poin utama", "Keputusan", "Tugas", "penanggung jawab", "tenggat", "terbuka", "Bahasa Indonesia", "Terjemahan mesin – periksa sebelum dibagikan."),
+        "vi" to Words("Tóm tắt", "Điểm chính", "Quyết định", "Nhiệm vụ", "người phụ trách", "hạn", "chưa xác định", "Tiếng Việt", "Bản dịch máy – vui lòng kiểm tra trước khi chia sẻ."),
+        "zh" to Words("摘要", "要点", "决定", "任务", "负责人", "期限", "待定", "中文", "机器翻译 – 转发前请核对。"),
     )
 
     /**
@@ -169,9 +181,14 @@ object GuestSummary {
         return parts.joinToString("\n\n")
     }
 
-    /** Fertiger Text: Titelzeile „# Özet: Titel“ (wie übersetzte Fassungen), dann der Inhalt. */
-    fun compose(m: Meeting, lang: String, body: String): String =
-        "# ${WORDS.getValue(lang).title}: ${m.title.trim().ifEmpty { "Besprechung" }}\n\n" + body.trim()
+    /**
+     * Fertiger Text: Titelzeile „# Özet: Titel“ (wie übersetzte Fassungen), Hinweis „Maschinell übersetzt“ in der
+     * Sprache der Gäste und auf Deutsch (steht so auch in jedem Export), dann der Inhalt.
+     */
+    fun compose(m: Meeting, lang: String, body: String): String {
+        val w = WORDS.getValue(lang)
+        return "# ${w.title}: ${m.title.trim().ifEmpty { "Besprechung" }}\n\n⚠ ${w.notice}\n⚠ $NOTICE_DE\n\n" + body.trim()
+    }
 
     /**
      * Kurzfassung erzeugen; null, wenn die Sprache nicht angeboten wird oder weder Kernpunkte noch Aufgaben

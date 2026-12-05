@@ -21,6 +21,9 @@ for name in "$@"; do
   # Kurzfassung für Gäste: entsteht nach dem Protokoll als weitere Fassung; abwarten und Dauer messen
   guest=$(python3 -c "import json;print(json.load(open('$meta'))['expect'].get('guest',''))")
   if [ -n "$guest" ]; then
+    # mit dem kompakten Paket nur auf Knopfdruck: Knopf „Kurzfassung in … erstellen“ über den Testzugang
+    [ "$SET" = kompakt ] && adb shell am start -n $PKG/.MainActivity -a de.protokollki.DEBUG_RECORD \
+      --es cmd guest --es id "$id" --es lang "$guest" > /dev/null
     t0=$SECONDS
     while [ $((SECONDS - t0)) -lt 900 ]; do
       meeting_json "$id" | python3 -c "import sys,json;m=json.loads(sys.stdin.read());sys.exit(0 if any(v.get('kind')=='gaeste' and v.get('lang')=='$guest' for v in m.get('versions',[])) else 1)" 2>/dev/null && break

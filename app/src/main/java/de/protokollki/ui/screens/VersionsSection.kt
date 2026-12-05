@@ -129,19 +129,19 @@ fun versionLabel(v: MeetingVersion): String = when (v.kind) {
     "leichte_sprache" -> tr("Leichte Sprache")
     "meine_aufgaben" -> trf("Aufgaben von {0}", v.role)
     "uebersetzung" -> trf("Übersetzung: {0}", VersionsLogic.languageLabel(v.lang, english))
-    GuestSummary.KIND -> guestVersionLabel(v.lang)
+    GuestSummary.KIND -> guestVersionLabel(v)
     else -> branchenVersionLabel(v) ?: v.kind
 }
 
 private val ItemPad = Modifier.padding(horizontal = 16.dp)
 
-/** Sprachen, die das Sprachmodell weniger sicher schreibt, sind als „ungenauer“ gekennzeichnet. */
-private fun guestVersionLabel(lang: String): String = VersionsLogic.languageLabel(lang, english).let {
-    if (GuestSummary.accurate(lang)) trf("Kurzfassung auf {0}", it) else trf("Kurzfassung auf {0} (ungenauer)", it)
+/** Sprachen, die das Sprachmodell weniger sicher schreibt (mit „kompakt“: alle), sind als „ungenauer“ gekennzeichnet. */
+private fun guestVersionLabel(v: MeetingVersion): String = VersionsLogic.languageLabel(v.lang, english).let {
+    if (GuestSummary.accurate(v.lang, GuestSummary.compactModel(v.model))) trf("Kurzfassung auf {0}", it) else trf("Kurzfassung auf {0} (ungenauer)", it)
 }
 
 private fun guestButtonLabel(lang: String): String = VersionsLogic.languageLabel(lang, english).let {
-    if (GuestSummary.accurate(lang)) trf("Kurzfassung in {0} erstellen", it) else trf("Kurzfassung in {0} erstellen (ungenauer)", it)
+    if (GuestSummary.accurate(lang, ModelManager.state.value.set.id == GuestSummary.COMPACT_SET)) trf("Kurzfassung in {0} erstellen", it) else trf("Kurzfassung in {0} erstellen (ungenauer)", it)
 }
 
 /**

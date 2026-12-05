@@ -166,7 +166,7 @@ private fun GuestSummaryRow(settings: SettingsState) {
         Column(Modifier.weight(1f)) {
             Text(tr("Kurzfassung für Gäste in ihrer Sprache"), style = MaterialTheme.typography.titleSmall)
             Text(
-                tr("Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen."),
+                tr("Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

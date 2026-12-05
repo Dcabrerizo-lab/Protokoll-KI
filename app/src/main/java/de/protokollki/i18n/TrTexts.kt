@@ -1447,7 +1447,7 @@ internal object TrTexts {
         "Verbessere Sprache bei Lärm …" to "Gürültüde ses iyileştiriliyor …",
         "Verbessere Sprache bei Lärm … {0} %" to "Gürültüde ses iyileştiriliyor … {0} %",
         "Kurzfassung für Gäste in ihrer Sprache" to "Konuklar için kendi dillerinde özet",
-        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "Almanca tutanaklı bir toplantıda başka diller de konuşulduysa: ek olarak bu dillerin her birinde ana noktalar, kararlar ve görevler.",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Almanca tutanaklı bir toplantıda başka diller de konuşulduysa: ek olarak bu dillerin her birinde ana noktalar, kararlar ve görevler. Makine çevirisidir, paylaşmadan önce kontrol edin. „Kompakt“ model paketiyle yalnızca tutanaktaki düğmeyle.",
         "Kurzfassung auf {0}" to "{0} özet",
         "Kurzfassung auf {0} (ungenauer)" to "{0} özet (daha az doğru)",
         "Kurzfassung in {0} erstellen" to "{0} özet oluştur",

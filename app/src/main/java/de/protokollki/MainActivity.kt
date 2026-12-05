@@ -178,6 +178,11 @@ class MainActivity : ComponentActivity() {
                 "stop" -> de.protokollki.audio.Recorder.stop(this)
                 // Vorhandene Besprechung verarbeiten (z. B. nach Abschuss während der Aufnahme)
                 "process" -> intent.getStringExtra("id")?.let { de.protokollki.service.ProcessingService.process(this, it) }
+                // Knopf „Kurzfassung in <Sprache> erstellen“ (mit dem kompakten Paket entsteht sie nicht automatisch)
+                "guest" -> intent.getStringExtra("id")?.let { id ->
+                    de.protokollki.service.VersionJobs.start(this, id, listOf(de.protokollki.engine.Versions.Request(
+                        de.protokollki.engine.GuestSummary.KIND, "", intent.getStringExtra("lang") ?: "")))
+                }
             }
             return
         }

@@ -90,6 +90,7 @@ else:
                 out.append(f"INFO  [{name}] Kurzfassung {g}: {line}")
             low = gt.lower()
             ok(bool(re.search(r"^## ", gt, re.M)), "Kurzfassung gegliedert (Abschnitte in der Sprache der Gäste)")
+            ok("Maschinell übersetzt – vor Weitergabe bitte prüfen" in gt, "Hinweis „Maschinell übersetzt“ vorhanden")
             # Kernpunkte und Beschlüsse nicht auf Deutsch geblieben (Aufgabentexte dürfen notfalls deutsch sein)
             german = {"und", "der", "das", "ist", "sind", "wird", "werden", "wurde", "wurden", "nicht", "fehlen", "fehlt",
                       "für", "mit", "auf", "dem", "eine", "einen", "einer", "sich", "auch", "zum", "zur", "noch", "aus"}

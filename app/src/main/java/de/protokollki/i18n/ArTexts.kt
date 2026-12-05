@@ -1447,7 +1447,7 @@ internal object ArTexts {
         "Verbessere Sprache bei Lärm …" to "جارٍ تحسين الكلام في الضجيج …",
         "Verbessere Sprache bei Lärm … {0} %" to "جارٍ تحسين الكلام في الضجيج … {0} %",
         "Kurzfassung für Gäste in ihrer Sprache" to "ملخص للضيوف بلغتهم",
-        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "إذا تُحدِّث في اجتماع محضره بالألمانية بلغات أخرى أيضًا: إضافةً إلى ذلك النقاط الرئيسية والقرارات والمهام بكل لغة من هذه اللغات.",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "إذا تُحدِّث في اجتماع محضره بالألمانية بلغات أخرى أيضًا: إضافةً إلى ذلك النقاط الرئيسية والقرارات والمهام بكل لغة من هذه اللغات. ترجمة آلية، يرجى المراجعة قبل المشاركة. مع حزمة النماذج «المضغوطة» فقط عبر الزر في المحضر.",
         "Kurzfassung auf {0}" to "ملخص: {0}",
         "Kurzfassung auf {0} (ungenauer)" to "ملخص: {0} (أقل دقة)",
         "Kurzfassung in {0} erstellen" to "إنشاء ملخص: {0}",

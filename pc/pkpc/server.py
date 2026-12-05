@@ -202,7 +202,11 @@ class App:
         # Kurzfassung für Gäste: noch fehlende Sprachen (Knopf), angefordert bzw. in Arbeit, weniger genaue Sprachen
         d["guestMissing"] = gaeste.missing_languages(m) if m.mode == "ERGEBNIS" and not m.summary.is_empty else []
         d["guestPending"] = list(self.proc.guest_requests.get(mid, []))
-        d["guestLessAccurate"] = [c for c in gaeste.languages(m) if not gaeste.accurate(c)]
+        ms = self.proc.model_set()
+        compact = ms is not None and ms.id == gaeste.COMPACT_SET
+        d["guestLessAccurate"] = [c for c in gaeste.languages(m) if not gaeste.accurate(c, compact)]
+        d["guestVersionLessAccurate"] = [v.lang for v in m.versions
+                                         if v.kind == gaeste.KIND and not gaeste.accurate(v.lang, gaeste.compact_model(v.model))]
         return d
 
     def editor_name(self) -> str:

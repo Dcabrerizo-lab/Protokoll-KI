@@ -27,8 +27,8 @@ def offered(code: str) -> bool:
     return code in RELIABLE or code in LESS_ACCURATE
 
 
-def accurate(code: str) -> bool:
-    return code in RELIABLE
+def accurate(code: str, compact: bool = False) -> bool:
+    return not compact and code in RELIABLE
 
 
 @dataclass(frozen=True)
@@ -41,25 +41,40 @@ class Words:
     due: str
     open: str
     native: str
+    notice: str
+
+
+NOTICE_DE = "Maschinell übersetzt – vor Weitergabe bitte prüfen."   # Hinweis zusätzlich zur Zielsprache
+COMPACT_SET = "kompakt"   # Modellpaket „kompakt“: nur auf Knopfdruck, alle Sprachen „ungenauer“
+
+
+def compact_model(model_name: str) -> bool:
+    """Mit dem Sprachmodell des Pakets „kompakt“ erstellt (Dateiname wie in beiden Modellkatalogen)?"""
+    return "qwen2.5-1.5b" in (model_name or "").lower()
+
+
+def auto_allowed(set_id: str) -> bool:
+    """Nach der Verarbeitung automatisch erstellen (Einstellung an und nicht das kompakte Paket)?"""
+    return set_id != COMPACT_SET
 
 
 WORDS = {
-    "en": Words("Summary", "Key points", "Decisions", "Tasks", "responsible", "due", "open", "English"),
-    "fr": Words("Résumé", "Points clés", "Décisions", "Tâches", "responsable", "échéance", "ouvert", "Français"),
-    "es": Words("Resumen", "Puntos clave", "Decisiones", "Tareas", "responsable", "plazo", "abierto", "Español"),
-    "it": Words("Sintesi", "Punti chiave", "Decisioni", "Compiti", "responsabile", "scadenza", "aperto", "Italiano"),
-    "nl": Words("Samenvatting", "Kernpunten", "Besluiten", "Taken", "verantwoordelijk", "termijn", "open", "Nederlands"),
-    "pt": Words("Resumo", "Pontos principais", "Decisões", "Tarefas", "responsável", "prazo", "em aberto", "Português"),
-    "pl": Words("Podsumowanie", "Najważniejsze punkty", "Decyzje", "Zadania", "odpowiedzialny", "termin", "otwarte", "Polski"),
-    "tr": Words("Özet", "Ana noktalar", "Kararlar", "Görevler", "sorumlu", "son tarih", "açık", "Türkçe"),
-    "ru": Words("Краткое изложение", "Основные пункты", "Решения", "Задачи", "ответственный", "срок", "открыто", "Русский"),
-    "uk": Words("Короткий виклад", "Основні пункти", "Рішення", "Завдання", "відповідальний", "строк", "відкрито", "Українська"),
-    "cs": Words("Shrnutí", "Hlavní body", "Rozhodnutí", "Úkoly", "odpovídá", "termín", "otevřeno", "Čeština"),
-    "ro": Words("Rezumat", "Puncte principale", "Decizii", "Sarcini", "responsabil", "termen", "deschis", "Română"),
-    "ar": Words("ملخص", "النقاط الرئيسية", "القرارات", "المهام", "المسؤول", "الموعد النهائي", "مفتوح", "العربية"),
-    "id": Words("Ringkasan", "Poin utama", "Keputusan", "Tugas", "penanggung jawab", "tenggat", "terbuka", "Bahasa Indonesia"),
-    "vi": Words("Tóm tắt", "Điểm chính", "Quyết định", "Nhiệm vụ", "người phụ trách", "hạn", "chưa xác định", "Tiếng Việt"),
-    "zh": Words("摘要", "要点", "决定", "任务", "负责人", "期限", "待定", "中文"),
+    "en": Words("Summary", "Key points", "Decisions", "Tasks", "responsible", "due", "open", "English", "Machine-translated – please check before passing it on."),
+    "fr": Words("Résumé", "Points clés", "Décisions", "Tâches", "responsable", "échéance", "ouvert", "Français", "Traduction automatique – à vérifier avant toute diffusion."),
+    "es": Words("Resumen", "Puntos clave", "Decisiones", "Tareas", "responsable", "plazo", "abierto", "Español", "Traducción automática – revísela antes de compartirla."),
+    "it": Words("Sintesi", "Punti chiave", "Decisioni", "Compiti", "responsabile", "scadenza", "aperto", "Italiano", "Traduzione automatica – verificare prima di inoltrarla."),
+    "nl": Words("Samenvatting", "Kernpunten", "Besluiten", "Taken", "verantwoordelijk", "termijn", "open", "Nederlands", "Machinaal vertaald – controleer dit vóór het doorsturen."),
+    "pt": Words("Resumo", "Pontos principais", "Decisões", "Tarefas", "responsável", "prazo", "em aberto", "Português", "Tradução automática – verifique antes de partilhar."),
+    "pl": Words("Podsumowanie", "Najważniejsze punkty", "Decyzje", "Zadania", "odpowiedzialny", "termin", "otwarte", "Polski", "Tłumaczenie maszynowe – sprawdź przed przekazaniem."),
+    "tr": Words("Özet", "Ana noktalar", "Kararlar", "Görevler", "sorumlu", "son tarih", "açık", "Türkçe", "Makine çevirisidir – paylaşmadan önce lütfen kontrol edin."),
+    "ru": Words("Краткое изложение", "Основные пункты", "Решения", "Задачи", "ответственный", "срок", "открыто", "Русский", "Машинный перевод – проверьте перед передачей."),
+    "uk": Words("Короткий виклад", "Основні пункти", "Рішення", "Завдання", "відповідальний", "строк", "відкрито", "Українська", "Машинний переклад – перевірте перед передаванням."),
+    "cs": Words("Shrnutí", "Hlavní body", "Rozhodnutí", "Úkoly", "odpovídá", "termín", "otevřeno", "Čeština", "Strojový překlad – před předáním zkontrolujte."),
+    "ro": Words("Rezumat", "Puncte principale", "Decizii", "Sarcini", "responsabil", "termen", "deschis", "Română", "Traducere automată – verificați înainte de transmitere."),
+    "ar": Words("ملخص", "النقاط الرئيسية", "القرارات", "المهام", "المسؤول", "الموعد النهائي", "مفتوح", "العربية", "ترجمة آلية – يرجى المراجعة قبل المشاركة."),
+    "id": Words("Ringkasan", "Poin utama", "Keputusan", "Tugas", "penanggung jawab", "tenggat", "terbuka", "Bahasa Indonesia", "Terjemahan mesin – periksa sebelum dibagikan."),
+    "vi": Words("Tóm tắt", "Điểm chính", "Quyết định", "Nhiệm vụ", "người phụ trách", "hạn", "chưa xác định", "Tiếng Việt", "Bản dịch máy – vui lòng kiểm tra trước khi chia sẻ."),
+    "zh": Words("摘要", "要点", "决定", "任务", "负责人", "期限", "待定", "中文", "机器翻译 – 转发前请核对。"),
 }
 
 
@@ -205,7 +220,9 @@ def body(m: Meeting, lang: str, tr: dict[str, str]) -> str:
 
 
 def compose(m: Meeting, lang: str, text: str) -> str:
-    return f"# {WORDS[lang].title}: {m.title.strip() or 'Besprechung'}\n\n" + text.strip()
+    """Titelzeile, Hinweis „Maschinell übersetzt“ in der Sprache der Gäste und auf Deutsch (auch im Export), Inhalt."""
+    w = WORDS[lang]
+    return f"# {w.title}: {m.title.strip() or 'Besprechung'}\n\n⚠ {w.notice}\n⚠ {NOTICE_DE}\n\n" + text.strip()
 
 
 def generate(m: Meeting, lang: str, llm, model_name: str = "", date: str | None = None, progress=None) -> MeetingVersion | None:

@@ -1447,7 +1447,7 @@ internal object UkTexts {
         "Verbessere Sprache bei Lärm …" to "Покращую мовлення при шумі …",
         "Verbessere Sprache bei Lärm … {0} %" to "Покращую мовлення при шумі … {0} %",
         "Kurzfassung für Gäste in ihrer Sprache" to "Короткий виклад для гостей їхньою мовою",
-        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "Якщо на зустрічі з протоколом німецькою говорили й іншими мовами: додатково основні пункти, рішення та завдання кожною з цих мов.",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Якщо на зустрічі з протоколом німецькою говорили й іншими мовами: додатково основні пункти, рішення та завдання кожною з цих мов. Машинний переклад, перевірте перед передаванням. З пакетом моделей «Компактний» лише кнопкою в протоколі.",
         "Kurzfassung auf {0}" to "Короткий виклад: {0}",
         "Kurzfassung auf {0} (ungenauer)" to "Короткий виклад: {0} (менш точно)",
         "Kurzfassung in {0} erstellen" to "Створити короткий виклад: {0}",
