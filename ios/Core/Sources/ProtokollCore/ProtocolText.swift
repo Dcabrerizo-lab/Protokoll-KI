@@ -90,6 +90,7 @@ public enum ProtocolText {
             out.append(.heading(m.mode == "WORT" ? "Wortprotokoll" : "Transkript"))
             for seg in m.segments { out.append(.speech(clock(seg.start), speakerName(m, seg.speakerId), seg.text)) }
         }
+        if let c = m.consent { out.append(.paragraph(c.note())) }
         if o.signatures && !tpl.signatures.isEmpty && !m.isNote { out.append(.signatures(tpl.signatures)) }
         return out
     }

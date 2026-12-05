@@ -46,6 +46,10 @@ struct AppSettings: Codable, Equatable {
     /// Team-Postfach (Standard aus; der Hausserver kann es zusätzlich für alle abschalten)
     var teamInbox = false
     var server: ServerPairing?
+    /// App-Sperre mit Face ID / Touch ID / Code; dazu Sichtschutz im App-Wechsler
+    var appLock = false
+    /// Aufnahmen nach so vielen Tagen löschen (Text bleibt), 0 = nie
+    var audioRetentionDays = 0
 
     init() {}
     init(from d: Decoder) throws {
@@ -62,6 +66,8 @@ struct AppSettings: Codable, Equatable {
         keepAudio = try c.decodeIfPresent(Bool.self, forKey: .keepAudio) ?? true
         teamInbox = try c.decodeIfPresent(Bool.self, forKey: .teamInbox) ?? false
         server = try c.decodeIfPresent(ServerPairing.self, forKey: .server)
+        appLock = try c.decodeIfPresent(Bool.self, forKey: .appLock) ?? false
+        audioRetentionDays = try c.decodeIfPresent(Int.self, forKey: .audioRetentionDays) ?? 0
     }
 
     var domain: [String] { Branchen.terms(branche, subareas) }
@@ -160,6 +166,16 @@ final class MeetingStore: ObservableObject {
         let dir = AppPaths.meeting(id)
         // Inhalt überschreiben ist auf Flash nicht verlässlich; Dateischutz + Löschen entfernt den Schlüssel
         try? FileManager.default.removeItem(at: dir)
+    }
+
+    /// Löschfrist: Aufnahmen fertig ausgewerteter Besprechungen nach der eingestellten Zahl von Tagen entfernen
+    func applyRetention() {
+        let days = settings.audioRetentionDays
+        guard days > 0 else { return }
+        let limit = nowMs() - Int64(days) * 86_400_000
+        for m in meetings where m.status == .DONE && !m.audioDeleted && m.createdAt > 0 && m.createdAt < limit {
+            deleteAudio(m.id)
+        }
     }
 
     func deleteAudio(_ id: String) {

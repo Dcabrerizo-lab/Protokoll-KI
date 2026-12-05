@@ -59,6 +59,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Protokoll KI nimmt Besprechungen und Sprachnotizen auf. Die Aufnahme wird nur auf diesem iPhone ausgewertet."
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Mit Face ID entsperren Sie Protokoll KI, wenn die App-Sperre eingeschaltet ist."
         INFOPLIST_KEY_NSCameraUsageDescription: "Die Kamera scannt den QR-Code einer Team-Einladung. Es werden keine Bilder gespeichert."
         OTHER_LDFLAGS: ["-lc++"]
         DEAD_CODE_STRIPPING: YES

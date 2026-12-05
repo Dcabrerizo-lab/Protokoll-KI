@@ -14,6 +14,7 @@ struct MeetingDetailView: View {
     @State private var shareError: String?
     @State private var pickFolder = false
     @State private var renameSpeakers = false
+    @State private var captureConsent = false
     @State private var sendToTeam = false
     @State private var confirmDelete = false
     @State private var confirmDeleteAudio = false
@@ -72,6 +73,7 @@ struct MeetingDetailView: View {
         .sheet(item: $share) { ShareSheet(items: $0.items) }
         .sheet(isPresented: $pickFolder) { FolderPicker(meetingId: m.id) }
         .sheet(isPresented: $renameSpeakers) { SpeakerNamesSheet(meetingId: m.id) }
+        .sheet(isPresented: $captureConsent) { ConsentSheet(meetingId: m.id) }
         .sheet(isPresented: $sendToTeam) { SendToTeamSheet(meeting: m) }
         .alert("Teilen fehlgeschlagen", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -126,6 +128,11 @@ struct MeetingDetailView: View {
                 Button { renameSpeakers = true } label: { Label("Sprecher benennen", systemImage: "person.text.rectangle") }
                     .disabled(m.speakers.isEmpty)
                 Button { pickFolder = true } label: { Label("Ordner ändern", systemImage: "folder") }
+                if !m.isNote {
+                    Button { captureConsent = true } label: {
+                        Label(m.consent == nil ? "Einwilligung erfassen" : "Einwilligung ändern", systemImage: "checkmark.shield")
+                    }
+                }
                 Menu {
                     Picker("Art", selection: Binding(get: { m.mode }, set: { v in store.update(m.id) { $0.mode = v } })) {
                         Text("Ergebnisprotokoll").tag("ERGEBNIS")
@@ -185,6 +192,9 @@ struct SummarySection: View {
         let done = meeting.followUps.filter { $0.done }
         if !done.isEmpty {
             Section("Erledigt aus früheren Besprechungen") { ForEach(Array(done.enumerated()), id: \.offset) { _, f in Text("✓ " + f.text) } }
+        }
+        if let c = meeting.consent {
+            Section { Label(c.note(), systemImage: "checkmark.shield").font(.footnote) }
         }
     }
 }
@@ -343,6 +353,84 @@ final class AudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in self.playing = false; self.timer?.invalidate() }
+    }
+}
+
+/// Einwilligung der Anwesenden abhaken (gleiches Format wie Android/PC, erscheint als Vermerk im Protokoll)
+struct ConsentSheet: View {
+    let meetingId: String
+    @EnvironmentObject var store: MeetingStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var names: [String] = []
+    @State private var agreed: Set<String> = []
+    @State private var newName = ""
+    @State private var loaded = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(names, id: \.self) { n in
+                        Button {
+                            if agreed.contains(n) { agreed.remove(n) } else { agreed.insert(n) }
+                        } label: {
+                            HStack {
+                                Image(systemName: agreed.contains(n) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(agreed.contains(n) ? Theme.accent : .secondary)
+                                Text(n).foregroundStyle(.primary)
+                            }
+                        }
+                        .accessibilityValue(agreed.contains(n) ? "zugestimmt" : "nicht zugestimmt")
+                    }
+                    HStack {
+                        TextField("Name hinzufügen", text: $newName).onSubmit(add)
+                        Button("Hinzufügen", action: add).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: { Text("Anwesende, die zugestimmt haben") } footer: {
+                    Text("Der Vermerk mit Datum und Namen steht am Ende des Protokolls und in jedem Export.")
+                }
+                if store.meeting(meetingId)?.consent != nil {
+                    Section {
+                        Button("Einwilligung entfernen", role: .destructive) {
+                            store.update(meetingId) { $0.consent = nil }
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Einwilligung")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") {
+                        let list = names.filter { agreed.contains($0) }
+                        store.update(meetingId) { $0.consent = MeetingConsent(at: nowMs(), participants: list, total: names.count) }
+                        dismiss()
+                    }
+                    .disabled(agreed.isEmpty)
+                }
+            }
+            .onAppear(perform: load)
+        }
+    }
+
+    func add() {
+        let n = newName.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty else { return }
+        if !names.contains(n) { names.append(n) }
+        agreed.insert(n)
+        newName = ""
+    }
+
+    func load() {
+        guard !loaded, let m = store.meeting(meetingId) else { return }
+        loaded = true
+        var all = m.participants
+        for sp in m.speakers where !sp.name.isEmpty && !sp.name.hasPrefix("Person ") { all.append(sp.name) }
+        if let c = m.consent { all += c.participants; agreed = Set(c.participants) }
+        var seen = Set<String>()
+        names = all.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 }
 

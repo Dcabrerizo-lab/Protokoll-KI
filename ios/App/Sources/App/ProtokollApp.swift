@@ -11,11 +11,17 @@ struct ProtokollApp: App {
     @StateObject private var downloader = ModelDownloader()
     @StateObject private var teams = TeamStore()
     @StateObject private var nav = AppNavigation.shared
+    @StateObject private var lock = AppLock()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .overlay {
+                    if store.settings.appLock && !DemoMode.active {
+                        if lock.locked { LockScreen(lock: lock) } else if phase != .active { PrivacyCover() }
+                    }
+                }
                 .environmentObject(store)
                 .environmentObject(processor)
                 .environmentObject(downloader)
@@ -40,7 +46,10 @@ struct ProtokollApp: App {
             switch p {
             case .active:
                 teams.startForegroundSync()
+                store.applyRetention()
+                if store.settings.appLock && lock.locked && !DemoMode.active { lock.unlock() }
             case .background:
+                if store.settings.appLock { lock.lock() }
                 teams.stopForegroundSync()
                 if store.settings.teamInbox && !teams.teams.isEmpty { TeamStore.scheduleRefresh() }
             default: break
