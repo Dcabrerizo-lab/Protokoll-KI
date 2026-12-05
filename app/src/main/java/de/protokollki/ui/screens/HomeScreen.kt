@@ -534,9 +534,12 @@ private fun HomeTopBar(
         Column(Modifier.weight(1f)) {
             Text(tr("Protokoll KI"), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // FlowRow: bei großer Schrift brach „Keine Besprechungen“ sonst silbenweise neben dem Etikett um
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 OfflineBadge(label = tr("Offline · privat"))
-                Spacer(Modifier.width(8.dp))
                 Text(
                     when (count) {
                         0 -> tr("Keine Besprechungen")

@@ -59,6 +59,16 @@ Elemente, Kontrast im Dunkelmodus, englische Oberfläche (`10-englisch`) ohne de
 Geräte: klein/S23+/Tablet hell+dunkel, Schrift 130 %, **200 % auf 320 dp**, **150 % dunkel**, **Englisch**,
 **Querformat**; Bildschirme u. a. Einführung, Start, Aufnahme, Protokoll, Einstellungen, **Team**, **Hausserver**.
 
+Befunde der ersten Bilderrunde (Lauf 47507119753) und Behebung:
+
+- Aufnahme bei 200 % auf 320 dp: Titel „Neue Aufnahme“ ein Buchstabe pro Zeile, Uhr und **„Fertig“ außerhalb des
+  Bildes** → Etikett „Nur auf diesem Gerät“ ab 150 % nur als Schloss, Uhr wächst höchstens bis 130 %,
+  „Markieren/Notiz/Foto“ brechen um (behoben).
+- Aufnahme im Querformat: Uhr lag halb unter „Markieren/Notiz/Foto“ → kleinere Uhr und Abstände bei niedriger Höhe (behoben).
+- Start bei 200 %: „Keine Besprechungen“ silbenweise neben „Offline · privat“ → bricht als Ganzes um (behoben).
+- Einführung bei 200 %: Untertitel unter „Los geht's“ angeschnitten, aber scrollbar (in Ordnung).
+- Englisch, Team, Hausserver, Dunkel: keine deutschen Reste, kein Abschneiden gefunden.
+
 ### 2.4 Randfälle
 
 | # | Prüfung | Befund 05.12. | Behoben |
@@ -105,6 +115,7 @@ Geräte: klein/S23+/Tablet hell+dunkel, Schrift 130 %, **200 % auf 320 dp**, **1
 | C | Doppelter Import derselben Datei legt zweite Besprechung an | Prüfsumme der Quelldatei speichern und nachfragen |
 | C | „Smartphone“ (3×) neben „Handy“ | vereinheitlichen, wenn Texte ohnehin angefasst werden |
 | C | Einladungs-Knöpfe im Team (zwei nebeneinander) bei 200 % Schrift eng | in Spalte stapeln, falls design-shots das zeigt |
+| C | Start bei 200 % auf 320 dp: untere Leiste kürzt „Importieren/Einstellungen“, Karte „Notiz“ gekürzt | Leiste bei großer Schrift nur mit Symbolen + Beschriftung darunter klein |
 | C | PC-Oberfläche: Datumsformat immer deutsch, auch bei englischer Oberfläche | `toLocaleDateString(uiLang)` |
 
 ## 4. Wiederholen für iPhone, PC und Hausserver
