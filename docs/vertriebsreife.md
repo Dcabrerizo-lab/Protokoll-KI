@@ -43,7 +43,7 @@ Letzte Runde: 05.12.2026, Branch `vertriebsreife` (von `integration` c10d4c9).
 
 | # | Prüfung | Befund 05.12. | Behoben |
 |---|---|---|---|
-| L1 | Erststart/Modell-Download: Größe, WLAN-Hinweis, Abbruch/Fortsetzen verständlich | Größe und „WLAN empfohlen“ stehen da, Fortsetzen funktioniert (HttpDownloadTest). **A**: Über mobile Daten startete der Download (2–5 GB) ohne Rückfrage → Datenvolumen/Kosten | ja: Rückfrage „Kein WLAN … Trotzdem laden / Später im WLAN“ (`isMeteredNetwork`). Gilt für das Modellpaket; Zusatzpakete (375 MB) noch ohne Rückfrage → offen C |
+| L1 | Erststart/Modell-Download: Größe, WLAN-Hinweis, Abbruch/Fortsetzen verständlich | Größe und „WLAN empfohlen“ stehen da, Fortsetzen funktioniert (HttpDownloadTest). **A**: Über mobile Daten startete der Download (2–5 GB) ohne Rückfrage → Datenvolumen/Kosten | ja: Rückfrage „Kein WLAN … Trotzdem laden / Später im WLAN“ (`rememberWifiGuard`) für Modellpaket, „Fachbegriffe genauer“ und Sprachpaket |
 | L2 | Leere Zustände (keine Besprechungen, Ordner, Aufgaben, Team) | vorhanden und mit Handlungsanweisung; Team-Leerzustände jetzt übersetzt | – |
 | L3 | Bestätigung vor Unumkehrbarem | Löschen überall mit Rückfrage; **B**: „Hausserver entkoppeln“ ohne Rückfrage (neu koppeln braucht neuen QR-Code der Verwaltung) | ja (Rückfrage) |
 | L4 | Große Schrift (fontScale 1,3–2,0) | **B**: Knöpfe mit fester Höhe (Download, Onboarding „Weiter“, Stimmprofil, Am PC auswerten, Verarbeiten) schneiden zweizeilige Texte ab | ja (`heightIn(min = …)`); Bilder: design-shots `8-schrift-200-schmal`, `9-schrift-150-dunkel` |
@@ -102,7 +102,6 @@ Geräte: klein/S23+/Tablet hell+dunkel, Schrift 130 %, **200 % auf 320 dp**, **1
 | A | Datenschutz-Abschnitt Teamarbeit neu | rechtlich gegenlesen lassen (J3) |
 | B | Fehlertext der Verarbeitung wird beim Speichern in der damaligen Sprache abgelegt; Sprachwechsel danach zeigt ihn teils deutsch | Fehlercodes statt Texte speichern (Umbau ProcessingService, Branch tempo2 berühren) |
 | B | Meldungen des lokalen Sprachmodells (`LocalLlm`) nur deutsch | in `tr()` fassen, sobald tempo2 gemergt ist |
-| C | Zusatzpakete „Fachbegriffe genauer“/„Sprachpaket“ (je ~375 MB) ohne Rückfrage bei mobilen Daten | gleiche Rückfrage wie Modellpaket (`isMeteredNetwork`) |
 | C | Doppelter Import derselben Datei legt zweite Besprechung an | Prüfsumme der Quelldatei speichern und nachfragen |
 | C | iPhone `Export.safeName`: reservierte Windows-Namen, Punkt am Ende | wie `sanitizeFileName` |
 | C | „Smartphone“ (3×) neben „Handy“ | vereinheitlichen, wenn Texte ohnehin angefasst werden |

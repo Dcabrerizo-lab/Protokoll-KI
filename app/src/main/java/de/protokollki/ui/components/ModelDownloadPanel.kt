@@ -55,20 +55,8 @@ fun ModelDownloadPanel(
     val cs = MaterialTheme.colorScheme
     val progress by animateFloatAsState(state.progress.coerceIn(0f, 1f), label = "dl")
     // Mehrere GB über mobile Daten: erst nachfragen (Datenvolumen, Kosten)
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var askMobile by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val start: () -> Unit = { if (isMeteredNetwork(context)) { askMobile = true } else { onStart() } }
-    if (askMobile) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { askMobile = false },
-            title = { Text(tr("Kein WLAN")) },
-            text = {
-                Text(trf("Sie sind nicht mit einem WLAN verbunden. Der Download (ca. {0}) verbraucht mobiles Datenvolumen und kann Kosten verursachen.", formatGb(missingBytes)))
-            },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { askMobile = false; onStart() }) { Text(tr("Trotzdem laden")) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { askMobile = false }) { Text(tr("Später im WLAN")) } },
-        )
-    }
+    val wifiGuard = rememberWifiGuard(missingBytes)
+    val start: () -> Unit = { wifiGuard(onStart) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             state.installed && !state.downloading -> {
@@ -184,3 +172,25 @@ fun ModelDownloadPanel(
 internal fun isMeteredNetwork(context: android.content.Context): Boolean = runCatching {
     context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true
 }.getOrDefault(false)
+
+/**
+ * Rückfrage vor großen Downloads über mobile Daten: liefert eine Funktion, die die Aktion sofort ausführt
+ * (WLAN) oder erst nach „Trotzdem laden“ (kostenpflichtige Verbindung).
+ */
+@Composable
+fun rememberWifiGuard(bytes: Long): (() -> Unit) -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var pending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
+    pending?.let { action ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(tr("Kein WLAN")) },
+            text = {
+                Text(trf("Sie sind nicht mit einem WLAN verbunden. Der Download (ca. {0}) verbraucht mobiles Datenvolumen und kann Kosten verursachen.", formatGb(bytes)))
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { pending = null; action() }) { Text(tr("Trotzdem laden")) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text(tr("Später im WLAN")) } },
+        )
+    }
+    return { action -> if (isMeteredNetwork(context)) { pending = action } else { action() } }
+}

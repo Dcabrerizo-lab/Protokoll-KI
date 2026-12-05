@@ -459,7 +459,8 @@ fun SettingsScreen(
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        FachPaketRow(settings, ms, onDownload = { DownloadService.startFach(context) })
+                        val fachGuard = de.protokollki.ui.components.rememberWifiGuard(ModelCatalog.fach.bytes)
+                        FachPaketRow(settings, ms, onDownload = { fachGuard { DownloadService.startFach(context) } })
                     }
                 }
                 item(key = "fachsystem") { FachsystemSettingsGroup() }
