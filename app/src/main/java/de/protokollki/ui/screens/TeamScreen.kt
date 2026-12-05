@@ -221,7 +221,7 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
     val errors by TeamRepository.errors.collectAsStateWithLifecycle()
     val tid = s.membership.teamId
     val inbox = remember(rev, inboxOn) { TeamRepository.inboxActive(tid) }
-    val tabs = buildList { add("Aufgaben"); add("Protokolle"); if (inbox) add("Nachrichten"); add("Mitglieder") }
+    val tabs = buildList { add("Aufgaben"); add("Protokolle"); if (inbox) add("Postfach"); add("Mitglieder") }
     var tab by remember { mutableIntStateOf(if (initialInbox && inbox) 2 else 0) }
     val name = tabs.getOrElse(tab) { "Aufgaben" }
     val canEdit = s.state.role != "read"
@@ -229,7 +229,7 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
     var openProto by remember { mutableStateOf<JSONObject?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(name, rev) { if (name == "Nachrichten") TeamRepository.markSeen(tid) }
+    LaunchedEffect(name, rev) { if (name == "Postfach") TeamRepository.markSeen(tid) }
     BackHandler(enabled = openProto != null) { openProto = null }
 
     Scaffold(topBar = {
@@ -248,7 +248,7 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
             }
             TabRow(selectedTabIndex = tab.coerceIn(0, tabs.size - 1)) {
                 tabs.forEachIndexed { i, t ->
-                    val label = if (t == "Nachrichten" && TeamRepository.unread(tid) > 0) "${tr(t)} (${TeamRepository.unread(tid)})" else tr(t)
+                    val label = if (t == "Postfach" && TeamRepository.unread(tid) > 0) "${tr(t)} (${TeamRepository.unread(tid)})" else tr(t)
                     Tab(selected = i == tab, onClick = { tab = i }, text = { Text(label, maxLines = 1) })
                 }
             }
@@ -297,7 +297,7 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
                         }
                     }
                 }
-                "Nachrichten" -> InboxTab(s, Modifier.weight(1f), canEdit)
+                "Postfach" -> InboxTab(s, Modifier.weight(1f), canEdit)
                 else -> MembersTab(s, canEdit, onLeave = { TeamRepository.leave(tid); onBack() })
             }
         }

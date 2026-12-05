@@ -103,7 +103,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center).padding(.horizontal, 28)
             if downloader.running {
                 ProgressView(value: downloader.fraction) { Text(downloader.text).font(.caption) }.padding(.horizontal, 32)
-                Text("Sie können schon loslegen. Aufnahmen werden ausgewertet, sobald die KI bereit ist.").font(.caption)
+                Text("Sie können schon loslegen. Aufnahmen werden ausgewertet, sobald die KI bereit ist. Lassen Sie die App beim Laden möglichst geöffnet.").font(.caption)
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 32)
             } else if ModelCatalog.ready(set) {
                 Label("Eingerichtet", systemImage: "checkmark.seal.fill").foregroundStyle(.green)

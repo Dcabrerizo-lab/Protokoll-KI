@@ -16,6 +16,7 @@ struct MeetingDetailView: View {
     @State private var renameSpeakers = false
     @State private var sendToTeam = false
     @State private var confirmDelete = false
+    @State private var confirmDeleteAudio = false
     @State private var editTitle = false
     @State private var titleDraft = ""
     @StateObject private var player = AudioPlayer()
@@ -83,6 +84,10 @@ struct MeetingDetailView: View {
         .confirmationDialog("Protokoll und Aufnahme löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { player.stop(); store.delete(m.id); dismiss() }
         }
+        .confirmationDialog("Nur die Aufnahme löschen? Protokoll, Aufgaben und Transkript bleiben. Neu auswerten oder anhören geht danach nicht mehr.",
+                            isPresented: $confirmDeleteAudio, titleVisibility: .visible) {
+            Button("Aufnahme löschen", role: .destructive) { player.stop(); store.deleteAudio(m.id) }
+        }
         .onDisappear { player.stop() }
     }
 
@@ -132,7 +137,7 @@ struct MeetingDetailView: View {
             }
             Section {
                 if !m.audioDeleted {
-                    Button(role: .destructive) { player.stop(); store.deleteAudio(m.id) } label: { Label("Aufnahme löschen (Text behalten)", systemImage: "waveform.slash") }
+                    Button(role: .destructive) { confirmDeleteAudio = true } label: { Label("Aufnahme löschen (Text behalten)", systemImage: "waveform.slash") }
                 }
                 Button(role: .destructive) { confirmDelete = true } label: { Label("Löschen", systemImage: "trash") }
             }
