@@ -52,6 +52,8 @@ import de.protokollki.engine.Branchenarbeit
 import de.protokollki.data.Branche
 import de.protokollki.data.Unterbereich
 import de.protokollki.engine.Vocabulary
+import de.protokollki.engine.Lang
+import de.protokollki.i18n.Texts
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.ProtocolTemplate
 import de.protokollki.data.TemplateStore
@@ -1106,7 +1108,8 @@ class UiFlowTest {
 
         // Einstellungen > Sprache > English
         scrollTo(hasText("Sprache der App"))
-        composeRule.onNode(hasTestTag("uiLang_en")).performClick()
+        scrollTo(hasTestTag("uiLang_en"))
+        composeRule.onNode(hasTestTag("uiLang_en")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "en" }
         assertEquals("en", prefs.getString("uiLanguage", null))
         waitFor(hasText("App language"))
@@ -1115,7 +1118,8 @@ class UiFlowTest {
         assertFalse(exists(hasText("Einstellungen")))
 
         // Standard-Besprechungssprache Englisch: neue Besprechungen übernehmen sie
-        composeRule.onNode(hasTestTag("meetLang_en")).performClick()
+        scrollTo(hasTestTag("meetLang_en"))
+        composeRule.onNode(hasTestTag("meetLang_en")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntil(5_000) { AppSettings.state.value.language == "en" }
 
         // Startseite und Besprechung auf Englisch
@@ -1136,6 +1140,41 @@ class UiFlowTest {
         AppSettings.update { it.copy(uiLanguage = "de", language = "de") }
         waitFor(tab("Aufgaben"))
         assertFalse(exists(tab("Tasks")))
+    }
+
+    // ================================================================ Weitere Oberflächensprachen
+
+    @Test
+    fun otherUiLanguages_turkishTranslates_arabicRunsRightToLeft() {
+        fun t(l: Lang, de: String) = Texts.t(l, de)
+        waitFor(hasContentDescription("Einstellungen"))
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        try {
+            // Türkisch: Einstellungen übersetzt, deutsche Texte weg
+            scrollTo(hasText("Sprache der App"))
+            composeRule.onNode(hasTestTag("uiLang_tr")).performScrollTo().performClick()
+            composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "tr" }
+            waitFor(hasText(t(Lang.TR, "Sprache der App")))
+            assertTrue(exists(hasText(t(Lang.TR, "Einstellungen"))))
+            assertFalse(exists(hasText("Sprache der App")))
+
+            // Arabisch: von rechts nach links (Zurück-Knopf rechts), Startseite öffnet ohne Absturz
+            composeRule.onNode(hasTestTag("uiLang_ar")).performScrollTo().performClick()
+            composeRule.waitUntil(5_000) { AppSettings.state.value.uiLanguage == "ar" }
+            waitFor(hasText(t(Lang.AR, "Sprache der App")))
+            val back = composeRule.onAllNodesWithContentDescription(t(Lang.AR, "Zurück"))[0]
+            val x = back.fetchSemanticsNode().boundsInRoot.center.x
+            val width = composeRule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot.width
+            assertTrue("Zurück-Knopf bei x=$x von $width", x > width / 2)
+            back.performClick()
+            waitFor(hasText(t(Lang.AR, "Besprechungen durchsuchen oder fragen …")))
+            openMeetingIn(Lang.AR, UI_AUDIO_TITLE)
+            assertTrue(exists(tab(t(Lang.AR, "Transkript"))))
+        } finally {
+            composeRule.runOnUiThread { AppSettings.update { it.copy(uiLanguage = "de") } }
+        }
+        waitFor(tab("Aufgaben"))
     }
 
     // ================================================================ Ins Fachsystem, Beschlussregister
@@ -1210,6 +1249,13 @@ class UiFlowTest {
         scrollTo(hasText(title))
         composeRule.onNode(hasText(title) and hasClickAction()).performClick()
         waitFor(tab("Tasks"))
+    }
+
+    private fun openMeetingIn(lang: Lang, title: String) {
+        waitFor(hasScrollToIndexAction())
+        scrollTo(hasText(title))
+        composeRule.onNode(hasText(title) and hasClickAction()).performClick()
+        waitFor(tab(Texts.t(lang, "Aufgaben")))
     }
 
     // ================================================================ Markieren, Notizen und Fotos

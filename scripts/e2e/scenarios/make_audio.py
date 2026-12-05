@@ -11,6 +11,9 @@ Stress-Szenarien (werden nicht eingecheckt, siehe scenarios.STRESS):
 
 Englische Szenarien (scenarios_en.py, Stimmen vits-piper-en_*):
   python make_audio.py <voices_dir> <out_dir> --en           nur Englisch (en_*.wav, dazu en_three_people_noise)
+
+Weitere Sprachen (scenarios_ml.py, Stimmen je Szenario):
+  python make_audio.py <voices_dir> <out_dir> --ml [name …]   nur diese (Standard: alle)
 """
 import json
 import os
@@ -30,6 +33,7 @@ ONLY_STRESS = "--nur-stress" in FLAGS
 WITH_STRESS = ONLY_STRESS or "--stress" in FLAGS
 MARATHON = "--marathon" in FLAGS
 ENGLISH = "--en" in FLAGS
+MULTI = "--ml" in FLAGS
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(42)
 
@@ -43,7 +47,12 @@ def load_voice(name):
     return sherpa_onnx.OfflineTts(cfg)
 
 
-if ENGLISH:
+SIDS = {}
+if MULTI:
+    from scenarios_ml import SCENARIOS_ML  # noqa: E402
+    wanted = [a for a in sys.argv[3:] if not a.startswith("--")] or list(SCENARIOS_ML)
+    tts = {}
+elif ENGLISH:
     from scenarios_en import SCENARIOS_EN, VOCABULARY_EN, VOICES_EN  # noqa: E402
     tts = {key: load_voice(v) for key, v in VOICES_EN.items()}
 else:
@@ -52,11 +61,12 @@ else:
 
 def synth(lines, speed=1.05):
     out, ref, t = [], [], 0.0
-    for spk, text in lines:
-        a = tts[spk].generate(text, sid=0, speed=speed)
+    for spk, text, *lang in lines:
+        a = tts[spk].generate(text, sid=SIDS.get(spk, 0), speed=speed)
         s = ss.resample_poly(np.array(a.samples, dtype=np.float32), 16000, a.sample_rate).astype(np.float32)
         s /= max(1e-6, np.abs(s).max()) / 0.6
-        ref.append({"spk": spk, "start": round(t, 2), "end": round(t + len(s) / 16000, 2), "text": text})
+        ref.append({"spk": spk, "start": round(t, 2), "end": round(t + len(s) / 16000, 2), "text": text,
+                    **({"lang": lang[0]} if lang else {})})
         out.append(s)
         t += len(s) / 16000
         gap = float(rng.uniform(0.35, 0.9))
@@ -70,7 +80,8 @@ def synth(lines, speed=1.05):
 def write(name, audio, meta):
     if ONLY_STRESS and not name.startswith("stress_"):
         return
-    meta = {**meta, "vocabulary": (VOCABULARY_EN if ENGLISH else VOCABULARY).get(name, [])}
+    if "vocabulary" not in meta:
+        meta = {**meta, "vocabulary": (VOCABULARY_EN if ENGLISH else VOCABULARY).get(name, [])}
     sf.write(f"{OUT}/{name}.wav", np.clip(audio, -1, 1), 16000, subtype="PCM_16")
     json.dump(meta, open(f"{OUT}/{name}.json", "w"), ensure_ascii=False, indent=1)
     print(f"{name}: {len(audio) / 16000:.1f} s")
@@ -85,6 +96,20 @@ def noisy(base):
     mix *= np.sqrt(p_sig / (10 ** (10 / 10)) / np.mean(mix ** 2))
     return base + mix
 
+
+if MULTI:
+    for name in wanted:
+        sc = SCENARIOS_ML[name]
+        tts.clear(); SIDS.clear()
+        for key, v in sc["voices"].items():
+            voice, _, sid = v.partition("#")
+            tts[key] = load_voice(voice)
+            SIDS[key] = int(sid or 0)
+        audio, ref = synth(sc["lines"])
+        write(name, audio, {"scenario": name, "template": sc.get("template", "ALLGEMEIN"), "language": sc["language"],
+                            "agenda": [], "after": None, "ref": ref, "expect": sc["expect"],
+                            "vocabulary": sc.get("vocabulary", [])})
+    sys.exit(0)
 
 if ENGLISH:
     for name, sc in SCENARIOS_EN.items():

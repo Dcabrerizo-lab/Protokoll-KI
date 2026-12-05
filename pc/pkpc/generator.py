@@ -13,6 +13,7 @@ from typing import Callable, Protocol
 
 from . import dates
 from . import context
+from . import fremdnamen
 from .model import MeetingNote, Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
 from .templates import CustomTemplate, Section, clean_title
 
@@ -162,6 +163,20 @@ CUSTOM_RULE_TAIL = """Je Abschnitt alle passenden Punkte aus dem Gespräch als v
 NO_ENTRY = "Keine Angaben."
 
 # Besprechung in einer weiteren Sprache (nicht Deutsch/Englisch): Protokoll in derselben Sprache (nur PC/Hausserver)
+# Deutsches Protokoll aus fremdsprachigem Transkript (wie ProtocolGenerator.crossLingualRule in der App)
+CROSS_LANGUAGE_RULE = "Sprache des Transkripts: %s. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+CROSS_LANGUAGES_RULE = "Sprachen des Transkripts: %s. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+
+
+def cross_language_rule(spoken: str, also: list[str] | None = None) -> str:
+    """Kopfdaten-Zeile: Transkript in [spoken] (bei Sprachwechsel auch in [also]), Protokoll auf Deutsch (wie
+    ProtocolGenerator.crossLingualRule in der App)."""
+    from .versions import language_name
+    langs = list(dict.fromkeys([spoken] + list(also or [])))
+    if len(langs) == 1:
+        return CROSS_LANGUAGE_RULE % language_name(spoken)
+    names = [language_name(x) for x in langs]
+    return CROSS_LANGUAGES_RULE % (", ".join(names[:-1]) + " und " + names[-1])
 LANGUAGE_RULE = """Sprache: Das Gespräch wurde auf %s geführt. Schreibe alle Texte im JSON ("zusammenfassung", "titel", "punkte", "beschluesse", "offene_punkte", "aufgabe") auf %s. Namen, Zahlen und Zeitangaben unverändert übernehmen."""
 
 
@@ -227,10 +242,13 @@ def compact(grammar: str) -> str:
 
 
 class ProtocolGenerator:
-    def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de"):
+    def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de", spoken: str | None = None,
+                 also_spoken: list[str] | None = None):
         self.model = model
         self.compact_json = compact_json
-        self.language = language          # Besprechungssprache: "de" (Standard) oder "en"
+        self.language = language          # Protokollsprache: "de" (Standard), "en" oder eine weitere Sprache
+        self.spoken = spoken or language  # gesprochene Sprache (Transkript); anders als language: deutsches Protokoll
+        self.also_spoken = [x for x in (also_spoken or []) if x != self.spoken]   # Sprachwechsel: weitere Sprachen
         self.summary_grammar = compact(SUMMARY_GRAMMAR) if compact_json else SUMMARY_GRAMMAR
         self.tasks_grammar = compact(TASKS_GRAMMAR) if compact_json else TASKS_GRAMMAR
 
@@ -251,9 +269,14 @@ class ProtocolGenerator:
             return english.generate(self, title, date_millis, segments, speakers, want_summary, agenda, open_tasks,
                                     template, vocabulary, custom, progress, highlights or [], notes)
         names = {s.id: s.name for s in speakers}
+        cross = self.language == "de" and (self.spoken not in ("de", "en", "", "auto")
+                                           or any(x != "de" for x in self.also_spoken))
+        # Fremdsprachiges Transkript: Sprecherbezeichnungen mit Namen aus direkter Anrede ("Pani Nowak")
+        known = {k: v for k, v in fremdnamen.speaker_names(segments).items()
+                 if re.fullmatch(r"Person \d+", names.get(k, "Person")) or k not in names} if cross else {}
 
         def name_of(i: int) -> str:
-            return names.get(i, f"Person {i + 1}")
+            return known.get(i) or names.get(i, f"Person {i + 1}")
 
         # Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
         marked = highlighted_segments(segments, highlights or [])
@@ -281,6 +304,12 @@ class ProtocolGenerator:
         block = context.prompt_block(notes, segments, "de")
         if block:
             header += "\n" + block
+        if cross:
+            header += "\n" + cross_language_rule(self.spoken, self.also_spoken)
+            # Angeredete Personen ohne eigene Sprecherbezeichnung: als mögliche Verantwortliche
+            extra = [n for n in fremdnamen.addressed_all(segments) if all(n.lower() != k.lower() for k in known.values())]
+            if extra:
+                header += "\nIm Gespräch angeredet: " + ", ".join(extra)
         header = header.rstrip()
         head = template_head(custom_rule(custom) if custom is not None else None, header)
 
@@ -387,6 +416,12 @@ class ProtocolGenerator:
                 if t.ref < 0:
                     t.ref = locate_ref(t.text, segments)
                 t.owner = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
+                if cross:
+                    t.owner = fremdnamen.owner(t.owner, t.text, segments, known, t.ref)
+                # Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript (auch beim
+                # gezielten Nachfassen): wird schon als offen geführt
+                if is_copied_open_task(t, open_tasks, segments):
+                    continue
                 tasks.append(t)
         done_keys: dict[str, int] = {}
         for r in raws:
@@ -478,6 +513,18 @@ _STOP = {"bitte", "sich", "sind", "wird", "werden", "noch", "dann", "auch", "ein
 
 def _words(t: str) -> set[str]:
     return {w[:6] for w in _WORD.findall(t.lower()) if w[:6] not in _STOP}
+
+
+def _content_words(t: str) -> set[str]:
+    return _words(ADDRESS.sub(" ", t))
+
+
+def is_copied_open_task(t: TaskItem, open_tasks: list, segments: list[Segment]) -> bool:
+    """Fast wortgleich mit einer offenen Aufgabe (zwei gemeinsame Wörter) und ohne Grundlage im Transkript: kein
+    Beleg, oder der Beleg teilt keine zwei Wörter (auch Namen, Zahlen) mit ihr. Sprachunabhängig (wie die App)."""
+    if not any(len(_words(o.text) & _words(t.text)) >= 2 for o in open_tasks):
+        return False
+    return not (0 <= t.ref < len(segments)) or len(_content_words(t.text) & _content_words(segments[t.ref].text)) < 2
 
 
 def locate_ref(task_text: str, segments: list[Segment]) -> int:

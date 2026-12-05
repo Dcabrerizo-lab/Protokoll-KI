@@ -117,7 +117,7 @@ internal fun launchContext(context: Context): Context {
     }
 }
 
-private val english: Boolean get() = Tr.ui == Lang.EN
+private val english: Lang get() = Tr.ui
 
 /** Bezeichnung einer Fassung in der Oberflächensprache (Gegenstück zu [Versions.label]). */
 fun versionLabel(v: MeetingVersion): String = when (v.kind) {
@@ -260,7 +260,7 @@ private fun VersionCard(m: Meeting, v: MeetingVersion, sentences: List<List<Int>
             Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 8.dp))
             val meta = listOfNotNull(
                 if (v.createdAt > 0) SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY).format(Date(v.createdAt)) else null,
-                if (v.kind != "uebersetzung" && v.lang != Versions.baseLang(m.language)) VersionsLogic.languageLabel(v.lang, english) else null,
+                if (v.kind != "uebersetzung" && v.lang != Versions.baseLang(m.lang.code)) VersionsLogic.languageLabel(v.lang, english) else null,
                 if (!VersionsLogic.needsModel(v.kind)) tr("ohne KI") else null,
             )
             if (meta.isNotEmpty()) {
@@ -423,7 +423,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val people = remember(m.tasks, m.speakers, m.participants) { VersionsLogic.people(m) }
-    val languages = remember(m.language) { VersionsLogic.languages(m.language) }
+    val languages = remember(m.lang) { VersionsLogic.languages(m.lang.code) }
     var kind by remember { mutableStateOf("kurzfassung") }
     var role by remember { mutableStateOf("") }
     var person by remember { mutableStateOf(people.firstOrNull().orEmpty()) }

@@ -286,6 +286,9 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 if (b - a >= sampleRate / 4) {
                     val stream = recognizer.createStream()
                     try {
+                        // Standard sind 6 Token je Sekunde: arabischer und kyrillischer Text braucht mehr, sonst
+                        // bricht der Satz mitten ab (Messung scripts/bench/sprachen_bench.py)
+                        runCatching { stream.setOption("max_tokens_per_second", WHISPER_TOKENS_PER_SECOND) }
                         stream.acceptWaveform(AudioLevel.applyGain(samples.floats(a, b), gain), sampleRate)
                         recognizer.decode(stream)
                         val text = TextCleanup.clean(recognizer.getResult(stream).text)
@@ -424,6 +427,19 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     }
 
     companion object {
+        /** Höchstzahl Whisper-Token je Sekunde Audio (sherpa-onnx-Standard 6 schneidet Arabisch/Russisch ab). */
+        const val WHISPER_TOKENS_PER_SECOND = "20"
+
+        /**
+         * Gesprochene Sprache mit dem Sprachpaket ([prefix]) bestimmen: bis 30 s Sprache aus den ersten
+         * Sprecherabschnitten. Sprachcode ("de", "tr" …) oder null, wenn nichts zu hören ist.
+         * Messung: alle Testsprachen richtig erkannt (scripts/bench/sprachen_bench.py, small-auto).
+         */
+        fun identifyLanguage(prefix: String, samples: Audio16k, chunks: List<Turn>, threads: Int): String? =
+            LanguageIdSession(prefix, threads).use { lid ->
+                lid.identify(samples, AudioLevel.gain(samples), LanguageId.speechPieces(chunks.map { it.start to it.end }, 30f))
+            }
+
         /**
          * Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen).
          * [provider]: Ausführung in ONNX Runtime, "cpu" (Standard) oder z. B. "nnapi" (nur Messung, RealDeviceTest).
@@ -486,12 +502,73 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     }
 }
 
+/** Spracherkennung des Sprachpakets für mehrere Prüfstellen (ein geladenes Modell). */
+class LanguageIdSession(prefix: String, threads: Int) : AutoCloseable {
+    private val lid = com.k2fsa.sherpa.onnx.SpokenLanguageIdentification(
+        config = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationConfig(
+            whisper = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationWhisperConfig(
+                encoder = ModelManager.file("$prefix-encoder.int8.onnx").absolutePath,
+                decoder = ModelManager.file("$prefix-decoder.int8.onnx").absolutePath,
+            ),
+            numThreads = threads,
+        ),
+    )
+
+    /** Sprache der aneinandergehängten Ausschnitte [pieces] (Sekunden); null unter 1 s Sprache. */
+    fun identify(samples: Audio16k, gain: Float, pieces: List<Pair<Float, Float>>): String? {
+        val buf = ArrayList<FloatArray>()
+        for ((from, to) in pieces) {
+            val a = (from * 16000).toInt().coerceIn(0, samples.size)
+            val b = (to * 16000).toInt().coerceIn(a, samples.size)
+            if (b > a) buf += AudioLevel.applyGain(samples.floats(a, b), gain)
+        }
+        val all = FloatArray(buf.sumOf { it.size }.coerceAtMost(30 * 16000))
+        var o = 0
+        for (p in buf) {
+            if (o >= all.size) break
+            val n = minOf(p.size, all.size - o)
+            p.copyInto(all, o, 0, n); o += n
+        }
+        if (all.size < 16000) return null
+        val stream = lid.createStream()
+        try {
+            stream.acceptWaveform(all, 16000)
+            return lid.compute(stream).trim().lowercase().ifEmpty { null }
+        } finally {
+            stream.release()
+        }
+    }
+
+    override fun close() = lid.release()
+}
+
+/** Auswahl der Audiostellen für die Spracherkennung (rein, testbar). */
+object LanguageId {
+    /** Sprecherabschnitte von vorn, bis zusammen [maxSec] Sekunden erreicht sind (der letzte gekürzt). */
+    fun speechPieces(turns: List<Pair<Float, Float>>, maxSec: Float): List<Pair<Float, Float>> {
+        val out = mutableListOf<Pair<Float, Float>>()
+        var left = maxSec
+        for ((a, b) in turns.sortedBy { it.first }) {
+            if (left <= 0f) break
+            val len = (b - a).coerceAtLeast(0f)
+            if (len < 0.3f) continue
+            val take = minOf(len, left)
+            out += a to a + take
+            left -= take
+        }
+        return out
+    }
+}
+
 object TextCleanup {
-    // Typische Whisper-Halluzinationen bei Stille/Rauschen (deutsch)
+    // Typische Whisper-Halluzinationen bei Stille/Rauschen (deutsch; dazu türkische, russische, ukrainische,
+    // polnische und arabische Untertitel-Floskeln, die Whisper aus Videos gelernt hat)
     private val hallucinations = listOf(
         "untertitel", "vielen dank fürs zuschauen", "vielen dank für's zuschauen",
         "bis zum nächsten mal", "copyright", "swr ", "zdf", "ard ", "wdr",
         "abonniert", "amara.org", "musik", "♪",
+        "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд", "napisy",
+        "اشتركوا في القناة", "ترجمة نانسي",
     )
 
     // Einmal übersetzt: clean() läuft bei langen Aufnahmen hunderttausendfach

@@ -111,19 +111,24 @@ object VersionsLogic {
 
     /** Name einer Sprache in der Oberflächensprache (Deutsch aus [Versions.LANGUAGE_NAMES]). */
     fun languageLabel(code: String, english: Boolean): String =
-        if (!english) Versions.languageName(code)
-        else Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH).takeIf { it.isNotBlank() && it != code } ?: Versions.languageName(code)
+        languageLabel(code, if (english) de.protokollki.engine.Lang.EN else de.protokollki.engine.Lang.DE)
+
+    /** Name der Sprache [code] in der Oberflächensprache [ui] (Deutsch: eigene Liste, sonst vom System). */
+    fun languageLabel(code: String, ui: de.protokollki.engine.Lang): String =
+        if (ui == de.protokollki.engine.Lang.DE) Versions.languageName(code)
+        else Locale.forLanguageTag(code).getDisplayLanguage(if (ui == de.protokollki.engine.Lang.EN) Locale.ENGLISH else ui.locale)
+            .takeIf { it.isNotBlank() && it != code }?.replaceFirstChar { it.titlecase(ui.locale) } ?: Versions.languageName(code)
 
     /** Anfrage aus der Auswahl; null, wenn etwas fehlt (Zielgruppe, Name, Sprache). Geprüft wie im Paket. */
     fun request(m: Meeting, kind: String, role: String = "", lang: String = ""): Versions.Request? {
         val keepRole = kind == "rolle" || kind == "meine_aufgaben" || kind in PERSON_INPUT_KINDS || kind == "stellungnahme" ||
             kind == "fristen" || kind == "beschlusspruefung"
         val r = Versions.Request(kind, if (keepRole) role.trim() else "", if (kind == "uebersetzung") lang else "")
-        return Versions.requestsFromJson(Versions.requestsToJson(listOf(r)), m.language).firstOrNull()
+        return Versions.requestsFromJson(Versions.requestsToJson(listOf(r)), m.lang.code).firstOrNull()
     }
 
     /** Schlüssel einer Fassung bzw. Anfrage (Art, Zielgruppe, Sprache) wie in [Versions.merge]. */
-    fun key(m: Meeting, r: Versions.Request) = Versions.versionKey(r.kind, r.role, r.lang.ifEmpty { Versions.baseLang(m.language) })
+    fun key(m: Meeting, r: Versions.Request) = Versions.versionKey(r.kind, r.role, r.lang.ifEmpty { Versions.baseLang(m.lang.code) })
 
     /** Anfragen, für die es noch keine Fassung gibt (Standard-Fassungen nicht doppelt erzeugen). */
     fun missing(m: Meeting, reqs: List<Versions.Request>): List<Versions.Request> {

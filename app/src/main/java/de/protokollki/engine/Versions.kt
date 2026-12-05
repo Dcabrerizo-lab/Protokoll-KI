@@ -806,7 +806,7 @@ Zeilen:
     /** Eine Fassung erzeugen. null, wenn sie die Belegprüfung nicht besteht. */
     fun generate(m: Meeting, r: Request, model: TextModel, modelName: String = "", date: String = dateText(m.createdAt),
                  progress: LlmProgress? = null): MeetingVersion? {
-        val lang = r.lang.ifEmpty { baseLang(m.language) }
+        val lang = r.lang.ifEmpty { baseLang(m.lang.code) }
         if (r.kind == "meine_aufgaben") return newVersion(r, lang, myTasksText(m, r.role, date), "")
         if (r.kind == "uebersetzung") return translate(m, r, model, modelName, progress)
         if (r.kind in RULE_KINDS) {
@@ -832,7 +832,7 @@ Zeilen:
         val src = lines.toMap()
         val tr = mutableMapOf<String, String>()
         for (b in translationBatches(lines)) {
-            val (system, user) = translatePrompt(b, baseLang(m.language), r.lang)
+            val (system, user) = translatePrompt(b, baseLang(m.lang.code), r.lang)
             val chars = b.sumOf { it.second.length }
             val raw = model.complete(system, user, minOf(maxOf(256, model.contextSize / 2), chars / 2 + 300), 0.1f, null, progress)
             parseTranslation(raw, b.map { it.first }).forEach { (k, v) -> if (checkTranslatedLine(src.getValue(k), v)) tr[k] = v }

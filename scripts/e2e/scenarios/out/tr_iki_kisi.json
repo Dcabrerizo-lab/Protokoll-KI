@@ -1,0 +1,57 @@
+{
+ "scenario": "tr_iki_kisi",
+ "template": "ALLGEMEIN",
+ "language": "tr",
+ "agenda": [],
+ "after": null,
+ "ref": [
+  {
+   "spk": "A",
+   "start": 0.0,
+   "end": 3.87,
+   "text": "Günaydın Yılmaz Bey, aralık ayının nöbet planına kısaca bakalım."
+  },
+  {
+   "spk": "B",
+   "start": 4.64,
+   "end": 7.23,
+   "text": "Tabii. İkinci haftada hâlâ iki gece nöbeti boş."
+  },
+  {
+   "spk": "A",
+   "start": 7.82,
+   "end": 12.75,
+   "text": "O nöbetleri ben alırım. Planı tamamlayıp çarşambaya kadar panoya asabilir misiniz?"
+  },
+  {
+   "spk": "B",
+   "start": 13.57,
+   "end": 18.2,
+   "text": "Evet, çarşambaya kadar asarım. Ayrıca yılbaşı yemeği on sekiz aralıkta toplantı salonunda."
+  },
+  {
+   "spk": "A",
+   "start": 18.94,
+   "end": 23.93,
+   "text": "Harika, o zaman lütfen hafta sonuna kadar herkesi davet edin. Teşekkürler."
+  }
+ ],
+ "expect": {
+  "speakers": [
+   1,
+   2
+  ],
+  "keywords": [
+   "nöbet",
+   "çarşamba"
+  ],
+  "task_owners": [
+   "Yılmaz"
+  ],
+  "min_tasks": 1,
+  "decisions_any": []
+ },
+ "vocabulary": [
+  "Yılmaz"
+ ]
+}
