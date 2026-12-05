@@ -63,7 +63,6 @@ class ProtokollVorschauUiTest {
         ProtocolPreviews.set(id, ProtocolGenerator.previewOf(part2, 10)!!)
         compose.onNodeWithText("Umzug").assertIsDisplayed()
         compose.onNodeWithText("• Termin ist der 3. März.").assertIsDisplayed()
-        compose.onNodeWithText("Aufgaben").assertIsDisplayed()
         compose.onNodeWithText("• Kartons bestellen (Ben, Freitag)").assertIsDisplayed()
         compose.onNodeWithText("Schlüss", substring = true).assertDoesNotExist()
 

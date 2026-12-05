@@ -34,7 +34,7 @@ class LlmVorlaufTest {
     @Test
     fun skipsWhereProcessingBuildsAnotherTranscript() {
         assertNull(LlmVorlauf.mismatch(meeting, noisy = false, houseServer = false))
-        assertEquals("Sprachpaket", LlmVorlauf.mismatch(meeting.copy(language = "pl"), noisy = false, houseServer = false))
+        assertEquals("Sprachpaket", LlmVorlauf.mismatch(meeting.copy(language = "tr"), noisy = false, houseServer = false))
         assertTrue(LlmVorlauf.mismatch(meeting, noisy = true, houseServer = false)!!.startsWith("Lärm"))
         assertEquals("Hausserver", LlmVorlauf.mismatch(meeting, noisy = false, houseServer = true))
         // Sprachnotizen rechnet immer das Handy
