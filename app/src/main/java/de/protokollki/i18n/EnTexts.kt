@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * EnTextsTest (alle tr/trf-Schlüssel der Hauptwege). In Teilen angelegt (Methodengröße der JVM).
  */
 internal object EnTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()); putAll(EnDatenschutzTexts.map()); putAll(EnAssistentTexts.map()); putAll(EnAnbindungTexts.map()); putAll(EnBranchenTexts.map()); putAll(EnLiveTexts.map()); putAll(EnBelegeTexts.map()); putAll(EnTextsSprachen.map()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()); putAll(EnDatenschutzTexts.map()); putAll(EnAssistentTexts.map()); putAll(EnAnbindungTexts.map()); putAll(EnBranchenTexts.map()); putAll(EnLiveTexts.map()); putAll(EnBelegeTexts.map()); putAll(EnTextsSprachen.map()); putAll(DesignTexts.en()) } }
 
     private fun common() = mapOf(
         "Entsperren nicht möglich." to "Unlock not possible.",
