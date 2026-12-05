@@ -47,6 +47,8 @@ class FoldersTest {
             val rule = listOf(ProtocolGenerator.customRule(t)!!, NoteDoc.RULE).joinToString("\n\n")
             assertEquals(b, c.getString("head"), ProtocolGenerator.templateHead(rule, golden.getString("header")))
             assertEquals(b, c.getString("grammar"), ProtocolGenerator.compact(ProtocolGenerator.sectionsGrammar(t.usedSections)))
+            assertEquals(b, c.getString("noteGrammar"),
+                ProtocolGenerator.compact(NoteDoc.limitGrammar(ProtocolGenerator.sectionsGrammar(t.usedSections))))
         }
         for (x in golden.getJSONArray("builtinUnknown").strings()) assertNull(x, NoteDoc.builtin(x))
         // eingebaute Notiz-Vorlage wird über die Vorlagenauswahl gefunden, ohne gespeichert zu sein
@@ -170,5 +172,35 @@ class FoldersTest {
         FolderStore.resetForTests(dir)
         assertTrue(FolderStore.folders.value.isEmpty())
         dir.deleteRecursively()
+    }
+
+    @Test fun `aufgaben der notiz nachbereinigt wie pc`() {
+        val tin = golden.getJSONArray("tasksIn").objects().map {
+            TaskItem(it.getString("text"), it.getString("owner"), it.getString("due"), id = it.getString("id"), ref = it.getInt("ref"))
+        }
+        val want = golden.getJSONArray("tasksOut").objects().map {
+            listOf(it.getString("text"), it.getString("owner"), it.getString("due"), it.getString("id"), it.getInt("ref").toString())
+        }
+        assertEquals(want, NoteDoc.cleanTasks(tin).map { listOf(it.text, it.owner, it.due, it.id, it.ref.toString()) })
+        val inf = golden.getJSONObject("infinitives")
+        for (w in inf.keys()) assertEquals(w, inf.getString(w), NoteDoc.infinitive(w))
+        assertEquals(golden.getInt("maxTokens"), NoteDoc.MAX_TOKENS)
+    }
+
+    @Test fun `aufgaben aus dem diktat wie pc`() {
+        for (c in golden.getJSONArray("dictation").objects()) {
+            val want = if (c.isNull("task")) null else c.getJSONArray("task").let { it.getString(0) to it.getString(1) }
+            assertEquals(c.getString("sentence"), want, NoteDoc.dictatedTask(c.getString("sentence")))
+        }
+        val tasks = golden.getJSONArray("modelTasks").objects().map {
+            TaskItem(it.getString("text"), it.getString("owner"), it.getString("due"), ref = 0)
+        }
+        val texts = golden.getJSONArray("dictationTexts").let { a -> (0 until a.length()).map { a.getString(it) } }
+        val out = NoteDoc.cleanTasks(NoteDoc.withDictated(tasks,
+            NoteDoc.dictatedTasks(texts, java.time.LocalDate.parse(golden.getString("dictationDate")))))
+        val want = golden.getJSONArray("dictatedOut").objects().map {
+            listOf(it.getString("text"), it.getString("owner"), it.getString("due"), it.getInt("ref").toString())
+        }
+        assertEquals(want, out.map { listOf(it.text, it.owner, it.due, it.ref.toString()) })
     }
 }

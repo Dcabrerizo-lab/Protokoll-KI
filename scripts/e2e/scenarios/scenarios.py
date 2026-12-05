@@ -126,7 +126,7 @@ NOTIZEN = {
             ("B", "Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen."),
         ],
         expect=dict(sections=["Beobachtung", "Maßnahme", "Absprachen"], keywords=["Knie", "Hausarzt"],
-                    min_tasks=1, template="notiz-pflege", title="Pflegebericht Frau Meier"),
+                    min_tasks=3, template="notiz-pflege", title="Pflegebericht Frau Meier"),
     ),
 }
 

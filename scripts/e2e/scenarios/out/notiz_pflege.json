@@ -89,7 +89,7 @@
    "Knie",
    "Hausarzt"
   ],
-  "min_tasks": 1,
+  "min_tasks": 3,
   "template": "notiz-pflege",
   "title": "Pflegebericht Frau Meier"
  },

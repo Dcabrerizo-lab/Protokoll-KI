@@ -1079,7 +1079,11 @@ class Processor:
 
         def apply(x: Meeting) -> Meeting:
             done_texts = {t.text for t in x.tasks if t.done}
-            tasks = [type(t)(**{**t.__dict__, "done": True}) if t.text in done_texts else t for t in res.tasks]
+            # Sprachnotiz: Aufgaben fest nachbereinigen (notiz.clean_tasks, wortgleich mit der App)
+            # und Aufgaben, die ausdrücklich im Diktat stehen („Bitte … anrufen“, „… muss … werden“), fest übernehmen
+            raw = notiz.clean_tasks(notiz.with_dictated(res.tasks, notiz.dictated_tasks(
+                [g.text for g in m.segments], datetime.fromtimestamp(m.created_at / 1000).date()))) if m.is_note else res.tasks
+            tasks = [type(t)(**{**t.__dict__, "done": True}) if t.text in done_texts else t for t in raw]
             seen, terms = set(), []
             for term in x.sensitive_terms + res.sensitive_terms:
                 if term.lower() not in seen:
