@@ -124,8 +124,8 @@ def klang(audio, art):
     if art == "laerm":       # Kantine, ca. 6 dB Abstand zwischen Sprache und Lärm
         return audio + at_snr(audio, babble(len(audio)), 6.0) + floor
     if art == "leise":       # Handy weit weg: Hall, sehr leise, Grundrauschen
-        y = reverb(audio, 0.9) * 0.08
-        return y + at_snr(y, fan(len(y)), 18.0) + floor * 0.5
+        y = reverb(audio, 0.6) * 0.15
+        return y + at_snr(y, fan(len(y)), 22.0) + floor * 0.3
     if art == "raum":        # Besprechungsraum mit Hall und Lüftung
         y = reverb(audio, 0.5)
         return y + at_snr(y, fan(len(y)), 15.0) + floor
