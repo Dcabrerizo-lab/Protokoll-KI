@@ -204,7 +204,7 @@ const EN = {
   "Keine Besprechung passt zum Filter": "No meeting matches the filter", "Schlagworte:": "Tags:", "Schlagworte": "Tags",
   "Schlagworte zum Ordnen und Filtern": "Tags for organising and filtering",
   "Zum Ordnen und Filtern, z. B. Fall, Team, Projekt oder Gremium. Mehrere mit Komma trennen.": "For organising and filtering, e.g. case, team, project or committee. Separate several with commas.",
-  "Noch keine Besprechungen.": "No meetings yet.", "Nimm etwas auf oder ziehe eine Datei hierher.": "Record something or drag a file here.",
+  "Noch keine Besprechungen.": "No meetings yet.", "Nehmen Sie etwas auf oder ziehen Sie eine Datei hierher.": "Record something or drag a file here.",
   "Abbrechen": "Cancel", "Ignorieren": "Ignore", "Übernehmen": "Import", "Neue Aufnahme vom Handy gefunden": "New recording from the phone found",
   "KI wird eingerichtet …": "Setting up the AI …", "Anhalten": "Pause", "Einmalig: KI einrichten": "One-time: set up the AI",
   "Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.": "One time only. After that Protokoll KI works completely without internet.",
@@ -225,7 +225,7 @@ const EN = {
   "Zusammenfassung, Themen, Beschlüsse, offene Punkte und Aufgaben.": "Summary, topics, decisions, open points and tasks.",
   "Protokoll entsteht …": "Creating minutes …", "Wartet auf Verarbeitung …": "Waiting for processing …",
   "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
-  "Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
+  "Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
   "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Besprochene Themen": "Topics discussed",
   "Beschlüsse": "Decisions", "Notizen und Fotos": "Notes and photos", "Markierte Stellen": "Marked passages", "Foto": "Photo", "Notiz": "Note", "Bei der Aufnahme markiert": "Marked during recording", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
   "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
@@ -290,7 +290,7 @@ const EN = {
     "Record Teams, Zoom, Google Meet, Webex or phone calls on the PC – no bot joins the meeting. Your voice comes from the microphone, the others' from the speakers or headset.",
   "Mikrofon (ich)": "Microphone (me)", "Systemton (die anderen)": "System sound (the others)",
   "Mikrofon": "Microphone", "Systemton": "System sound", "Dein Name im Protokoll": "Your name in the minutes",
-  "Alles, was über das Mikrofon kommt, wird dir zugeordnet.": "Everything from the microphone is attributed to you.",
+  "Alles, was über das Mikrofon kommt, wird Ihnen zugeordnet.": "Everything from the microphone is attributed to you.",
   "Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.": "Please inform all participants beforehand and ask for their consent.",
   "Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“":
     "Secretly recording private conversations is a criminal offence in Germany (§ 201 StGB) and not permitted under the GDPR. Easiest at the start: “I am recording for the minutes, is that OK for everyone?”",
@@ -491,7 +491,7 @@ function renderList() {
   renderFilters();
   const ms = S.meetings.filter(passes);
   if (S.meetings.length && !ms.length) { $("#list").innerHTML = `<div class="empty">Keine Besprechung passt zum Filter</div>`; return; }
-  if (!ms.length) { $("#list").innerHTML = `<div class="empty">Noch keine Besprechungen.<br>Nimm etwas auf oder ziehe eine Datei hierher.</div>`; return; }
+  if (!ms.length) { $("#list").innerHTML = `<div class="empty">Noch keine Besprechungen.<br>Nehmen Sie etwas auf oder ziehen Sie eine Datei hierher.</div>`; return; }
   let html = "", last = "";
   for (const b of ms) {
     const k = dayKey(b.createdAt);
@@ -727,7 +727,7 @@ function renderBusy(m) {
     <div class="row" style="margin-top:8px"><span class="muted">${esc(b.progressText)}</span><span class="spacer"></span>
       <button class="btn small" onclick="api('/api/cancel',{})">Abbrechen</button></div>
     ${live.length ? `<div class="livetext">${live.map(s => `<div><b style="color:${COLORS[s.s % 8]}">${esc(spName(m, s.s))}:</b> ${esc(s.t)}</div>`).join("")}</div>` : ""}
-    <p class="muted" style="font-size:13px;margin-bottom:0">Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.</p>
+    <p class="muted" style="font-size:13px;margin-bottom:0">Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.</p>
   </div>`;
 }
 
@@ -1112,7 +1112,7 @@ async function startOnline() {
     <div class="lvl"><span>🔊 Systemton</span><div class="bar"><div id="pvSys"></div></div></div>
     <p class="hint muted" style="font-size:12.5px;margin:4px 0 12px" id="pvHint">Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.</p>
     <div class="field"><label>Dein Name im Protokoll</label><input type="text" id="onName" value="${esc(d.ownName || "")}" placeholder="Ich">
-      <span class="hint">Alles, was über das Mikrofon kommt, wird dir zugeordnet.</span></div>
+      <span class="hint">Alles, was über das Mikrofon kommt, wird Ihnen zugeordnet.</span></div>
     <div class="consent"><b>Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.</b><br>
       Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“</div>
     <label class="row" style="margin:0 0 16px"><input type="checkbox" id="onNote" ${d.consentNote ? "checked" : ""}> Hinweis zur Einwilligung ins Protokoll übernehmen</label>

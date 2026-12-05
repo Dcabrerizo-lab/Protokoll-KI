@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -555,7 +556,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                         EnrollStep.READY -> Button(
                             onClick = requestStart,
                             enabled = name.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         ) {
                             Icon(Icons.Filled.Mic, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
@@ -564,7 +565,7 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                         EnrollStep.RECORDING -> Button(
                             onClick = { stopFlag.set(true) },
                             enabled = elapsed >= ENROLL_MIN_MS,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         ) {
                             Icon(Icons.Filled.Stop, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
@@ -573,13 +574,13 @@ private fun EnrollDialog(onDismiss: () -> Unit) {
                         EnrollStep.SAVING -> Unit
                         EnrollStep.DONE -> Button(
                             onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         ) { Text(tr("Fertig")) }
                         EnrollStep.ERROR -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { step = EnrollStep.READY },
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
-                            ) { Text(tr("Nochmal versuchen")) }
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            ) { Text(tr("Erneut versuchen")) }
                             OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text(tr("Abbrechen")) }
                         }
                     }

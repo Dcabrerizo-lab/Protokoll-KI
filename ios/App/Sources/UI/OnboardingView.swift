@@ -61,7 +61,7 @@ struct OnboardingView: View {
                         }
                     }
                 }
-            } header: { Text("In welchem Bereich arbeitest du?") } footer: {
+            } header: { Text("In welchem Bereich arbeiten Sie?") } footer: {
                 Text("Damit schreibt die App Fachbegriffe richtig und wählt passende Vorlagen. Später änderbar.")
             }
             let subs = Branchen.subareasOf(branche)
@@ -81,11 +81,11 @@ struct OnboardingView: View {
         Form {
             Section {
                 TextField("Vor- und Nachname", text: $name).textContentType(.name)
-            } header: { Text("Wie heißt du?") } footer: {
+            } header: { Text("Wie heißen Sie?") } footer: {
                 Text("Hilft bei „Ich übernehme das“ und im Team. Bleibt auf dem Gerät.")
             }
         }
-        .navigationTitle("Dein Name")
+        .navigationTitle("Ihr Name")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Zurück") { step = 1 } }
             ToolbarItem(placement: .confirmationAction) { Button("Weiter") { step = 3 } }
@@ -103,7 +103,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center).padding(.horizontal, 28)
             if downloader.running {
                 ProgressView(value: downloader.fraction) { Text(downloader.text).font(.caption) }.padding(.horizontal, 32)
-                Text("Du kannst schon loslegen. Aufnahmen werden ausgewertet, sobald die KI bereit ist.").font(.caption)
+                Text("Sie können schon loslegen. Aufnahmen werden ausgewertet, sobald die KI bereit ist.").font(.caption)
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 32)
             } else if ModelCatalog.ready(set) {
                 Label("Eingerichtet", systemImage: "checkmark.seal.fill").foregroundStyle(.green)

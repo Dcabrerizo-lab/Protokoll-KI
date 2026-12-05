@@ -92,7 +92,7 @@ struct MeetingDetailView: View {
         case .TRANSCRIBING, .SUMMARIZING, .QUEUED:
             VStack(alignment: .leading, spacing: 8) {
                 ProgressView(value: m.progress) { Text(m.progressText.isEmpty ? "Wartet …" : m.progressText) }
-                Text("Die Auswertung läuft auf diesem iPhone. Du kannst die App weiter benutzen.").font(.caption).foregroundStyle(.secondary)
+                Text("Die Auswertung läuft auf diesem iPhone. Sie können die App weiter benutzen.").font(.caption).foregroundStyle(.secondary)
                 Button("Abbrechen", role: .destructive) { processor.cancel(m.id) }.buttonStyle(.borderless)
             }
         case .RECORDED:

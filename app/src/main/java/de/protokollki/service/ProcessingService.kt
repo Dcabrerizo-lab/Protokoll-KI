@@ -292,7 +292,7 @@ class ProcessingService : LifecycleService() {
         expectedSpeakers: Int,
         set: de.protokollki.engine.ModelSet,
     ) {
-        if (samples.size < 16000) throw IllegalStateException(tr("Die Aufnahme ist zu kurz."))
+        if (samples.size < 16000) throw IllegalStateException(tr("Die Aufnahme ist zu kurz.") + " " + tr("Bitte mindestens einige Sekunden aufnehmen."))
         val participants = MeetingRepository.get(id)?.participants.orEmpty()
         val language = MeetingRepository.get(id)?.language ?: "de"
         // Türkisch, Arabisch: Spracherkennung nur mit dem Sprachpaket (Whisper)
@@ -553,7 +553,7 @@ class ProcessingService : LifecycleService() {
                     .format(java.util.Locale.ROOT, 100 * a.exact, 100 * a.mapped, 100 * a.coverage))
             }
         }
-        if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt."))
+        if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt.") + " " + tr("Bitte prüfen, ob das Mikrofon frei war, und näher am Handy sprechen."))
         autoTemplate(id, segments)
     }
 

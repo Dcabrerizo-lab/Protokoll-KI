@@ -18,9 +18,9 @@ struct TeamView: View {
                     Section {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Gemeinsam arbeiten, ohne fremde Cloud", systemImage: "person.3").font(.headline)
-                            Text("Aufgaben und Protokolle mit dem Team teilen: über den Hausserver deiner Einrichtung, Ende-zu-Ende verschlüsselt. Der Server kann nichts lesen.")
+                            Text("Aufgaben und Protokolle mit dem Team teilen: über den Hausserver Ihrer Einrichtung, Ende-zu-Ende verschlüsselt. Der Server kann nichts lesen.")
                                 .foregroundStyle(.secondary)
-                            Text("Lass dir von der Teamleitung eine Einladung geben (QR-Code oder Link).").font(.callout)
+                            Text("Lassen Sie sich von der Teamleitung eine Einladung geben (QR-Code oder Link).").font(.callout)
                         }
                         .padding(.vertical, 6)
                     }
@@ -137,7 +137,7 @@ struct TeamDetail: View {
     @ViewBuilder var protocols: some View {
         let list = (session?.records(kind: "protocol") ?? []).sorted { ($0.1["date"]?.intValue ?? 0) > ($1.1["date"]?.intValue ?? 0) }
         Section {
-            if list.isEmpty { Text("Noch keine Protokolle geteilt. Öffne ein Protokoll und wähle „Ins Team geben“.").foregroundStyle(.secondary) }
+            if list.isEmpty { Text("Noch keine Protokolle geteilt. Öffnen Sie ein Protokoll und wählen Sie „Ins Team geben“.").foregroundStyle(.secondary) }
             ForEach(list, id: \.0) { rid, v in
                 NavigationLink { TeamProtocolView(record: v) } label: {
                     VStack(alignment: .leading, spacing: 3) {
@@ -331,7 +331,7 @@ struct JoinTeamSheet: View {
                     }
                 }
                 Section {
-                    TextField("Dein Name im Team", text: $name).textContentType(.name)
+                    TextField("Ihr Name im Team", text: $name).textContentType(.name)
                 } footer: { Text("Das Team sieht diesen Namen bei Aufgaben und Nachrichten.") }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
             }

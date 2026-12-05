@@ -51,7 +51,7 @@ struct SettingsView: View {
                         if v { TeamStore.requestNotifications() }
                     }))
                 } header: { Text("Team") } footer: {
-                    Text("Kurze Nachrichten, Protokolle und Aufgaben an Kolleg/innen über den Hausserver der Einrichtung, Ende-zu-Ende verschlüsselt. Standardmäßig aus. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.")
+                    Text("Kurze Nachrichten, Protokolle und Aufgaben an Kolleginnen und Kollegen über den Hausserver der Einrichtung, Ende-zu-Ende verschlüsselt. Standardmäßig aus. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.")
                 }
                 Section("Datenschutz") {
                     Label("Alle Aufnahmen und Protokolle bleiben auf diesem iPhone.", systemImage: "lock.iphone")
