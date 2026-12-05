@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object TrTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1889).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.tr()); putAll(NotizTexts.tr()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.tr()); putAll(NotizTexts.tr()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Onayı kaydet",
@@ -33,6 +33,8 @@ internal object TrTexts {
         "10 Jahre" to "10 yıl",
         "Ganze Besprechung löschen nach" to "Toplantının tamamını şu süreden sonra sil",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Toplantı gününden itibaren sayılır. Hariç: onaylanmış tutanaklar, “Otomatik olarak silme” ve devam eden kayıtlar.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Silme süresi etkin: Bu içe aktarılan tutanak, içe aktarmadan {0} gün sonra otomatik olarak silinir. Saklamak için toplantıda “Otomatik olarak silme”yi seçin.",
         "Löschfrist verkürzen?" to "Saklama süresi kısaltılsın mı?",
         "Würde sofort löschen:" to "Hemen silinecekler:",
         "• {0} Besprechungen vollständig" to "• {0} toplantının tamamı",
@@ -1446,5 +1448,12 @@ internal object TrTexts {
         "Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku." to "Kayıt sırasında kimin konuştuğunu göster (adla öğretilmiş sesler). Geçici – belirleyici olan „Bitti“ sonrasındaki konuşmacı tanımadır. Biraz daha fazla pil kullanır.",
         "Verbessere Sprache bei Lärm …" to "Gürültüde ses iyileştiriliyor …",
         "Verbessere Sprache bei Lärm … {0} %" to "Gürültüde ses iyileştiriliyor … {0} %",
+        "Kurzfassung für Gäste in ihrer Sprache" to "Konuklar için kendi dillerinde özet",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Almanca tutanaklı bir toplantıda başka diller de konuşulduysa: ek olarak bu dillerin her birinde ana noktalar, kararlar ve görevler. Makine çevirisidir, paylaşmadan önce kontrol edin. „Kompakt“ model paketiyle yalnızca tutanaktaki düğmeyle.",
+        "Kurzfassung auf {0}" to "{0} özet",
+        "Kurzfassung auf {0} (ungenauer)" to "{0} özet (daha az doğru)",
+        "Kurzfassung in {0} erstellen" to "{0} özet oluştur",
+        "Kurzfassung in {0} erstellen (ungenauer)" to "{0} özet oluştur (daha az doğru)",
+        "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:" to "Toplantıda başka diller de konuşuldu. Konuklar için kendi dillerinde özet:",
     )
 }

@@ -1115,7 +1115,17 @@ class UiFlowTest {
         val prefs = TestEnv.context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         openSettings("sprache")
 
+        // Kurzfassung für Gäste: Schalter im Bereich Sprache, Standard an, bleibt gespeichert
+        scrollTo(hasTestTag("guestSummary"))
+        assertTrue(AppSettings.state.value.guestSummary)
+        composeRule.onNode(hasTestTag("guestSummary")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(5_000) { !AppSettings.state.value.guestSummary }
+        assertFalse(prefs.getBoolean("guestSummary", true))
+        composeRule.onNode(hasTestTag("guestSummary")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(5_000) { AppSettings.state.value.guestSummary }
+
         // Einstellungen > Sprache > English
+        scrollToTop()
         scrollTo(hasText("Sprache der App"))
         scrollTo(hasTestTag("uiLang_en"))
         composeRule.onNode(hasTestTag("uiLang_en")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

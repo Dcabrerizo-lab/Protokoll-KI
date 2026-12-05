@@ -41,6 +41,6 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Protokoll KI verbindet sich mit dem Hausserver deiner Einrichtung, um Team-Aufgaben und Nachrichten abzugleichen.</string>
+	<string>Protokoll KI verbindet sich mit dem Hausserver Ihrer Einrichtung, um Team-Aufgaben und Nachrichten abzugleichen.</string>
 </dict>
 </plist>

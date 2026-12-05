@@ -429,6 +429,7 @@ private fun buildPlainBlocks(
             open.forEach { b += Block.Bullet(it.trim()) }
 
             tasks()
+            b += guestBlocks(m)
         }
         ProtocolMode.WORT -> {
             tasks()
@@ -656,6 +657,26 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
 }
 
 // ------------------------------------------------------------------ weitere Fassungen
+
+/** Kurzfassungen für Gäste ([de.protokollki.engine.GuestSummary]) als eigene Abschnitte: „Özet · Türkçe“, darunter der Text. */
+internal fun guestBlocks(m: Meeting): List<Block> {
+    val out = mutableListOf<Block>()
+    for (v in m.versions.filter { it.kind == de.protokollki.engine.GuestSummary.KIND && it.text.isNotBlank() }.sortedBy { it.lang }) {
+        out += Block.Heading(de.protokollki.engine.GuestSummary.heading(v.lang))
+        for (raw in v.text.trim().split("\n")) {
+            val line = raw.trim()
+            if (line.isEmpty() || (line.startsWith("# ") && !line.startsWith("## "))) continue   // Titelzeile steht in der Überschrift
+            val num = MD_NUM.find(line)
+            out += when {
+                line.startsWith("#") -> Block.SubHeading(line.trimStart('#').trim())
+                line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> Block.Bullet(line.substring(2).trim())
+                num != null -> Block.Numbered(num.groupValues[1].toInt(), num.groupValues[2].trim())
+                else -> Block.Paragraph(line)
+            }
+        }
+    }
+    return out
+}
 
 /** Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ (wie pc/pkpc/export.py). */
 internal fun versionFileBase(m: Meeting, v: MeetingVersion): String =

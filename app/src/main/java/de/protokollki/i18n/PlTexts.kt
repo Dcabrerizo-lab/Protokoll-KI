@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object PlTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1889).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.pl()); putAll(NotizTexts.pl()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.pl()); putAll(NotizTexts.pl()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Zarejestruj zgodę",
@@ -33,6 +33,8 @@ internal object PlTexts {
         "10 Jahre" to "10 lat",
         "Ganze Besprechung löschen nach" to "Usuń całe spotkanie po",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Liczone od dnia spotkania. Wyjątki: zatwierdzone protokoły, „Nie usuwaj automatycznie” i trwające nagrania.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Okres usuwania aktywny: ten zaimportowany protokół zostanie automatycznie usunięty {0} dni po imporcie. Aby go zachować, wybierz w spotkaniu „Nie usuwaj automatycznie”.",
         "Löschfrist verkürzen?" to "Skrócić okres przechowywania?",
         "Würde sofort löschen:" to "Zostanie od razu usunięte:",
         "• {0} Besprechungen vollständig" to "• {0} spotkań w całości",
@@ -1446,5 +1448,12 @@ internal object PlTexts {
         "Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku." to "Już podczas nagrywania pokazuje, kto mówi (nauczone głosy z nazwiskami). Wstępnie – decyduje rozpoznawanie mówców po „Gotowe”. Zużywa nieco więcej baterii.",
         "Verbessere Sprache bei Lärm …" to "Poprawiam mowę w hałasie …",
         "Verbessere Sprache bei Lärm … {0} %" to "Poprawiam mowę w hałasie … {0} %",
+        "Kurzfassung für Gäste in ihrer Sprache" to "Podsumowanie dla gości w ich języku",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Jeśli na spotkaniu z protokołem po niemiecku mówiono też w innych językach: dodatkowo najważniejsze punkty, decyzje i zadania w każdym z tych języków. Tłumaczenie maszynowe, sprawdź przed przekazaniem. Z pakietem modeli „Kompakt” tylko przyciskiem przy protokole.",
+        "Kurzfassung auf {0}" to "Podsumowanie – {0}",
+        "Kurzfassung auf {0} (ungenauer)" to "Podsumowanie – {0} (mniej dokładne)",
+        "Kurzfassung in {0} erstellen" to "Utwórz podsumowanie – {0}",
+        "Kurzfassung in {0} erstellen (ungenauer)" to "Utwórz podsumowanie – {0} (mniej dokładne)",
+        "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:" to "Na spotkaniu mówiono też w innych językach. Podsumowanie dla gości w ich języku:",
     )
 }

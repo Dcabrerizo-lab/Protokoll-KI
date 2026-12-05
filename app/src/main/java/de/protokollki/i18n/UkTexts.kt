@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object UkTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1889).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.uk()); putAll(NotizTexts.uk()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.uk()); putAll(NotizTexts.uk()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Зафіксувати згоду",
@@ -33,6 +33,8 @@ internal object UkTexts {
         "10 Jahre" to "10 років",
         "Ganze Besprechung löschen nach" to "Видаляти всю зустріч через",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Відлік від дня зустрічі. Винятки: затверджені протоколи, «Не видаляти автоматично» і поточні записи.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Строк видалення активний: цей імпортований протокол буде автоматично видалено через {0} днів після імпорту. Щоб зберегти, виберіть у зустрічі «Не видаляти автоматично».",
         "Löschfrist verkürzen?" to "Скоротити строк зберігання?",
         "Würde sofort löschen:" to "Буде одразу видалено:",
         "• {0} Besprechungen vollständig" to "• {0} зустрічей повністю",
@@ -1446,5 +1448,12 @@ internal object UkTexts {
         "Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku." to "Уже під час запису показувати, хто говорить (навчені голоси з іменами). Попередньо – вирішальним є розпізнавання мовців після «Готово». Витрачає трохи більше заряду.",
         "Verbessere Sprache bei Lärm …" to "Покращую мовлення при шумі …",
         "Verbessere Sprache bei Lärm … {0} %" to "Покращую мовлення при шумі … {0} %",
+        "Kurzfassung für Gäste in ihrer Sprache" to "Короткий виклад для гостей їхньою мовою",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Якщо на зустрічі з протоколом німецькою говорили й іншими мовами: додатково основні пункти, рішення та завдання кожною з цих мов. Машинний переклад, перевірте перед передаванням. З пакетом моделей «Компактний» лише кнопкою в протоколі.",
+        "Kurzfassung auf {0}" to "Короткий виклад: {0}",
+        "Kurzfassung auf {0} (ungenauer)" to "Короткий виклад: {0} (менш точно)",
+        "Kurzfassung in {0} erstellen" to "Створити короткий виклад: {0}",
+        "Kurzfassung in {0} erstellen (ungenauer)" to "Створити короткий виклад: {0} (менш точно)",
+        "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:" to "На зустрічі говорили й іншими мовами. Короткий виклад для гостей їхньою мовою:",
     )
 }

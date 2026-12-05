@@ -54,8 +54,17 @@ enum ModelCatalog {
     static var recommended: ModelSet { sets.first { ramGb >= $0.minRamGb } ?? sets.last! }
     static func set(_ id: String) -> ModelSet { sets.first { $0.id == id } ?? recommended }
 
+    static var all: [ModelFile] { common + sets.map { $0.llm } }
     static func path(_ name: String) -> URL { AppPaths.models.appendingPathComponent(name) }
-    static func installed(_ f: ModelFile) -> Bool { fileSize(path(f.name)) > 1000 }
+    /// vollständig geladen: abgebrochene oder falsche Dateien (z. B. Fehlerseite statt Modell) zählen nicht
+    static func installed(_ f: ModelFile) -> Bool { complete(fileSize(path(f.name)), f) }
+    static func complete(_ size: Int64, _ f: ModelFile) -> Bool { size > 1000 && Double(size) >= Double(f.bytes) * 0.85 }
+
+    /// freier Speicher für neue Dateien (Fotos/Apps dürfen dafür vom System aufgeräumt werden)
+    static var freeBytes: Int64 {
+        let v = try? AppPaths.models.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return v?.volumeAvailableCapacityForImportantUsage ?? Int64.max
+    }
     static func files(_ s: ModelSet) -> [ModelFile] { common + [s.llm] }
     static func ready(_ s: ModelSet) -> Bool { files(s).allSatisfy(installed) }
     static var asrReady: Bool { common.allSatisfy(installed) }
@@ -81,6 +90,7 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
     private var totalBytes: Int64 = 1
     private var resumeData: [String: Data] = [:]
     private var urlIndex = 0
+    private var fileCount = 1
     private var continuation: CheckedContinuation<Void, Never>?
 
     override init() {
@@ -96,16 +106,27 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard !running else { return }
         let todo = ModelCatalog.files(set).filter { !ModelCatalog.installed($0) }
         if todo.isEmpty { return }
+        let need = todo.reduce(Int64(0)) { $0 + $1.bytes }
+        if ModelCatalog.freeBytes < need + 500_000_000 {
+            error = String(format: "Zu wenig freier Speicher: Die KI braucht %.1f GB, frei sind %.1f GB. Bitte Platz schaffen (z. B. Fotos oder Apps löschen) und erneut starten.",
+                           Double(need + 500_000_000) / 1e9, Double(ModelCatalog.freeBytes) / 1e9)
+            return
+        }
         running = true
         error = nil
+        failures = 0
         queue = todo
-        totalBytes = max(1, todo.reduce(0) { $0 + $1.bytes })
+        fileCount = todo.count
+        totalBytes = max(1, need)
         doneBytes = 0
         UIApplicationShim.idleTimer(disabled: true)
+        // kurz in den Hintergrund gewechselt: einige Minuten weiterladen
+        let bg = UIApplicationShim.beginBackground("Modelle laden")
         await withCheckedContinuation { c in
             continuation = c
             next()
         }
+        UIApplicationShim.endBackground(bg)
         UIApplicationShim.idleTimer(disabled: false)
         running = false
     }
@@ -115,7 +136,7 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         let f = queue[0]
         current = f
         if urlIndex >= f.urls.count { urlIndex = 0 }
-        text = "Lade \(f.name) …"
+        text = "Lade KI-Modelle (Teil \(fileCount - queue.count + 1) von \(fileCount)) …"
         let task: URLSessionDownloadTask
         if let d = resumeData.removeValue(forKey: f.name) {
             task = session.downloadTask(withResumeData: d)
@@ -147,7 +168,7 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
         let code = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
         let target = ModelCatalog.path(name)
         var ok = false
-        if code == 200 || code == 206, fileSize(location) > 1000 {
+        if code == 200 || code == 206, let f = ModelCatalog.all.first(where: { $0.name == name }), ModelCatalog.complete(fileSize(location), f) {
             try? FileManager.default.removeItem(at: target)
             ok = (try? FileManager.default.moveItem(at: location, to: target)) != nil
         }
@@ -156,6 +177,7 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
                 doneBytes += f.bytes
                 queue.removeFirst()
                 urlIndex = 0
+                failures = 0
                 next()
             } else {
                 failOver("Download fehlgeschlagen (\(code))")
