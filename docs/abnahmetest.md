@@ -47,7 +47,7 @@ Abkürzungen: *Unit* = `app/src/test` (JVM, in build.yml) · *Gerät* = `app/src
 | „Beim Speichern schwärzen“ | A | A | Unit SaveRedactionTest, **RedactionLeakTest**; Gerät `settings_redactOnSave…`; PC test_saveredact (Parität) | |
 | Freigabe, Unterschrift, Sperre, Verlauf | A | A | Unit FreigabeTest, HistoryTest, ContentHashTest, ApprovalExportTest; Gerät `approval_signAndApprove…`; PC test_freigabe | |
 | Einwilligung / Aufnahme-Hinweis | A | A | Unit ConsentNoteTest; Gerät KomfortUiTest `consentNotice_*`, UiFlowTest `meeting_consentChecked…`; PC test_datenschutz | |
-| Löschfristen (Audio / ganze Besprechung, ausgenommen: Freigabe, „behalten“, laufend) | A | A | Unit RetentionTest (Grenzen, Zukunftsdatum, Überlauf); Gerät PlatformTest `retention_*` (3); PC test_datenschutz_paritaet (gleiche Regeln) | Risiko s. 7.1 |
+| Löschfristen (Audio / ganze Besprechung, ausgenommen: Freigabe, „behalten“, laufend) | A | A | Unit RetentionTest (Grenzen, Zukunftsdatum, Überlauf); Gerät PlatformTest `retention_*` (3); PC test_datenschutz_paritaet (gleiche Regeln, inkl. Importe) | Importe zählen ab Importdatum (7.1, behoben) |
 | Export TXT/MD/DOCX/PDF(-A), Untertitel, Kalender, Mindmap, Audio | A | A | Unit ExportContentTest, Subtitles/CalendarIcs/MindmapTest; Gerät PlatformTest `exporter_everyFormat…` (normal + geschwärzt), `audioExport_*`, `privacyReport_isValidPdf` | |
 | Import Audio/Video | A | A | Gerät `audioImporter_*`; E2E alle Szenarien (Import-Weg), long.sh (2 h); PC test_compressed_audio | |
 | Import alter Protokolle (PDF/DOCX/TXT) | A | T | E2E docs.sh; Gerät `importer_*`, `importedDocx_processesToDone…`; Unit DocumentTextTest | |
@@ -65,9 +65,9 @@ Abkürzungen: *Unit* = `app/src/test` (JVM, in build.yml) · *Gerät* = `app/src
 | Akku leer / Energiesparmodus | A | – | E2E stress.sh C; Gerät `powerStatus_*` | |
 | Abbruch / Neustart / Absturz in jeder Phase | A | A | E2E edge.sh, stress.sh B; Gerät `processingService_cancelDuringTranscription…`, `transcriber_diarizationCancel…` | stabilisiert (s. 4.3) |
 | Lange Aufnahmen | A | T | E2E long.sh (2 h Import, Heap < 400 MB), live_long.sh (30 min live), „Lange Besprechung“; FTL step3 | 4-h-Aufnahme: nur FTL-dauerN |
-| Android 9, 10, 11, 12, 13, 14, 15 | A | – | E2E je Version ein Szenario (**10 und 12 neu**), Android 9 + 14 auch Härtetest/Klicktest | Android 16: noch kein Emulator-Lauf |
+| Android 9, 10, 11, 12, 13, 14, 15, 16 | A | – | E2E je Version ein Szenario (**10, 12 und 16 neu**, Android 16 = API 36), Android 9 + 14 auch Härtetest/Klicktest | |
 | Echte Geräte (Samsung, Pixel, Galaxy A) | A | – | FTL RealDeviceTest step1–5 | Kontingent 5/Tag, s. Abschnitt 5 |
-| Modell-Download (Abbruch, Fortsetzen, Überlastung) | T | T | Unit **DownloadPolicyTest (neu)**; FTL step1 (echter Download) | kein Test mit absichtlich gestörtem Netz |
+| Modell-Download (Abbruch, Fortsetzen, Überlastung) | A | T | Unit **DownloadPolicyTest**, **HttpDownloadTest** (lokaler Testserver: Verbindung reißt mitten im Download ab, mehrfach, Server ohne Range, 429 mit Retry-After, 503, 401/403/404, Netz dauerhaft weg, 416); FTL step1 (echter Download) | |
 | Modell-Links erreichbar | A | – | build.yml „Modell-Links prüfen“ (**jetzt mit Wiederholung bei 429/5xx**) | |
 | Stress-Akustik (Hall, Fernmikrofon, Café, Straße, Durcheinander, 8 Sprecher) | Messung | – | e2e.yml „Stress-Szenarien“ (färbt nicht rot) | Fernmikrofon+Hall+Lärm: physikalische Grenze, s. 7.3 |
 
@@ -79,11 +79,9 @@ Nach Reklamationsrisiko geordnet:
    Audio-Szenario. Gehört zum Branch `sprachen`; dort ein gemischtes Szenario (z. B. de/tr) in
    `scenarios_ml.py` ergänzen und in e2e.yml „Weitere Sprachen“ aufnehmen.
 2. **Echter Telefonanruf / Bluetooth-Headset während der Aufnahme**: im Emulator nur simuliert → Handprüfung.
-3. **Modell-Download bei schlechtem Netz**: Logik jetzt per Unit-Test geprüft (abgeschnittene Datei, 429,
-   endgültige Fehler); ein Netz-Störtest (Verbindung kappen) fehlt. Wird über FTL step1 auf echten Netzen
-   nur im Gutfall geprüft.
-4. **Android 16**: noch kein Emulator-Abbild in der Matrix; vor Auslieferung auf einem Pixel mit Android 16
-   per FTL prüfen (Abschnitt 5).
+3. ~~Modell-Download bei schlechtem Netz~~: geschlossen – `HttpDownloadTest` kappt die Verbindung gegen einen
+   lokalen Testserver und prüft Fortsetzen per Range, 429/503 und endgültige Fehler.
+4. ~~Android 16~~: geschlossen – Emulator-Lauf „Android 16“ (API 36) in e2e.yml; echte Geräte weiter per FTL.
 5. **Weitere Besprechungssprachen (ru, uk, ar, fr, es, it …)** nur über Unit-/PC-Tests und Oberflächen-Test;
    Audio-E2E nur für de, en, pl, tr.
 6. **4-h-Aufnahme live**: nur über FTL `live=dauer240` (Akku-Langtest) abgedeckt.
@@ -164,11 +162,13 @@ Grün heißt: RealDeviceTest step1–5 bestanden, Bericht im Artefakt `firebase-
 ## 7. Offene Risiken
 
 ### 7.1 Löschfrist und importierte alte Protokolle
-Importierte Protokolle (PDF/Word) erhalten als Datum das Sitzungsdatum aus dem Dokument
-(`DocumentText.toMeeting`). Ist eine Frist „ganze Besprechung nach X Tagen löschen“ eingestellt, werden
-ältere importierte Protokolle bei der nächsten Prüfung (höchstens stündlich) gelöscht, sobald sie fertig
-ausgewertet sind – datenschutzrechtlich folgerichtig, für den Kunden aber überraschend. Standard ist „nie
-löschen“. **Entscheidung nötig**: Hinweis beim Import, wenn die Frist greift, oder Frist ab Importdatum.
+**Behoben (Möglichkeit B).** Importierte Protokolle (PDF/Word/Text) behalten das Sitzungsdatum für Liste und
+Kopf, die Löschfrist zählt aber ab dem Import: neues Feld `importedAt` (nur bei Importen gespeichert,
+rückwärtskompatibel, App und PC gleich: `retentionStart` / `core.retention_start`, Parität über
+`datenschutz_paritaet.json`). Ältere Importe ohne Feld erhalten beim App-Start die Zeit der `meeting.json`
+(letztes Speichern, also nie vor dem Import – lieber zu spät als zu früh gelöscht); ohne bekannten
+Importzeitpunkt wird nie automatisch gelöscht (am PC gilt das für solche Importe dauerhaft). Ist eine
+Frist aktiv, zeigt der Import einen Hinweis („… wird X Tage nach dem Import automatisch gelöscht …“).
 
 ### 7.2 Modell-Spiegel nicht öffentlich
 `ModelCatalog.MIRROR` (Release `models-v1` im privaten Repo) antwortet 401. Die App weicht jetzt sofort auf
