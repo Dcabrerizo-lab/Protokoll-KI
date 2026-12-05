@@ -345,6 +345,7 @@ fun RecordingScreen(
                 // bzw. lagen unter den Knöpfen „Markieren/Notiz/Foto“
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val minH = maxHeight
+                val narrow = maxWidth < 360.dp
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -358,7 +359,7 @@ fun RecordingScreen(
                     Spacer(Modifier.height(if (lowHeight) 8.dp else 20.dp))
                     // Uhr wächst höchstens bis 130 % mit der Systemschrift (bei 200 % brach „00:10:04“ sonst um)
                     val fs = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
-                    val clockBase = if (lowHeight) 44f else if (maxWidth < 360.dp) 52f else 64f
+                    val clockBase = if (lowHeight) 44f else if (narrow) 52f else 64f
                     Text(
                         formatClock(rec.elapsedMs),
                         color = Color.White,
