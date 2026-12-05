@@ -306,7 +306,10 @@ class ProcessingService : LifecycleService() {
         val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
         val domain = de.protokollki.engine.Vocabulary.domainTerms()
         // Fachbegriffe genauer (Zusatzpaket): Vorlauf auf der Live-Mitschrift parallel zur Sprechererkennung
-        val fach = runCatching { startFach(id, samples, vocab, domain, set, language) }
+        // Gelernte Namen (NameSources) zusätzlich als Kandidaten mit akustischer Gegenprobe
+        val learnedNames = NameSources.learned(id)
+        val fachDomain = domain + learnedNames.filter { it.length >= 5 && it !in domain }
+        val fach = runCatching { startFach(id, samples, vocab, fachDomain, set, language) }
             .onFailure { android.util.Log.w(TAG, "Fachbegriff-Nachprüfung nicht gestartet: $it") }.getOrNull()
         try {
             transcribeWith(id, samples, expectedSpeakers, set, participants, duration, vocab, domain, fach, language)
@@ -410,7 +413,9 @@ class ProcessingService : LifecycleService() {
             }
             if (cancelled.get()) return
             de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
-            chunks = diarizer.planChunks(turns, samples)
+            // Hall: aufgeteilte Stimmen zusammenlegen (SpeakerMerge)
+            chunks = diarizer.consolidate(samples, diarizer.planChunks(turns, samples), expectedSpeakers)
+            if (diarizer.lastMerge.isNotEmpty()) de.protokollki.engine.Timing.report("sprecher_zusammen", diarizer.lastMerge)
             val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
             // Bekannte Stimmen erkennen (Stimmprofile)
             progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Erkenne bekannte Stimmen …"))
@@ -461,7 +466,8 @@ class ProcessingService : LifecycleService() {
             .also { it.expectedSpeakers = expectedSpeakers }
         // Branchenwortschatz und Fachkorrektur sind deutsch: bei anderen Sprachen aus
         val domainDe = if (mixed == null) domain else emptyList()
-        transcriber.names = vocab
+        val learnedNames = NameSources.learned(id)
+        transcriber.names = vocab + learnedNames
         // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
         // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
         val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
@@ -511,7 +517,7 @@ class ProcessingService : LifecycleService() {
         val snapped = if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.snapNames(corrected, vocab)
         else corrected
         // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
-        val segments = if (fach == null || lang != de.protokollki.engine.Lang.DE || mixed != null || transcriber.lastWords.isEmpty()) snapped else runCatching {
+        val checkedSegs = if (fach == null || lang != de.protokollki.engine.Lang.DE || mixed != null || transcriber.lastWords.isEmpty()) snapped else runCatching {
             progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
             val r = fach.anwenden(transcriber.lastWords, snapped) { done, total ->
                 if (total > 0 && done % 5 == 0) progress(id, MeetingStatus.TRANSCRIBING, 0.99f,
@@ -529,6 +535,13 @@ class ProcessingService : LifecycleService() {
         if (fach != null && lang == de.protokollki.engine.Lang.DE && mixed == null && transcriber.lastWords.isEmpty())
             de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
         if (cancelled.get()) return
+        // Namen einheitlich schreiben, auch ohne Teilnehmerliste (NameCanon)
+        val segments = if (lang != de.protokollki.engine.Lang.DE || mixed != null) checkedSegs else runCatching {
+            val known = de.protokollki.engine.NameCanon.learned(participants + vocab) + learnedNames
+            val (texts, mapping) = de.protokollki.engine.NameCanon.unify(checkedSegs.map { it.text }, known)
+            if (mapping.isNotEmpty()) de.protokollki.engine.Timing.report("namen", mapping.entries.joinToString { "${it.key}→${it.value}" })
+            checkedSegs.mapIndexed { i, g -> g.copy(text = texts[i]) }
+        }.getOrDefault(checkedSegs)
         // Nur Sprecher behalten, die tatsächlich Text haben
         val used = segments.map { it.speakerId }.toSet()
         // Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“) für noch unbenannte Sprecher
@@ -643,7 +656,7 @@ class ProcessingService : LifecycleService() {
                 ProtocolGenerator.OpenTask("A${i + 1}", t.id, m.id, t.text, t.owner)
             } + (if (AppSettings.state.value.trackTasks) de.protokollki.data.DecisionTracker.openTasks(
                 meeting, candidates.size + 1, lang == de.protokollki.engine.Lang.EN) else emptyList())   // offene Beschlüsse
-            val result = gen.generate(
+            val rawResult = gen.generate(
                 title = meeting.title,
                 dateMillis = meeting.createdAt,
                 segments = meeting.segments,
@@ -667,7 +680,15 @@ class ProcessingService : LifecycleService() {
                 progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                 !cancelled.get()
             }
-            de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", result.tasks.size))
+            de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", rawResult.tasks.size))
+            // Namen im Protokoll gegen das Transkript prüfen (verschrieben oder erfunden, NameCanon)
+            val result = if (lang != de.protokollki.engine.Lang.DE) rawResult else runCatching {
+                val f = de.protokollki.engine.NameCanon.fixProtocol(rawResult.summary, rawResult.tasks,
+                    meeting.segments.map { it.text }, meeting.participants, meeting.speakers.map { it.name },
+                    rawResult.sensitiveTerms)
+                if (f.changed > 0) de.protokollki.engine.Timing.report("namen_protokoll", "${f.changed} korrigiert")
+                rawResult.copy(summary = f.summary, tasks = f.tasks, sensitiveTerms = f.sensitive)
+            }.getOrDefault(rawResult)
             // Erledigte Aufgaben in den Ursprungs-Besprechungen abhaken
             val dateText = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
                 .format(java.util.Date(meeting.createdAt))
