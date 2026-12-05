@@ -39,6 +39,7 @@ struct ProtokollApp: App {
                     AppDelegate.inboxEnabled = { store.settings.teamInbox }
                 }
                 .onChange(of: downloader.running) { _, running in if !running { processor.modelsReady() } }
+                .onChange(of: store.settings.appLock) { _, on in if on { lock.enabledNow() } }
                 .onOpenURL { url in nav.open(url) }
                 .tint(Theme.accent)
         }
@@ -47,7 +48,7 @@ struct ProtokollApp: App {
             case .active:
                 teams.startForegroundSync()
                 store.applyRetention()
-                if store.settings.appLock && lock.locked && !DemoMode.active { lock.unlock() }
+                if store.settings.appLock && !DemoMode.active { lock.unlockIfNeeded() }
             case .background:
                 if store.settings.appLock { lock.lock() }
                 teams.stopForegroundSync()

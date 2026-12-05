@@ -7,8 +7,20 @@ final class AppLock: ObservableObject {
     @Published private(set) var locked = true
     @Published var error: String?
     private var authenticating = false
+    /// Automatisch nur einmal nach dem Start bzw. nach der Rückkehr aus dem Hintergrund fragen.
+    /// Sonst würde ein abgebrochener Face-ID-Dialog (App kurz inaktiv, dann wieder aktiv) sofort neu erscheinen.
+    private var needsPrompt = true
 
-    func lock() { locked = true }
+    func lock() { locked = true; needsPrompt = true }
+
+    /// Sperre gerade eingeschaltet: nicht sofort aussperren, erst beim nächsten Verlassen der App
+    func enabledNow() { locked = false; needsPrompt = false; error = nil }
+
+    func unlockIfNeeded() {
+        guard locked, needsPrompt else { return }
+        needsPrompt = false
+        unlock()
+    }
 
     func unlock() {
         guard !authenticating else { return }
@@ -49,7 +61,7 @@ struct LockScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
-        .onAppear { lock.unlock() }
+        .onAppear { lock.unlockIfNeeded() }
     }
 }
 
