@@ -9,6 +9,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,8 +43,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -313,16 +315,20 @@ fun FolderDetailScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück")) } },
                 actions = {
                     IconButton(onClick = { menu = true }, modifier = Modifier.testTag("folderMenu")) { Icon(Icons.Filled.MoreVert, tr("Mehr")) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(tr("Verlauf als PDF")) }, onClick = { menu = false; exportVerlauf(ExportFormat.PDF) })
-                        DropdownMenuItem(text = { Text(tr("Verlauf als Word")) }, onClick = { menu = false; exportVerlauf(ExportFormat.DOCX) })
-                        DropdownMenuItem(text = { Text(tr("Alle Einträge als .protokoll")) }, enabled = entries.isNotEmpty(),
+                    if (menu) de.protokollki.ui.components.ActionSheet(title = folder.name, onDismiss = { menu = false },
+                        subtitle = tr(folderTypeLabel(folder.type))) {
+                        de.protokollki.ui.components.SheetSection(tr("Teilen"))
+                        de.protokollki.ui.components.SheetItem(text = { Text(tr("Verlauf als PDF")) }, onClick = { menu = false; exportVerlauf(ExportFormat.PDF) })
+                        de.protokollki.ui.components.SheetItem(text = { Text(tr("Verlauf als Word")) }, onClick = { menu = false; exportVerlauf(ExportFormat.DOCX) })
+                        de.protokollki.ui.components.SheetItem(text = { Text(tr("Alle Einträge als .protokoll")) }, enabled = entries.isNotEmpty(),
                             onClick = { menu = false; exportSammlung() })
-                        DropdownMenuItem(text = { Text(tr("Besprechungen hinzufügen")) }, onClick = { menu = false; adding = true })
-                        DropdownMenuItem(text = { Text(tr("Umbenennen")) }, onClick = { menu = false; renaming = true })
-                        DropdownMenuItem(text = { Text(if (folder.archived) tr("Aus dem Archiv holen") else tr("Archivieren")) },
+                        de.protokollki.ui.components.SheetSection(tr("Ordner"))
+                        de.protokollki.ui.components.SheetItem(text = { Text(tr("Besprechungen hinzufügen")) }, onClick = { menu = false; adding = true })
+                        de.protokollki.ui.components.SheetItem(text = { Text(tr("Umbenennen")) }, onClick = { menu = false; renaming = true })
+                        de.protokollki.ui.components.SheetItem(text = { Text(if (folder.archived) tr("Aus dem Archiv holen") else tr("Archivieren")) },
                             onClick = { menu = false; FolderStore.update(folder.id) { it.copy(archived = !it.archived) } })
-                        DropdownMenuItem(text = { Text(tr("Ordner löschen")) }, onClick = { menu = false; confirmDelete = true })
+                        de.protokollki.ui.components.SheetItem(text = { Text(tr("Ordner löschen")) }, onClick = { menu = false; confirmDelete = true },
+                            modifier = Modifier.testTag("folderDeleteItem"))
                     }
                 },
             )
@@ -482,19 +488,38 @@ private fun shareMany(context: Context, files: List<java.io.File>, subject: Stri
     context.startActivity(Intent.createChooser(send, tr("Teilen")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** Einstieg auf der Startseite: großer Knopf „Notiz einsprechen“ neben der Aufnahme und „Ordner“. */
+/**
+ * Einstieg auf der Startseite im Stil der Design-Runde (Karte wie die Suche, [HeaderPill] für „Ordner“):
+ * große Fläche „Notiz einsprechen“ neben der Aufnahme, rechts der Weg zu den Ordnern.
+ */
 @Composable
 fun NoteHomeEntry(onNote: () -> Unit, onFolders: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = onNote, modifier = Modifier.weight(1f).testTag("homeNote")) {
-            Icon(Icons.Filled.KeyboardVoice, contentDescription = null)
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        onClick = onNote,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        color = cs.primaryContainer,
+        modifier = modifier.fillMaxWidth().testTag("homeNote"),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primary),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.KeyboardVoice, contentDescription = null, tint = cs.onPrimary) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Notiz einsprechen"), style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Einfach sprechen: was beobachtet, was getan, was abgesprochen wurde."),
+                    style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             Spacer(Modifier.width(8.dp))
-            Text(tr("Notiz einsprechen"))
-        }
-        androidx.compose.material3.FilledTonalButton(onClick = onFolders, modifier = Modifier.testTag("homeFolders")) {
-            Icon(Icons.Filled.Folder, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(tr("Ordner"))
+            de.protokollki.ui.components.HeaderPill(Icons.Filled.Folder, tr("Ordner"), onClick = onFolders,
+                modifier = Modifier.testTag("homeFolders"))
         }
     }
 }

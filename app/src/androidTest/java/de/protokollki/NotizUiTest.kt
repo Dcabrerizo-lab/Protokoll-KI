@@ -163,7 +163,7 @@ class NotizUiTest {
             MeetingRepository.get(note.id)?.isBusy != true
         }
         click(hasTestTag("folderMenu"))
-        click(hasText("Ordner löschen") and hasClickAction())
+        click(hasTestTag("folderDeleteItem"))
         waitForOrDump(hasTestTag("folderDeleteConfirm"))
         assertNotNull("vor der Bestätigung noch da", FolderStore.get(folder.id))
         composeRule.onNode(hasTestTag("folderDeleteConfirm") and hasAnyAncestor(isDialog()))

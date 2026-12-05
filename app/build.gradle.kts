@@ -113,6 +113,8 @@ android {
     testOptions {
         // Für connectedAndroidTest: Systemanimationen aus (stabilere Compose-Tests)
         animationsDisabled = true
+        // Design-Screenshots (Robolectric, app/src/test/.../screenshots) brauchen Ressourcen und Schriften
+        unitTests.isIncludeAndroidResources = true
     }
 
     packaging {
@@ -131,6 +133,13 @@ android {
 kotlin { jvmToolchain(17) }
 
 tasks.withType<Test>().configureEach {
+    // Design-Screenshots nur auf Wunsch (-Ppk.shots, Workflow design-shots.yml), sonst bleiben die Unit-Tests schnell
+    if (project.hasProperty("pk.shots")) {
+        systemProperty("roborazzi.test.record", "true")
+        maxHeapSize = "4g"
+    } else {
+        exclude("**/screenshots/**")
+    }
     testLogging {
         showStandardStreams = true
         events("passed", "skipped", "failed")
@@ -163,6 +172,12 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // Design-Screenshots auf dem JVM (nur Tests, nicht in der App)
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.50.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.50.0")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 
     // Instrumentierte Tests (Emulator/Gerät): ./gradlew connectedDebugAndroidTest
     androidTestImplementation(composeBom)

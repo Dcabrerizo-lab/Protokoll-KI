@@ -1,5 +1,7 @@
 package de.protokollki.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+
 import de.protokollki.i18n.trf
 import de.protokollki.i18n.tr
 import android.Manifest
@@ -326,10 +328,16 @@ fun RecordingScreen(
                     modifier = Modifier.weight(1f),
                 )
             } else {
+                // Mittelteil scrollbar: auf kleinen Handys wurden Etiketten und Tipp sonst oben/unten abgeschnitten
+                // bzw. lagen unter den Knöpfen „Markieren/Notiz/Foto“
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val minH = maxHeight
                 Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = minH)
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -354,12 +362,17 @@ fun RecordingScreen(
                             .padding(horizontal = 24.dp),
                     )
                     Spacer(Modifier.height(24.dp))
+                    // Einstellungen dieser Aufnahme als Etiketten nebeneinander (vorher vier Zeilen untereinander)
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                     TemplatePill(
                         template = template,
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showTemplates = true },
                     )
-                    Spacer(Modifier.height(10.dp))
                     // Besprechungssprache: antippen wechselt Deutsch → Englisch → (Standardsprache) → automatisch
                     val langCode = current?.language ?: AppSettings.state.value.language
                     LanguagePill(
@@ -371,23 +384,22 @@ fun RecordingScreen(
                             current?.let { c -> MeetingRepository.update(c.id) { it.copy(language = next) } }
                         },
                     )
-                    Spacer(Modifier.height(10.dp))
                     AgendaPill(
                         agenda = agenda,
                         formal = template.isFormal,
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showAgenda = true },
                     )
-                    if (showLive && assistant.liveAgenda && agenda.isNotEmpty()) {
-                        LiveAgendaHint(agenda, coverage.indices(liveId, agenda))
-                    }
-                    OpenDecisionsPill(current)
-                    Spacer(Modifier.height(10.dp))
                     ConsentPill(
                         consent = current?.consent,
                         enabled = current != null,
                         onClick = { showConsent = true },
                     )
+                    }
+                    if (showLive && assistant.liveAgenda && agenda.isNotEmpty()) {
+                        LiveAgendaHint(agenda, coverage.indices(liveId, agenda))
+                    }
+                    OpenDecisionsPill(current)
                     RecordingComfortRow(meetingId = rec.meetingId ?: meetingId)
                     Spacer(Modifier.height(20.dp))
                     if (showLive) {
@@ -402,6 +414,7 @@ fun RecordingScreen(
                             modifier = Modifier.padding(horizontal = 40.dp),
                         )
                     }
+                }
                 }
 
                 if (rec.phoneCall) PhoneModeBanner(rec.callOnDevice)
