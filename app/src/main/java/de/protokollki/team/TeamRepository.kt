@@ -82,7 +82,7 @@ object TeamRepository {
             }
         }
         context.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, "Team-Postfach", NotificationManager.IMPORTANCE_DEFAULT))
+            .createNotificationChannel(NotificationChannel(CHANNEL, de.protokollki.i18n.tr("Team-Postfach"), NotificationManager.IMPORTANCE_DEFAULT))
         schedule(context)
     }
 
@@ -223,7 +223,8 @@ object TeamRepository {
             e.notifiedAt = last.second.optLong("sentAt")
             changed = true
             val who = e.session.memberName(last.second.optString("from"))
-            val text = if (fresh.size == 1) "${who.ifEmpty { "Neue Nachricht" }}: ${last.second.optString("text")}" else "${fresh.size} neue Nachrichten"
+            val text = if (fresh.size == 1) "${who.ifEmpty { de.protokollki.i18n.tr("Neue Nachricht") }}: ${last.second.optString("text")}"
+                else de.protokollki.i18n.trf("{0} neue Nachrichten", fresh.size)
             val open = Intent(context, de.protokollki.MainActivity::class.java).setAction(Intent.ACTION_VIEW)
                 .setData(android.net.Uri.parse("protokollki://teaminbox?t=${e.teamId}")).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val n = NotificationCompat.Builder(context, CHANNEL)

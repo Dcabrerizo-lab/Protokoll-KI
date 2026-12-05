@@ -292,7 +292,7 @@ class ProcessingService : LifecycleService() {
         expectedSpeakers: Int,
         set: de.protokollki.engine.ModelSet,
     ) {
-        if (samples.size < 16000) throw IllegalStateException(tr("Die Aufnahme ist zu kurz."))
+        if (samples.size < 16000) throw IllegalStateException(tr("Die Aufnahme ist zu kurz.") + " " + tr("Bitte mindestens einige Sekunden aufnehmen."))
         val participants = MeetingRepository.get(id)?.participants.orEmpty()
         val language = MeetingRepository.get(id)?.language ?: "de"
         // Türkisch, Arabisch: Spracherkennung nur mit dem Sprachpaket (Whisper)
@@ -566,7 +566,7 @@ class ProcessingService : LifecycleService() {
                     .format(java.util.Locale.ROOT, 100 * a.exact, 100 * a.mapped, 100 * a.coverage))
             }
         }
-        if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt."))
+        if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt.") + " " + tr("Bitte prüfen, ob das Mikrofon frei war, und näher am Handy sprechen."))
         autoTemplate(id, segments)
     }
 
@@ -708,7 +708,13 @@ class ProcessingService : LifecycleService() {
                 // Erledigt-Häkchen bei gleichem Aufgabentext beibehalten
                 val doneTexts = it.tasks.filter { t -> t.done }.map { t -> t.text }.toSet()
                 val newSummary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary
-                val newTasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
+                // Sprachnotiz: Aufgaben fest nachbereinigen (NoteDoc.cleanTasks, wortgleich mit dem PC)
+                // und Aufgaben, die ausdrücklich im Diktat stehen („Bitte … anrufen“, „… muss … werden“), fest übernehmen
+                val rawTasks = if (meeting.isNote) de.protokollki.engine.NoteDoc.cleanTasks(de.protokollki.engine.NoteDoc.withDictated(
+                    result.tasks, de.protokollki.engine.NoteDoc.dictatedTasks(meeting.segments.map { s -> s.text },
+                        java.time.Instant.ofEpochMilli(meeting.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
+                else result.tasks
+                val newTasks = rawTasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
                 val (sum, tasks) = if (keepEdits) de.protokollki.data.ManualEdit.keepEdited(it, newSummary, newTasks)
                 else newSummary to newTasks
                 it.copy(

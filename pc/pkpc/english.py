@@ -507,7 +507,8 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
 
     model = gen.model
     ctx = model.context_size
-    summary_max, notes_max, tasks_max = min(2600, ctx // 3), min(1000, ctx // 5), min(1400, ctx // 4)
+    from .notiz import MAX_TOKENS as NOTE_MAX
+    summary_max, notes_max, tasks_max = min(NOTE_MAX if note_rule else 2600, ctx // 3), min(1000, ctx // 5), min(1400, ctx // 4)
     budget = max(1500, ctx - (summary_max + 900 + model.count_tokens(head)))
     chunks = gen.chunk(lines, budget)
     steps = (len(chunks) if len(chunks) > 1 and want_summary else 0) + (1 if want_summary else len(chunks))
@@ -523,7 +524,11 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name)
     else:
         extras = extra_rules(bool(agenda) and not sections, bool(open_tasks), "ALLGEMEIN")
-    s_grammar = english_keys(g.sections_grammar(sections)) if sections else SUMMARY_GRAMMAR
+    if sections and note_rule:
+        from .notiz import limit_grammar
+        s_grammar = english_keys(limit_grammar(g.sections_grammar(sections)))
+    else:
+        s_grammar = english_keys(g.sections_grammar(sections)) if sections else SUMMARY_GRAMMAR
     t_grammar = TASKS_GRAMMAR
     if gen.compact_json:
         s_grammar, t_grammar = g.compact(s_grammar), g.compact(t_grammar)

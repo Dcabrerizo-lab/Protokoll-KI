@@ -180,7 +180,7 @@ fun MindMapView(
                     Modifier
                         .fillMaxSize()
                         .clipToBounds()
-                        .semantics { contentDescription = "Mindmap des Protokolls" }
+                        .semantics { contentDescription = tr("Mindmap des Protokolls") }
                         .onSizeChanged {
                             viewport = it
                             if (!fitted) { fit(); fitted = true }
@@ -276,19 +276,18 @@ fun MindMapView(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     IconButton(onClick = {
                         zoomBy(1.3f, Offset(viewport.width / 2f, viewport.height / 2f))
-                    }) { Icon(Icons.Filled.Add, contentDescription = "Vergrößern") }
+                    }) { Icon(Icons.Filled.Add, contentDescription = tr("Vergrößern")) }
                     IconButton(onClick = {
                         zoomBy(1 / 1.3f, Offset(viewport.width / 2f, viewport.height / 2f))
-                    }) { Icon(Icons.Filled.Remove, contentDescription = "Verkleinern") }
+                    }) { Icon(Icons.Filled.Remove, contentDescription = tr("Verkleinern")) }
                     IconButton(onClick = { fit() }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Ansicht zurücksetzen")
+                        Icon(Icons.Filled.Refresh, contentDescription = tr("Ansicht zurücksetzen"))
                     }
                 }
             }
         }
         Text(
-            "Verschieben mit einem Finger, zoomen mit zwei Fingern oder Doppeltippen. " +
-                "Punkte mit ▶ springen zur Stelle in der Aufnahme.",
+            tr("Verschieben mit einem Finger, zoomen mit zwei Fingern oder Doppeltippen. Punkte mit ▶ springen zur Stelle in der Aufnahme."),
             style = typo.bodySmall,
             color = cs.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

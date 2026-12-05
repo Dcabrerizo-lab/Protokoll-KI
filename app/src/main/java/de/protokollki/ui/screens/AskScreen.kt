@@ -407,7 +407,7 @@ private fun AnswerCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("KI-Antwort", style = MaterialTheme.typography.titleSmall, color = cs.primary)
+                Text(tr("KI-Antwort"), style = MaterialTheme.typography.titleSmall, color = cs.primary)
             }
             Spacer(Modifier.height(10.dp))
             if (answer.isNotBlank()) {

@@ -6,6 +6,9 @@ kaputter Export, Löschfrist löscht falsch, Freigabe/Schwärzen gibt Daten prei
 
 Stand: Branch `abnahme` (von `integration` a6b1250), 05.12.2026.
 
+Ergänzend vor jeder fertigen Version: die **Vertriebsreife-Prüfung** ([vertriebsreife.md](vertriebsreife.md)) für
+alles, was hier nicht automatisch geprüft wird (Texte, Laien-Bedienbarkeit, Randfälle, Recht/Lizenzen).
+
 ## 1. Ablauf einer Abnahme
 
 | Schritt | Was | Wie starten | Dauer | Muss grün sein |

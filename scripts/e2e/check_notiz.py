@@ -40,6 +40,11 @@ def main() -> int:
         ok(k.lower() in text.lower(), f"Stichwort „{k}“ im Vermerk")
     tasks = m.get("tasks") or []
     ok(len(tasks) >= exp["min_tasks"], f"Aufgaben/Wiedervorlagen: {len(tasks)} ({'; '.join(t.get('text', '') for t in tasks)})")
+    junk = [t.get("text", "") for t in tasks if "verantwortlich" in t.get("text", "").lower()
+            or t.get("text", "").lower().startswith(("abgesprochen", "es wurde vereinbart"))]
+    ok(not junk, f"Aufgaben ohne Zusätze/Füllphrasen: {junk or 'ja'}")
+    generic = [t.get("owner") for t in tasks if str(t.get("owner", "")).lower().startswith(("person ", "sprecher"))]
+    ok(not generic, f"keine Platzhalter-Verantwortlichen: {generic or 'ja'}")
     ok(0 < secs <= LIMIT_S, f"fertig {secs:.0f} s nach Ende der Aufnahme (Grenze {LIMIT_S} s)")
     return 1 if bad else 0
 

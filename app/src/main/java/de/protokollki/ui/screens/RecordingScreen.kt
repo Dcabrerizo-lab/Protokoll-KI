@@ -1,6 +1,8 @@
 package de.protokollki.ui.screens
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 
 import de.protokollki.i18n.trf
 import de.protokollki.i18n.tr
@@ -95,6 +97,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
@@ -263,6 +266,9 @@ fun RecordingScreen(
 
     BackHandler { onBack() }   // Aufnahme läuft im Hintergrund weiter
 
+    val bigFont = LocalDensity.current.fontScale >= 1.5f
+    // Querformat/niedrige Fenster: kleinere Uhr und weniger Abstand, damit Uhr und Knöpfe sich nicht überdecken
+    val lowHeight = LocalConfiguration.current.screenHeightDp < 480
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -292,6 +298,8 @@ fun RecordingScreen(
                     tr("Neue Aufnahme"),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 RecordingBriefingButton(current)   // Vorbereitung „Für die nächste Sitzung“ (AssistantUi.kt)
@@ -304,15 +312,21 @@ fun RecordingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Filled.Lock, contentDescription = null,
+                        Icons.Filled.Lock, contentDescription = if (bigFont) tr("Nur auf diesem Gerät") else null,
                         tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(12.dp),
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        tr("Nur auf diesem Gerät"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.8f),
-                    )
+                    // Ab 150 % Schrift nur das Schloss: sonst verdrängte das Etikett den Titel
+                    // (ein Buchstabe pro Zeile) und schob „Fertig“ aus dem Bild
+                    if (!bigFont) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            tr("Nur auf diesem Gerät"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
@@ -332,6 +346,7 @@ fun RecordingScreen(
                 // bzw. lagen unter den Knöpfen „Markieren/Notiz/Foto“
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val minH = maxHeight
+                val narrow = maxWidth < 360.dp
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -342,11 +357,16 @@ fun RecordingScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     StatusPill(active = rec.active, paused = rec.paused)
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(if (lowHeight) 8.dp else 20.dp))
+                    // Uhr wächst höchstens bis 130 % mit der Systemschrift (bei 200 % brach „00:10:04“ sonst um)
+                    val fs = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+                    val clockBase = if (lowHeight) 44f else if (narrow) 52f else 64f
                     Text(
                         formatClock(rec.elapsedMs),
                         color = Color.White,
-                        fontSize = 64.sp,
+                        fontSize = (clockBase * fs.coerceAtMost(1.3f) / fs).sp,
+                        maxLines = 1,
+                        softWrap = false,
                         fontWeight = FontWeight.Light,
                         style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
                     )
@@ -407,7 +427,7 @@ fun RecordingScreen(
                         CaptionsEntry()   // Vollbild-Untertitel (CaptionsScreen.kt)
                     } else {
                         Text(
-                            tr("Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden."),
+                            tr("Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center,
@@ -419,10 +439,11 @@ fun RecordingScreen(
 
                 if (rec.phoneCall) PhoneModeBanner(rec.callOnDevice)
                 // Markieren (lang drücken: mit Notiz), Notiz und Foto zur aktuellen Stelle
-                Row(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // FlowRow: bei großer Schrift auf schmalen Handys lag „Foto“ sonst außerhalb des Bildes
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MarkButton(
                         count = rec.highlights.size,
@@ -440,7 +461,7 @@ fun RecordingScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, bottom = 36.dp, top = 8.dp),
+                        .padding(start = 24.dp, end = 24.dp, bottom = if (lowHeight) 8.dp else 36.dp, top = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.Top,
                 ) {
@@ -643,6 +664,17 @@ private fun Waveform(levels: List<Float>, paused: Boolean, modifier: Modifier = 
     }
 }
 
+/** Beschriftung der Bedienknöpfe wächst höchstens bis 130 % mit (bei 200 % brach „Pause“ sonst in „Paus/e“ um). */
+@Composable
+private fun cappedLabel(style: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle {
+    val fs = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+    val cap = fs.coerceAtMost(1.3f) / fs
+    return style.copy(
+        fontSize = if (style.fontSize.isUnspecified) style.fontSize else style.fontSize * cap,
+        lineHeight = if (style.lineHeight.isUnspecified) style.lineHeight else style.lineHeight * cap,
+    )
+}
+
 @Composable
 private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -662,7 +694,8 @@ private fun RoundControl(icon: ImageVector, label: String, enabled: Boolean, onC
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
+        Text(label, style = cappedLabel(MaterialTheme.typography.labelMedium), color = Color.White.copy(alpha = 0.75f),
+            maxLines = 1, softWrap = false)
     }
 }
 
@@ -760,7 +793,8 @@ private fun StopControl(enabled: Boolean, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(tr("Fertig"), style = MaterialTheme.typography.labelLarge, color = Color.White)
+        Text(tr("Fertig"), style = cappedLabel(MaterialTheme.typography.labelLarge), color = Color.White,
+            maxLines = 1, softWrap = false)
     }
 }
 

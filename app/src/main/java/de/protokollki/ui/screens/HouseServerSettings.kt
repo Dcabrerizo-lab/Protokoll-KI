@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.protokollki.i18n.tr
 import de.protokollki.transfer.HouseServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,19 +54,17 @@ fun HouseServerGroup() {
         reachable = if (cfg?.enabled == true) withContext(Dispatchers.IO) { HouseServer.isReady() } else null
     }
 
-    SettingsGroup("Hausserver (optional)") {
+    SettingsGroup(tr("Hausserver (optional)")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val c = cfg
             if (c == null) {
                 Text(
-                    "Hat Ihre Einrichtung einen eigenen Protokoll-KI-Server, kann das Handy Aufnahmen im " +
-                        "Hausnetz dorthin schicken: schneller und genauer, die Daten bleiben im Haus. " +
-                        "Ohne Server wertet das Handy wie gewohnt selbst aus.",
+                    tr("Hat Ihre Einrichtung einen eigenen Protokoll-KI-Server, kann das Handy Aufnahmen im Hausnetz dorthin schicken: schneller und genauer, die Daten bleiben im Haus. Ohne Server wertet das Handy wie gewohnt selbst aus."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "QR-Code auf der Verwaltungsseite des Servers mit der Kamera scannen oder den Link hier einfügen:",
+                    tr("QR-Code auf der Verwaltungsseite des Servers mit der Kamera scannen oder den Link hier einfügen:"),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
@@ -78,7 +77,7 @@ fun HouseServerGroup() {
                 if (parsed != null && parsed.code.isBlank()) {
                     OutlinedTextField(
                         value = code, onValueChange = { v -> code = v.filter { it.isDigit() }.take(6) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Kopplungscode") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Kopplungscode")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(16.dp),
                     )
@@ -93,23 +92,23 @@ fun HouseServerGroup() {
                                     val l = HouseServer.parseLink(link)
                                     HouseServer.pair(l, if (l.code.isBlank()) code else l.code)
                                     null
-                                }.getOrElse { it.message ?: "Kopplung fehlgeschlagen" }
+                                }.getOrElse { e -> e.message?.let { tr(it) } ?: tr("Kopplung fehlgeschlagen") }
                             }
                             busy = false
                             if (message == null) link = ""
                         }
                     },
-                ) { Text(if (busy) "Kopple …" else "Koppeln") }
+                ) { Text(if (busy) tr("Kopple …") else tr("Koppeln")) }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(c.name.ifBlank { "Hausserver" }, style = MaterialTheme.typography.titleMedium)
+                        Text(c.name.ifBlank { tr("Hausserver") }, style = MaterialTheme.typography.titleMedium)
                         Text(
                             when {
-                                !c.enabled -> "Nur Handy: Der Server wird nicht genutzt."
-                                reachable == true -> "Automatisch: Server erreichbar, neue Aufnahmen werden dort ausgewertet."
-                                reachable == false -> "Automatisch: Server gerade nicht erreichbar, das Handy wertet selbst aus."
-                                else -> "Automatisch: prüfe Verbindung …"
+                                !c.enabled -> tr("Nur Handy: Der Server wird nicht genutzt.")
+                                reachable == true -> tr("Automatisch: Server erreichbar, neue Aufnahmen werden dort ausgewertet.")
+                                reachable == false -> tr("Automatisch: Server gerade nicht erreichbar, das Handy wertet selbst aus.")
+                                else -> tr("Automatisch: prüfe Verbindung …")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -119,10 +118,9 @@ fun HouseServerGroup() {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Auch unterwegs über 4G/5G", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("Auch unterwegs über 4G/5G"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Braucht eine VPN-Verbindung ins Hausnetz (z. B. WireGuard der FritzBox). " +
-                                "Eine Stunde Aufnahme sind rund 15 MB Datenvolumen (komprimiert gesendet).",
+                            tr("Braucht eine VPN-Verbindung ins Hausnetz (z. B. WireGuard der FritzBox). Eine Stunde Aufnahme sind rund 15 MB Datenvolumen (komprimiert gesendet)."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -131,12 +129,11 @@ fun HouseServerGroup() {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Geschützter Modus" + if (c.group.isNotBlank()) " (${c.group})" else "",
+                        Text(tr("Geschützter Modus") + if (c.group.isNotBlank()) " (${c.group})" else "",
                             style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (c.groupProtected) "Dieses Handy gehört zu einem Gremium: immer geschützt."
-                            else "Für vertrauliche Gremien wie MAV oder Betriebsrat: Das Ergebnis kommt mit einem " +
-                                "Schlüssel verschlüsselt zurück, den nur dieses Handy kennt. Der Server speichert nichts.",
+                            if (c.groupProtected) tr("Dieses Handy gehört zu einem Gremium: immer geschützt.")
+                            else tr("Für vertrauliche Gremien wie MAV oder Betriebsrat: Das Ergebnis kommt mit einem Schlüssel verschlüsselt zurück, den nur dieses Handy kennt. Der Server speichert nichts."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -145,12 +142,20 @@ fun HouseServerGroup() {
                         onCheckedChange = { HouseServer.setProtectedMode(it) })
                 }
                 Text(
-                    "Bei jeder Auswertung prüft die App selbst, ob der Server erreichbar ist. Ist die " +
-                        "Verbindung zu langsam oder lange weg, rechnet das Handy automatisch selbst. Schalter aus = immer nur am Handy.",
+                    tr("Bei jeder Auswertung prüft die App selbst, ob der Server erreichbar ist. Ist die Verbindung zu langsam oder lange weg, rechnet das Handy automatisch selbst. Schalter aus = immer nur am Handy."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = { HouseServer.unpair() }) { Text("Entkoppeln") }
+                // Entkoppeln nur nach Rückfrage: erneutes Koppeln braucht einen neuen Code der Verwaltung
+                var confirmUnpair by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { confirmUnpair = true }) { Text(tr("Entkoppeln")) }
+                if (confirmUnpair) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { confirmUnpair = false },
+                    title = { Text(tr("Hausserver entkoppeln?")) },
+                    text = { Text(tr("Das Handy wertet danach wieder selbst aus. Zum erneuten Koppeln brauchen Sie einen neuen QR-Code von der Verwaltungsseite des Servers.")) },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmUnpair = false; HouseServer.unpair() }) { Text(tr("Entkoppeln")) } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmUnpair = false }) { Text(tr("Abbrechen")) } },
+                )
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         }

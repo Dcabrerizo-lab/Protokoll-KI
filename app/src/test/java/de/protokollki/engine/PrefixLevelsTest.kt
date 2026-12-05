@@ -52,4 +52,25 @@ class PrefixLevelsTest {
         assertTrue("echter Prompt beginnt mit dem vorberechneten Anfang", user.startsWith(fixed))
         assertEquals(2, LlmPrewarm.jobs(english = true, tasksOnly = true).size)
     }
+
+    @Test
+    fun notizHatDritteStufeMitRegeln() {
+        val fixed = ProtocolGenerator.fixedPart(ProtocolGenerator.SUMMARY_PROMPT,
+            ProtocolGenerator.extraRules(false, false, ProtocolTemplate.ALLGEMEIN))
+        val t = NoteDoc.template("PFLEGE")
+        val rules = listOfNotNull(ProtocolGenerator.customRule(t), NoteDoc.RULE).joinToString("\n\n")
+        val l = levels(ProtocolGenerator.cacheLevels(ProtocolGenerator.noteCachePrefix(fixed, rules)))
+        assertEquals(3, l.size)
+        assertEquals(levels(ProtocolGenerator.cacheLevels(fixed)), l.take(2))
+        assertEquals("$fixed\n\n$rules", l[2])
+        // Der echte Notiz-Prompt beginnt mit allen drei Stufen
+        val user = ProtocolGenerator.SUMMARY_PROMPT.format(ProtocolGenerator.extraRules(false, false),
+            ProtocolGenerator.templateHead(rules, "Notiz: X"), "Transkript:\n[0] A: b")
+        for (s in l) assertTrue(user.startsWith(s))
+        // Vorberechnung trifft genau diese Stufen
+        val job = LlmPrewarm.jobs(english = false, tasksOnly = false, branche = "PFLEGE")
+        assertEquals(2, job.size)
+        assertEquals(ProtocolGenerator.cacheLevels(ProtocolGenerator.noteCachePrefix(fixed, rules)), job[1].levels)
+        assertTrue(job[1].user.startsWith(l[2] + "\n\n"))
+    }
 }

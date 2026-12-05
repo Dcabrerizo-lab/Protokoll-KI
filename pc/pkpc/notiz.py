@@ -63,18 +63,26 @@ _KINDS = {
 }
 _KEYS = {"PFLEGE": "pflege", "SOZIAL": "sozial", "MEDIZIN": "medizin"}
 
+# Bewusst kurze Ausgabe: die Antwortlänge bestimmt am Handy fast die ganze Rechenzeit.
 RULE = ("Sprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). "
-        "Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und "
-        "ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den "
-        "Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende "
-        "Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht "
-        "in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. "
-        "\"beschluesse\" und \"offene_punkte\": meist leere Liste.")
+        "Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. "
+        "\"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. "
+        "Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" "
+        "(Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). "
+        "Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. "
+        "\"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". "
+        "\"beschluesse\" und \"offene_punkte\": leere Liste.")
 
-RULE_EN = ("Voice note: one professional dictated this note alone (not a meeting). Write a factual "
-           "documentation entry in the third person, without opinions or guesses. \"summary\": one or two sentences. Tasks "
-           "and follow-ups go into \"tasks\"; the owner is the speaker unless someone else is named. \"decisions\" and "
-           "\"open_points\": usually empty lists.")
+RULE_EN = ("Voice note: one professional dictated this note alone (not a meeting). "
+           "Write a factual documentation entry in the third person, without opinions or guesses. "
+           "\"summary\": one or two sentences. At most three brief points per section. "
+           "Every request, every \"must\" or \"should\" and every follow-up in the dictation is a task in \"tasks\" "
+           "(example: \"Please call the GP by Monday\" gives \"Call GP\", due \"Monday\"). "
+           "Things already done belong only in the entry. The task text names only the activity, without the owner. "
+           "Owner: only an explicitly named person, otherwise \"open\". "
+           "\"decisions\" and \"open_points\": empty lists.")
+
+MAX_TOKENS = 1000       # Höchstlänge der Antwort einer Notiz; ein kurzer Vermerk braucht meist unter 400
 
 
 def kind_for(branche: str) -> Kind:
@@ -331,3 +339,229 @@ class FolderStore:
         with self.lock:
             self.folders = []
             self._write()
+
+
+# ---------------------------------------------------------------- Nachbereinigung der Aufgaben (wie NoteDoc.kt)
+
+_LETTERS = "A-Za-zÄÖÜäöüß"
+_RESP = re.compile(r"\s*\((?:mit\s+)?(?:verantwortlich|zuständig|responsible|owner)\s*:[^)]*(?:\)|$)", re.I)
+_RESP_TAIL = re.compile(r"\s*[,;]\s*(?:verantwortlich|zuständig|responsible|owner)\s*:.*$", re.I)
+_FILLER = re.compile(r"^(?:es\s+(?:wurde|ist)\s+(?:vereinbart|abgesprochen|besprochen|festgelegt)|"
+                     r"(?:abgesprochen|vereinbart|festgelegt)\s+(?:werden|wurde|wird|ist)|it\s+was\s+agreed)\s*,?\s*(?:dass|that)\s+",
+                     re.I)
+_FILLER_LABEL = re.compile(r"^(?:absprache|vereinbarung|vereinbart|abgesprochen)\s*:\s*", re.I)
+_BITTE = re.compile(r"(?:^|(?<=\s))bitte\s+", re.I)
+_PASSIVE_END = re.compile(r"\s+(?:wird|werden)$", re.I)
+_ARTICLE = re.compile(r"^(?:der|die|das|den|dem)\s+(?=[A-ZÄÖÜ])")
+_GENERIC_OWNER = re.compile(r"^(?:person|sprecher|sprecherin|speaker)\s*\d+$", re.I)
+_NON_LETTERS = re.compile(f"[^{_LETTERS}]+")
+_DONE_WORDS = {"erledigt", "durchgeführt", "gegeben", "verabreicht", "gemacht", "erfolgt", "gewechselt", "kontrolliert",
+               "gemessen", "aufgetragen", "gekühlt", "umgelagert", "eingecremt", "informiert", "angerufen", "done",
+               "completed"}
+_PAST_AUX = {"wurde", "wurden", "ist", "sind", "habe", "hat", "haben", "bereits", "schon", "was", "were", "has", "have",
+             "already"}
+_OPEN_WORDS = {"wird", "werden", "soll", "sollen", "muss", "müssen", "bitte", "bis", "will", "should", "must"}
+_SEPARABLE = ["zurück", "weiter", "nach", "fest", "auf", "aus", "bei", "ein", "mit", "vor", "her", "hin", "ab", "an",
+              "um", "zu"]
+
+
+def _words(s: str) -> list[str]:
+    return [w for w in _NON_LETTERS.split(s.lower()) if w]
+
+
+def reports_done(text: str) -> bool:
+    """Berichtet der Text Erledigtes („Blutdruck wurde gemessen“, „… (erledigt)“)?"""
+    if "(erledigt)" in text.lower():
+        return True
+    w = _words(text)
+    if any(x in _OPEN_WORDS for x in w):
+        return False
+    return any(x in _PAST_AUX for x in w) and any(x in _DONE_WORDS for x in w)
+
+
+def infinitive(word: str) -> str:
+    """Partizip am Satzende in den Infinitiv („repariert“ → „reparieren“, „nachbestellt“ → „nachbestellen“)."""
+    if len(word) < 4:
+        return word
+    if word.endswith("iert"):
+        return word[:-1] + "en"
+
+    def drop_ge(b: str) -> str:
+        if b.startswith("ge") and len(b) > 5:
+            return b[2:]
+        pre = next((x for x in _SEPARABLE if b.startswith(x + "ge") and len(b) > len(x) + 4), None)
+        return b if pre is None else pre + b[len(pre) + 2:]
+    if word.endswith("en"):
+        return drop_ge(word)
+    if word.endswith("et"):
+        base = word[:-2]
+    elif word.endswith("t"):
+        base = word[:-1]
+    else:
+        return word
+    base = drop_ge(base)
+    return base + "n" if base.endswith("er") or base.endswith("el") else base + "en"
+
+
+def clean_task(t):
+    """Eine Aufgabe bereinigen; None = keine Aufgabe (Erledigtes, zu kurz)."""
+    s = _RESP.sub("", t.text.strip())
+    s = _RESP_TAIL.sub("", s).strip().rstrip(".").strip()
+    clause = False
+    f = _FILLER.match(s)
+    if f:
+        s, clause = s[f.end():], True
+    else:
+        s = _FILLER_LABEL.sub("", s)
+    if not clause and reports_done(s):
+        return None
+    s = _BITTE.sub("", s)
+    if clause:
+        s = _ARTICLE.sub("", _PASSIVE_END.sub("", s.strip()))
+        i = s.rfind(" ")
+        last = s[i + 1:]
+        if i > 0 and last and all(c.islower() for c in last):
+            s = s[:i + 1] + infinitive(last)
+    s = s.strip()
+    if len([w for w in s.split(" ") if w]) < 2:
+        return None
+    s = s[0].upper() + s[1:]
+    owner = t.owner.strip()
+    if not owner or _GENERIC_OWNER.match(owner):
+        owner = "offen"
+    return replace(t, text=s, owner=owner)
+
+
+def clean_tasks(tasks: list) -> list:
+    """Aufgaben einer Notiz nach dem Sprachmodell bereinigen (wortgleich mit NoteDoc.cleanTasks): Zusätze wie
+    „(verantwortlich: Person 1)“ und Füllphrasen entfernen, Erledigtes verwerfen, „Person 1“ → „offen“, Fristen bleiben."""
+    out, seen = [], set()
+    for t in tasks:
+        c = clean_task(t)
+        if c is not None and c.text.lower() not in seen:
+            seen.add(c.text.lower())
+            out.append(c)
+    return out
+
+
+# ---------------------------------------------------------------- Ausgabeform der Notiz (wie NoteDoc.limitGrammar)
+
+def limit_grammar(grammar: str) -> str:
+    """Grammatik einer Notiz begrenzen: nur die Vorlagenabschnitte, je Abschnitt höchstens drei Punkte, höchstens
+    sechs Aufgaben, Beschlüsse und offene Punkte leer (kleine Modelle wiederholen sonst Punkte bis zur Längengrenze)."""
+    def line(s: str) -> str:
+        if s.startswith("themen ::="):
+            return s.replace(r' (",\n    " thema)*', "")
+        if s.startswith("punktliste ::="):
+            return s.replace(")* ", "){0,2} ")
+        if s.startswith("tasks ::="):
+            return s.replace(")* ", "){0,5} ")
+        if s.startswith("strlist ::="):
+            return s.replace(")* ", "){0,3} ")
+        if s.startswith("root ::="):
+            return (s.replace(r'\"beschluesse\": " strlist', r'\"beschluesse\": " "[]"')
+                    .replace(r'\"offene_punkte\": " strlist', r'\"offene_punkte\": " "[]"'))
+        return s
+    return "\n".join(line(s) for s in grammar.split("\n"))
+
+
+# ---------------------------------------------------------------- Aufgaben aus dem Diktat (wie NoteDoc.dictatedTasks)
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_MODALS = {"muss", "müssen", "soll", "sollen", "sollte", "sollten"}
+_LEAD = {"ich", "wir", "man", "sie", "er", "es", "noch", "auch", "unbedingt", "dringend", "außerdem", "bitte", "dann",
+         "und"}
+_NEGATION = {"nicht", "kein", "keine", "keinen", "nichts"}
+_AUX = {"sind", "ist", "war", "waren", "wird", "werden", "hat", "haben"}
+_DUE_WORDS = {"montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag", "morgen", "übermorgen"}
+_DUE_LEAD = {"bis", "spätestens", "am", "zum", "kommenden", "nächsten"}
+_ARTICLES = {"der", "die", "das", "den", "dem"}
+_FILLER_WORDS = {"außerdem", "dann", "und", "noch", "auch", "also", "heute"}
+_SELF = {"ich", "wir", "man"}
+_COMMON = {"bitte", "werden", "sollen", "müssen", "wiedervorlage"}
+
+
+def _verb_like(w: str) -> bool:
+    return bool(w) and all(c.isalpha() and c.islower() for c in w) and w.endswith(("en", "ern", "eln"))
+
+
+def _strip_article(ws: list[str]) -> list[str]:
+    return ws[1:] if len(ws) >= 2 and ws[0].lower() in _ARTICLES and ws[1][0].isupper() else ws
+
+
+def dictated_task(sentence: str):
+    """Eine Aufgabe aus einem Satz des Diktats („Bitte bis Montag den Hausarzt anrufen.“) als (Text, Frist), sonst None."""
+    clauses = [[w for w in c.split(" ") if w] for c in sentence.strip().rstrip(".!?").split(",")]
+    for ci, ws in enumerate(clauses):
+        if not ws:
+            continue
+        if ws[0].lower() == "wiedervorlage":
+            if len(ws) < 2:
+                return None
+            text = " ".join(ws)
+            return text[0].upper() + text[1:], " ".join(ws[1:])
+        k = next((i for i, w in enumerate(ws) if w.lower() == "bitte" or w.lower() in _MODALS), -1)
+        if k < 0:
+            continue
+        body = ws[k + 1:]
+        if not body or not _verb_like(body[-1]) or any(w.lower() in _NEGATION for w in body):
+            return None
+        # „muss/soll“: nur Passiv oder eigene Aufgabe („ich muss …“), nicht über die Klientin („Sie muss viel trinken“)
+        subject = [w for w in ws[:k] if w.lower() not in _FILLER_WORDS and w.lower() not in _DUE_WORDS
+                   and w.lower() not in _DUE_LEAD]
+        if ws[k].lower() != "bitte" and body[-1] != "werden" and any(w.lower() not in _SELF for w in subject):
+            return None
+        # Passiv mit Gegenstand vor dem Modalverb („Das Rezept muss … abgeholt werden“): Gegenstand voranstellen
+        if ws[k].lower() != "bitte" and body[-1] == "werden":
+            body = _strip_article(subject) + body
+        while body and body[0].lower() in _LEAD:
+            body = body[1:]
+        if len(body) >= 2 and body[-1] == "werden":
+            body = body[:-1]
+            if all(c.islower() for c in body[-1]):
+                body = body[:-1] + [infinitive(body[-1])]
+        due = next((w for w in ws[:k] if w.lower() in _DUE_WORDS), "offen")
+        d = next((i for i, w in enumerate(body) if w.lower() in _DUE_WORDS), -1)
+        if d >= 0:
+            due = body[d]
+            start = d
+            while start > 0 and body[start - 1].lower() in _DUE_LEAD:
+                start -= 1
+            body = body[:start] + body[d + 1:]
+        body = _strip_article(body)
+        if len(body) < 2 and ci > 0:
+            prev = clauses[ci - 1]
+            j = next((i for i, w in enumerate(prev) if w.lower() in _AUX), -1)
+            if j > 0:
+                body = _strip_article(prev[:j]) + body
+        if len(body) < 2:
+            return None
+        text = " ".join(body)
+        return text[0].upper() + text[1:], due
+    return None
+
+
+def dictated_tasks(texts: list[str], meeting_date) -> list:
+    """Aufgaben, die im Diktat ausdrücklich stehen (Sätze mit „bitte“, „muss“, „soll“, „Wiedervorlage“); Frist
+    aufgelöst wie im Protokoll, verantwortlich „offen“ (wortgleich mit NoteDoc.dictatedTasks)."""
+    from .dates import resolve
+    from .model import TaskItem
+    out = []
+    for ref, text in enumerate(texts):
+        for s in _SENTENCE_END.split(text):
+            r = dictated_task(s)
+            if r is not None:
+                out.append(TaskItem(r[0], "offen", resolve(r[1], meeting_date), ref=ref))
+    return out
+
+
+def with_dictated(tasks: list, dictated: list) -> list:
+    """Aufgaben aus dem Diktat zuerst; eine Aufgabe des Modells fällt weg, wenn eine Diktat-Aufgabe sie abdeckt (alle
+    ihre Stichwörter oder mindestens zwei davon gleich)."""
+    def keys(s: str) -> set[str]:
+        return {w for w in _words(s) if len(w) >= 5 and w not in _DUE_WORDS and w not in _COMMON}
+    dk = [keys(t.text) for t in dictated]
+
+    def covered(k: set[str]) -> bool:
+        return bool(k) and any(k <= d or len(d & k) >= 2 for d in dk)
+    return dictated + [t for t in tasks if not covered(keys(t.text))]

@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object RuTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.ru()); putAll(NotizTexts.ru()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.ru()); putAll(NotizTexts.ru()); putAll(VertriebTexts.ru()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Зафиксировать согласие",
@@ -511,7 +511,7 @@ internal object RuTexts {
         "Diesen Text gleich vorlesen:" to "Сейчас прочитайте этот текст вслух:",
         "Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät." to "Чтобы запомнить голос, приложению нужен доступ к микрофону. Запись остаётся на этом устройстве.",
         "App-Einstellungen öffnen" to "Открыть настройки приложения",
-        "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand." to "Тихое место, смартфон на обычном расстоянии для разговора.",
+        "Ruhige Umgebung, Handy in normalem Gesprächsabstand." to "Тихое место, смартфон на обычном расстоянии для разговора.",
         "Stimmprofil wird erstellt …" to "Создаётся голосовой профиль …",
         "Stimme von {0} gespeichert" to "Голос {0} сохранён",
         "{0} wird in neuen Besprechungen automatisch erkannt." to "{0} будет автоматически узнаваться в новых встречах.",
@@ -820,7 +820,7 @@ internal object RuTexts {
         "Minimieren" to "Свернуть",
         "Neue Aufnahme" to "Новая запись",
         "Nur auf diesem Gerät" to "Только на этом устройстве",
-        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden." to "Совет: положите смартфон посередине между участниками.",
+        "Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden." to "Совет: положите смартфон посередине между участниками.",
         "Fortsetzen" to "Продолжить",
         "Aufnahme verwerfen?" to "Удалить запись?",
         "Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden." to "Сделанная запись будет удалена без возможности восстановления.",
@@ -839,7 +839,7 @@ internal object RuTexts {
         "Überspringen" to "Пропустить",
         "Los geht's" to "Начнём",
         "Besprechung aufnehmen.\nProtokoll erhalten." to "Запишите встречу.\nПолучите протокол.",
-        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone." to "Транскрипт с говорящими, резюме или дословный протокол и список задач – создаётся автоматически прямо на вашем смартфоне.",
+        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy." to "Транскрипт с говорящими, резюме или дословный протокол и список задач – создаётся автоматически прямо на вашем смартфоне.",
         "100 % offline" to "100 % офлайн",
         "Ihre Gespräche verlassen nie das Gerät." to "Ваши разговоры никогда не покидают устройство.",
         "So funktioniert's" to "Как это работает",

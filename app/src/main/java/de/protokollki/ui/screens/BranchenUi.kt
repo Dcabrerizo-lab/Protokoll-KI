@@ -252,8 +252,8 @@ fun BranchenVersionActions(m: Meeting, v: MeetingVersion) {
                                 val due = Branchenarbeit.prevWorkday(Branchenarbeit.meetingDate(m).plusMonths(months.toLong()))
                                 val who = v.role.trim()
                                 val task = TaskItem(
-                                    if (who.isNotEmpty()) "Nächsten Verlaufsbericht für $who an den Kostenträger senden"
-                                    else "Nächsten Verlaufsbericht an den Kostenträger senden",
+                                    if (who.isNotEmpty()) trf("Nächsten Verlaufsbericht für {0} an den Kostenträger senden", who)
+                                    else tr("Nächsten Verlaufsbericht an den Kostenträger senden"),
                                     "offen", Branchenarbeit.fmt(due), id = id, edited = true,
                                 )
                                 MeetingRepository.update(m.id) { Branchenarbeit.adoptTasks(it, listOf(task)) }
