@@ -23,9 +23,9 @@ import java.math.RoundingMode
  *    [GEWICHT_OHNE] × Gewinn ohne Prompt > 0). Sonst bleibt der Satz.
  *
  * Messung (scripts/bench/fach_handy_mess.py: Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes
- * Encoder-Fenster; Python-Nachbau dieser Regel): klar 88,6 → 96,7 %, Lärm 82,6 → 93,9 %, kein richtiger
- * Begriff verloren, 2 von 600 normalen Sätzen geändert (beide schon falsch erkannt; ohne Prompt und
- * Schutzregeln: 94,2 / 90,5 %).
+ * Encoder-Fenster; Python-Nachbau dieser Regel): klar 88,2 → 97,4 %, Lärm 82,4 → 94,4 %, kein richtiger
+ * Begriff verloren, 3 von 600 normalen Sätzen geändert (frühere Kandidatensuche und Regel auf denselben
+ * Audios: 96,4 / 93,9 %).
  * Reine Logik, ohne android.*.
  */
 object FachStellen {
