@@ -34,6 +34,17 @@ def test_zwei_personen_bleiben_getrennt():
     assert N.canon_map(["Herr Kunze sagt ja.", "Herr Kunz sagt nein."]) == {}
 
 
+def test_verbreitete_schreibweise_nicht_ueberstimmt():
+    # Meier ist selbst ein verbreiteter Nachname: die Mehrheit für Meyer entscheidet nicht
+    assert N.canon_map(["Frau Meyer kommt.", "Frau Meyer bleibt.", "Frau Meyer geht.", "Frau Meier ruft an."]) == {}
+    assert N.canon_map(["Frau Schmidt kommt.", "Frau Schmidt bleibt.", "Frau Schmitt ruft."]) == {}
+    # bekannte Namen (Teilnehmerliste, gelernt) entscheiden doch
+    assert N.canon_map(["Frau Meyer kommt.", "Frau Meier ruft an."], ["Meier"]) == {"Meyer": "Meier"}
+    # knappe Mehrheit (3:2) reicht nicht, deutliche (2:1) schon
+    assert N.canon_map(["Frau Hallerr a.", "Frau Haller b.", "Frau Haller c.", "Frau Hallerr d.", "Frau Haller e."]) == {}
+    assert N.canon_map(["Frau Hallerr a.", "Frau Haller b.", "Frau Haller c."]) == {"Hallerr": "Haller"}
+
+
 def test_gelernter_name_gleich_klingend():
     assert N.canon_map(["Frau Schmitt kommt."], ["Schmidt"]) == {"Schmitt": "Schmidt"}
     assert N.canon_map(["Frau Schmit kommt."], ["Schmidt", "Schmitt"]) == {}    # zwei Möglichkeiten: nichts

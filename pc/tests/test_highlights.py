@@ -69,3 +69,14 @@ def test_prompt_without_highlights_unchanged():
     assert a.calls[0] == b.calls[0]
     assert "MARKIERT" not in a.calls[0]
     assert g.extra_rules(False, False) == g.extra_rules(False, False, "ALLGEMEIN", False)
+
+
+def test_prompt_nennt_teilnehmerliste_wie_app():
+    from pkpc import vocabulary
+    a, b = RecordingModel(), RecordingModel()
+    g.ProtocolGenerator(a).generate("T", 1795392000000, SEGS, SPK, True, participants=["Frau Becker", " ", "Herr Wagner"])
+    assert "Teilnehmende laut Einladung: Frau Becker, Herr Wagner" in a.calls[0]
+    g.ProtocolGenerator(b).generate("T", 1795392000000, SEGS, SPK, True)
+    assert "laut Einladung" not in b.calls[0]
+    assert vocabulary.participant_terms(["Frau Dr. Anna Becker", "Herr Brandt", "Prof. Thiel"]) == \
+        ["Anna Becker", "Becker", "Brandt", "Thiel"]

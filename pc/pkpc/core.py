@@ -983,7 +983,10 @@ class Processor:
 
     def vocab(self, mid: str) -> list[str]:
         ex = self.lib.extra.get(mid, {})
-        return vocabulary.clean_terms(list(ex.get("vocabulary") or []) + self.settings.value.vocabulary)
+        m = self.lib.get(mid)
+        # Teilnehmerliste zuerst (wie die App): Hotwords, Fachbegriff-Prüfung und Schreibweise im Prompt
+        names = vocabulary.participant_terms(list(m.participants)) if m else []
+        return vocabulary.clean_terms(names + list(ex.get("vocabulary") or []) + self.settings.value.vocabulary)
 
     def learned_names(self, mid: str) -> list[str]:
         """Gelernte Nachnamen (namen.py): Ordner für Klienten/Patienten, frühere Besprechungen (Teilnehmende,
@@ -1053,6 +1056,7 @@ class Processor:
                 highlights=m.highlights, notes=m.notes,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
                 note_rule=notiz.RULE if m.is_note else None,
+                participants=list(m.participants),
             )
         finally:
             self._llm = None

@@ -39,7 +39,8 @@ NOT_NAMES = {
     "person", "sprecher", "sprecherin", "teilnehmer", "teilnehmerin",
 }
 # Rollen und Platzhalter, die als Zuständige nicht geprüft werden
-# Verbreitete Nachnamen in Deutschland (normiert wie [norm]): entscheiden nur bei gleich häufigen Schreibweisen
+# Verbreitete Nachnamen in Deutschland (normiert wie [norm]): entscheiden bei gleich häufigen Schreibweisen;
+# eine solche Schreibweise wird nie von einer anderen überstimmt (Meier/Meyer), nur bekannte Namen entscheiden
 COMMON = frozenset("""
 müller schmidt schneider fischer weber meyer wagner becker schulz hoffmann schäfer koch bauer richter klein wolf
 schröder neumann schwarz zimmermann braun krüger hofmann hartmann lange schmitt werner schmitz krause meier lehmann
@@ -54,6 +55,7 @@ hesse kremer nolte brinkmann böttcher kruse gerlach hansen
 petersen jensen nielsen fiedler marx funk dittrich mertens kern heinz heinze stephan busch hübner kunz kunze
 riedel behrens stahl hein michel bock ebert krug martens wendt seifert götz kirchner sander frey ritter wenzel
 paul lenz herzog heller beyer schütz kraft schreiner hermann
+schultz wegner naumann schröter kayser schaefer schäffer krauss
 """.split())
 _PLACEHOLDER = re.compile(r"^(offen|alle|team|niemand|unklar|person \d+|sprecher(in)? \d+|speaker \d+|open|all)$", re.I)
 _WORD = re.compile(r"[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?")
@@ -177,10 +179,12 @@ def canon_map(texts: list[str], known: list[str] | None = None) -> dict[str, str
         if norm(v) in known_by_norm and norm(best) in known_by_norm:
             continue                                   # zwei bekannte Namen = zwei Personen
         if norm(best) not in known_by_norm:
-            # nur eindeutig seltenere Schreibweisen (sonst zwei Personen oder unentscheidbar)
-            # gleich häufig: nur zu einem verbreiteten Nachnamen („Barand“ → „Brandt“)
-            more = count[best] > count[v] or (count[best] == count[v] and norm(best) in COMMON and norm(v) not in COMMON)
-            if not (more and count[v] <= 2):
+            # nur deutlich seltenere Schreibweisen (mind. halb so oft; sonst zwei Personen oder unentscheidbar),
+            # gleich häufig nur zu einem verbreiteten Nachnamen („Barand“ → „Brandt“); ein verbreiteter
+            # Nachname bleibt stehen (Meier gegen Meyer entscheidet nur die Teilnehmerliste)
+            more = count[best] >= 2 * count[v] or (count[best] == count[v] and norm(best) in COMMON
+                                                   and norm(v) not in COMMON)
+            if norm(v) in COMMON or not (more and count[v] <= 2):
                 continue
         out[v] = best
     # Ketten auflösen (a → b → c)

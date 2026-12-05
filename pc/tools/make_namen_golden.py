@@ -37,6 +37,11 @@ GROUPS = [
     (["Frau Schmitt sagt ja.", "Frau Schmidt sagt nein."], ["Schmitt"]),
     (["Herr Becker kommt.", "Frau Bäcker geht.", "Herr Becker bleibt."], []),
     (["Herr Wagener kommt.", "Herr Wagner geht.", "Herr Wagner bleibt.", "Herrn Wageners Auto."], []),
+    # verbreitete Schreibweisen werden nicht überstimmt, nur bekannte Namen entscheiden
+    (["Frau Meyer kommt.", "Frau Meyer bleibt.", "Frau Meyer geht.", "Frau Meier ruft an."], []),
+    (["Frau Meyer kommt.", "Frau Meyer bleibt.", "Frau Meier ruft an."], ["Meier"]),
+    (["Herr Maier kommt.", "Herr Mayer geht.", "Herr Mayer bleibt."], []),
+    (["Frau Hallerr kommt.", "Frau Haller geht.", "Frau Haller bleibt.", "Frau Hallerr ruft."], []),
 ]
 PAIRS = [("Haller", "Maller"), ("Kraus", "Krauss"), ("Kraus", "Graus"), ("Meier", "Meyer"), ("Jansen", "Janssen"),
          ("Becker", "Bäcker"), ("Wolf", "Golf"), ("Schmidt", "Schmitt"), ("Lorenz", "Lorenzen"),

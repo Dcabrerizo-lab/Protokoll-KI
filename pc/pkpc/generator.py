@@ -265,8 +265,10 @@ class ProtocolGenerator:
                  highlights: list[float] | None = None,
                  progress: Callable[[float, str], bool] = lambda f, t: True,
                  notes: list[MeetingNote] | None = None,
-                 note_rule: str | None = None) -> Result:
-        """note_rule: Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: notiz.RULE), None = keine."""
+                 note_rule: str | None = None, participants: list[str] | None = None) -> Result:
+        """note_rule: Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: notiz.RULE), None = keine.
+        participants: Teilnehmerliste (Einladung/von Hand, wie ProtocolGenerator.kt)."""
+        invited = list(dict.fromkeys(p.strip() for p in participants or [] if p.strip()))
         agenda = agenda or []
         open_tasks = open_tasks or []
         vocabulary = vocabulary or []
@@ -297,6 +299,8 @@ class ProtocolGenerator:
         sections = custom.used_sections if custom is not None else []
         base = custom.base if custom is not None else tpl.name
         header = f"Besprechung: {title}\nDatum: {date_text}\nTeilnehmende: {', '.join(participants)}"
+        if invited:
+            header += f"\nTeilnehmende laut Einladung: {', '.join(invited)}"
         if custom is not None:
             header += f"\nArt: {clean_title(custom.name)}"
         elif tpl.name != "ALLGEMEIN":
