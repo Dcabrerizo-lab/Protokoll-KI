@@ -128,7 +128,8 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                 fitted = ProtocolGenerator.shortenEvenly(fitted, 0.8)
             }
             raws += model.completeCached(system, SUMMARY_PROMPT.format(extras, head, fitted),
-                summaryMax, 0.2f, sGrammar, llm { prog(label, it) }, ProtocolGenerator.fixedPart(SUMMARY_PROMPT, extras))
+                summaryMax, 0.2f, sGrammar, ProtocolGenerator.previewProgress(llm { prog(label, it) }, segments.size, progress, english = true),
+                ProtocolGenerator.fixedPart(SUMMARY_PROMPT, extras))
             step++
         } else {
             for ((i, c) in chunks.withIndex()) {

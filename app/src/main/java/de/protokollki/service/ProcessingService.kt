@@ -608,10 +608,14 @@ class ProcessingService : LifecycleService() {
         try {
             val lang = meeting.lang
             val openTasks = openTasksFor(meeting)
-            val result = generateProtocol(LocalLlmModel(llm, draft), set, meeting, openTasks) { f, text ->
-                progress(id, MeetingStatus.SUMMARIZING, f, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
-                !cancelled.get()
-            }
+            // Fertige Abschnitte schon während des Schreibens zeigen (nur Anzeige, gespeichert wird das Ergebnis)
+            val result = generateProtocol(LocalLlmModel(llm, draft), set, meeting, openTasks, object : ProtocolGenerator.Progress {
+                override fun update(fraction: Float, text: String): Boolean {
+                    progress(id, MeetingStatus.SUMMARIZING, fraction, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
+                    return !cancelled.get()
+                }
+                override fun preview(p: de.protokollki.engine.ProtocolPreview) = de.protokollki.engine.ProtocolPreviews.set(id, p)
+            })
             de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", result.tasks.size))
             // Erledigte Aufgaben in den Ursprungs-Besprechungen abhaken
             val dateText = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
@@ -647,6 +651,7 @@ class ProcessingService : LifecycleService() {
             currentLlm = null
             llm.close()
             de.protokollki.engine.LlmVorlauf.discard(id, applicationContext)
+            de.protokollki.engine.ProtocolPreviews.clear(id)
         }
     }
 

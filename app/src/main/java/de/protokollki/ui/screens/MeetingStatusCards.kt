@@ -88,7 +88,11 @@ fun StatusSection(
         m.status == MeetingStatus.RECORDING -> RecordingCard(recordingThis, onOpenRecording, modifier)
         m.status == MeetingStatus.RECORDED ->
             ReadyCard(m, modelsInstalled, onProcess, onOpenModels, modifier, onSendToPc, rememberPowerWarning())
-        m.isBusy -> ProcessingCard(m, onCancel, modifier, rememberPowerWarning())
+        m.isBusy -> Column(modifier) {
+            ProcessingCard(m, onCancel, Modifier, rememberPowerWarning())
+            // Fertige Abschnitte schon während des Schreibens
+            if (m.status == MeetingStatus.SUMMARIZING) ProtocolPreviewSection(m.id, Modifier.padding(top = 12.dp))
+        }
         m.status == MeetingStatus.ERROR -> ErrorCard(m, modelsInstalled, onRetry, modifier)
         else -> Unit
     }

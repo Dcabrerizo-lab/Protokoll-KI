@@ -28,6 +28,13 @@ interface TextModel {
         complete(system, user, maxTokens, temperature, grammar, progress)
 }
 
+/**
+ * Zwischenstand des Protokolls, während das Sprachmodell noch schreibt: fertige Abschnitte (Zusammenfassung,
+ * Themen, Beschlüsse, Aufgaben). Nur zur Anzeige – Namen, Fristen und Belege werden erst im fertigen Protokoll
+ * geprüft, und gespeichert wird allein das fertige Ergebnis.
+ */
+data class ProtocolPreview(val summary: Summary, val tasks: List<TaskItem>)
+
 /** [draft]: während der Aufnahme eingelesener Prompt ([LlmVorlauf]); genutzt, soweit er mit dem Prompt übereinstimmt. */
 class LocalLlmModel(private val llm: LocalLlm, private val draft: String? = null) : TextModel {
     override val contextSize get() = llm.contextSize
@@ -93,7 +100,15 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
 
 
     /** progress(fraction 0..1, text) -> false = abbrechen */
-    fun interface Progress { fun update(fraction: Float, text: String): Boolean }
+    fun interface Progress {
+        fun update(fraction: Float, text: String): Boolean
+
+        /**
+         * Zwischenstand des Protokolls während des Schreibens (fertige Abschnitte, nur zur Anzeige; das
+         * Ergebnis von [generate] ist dasselbe wie ohne). Wird nur gerufen, wenn sich etwas geändert hat.
+         */
+        fun preview(p: ProtocolPreview) {}
+    }
 
     /** Offene Aufgabe aus einer früheren Besprechung, die abgeglichen werden soll. */
     data class OpenTask(val key: String, val taskId: String, val meetingId: String,
@@ -232,7 +247,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 fitted = shortenEvenly(fitted, 0.8)
             }
             raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, sHead, fitted),
-                summaryMax, 0.2f, sGrammar, llmProgress { prog(label, it) }, fixedPart(SUMMARY_PROMPT, extras))
+                summaryMax, 0.2f, sGrammar, previewProgress(llmProgress { prog(label, it) }, segments.size, progress),
+                fixedPart(SUMMARY_PROMPT, extras))
             step++
         } else {
             for ((i, c) in chunks.withIndex()) {
@@ -486,6 +502,34 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
                 if (notesBlock.isNotEmpty()) append("\n").append(notesBlock)
             }.trimEnd()
             return stable to late
+        }
+
+        /**
+         * Zwischenstand aus einer noch unvollständigen Antwort: nur fertig geschriebene Teile (abgeschnitten hinter
+         * dem letzten vollständigen Element, [repairJson]). Aufgaben mit festen Kennungen (stabile Anzeige).
+         * null, wenn noch nichts Fertiges da ist. [english]: englische Schlüssel ([EnglishProtocol]).
+         */
+        fun previewOf(raw: String, segmentCount: Int = Int.MAX_VALUE, english: Boolean = false): ProtocolPreview? {
+            val summary = runCatching {
+                if (english) EnglishProtocol.parseSummary(raw, segmentCount) else parseSummary(raw, segmentCount)
+            }.getOrDefault(Summary())
+            val tasks = runCatching {
+                if (english) EnglishProtocol.parseTasks(raw, segmentCount) else parseTasks(raw, segmentCount)
+            }.getOrDefault(emptyList()).mapIndexed { i, t -> t.copy(id = "vorschau-$i") }
+            if (summary.isEmpty && summary.decisions.isEmpty() && tasks.isEmpty()) return null
+            return ProtocolPreview(summary, tasks)
+        }
+
+        /** Rückruf fürs Schreiben, der zusätzlich den Zwischenstand an [sink] meldet (nur bei Änderungen). */
+        internal fun previewProgress(inner: LlmProgress, segmentCount: Int, sink: Progress, english: Boolean = false): LlmProgress {
+            var last: ProtocolPreview? = null
+            return LlmTextProgress(inner) { raw ->
+                val p = previewOf(raw, segmentCount, english)
+                if (p != null && p != last) {
+                    last = p
+                    sink.preview(p)
+                }
+            }
         }
 
         /** Vorlagen-Regel vor den Kopfdaten (ohne Regel: nur die Kopfdaten, wie bei eingebauten Vorlagen). */

@@ -104,6 +104,52 @@ class ProtocolGeneratorTest {
         assertTrue(rule > p.indexOf("[2] Herr Wagner: ${segments[2].text}"))
     }
 
+    /** Zwischenstand während des Schreibens: nur fertige Teile, nichts Halbes; stabile Aufgaben-Kennungen. */
+    @Test
+    fun previewShowsOnlyFinishedParts() {
+        assertEquals(null, ProtocolGenerator.previewOf("""{"zusammenfassung": "Das Team pla"""))
+        val p1 = ProtocolGenerator.previewOf("""{"zusammenfassung": "Kurz [1].", "themen": [{"titel": "Umzug", "punkte": ["Termin im M""", 5)!!
+        assertEquals("Kurz.", p1.summary.overview)
+        assertEquals(listOf("Umzug"), p1.summary.topics.map { it.title })
+        assertTrue(p1.summary.topics[0].points.isEmpty())
+        val p2 = ProtocolGenerator.previewOf(summaryJson.substringBefore("\"erledigte_aufgaben\""), 5)!!
+        assertEquals(listOf("Angebote werden eingeholt."), p2.summary.topics[0].points)
+        assertEquals(listOf("Drei Angebote einholen"), p2.tasks.map { it.text })
+        assertEquals(p2, ProtocolGenerator.previewOf(summaryJson.substringBefore("\"erledigte_aufgaben\""), 5))
+    }
+
+    /**
+     * Gefühlte Wartezeit: Der Generator meldet Zwischenstände, sobald das Modell Text liefert; das Ergebnis ist
+     * dasselbe wie ohne Anzeige.
+     */
+    @Test
+    fun generatorReportsPreviewsAndSameResult() {
+        val streaming = FakeModel { _, _ -> summaryJson }
+        val parts = listOf(summaryJson.take(40), summaryJson.take(160), summaryJson.take(300))
+        val model = object : TextModel {
+            override val contextSize = streaming.contextSize
+            override fun countTokens(text: String) = streaming.countTokens(text)
+            override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                                  grammar: String?, progress: LlmProgress?): String {
+                parts.forEach { (progress as? LlmTextProgress)?.onText(it) }
+                return streaming.complete(system, user, maxTokens, temperature, grammar, progress)
+            }
+        }
+        val seen = mutableListOf<ProtocolPreview>()
+        val withPreview = ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            progress = object : ProtocolGenerator.Progress {
+                override fun update(fraction: Float, text: String) = true
+                override fun preview(p: ProtocolPreview) { seen += p }
+            })
+        val plain = ProtocolGenerator(FakeModel { _, _ -> summaryJson }).generate("Team", monday, segments, speakers,
+            wantSummary = true) { _, _ -> true }
+        assertTrue(seen.isNotEmpty())
+        assertEquals(seen, seen.distinct())
+        assertEquals("Kurz.", seen.last().summary.overview)
+        assertEquals(plain.summary, withPreview.summary)
+        assertEquals(plain.tasks.map { it.copy(id = "") }, withPreview.tasks.map { it.copy(id = "") })
+    }
+
     @Test
     fun promptCaptureStopsAtFirstCall() {
         var after = false

@@ -7,6 +7,20 @@ fun interface LlmProgress {
     fun onProgress(phase: Int, done: Int, total: Int): Boolean
 }
 
+/**
+ * Fortschritt mit Zwischenstand der Antwort: [text] bekommt alle paar Tokens den bisher geschriebenen Text
+ * (llm_jni.cpp ruft [onText] auf, wenn der Rückruf diese Methode hat). Nur für die Anzeige während des
+ * Schreibens; am Ergebnis ändert sich nichts. Fehler der Anzeige stören das Schreiben nie.
+ */
+class LlmTextProgress(private val inner: LlmProgress?, private val text: (String) -> Unit) : LlmProgress {
+    override fun onProgress(phase: Int, done: Int, total: Int): Boolean = inner?.onProgress(phase, done, total) ?: true
+
+    /** Bisher geschriebener Text (von llm_jni.cpp aufgerufen). */
+    fun onText(partial: String) {
+        runCatching { text(partial) }
+    }
+}
+
 /** JNI-Brücke zu llama.cpp (siehe app/src/main/cpp/llm_jni.cpp). */
 object LlamaNative {
     @Volatile private var initialized = false
@@ -239,10 +253,10 @@ class LocalLlm(
         val last = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
         val hung = java.util.concurrent.atomic.AtomicBoolean(false)
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
-        val wrapped = LlmProgress { phase, d, total ->
+        val wrapped = LlmTextProgress({ phase, d, total ->
             last.set(System.currentTimeMillis())
             progress?.onProgress(phase, d, total) ?: true
-        }
+        }) { t -> (progress as? LlmTextProgress)?.onText(t) }
         val h = handle
         val dog = Thread({
             try {

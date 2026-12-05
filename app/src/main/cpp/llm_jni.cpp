@@ -246,6 +246,9 @@ std::vector<PrefixLevel> prefix_levels(const Engine &e, const std::string &promp
 // Vorlauf (Prompt schon während der Aufnahme eingelesen): Zustand in <datei>, dazu <datei>.tok mit
 // Kennung (Modell, KV-Typ) und den Tokens. Nur der Anfang, der mit dem jetzigen Prompt übereinstimmt, wird
 // übernommen; der Rest des gespeicherten Zustands wird verworfen.
+/** Zwischenstand der Antwort an die App alle so viele Tokens (Anzeige während des Schreibens). */
+constexpr int TEXT_EVERY = 12;
+
 constexpr uint32_t DRAFT_MAGIC = 0x31564b50;   // "PKV1"
 
 bool read_draft_tokens(const Engine &e, const std::string &file, std::vector<llama_token> &out) {
@@ -491,9 +494,12 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
     e->cancel.store(false);
 
     jmethodID on_progress = nullptr;
+    jmethodID on_text = nullptr;   // optional: Zwischenstand der Antwort (Anzeige während des Schreibens)
     if (callback) {
         jclass cls = env->GetObjectClass(callback);
         on_progress = env->GetMethodID(cls, "onProgress", "(III)Z");
+        on_text = env->GetMethodID(cls, "onText", "(Ljava/lang/String;)V");
+        if (env->ExceptionCheck()) { env->ExceptionClear(); on_text = nullptr; }
         env->DeleteLocalRef(cls);
     }
     auto report = [&](int phase, int done, int total) -> bool {
@@ -648,6 +654,15 @@ Java_de_protokollki_engine_LlamaNative_complete(JNIEnv *env, jobject, jlong hand
         if (produced / 256 != (before - (int) batch.size() + 1) / 256)
             LOGI("PKREPORT llmzwischen=%d Tok nach %.0f s", produced, (ggml_time_us() - t1) / 1e6);
         if (!report(1, produced, max_tokens)) break;
+        // Zwischenstand höchstens alle TEXT_EVERY Tokens (ändert nichts am Ergebnis, nur die Anzeige)
+        if (on_text && produced / TEXT_EVERY != (before - (int) batch.size() + 1) / TEXT_EVERY) {
+            jstring js = to_jstring(env, out);
+            if (js) {
+                env->CallVoidMethod(callback, on_text, js);
+                if (env->ExceptionCheck()) env->ExceptionClear();
+                env->DeleteLocalRef(js);
+            }
+        }
     }
     llama_sampler_free(smpl);
     if (gram) llama_sampler_free(gram);

@@ -7,6 +7,12 @@ fun interface LlmProgress { fun onProgress(phase: Int, done: Int, total: Int): B
 
 class LlmException(message: String) : Exception(message)
 
+/** Wie in LocalLlm.kt: Fortschritt mit Zwischenstand der Antwort (llm_jni.cpp ruft onText). */
+class LlmTextProgress(private val inner: LlmProgress?, private val text: (String) -> Unit) : LlmProgress {
+    override fun onProgress(phase: Int, done: Int, total: Int): Boolean = inner?.onProgress(phase, done, total) ?: true
+    fun onText(partial: String) { runCatching { text(partial) } }
+}
+
 /** Gleiche JNI-Signaturen wie in LocalLlm.kt (Symbolnamen Java_de_protokollki_engine_LlamaNative_*). */
 object LlamaNative {
     fun initForTest(libPath: String) { System.load(libPath); init("", false) }
