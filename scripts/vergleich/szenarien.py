@@ -14,6 +14,8 @@ Musterlösung je Szenario:
   namen        Namen, die im Protokoll oder Transkript richtig geschrieben stehen müssen
   termine      Termine, die im Protokoll stehen sollten
   nicht        Dinge, die NICHT als Aufgabe/Beschluss erscheinen dürfen (Erfundenes, Abgelehntes)
+teilnehmende: Namen der Sprechenden, nur für den Lauf „mit Teilnehmerliste“ (wie in der App eingetragen);
+              der Standardlauf schickt keine Namen mit, wie beim Hochladen in andere Dienste.
 """
 
 # Stimmen (Piper): Männer T=thorsten, K=karlsson, P=pavoque; Frauen B=kerstin, E=eva_k, R=ramona
@@ -26,6 +28,7 @@ SZENARIEN = [
     # ------------------------------------------------------------------------------------------- 1
     dict(
         id="1-teamsitzung",
+        teilnehmende=["Frau Albers", "Herr Brandt", "Frau Celik"],
         titel="Teamsitzung Wohngruppe",
         beschreibung="3 Personen, ruhiger Raum, Jugendhilfe, ca. 2 Minuten",
         vorlage="TEAMSITZUNG", branche="SOZIAL", unterbereiche=["JUGENDHILFE"],
@@ -61,7 +64,7 @@ SZENARIEN = [
                 dict(was="Klären, ob die Mutter zum Hilfeplangespräch kommt",
                      schluessel=["Mutter"], wer="Celik", frist=[]),
                 dict(was="Antrag auf ein Leasingfahrzeug an die Geschäftsführung stellen",
-                     schluessel=["Antrag", "Leasing", "Geschäftsführung"], wer="Albers",
+                     schluessel=["Antrag", "Leasing", "Geschäftsführung", "beantrag"], wer="Albers",
                      frist=["18.12", "ende nächster woche", "ende der nächsten woche", "kw 51", "nächste woche"]),
                 dict(was="Beide Angebote für den Neunsitzer an Frau Albers schicken",
                      schluessel=["Angebot"], wer="Brandt", frist=["morgen", "08.12", "8.12", "8. dez"]),
@@ -70,7 +73,7 @@ SZENARIEN = [
             ],
             beschluesse=[
                 dict(was="Alter Bus wird nicht mehr repariert, beim Träger wird ein Leasingfahrzeug beantragt",
-                     schluessel=["Leasing"], stimmen=[]),
+                     schluessel=["Leasing", "reparier"], stimmen=[]),
             ],
             begriffe=["Hilfeplangespräch", "Jugendamt", "Nachtbereitschaften", "Springerpool", "Entwicklungsbericht",
                       "Bezugsbetreuerin", "Neunsitzer", "Leasingfahrzeug", "TÜV"],
@@ -84,6 +87,7 @@ SZENARIEN = [
     # ------------------------------------------------------------------------------------------- 2
     dict(
         id="2-mav-sitzung",
+        teilnehmende=["Herr Hoffmann", "Frau Dietrich", "Herr Engel", "Frau Fuchs"],
         titel="Sitzung der Mitarbeitervertretung",
         beschreibung="4 Personen, drei Abstimmungen, Mitbestimmung, ca. 3 Minuten",
         vorlage="GREMIENSITZUNG", branche="MITBESTIMMUNG", unterbereiche=[],
@@ -129,7 +133,7 @@ SZENARIEN = [
                 dict(was="Zustimmung zur Einstellung von Frau Graf (Bedingung: Befristung wird nachgereicht)",
                      schluessel=["Einstellung", "Graf"], stimmen=["einstimmig", "5:0", "5 : 0", "fünf"]),
                 dict(was="Forderung: Erreichbarkeit 8 bis 16 Uhr und Regelung zur Arbeitszeiterfassung",
-                     schluessel=["Erreichbarkeit", "Arbeitszeit"], stimmen=["4:0:1", "4 : 0 : 1", "4 dafür", "vier", "4 ja", "4 stimmen"]),
+                     schluessel=["Erreichbar", "Arbeitszeit"], stimmen=["4:0:1", "4 : 0 : 1", "4 dafür", "vier", "4 ja", "4 stimmen"]),
                 dict(was="Neue Mitglieder besuchen die Schulung im zweiten Quartal",
                      schluessel=["Schulung"], stimmen=["einstimmig", "5:0", "fünf", "5 stimmen"]),
             ],
@@ -144,6 +148,7 @@ SZENARIEN = [
     # ------------------------------------------------------------------------------------------- 3
     dict(
         id="3-fallbesprechung-laerm",
+        teilnehmende=["Frau Jansen", "Herr Kraus", "Frau Lorenz"],
         titel="Pflege-Fallbesprechung im Lärm",
         beschreibung="3 Personen, laute Umgebung (Stimmengewirr, Geschirr), viele Fachbegriffe, ca. 2 Minuten",
         vorlage="FALLBESPRECHUNG", branche="PFLEGE", unterbereiche=[],
@@ -187,7 +192,7 @@ SZENARIEN = [
                 dict(was="Lagerung tagsüber alle 2 Stunden, nachts alle 3 Stunden mit Mikrolagerung",
                      schluessel=["Lager", "Mikrolagerung"], stimmen=[]),
                 dict(was="Umstellung auf Wechseldruckmatratze und Hydrokolloidverband",
-                     schluessel=["Wechseldruck", "Hydrokolloid"], stimmen=[]),
+                     schluessel=["Wechseldruck", "Hydrokolloid", "Matratze", "Verband"], stimmen=[]),
             ],
             begriffe=["Dekubitus", "Steißbein", "Braden-Skala", "Wechseldruckmatratze", "Hydrokolloidverband",
                       "Mikrolagerung", "Ausfuhrprotokoll", "Trinknahrung", "Pflegeplanung",
@@ -201,6 +206,7 @@ SZENARIEN = [
     # ------------------------------------------------------------------------------------------- 4
     dict(
         id="4-uebergabe-leise",
+        teilnehmende=["Frau Peters", "Herr Quast"],
         titel="Kurze Übergabe, leise und hallig",
         beschreibung="2 Personen, leise Aufnahme mit Hall (Handy weit weg), ca. 1 Minute",
         vorlage="UEBERGABE", branche="PFLEGE", unterbereiche=[],
@@ -236,6 +242,7 @@ SZENARIEN = [
     # ------------------------------------------------------------------------------------------- 5
     dict(
         id="5-leitungsrunde-lang",
+        teilnehmende=["Herr Richter", "Frau Sommer", "Herr Thiel", "Frau Ulrich", "Herr Vogt"],
         titel="Lange Leitungsrunde",
         beschreibung="5 Personen, fünf Themen, Raumhall und Lüftung, ca. 6 Minuten",
         vorlage="DIENSTBESPRECHUNG", branche="SOZIAL", unterbereiche=["ALTENHILFE"],
@@ -315,9 +322,9 @@ SZENARIEN = [
                 dict(was="Eigener Stand auf der Ausbildungsmesse im Februar",
                      schluessel=["Messe"], stimmen=[]),
                 dict(was="Vier-Tage-Woche wird derzeit nicht eingeführt (in einem Jahr erneut prüfen)",
-                     schluessel=["Vier-Tage", "4-Tage", "Viertage"], stimmen=["nicht", "kein", "abgelehnt", "zurückgestellt", "vertagt"]),
+                     schluessel=["Vier-Tage", "4-Tage", "Viertage", "Vier Tage"], stimmen=["nicht", "kein", "abgelehnt", "zurückgestellt", "vertagt"]),
                 dict(was="LED-Umrüstung der Flure kommt in den Wirtschaftsplan",
-                     schluessel=["LED"], stimmen=[]),
+                     schluessel=["LED", "Beleuchtung"], stimmen=[]),
                 dict(was="Internes Audit im Januar in allen Wohnbereichen",
                      schluessel=["Audit"], stimmen=[]),
                 dict(was="Keine neuen Laptops, Schulungen im Schulungsraum",

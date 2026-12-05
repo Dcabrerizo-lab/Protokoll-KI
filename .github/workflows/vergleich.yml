@@ -7,14 +7,15 @@ name: Vergleichstest (Selbsttest mit Musterlösung)
 #   haus-gross-q3  = Modell des Hausservers (Whisper turbo + Qwen3 30B-A3B), wegen 16 GB in Q3 statt Q8 (untere Grenze)
 
 on:
-  push:
-    branches: ["claude/project-thread-r2u3iw"]
-    paths: ["pc/selbsttest/**", "pc/pkpc/selbsttest.py", "pc/pkpc/vergleich.py", ".github/workflows/vergleich.yml"]
   workflow_dispatch:
     inputs:
       modelle:
         description: "Modellpakete, durch Komma getrennt"
         default: "premium,haus-gross-q3"
+      teilnehmer:
+        description: "Namen der Teilnehmenden mitschicken (wie in der App eingetragen)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,7 +80,7 @@ jobs:
         working-directory: pc
         run: |
           timeout 280m python -m pkpc.selbsttest --server https://127.0.0.1:8443 --daten "$PK_DATA_DIR/hausserver" \
-            --nur ${{ matrix.szenario }} --ziel "$RUNNER_TEMP/ergebnis"
+            --nur ${{ matrix.szenario }} --ziel "$RUNNER_TEMP/ergebnis" ${{ github.event.inputs.teilnehmer == 'true' && '--mit-teilnehmern' || '' }}
           mv "$RUNNER_TEMP"/ergebnis/* "$RUNNER_TEMP/ergebnis/lauf"
           cat "$RUNNER_TEMP/ergebnis/lauf/"*.md | head -150
 
@@ -92,6 +93,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vergleich-${{ matrix.modell }}-${{ matrix.szenario }}
+          name: vergleich-${{ matrix.modell }}${{ github.event.inputs.teilnehmer == 'true' && '-namen' || '' }}-${{ matrix.szenario }}
           path: ${{ runner.temp }}/ergebnis/
           if-no-files-found: warn

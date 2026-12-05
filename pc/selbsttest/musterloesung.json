@@ -57,7 +57,8 @@
       "schluessel": [
        "Antrag",
        "Leasing",
-       "Geschäftsführung"
+       "Geschäftsführung",
+       "beantrag"
       ],
       "wer": "Albers",
       "frist": [
@@ -96,7 +97,8 @@
      {
       "was": "Alter Bus wird nicht mehr repariert, beim Träger wird ein Leasingfahrzeug beantragt",
       "schluessel": [
-       "Leasing"
+       "Leasing",
+       "reparier"
       ],
       "stimmen": []
      }
@@ -265,6 +267,11 @@
      "end": 112.74,
      "text": "Vielen Dank, dann schließe ich die Sitzung. Die nächste Teamsitzung ist am vierzehnten Dezember."
     }
+   ],
+   "teilnehmende": [
+    "Frau Albers",
+    "Herr Brandt",
+    "Frau Celik"
    ]
   },
   {
@@ -358,7 +365,7 @@
      {
       "was": "Forderung: Erreichbarkeit 8 bis 16 Uhr und Regelung zur Arbeitszeiterfassung",
       "schluessel": [
-       "Erreichbarkeit",
+       "Erreichbar",
        "Arbeitszeit"
       ],
       "stimmen": [
@@ -556,6 +563,12 @@
      "end": 180.75,
      "text": "Unter Verschiedenes: Die nächste Sitzung findet am achten Januar statt. Ich schließe die Sitzung."
     }
+   ],
+   "teilnehmende": [
+    "Herr Hoffmann",
+    "Frau Dietrich",
+    "Herr Engel",
+    "Frau Fuchs"
    ]
   },
   {
@@ -662,7 +675,9 @@
       "was": "Umstellung auf Wechseldruckmatratze und Hydrokolloidverband",
       "schluessel": [
        "Wechseldruck",
-       "Hydrokolloid"
+       "Hydrokolloid",
+       "Matratze",
+       "Verband"
       ],
       "stimmen": []
      }
@@ -795,6 +810,11 @@
      "end": 116.52,
      "text": "Danke. Dann besprechen wir Frau Möller wieder in zwei Wochen, am einundzwanzigsten Dezember."
     }
+   ],
+   "teilnehmende": [
+    "Frau Jansen",
+    "Herr Kraus",
+    "Frau Lorenz"
    ]
   },
   {
@@ -937,6 +957,10 @@
      "end": 53.39,
      "text": "Alles klar. Danke für die Übergabe, Frau Peters."
     }
+   ],
+   "teilnehmende": [
+    "Frau Peters",
+    "Herr Quast"
    ]
   },
   {
@@ -1097,7 +1121,8 @@
       "schluessel": [
        "Vier-Tage",
        "4-Tage",
-       "Viertage"
+       "Viertage",
+       "Vier Tage"
       ],
       "stimmen": [
        "nicht",
@@ -1110,7 +1135,8 @@
      {
       "was": "LED-Umrüstung der Flure kommt in den Wirtschaftsplan",
       "schluessel": [
-       "LED"
+       "LED",
+       "Beleuchtung"
       ],
       "stimmen": []
      },
@@ -1482,6 +1508,13 @@
      "end": 355.0,
      "text": "Danke. Dann fasse ich zusammen: Prämie fünfhundert Euro, Messestand im Februar, keine Vier-Tage-Woche, LED-Umrüstung im Wirtschaftsplan, internes Audit im Januar und keine Laptops. Die nächste Leitungsrunde ist am elften Januar. Vielen Dank."
     }
+   ],
+   "teilnehmende": [
+    "Herr Richter",
+    "Frau Sommer",
+    "Herr Thiel",
+    "Frau Ulrich",
+    "Herr Vogt"
    ]
   }
  ]

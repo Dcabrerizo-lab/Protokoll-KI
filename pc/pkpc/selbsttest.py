@@ -93,12 +93,13 @@ def protocol_text(m: Meeting) -> str:
     return md + "\n\n## Transkript\n\n" + tr + "\n"
 
 
-def run_one(c, sc: dict, wav_samples, title: str, out: Path, created: int) -> dict:
+def run_one(c, sc: dict, wav_samples, title: str, out: Path, created: int, names: bool = False) -> dict:
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         audio.write_wav(d / "audio.wav", wav_samples)
         m = Meeting(id=f"selbsttest-{sc['id']}-{int(time.time())}", title=title, created_at=created,
-                    audio_file="", status="RECORDED", template=sc["vorlage"], template_chosen=True)
+                    audio_file="", status="RECORDED", template=sc["vorlage"], template_chosen=True,
+                    participants=list(sc.get("teilnehmende") or []) if names else [])
         pkg = package.Package(m, created_by="android",
                               vocabulary=branchen.terms(sc["branche"], sc.get("unterbereiche")))
         pf = package.write(d / "senden.protokoll", pkg, d / "audio.wav")
@@ -157,7 +158,8 @@ table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;
 .dot{{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:6px}}
 .big{{font-size:28px;font-weight:600}}pre{{white-space:pre-wrap;background:#f6f6f6;padding:1em;font-size:13px}}small{{color:#5f6368}}</style>
 <h1>Selbsttest Protokoll KI – Hausserver</h1>
-<p>{e(rep['zeit'])} · Server „{e(rep['server']['name'])}“ · Modell: {e(rep['server']['modell'])} · {e(rep['rechner'])}</p>
+<p>{e(rep['zeit'])} · Server „{e(rep['server']['name'])}“ · Modell: {e(rep['server']['modell'])} · {e(rep['rechner'])}
+· {'mit' if rep.get('teilnehmerliste') else 'ohne'} Teilnehmerliste</p>
 <p class=big><span class=dot style='width:20px;height:20px;border-radius:10px;background:{AMPEL_FARBE[s['ampel']]}'></span>
 Qualität {s['punkte']:.0f} / 100 · Tempo {s['tempo_faktor']:.2f}× Echtzeit</p>
 <p><small>Qualität: Vergleich mit der Musterlösung (Aufgaben mit Person und Frist, Beschlüsse, Fachbegriffe, Namen,
@@ -176,6 +178,8 @@ def main(argv=None) -> int:
     ap.add_argument("--nur", default="", help="z. B. 1,3")
     ap.add_argument("--ausdauer", type=int, default=0, help="zusätzlich eine lange Besprechung (Minuten)")
     ap.add_argument("--ziel", default=str(Path.home() / "Protokoll-KI-Selbsttest"))
+    ap.add_argument("--mit-teilnehmern", action="store_true",
+                    help="Namen der Teilnehmenden mitschicken (wie in der App eingetragen); Standard: ohne, wie bei anderen Diensten")
     a = ap.parse_args(argv)
     mu = vergleich.load()
     wanted = {x.strip() for x in a.nur.split(",") if x.strip()}
@@ -189,7 +193,8 @@ def main(argv=None) -> int:
     rep = {"zeit": datetime.now().strftime("%d.%m.%Y %H:%M"),
            "server": {"name": info.get("name", ""), "version": info.get("version", ""),
                       "modell": model.get("label") or model.get("id") or json.dumps(model, ensure_ascii=False)},
-           "rechner": f"{platform.node()} · {os.cpu_count()} Kerne", "ergebnisse": []}
+           "rechner": f"{platform.node()} · {os.cpu_count()} Kerne",
+           "teilnehmerliste": bool(a.mit_teilnehmern), "ergebnisse": []}
     print(f"Gekoppelt mit „{rep['server']['name']}“, Modell: {rep['server']['modell']}\n")
     created = _ms(mu["datum"])
     try:
@@ -198,7 +203,7 @@ def main(argv=None) -> int:
             r = {"id": sc["id"], "titel": sc["titel"], "beschreibung": sc["beschreibung"], "dauer_s": sc["dauer_s"]}
             try:
                 samples = audio.read_mono16k(vergleich.DATA / sc["datei"])
-                x = run_one(c, sc, samples, sc["titel"], out, created)
+                x = run_one(c, sc, samples, sc["titel"], out, created, a.mit_teilnehmern)
                 text = protocol_text(x["m"])
                 (out / f"{sc['id']}.md").write_text(text, "utf-8")
                 spk = len({g.speaker_id for g in x["m"].segments}) or None
