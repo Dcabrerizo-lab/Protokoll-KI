@@ -1,0 +1,130 @@
+# iPhone-App bauen, signieren und zu App Store Connect (TestFlight) hochladen, ohne eigenen Mac.
+# Start von Hand (Actions -> „iPhone-App zu TestFlight“ -> Run workflow). Braucht vier Repository-Secrets:
+#   APPSTORE_ISSUER_ID, APPSTORE_KEY_ID, APPSTORE_TEAM_ID, APPSTORE_KEY_P8 (Inhalt der .p8-Datei, Rolle „App-Manager“)
+# Signiert wird beim Export: Xcode holt Zertifikat und Profil selbst über den API-Schlüssel (-allowProvisioningUpdates).
+name: iPhone-App zu TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: 'Build-Nummer (muss bei jedem Hochladen größer werden, z. B. 2)'
+        required: true
+        default: '1'
+      rechner:
+        description: 'Mac-Rechner (mit Xcode 26)'
+        required: false
+        default: 'macos-15'
+        type: choice
+        options: ['macos-15', 'macos-15-intel', 'macos-26']
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    # Apple verlangt seit 2026 das iOS-26-SDK (Xcode 26) für Uploads
+    runs-on: ${{ inputs.rechner || 'macos-15' }}
+    timeout-minutes: 90
+    env:
+      ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+      KEYID: ${{ secrets.APPSTORE_KEY_ID }}
+      TEAM: ${{ secrets.APPSTORE_TEAM_ID }}
+    steps:
+      - name: Secrets vorhanden?
+        env:
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          fehlt=""
+          for n in ISSUER KEYID TEAM P8; do [ -n "${!n}" ] || fehlt="$fehlt $n"; done
+          if [ -n "$fehlt" ]; then echo "::error::Es fehlen Secrets:$fehlt (Settings -> Secrets and variables -> Actions)"; exit 1; fi
+
+      - name: Neuestes Xcode 26 wählen
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$X" ]; then echo "::error::Kein Xcode 26 auf diesem Runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/checkout@v4
+
+      - name: Stand des llama.cpp-Submoduls
+        id: llama
+        run: echo "sha=$(git ls-tree HEAD app/src/main/cpp/llama.cpp | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+
+      - name: Kern-Tests (ProtokollCore)
+        working-directory: ios/Core
+        run: swift test 2>&1 | tail -15; exit ${PIPESTATUS[0]}
+
+      - name: Bibliotheken aus dem Zwischenspeicher
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ios/vendor
+          key: ios-vendor-${{ hashFiles('ios/scripts/build-libs.sh') }}-${{ steps.llama.outputs.sha }}
+
+      - name: Bibliotheken bauen (sherpa-onnx, llama.cpp)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git submodule update --init --depth 1 app/src/main/cpp/llama.cpp
+          ios/scripts/build-libs.sh
+
+      - name: Xcode-Projekt erzeugen und Bundle-ID prüfen
+        working-directory: ios/App
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+          ids=$(grep -o 'PRODUCT_BUNDLE_IDENTIFIER = [^;]*' ProtokollKI.xcodeproj/project.pbxproj | sort -u)
+          echo "$ids"
+          if [ "$ids" != "PRODUCT_BUNDLE_IDENTIFIER = de.protokollki" ]; then echo "::error::Falsche Bundle-ID"; exit 1; fi
+
+      - name: API-Schlüssel ablegen
+        env:
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/key"
+          printf '%s\n' "$P8" > "$RUNNER_TEMP/key/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/key/AuthKey.p8"
+
+      # Das Archiv wird unsigniert gebaut (automatische Signierung würde ein Entwicklungsprofil mit registrierten Geräten verlangen).
+      # Danach Ad-hoc-Signatur mit den Entitlements, damit der Export sie übernimmt (erhöhtes Speicherlimit für das Sprachmodell).
+      - name: Archiv bauen (Release)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project ProtokollKI.xcodeproj -scheme ProtokollKI -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/ProtokollKI.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${{ inputs.build }}" \
+            archive 2>&1 | grep -E "error:|warning: .*deprecated|\*\* ARCHIVE" | head -80
+          exit ${PIPESTATUS[0]}
+
+      - name: Entitlements einbetten
+        working-directory: ios/App
+        run: |
+          APP="$RUNNER_TEMP/ProtokollKI.xcarchive/Products/Applications/ProtokollKI.app"
+          for F in "$APP"/Frameworks/*.framework "$APP"/Frameworks/*.dylib; do [ -e "$F" ] && codesign --force --sign - "$F"; done
+          codesign --force --sign - --entitlements Resources/ProtokollKI.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+          du -sh "$APP"
+
+      - name: Hochladen zu App Store Connect
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOP
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOP
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ProtokollKI.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key/AuthKey.p8" -authenticationKeyID "$KEYID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tail -60
+          exit ${PIPESTATUS[0]}
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/key"

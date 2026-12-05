@@ -92,7 +92,8 @@ object PcTransfer {
                 de.protokollki.data.DecisionRegister.promptText(e), de.protokollki.data.DecisionRegister.promptOwner(e))
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
-            listOfNotNull(m.templateChoice.custom), versions)
+            listOfNotNull(m.templateChoice.custom?.takeUnless { de.protokollki.engine.NoteDoc.isBuiltin(it.id) }), versions,
+            de.protokollki.data.FolderStore.get(m.folderId))
         // Fotos der Notizen mitnehmen (der PC zeigt sie an und exportiert sie)
         val photos = m.notes.mapNotNull { n ->
             val f = de.protokollki.data.MeetingNotes.imageFile(m.id, n)?.takeIf { it.exists() } ?: return@mapNotNull null
@@ -146,6 +147,8 @@ object PcTransfer {
             val incoming = contents.meeting
             // Eigene Vorlage aus der Datei übernehmen, falls auf dem Handy unbekannt (vorhandene bleiben)
             de.protokollki.data.TemplateStore.addMissing(contents.templates)
+            // Ordner aus der Datei: fehlenden anlegen (vorhandener bleibt, wie er ist)
+            contents.folder?.let { de.protokollki.data.FolderStore.ensure(it) }
             val hasAudio = tmpAudio.exists() && tmpAudio.length() > 44
             val existing = MeetingRepository.get(incoming.id)
             val result = if (existing != null) {

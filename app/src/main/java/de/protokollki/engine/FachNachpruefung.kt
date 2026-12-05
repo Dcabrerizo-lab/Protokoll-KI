@@ -11,8 +11,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Jeder Satz (Parakeet-Wörter bis . ? !) wird wie bisher korrigiert ([Vocabulary.correct]). Hat er offene
  * Stellen ([FachStellen.stellen], Vorschlag ≥ 0,72), hört Whisper den Satz noch einmal (Audio von kurz vor
  * dem ersten bis kurz nach dem letzten Wort) und bewertet per Teacher Forcing das Original und jede Variante
- * mit genau einem eingesetzten Vorschlag. Ein Vorschlag ersetzt die Stelle nur, wenn Whisper ihn für
- * wahrscheinlicher hält als das Original ([FachStellen.entscheide]); es wird nichts frei geschrieben.
+ * mit genau einem eingesetzten Vorschlag, mit den Vorschlägen als Kontext-Prompt; Gewinner werden ohne Prompt
+ * gegengeprüft. Ein Vorschlag ersetzt die Stelle nur nach [FachStellen.entscheide]; nichts wird frei geschrieben.
  *
  * Zeitplan: Ein Vorlauf ([vorlauf]) prüft die Sätze der Live-Mitschrift schon während der Sprechererkennung;
  * [anwenden] prüft nach der Texterkennung nur noch, was der Vorlauf nicht hatte (gleiche Wörter und gleiche
@@ -63,13 +63,19 @@ class FachNachpruefung(
         cache[key]?.let { return it }
         val st = FachStellen.stellen(korr, domain)
         if (!FachStellen.zuPruefen(st)) return null
-        val vars = FachStellen.varianten(korr, st)
+        val vars = FachStellen.varianten(korr, st, domain = domain)
+        if (vars.isEmpty()) return null
         val clip = AudioLevel.applyGain(audio.floats(a, b), gain)
-        val scores = synchronized(lock) {
+        val prompt = FachStellen.prompt(st)
+        val wahl = synchronized(lock) {
             val m = model ?: modell().also { model = it }
-            m.score(clip, listOf(korr) + vars.map { it.text })
+            val s = m.score(clip, listOf(korr) + vars.map { it.text }, prompt)
+            val v = s.copyOfRange(1, s.size)
+            // Gegenprobe ohne Prompt nur für Varianten, die mit Prompt gewinnen (gleicher Ausschnitt, Encoder gemerkt)
+            val anw = FachStellen.anwaerter(s[0], vars, v, st)
+            val o = if (anw.isEmpty()) DoubleArray(1) else m.score(clip, listOf(korr) + anw.map { vars[it].text })
+            FachStellen.entscheide(s[0], vars, v, st, anw.withIndex().associate { (j, k) -> k to o[j + 1] - o[0] })
         }
-        val wahl = FachStellen.entscheide(scores[0], vars, scores.copyOfRange(1, scores.size), st)
         val neu = FachStellen.anwenden(korr, st, wahl)
         cache[key] = neu
         return neu

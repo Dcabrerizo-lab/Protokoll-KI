@@ -22,6 +22,13 @@ object AskPrompt {
 
     fun system(en: Boolean) = if (en) SYSTEM_EN else SYSTEM
 
+    /** Systemprompt für die Oberflächensprache [lang]: Deutsch, Englisch, sonst englisch mit Antwortsprache. */
+    fun system(lang: Lang): String = when (lang) {
+        Lang.DE -> SYSTEM
+        Lang.EN -> SYSTEM_EN
+        else -> SYSTEM_EN.replace("in English", "in ${lang.promptName}")
+    }
+
     private val MARKER = Regex("\\[(\\d{1,2})(?:\\s*[,;]\\s*(\\d{1,2}))*]")
 
     /**

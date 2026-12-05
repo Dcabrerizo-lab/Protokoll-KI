@@ -80,20 +80,29 @@ jobs:
           - { name: "Szenarien A · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen drei_personen folgesitzung fallbesprechung" }
           - { name: "Szenarien B · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt vereinssitzung uebergabe drei_personen_laerm drei_personen_leise" }
           - { name: "Lange Besprechung · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt lang" }
+          - { name: "Sprachnotiz · Pflege · Android 14", api: 34, set: kompakt, cmd: "notiz.sh kompakt notiz_pflege" }
           - { name: "Modell Standard · Android 14", api: 34, set: standard, ram: 8192M, cmd: "scenarios.sh standard drei_personen vereinssitzung fallbesprechung" }
           - { name: "Englisch · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt en_two_people en_three_people" }
+          - { name: "Weitere Sprachen · Polnisch · Türkisch · Android 14", api: 34, set: kompakt, fach: true, cmd: "scenarios.sh kompakt pl_dwie_osoby tr_iki_kisi de_tr_wechsel" }
           - { name: "Android 9", api: 28, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
+          # Android 10 (Speicherzugriff neu) und 12 (Vordergrunddienste eingeschränkt): Abnahme – jede Version 9–15
+          - { name: "Android 10", api: 29, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen" }
           - { name: "Android 11", api: 30, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen uebergabe" }
+          - { name: "Android 12", api: 31, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
           - { name: "Android 13", api: 33, set: kompakt, cmd: "scenarios.sh kompakt fallbesprechung" }
           - { name: "Android 15", api: 35, set: kompakt, cmd: "scenarios.sh kompakt drei_personen folgesitzung" }
+          - { name: "Android 16", api: 36, set: kompakt, cmd: "scenarios.sh kompakt drei_personen folgesitzung" }
           - { name: "Randfälle · Abbruch · Neustart", api: 34, set: kompakt, cmd: "edge.sh kompakt" }
           - { name: "Import alter Protokolle", api: 34, set: kompakt, cmd: "docs.sh kompakt" }
           - { name: "Härtetest · Unterbrechungen · Ressourcen · Android 14", api: 34, set: kompakt, cmd: "stress.sh kompakt" }
           - { name: "Härtetest · Unterbrechungen · Ressourcen · Android 9", api: 28, set: kompakt, cmd: "stress.sh kompakt" }
           - { name: "Lange Aufnahme 2 h · Android 14", api: 34, set: kompakt, cmd: "long.sh kompakt 2 75" }
+          # Live-Mitschrift mit Live-Sprechern über 30 min (Rechenzeit, Speicher, Schritt halten); Akku: RealDeviceTest
+          - { name: "Live-Mitschrift lang 30 min · Android 14", api: 34, set: kompakt, cmd: "live_long.sh kompakt 30" }
           - { name: "Zufalls-Klicktest · Android 14", api: 34, set: none, cmd: "monkey.sh" }
           - { name: "Zufalls-Klicktest · Android 9", api: 28, set: none, cmd: "monkey.sh" }
           - { name: "Gerätetests (schnell)", api: 34, set: none, cmd: "instrumented.sh fast" }
+          - { name: "Store-Bilder · Android 14", api: 34, set: none, cmd: "storeshots.sh" }
           - { name: "Gerätetests (mit Modellen)", api: 34, set: kompakt, fach: true, cmd: "instrumented.sh models" }
           # Zusatzpaket „Fachbegriffe genauer“: lange Besprechung mit Branche, Zeitmessung der akustischen Nachprüfung
           - { name: "Fachbegriffe · Lange Besprechung · Android 14", api: 34, set: kompakt, fach: true, branche: SOZIAL, ram: 8192M, cmd: "scenarios.sh kompakt lang" }
@@ -135,6 +144,9 @@ jobs:
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.sel.outputs.run == 'true' && matrix.set != 'none' && steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh ${{ matrix.set }}
+      - name: Sprachverbesserung laden
+        if: steps.sel.outputs.run == 'true' && matrix.set != 'none'
+        run: bash scripts/e2e/download_models.sh laerm
       - name: Fachbegriff-Paket laden
         if: steps.sel.outputs.run == 'true' && matrix.fach
         run: bash scripts/e2e/download_models.sh fach
@@ -232,6 +244,8 @@ jobs:
       - name: Modelle direkt laden (Cache fehlt)
         if: steps.models.outputs.cache-hit != 'true'
         run: bash scripts/e2e/download_models.sh standard
+      - name: Sprachverbesserung laden
+        run: bash scripts/e2e/download_models.sh laerm
       - name: KVM aktivieren
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -134,6 +134,19 @@ def test_addressed_names_like_app():
     assert v.sound("Yilmaz") == "jilmats"
 
 
+def test_garbled_address_like_app():
+    own = ["Hoffmann", "Wolf", "Neumann", "Schmidt", "Becker"]
+    assert v.correct("Dann beschließen wir, Rau Wolf fordert beim Hausarzt an.", own) == \
+        "Dann beschließen wir, Frau Wolf fordert beim Hausarzt an."
+    assert v.correct("Dann vereinbaren wir Rausch mit beantragt bis zum 20. Dezember.", own) == \
+        "Dann vereinbaren wir Frau Schmidt beantragt bis zum 20. Dezember."
+    assert v.correct("Herbert und Her Becker.", own) == "Herbert und Herr Becker."
+    assert v.correct("Der Raum ist rau. Rau Jansen ruft an.", own) == "Der Raum ist rau. Rau Jansen ruft an."
+    assert v.correct("Hermann Wolf kommt.", own) == "Hermann Wolf kommt."
+    assert v.correct("Rauch steigt auf.", own) == "Rauch steigt auf."
+    assert v.correct("Frau Wolf kommt.", own) == "Frau Wolf kommt."
+
+
 def test_placeholder_from_prompt_pattern_is_dropped():
     assert g.split_ref("Angebote bis Freitag einholen [Zeilennummer]", 10) == ("Angebote bis Freitag einholen", -1)
     assert g.split_ref("Angebote einholen [Nr.] [3]", 10) == ("Angebote einholen", 3)

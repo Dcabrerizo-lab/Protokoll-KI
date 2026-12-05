@@ -1,0 +1,23 @@
+{
+ "appLink": "protokollki://team?u=https%3A%2F%2F192.168.1.5%3A8443&u=https%3A%2F%2Fhaus.local%3A8443&f=abababababababababababababababababababababababababababababababab&t=0123456789abcdef&c=ABCD2345EFGH&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&n=Team+Pflege+%26+Co+%C3%BC",
+ "blob": "ZGVmZ2hpamtsbW5vwrwGAH7u8BOyswOsg1toQWRoZVLtuCJxO2OglWN6uCyoJg7Di3nqgClhTF4WrE//1mytjbV0",
+ "contentKey": "fcd55e08d45f758569fba709ea094176ba2e71512a3d9daf5ef7a716ce880c01",
+ "invite": {
+  "code": "ABCD2345EFGH",
+  "fingerprint": "abababababababababababababababababababababababababababababababab",
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "name": "Team Pflege & Co ü",
+  "teamId": "0123456789abcdef",
+  "urls": [
+   "https://192.168.1.5:8443",
+   "https://haus.local:8443"
+  ]
+ },
+ "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+ "plain": {
+  "kind": "task",
+  "text": "Äpfel kaufen"
+ },
+ "teamId": "0123456789abcdef",
+ "webLink": "https://haus.local:8443/team/#t=0123456789abcdef&c=ABCD2345EFGH&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&n=Team+Pflege+%26+Co+%C3%BC"
+}

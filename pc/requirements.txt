@@ -12,6 +12,8 @@ sounddevice>=0.4.7
 soundcard>=0.4.6
 pywebview>=5.3; sys_platform == "win32"
 psutil>=5.9
+# Teamarbeit (AES-256-GCM, Ende-zu-Ende), Apache-2.0/BSD
+cryptography>=42
 # Bau und Test
 pyinstaller>=6.10
 pillow>=10

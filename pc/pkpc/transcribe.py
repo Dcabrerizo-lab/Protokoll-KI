@@ -119,9 +119,133 @@ class Recognizer:
 
     def text(self, samples: np.ndarray) -> str:
         s = self.rec.create_stream()
+        # Standard 6 Token je Sekunde: arabischer und kyrillischer Text bräche mitten im Satz ab
+        if hasattr(s, "set_option"):
+            s.set_option("max_tokens_per_second", "20")
         s.accept_waveform(RATE, samples)
         self.rec.decode_stream(s)
         return s.result.text
+
+
+def speech_pieces(turns: list[tuple[float, float]], max_sec: float = 30.0) -> list[tuple[float, float]]:
+    """Sprecherabschnitte von vorn, bis zusammen [max_sec] Sekunden erreicht sind (wie LanguageId.speechPieces)."""
+    out, left = [], max_sec
+    for a, b in sorted(turns):
+        if left <= 0:
+            break
+        n = max(0.0, b - a)
+        if n < 0.3:
+            continue
+        take = min(n, left)
+        out.append((a, a + take))
+        left -= take
+    return out
+
+
+class LanguageId:
+    """Spracherkennung des Sprachpakets für mehrere Prüfstellen (ein geladenes Modell)."""
+
+    def __init__(self, whisper_prefix: str = "turbo"):
+        import sherpa_onnx as so
+        cfg = so.SpokenLanguageIdentificationConfig(
+            whisper=so.SpokenLanguageIdentificationWhisperConfig(
+                encoder=str(catalog.path(f"{whisper_prefix}-encoder.int8.onnx")),
+                decoder=str(catalog.path(f"{whisper_prefix}-decoder.int8.onnx"))),
+            num_threads=_threads())
+        self.lid = so.SpokenLanguageIdentification(cfg)
+
+    def identify(self, samples: np.ndarray, gain: float, pieces: list[tuple[float, float]]) -> str | None:
+        """Sprache der aneinandergehängten Ausschnitte (Sekunden, zusammen höchstens 30 s); None unter 1 s."""
+        parts = [samples[int(a * RATE):int(b * RATE)] for a, b in pieces]
+        x = np.concatenate(parts)[: 30 * RATE] if parts else samples[:0]
+        if len(x) < RATE:
+            return None
+        st = self.lid.create_stream()
+        st.accept_waveform(RATE, (x * gain).astype(np.float32))
+        return (self.lid.compute(st) or "").strip().lower() or None
+
+
+def identify_language(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str = "turbo") -> str | None:
+    """Gesprochene Sprache (Sprachcode) an bis zu 30 s Sprache; None, wenn nichts zu hören ist oder die Erkennung
+    scheitert."""
+    try:
+        return LanguageId(whisper_prefix).identify(samples, audio.gain(samples),
+                                                   speech_pieces([(c.start, c.end) for c in chunks]))
+    except Exception as e:      # Spracherkennung ist nur ein Hilfsschritt
+        import logging
+        logging.getLogger("pkpc").warning("Spracherkennung übersprungen: %s", e)
+        return None
+
+
+# Sprachwechsel (wie LanguageMix.kt): Sprache je Sprecher, bei Sprechern mit zwei Sprachen je Abschnitt
+MIX_MIN_CHUNK_SEC = 2.0
+MIX_SECOND_SAMPLE_SEC = 60.0
+
+
+def mix_samples(chunks: list[Turn], max_sec: float = 30.0) -> dict[int, list[list[tuple[float, float]]]]:
+    """Prüfstellen je Sprecher: Anfang seiner Beiträge, bei viel Redezeit auch das Ende."""
+    out: dict[int, list[list[tuple[float, float]]]] = {}
+    for spk in sorted({c.speaker for c in chunks}):
+        own = sorted((c.start, c.end) for c in chunks if c.speaker == spk)
+        first = speech_pieces(own, max_sec)
+        groups = [first]
+        if sum(b - a for a, b in own) >= MIX_SECOND_SAMPLE_SEC:
+            last = speech_pieces([(-b, -a) for a, b in own], max_sec)
+            groups.append(sorted((-b, -a) for a, b in last))
+        if any(groups):
+            out[spk] = groups
+    return out
+
+
+def mix_plan(chunks: list[Turn], found: dict[int, list[str | None]], known: set[str]):
+    """(Sprache je Sprecher, Sprecher mit zwei Sprachen, Sprachen nach Redezeit absteigend)."""
+    by: dict[int, str] = {}
+    two: set[int] = set()
+    for spk, codes in found.items():
+        k = [c for c in codes if c in known]
+        if k:
+            by[spk] = k[0]
+            if len(set(k)) > 1:
+                two.add(spk)
+    secs: dict[str, float] = {}
+    for c in chunks:
+        if c.speaker in by:
+            secs[by[c.speaker]] = secs.get(by[c.speaker], 0.0) + (c.end - c.start)
+    for spk in two:
+        for code in found[spk]:
+            if code in known:
+                secs.setdefault(code, 0.0)
+    return by, two, [k for k, _ in sorted(secs.items(), key=lambda kv: -kv[1])]
+
+
+def mix_chunk_languages(chunks: list[Turn], by: dict[int, str], two: set[int], langs: list[str],
+                        per_chunk: dict[int, str | None]) -> list[str]:
+    fallback = langs[0] if langs else "de"
+    prev: dict[int, str] = {}
+    out = []
+    for i, c in enumerate(chunks):
+        own = by.get(c.speaker, fallback)
+        lang = (per_chunk.get(i) or prev.get(c.speaker) or own) if c.speaker in two else own
+        prev[c.speaker] = lang
+        out.append(lang)
+    return out
+
+
+def language_plan(samples: np.ndarray, chunks: list[Turn], known: set[str], whisper_prefix: str = "turbo"):
+    """Sprachen der Besprechung: (Sprachen nach Redezeit, Sprache je Abschnitt) oder None, wenn die Erkennung
+    scheitert."""
+    try:
+        lid = LanguageId(whisper_prefix)
+        g = audio.gain(samples)
+        found = {spk: [lid.identify(samples, g, grp) for grp in groups] for spk, groups in mix_samples(chunks).items()}
+        by, two, langs = mix_plan(chunks, found, known)
+        per = {i: lid.identify(samples, g, [(c.start, c.end)]) for i, c in enumerate(chunks)
+               if c.speaker in two and c.end - c.start >= MIX_MIN_CHUNK_SEC}
+        return langs, mix_chunk_languages(chunks, by, two, langs, {i: v for i, v in per.items() if v in known})
+    except Exception as e:      # Spracherkennung ist nur ein Hilfsschritt
+        import logging
+        logging.getLogger("pkpc").warning("Spracherkennung übersprungen: %s", e)
+        return None
 
 
 # ------------------------------------------------------------------ Parakeet (Port von TokenAlign.kt)
@@ -627,7 +751,10 @@ def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, lan
 
 _HALLUCINATIONS = ["untertitel", "vielen dank fürs zuschauen", "vielen dank für's zuschauen",
                    "bis zum nächsten mal", "copyright", "swr ", "zdf", "ard ", "wdr",
-                   "abonniert", "amara.org", "musik", "♪"]
+                   "abonniert", "amara.org", "musik", "♪",
+                   # Untertitel-Floskeln anderer Sprachen (wie TextCleanup in der App)
+                   "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд", "napisy",
+                   "اشتركوا في القناة", "ترجمة نانسي"]
 
 
 def clean(raw: str) -> str:

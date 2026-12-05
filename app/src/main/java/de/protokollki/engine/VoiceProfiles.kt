@@ -162,6 +162,12 @@ object VoiceProfiles {
         return match.mapValues { (_, id) -> stored.first { it.profile.id == id }.profile }
     }
 
+    /** Alle Stimmprofile für die Live-Sprecher ([LiveSpeakers]). */
+    fun liveProfiles(context: Context): List<LiveSpeakers.Profile> {
+        init(context)
+        return stored.map { LiveSpeakers.Profile(it.profile.id, it.profile.name, it.embedding) }
+    }
+
     private fun meetingEmbFile(meetingId: String) = File(MeetingRepository.dirFor(meetingId), MEETING_EMB)
 
     private fun saveMeetingEmbeddings(meetingId: String, e: Map<Int, FloatArray>) {

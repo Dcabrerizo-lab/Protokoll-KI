@@ -1,0 +1,273 @@
+import Foundation
+import ProtokollCore
+
+/// Auswertung einer Aufnahme auf dem iPhone: Sprechererkennung → Spracherkennung (Parakeet) → Nachclustering →
+/// Fachwortkorrektur → Protokoll und Aufgaben (Qwen). Gleicher Ablauf wie pc/pkpc/core.py (_transcribe, _summarize).
+final class Pipeline: @unchecked Sendable {
+    struct Input {
+        var meeting: Meeting
+        var audio: URL
+        var vocabulary: [String]
+        var domain: [String]
+        var openTasks: [OpenTask]
+        var set: ModelSet
+        var summaryOnly: Bool
+    }
+
+    struct Output {
+        var segments: [Segment]
+        var speakers: [Speaker]
+        var durationSec: Double
+        var result: GeneratorResult?
+    }
+
+    private var cancelled = false
+    private var llm: LlamaModel?
+    private let lock = NSLock()
+
+    func cancel() {
+        lock.lock(); cancelled = true; let l = llm; lock.unlock()
+        l?.cancel()
+    }
+
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+
+    /// progress(Anteil 0…1, Text, Zwischenstand des Transkripts oder nil); Rückgabe false = abbrechen
+    func run(_ inp: Input, progress: @escaping (Double, String, [Segment]?) -> Void) throws -> Output {
+        var segments = inp.meeting.segments
+        var speakers = inp.meeting.speakers
+        var duration = inp.meeting.durationSec
+        let transcribe = !inp.summaryOnly || segments.isEmpty
+        if transcribe {
+            let t = try self.transcribe(inp) { f, text, segs in progress(0.8 * f, text, segs) }
+            segments = t.0; speakers = t.1; duration = t.2
+        }
+        if isCancelled { throw LlmError.cancelled }
+        progress(transcribe ? 0.8 : 0, "Lade Sprachmodell …", nil)
+        let base = transcribe ? 0.8 : 0.0
+        var m = inp.meeting
+        m.segments = segments
+        m.speakers = speakers
+        let res = try summarize(m, inp) { f, text in progress(base + (1 - base) * f, text, nil); return !self.isCancelled }
+        return Output(segments: segments, speakers: speakers, durationSec: duration, result: res)
+    }
+
+    // MARK: Mitschreiben
+
+    func transcribe(_ inp: Input, progress: @escaping (Double, String, [Segment]?) -> Void) throws -> ([Segment], [Speaker], Double) {
+        progress(0, "Lade Aufnahme …", nil)
+        let samples = try AudioIO.readMono16k(inp.audio)
+        if samples.count < 16000 { throw LlmError.failed("Die Aufnahme ist zu kurz.") }
+        let duration = Double(samples.count) / 16000
+        progress(0.01, "Erkenne Sprecher …", nil)
+        let seg = ModelCatalog.path(ModelCatalog.segmentation), emb = ModelCatalog.path(ModelCatalog.embedding)
+        var turns: [Align.Turn]
+        do {
+            let d = try Diarizer(segmentation: seg, embedding: emb, speakers: inp.meeting.expectedSpeakers)
+            turns = d.process(Align.normalize(samples)) { f in progress(0.25 * f, "Erkenne Sprecher …", nil); return !self.isCancelled }
+        }
+        if isCancelled { throw LlmError.cancelled }
+        let chunks = Align.planChunks(turns, samples)
+        let count = (chunks.map { $0.speaker }.max() ?? 0) + 1
+        let speakers = (0..<count).map { Speaker(id: $0, name: "Person \($0 + 1)") }
+
+        let rec = try ParakeetRecognizer(dir: AppPaths.models)
+        let wins = Align.parakeetWindows(samples, chunks, "de")
+        var g = Align.gain(samples)
+        if g >= 0.9 && g <= 1.1 { g = 1.0 }
+        let rate = 16000
+        func piece(_ a: Int, _ b: Int) -> [Float] { g == 1.0 ? Array(samples[a..<b]) : Align.amplify(samples[a..<b], g) }
+        func decode(_ x: [Float], _ off: Double) -> [Align.Word] { rec.decode(x, offset: off) }
+        func again(_ fa: Double, _ fb: Double) -> [Align.Word] {
+            let a = min(max(Int(fa * Double(rate)), 0), samples.count)
+            let b = min(max(Int(fb * Double(rate)), a), samples.count)
+            return b - a >= rate / 4 ? Align.recognizeWindow(piece(a, b), Double(a) / Double(rate), decode: decode) : []
+        }
+        var words: [Align.Word] = []
+        var segments: [Segment] = []
+        var tries: [String: Int] = [:]
+        let names = inp.vocabulary
+        for (i, (wa, wb)) in wins.enumerated() {
+            if isCancelled { throw LlmError.cancelled }
+            let a = min(max(Int(wa * Double(rate)), 0), samples.count)
+            let b = min(max(Int(wb * Double(rate)), a), samples.count)
+            if b - a >= rate / 4 {
+                let found = Align.recognizeWindow(piece(a, b), wa, decode: decode)
+                words += Align.hearNamesAgain(found, names, again, &tries)
+            }
+            segments = Align.wordsToSegments(words, chunks, renumber: false)
+                .map { Segment(speakerId: $0.speakerId, start: $0.start, end: $0.end, text: Align.clean($0.text)) }
+                .filter { !$0.text.isEmpty }
+            let f = Double(i + 1) / Double(max(1, wins.count))
+            progress(0.25 + 0.7 * f, "Schreibe mit … \(Int(100 * f)) %", segments)
+        }
+        // Nachclustering: jeder Satz zum ähnlichsten Sprecher, gleiche Stimmen zusammen (wie App und PC)
+        if !words.isEmpty && Set(chunks.map { $0.speaker }).count >= 2, let ext = try? SpeakerEmbedder(model: emb) {
+            progress(0.96, "Ordne Sprecher zu …", nil)
+            let spk = Align.refineSpeakers(words, chunks, embed: { fa, fb in
+                let a = min(max(Int(fa * Double(rate)), 0), samples.count)
+                let b = min(max(Int(fb * Double(rate)), a), samples.count)
+                if b - a < rate { return nil }
+                return g == 1.0 ? ext.embed(samples[a..<b]) : ext.embed(Align.amplify(samples[a..<b], g)[...])
+            }, minSpeakers: inp.meeting.expectedSpeakers)
+            segments = Align.wordsToSegments(words, chunks, renumber: false, speakers: spk)
+                .map { Segment(speakerId: $0.speakerId, start: $0.start, end: $0.end, text: Align.clean($0.text)) }
+                .filter { !$0.text.isEmpty }
+        }
+        // Eigenes Wörterbuch und Branchen-Wortschatz
+        if !inp.vocabulary.isEmpty || !inp.domain.isEmpty {
+            progress(0.98, "Prüfe Fachbegriffe …", nil)
+            segments = segments.map {
+                var s = $0
+                s.text = Vocabulary.correct(s.text, own: inp.vocabulary, domain: inp.domain)
+                return s
+            }
+        }
+        let used = Set(segments.map { $0.speakerId })
+        if segments.isEmpty { throw LlmError.failed("In der Aufnahme wurde keine Sprache erkannt.") }
+        return (segments, speakers.filter { used.contains($0.id) }, duration)
+    }
+
+    // MARK: Protokoll
+
+    func summarize(_ m: Meeting, _ inp: Input, progress: @escaping (Double, String) -> Bool) throws -> GeneratorResult {
+        let model = try LlamaModel(path: ModelCatalog.path(inp.set.llm.name), context: inp.set.context)
+        lock.lock(); llm = model; lock.unlock()
+        defer { lock.lock(); llm = nil; lock.unlock() }
+        if isCancelled { throw LlmError.cancelled }
+        let gen = ProtocolGenerator(model: model, compactJson: inp.set.compactJson)
+        let vocab = Vocabulary.forPrompt(m.segments.map { $0.text }.joined(separator: "\n"), own: inp.vocabulary, domain: inp.domain)
+        return try gen.generate(title: m.title, dateMillis: m.createdAt, segments: m.segments, speakers: m.speakers,
+                                wantSummary: m.mode == "ERGEBNIS", agenda: m.agenda, openTasks: inp.openTasks,
+                                template: m.template, vocabulary: vocab, highlights: m.highlights, notes: m.notes,
+                                progress: progress)
+    }
+}
+
+/// Warteschlange der Auswertungen (eine nach der anderen, im Hintergrund)
+@MainActor
+final class Processor: ObservableObject {
+    @Published private(set) var busyId: String?
+    private var queue: [(String, Bool)] = []
+    private var pipeline: Pipeline?
+    private weak var store: MeetingStore?
+
+    func attach(_ s: MeetingStore) { store = s }
+
+    func enqueue(_ id: String, summaryOnly: Bool = false) {
+        guard let store else { return }
+        if busyId == id || queue.contains(where: { $0.0 == id }) { return }
+        store.update(id) { $0.status = .QUEUED; $0.error = nil; $0.progress = 0; $0.progressText = "Wartet …" }
+        queue.append((id, summaryOnly))
+        if busyId == nil { next() }
+    }
+
+    private var waiting: [(String, Bool)] = []
+
+    /// nach dem Laden der Modelle: wartende Aufnahmen auswerten
+    func modelsReady() {
+        let w = waiting
+        waiting = []
+        for (id, summaryOnly) in w { enqueue(id, summaryOnly: summaryOnly) }
+    }
+
+    func cancel(_ id: String) {
+        if busyId == id { pipeline?.cancel() }
+        queue.removeAll { $0.0 == id }
+        waiting.removeAll { $0.0 == id }
+        store?.update(id) { if $0.status == .QUEUED { $0.status = .RECORDED; $0.progressText = "" } }
+    }
+
+    private func next() {
+        guard let store, !queue.isEmpty else { busyId = nil; return }
+        let (id, summaryOnly) = queue.removeFirst()
+        guard let m = store.meeting(id) else { next(); return }
+        let s = store.settings
+        let set = ModelCatalog.set(s.modelSet)
+        guard ModelCatalog.ready(set) else {
+            // wie im Einrichtungsassistenten versprochen: warten, bis die Modelle geladen sind (modelsReady)
+            store.update(id) { $0.status = .QUEUED; $0.error = nil; $0.progressText = "Wartet, bis die KI geladen ist" }
+            waiting.append((id, summaryOnly))
+            next()
+            return
+        }
+        busyId = id
+        let open: [OpenTask] = s.trackTasks
+            ? store.openTaskCandidates(for: m).enumerated().map { i, x in
+                OpenTask(key: "A\(i + 1)", taskId: x.1.id, meetingId: x.0.id, text: x.1.text, owner: x.1.owner) }
+            : []
+        let inp = Pipeline.Input(meeting: m, audio: store.audioURL(m), vocabulary: Vocabulary.cleanTerms(s.vocabulary + m.participants),
+                                 domain: s.domain, openTasks: open, set: set, summaryOnly: summaryOnly)
+        let p = Pipeline()
+        pipeline = p
+        let bg = UIApplicationShim.beginBackground("Auswertung")
+        Task.detached(priority: .userInitiated) {
+            var lastUI = Date.distantPast
+            do {
+                let out = try p.run(inp) { f, text, segs in
+                    let now = Date()
+                    guard now.timeIntervalSince(lastUI) > 0.3 || f >= 1 else { return }
+                    lastUI = now
+                    Task { @MainActor in
+                        store.update(id, persist: false) {
+                            $0.status = f < 0.8 && !summaryOnly ? .TRANSCRIBING : .SUMMARIZING
+                            $0.progress = f
+                            $0.progressText = text
+                            if let segs { $0.segments = segs }
+                        }
+                    }
+                }
+                await MainActor.run { self.apply(id, out, open) }
+            } catch {
+                let cancelled = (error as? LlmError) == .cancelled || p.isCancelled
+                await MainActor.run {
+                    store.update(id) {
+                        $0.status = cancelled ? .RECORDED : .FAILED
+                        $0.error = cancelled ? nil : error.localizedDescription
+                        $0.progress = 0
+                        $0.progressText = ""
+                    }
+                }
+            }
+            await MainActor.run {
+                UIApplicationShim.endBackground(bg)
+                self.pipeline = nil
+                self.busyId = nil
+                self.next()
+            }
+        }
+    }
+
+    private func apply(_ id: String, _ out: Pipeline.Output, _ open: [OpenTask]) {
+        guard let store, let m = store.meeting(id) else { return }
+        let dateText = DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double(m.createdAt) / 1000), dateStyle: .medium, timeStyle: .none)
+        if let res = out.result {
+            let doneIds = Set(res.completed.map { $0.taskId })
+            for t in res.completed {
+                store.setTaskDone(t.meetingId, t.taskId, true, note: "Erledigt laut Besprechung „\(m.title)“ vom \(dateText)")
+            }
+            let follow = open.map { FollowUp(taskId: $0.taskId, meetingId: $0.meetingId, text: $0.text, owner: $0.owner,
+                                             done: doneIds.contains($0.taskId), ref: res.completedRefs[$0.taskId] ?? -1) }
+            store.update(id) { x in
+                x.segments = out.segments
+                x.speakers = out.speakers.map { sp in x.speakers.first { $0.id == sp.id && !$0.name.hasPrefix("Person ") } ?? sp }
+                x.durationSec = out.durationSec
+                let doneTexts = Set(x.tasks.filter { $0.done }.map { $0.text })
+                x.tasks = res.tasks.map { var t = $0; if doneTexts.contains(t.text) { t.done = true }; return t }
+                if x.mode == "ERGEBNIS" { x.summary = res.summary }
+                x.followUps = follow
+                x.sensitiveTerms = distinctCI(x.sensitiveTerms + res.sensitiveTerms)
+                // Sprachnotiz ohne Ordner: Ordner aus dem Diktat vorschlagen ("Notiz für Frau Meier", "Ordner Teamsitzung")
+                if x.isNote && x.folderId.isEmpty {
+                    let said = x.title + " " + out.segments.prefix(6).map { $0.text }.joined(separator: " ")
+                    if let f = Folder.suggest(said, store.folders) { x.folderId = f.id }
+                }
+                x.status = .DONE
+                x.error = nil
+                x.progress = 1
+                x.progressText = ""
+            }
+            if !store.settings.keepAudio { store.deleteAudio(id) }
+        }
+    }
+}

@@ -75,10 +75,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.protokollki.data.AppSettings
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingVersion
 import de.protokollki.data.VersionDefaults
+import de.protokollki.engine.GuestSummary
 import de.protokollki.engine.Lang
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.Versions
@@ -116,7 +118,7 @@ internal fun launchContext(context: Context): Context {
     }
 }
 
-private val english: Boolean get() = Tr.ui == Lang.EN
+private val english: Lang get() = Tr.ui
 
 /** Bezeichnung einer Fassung in der Oberflächensprache (Gegenstück zu [Versions.label]). */
 fun versionLabel(v: MeetingVersion): String = when (v.kind) {
@@ -127,16 +129,32 @@ fun versionLabel(v: MeetingVersion): String = when (v.kind) {
     "leichte_sprache" -> tr("Leichte Sprache")
     "meine_aufgaben" -> trf("Aufgaben von {0}", v.role)
     "uebersetzung" -> trf("Übersetzung: {0}", VersionsLogic.languageLabel(v.lang, english))
-    else -> v.kind
+    GuestSummary.KIND -> guestVersionLabel(v)
+    else -> branchenVersionLabel(v) ?: v.kind
 }
 
 private val ItemPad = Modifier.padding(horizontal = 16.dp)
+
+/** Sprachen, die das Sprachmodell weniger sicher schreibt (mit „kompakt“: alle), sind als „ungenauer“ gekennzeichnet. */
+private fun guestVersionLabel(v: MeetingVersion): String = VersionsLogic.languageLabel(v.lang, english).let {
+    if (GuestSummary.accurate(v.lang, GuestSummary.compactModel(v.model))) trf("Kurzfassung auf {0}", it) else trf("Kurzfassung auf {0} (ungenauer)", it)
+}
+
+private fun guestButtonLabel(lang: String): String = VersionsLogic.languageLabel(lang, english).let {
+    if (GuestSummary.accurate(lang, ModelManager.state.value.set.id == GuestSummary.COMPACT_SET)) trf("Kurzfassung in {0} erstellen", it) else trf("Kurzfassung in {0} erstellen (ungenauer)", it)
+}
 
 /**
  * Bereich „Weitere Fassungen“ unter dem Protokoll. [canCreate]: Protokoll fertig und keine Verarbeitung
  * dieser Besprechung läuft. [onCreate] öffnet [VersionCreateSheet].
  */
-fun LazyListScope.versionsItems(m: Meeting, canCreate: Boolean, onCreate: () -> Unit) {
+fun LazyListScope.versionsItems(
+    m: Meeting,
+    canCreate: Boolean,
+    onCreate: () -> Unit,
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
+    onCite: (Int) -> Unit = {},
+) {
     item(key = "versionsHeader") {
         val jobs by VersionJobs.jobs.collectAsStateWithLifecycle()
         SectionHeader(
@@ -157,6 +175,8 @@ fun LazyListScope.versionsItems(m: Meeting, canCreate: Boolean, onCreate: () -> 
         )
     }
     item(key = "versionsStatus") { VersionJobStatus(m) }
+    val guests = GuestSummary.missingLanguages(m)
+    if (guests.isNotEmpty()) item(key = "guestSummaries") { GuestSummaryButtons(m, guests, canCreate) }
     if (m.versions.isEmpty()) {
         item(key = "versionsEmpty") {
             Text(
@@ -167,7 +187,35 @@ fun LazyListScope.versionsItems(m: Meeting, canCreate: Boolean, onCreate: () -> 
             )
         }
     }
-    items(VersionsLogic.sorted(m.versions), key = { "version_${it.id}" }) { v -> VersionCard(m, v) }
+    items(VersionsLogic.sorted(m.versions), key = { "version_${it.id}" }) { v -> VersionCard(m, v, evidence["v:${v.id}"], onCite) }
+}
+
+/**
+ * „Kurzfassung in <Sprache> erstellen“ je Sprache der Gäste ohne Kurzfassung (mehrsprachige Besprechung mit
+ * deutschem Protokoll, siehe [GuestSummary]).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuestSummaryButtons(m: Meeting, langs: List<String>, canCreate: Boolean) {
+    val context = LocalContext.current
+    val jobs by VersionJobs.jobs.collectAsStateWithLifecycle()
+    Column(ItemPad.fillMaxWidth().testTag("guestSummaries")) {
+        Text(
+            tr("In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            langs.forEach { l ->
+                OutlinedButton(
+                    onClick = { VersionJobs.start(context, m.id, listOf(Versions.Request(GuestSummary.KIND, "", l))) },
+                    enabled = canCreate && m.id !in jobs,
+                    modifier = Modifier.testTag("guestSummary_$l"),
+                ) { Text(guestButtonLabel(l)) }
+            }
+        }
+    }
 }
 
 /** Fortschritt eines laufenden Auftrags oder Ergebnis des letzten (mit Schließen). */
@@ -235,7 +283,7 @@ private fun VersionJobStatus(m: Meeting) {
 }
 
 @Composable
-private fun VersionCard(m: Meeting, v: MeetingVersion) {
+private fun VersionCard(m: Meeting, v: MeetingVersion, sentences: List<List<Int>?>? = null, onCite: (Int) -> Unit = {}) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     var expanded by remember(v.id) { mutableStateOf(false) }
@@ -253,8 +301,8 @@ private fun VersionCard(m: Meeting, v: MeetingVersion) {
             Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 8.dp))
             val meta = listOfNotNull(
                 if (v.createdAt > 0) SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY).format(Date(v.createdAt)) else null,
-                if (v.kind != "uebersetzung" && v.lang != Versions.baseLang(m.language)) VersionsLogic.languageLabel(v.lang, english) else null,
-                if (v.kind == "meine_aufgaben") tr("ohne KI") else null,
+                if (v.kind != "uebersetzung" && v.lang != Versions.baseLang(m.lang.code)) VersionsLogic.languageLabel(v.lang, english) else null,
+                if (!VersionsLogic.needsModel(v.kind)) tr("ohne KI") else null,
             )
             if (meta.isNotEmpty()) {
                 Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
@@ -274,11 +322,17 @@ private fun VersionCard(m: Meeting, v: MeetingVersion) {
             ) {
                 MarkdownLines(if (expanded || !long) lines else lines.take(COLLAPSED_LINES))
             }
+            // Belege je Satz der Fassung (Satz 1, 2, …), nur ausgeklappt
+            if (sentences != null && (expanded || !long)) {
+                de.protokollki.ui.components.EvidenceMarks(m, "v:${v.id}", sentences, -1, onCite, numbered = true,
+                    modifier = Modifier.padding(top = 6.dp, end = 8.dp))
+            }
             if (long) {
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) tr("Weniger anzeigen") else tr("Mehr anzeigen"))
                 }
             }
+            BranchenVersionActions(m, v)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (v.kind == "email") {
                     TextButton(onClick = { openEmail(context, m, v) }, modifier = Modifier.testTag("versionEmail")) {
@@ -410,7 +464,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val people = remember(m.tasks, m.speakers, m.participants) { VersionsLogic.people(m) }
-    val languages = remember(m.language) { VersionsLogic.languages(m.language) }
+    val languages = remember(m.lang) { VersionsLogic.languages(m.lang.code) }
     var kind by remember { mutableStateOf("kurzfassung") }
     var role by remember { mutableStateOf("") }
     var person by remember { mutableStateOf(people.firstOrNull().orEmpty()) }
@@ -418,6 +472,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
     var langMenu by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
 
+    val settings by AppSettings.state.collectAsStateWithLifecycle()
     val request = VersionsLogic.request(m, kind, if (kind == "meine_aufgaben") person else role, lang)
     val modelReady = !VersionsLogic.needsModel(kind) || VersionJobs.testModel != null || ms.installed
     val othersBusy = meetings.any { it.isBusy } || VersionJobs.active
@@ -439,11 +494,18 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
-            VersionsLogic.CREATE_KINDS.forEach { k ->
+            val branchKinds = remember(settings.branche, settings.subareas) {
+                VersionsLogic.branchKinds(settings.branche.name, settings.subareas.map { it.name })
+            }
+            @Composable
+            fun KindRow(k: String) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .selectable(selected = kind == k, onClick = { kind = k }, role = Role.RadioButton)
+                        .selectable(selected = kind == k, onClick = {
+                            kind = k
+                            role = VersionsLogic.defaultRole(m, k, settings.branche.name)
+                        }, role = Role.RadioButton)
                         .padding(vertical = 4.dp)
                         .testTag("kind_$k"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -460,6 +522,16 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
                     }
                 }
             }
+            val ownBranch = branchKinds.size > 1
+            if (ownBranch) {
+                Text(trf("Für {0}", tr(settings.branche.label)), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+                branchKinds.forEach { KindRow(it) }
+                Text(tr("Allgemein"), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            }
+            VersionsLogic.CREATE_KINDS.forEach { KindRow(it) }
+            if (!ownBranch) branchKinds.forEach { KindRow(it) }
             Spacer(Modifier.height(8.dp))
             when (kind) {
                 "rolle" -> {
@@ -526,6 +598,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+                else -> BranchenKindInput(m, kind, settings.branche.name, people, role) { role = it }
             }
             Spacer(Modifier.height(14.dp))
             if (!modelReady) {

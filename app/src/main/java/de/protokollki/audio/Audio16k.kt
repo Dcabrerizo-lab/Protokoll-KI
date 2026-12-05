@@ -86,6 +86,9 @@ class MappedPcm16Audio private constructor(
             }
         }
 
+        /** Öffnet eine selbst geschriebene 16-kHz-PCM16-Datei, die mit [close] gelöscht wird. */
+        fun openOwned(file: File): MappedPcm16Audio = map(file, file)
+
         private fun map(file: File, temp: File?): MappedPcm16Audio {
             val info = WavIO.checkedInfo(file)
             val samples = info.dataSize / 2

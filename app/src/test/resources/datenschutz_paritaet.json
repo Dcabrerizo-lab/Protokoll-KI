@@ -366,6 +366,77 @@
    "audioDays": 30,
    "meetingDays": 0,
    "expect": "none"
+  },
+  {
+   "name": "import_alt_frisch_importiert",
+   "meeting": {
+    "id": "i1",
+    "title": "Import",
+    "createdAt": 1612137600000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 0.0,
+      "t": "Altes Protokoll"
+     }
+    ],
+    "audioDeleted": true,
+    "importedFrom": "protokoll_2021.pdf",
+    "importedAt": 1799913600000
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "none"
+  },
+  {
+   "name": "import_frist_ab_import_abgelaufen",
+   "meeting": {
+    "id": "i2",
+    "title": "Import",
+    "createdAt": 1612137600000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 0.0,
+      "t": "Altes Protokoll"
+     }
+    ],
+    "audioDeleted": true,
+    "importedFrom": "protokoll_2021.pdf",
+    "importedAt": 1765440000000
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "meeting"
+  },
+  {
+   "name": "import_ohne_zeitpunkt_bleibt",
+   "meeting": {
+    "id": "i3",
+    "title": "Import",
+    "createdAt": 1612137600000,
+    "audioFile": "",
+    "status": "DONE",
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 0.0,
+      "t": "Altes Protokoll"
+     }
+    ],
+    "audioDeleted": true,
+    "importedFrom": "protokoll_2021.pdf"
+   },
+   "audioDays": 30,
+   "meetingDays": 365,
+   "expect": "none"
   }
  ],
  "meeting": {

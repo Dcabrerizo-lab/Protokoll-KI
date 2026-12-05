@@ -232,18 +232,18 @@
 ],
 [
 "Gesundheitsuntersuchung",
-0.652
+0.658
 ]
 ]
 },
 {
 "start": 36,
-"end": 49,
-"win": "Aufrisch im F",
+"end": 53,
+"win": "Aufrisch im F von",
 "cands": [
 [
 "Auffrischimpfung",
-0.815
+0.831
 ]
 ]
 },
@@ -451,8 +451,8 @@
 0.76
 ],
 [
-"Pflegekasse",
-0.731
+"Pflegegutachten",
+0.739
 ]
 ]
 },
@@ -491,19 +491,8 @@
 0.778
 ],
 [
-"Pflegegrad",
-0.731
-]
-]
-},
-{
-"start": 46,
-"end": 57,
-"win": "Kultflegelt",
-"cands": [
-[
-"Kurzzeitpflege",
-0.64
+"Pflegeplanung",
+0.75
 ]
 ]
 }
@@ -611,13 +600,13 @@
 ]
 },
 {
-"start": 67,
+"start": 63,
 "end": 78,
-"win": "Infektionen",
+"win": "den Infektionen",
 "cands": [
 [
 "Händedesinfektion",
-0.671
+0.71
 ],
 [
 "Investitionskosten",
@@ -632,13 +621,13 @@
 "text": "Die Heimaufsicht kündigt eine Qualitätsprüfung an, die Fachkraftquote muss stimmen.",
 "groups": [
 {
-"start": 55,
+"start": 51,
 "end": 69,
-"win": "Fachkraftquote",
+"win": "die Fachkraftquote",
 "cands": [
 [
 "Pflegefachkraft",
-0.621
+0.625
 ]
 ]
 }
@@ -809,6 +798,17 @@
 0.65
 ]
 ]
+},
+{
+"start": 52,
+"end": 55,
+"win": "APV",
+"cands": [
+[
+"SAPV",
+0.757
+]
+]
 }
 ]
 },
@@ -817,13 +817,13 @@
 "text": "Bei Demenz arbeiten wir mit Validation und Biografiearbeit.",
 "groups": [
 {
-"start": 28,
+"start": 24,
 "end": 38,
-"win": "Validation",
+"win": "mit Validation",
 "cands": [
 [
 "Mobilisation",
-0.636
+0.72
 ]
 ]
 }
@@ -834,13 +834,13 @@
 "text": "Bei dem arbeiten wir mit Validation und Biografiearbeit.",
 "groups": [
 {
-"start": 25,
+"start": 21,
 "end": 35,
-"win": "Validation",
+"win": "mit Validation",
 "cands": [
 [
 "Mobilisation",
-0.636
+0.72
 ]
 ]
 }
@@ -955,13 +955,13 @@
 "text": "Im Lagerungsplan steht alle zwei Stunden wegen Dekubitusrisiko am Gesess.",
 "groups": [
 {
-"start": 3,
+"start": 0,
 "end": 16,
-"win": "Lagerungsplan",
+"win": "Im Lagerungsplan",
 "cands": [
 [
 "Einarbeitungsplan",
-0.667
+0.777
 ]
 ]
 },
@@ -977,6 +977,17 @@
 [
 "Sturzrisiko",
 0.633
+]
+]
+},
+{
+"start": 66,
+"end": 72,
+"win": "Gesess",
+"cands": [
+[
+"SIS",
+0.627
 ]
 ]
 }
@@ -1034,21 +1045,21 @@
 ]
 },
 {
-"start": 61,
+"start": 57,
 "end": 76,
-"win": "Wirkungspflicht",
+"win": "mit Wirkungspflicht",
 "cands": [
 [
 "Mitwirkungspflicht",
-0.809
+1.0
+],
+[
+"Entwicklungsbericht",
+0.731
 ],
 [
 "Ergänzungspflegschaft",
 0.731
-],
-[
-"Entwicklungsbericht",
-0.647
 ]
 ]
 }
@@ -1128,13 +1139,13 @@
 ]
 },
 {
-"start": 36,
+"start": 28,
 "end": 51,
-"win": "Leistungsträger",
+"win": "mit dem Leistungsträger",
 "cands": [
 [
 "Entlastungsbetrag",
-0.743
+0.804
 ],
 [
 "Kostenträger",
@@ -1312,8 +1323,8 @@
 0.831
 ],
 [
-"Fallverantwortung",
-0.759
+"Online-Beratung",
+0.76
 ]
 ]
 }
@@ -1375,31 +1386,31 @@
 "groups": [
 {
 "start": 4,
-"end": 11,
-"win": "Wohnung",
+"end": 18,
+"win": "Wohnung so die",
 "cands": [
 [
 "Wohngeld",
-0.667
+0.691
 ]
 ]
 },
 {
-"start": 29,
+"start": 25,
 "end": 40,
-"win": "Verarbeiten",
+"win": "die Verarbeiten",
 "cands": [
 [
 "Täterarbeit",
-0.727
+0.731
 ],
 [
-"Elternarbeit",
-0.696
+"Budget für Arbeit",
+0.712
 ],
 [
 "Verfahrensbeistand",
-0.69
+0.7
 ]
 ]
 }
@@ -1464,10 +1475,6 @@
 [
 "Familienberatung",
 0.714
-],
-[
-"Familiengericht",
-0.667
 ]
 ]
 }
@@ -1582,17 +1589,17 @@
 "text": "Die Schulbegleitung wird über die Eingliederungshilfe beantragt. Die Bedarfsermittlung läuft.",
 "groups": [
 {
-"start": 4,
+"start": 0,
 "end": 19,
-"win": "Schulbegleitung",
+"win": "Die Schulbegleitung",
 "cands": [
+[
+"Alltagsbegleitung",
+0.76
+],
 [
 "Restschuldbefreiung",
 0.706
-],
-[
-"Alltagsbegleitung",
-0.7
 ]
 ]
 },
@@ -1629,17 +1636,17 @@
 "text": "In der Werkstatt für behinderte Menschen hat der Werkstattrat eine neue Frauenbeauftragte gewählt.",
 "groups": [
 {
-"start": 21,
+"start": 17,
 "end": 40,
-"win": "behinderte Menschen",
+"win": "für behinderte Menschen",
 "cands": [
+[
+"Schwerbehindertenausweis",
+0.743
+],
 [
 "Beratungsschein",
 0.712
-],
-[
-"Schwerbehindertenausweis",
-0.633
 ],
 [
 "Merkzeichen",
@@ -1727,13 +1734,13 @@
 "text": "In der Begegnungsstätte startet ein Seniorentreff. Der Hausnotruf wird dort vorgestellt.",
 "groups": [
 {
-"start": 7,
+"start": 0,
 "end": 23,
-"win": "Begegnungsstätte",
+"win": "In der Begegnungsstätte",
 "cands": [
 [
 "Kindertagesstätte",
-0.633
+0.737
 ]
 ]
 },
@@ -1748,7 +1755,7 @@
 ],
 [
 "Seniorenberatung",
-0.621
+0.633
 ]
 ]
 }
@@ -1759,13 +1766,13 @@
 "text": "In der Begegnungsstätte startet ein Video und der Hauptnot wird dort vorgestellt.",
 "groups": [
 {
-"start": 7,
+"start": 0,
 "end": 23,
-"win": "Begegnungsstätte",
+"win": "In der Begegnungsstätte",
 "cands": [
 [
 "Kindertagesstätte",
-0.633
+0.737
 ]
 ]
 },
@@ -1796,12 +1803,12 @@
 0.743
 ],
 [
-"Betreuungskraft",
-0.706
+"Betreuungsgericht",
+0.712
 ],
 [
-"Betreuungsgericht",
-0.691
+"Betreuungskraft",
+0.712
 ]
 ]
 },
@@ -1824,16 +1831,16 @@
 "groups": [
 {
 "start": 4,
-"end": 22,
-"win": "Erziehungsberatung",
+"end": 26,
+"win": "Erziehungsberatung und",
 "cands": [
 [
-"Anerkennungsberatung",
+"Erziehungsbeistand",
 0.792
 ],
 [
-"Erziehungsbeistand",
-0.778
+"Anerkennungsberatung",
+0.792
 ],
 [
 "Lebensberatung",
@@ -1928,17 +1935,17 @@
 ]
 },
 {
-"start": 68,
+"start": 64,
 "end": 77,
-"win": "beantragt",
+"win": "ist beantragt",
 "cands": [
+[
+"Asylantrag",
+0.712
+],
 [
 "Folgeantrag",
 0.7
-],
-[
-"Frauenbeauftragte",
-0.633
 ]
 ]
 }
@@ -1979,17 +1986,17 @@
 ]
 },
 {
-"start": 69,
+"start": 65,
 "end": 78,
-"win": "beantragt",
+"win": "ist beantragt",
 "cands": [
+[
+"Asylantrag",
+0.712
+],
 [
 "Folgeantrag",
 0.7
-],
-[
-"Frauenbeauftragte",
-0.633
 ]
 ]
 }
@@ -2021,13 +2028,13 @@
 "text": "Die Mandatsvereinbarung und die Prozesse vor Macht sind unterschrieben zurück.",
 "groups": [
 {
-"start": 4,
+"start": 0,
 "end": 23,
-"win": "Mandatsvereinbarung",
+"win": "Die Mandatsvereinbarung",
 "cands": [
 [
 "Vergütungsvereinbarung",
-0.684
+0.731
 ]
 ]
 },
@@ -2060,10 +2067,14 @@
 ]
 },
 {
-"start": 23,
+"start": 35,
 "end": 44,
-"win": "prüfen, die nur frist",
+"win": "nur frist",
 "cands": [
+[
+"Notfrist",
+0.792
+],
 [
 "Begründungsfrist",
 0.743
@@ -2071,10 +2082,6 @@
 [
 "Fristenkalender",
 0.72
-],
-[
-"Notfrist",
-0.669
 ]
 ]
 }
@@ -2196,13 +2203,13 @@
 "text": "Die Zwangsvollstreckung läuft. Der Pfändungs- und Überweisungsbeschluss ist beantragt.",
 "groups": [
 {
-"start": 4,
+"start": 0,
 "end": 23,
-"win": "Zwangsvollstreckung",
+"win": "Die Zwangsvollstreckung",
 "cands": [
 [
 "Testamentsvollstreckung",
-0.774
+0.814
 ],
 [
 "Vollstreckungsbescheid",
@@ -2226,13 +2233,13 @@
 ]
 },
 {
-"start": 50,
+"start": 46,
 "end": 71,
-"win": "Überweisungsbeschluss",
+"win": "und Überweisungsbeschluss",
 "cands": [
 [
 "Kostenfestsetzungsbeschluss",
-0.667
+0.679
 ]
 ]
 },
@@ -2510,6 +2517,17 @@
 0.831
 ]
 ]
+},
+{
+"start": 66,
+"end": 67,
+"win": "B",
+"cands": [
+[
+"beA",
+0.7
+]
+]
 }
 ]
 },
@@ -2527,12 +2545,23 @@
 0.739
 ],
 [
-"Hauptverhandlung",
-0.7
+"Verwaltungsgericht",
+0.731
 ],
 [
-"Verwaltungsgericht",
-0.661
+"Hauptverhandlung",
+0.7
+]
+]
+},
+{
+"start": 63,
+"end": 66,
+"win": "beA",
+"cands": [
+[
+"BAG",
+0.65
 ]
 ]
 }
@@ -2565,6 +2594,21 @@
 [
 "Mündliche Verhandlung",
 0.691
+]
+]
+},
+{
+"start": 86,
+"end": 91,
+"win": "geben",
+"cands": [
+[
+"BGB",
+0.627
+],
+[
+"HGB",
+0.627
 ]
 ]
 }
@@ -2621,16 +2665,16 @@
 },
 {
 "start": 50,
-"end": 60,
-"win": "Gesetzbuch",
+"end": 64,
+"win": "Gesetzbuch und",
 "cands": [
 [
 "Strafgesetzbuch",
-0.7
+0.714
 ],
 [
 "Handelsgesetzbuch",
-0.667
+0.712
 ]
 ]
 },
@@ -2950,13 +2994,13 @@
 "text": "Die Gleichstellungsbeauftragte und die schwer beinneten Vertretungen sind im Verfahren beteiligt.",
 "groups": [
 {
-"start": 4,
+"start": 0,
 "end": 30,
-"win": "Gleichstellungsbeauftragte",
+"win": "Die Gleichstellungsbeauftragte",
 "cands": [
 [
 "Datenschutzbeauftragte",
-0.658
+0.704
 ]
 ]
 },
@@ -2980,13 +3024,13 @@
 ]
 },
 {
-"start": 77,
+"start": 74,
 "end": 86,
-"win": "Verfahren",
+"win": "im Verfahren",
 "cands": [
 [
 "Vergabeverfahren",
-0.62
+0.667
 ]
 ]
 }
@@ -3026,12 +3070,12 @@
 "groups": [
 {
 "start": 4,
-"end": 13,
-"win": "Bürgeramt",
+"end": 17,
+"win": "Bürgeramt und",
 "cands": [
 [
 "Bürgermeisterin",
-0.76
+0.782
 ],
 [
 "Oberbürgermeister",
@@ -3079,7 +3123,7 @@
 ],
 [
 "Gemeindeordnung",
-0.7
+0.724
 ],
 [
 "Anhörung",
@@ -3143,7 +3187,7 @@
 ],
 [
 "Dienstvereinbarung",
-0.632
+0.634
 ]
 ]
 },
@@ -3170,12 +3214,12 @@
 "groups": [
 {
 "start": 4,
-"end": 22,
-"win": "Aufbewahrungsfrist",
+"end": 26,
+"win": "Aufbewahrungsfrist für",
 "cands": [
 [
 "Erfahrungsstufe",
-0.633
+0.661
 ]
 ]
 },
@@ -3372,8 +3416,8 @@
 0.7
 ],
 [
-"Beschlussverfahren",
-0.667
+"Zustimmungsersetzungsverfahren",
+0.697
 ]
 ]
 }
@@ -3771,6 +3815,10 @@
 [
 "AVR Caritas",
 0.8
+],
+[
+"AVR",
+0.733
 ]
 ]
 },
@@ -4082,12 +4130,12 @@
 "groups": [
 {
 "start": 4,
-"end": 30,
-"win": "brauchen eine Beschreibung",
+"end": 34,
+"win": "brauchen eine Beschreibung und",
 "cands": [
 [
 "Spendenbescheinigung",
-0.636
+0.638
 ]
 ]
 }
@@ -4274,12 +4322,12 @@
 0.76
 ],
 [
-"Rechenschaftsbericht",
-0.667
+"Geschäftsordnung",
+0.686
 ],
 [
-"Geschäftsordnung",
-0.625
+"Rechenschaftsbericht",
+0.667
 ]
 ]
 },
@@ -4410,13 +4458,13 @@
 "text": "Die Verwandlung der Lande Sport November.",
 "groups": [
 {
-"start": 4,
+"start": 0,
 "end": 15,
-"win": "Verwandlung",
+"win": "Die Verwandlung",
 "cands": [
 [
 "Mittelverwendung",
-0.739
+0.8
 ],
 [
 "Vereinsordnung",
@@ -4636,20 +4684,20 @@
 ]
 },
 {
-"start": 13,
+"start": 9,
 "end": 20,
-"win": "Bericht",
+"win": "der Bericht",
 "cands": [
+[
+"Arbeitsgericht",
+0.679
+],
 [
 "Amtsgericht",
 0.667
 ],
 [
 "Landgericht",
-0.667
-],
-[
-"Arbeitsgericht",
 0.667
 ]
 ]
@@ -4799,12 +4847,12 @@
 "groups": [
 {
 "start": 4,
-"end": 23,
-"win": "Gemeinschaftswichte",
+"end": 26,
+"win": "Gemeinschaftswichte in",
 "cands": [
 [
 "Bereitschaftsdienst",
-0.632
+0.65
 ]
 ]
 },
@@ -4871,8 +4919,8 @@
 0.706
 ],
 [
-"Satzungsänderung",
-0.647
+"Vermögensverwaltung",
+0.688
 ]
 ]
 },
@@ -5289,6 +5337,21 @@
 0.625
 ]
 ]
+},
+{
+"start": 81,
+"end": 88,
+"win": "abgeben",
+"cands": [
+[
+"BGB",
+0.669
+],
+[
+"HGB",
+0.669
+]
+]
 }
 ]
 },
@@ -5366,13 +5429,13 @@
 ]
 },
 {
-"start": 139,
+"start": 136,
 "end": 150,
-"win": "unternehmen",
+"win": "zu unternehmen",
 "cands": [
 [
 "Zeugenvernehmung",
-0.667
+0.712
 ]
 ]
 }
@@ -5463,7 +5526,7 @@
 ],
 [
 "Registergericht",
-0.643
+0.645
 ]
 ]
 },
@@ -5707,12 +5770,12 @@
 0.76
 ],
 [
-"Arbeitsgericht",
-0.733
+"Arbeitsschutzgesetz",
+0.739
 ],
 [
-"Arbeitszeitkonto",
-0.712
+"Arbeitsgericht",
+0.733
 ]
 ]
 }
@@ -5775,7 +5838,7 @@
 ],
 [
 "Arbeitnehmervertretung",
-0.679
+0.697
 ]
 ]
 },
@@ -6021,12 +6084,12 @@
 },
 {
 "start": 41,
-"end": 52,
-"win": "Erfahrungen",
+"end": 56,
+"win": "Erfahrungen mit",
 "cands": [
 [
 "Erfahrungsstufe",
-0.769
+0.782
 ],
 [
 "Federführung",
@@ -6050,13 +6113,13 @@
 ]
 },
 {
-"start": 88,
+"start": 83,
 "end": 107,
-"win": "niemand eine Lösung",
+"win": "dass niemand eine Lösung",
 "cands": [
 [
 "Dienstanweisung",
-0.633
+0.665
 ],
 [
 "Gemeindeordnung",
@@ -6176,13 +6239,13 @@
 "text": "Obwohl die Richtlinie eigentlich nicht auf den Fischereisektor zutrifft, steht Fischern natürlich auch eine entsprechende Ruhezeit zu.",
 "groups": [
 {
-"start": 108,
+"start": 98,
 "end": 121,
-"win": "entsprechende",
+"win": "auch eine entsprechende",
 "cands": [
 [
 "Akutsprechstunde",
-0.739
+0.76
 ]
 ]
 },
@@ -6331,12 +6394,12 @@
 },
 {
 "start": 27,
-"end": 38,
-"win": "Ereignissen",
+"end": 41,
+"win": "Ereignissen in",
 "cands": [
 [
 "Überweisungsschein",
-0.633
+0.645
 ]
 ]
 }
@@ -6346,6 +6409,17 @@
 "branche": "MEDIZIN",
 "text": "Die Sitzung des Rates allgemeiner Angelegenheiten am Montag, den 24. Januar, wird jedoch dazu dienen, die Aufforderungen des Parlaments zu prüfen.",
 "groups": [
+{
+"start": 94,
+"end": 100,
+"win": "dienen",
+"cands": [
+[
+"INR",
+0.627
+]
+]
+},
 {
 "start": 139,
 "end": 145,
@@ -6507,13 +6581,13 @@
 "text": "Herfort, wir werden die Angelegenheit prüfen und das Protokoll gegebenenfalls entsprechend berichtigen.",
 "groups": [
 {
-"start": 24,
+"start": 20,
 "end": 37,
-"win": "Angelegenheit",
+"win": "die Angelegenheit",
 "cands": [
 [
 "Soziale Angelegenheiten",
-0.743
+0.789
 ]
 ]
 },
@@ -6544,12 +6618,12 @@
 0.692
 ],
 [
-"Vereinsamung",
-0.636
+"Entgeltvereinbarung",
+0.647
 ],
 [
-"Entgeltvereinbarung",
-0.621
+"Vereinsamung",
+0.636
 ]
 ]
 },
@@ -6703,12 +6777,12 @@
 },
 {
 "start": 118,
-"end": 128,
-"win": "verteidigt",
+"end": 135,
+"win": "verteidigt werden",
 "cands": [
 [
 "Pflichtverteidiger",
-0.643
+0.647
 ]
 ]
 }
@@ -6936,13 +7010,13 @@
 "text": "Die Frage ist weiterhin, ob die beiden Fälle gleich behandelt werden sollen.",
 "groups": [
 {
-"start": 14,
+"start": 10,
 "end": 23,
-"win": "weiterhin",
+"win": "ist weiterhin",
 "cands": [
 [
 "Gütetermin",
-0.632
+0.636
 ]
 ]
 },
@@ -6981,13 +7055,13 @@
 "text": "Ein derartigen Vorschlag, der die Befugnisse des Europäischen Parlaments in Frage gestellt hätte, konnten wir nicht zustimmen.",
 "groups": [
 {
-"start": 4,
+"start": 0,
 "end": 14,
-"win": "derartigen",
+"win": "Ein derartigen",
 "cands": [
 [
 "Landrätin",
-0.633
+0.679
 ]
 ]
 },
@@ -7036,7 +7110,7 @@
 ],
 [
 "Arbeitsvertragsrichtlinien",
-0.633
+0.642
 ]
 ]
 },
@@ -7153,12 +7227,12 @@
 },
 {
 "start": 57,
-"end": 69,
-"win": "Tat bewiesen",
+"end": 75,
+"win": "Tat bewiesen, dass",
 "cands": [
 [
 "Tatbestand",
-0.731
+0.76
 ],
 [
 "Beweisantrag",
@@ -7418,7 +7492,19 @@
 {
 "branche": "MEDIZIN",
 "text": "Die EU muss auch andere Mittel nutzen, um ihre Bedenken zum Ausdruck zu bringen.",
-"groups": []
+"groups": [
+{
+"start": 4,
+"end": 6,
+"win": "EU",
+"cands": [
+[
+"eAU",
+0.7
+]
+]
+}
+]
 },
 {
 "branche": "MITBESTIMMUNG",
@@ -7498,7 +7584,19 @@
 {
 "branche": "MEDIZIN",
 "text": "Wie die Richtlinie über Verpackungen und Verpackungsabfälle, die eine solche Kostenteilung beinhaltet, zeigt, greift dieser Kompromiss nicht.",
-"groups": []
+"groups": [
+{
+"start": 117,
+"end": 123,
+"win": "dieser",
+"cands": [
+[
+"INR",
+0.627
+]
+]
+}
+]
 },
 {
 "branche": "RECHT",
@@ -7508,7 +7606,19 @@
 {
 "branche": "PFLEGE",
 "text": "Jetzt müssen wir dafür sorgen, dass dieses legislative Verfahren erfolgreich abgeschlossen wird.",
-"groups": []
+"groups": [
+{
+"start": 36,
+"end": 42,
+"win": "dieses",
+"cands": [
+[
+"SIS",
+0.627
+]
+]
+}
+]
 },
 {
 "branche": "RECHT",
@@ -7518,7 +7628,19 @@
 {
 "branche": "RECHT",
 "text": "Die Züzuerabgeordneten haben keinerlei Sympathie für den FPÖ-Chef Heider.",
-"groups": []
+"groups": [
+{
+"start": 57,
+"end": 60,
+"win": "FPÖ",
+"cands": [
+[
+"ZPO",
+0.627
+]
+]
+}
+]
 },
 {
 "branche": "PFLEGE",
@@ -7558,6 +7680,200 @@
 {
 "branche": "MEDIZIN",
 "text": "Frau Hauptala, Sie haben mit dieser Behauptung insofern fast recht, als mal Papier wirklich ein politisches Manifest ist.",
-"groups": []
+"groups": [
+{
+"start": 29,
+"end": 35,
+"win": "dieser",
+"cands": [
+[
+"INR",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Für die Palliativversorgung von Herrn Vogel ist das A P V Team eingebunden.",
+"groups": [
+{
+"start": 8,
+"end": 27,
+"win": "Palliativversorgung",
+"cands": [
+[
+"Inkontinenzversorgung",
+0.65
+]
+]
+},
+{
+"start": 52,
+"end": 57,
+"win": "A P V",
+"cands": [
+[
+"SAPV",
+0.757
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Rechtsanwaltsfachangestellte schickt den Schriftsatz über das BIA.",
+"groups": [
+{
+"start": 4,
+"end": 32,
+"win": "Rechtsanwaltsfachangestellte",
+"cands": [
+[
+"Rechtsanwaltsvergütungsgesetz",
+0.712
+],
+[
+"Rechtsanwaltskammer",
+0.684
+]
+]
+},
+{
+"start": 33,
+"end": 56,
+"win": "schickt den Schriftsatz",
+"cands": [
+[
+"Schadensersatz",
+0.831
+]
+]
+},
+{
+"start": 66,
+"end": 69,
+"win": "BIA",
+"cands": [
+[
+"beA",
+0.757
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Der Zuschlag in der Ausschreibung geht an den günstigsten Bieter nach V.O.B.",
+"groups": [
+{
+"start": 4,
+"end": 33,
+"win": "Zuschlag in der Ausschreibung",
+"cands": [
+[
+"Stellenausschreibung",
+0.724
+]
+]
+},
+{
+"start": 58,
+"end": 69,
+"win": "Bieter nach",
+"cands": [
+[
+"Beamtenrecht",
+0.636
+]
+]
+},
+{
+"start": 70,
+"end": 75,
+"win": "V.O.B",
+"cands": [
+[
+"VOB",
+0.9
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Bitte das Aktenzeichen prüfen, die noch frisst endet am Donnerstag.",
+"groups": [
+{
+"start": 10,
+"end": 22,
+"win": "Aktenzeichen",
+"cands": [
+[
+"Akteneinsicht",
+0.76
+]
+]
+},
+{
+"start": 35,
+"end": 46,
+"win": "noch frisst",
+"cands": [
+[
+"Notfrist",
+0.792
+],
+[
+"Fristenkalender",
+0.692
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Vertrauensperson der schwer behinderten Menschen wird zum Umlaufverfahren gehört.",
+"groups": [
+{
+"start": 4,
+"end": 52,
+"win": "Vertrauensperson der schwer behinderten Menschen",
+"cands": [
+[
+"Vertrauensperson der schwerbehinderten Menschen",
+1.0
+],
+[
+"Schwerbehindertenvertretung",
+0.773
+],
+[
+"Vertrauensperson der Jugendlichen und Auszubildenden",
+0.673
+]
+]
+},
+{
+"start": 58,
+"end": 77,
+"win": "zum Umlaufverfahren",
+"cands": [
+[
+"Beschlussverfahren",
+0.739
+],
+[
+"Anhörungsverfahren",
+0.7
+]
+]
+}
+]
 }
 ]

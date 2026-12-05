@@ -1,0 +1,57 @@
+{
+ "scenario": "pl_dwie_osoby",
+ "template": "ALLGEMEIN",
+ "language": "pl",
+ "agenda": [],
+ "after": null,
+ "ref": [
+  {
+   "spk": "A",
+   "start": 0.0,
+   "end": 3.63,
+   "text": "Dzień dobry, pani Nowak, krótko o grafiku dyżurów na grudzień."
+  },
+  {
+   "spk": "B",
+   "start": 4.1,
+   "end": 8.12,
+   "text": "Oczywiście. W drugim tygodniu brakuje mi jeszcze dwóch nocnych dyżurów."
+  },
+  {
+   "spk": "A",
+   "start": 8.59,
+   "end": 13.31,
+   "text": "Te dyżury wezmę sam. Czy może pani dokończyć grafik i wywiesić go do środy?"
+  },
+  {
+   "spk": "B",
+   "start": 13.89,
+   "end": 20.79,
+   "text": "Tak, do środy będzie wywieszony. Poza tym spotkanie świąteczne odbędzie się osiemnastego grudnia w sali konferencyjnej."
+  },
+  {
+   "spk": "A",
+   "start": 21.5,
+   "end": 26.21,
+   "text": "Świetnie, w takim razie proszę zaprosić wszystkich do końca tygodnia. Dziękuję."
+  }
+ ],
+ "expect": {
+  "speakers": [
+   2,
+   2
+  ],
+  "keywords": [
+   "grafik",
+   "grudnia"
+  ],
+  "task_owners": [
+   "Nowak"
+  ],
+  "min_tasks": 1,
+  "decisions_any": []
+ },
+ "vocabulary": [
+  "Nowak"
+ ]
+}

@@ -29,7 +29,25 @@ object DeviceCalendar {
         }.onFailure { Log.w(TAG, "Kalender nicht lesbar", it) }.getOrNull()
     }
 
+    /**
+     * Termine zwischen [from] und [to] ohne Teilnehmende (Vorbereitung „Für die nächste Sitzung“), leer ohne Freigabe.
+     * Ganztägige Termine entfallen.
+     */
+    fun between(context: Context, from: Long, to: Long): List<CalEvent> {
+        if (!enabled(context)) return emptyList()
+        return runCatching { query(context, from, to).map { it.second }.filter { !it.allDay && it.title.isNotBlank() } }
+            .onFailure { Log.w(TAG, "Kalender nicht lesbar", it) }.getOrDefault(emptyList())
+    }
+
     private fun events(context: Context, from: Long, to: Long, now: Long): List<CalEvent> {
+        val out = query(context, from, to)
+        // Teilnehmende nur für den gewählten Termin lesen
+        val best = CalendarPrefill.pick(out.map { it.second }, now) ?: return out.map { it.second }
+        val id = out.first { it.second === best }.first
+        return out.map { (eid, e) -> if (eid == id) e.copy(attendees = attendees(context, eid)) else e }
+    }
+
+    private fun query(context: Context, from: Long, to: Long): List<Pair<Long, CalEvent>> {
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from)
             ContentUris.appendId(it, to)
@@ -60,10 +78,7 @@ object DeviceCalendar {
                 )
             }
         }
-        // Teilnehmende nur für den gewählten Termin lesen
-        val best = CalendarPrefill.pick(out.map { it.second }, now) ?: return out.map { it.second }
-        val id = out.first { it.second === best }.first
-        return out.map { (eid, e) -> if (eid == id) e.copy(attendees = attendees(context, eid)) else e }
+        return out
     }
 
     private fun attendees(context: Context, eventId: Long): List<CalAttendee> {

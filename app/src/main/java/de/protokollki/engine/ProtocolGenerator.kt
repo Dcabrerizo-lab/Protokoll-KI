@@ -54,7 +54,13 @@ class LocalLlmModel(private val llm: LocalLlm) : TextModel {
  * deutsche Ablauf und seine Prompts bleiben unverändert (Paritätstests, vorberechneter Prompt-Anfang).
  */
 class ProtocolGenerator(private val model: TextModel, private val compactJson: Boolean = false,
-                        private val language: Lang = Lang.DE) {
+                        private val language: Lang = Lang.DE, private val spoken: Lang = language,
+                        private val alsoSpoken: List<Lang> = emptyList()) {
+    /**
+     * Deutsches Protokoll aus einem (ganz oder teilweise, [alsoSpoken]: Sprachwechsel) fremdsprachigen Transkript:
+     * deutsche Regeln greifen nicht am Wortlaut.
+     */
+    private val crossLingual get() = language == Lang.DE && (spoken != Lang.DE || alsoSpoken.any { it != Lang.DE })
     private val summaryGrammar get() = if (compactJson) compact(SUMMARY_GRAMMAR) else SUMMARY_GRAMMAR
     private val tasksGrammar get() = if (compactJson) compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
 
@@ -88,10 +94,14 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         custom: CustomTemplate? = null,
         highlights: List<Float> = emptyList(),
         notes: List<MeetingNote> = emptyList(),
+        /** Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: [NoteDoc.RULE]), null = keine. */
+        noteRule: String? = null,
         progress: Progress,
     ): Result {
-        if (language == Lang.EN) return EnglishProtocol(model, compactJson).generate(title, dateMillis, segments, speakers,
-            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes)
+        // Englisch und Protokolle in der Originalsprache (Türkisch, Polnisch …): englische Prompts und Regeln
+        if (language != Lang.DE) return EnglishProtocol(model, compactJson, language).generate(title, dateMillis, segments, speakers,
+            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes,
+            noteRule?.let { NoteDoc.RULE_EN })
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
         // „Allgemein“) und werden per Grammatik als feste Themen erzwungen. Eingebaute Vorlagen: wie bisher.
         val sections = custom?.usedSections.orEmpty()
@@ -99,7 +109,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val names = speakers.associate { it.id to it.name }
         // Sprecherbezeichnungen ("Person 2"), deren Name aus direkter Anrede eindeutig folgt, mit Namen zeigen:
         // das Modell ordnet Aufgaben dann richtig zu ("[4] Frau Becker: Ja, das mache ich.")
-        val known = TranscriptRules.speakerNames(segments)
+        // Fremdsprachiges Transkript: zusätzlich Anrede in anderen Sprachen ("Pani Nowak", "Yılmaz Bey")
+        val known = (if (crossLingual) ForeignNames.speakerNames(segments) + TranscriptRules.speakerNames(segments)
+        else TranscriptRules.speakerNames(segments))
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
         fun nameOf(id: Int) = known[id] ?: names[id] ?: "Person ${id + 1}"
         // Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
@@ -127,8 +139,14 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             }
             // Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
             MeetingContext.promptBlock(notes, segments, Lang.DE).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
+            if (crossLingual) {
+                append("\n").append(crossLingualRule(spoken, alsoSpoken))
+                // Angeredete Personen ohne eigene Sprecherbezeichnung (z. B. Sprecher zusammengelegt): als mögliche Verantwortliche
+                ForeignNames.addressedAll(segments).filter { n -> known.values.none { it.equals(n, true) } }
+                    .takeIf { it.isNotEmpty() }?.let { append("\nIm Gespräch angeredet: ").append(it.joinToString(", ")) }
+            }
         }.trimEnd()
-        val head = templateHead(custom?.let { customRule(it) }, header)
+        val head = templateHead(listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }, header)
 
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")
@@ -195,20 +213,23 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val commitments = TranscriptRules.commitments(segments)
         fun refine(list: List<TaskItem>) = list
             .map { it.copy(ref = checkRef(it.text, it.ref, segments, commitments)) }
-            .map { t -> t.copy(due = checkDue(t, segments, meetingDate)) }
+            // Fremdsprachiges Transkript: die deutsche Frist steht so nicht darin, die Angabe des Modells gilt
+            .map { t -> t.copy(due = if (crossLingual) crossLingualDue(t.due) else checkDue(t, segments, meetingDate)) }
             .map { it.copy(due = DateResolver.resolve(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
+            .map { if (crossLingual) it.copy(owner = ForeignNames.owner(it.owner, it.text, segments, known, it.ref)) else it }
+        // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
+        // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
+        // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht. Gilt auch
+        // für das gezielte Nachfassen unten (dort wurden Abschriften früher nicht verworfen).
+        fun copied(t: TaskItem) = isCopiedOpenTask(t, openTasks, segments)
         // Einzelne Wörter ("Verschiedenes") sind keine Aufgaben
         var tasks = refine(raws.flatMap { r -> runCatching { parseTasks(r, n) }.getOrDefault(emptyList()) }
             .filter { it.text.trim().contains(' ') && !TranscriptRules.procedural(it.text) && !TOPIC_LIKE(it.text) })
             // Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
             .filterNot { t -> t.ref in segments.indices && commitments.none { it.ref == t.ref } &&
                 TranscriptRules.reportedDone(t.text, segments[t.ref].text) }
-            // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
-            // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
-            // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht.
-            .filterNot { t -> openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
-                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2) }
+            .filterNot(::copied)
 
         // Aufgaben-Nachfassen ohne zusätzliche Modellrunde: Zusagen und Aufträge im Transkript, die keine
         // Aufgabe abdeckt (kleine Modelle übersehen sie oft), werden regelbasiert als Aufgabe formuliert.
@@ -229,7 +250,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 val r = model.completeCached(SYSTEM, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tasksGrammar, null,
                     fixedPart(TASKS_PROMPT, extras))
                 raws += r
-                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList()))
+                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList())).filterNot(::copied)
             }
         }
         val doneKeys = mutableMapOf<String, Int>()
@@ -600,6 +621,16 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * Beleg einer Aufgabe prüfen: fehlt er oder teilt er kein Wort mit der Aufgabe, den passendsten Beitrag
          * nehmen. Passt eine Zusage/ein Auftrag deutlich (zwei Wörter) und der Beleg enthält keinen, die Zusage.
          */
+        /**
+         * Aufgabe ist (fast) wortgleich mit einer offenen Aufgabe früherer Besprechungen (zwei gemeinsame Wörter) und
+         * hat im aktuellen Transkript keine Grundlage: kein Beleg, oder der Beleg teilt keine zwei Wörter (auch Namen,
+         * Zahlen) mit ihr. Sprachunabhängig: eine abgeschriebene deutsche Aufgabe passt nicht zu einem fremdsprachigen
+         * Beleg.
+         */
+        internal fun isCopiedOpenTask(t: TaskItem, openTasks: List<OpenTask>, segments: List<Segment>): Boolean =
+            openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
+                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2)
+
         internal fun checkRef(taskText: String, ref: Int, segments: List<Segment>,
                               commitments: List<TranscriptRules.Commitment> = emptyList()): Int {
             val own = if (ref in segments.indices) (words(taskText) intersect words(segments[ref].text)).size else 0
@@ -627,6 +658,20 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * sonst eine eindeutige "bis …"-Angabe aus dem Beleg, sonst "offen". Zahlwörter werden zu Ziffern.
          */
         private val PAST_DUE = Regex("\\b(?:vorgestern|gestern|letzte[nrs]?\\s+(?:woche|monat)|vergangene[nrs]?)\\b", RegexOption.IGNORE_CASE)
+
+        /** Kopfdaten-Zeile: Transkript in [spoken] (bei Sprachwechsel auch in [also]), Protokoll auf Deutsch. */
+        fun crossLingualRule(spoken: Lang, also: List<Lang> = emptyList()): String {
+            val all = (listOf(spoken) + also).distinct()
+            val names = if (all.size == 1) "Sprache des Transkripts: ${spoken.german}"
+            else "Sprachen des Transkripts: " + all.dropLast(1).joinToString(", ") { it.german } + " und " + all.last().german
+            return "$names. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+        }
+
+        /** Frist eines deutschen Protokolls aus fremdsprachigem Transkript: Vergangenes und Leeres werden „offen“. */
+        internal fun crossLingualDue(due: String): String {
+            val d = due.trim()
+            return if (d.isEmpty() || PAST_DUE.containsMatchIn(d)) "offen" else TranscriptRules.normalizeDue(d)
+        }
 
         internal fun checkDue(t: TaskItem, segments: List<Segment>, meeting: java.time.LocalDate): String {
             // Vergangenes ist keine Frist

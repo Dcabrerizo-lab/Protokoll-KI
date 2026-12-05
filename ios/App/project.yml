@@ -1,0 +1,74 @@
+# Xcode-Projekt der iPhone-App (erzeugt mit XcodeGen: cd ios/App && xcodegen generate).
+# Rechenbibliotheken liegen nach ios/scripts/build-libs.sh in ios/vendor (nicht im Repository).
+name: ProtokollKI
+options:
+  bundleIdPrefix: de.protokollki
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: de
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+packages:
+  ProtokollCore:
+    path: ../Core
+targets:
+  ProtokollKI:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Native
+        excludes: ["Bridging-Header.h"]
+      - path: Resources/Assets.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Resources/Demo/store-demo.json
+        buildPhase: resources
+    dependencies:
+      - package: ProtokollCore
+      - framework: ../vendor/sherpa-onnx.xcframework
+        embed: false
+      - framework: ../vendor/onnxruntime.xcframework
+        embed: false
+      - framework: ../vendor/llama.xcframework
+        embed: true
+      - sdk: Accelerate.framework
+      - sdk: CoreML.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: libc++.tbd
+    settings:
+      base:
+        PRODUCT_NAME: ProtokollKI
+        PRODUCT_BUNDLE_IDENTIFIER: de.protokollki
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_OBJC_BRIDGING_HEADER: Native/Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        CODE_SIGN_ENTITLEMENTS: Resources/ProtokollKI.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_BITCODE: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Resources/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Protokoll KI
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Protokoll KI nimmt Besprechungen und Sprachnotizen auf. Die Aufnahme wird nur auf diesem iPhone ausgewertet."
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Mit Face ID entsperren Sie Protokoll KI, wenn die App-Sperre eingeschaltet ist."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Die Kamera scannt den QR-Code einer Team-Einladung. Es werden keine Bilder gespeichert."
+        OTHER_LDFLAGS: ["-lc++"]
+        DEAD_CODE_STRIPPING: YES
+schemes:
+  ProtokollKI:
+    build:
+      targets:
+        ProtokollKI: all
+    run:
+      config: Debug
+    archive:
+      config: Release

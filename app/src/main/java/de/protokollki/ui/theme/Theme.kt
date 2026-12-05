@@ -114,12 +114,17 @@ fun ProtokollTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(
-        colorScheme = colors,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content,
-    )
+    // Arabische Oberfläche: von rechts nach links (Spiegelung von Zeilen, Symbolen und Navigation)
+    val direction = if (de.protokollki.i18n.Tr.ui.rtl) androidx.compose.ui.unit.LayoutDirection.Rtl
+    else androidx.compose.ui.unit.LayoutDirection.Ltr
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides direction) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }
 
 /** Grüne Erfolgsfarbe passend zum aktuellen Thema. */
