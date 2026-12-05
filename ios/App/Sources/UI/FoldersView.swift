@@ -41,7 +41,7 @@ struct FoldersView: View {
                 }
                 if store.folders.isEmpty {
                     Section {
-                        Text("Lege Ordner an, z. B. je Klient/in, Patient/in oder Gremium. Sprachnotizen landen dann direkt in der richtigen Akte. Sagst du im Diktat „Notiz für Frau Meier“, schlägt die App den Ordner selbst vor.")
+                        Text("Legen Sie Ordner an, z. B. je Klient/in, Patient/in oder Gremium. Sprachnotizen landen dann direkt in der richtigen Akte. Wenn Sie im Diktat „Notiz für Frau Meier“ sagen, schlägt die App den Ordner selbst vor.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -106,6 +106,7 @@ struct FolderDetail: View {
                         } label: { Label("Ordner löschen", systemImage: "trash") }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("Ordner bearbeiten")
             }
         }
         .alert("Ordner umbenennen", isPresented: $rename) {

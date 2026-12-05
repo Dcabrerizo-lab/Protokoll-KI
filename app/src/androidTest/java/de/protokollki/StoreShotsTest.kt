@@ -169,7 +169,7 @@ class StoreShotsTest {
         waitFor(hasText("Getränke für die Weihnachtsfeier bestellen"))
         shot("06-team")
         // 7 Team-Postfach
-        click(tab("Nachrichten"))
+        click(tab("Postfach"))
         waitFor(hasText("Dienstplan ist in Arbeit", substring = true))
         shot("07-postfach")
         back(); back()
