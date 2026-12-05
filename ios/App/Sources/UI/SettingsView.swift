@@ -59,8 +59,11 @@ struct SettingsView: View {
                     Label("Kein Konto, keine Werbung, keine Analyse.", systemImage: "hand.raised")
                     Button("Alle Protokolle löschen", role: .destructive) { confirmDeleteAll = true }
                 }
-                Section {
+                Section("Über die App") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+                    ForEach(LegalDoc.allCases) { doc in
+                        NavigationLink(doc.title) { LegalView(doc: doc) }
+                    }
                 }
             }
             .navigationTitle("Einstellungen")

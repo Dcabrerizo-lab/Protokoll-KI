@@ -15,7 +15,7 @@ Protokoll KI verwendet die folgenden freien Komponenten und KI-Modelle. Wir dank
 - OpenAI Whisper small (Zusatzpakete „Fachbegriffe genauer“ und „Sprachpaket“) und Whisper large-v3-turbo (nur PC, „Fachbegriffe genauer“): MIT License, github.com/openai/whisper. In das ONNX-Format umgewandelt (sherpa-onnx, int8).
 - Silero VAD (nur PC, Spracherkennung von Pausen): MIT License, github.com/snakers4/silero-vad
 
-## Programmbibliotheken (App und PC)
+## Programmbibliotheken (Android, iPhone und PC)
 - llama.cpp und ggml, Georgi Gerganov und Mitwirkende: MIT License, github.com/ggml-org/llama.cpp
 - sherpa-onnx, Next-gen Kaldi / k2-fsa: Apache License 2.0, github.com/k2-fsa/sherpa-onnx
 - ONNX Runtime, Microsoft: MIT License, github.com/microsoft/onnxruntime
