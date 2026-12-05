@@ -69,6 +69,12 @@ data class TeamInvite(val urls: List<String>, val fingerprint: String, val teamI
             return "protokollki://team?" + q.joinToString("&") { (k, v) -> "$k=${enc(v)}" }
         }
 
+    /** Gleiche Einladung für die Web-Ansicht: Geheimes nur hinter "#", wird nie an den Server geschickt */
+    fun webLink(baseUrl: String = urls.firstOrNull() ?: ""): String {
+        val frag = listOf("t" to teamId, "c" to code, "k" to key, "n" to name).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+        return baseUrl.trimEnd('/') + "/team/#" + frag
+    }
+
     companion object {
         private val TID = Regex("^[a-f0-9]{16}$")
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")

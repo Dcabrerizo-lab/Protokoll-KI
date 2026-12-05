@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.data.Meeting
+import de.protokollki.team.TeamInvite
 import de.protokollki.team.TeamRepository
 import de.protokollki.team.TeamSession
 import kotlinx.coroutines.delay
@@ -433,10 +434,17 @@ private fun MembersTab(s: TeamSession, canEdit: Boolean, onLeave: () -> Unit) {
         }
         link?.let { l ->
             item {
+                val web = remember(l) { runCatching { TeamInvite.parse(l) }.getOrNull()?.takeIf { it.urls.isNotEmpty() }?.webLink() }
+                fun share(text: String) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Einladung teilen")))
                 Text(tr("Einladung (72 Stunden, einmalig). Sicher weitergeben, nicht per offener E-Mail."), style = MaterialTheme.typography.bodySmall)
-                Button(onClick = {
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l), tr("Einladung teilen")))
-                }) { Icon(Icons.Filled.Share, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(tr("Link teilen")) }
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(onClick = { share(l) }) { Icon(Icons.Filled.Share, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(tr("Für die App")) }
+                    if (web != null) OutlinedButton(onClick = { share(web) }) { Text(tr("Für den Browser")) }
+                }
+                if (web != null) Text(tr("Den Link für den Browser im Netz der Einrichtung öffnen. Beim ersten Öffnen warnt der Browser einmal vor dem eigenen Zertifikat des Hausservers."), style = MaterialTheme.typography.bodySmall)
             }
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }

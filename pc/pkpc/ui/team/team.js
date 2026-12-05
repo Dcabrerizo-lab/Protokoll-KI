@@ -179,9 +179,9 @@
     const m = $('#main'); m.textContent = '';
     const c = el('div', 'card');
     c.append(el('h1', '', 'Einladung in den Teambereich'),
-      el('p', '', inv.name ? 'Team: ' + inv.name : 'Du wurdest in einen Teambereich von Protokoll KI eingeladen.'),
+      el('p', '', inv.name ? 'Team: ' + inv.name : 'Sie wurden in einen Teambereich von Protokoll KI eingeladen.'),
       el('p', 'muted small', 'Aufgaben und Protokolle werden hier im Browser entschlüsselt. Der Server sieht keine Inhalte. Zugang und Schlüssel werden nur in diesem Browser gespeichert.'));
-    const lab = el('label', '', 'Dein Name (sehen die anderen im Team)');
+    const lab = el('label', '', 'Ihr Name (sehen die anderen im Team)');
     const name = el('input'); name.autocomplete = 'name'; name.maxLength = 60; name.value = store.myName || '';
     lab.style.display = 'block'; lab.style.margin = '12px 0 4px';
     const go = el('button', 'b p', 'Beitreten');
@@ -218,8 +218,8 @@
     const m = $('#main'); m.textContent = '';
     const c = el('div', 'card');
     c.append(el('h1', '', 'Teambereich von Protokoll KI'),
-      el('p', '', 'Hier siehst du die gemeinsame Aufgabenliste und die geteilten Protokolle deines Teams.'),
-      el('p', 'muted', 'Öffne dazu den Einladungslink, den du aus der App bekommen hast (in der App: Einstellungen → Teambereich → Einladen → „Link für den Browser“).'));
+      el('p', '', 'Hier sehen Sie die gemeinsame Aufgabenliste, die geteilten Protokolle und das Postfach Ihres Teams.'),
+      el('p', 'muted', 'Öffnen Sie dazu einen Einladungslink für den Browser. Den erstellt jemand aus dem Team in der App (Team bzw. Postfach → Mitglieder → Einladen → „Für den Browser“).'));
     m.append(c);
   }
 
@@ -236,6 +236,7 @@
   let group = store.group || 'owner';
   let query = '';
   let openProto = null;
+  let draft = '';                 // Nachricht im Postfach, bleibt beim automatischen Abgleich erhalten
   const justDone = new Set();     // eben abgehakt: bleibt bis zum Filterwechsel sichtbar (rückgängig machen möglich)
 
   document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; openProto = null; render(); }));
@@ -280,7 +281,7 @@
     $('#tabs').hidden = false;
     document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     const m = $('#main');
-    const keepFocus = document.activeElement && document.activeElement.id === 'q';
+    const keepFocus = document.activeElement && (document.activeElement.id === 'q' || document.activeElement.id === 'msg') ? document.activeElement.id : null;
     m.textContent = '';
     const inboxOn = inboxActive();
     const ib = $('#tabInbox');
@@ -292,7 +293,7 @@
     else if (tab === 'protocols') renderProtocols(m);
     else if (tab === 'inbox') renderInbox(m);
     else renderMembers(m);
-    if (keepFocus) { const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+    if (keepFocus) { const q = $('#' + keepFocus); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
   }
   $('#teamPick').addEventListener('change', (e) => { current = store.current = e.target.value; saveStore(); openProto = null; render(); sync(); });
 
@@ -336,8 +337,8 @@
       return true;
     });
     const card = el('div', 'card');
-    if (filter === 'mine' && !me) card.append(el('p', 'muted', 'Unter „Mitglieder“ deinen Namen eintragen, dann zeigt „Meine“ deine Aufgaben.'));
-    if (!list.length) { card.append(el('div', 'empty', all.length ? 'Keine Aufgaben für diese Auswahl.' : 'Noch keine Aufgaben. In der App eine Besprechung öffnen und „Im Team teilen“ tippen.')); m.append(card); return; }
+    if (filter === 'mine' && !me) card.append(el('p', 'muted', 'Tragen Sie unter „Mitglieder“ Ihren Namen ein, dann zeigt „Meine“ Ihre Aufgaben.'));
+    if (!list.length) { card.append(el('div', 'empty', all.length ? 'Keine Aufgaben für diese Auswahl.' : 'Noch keine Aufgaben. In der App ein Protokoll öffnen und „Ins Team geben“ wählen, oder hier „+ Aufgabe“.')); m.append(card); return; }
     const keyOf = (v) => group === 'owner' ? (v.owner && v.owner !== 'offen' ? v.owner : 'Ohne Zuständigkeit')
       : group === 'meeting' ? (v.meetingTitle || 'Ohne Besprechung') : dueGroup(v);
     list.sort((a, b) => {
@@ -442,7 +443,7 @@
     const card = el('div', 'card');
     const ql = query.trim().toLowerCase();
     const shown = list.filter(([, v]) => !ql || JSON.stringify([v.title, v.overview, v.topics, v.decisions, v.openPoints, v.participants]).toLowerCase().indexOf(ql) >= 0);
-    if (!shown.length) card.append(el('div', 'empty', list.length ? 'Nichts gefunden.' : 'Noch keine Protokolle geteilt. In der App: Besprechung öffnen → Teilen → „Im Team teilen“.'));
+    if (!shown.length) card.append(el('div', 'empty', list.length ? 'Nichts gefunden.' : 'Noch keine Protokolle geteilt. In der App: Protokoll öffnen → Mehr → „Ins Team geben“.'));
     for (const [id, v] of shown) {
       const row = el('div', 'proto'); row.tabIndex = 0;
       row.append(el('div', 'pt', v.title || 'Besprechung'),
@@ -492,7 +493,7 @@
     const t = store.teams[current]; const s = state(current);
     const me = el('div', 'card');
     me.append(el('h2', '', 'Ich'));
-    const name = el('input'); name.value = store.myName || ''; name.maxLength = 60; name.placeholder = 'Dein Name';
+    const name = el('input'); name.value = store.myName || ''; name.maxLength = 60; name.placeholder = 'Ihr Name';
     const save = el('button', 'b', 'Speichern');
     save.onclick = () => { store.myName = name.value.trim(); saveStore(); if (canEdit() && store.myName) change(current, 'm-' + t.memberId, { kind: 'member', name: store.myName, device: 'Browser' }); render(); };
     me.append(el('div', 'row', null, [name, save]), el('p', 'muted small', 'Rolle: ' + roleLabel(s.role) + '. Der Name dient auch für den Filter „Meine“.'));
@@ -520,7 +521,7 @@
 
     const act = el('div', 'card noprint');
     act.append(el('h2', '', 'Einladen'));
-    if (s.role === 'read') act.append(el('p', 'muted', 'Mit der Rolle „Nur lesen“ kannst du niemanden einladen.'));
+    if (s.role === 'read') act.append(el('p', 'muted', 'Mit der Rolle „Nur lesen“ können Sie niemanden einladen.'));
     else {
       const role = el('select'); [['edit', 'Bearbeiten'], ['read', 'Nur lesen']].concat(s.role === 'admin' ? [['admin', 'Verwalten']] : []).forEach(([k, l]) => { const o = el('option', '', l); o.value = k; role.append(o); });
       const btn = el('button', 'b p', 'Einladungslink erstellen');
@@ -553,7 +554,7 @@
     const lo = el('button', 'b', 'In diesem Browser abmelden');
     lo.onclick = () => { if (!confirm('Zugang aus diesem Browser entfernen? Zum erneuten Öffnen braucht es eine neue Einladung.')) return; delete store.teams[current]; store.current = null; saveStore(); location.reload(); };
     const exit = el('button', 'b d', 'Team verlassen');
-    exit.onclick = async () => { if (!confirm('Team verlassen? Dein Zugang endet für alle deine Geräte mit diesem Zugang.')) return; try { await api('POST', '/' + current + '/members/' + t.memberId + '/remove', {}, t); } catch (e) { alert(e.message); return; } delete store.teams[current]; store.current = null; saveStore(); location.reload(); };
+    exit.onclick = async () => { if (!confirm('Team verlassen? Ihr Zugang in diesem Browser endet sofort.')) return; try { await api('POST', '/' + current + '/members/' + t.memberId + '/remove', {}, t); } catch (e) { alert(e.message); return; } delete store.teams[current]; store.current = null; saveStore(); location.reload(); };
     leave.append(el('div', 'row', null, [lo, exit]), el('p', 'muted small', 'Zugang und Schlüssel liegen nur in diesem Browser. Auf gemeinsam genutzten Rechnern nach der Arbeit abmelden.'));
     m.append(leave);
   }
@@ -595,15 +596,18 @@
     store.seen = store.seen || {};
     const last = list.length ? (list[list.length - 1][1].sentAt || 0) : 0;
     if (last > (store.seen[current] || 0)) { store.seen[current] = last; saveStore(); setTimeout(render, 0); }
-    if (!canEdit()) { m.append(el('div', 'card', null, [el('p', 'muted', 'Mit der Rolle „Nur lesen“ kannst du keine Nachrichten schreiben.')])); return; }
+    if (!canEdit()) { m.append(el('div', 'card', null, [el('p', 'muted', 'Mit der Rolle „Nur lesen“ können Sie keine Nachrichten schreiben.')])); return; }
     const c = el('div', 'card noprint');
     c.append(el('h2', '', 'Neue Nachricht'));
     const to = el('select'); const all = el('option', '', 'An alle'); all.value = ''; to.append(all);
     for (const mb of (state(current).members || []).filter((x) => !x.revoked && x.id !== t.memberId)) { const o = el('option', '', 'An ' + memberName(current, mb.id)); o.value = mb.id; to.append(o); }
-    const text = el('textarea'); text.maxLength = 2000; text.rows = 3; text.placeholder = 'Kurze Nachricht';
+    const text = el('textarea'); text.id = 'msg'; text.maxLength = 2000; text.rows = 3; text.placeholder = 'Kurze Nachricht'; text.value = draft;
+    text.oninput = () => { draft = text.value; };
+    text.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send.click(); };
     const send = el('button', 'b p', 'Senden');
     send.onclick = () => {
       const v = text.value.trim(); if (!v) return;
+      draft = '';
       change(current, newId('n'), { kind: 'msg', text: v, to: to.value ? [to.value] : [], from: t.memberId, sentAt: nowMs() });
     };
     c.append(text, el('div', 'row', null, [to, send]));

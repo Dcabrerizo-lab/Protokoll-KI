@@ -197,6 +197,8 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     public var kind: String = "meeting"
     /// Ordner der Dokumentation ("" = keiner), siehe Folder
     public var folderId: String = ""
+    /// Einwilligung der Anwesenden (gleiches JSON wie Android/PC), nil = keine erfasst
+    public var consent: MeetingConsent?
 
     public var isNote: Bool { kind == "note" }
 
@@ -211,7 +213,7 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, title, createdAt, durationSec, audioFile, status, mode, expectedSpeakers, segments, speakers, summary,
              tasks, error, agenda, followUps, sensitiveTerms, audioDeleted, template, location, chair, minuteTaker,
-             highlights, notes, participants, tags, language, progress, progressText, kind, folderId
+             highlights, notes, participants, tags, language, progress, progressText, kind, folderId, consent
     }
 
     public init(from d: Decoder) throws {
@@ -246,6 +248,53 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
         progressText = try c.decodeIfPresent(String.self, forKey: .progressText) ?? ""
         kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "meeting"
         folderId = try c.decodeIfPresent(String.self, forKey: .folderId) ?? ""
+        consent = try? c.decodeIfPresent(MeetingConsent.self, forKey: .consent)
+    }
+}
+
+/// Einwilligung der Anwesenden in die Aufnahme (wie Model.kt MeetingConsent / pc/pkpc/model.py).
+/// method "gesprochen" (audioStart…audioEnd Sekunden) oder "abgehakt" (Namen in participants bestätigt); at in Epoch-ms.
+public struct MeetingConsent: Codable, Equatable, Sendable {
+    public static let spoken = "gesprochen"
+    public static let checked = "abgehakt"
+    public var method: String = MeetingConsent.checked
+    public var at: Int64 = 0
+    public var participants: [String] = []
+    public var text: String = ""
+    public var audioStart: Double = 0
+    public var audioEnd: Double = 0
+    public var total: Int = 0
+
+    public init(method: String = MeetingConsent.checked, at: Int64 = 0, participants: [String] = [], text: String = "",
+                audioStart: Double = 0, audioEnd: Double = 0, total: Int = 0) {
+        self.method = method; self.at = at; self.participants = participants; self.text = text
+        self.audioStart = audioStart; self.audioEnd = audioEnd; self.total = total
+    }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let m = try c.decodeIfPresent(String.self, forKey: .method) ?? ""
+        method = m.isEmpty ? MeetingConsent.checked : m
+        at = try c.decodeIfPresent(Int64.self, forKey: .at) ?? 0
+        participants = try c.decodeIfPresent([String].self, forKey: .participants) ?? []
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        audioStart = try c.decodeIfPresent(Double.self, forKey: .audioStart) ?? 0
+        audioEnd = try c.decodeIfPresent(Double.self, forKey: .audioEnd) ?? 0
+        total = max(0, try c.decodeIfPresent(Int.self, forKey: .total) ?? 0)
+    }
+
+    /// Vermerk am Ende des Protokolls, gleicher Wortlaut wie ExportContent.kt consentNote / approval.py consent_note
+    public func note(timeZone: TimeZone = .current) -> String {
+        var head = "Einwilligung der Anwesenden eingeholt"
+        if at > 0 {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "de_DE"); f.timeZone = timeZone; f.dateFormat = "dd.MM.yyyy HH:mm"
+            head += " am " + f.string(from: Date(timeIntervalSince1970: Double(at) / 1000))
+        }
+        func mmss(_ s: Double) -> String { let t = s.isNaN || s < 0 ? 0 : Int(s); return "\(t / 60):" + String(format: "%02d", t % 60) }
+        if method == MeetingConsent.spoken { return "\(head) (gesprochen, \(mmss(audioStart))–\(mmss(audioEnd)))" }
+        let names = participants.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: ", ")
+        return names.isEmpty ? "\(head) (abgehakt)" : "\(head) (abgehakt: \(names))"
     }
 }
 

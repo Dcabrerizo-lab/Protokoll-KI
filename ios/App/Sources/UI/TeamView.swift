@@ -187,18 +187,35 @@ struct InviteShare: Identifiable { let link: String; var id: String { link } }
 struct InviteSheet: View {
     let link: String
     @Environment(\.dismiss) private var dismiss
+    @State private var forBrowser = false
+    /// Gleiche Einladung als Link für die Web-Ansicht (Schlüssel nur hinter "#", der Server sieht ihn nie)
+    private var webLink: String? {
+        guard let inv = try? TeamInvite.parse(link), let base = inv.urls.first else { return nil }
+        return inv.webLink(base)
+    }
     var body: some View {
+        let shown = forBrowser ? (webLink ?? link) : link
         NavigationStack {
-            VStack(spacing: 20) {
-                if let img = QR.image(link) {
-                    Image(uiImage: img).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
-                        .accessibilityLabel("QR-Code der Einladung")
+            ScrollView {
+                VStack(spacing: 20) {
+                    if webLink != nil {
+                        Picker("Einladung für", selection: $forBrowser) {
+                            Text("Für die App").tag(false)
+                            Text("Für den Browser").tag(true)
+                        }.pickerStyle(.segmented)
+                    }
+                    if let img = QR.image(shown) {
+                        Image(uiImage: img).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
+                            .accessibilityLabel("QR-Code der Einladung")
+                    }
+                    Text(forBrowser
+                         ? "Im Browser eines Rechners im Netz der Einrichtung öffnen. Der Link gilt einmal und 72 Stunden. Er enthält den Teamschlüssel: nur sicher weitergeben, nicht per offener E-Mail. Beim ersten Öffnen warnt der Browser einmal vor dem eigenen Zertifikat des Hausservers."
+                         : "Mit der Kamera der Protokoll-KI-App scannen oder den Link sicher weitergeben (nicht per offener E-Mail). Gilt einmal und 72 Stunden.")
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal)
+                    ShareLink(item: shown) { Label("Link teilen", systemImage: "square.and.arrow.up") }.buttonStyle(.borderedProminent)
                 }
-                Text("Mit der Kamera der Protokoll-KI-App scannen oder den Link sicher weitergeben (nicht per offener E-Mail).")
-                    .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal)
-                ShareLink(item: link) { Label("Link teilen", systemImage: "square.and.arrow.up") }.buttonStyle(.borderedProminent)
+                .padding()
             }
-            .padding()
             .navigationTitle("Einladung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }

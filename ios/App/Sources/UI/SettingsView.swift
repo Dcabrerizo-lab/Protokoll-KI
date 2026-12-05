@@ -53,6 +53,14 @@ struct SettingsView: View {
                 } header: { Text("Team") } footer: {
                     Text("Kurze Nachrichten, Protokolle und Aufgaben an Kolleginnen und Kollegen über den Hausserver der Einrichtung, Ende-zu-Ende verschlüsselt. Standardmäßig aus. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.")
                 }
+                Section {
+                    Toggle("App-Sperre (Face ID oder Code)", isOn: $store.settings.appLock)
+                    Picker("Aufnahmen löschen nach", selection: $store.settings.audioRetentionDays) {
+                        Text("Nie").tag(0); Text("7 Tagen").tag(7); Text("30 Tagen").tag(30); Text("90 Tagen").tag(90)
+                    }
+                } header: { Text("Schutz") } footer: {
+                    Text("Mit App-Sperre fragt die App beim Öffnen nach Face ID oder Code und zeigt im App-Wechsler keine Inhalte. Bei einer Löschfrist werden Aufnahmen fertiger Protokolle danach entfernt; Protokoll, Aufgaben und Transkript bleiben.")
+                }
                 Section("Datenschutz") {
                     Label("Alle Aufnahmen und Protokolle bleiben auf diesem iPhone.", systemImage: "lock.iphone")
                     Label("Die KI läuft auf dem Gerät, ohne Internet.", systemImage: "cpu")

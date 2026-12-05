@@ -56,3 +56,17 @@ final class ProtocolTextTests: XCTestCase {
         XCTAssertEqual(r["date"]?.intValue, 1_764_590_000_000)
     }
 }
+
+final class ConsentTests: XCTestCase {
+    func testConsentNoteMatchesAndroid() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let checked = MeetingConsent(at: 1_796_738_700_000, participants: ["Anna", " Ben ", ""])
+        XCTAssertEqual(checked.note(timeZone: utc), "Einwilligung der Anwesenden eingeholt am 08.12.2026 14:05 (abgehakt: Anna, Ben)")
+        let spoken = MeetingConsent(method: MeetingConsent.spoken, at: 0, audioStart: 3.7, audioEnd: 72)
+        XCTAssertEqual(spoken.note(), "Einwilligung der Anwesenden eingeholt (gesprochen, 0:03–1:12)")
+        // JSON wie Android/PC, fehlende Felder mit Standardwerten
+        let m = try JSONDecoder().decode(Meeting.self, from: Data(#"{"id":"x","consent":{"participants":["Anna"]}}"#.utf8))
+        XCTAssertEqual(m.consent?.method, "abgehakt")
+        XCTAssertTrue(ProtocolText.markdown(m, .init()).contains("Einwilligung der Anwesenden eingeholt (abgehakt: Anna)"))
+    }
+}
