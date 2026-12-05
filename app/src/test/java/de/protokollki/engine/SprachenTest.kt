@@ -208,6 +208,10 @@ class SprachenTest {
         assertEquals("Yılmaz Bey", ForeignNames.owner("Person 2", "Plan aushängen", turkishOneSpeaker, emptyMap()))
         assertEquals("Person 1", ForeignNames.owner("Person 1", "Nachtdienste übernehmen", turkishOneSpeaker, emptyMap()))
         assertEquals("Yılmaz Bey", ForeignNames.owner("offen", "Yılmaz hängt den Plan aus", turkishOneSpeaker, emptyMap()))
+        // Sprecher zusammengelegt: Frage im Beleg geht an die angeredete Person
+        assertEquals("Yılmaz Bey", ForeignNames.owner("Person 1", "Planı tamamlayıp Çarşamba'ya kadar panoya as",
+            turkishOneSpeaker, emptyMap(), 0))
+        assertEquals("Person 1", ForeignNames.owner("Person 1", "O nöbetleri ben alırım", turkishOneSpeaker, emptyMap(), 0))
     }
 
     @Test

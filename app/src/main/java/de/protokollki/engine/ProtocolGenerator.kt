@@ -214,7 +214,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             .map { t -> t.copy(due = if (crossLingual) crossLingualDue(t.due) else checkDue(t, segments, meetingDate)) }
             .map { it.copy(due = DateResolver.resolve(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
-            .map { if (crossLingual) it.copy(owner = ForeignNames.owner(it.owner, it.text, segments, known)) else it }
+            .map { if (crossLingual) it.copy(owner = ForeignNames.owner(it.owner, it.text, segments, known, it.ref)) else it }
         // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
         // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
         // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht. Gilt auch

@@ -78,7 +78,32 @@ def surname(n: str) -> str:
     return m.group(1) if m else n
 
 
-def owner(owner_: str, task_text: str, segments, known: dict[int, str]) -> str:
+_SENTENCE = re.compile(r"[^.!?]+[.!?]?")
+_WORD = re.compile(r"[^\W_]{4,}")
+
+
+def _stems(t: str) -> set[str]:
+    return {w[:5] for w in _WORD.findall(t.lower())}
+
+
+def asked_person(task_text: str, segments, ref: int, known: dict[int, str]) -> str | None:
+    """Passender Satz des Belegs ist eine Frage und der Beleg redet genau eine andere Person an: diese (wie die App)."""
+    if not (0 <= ref < len(segments)):
+        return None
+    seg = segments[ref]
+    w = _stems(task_text)
+    sentences = [x.strip() for x in _SENTENCE.findall(seg.text) if x.strip()]
+    if not sentences:
+        return None
+    best = max(sentences, key=lambda x: len(_stems(x) & w))
+    if len(_stems(best) & w) < 2 or not best.endswith("?"):
+        return None
+    me = known.get(seg.speaker_id)
+    names = [n for n in addressed(seg.text) if not (me and n.lower() == me.lower())]
+    return names[0] if len(names) == 1 else None
+
+
+def owner(owner_: str, task_text: str, segments, known: dict[int, str], ref: int = -1) -> str:
     """Verantwortliche bei fremdsprachigem Transkript nachschärfen (siehe ForeignNames.owner der App)."""
     everyone = addressed_all(segments)
     low = task_text.lower()
@@ -86,9 +111,13 @@ def owner(owner_: str, task_text: str, segments, known: dict[int, str]) -> str:
         if n.lower() in low or surname(n).lower() in low:
             return n
     m = _LABEL.match(owner_.strip())
-    if not m:
+    sid = int(m.group(1)) - 1 if m else None
+    if sid is None or (0 <= ref < len(segments) and segments[ref].speaker_id == sid):
+        asked = asked_person(task_text, segments, ref, known)
+        if asked:
+            return asked
+    if sid is None:
         return owner_
-    sid = int(m.group(1)) - 1
     if sid in known:
         return known[sid]
     if not any(s.speaker_id == sid for s in segments):

@@ -417,7 +417,7 @@ class ProtocolGenerator:
                     t.ref = locate_ref(t.text, segments)
                 t.owner = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
                 if cross:
-                    t.owner = fremdnamen.owner(t.owner, t.text, segments, known)
+                    t.owner = fremdnamen.owner(t.owner, t.text, segments, known, t.ref)
                 # Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript (auch beim
                 # gezielten Nachfassen): wird schon als offen geführt
                 if is_copied_open_task(t, open_tasks, segments):

@@ -59,17 +59,38 @@ object ForeignNames {
      * ([known]) wird der Name; eine Bezeichnung, die es im Transkript gar nicht gibt (Sprecher zusammengelegt),
      * wird der einzige angeredete Name, wenn es genau einen gibt. Ein angeredeter Name im Aufgabentext gewinnt.
      */
-    fun owner(owner: String, taskText: String, segments: List<Segment>, known: Map<Int, String>): String {
+    fun owner(owner: String, taskText: String, segments: List<Segment>, known: Map<Int, String>, ref: Int = -1): String {
         val all = addressedAll(segments)
         all.firstOrNull { n -> taskText.contains(n, ignoreCase = true) ||
             taskText.contains(surname(n), ignoreCase = true) }?.let { return it }
-        val id = LABEL.find(owner.trim())?.groupValues?.get(1)?.toInt()?.minus(1) ?: return owner
+        val id = LABEL.find(owner.trim())?.groupValues?.get(1)?.toInt()?.minus(1)
+        // Frage an eine angeredete Person ("… asabilir misiniz?"): gefragt ist die angeredete, nicht wer spricht
+        if (id == null || segments.getOrNull(ref)?.speakerId == id) askedPerson(taskText, segments, ref, known)?.let { return it }
+        if (id == null) return owner
         known[id]?.let { return it }
         if (segments.none { it.speakerId == id }) {
             val free = all.filter { n -> known.values.none { it.equals(n, true) } }
             free.singleOrNull()?.let { return it }
         }
         return owner
+    }
+
+    private val SENTENCE = Regex("[^.!?]+[.!?]?")
+    private val WORD = Regex("[\\p{L}\\d]{4,}")
+    private fun stems(t: String) = WORD.findAll(t.lowercase()).map { it.value.take(5) }.toSet()
+
+    /**
+     * Satz des Belegs, der am besten zur Aufgabe passt (mindestens zwei gemeinsame Wortanfänge), ist eine Frage, und
+     * der Beleg redet genau eine Person an, die nicht die sprechende ist: diese Person.
+     */
+    internal fun askedPerson(taskText: String, segments: List<Segment>, ref: Int, known: Map<Int, String>): String? {
+        val seg = segments.getOrNull(ref) ?: return null
+        val w = stems(taskText)
+        val best = SENTENCE.findAll(seg.text).map { it.value.trim() }
+            .maxByOrNull { (stems(it) intersect w).size } ?: return null
+        if ((stems(best) intersect w).size < 2 || !best.endsWith("?")) return null
+        val me = known[seg.speakerId]
+        return addressed(seg.text).filterNot { me != null && it.equals(me, true) }.singleOrNull()
     }
 
     /** Eigentlicher Name ohne Anredewort („Pani Nowak“ -> „Nowak“, „Yılmaz Bey“ -> „Yılmaz“). */

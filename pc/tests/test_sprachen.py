@@ -128,6 +128,8 @@ def test_foreign_address_names():
     assert fn.owner("Person 2", "Plan aushängen", TR1, {}) == "Yılmaz Bey"
     assert fn.owner("Person 1", "Nachtdienste übernehmen", TR1, {}) == "Person 1"
     assert fn.owner("offen", "Yılmaz hängt den Plan aus", TR1, {}) == "Yılmaz Bey"
+    assert fn.owner("Person 1", "Planı tamamlayıp Çarşamba'ya kadar panoya as", TR1, {}, 0) == "Yılmaz Bey"
+    assert fn.owner("Person 1", "O nöbetleri ben alırım", TR1, {}, 0) == "Person 1"
 
 
 def test_polish_owner_from_address():
