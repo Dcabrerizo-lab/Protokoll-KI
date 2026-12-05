@@ -50,6 +50,7 @@ class TeamCoreTest {
         val inv = TeamInvite(urls, iv.getString("fingerprint"), iv.getString("teamId"), iv.getString("code"), iv.getString("key"), iv.getString("name"))
         assertEquals(f.getString("appLink"), inv.appLink)
         assertEquals(inv, TeamInvite.parse(f.getString("appLink")))
+        assertEquals(f.getString("webLink"), inv.webLink("https://haus.local:8443/"))
         val web = TeamInvite.parse(f.getString("webLink"))
         assertEquals(listOf("https://haus.local:8443"), web.urls)
         assertEquals(inv.name, web.name)

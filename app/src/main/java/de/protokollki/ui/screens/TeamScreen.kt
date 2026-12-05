@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.data.Meeting
+import de.protokollki.team.TeamInvite
 import de.protokollki.team.TeamRepository
 import de.protokollki.team.TeamSession
 import kotlinx.coroutines.delay
@@ -427,10 +428,13 @@ private fun MembersTab(s: TeamSession, canEdit: Boolean, onLeave: () -> Unit) {
         }
         link?.let { l ->
             item {
+                val web = remember(l) { runCatching { TeamInvite.parse(l) }.getOrNull()?.takeIf { it.urls.isNotEmpty() }?.webLink() }
+                fun share(text: String) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Einladung teilen"))
                 Text("Einladung (72 Stunden, einmalig). Sicher weitergeben, nicht per offener E-Mail.", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = {
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, l), "Einladung teilen"))
-                }) { Icon(Icons.Filled.Share, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Link teilen") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { share(l) }) { Icon(Icons.Filled.Share, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Für die App") }
+                    if (web != null) OutlinedButton(onClick = { share(web) }) { Text("Für den Browser") }
+                }
             }
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }

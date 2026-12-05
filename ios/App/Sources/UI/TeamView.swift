@@ -137,7 +137,7 @@ struct TeamDetail: View {
     @ViewBuilder var protocols: some View {
         let list = (session?.records(kind: "protocol") ?? []).sorted { ($0.1["date"]?.intValue ?? 0) > ($1.1["date"]?.intValue ?? 0) }
         Section {
-            if list.isEmpty { Text("Noch keine Protokolle geteilt. Öffne ein Protokoll und wähle „Ins Team geben“.").foregroundStyle(.secondary) }
+            if list.isEmpty { Text("Noch keine Protokolle geteilt. Öffnen Sie ein Protokoll und wählen Sie „Ins Team geben“.").foregroundStyle(.secondary) }
             ForEach(list, id: \.0) { rid, v in
                 NavigationLink { TeamProtocolView(record: v) } label: {
                     VStack(alignment: .leading, spacing: 3) {
@@ -187,18 +187,35 @@ struct InviteShare: Identifiable { let link: String; var id: String { link } }
 struct InviteSheet: View {
     let link: String
     @Environment(\.dismiss) private var dismiss
+    @State private var forBrowser = false
+    /// Gleiche Einladung als Link für die Web-Ansicht (Schlüssel nur hinter "#", der Server sieht ihn nie)
+    private var webLink: String? {
+        guard let inv = try? TeamInvite.parse(link), let base = inv.urls.first else { return nil }
+        return inv.webLink(base)
+    }
     var body: some View {
+        let shown = forBrowser ? (webLink ?? link) : link
         NavigationStack {
-            VStack(spacing: 20) {
-                if let img = QR.image(link) {
-                    Image(uiImage: img).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
-                        .accessibilityLabel("QR-Code der Einladung")
+            ScrollView {
+                VStack(spacing: 20) {
+                    if webLink != nil {
+                        Picker("Einladung für", selection: $forBrowser) {
+                            Text("Für die App").tag(false)
+                            Text("Für den Browser").tag(true)
+                        }.pickerStyle(.segmented)
+                    }
+                    if let img = QR.image(shown) {
+                        Image(uiImage: img).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
+                            .accessibilityLabel("QR-Code der Einladung")
+                    }
+                    Text(forBrowser
+                         ? "Im Browser eines Rechners im Netz der Einrichtung öffnen. Der Link gilt einmal und 72 Stunden. Er enthält den Teamschlüssel: nur sicher weitergeben, nicht per offener E-Mail."
+                         : "Mit der Kamera der Protokoll-KI-App scannen oder den Link sicher weitergeben (nicht per offener E-Mail). Gilt einmal und 72 Stunden.")
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal)
+                    ShareLink(item: shown) { Label("Link teilen", systemImage: "square.and.arrow.up") }.buttonStyle(.borderedProminent)
                 }
-                Text("Mit der Kamera der Protokoll-KI-App scannen oder den Link sicher weitergeben (nicht per offener E-Mail).")
-                    .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal)
-                ShareLink(item: link) { Label("Link teilen", systemImage: "square.and.arrow.up") }.buttonStyle(.borderedProminent)
+                .padding()
             }
-            .padding()
             .navigationTitle("Einladung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
