@@ -84,7 +84,10 @@ jobs:
           - { name: "Englisch · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt en_two_people en_three_people" }
           - { name: "Weitere Sprachen · Polnisch · Türkisch · Android 14", api: 34, set: kompakt, fach: true, cmd: "scenarios.sh kompakt pl_dwie_osoby tr_iki_kisi" }
           - { name: "Android 9", api: 28, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
+          # Android 10 (Speicherzugriff neu) und 12 (Vordergrunddienste eingeschränkt): Abnahme – jede Version 9–15
+          - { name: "Android 10", api: 29, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen" }
           - { name: "Android 11", api: 30, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen uebergabe" }
+          - { name: "Android 12", api: 31, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
           - { name: "Android 13", api: 33, set: kompakt, cmd: "scenarios.sh kompakt fallbesprechung" }
           - { name: "Android 15", api: 35, set: kompakt, cmd: "scenarios.sh kompakt drei_personen folgesitzung" }
           - { name: "Randfälle · Abbruch · Neustart", api: 34, set: kompakt, cmd: "edge.sh kompakt" }
