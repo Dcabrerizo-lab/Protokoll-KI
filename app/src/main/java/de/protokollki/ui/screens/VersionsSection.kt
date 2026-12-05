@@ -426,7 +426,7 @@ private fun shareVersion(context: Context, m: Meeting, v: MeetingVersion, f: Exp
     try {
         Exporter.shareVersion(launchContext(context), m, v, f)
     } catch (e: Exception) {
-        Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+        Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
     }
 }
 

@@ -131,15 +131,15 @@ object ModelManager {
         _state.value = _state.value.copy(fachDownloading = true, fachError = null, fachProgress = 0f)
         try {
             if (freeBytes() < f.bytes * 1.3) {
-                throw IllegalStateException("Zu wenig Speicher frei. Benötigt werden etwa ${"%.1f".format(f.bytes * 1.3 / 1e9)} GB.")
+                throw DownloadPolicy.UserMessageException(de.protokollki.i18n.trf("Zu wenig Speicher frei. Benötigt werden etwa {0} GB.", "%.1f".format(f.bytes * 1.3 / 1e9)))
             }
             fun report(fraction: Float, text: String) {
                 _state.value = _state.value.copy(fachProgress = fraction.coerceIn(0f, 1f), status = text)
             }
-            if (!downloadDirect(f) { frac, _ -> report(frac, "Lade Fachbegriff-Paket …") }) {
+            if (!downloadDirect(f) { frac, _ -> report(frac, de.protokollki.i18n.tr("Lade Fachbegriff-Paket …")) }) {
                 val tmp = File(dir, f.target + ".part")
-                download(f.url, tmp) { got, size -> report(0.7f * got / (if (size > 0) size else f.bytes), "Lade Fachbegriff-Paket …") }
-                extractTarBz2(tmp, f.extract) { frac -> report(0.7f + 0.3f * frac, "Entpacke Fachbegriff-Paket … ${(frac * 100).toInt()} %") }
+                download(f.url, tmp) { got, size -> report(0.7f * got / (if (size > 0) size else f.bytes), de.protokollki.i18n.tr("Lade Fachbegriff-Paket …")) }
+                extractTarBz2(tmp, f.extract) { frac -> report(0.7f + 0.3f * frac, de.protokollki.i18n.trf("Entpacke Fachbegriff-Paket … {0} %", (frac * 100).toInt())) }
                 tmp.delete()
             }
             _state.value = _state.value.copy(fachDownloading = false, fachInstalled = isComplete(f), fachProgress = 1f, status = "")
@@ -149,7 +149,7 @@ object ModelManager {
         } catch (e: Exception) {
             _state.value = _state.value.copy(
                 fachDownloading = false, status = "",
-                fachError = if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE else e.message ?: "Download fehlgeschlagen",
+                fachError = de.protokollki.i18n.tr(DownloadPolicy.userMessage(e)),
             )
         }
     }
@@ -169,13 +169,12 @@ object ModelManager {
         _state.value = _state.value.copy(downloading = true, error = null, progress = 0f)
         try {
             if (freeBytes() < missingBytes(set) * 1.3) {
-                throw IllegalStateException(
-                    "Zu wenig Speicher frei. Benötigt werden etwa " +
-                        "${"%.1f".format(missingBytes(set) * 1.3 / 1e9)} GB."
+                throw DownloadPolicy.UserMessageException(
+                    de.protokollki.i18n.trf("Zu wenig Speicher frei. Benötigt werden etwa {0} GB.", "%.1f".format(missingBytes(set) * 1.3 / 1e9))
                 )
             }
             for ((index, f) in todo.withIndex()) {
-                val label = "Lade Modell ${index + 1} von ${todo.size} …"
+                val label = de.protokollki.i18n.trf("Lade Modell {0} von {1} …", index + 1, todo.size)
                 // Fortschritt dieser Datei (0..1) auf ihren Anteil am Gesamtpaket abbilden
                 fun report(fraction: Float, text: String = label) {
                     _state.value = _state.value.copy(
@@ -207,7 +206,7 @@ object ModelManager {
                         tmp.renameTo(File(dir, f.target))
                     } else {
                         extractTarBz2(tmp, f.extract) { frac ->
-                            report(0.7f + 0.3f * frac, "Entpacke Modell ${index + 1} … ${(frac * 100).toInt()} %")
+                            report(0.7f + 0.3f * frac, de.protokollki.i18n.trf("Entpacke Modell {0} … {1} %", index + 1, (frac * 100).toInt()))
                         }
                         tmp.delete()
                     }
@@ -216,15 +215,15 @@ object ModelManager {
             }
             _state.value = _state.value.copy(
                 downloading = false, installed = isInstalled(set), progress = 1f,
-                status = "Fertig. Die App arbeitet ab jetzt komplett offline.",
+                status = de.protokollki.i18n.tr("Fertig. Die App arbeitet ab jetzt komplett offline."),
             )
         } catch (e: CancellationException) {
-            _state.value = _state.value.copy(downloading = false, status = "Abgebrochen")
+            _state.value = _state.value.copy(downloading = false, status = de.protokollki.i18n.tr("Abgebrochen"))
             throw e
         } catch (e: Exception) {
             _state.value = _state.value.copy(
                 downloading = false,
-                error = if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE else e.message ?: "Download fehlgeschlagen",
+                error = de.protokollki.i18n.tr(DownloadPolicy.userMessage(e)),
                 status = "",
             )
         }
@@ -247,7 +246,7 @@ object ModelManager {
                     // unbekannte Größen grob schätzen, damit der Balken nicht springt
                     val known = sizes.sum().coerceAtLeast(1)
                     report((got.sum().toFloat() / known) * (sizes.count { it > 0 }.toFloat() / sizes.size),
-                        "Lade Spracherkennung … ${name.substringAfter('-').substringBefore('.')}")
+                        de.protokollki.i18n.trf("Lade Spracherkennung … {0}", name.substringAfter('-').substringBefore('.')))
                 }
             } catch (e: CancellationException) {
                 throw e

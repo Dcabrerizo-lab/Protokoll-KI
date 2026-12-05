@@ -420,7 +420,7 @@ internal fun friendlyProcessingError(raw: String?): String {
     prefixes.forEach { p -> if (msg.startsWith(p)) msg = msg.removePrefix(p).trim() }
     if (msg.isEmpty()) return tr("Unbekannter Fehler.")
     val technical = Regex("""\b(?:[a-z]\w*\.)+[A-Z]\w*(?:Exception|Error)\b|^[A-Z]\w*(?:Exception|Error)\b|\bE[A-Z]{3,}\b \(""").containsMatchIn(msg)
-    return if (!technical) msg
+    return if (!technical) tr(msg)
     else tr("Ein technischer Fehler ist aufgetreten. Bitte erneut versuchen. Passiert es wieder: Einstellungen → Über die App → Absturzbericht senden.") +
         "\n\n" + trf("Technische Angabe: {0}", msg.take(160))
 }
