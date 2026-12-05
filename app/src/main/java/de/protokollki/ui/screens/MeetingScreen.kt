@@ -650,6 +650,34 @@ private fun MeetingContent(
                                         copyText(context, m)
                                     },
                                 )
+                                SheetSection(tr("Weiterverarbeiten"))
+                                if (ExtraFormat.MINDMAP_PNG.available(m)) {
+                                    SheetItem(
+                                        text = { Text(tr("Mindmap anzeigen")) },
+                                        leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
+                                        onClick = { menuOpen = false; showMindmap = true },
+                                    )
+                                }
+                                SheetItem(
+                                    text = { Text(tr("Weitere Fassung erstellen")) },
+                                    leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
+                                    enabled = canCreateVersion,
+                                    onClick = { menuOpen = false; showVersionSheet = true },
+                                    modifier = Modifier.testTag("versionsMenu"),
+                                )
+                                SheetItem(
+                                    text = { Text(tr("Ins Fachsystem")) },
+                                    leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING,
+                                    onClick = { menuOpen = false; showFachsystem = true },
+                                    modifier = Modifier.testTag("menuFachsystem"),
+                                )
+                                SheetItem(
+                                    text = { Text(tr("Am PC auswerten")) },
+                                    leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING && !busy,
+                                    onClick = { menuOpen = false; showSendToPc = true },
+                                )
                                 SheetSection(tr("Bearbeiten"))
                                 SheetItem(
                                     text = { Text(tr("Titel ändern")) },
@@ -707,34 +735,6 @@ private fun MeetingContent(
                                     leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING,
                                     onClick = { menuOpen = false; noteCtrl.addPhoto(noteAt()) },
-                                )
-                                SheetSection(tr("Weiterverarbeiten"))
-                                if (ExtraFormat.MINDMAP_PNG.available(m)) {
-                                    SheetItem(
-                                        text = { Text(tr("Mindmap anzeigen")) },
-                                        leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
-                                        onClick = { menuOpen = false; showMindmap = true },
-                                    )
-                                }
-                                SheetItem(
-                                    text = { Text(tr("Weitere Fassung erstellen")) },
-                                    leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
-                                    enabled = canCreateVersion,
-                                    onClick = { menuOpen = false; showVersionSheet = true },
-                                    modifier = Modifier.testTag("versionsMenu"),
-                                )
-                                SheetItem(
-                                    text = { Text(tr("Ins Fachsystem")) },
-                                    leadingIcon = { Icon(Icons.Filled.LocalHospital, contentDescription = null) },
-                                    enabled = m.status != MeetingStatus.RECORDING,
-                                    onClick = { menuOpen = false; showFachsystem = true },
-                                    modifier = Modifier.testTag("menuFachsystem"),
-                                )
-                                SheetItem(
-                                    text = { Text(tr("Am PC auswerten")) },
-                                    leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
-                                    enabled = m.status != MeetingStatus.RECORDING && !busy,
-                                    onClick = { menuOpen = false; showSendToPc = true },
                                 )
                                 SheetSection(tr("Freigabe & Datenschutz"))
                                 SheetItem(

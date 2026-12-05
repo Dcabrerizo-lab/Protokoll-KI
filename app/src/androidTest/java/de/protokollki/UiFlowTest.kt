@@ -362,7 +362,7 @@ class UiFlowTest {
         scrollToTop()
         composeRule.onNodeWithContentDescription("Mehr").performClick()
         waitFor(hasText("Mindmap anzeigen"))
-        composeRule.onNodeWithText("Mindmap anzeigen").performClick()
+        composeRule.onNode(hasText("Mindmap anzeigen") and hasClickAction()).performScrollTo().performClick()
         waitFor(mindmap)
         composeRule.onNodeWithContentDescription("Schließen").performClick()
         composeRule.waitUntil(5_000) { !exists(mindmap) }
@@ -622,7 +622,7 @@ class UiFlowTest {
             openMeeting(UI_AUDIO_TITLE)
             composeRule.onNodeWithContentDescription("Mehr").performClick()
             waitFor(hasTestTag("versionsMenu"))
-            composeRule.onNode(hasTestTag("versionsMenu")).performClick()
+            composeRule.onNode(hasTestTag("versionsMenu")).performScrollTo().performClick()
             waitFor(hasTestTag("kind_kurzfassung"))
             for (k in listOf("email", "aktenvermerk", "leichte_sprache", "rolle", "meine_aufgaben", "uebersetzung")) {
                 assertTrue("Art $k fehlt", exists(hasTestTag("kind_$k")))
@@ -696,7 +696,7 @@ class UiFlowTest {
             openMeeting(UI_AUDIO_TITLE)
             composeRule.onNodeWithContentDescription("Mehr").performClick()
             waitFor(hasTestTag("versionsMenu"))
-            composeRule.onNode(hasTestTag("versionsMenu")).performClick()
+            composeRule.onNode(hasTestTag("versionsMenu")).performScrollTo().performClick()
             waitFor(hasTestTag("kind_fristen"))
             assertTrue(exists(hasTestTag("kind_stellungnahme")))
             assertFalse("Pflege-Fassung bei Mitbestimmung", exists(hasTestTag("kind_sis")))
