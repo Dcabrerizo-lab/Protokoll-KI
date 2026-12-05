@@ -19,10 +19,13 @@ import java.util.UUID
 object GuestSummary {
     const val KIND = "gaeste"
 
-    /** Sprachen, die das Sprachmodell zuverlässig schreibt. */
-    val RELIABLE = listOf("en", "fr", "es", "it", "nl", "pt", "pl", "tr")
+    /**
+     * Sprachen, die das Sprachmodell (Standard/Premium) zuverlässig schreibt. Gemessen mit drei deutschen
+     * Protokollen (.github/workflows/gaeste-mess.yml): en, fr, es, pt sinngetreu; it, nl, pl, tr mit Sinnfehlern.
+     */
+    val RELIABLE = listOf("en", "fr", "es", "pt")
     /** Angeboten, aber als „ungenauer“ gekennzeichnet (vor der Weitergabe prüfen lassen). */
-    val LESS_ACCURATE = listOf("ru", "uk", "cs", "ro", "ar", "id", "vi", "zh")
+    val LESS_ACCURATE = listOf("it", "nl", "pl", "tr", "ru", "uk", "cs", "ro", "ar", "id", "vi", "zh")
 
     fun offered(code: String): Boolean = code in RELIABLE || code in LESS_ACCURATE
     fun accurate(code: String, compact: Boolean = false): Boolean = !compact && code in RELIABLE

@@ -75,7 +75,7 @@ def test_notice_and_compact_model():
     assert "⚠ Maschinell übersetzt – vor Weitergabe bitte prüfen." in paras
     assert all(w.notice for w in G.WORDS.values())
     assert G.compact_model("qwen2.5-1.5b-instruct-q4_k_m.gguf") and not G.compact_model("Qwen3-4B-Instruct-2507-Q4_0.gguf")
-    assert G.accurate("tr") and not G.accurate("tr", compact=True) and not G.auto_allowed("kompakt") and G.auto_allowed("premium")
+    assert G.accurate("en") and not G.accurate("tr") and not G.accurate("en", compact=True) and not G.auto_allowed("kompakt") and G.auto_allowed("premium")
 
 
 def test_processor_requests_setting_and_button(tmp_path):

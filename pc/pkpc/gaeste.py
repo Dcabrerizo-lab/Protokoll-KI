@@ -19,8 +19,10 @@ from dataclasses import dataclass
 from .model import Meeting, MeetingVersion
 
 KIND = "gaeste"
-RELIABLE = ("en", "fr", "es", "it", "nl", "pt", "pl", "tr")        # schreibt das Sprachmodell zuverlässig
-LESS_ACCURATE = ("ru", "uk", "cs", "ro", "ar", "id", "vi", "zh")   # angeboten, als „ungenauer“ gekennzeichnet
+# Stufen nach Messung mit Standard/Premium (.github/workflows/gaeste-mess.yml): en, fr, es, pt sinngetreu;
+# it, nl, pl, tr mit Sinnfehlern. Mit dem Paket „kompakt“ sind alle Sprachen „ungenauer“ (accurate(..., compact)).
+RELIABLE = ("en", "fr", "es", "pt")                                  # schreibt das Sprachmodell zuverlässig
+LESS_ACCURATE = ("it", "nl", "pl", "tr", "ru", "uk", "cs", "ro", "ar", "id", "vi", "zh")   # als „ungenauer“ gekennzeichnet
 
 
 def offered(code: str) -> bool:

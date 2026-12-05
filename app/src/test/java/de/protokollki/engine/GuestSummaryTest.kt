@@ -113,8 +113,9 @@ class GuestSummaryTest {
         assertTrue(GuestSummary.WORDS.values.all { it.notice.isNotBlank() })
         assertTrue(GuestSummary.compactModel("qwen2.5-1.5b-instruct-q4_k_m.gguf"))
         assertFalse(GuestSummary.compactModel("Qwen3-4B-Instruct-2507-Q4_0.gguf"))
-        assertTrue(GuestSummary.accurate("tr"))
-        assertFalse(GuestSummary.accurate("tr", compact = true))
+        assertTrue(GuestSummary.accurate("en"))
+        assertFalse(GuestSummary.accurate("tr"))
+        assertFalse(GuestSummary.accurate("en", compact = true))
         assertFalse(GuestSummary.autoAllowed("kompakt"))
         assertTrue(GuestSummary.autoAllowed("premium"))
     }
