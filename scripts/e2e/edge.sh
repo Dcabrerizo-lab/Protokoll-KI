@@ -31,10 +31,20 @@ adb shell am force-stop $PKG; sleep 2; adb shell am start -n $PKG/.MainActivity 
 shot kill-neustart
 st2=$(status_of "$id")
 info "Status auf Platte nach Neustart: $st2 (hängende Verarbeitung wird beim Laden als unterbrochen gemeldet)"
-# Erneut verarbeiten über einen neuen Import derselben Datei muss funktionieren
+# Dieselbe Datei noch einmal: ohne Test-Freigabe fragt die App nach (doppelter Import), legt nichts an
+before=$(newest_meeting)
+adb shell am start -n $PKG/.MainActivity -a de.protokollki.DEBUG_IMPORT --es path /data/data/$PKG/files/in/kill.wav \
+  --es model_set "$SET" --ez check_duplicate true > /dev/null
+sleep 10
+if [ "$(newest_meeting)" = "$before" ] && app_alive; then pass "Doppelter Import fragt nach (kein neuer Eintrag, App läuft)"
+else fail "Doppelter Import ohne Rückfrage angelegt oder App beendet"; fi
+shot doppelt-import
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# Erneut verarbeiten über einen neuen Import derselben Datei muss funktionieren (Testlauf: ohne Rückfrage)
 r=$(import_and_wait "$SC/drei_personen.wav" "$SET" ALLGEMEIN "" 2400)
 case "$r" in
-  ""|CRASH:*) fail "Verarbeitung nach Neustart fehlgeschlagen ($r)";;
+  "") fail "Verarbeitung nach Neustart fehlgeschlagen: kein neuer Eintrag nach dem Import (Datei abgelehnt oder Rückfrage offen)";;
+  CRASH:*) fail "Verarbeitung nach Neustart fehlgeschlagen: App abgestürzt (Besprechung ${r#CRASH:})";;
   *) id=${r%%:*}; meeting_json "$id" > "$OUT/nach-neustart.meeting.json"
      python3 scripts/e2e/check.py "$OUT/nach-neustart.meeting.json" "$SC/drei_personen.json" "${r##*:}" | tee -a "$RESULTS";;
 esac

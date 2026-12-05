@@ -120,6 +120,13 @@ suspend fun sourceFingerprint(context: Context, uri: Uri): String? = withContext
     }
 }
 
+/**
+ * Besprechung, zu der vor dem Import nachgefragt wird (dieselbe Datei schon importiert), oder null:
+ * [force] = „Trotzdem importieren“ gewählt bzw. Testlauf ([de.protokollki.DebugHooks.allowDuplicateImport]).
+ */
+fun duplicateToAsk(key: String?, force: Boolean, meetings: List<Meeting> = MeetingRepository.meetings.value): Meeting? =
+    if (force) null else findImportedDuplicate(key, meetings)
+
 /** Schon importierte Besprechung mit demselben Fingerabdruck. */
 fun findImportedDuplicate(key: String?, meetings: List<Meeting> = MeetingRepository.meetings.value): Meeting? =
     key?.takeIf { it.isNotEmpty() }?.let { k -> meetings.firstOrNull { it.sourceKey == k } }

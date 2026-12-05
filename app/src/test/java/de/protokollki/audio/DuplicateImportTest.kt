@@ -40,6 +40,21 @@ class DuplicateImportTest {
         assertNull(findImportedDuplicate("", listOf(base)))
     }
 
+    /** „Trotzdem importieren“ und Testläufe (erneut verarbeiten nach Abschuss) fragen nicht nach. */
+    @Test fun `erzwungener import fragt nicht nach`() {
+        val key = fingerprintOf(10L, ByteArray(10) { 1 })
+        val list = listOf(base.copy(id = "b", sourceKey = key))
+        assertEquals("b", duplicateToAsk(key, force = false, meetings = list)?.id)
+        assertNull(duplicateToAsk(key, force = true, meetings = list))
+        assertNull(duplicateToAsk("", force = false, meetings = list))
+    }
+
+    @Test fun `debug hook gilt nur fuer den naechsten import`() {
+        de.protokollki.DebugHooks.allowDuplicateImport = true
+        assertEquals(true, de.protokollki.DebugHooks.consumeAllowDuplicate())
+        assertEquals(false, de.protokollki.DebugHooks.consumeAllowDuplicate())
+    }
+
     @Test fun `schluessel uebersteht json, alte dateien ohne schluessel lesbar`() {
         val m = base.copy(sourceKey = "42:abc")
         assertEquals("42:abc", meetingFromJson(JSONObject(m.toJson().toString())).sourceKey)

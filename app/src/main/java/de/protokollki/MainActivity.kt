@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
                 de.protokollki.engine.ModelManager.ignoreFachRamForTests = on
                 de.protokollki.data.AppSettings.update { it.copy(fachGenauer = on) }
             }
+            DebugHooks.allowDuplicateImport = !intent.getBooleanExtra("check_duplicate", false)
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
             intent.getStringExtra("path")?.let { sharedUri.value = Uri.fromFile(java.io.File(it)) }

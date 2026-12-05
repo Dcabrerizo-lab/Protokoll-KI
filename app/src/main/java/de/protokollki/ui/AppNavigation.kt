@@ -175,12 +175,10 @@ fun AppNavigation(
                     return@launch
                 }
                 val key = de.protokollki.audio.sourceFingerprint(context, uri)
-                if (!force) {
-                    val dup = de.protokollki.audio.findImportedDuplicate(key)
-                    if (dup != null) {
-                        duplicateAsk = Triple(uri, asCall, dup)
-                        return@launch
-                    }
+                val dup = de.protokollki.audio.duplicateToAsk(key, force || de.protokollki.DebugHooks.consumeAllowDuplicate())
+                if (dup != null) {
+                    duplicateAsk = Triple(uri, asCall, dup)
+                    return@launch
                 }
                 val meeting = withContext(Dispatchers.Default) { importAudio(context, uri, key) }
                 // Anrufaufnahme (ausdrücklich gewählt oder am Dateinamen erkannt): zwei Sprecher, Vorlage Telefonat

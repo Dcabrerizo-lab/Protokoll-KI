@@ -6,4 +6,12 @@ object DebugHooks {
     @Volatile var pendingAgenda: List<String>? = null
 
     fun consumeAgenda(): List<String>? = pendingAgenda.also { pendingAgenda = null }
+
+    /**
+     * Testläufe importieren dieselben Szenario-Dateien immer wieder (z. B. „erneut verarbeiten“ nach einem
+     * Abschuss): ohne Rückfrage zum doppelten Import. Mit `--ez check_duplicate true` prüft der Test die Rückfrage.
+     */
+    @Volatile var allowDuplicateImport = false
+
+    fun consumeAllowDuplicate(): Boolean = allowDuplicateImport.also { allowDuplicateImport = false }
 }
