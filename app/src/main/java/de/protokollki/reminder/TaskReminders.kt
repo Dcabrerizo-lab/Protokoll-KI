@@ -49,8 +49,8 @@ object TaskReminders {
     fun createChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Fällige Aufgaben aus Besprechungen" }
+            NotificationChannel(CHANNEL, de.protokollki.i18n.tr("Erinnerungen"), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = de.protokollki.i18n.tr("Fällige Aufgaben aus Besprechungen") }
         )
     }
 

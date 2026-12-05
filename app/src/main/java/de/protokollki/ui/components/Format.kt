@@ -109,3 +109,8 @@ fun initialsOf(name: String): String {
         }
     }
 }
+
+/** Meldung bei fehlgeschlagenem Export; „Speicher voll“ mit Handlungsanweisung statt „ENOSPC …“. */
+fun exportFailedText(e: Throwable): String =
+    if (de.protokollki.engine.DiskSpace.isDiskFull(e)) tr(de.protokollki.engine.DiskSpace.FULL_MESSAGE)
+    else trf("Export fehlgeschlagen: {0}", e.message?.takeIf { it.isNotBlank() } ?: tr("unbekannter Fehler"))

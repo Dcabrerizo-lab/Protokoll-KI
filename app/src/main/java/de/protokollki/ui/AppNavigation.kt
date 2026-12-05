@@ -147,8 +147,10 @@ fun AppNavigation(
 
     var importing by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
+    // Doppelter Import: dieselbe Datei wurde schon einmal importiert → nachfragen
+    var duplicateAsk by remember { mutableStateOf<Triple<Uri, Boolean, de.protokollki.data.Meeting>?>(null) }
 
-    val importFileAs: (Uri, Boolean) -> Unit = importFile@{ uri, asCall ->
+    val importFileFull: (Uri, Boolean, Boolean) -> Unit = importFile@{ uri, asCall, force ->
         if (importing) return@importFile
         importing = true
         scope.launch {
@@ -172,7 +174,15 @@ fun AppNavigation(
                     nav.navigate(Routes.meeting(meeting.id)) { launchSingleTop = true }
                     return@launch
                 }
-                val meeting = withContext(Dispatchers.Default) { importAudio(context, uri) }
+                val key = de.protokollki.audio.sourceFingerprint(context, uri)
+                if (!force) {
+                    val dup = de.protokollki.audio.findImportedDuplicate(key)
+                    if (dup != null) {
+                        duplicateAsk = Triple(uri, asCall, dup)
+                        return@launch
+                    }
+                }
+                val meeting = withContext(Dispatchers.Default) { importAudio(context, uri, key) }
                 // Anrufaufnahme (ausdrücklich gewählt oder am Dateinamen erkannt): zwei Sprecher, Vorlage Telefonat
                 val call = asCall || de.protokollki.audio.CallRecording.looksLikeCall(meeting.title)
                 if (call) {
@@ -200,6 +210,7 @@ fun AppNavigation(
         }
     }
 
+    val importFileAs: (Uri, Boolean) -> Unit = { u, c -> importFileFull(u, c, false) }
     val importFile: (Uri) -> Unit = { importFileAs(it, false) }
 
     LaunchedEffect(sharedUri) {
@@ -386,6 +397,28 @@ fun AppNavigation(
                 }
             }
         }
+    }
+
+    duplicateAsk?.let { (uri, asCall, dup) ->
+        AlertDialog(
+            onDismissRequest = { duplicateAsk = null },
+            title = { Text(tr("Schon vorhanden – trotzdem importieren?")) },
+            text = { Text(trf("Diese Datei wurde bereits als „{0}“ importiert.", dup.title)) },
+            confirmButton = {
+                TextButton(onClick = { duplicateAsk = null; importFileFull(uri, asCall, true) }) {
+                    Text(tr("Trotzdem importieren"))
+                }
+            },
+            dismissButton = {
+                androidx.compose.foundation.layout.FlowRow {
+                    TextButton(onClick = { duplicateAsk = null }) { Text(tr("Abbrechen")) }
+                    TextButton(onClick = {
+                        duplicateAsk = null
+                        nav.navigate(Routes.meeting(dup.id)) { launchSingleTop = true }
+                    }) { Text(tr("Vorhandene öffnen")) }
+                }
+            },
+        )
     }
 
     importError?.let { msg ->

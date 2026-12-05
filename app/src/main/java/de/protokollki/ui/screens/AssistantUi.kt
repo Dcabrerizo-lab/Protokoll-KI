@@ -260,7 +260,7 @@ fun BriefingDialog(
             val f = AssistantExport.writeBriefing(context, b, AppSettings.state.value.organization, lang)
             Exporter.shareFile(context, f, "application/pdf", tr("Für die nächste Sitzung"), tr("Teilen"))
         } catch (e: Exception) {
-            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -421,7 +421,7 @@ fun WeeklyDialog(onDismiss: () -> Unit, onOpenMeeting: ((String) -> Unit)? = nul
             val f = AssistantExport.writeWeekly(context, r, AppSettings.state.value.organization, Tr.ui, DecisionTracker.label)
             Exporter.shareFile(context, f, "application/pdf", tr("Wochenübersicht"), tr("Teilen"))
         } catch (e: Exception) {
-            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
         }
     }
 

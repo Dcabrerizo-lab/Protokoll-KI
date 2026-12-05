@@ -34,7 +34,7 @@ private const val TAG = "AudioImporter"
  *
  * @throws AudioImportException mit deutscher Fehlermeldung
  */
-suspend fun importAudio(context: Context, uri: Uri): Meeting = withContext(Dispatchers.IO) {
+suspend fun importAudio(context: Context, uri: Uri, sourceKey: String? = null): Meeting = withContext(Dispatchers.IO) {
     val appContext = context.applicationContext
     val displayName = queryDisplayName(appContext, uri)
         ?: uri.lastPathSegment?.substringAfterLast('/')
@@ -59,7 +59,7 @@ suspend fun importAudio(context: Context, uri: Uri): Meeting = withContext(Dispa
         }
         val mode = AppSettings.state.value.defaultMode
         MeetingRepository.update(created.id) {
-            it.copy(status = MeetingStatus.RECORDED, durationSec = duration, mode = mode)
+            it.copy(status = MeetingStatus.RECORDED, durationSec = duration, mode = mode, sourceKey = sourceKey.orEmpty())
         } ?: throw AudioImportException("Die Besprechung konnte nicht gespeichert werden.")
     } catch (e: CancellationException) {
         tmp.delete()
@@ -82,6 +82,47 @@ suspend fun importAudio(context: Context, uri: Uri): Meeting = withContext(Dispa
         throw AudioImportException(msg, e)
     }
 }
+
+/** Bytes vom Dateianfang, die in den Fingerabdruck eingehen (schnell auch bei Stunden-Aufnahmen). */
+internal const val FINGERPRINT_HEAD_BYTES = 1 shl 20
+
+/** Fingerabdruck aus Dateigröße und Anfang der Datei; gleiche Datei → gleicher Schlüssel. */
+internal fun fingerprintOf(size: Long, head: ByteArray, headLen: Int = head.size): String {
+    val md = java.security.MessageDigest.getInstance("SHA-256")
+    md.update(head, 0, headLen.coerceIn(0, head.size))
+    val hex = md.digest().take(12).joinToString("") { "%02x".format(it) }
+    return "$size:$hex"
+}
+
+/**
+ * Fingerabdruck einer zu importierenden Datei, damit ein zweiter Import derselben Datei erkannt wird.
+ * null, wenn die Datei nicht lesbar ist (dann ohne Rückfrage importieren).
+ */
+suspend fun sourceFingerprint(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+    try {
+        val size = try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L
+            } ?: -1L
+        } catch (e: Exception) { -1L }
+        val buf = ByteArray(FINGERPRINT_HEAD_BYTES)
+        var n = 0
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            while (n < buf.size) {
+                val r = input.read(buf, n, buf.size - n)
+                if (r < 0) break
+                n += r
+            }
+        } ?: return@withContext null
+        if (n == 0) null else fingerprintOf(size, buf, n)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** Schon importierte Besprechung mit demselben Fingerabdruck. */
+fun findImportedDuplicate(key: String?, meetings: List<Meeting> = MeetingRepository.meetings.value): Meeting? =
+    key?.takeIf { it.isNotEmpty() }?.let { k -> meetings.firstOrNull { it.sourceKey == k } }
 
 private fun queryDisplayName(context: Context, uri: Uri): String? = try {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

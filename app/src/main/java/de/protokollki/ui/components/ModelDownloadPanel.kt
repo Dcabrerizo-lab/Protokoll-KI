@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,6 +54,9 @@ fun ModelDownloadPanel(
 ) {
     val cs = MaterialTheme.colorScheme
     val progress by animateFloatAsState(state.progress.coerceIn(0f, 1f), label = "dl")
+    // Mehrere GB über mobile Daten: erst nachfragen (Datenvolumen, Kosten)
+    val wifiGuard = rememberWifiGuard(missingBytes)
+    val start: () -> Unit = { wifiGuard(onStart) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             state.installed && !state.downloading -> {
@@ -136,8 +141,8 @@ fun ModelDownloadPanel(
                     }
                 }
                 Button(
-                    onClick = onStart,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    onClick = start,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     Icon(
@@ -161,4 +166,31 @@ fun ModelDownloadPanel(
             }
         }
     }
+}
+
+/** Kostenpflichtige Verbindung (meist mobile Daten)? Bei Fehlern: nein, damit der Download nie blockiert wird. */
+internal fun isMeteredNetwork(context: android.content.Context): Boolean = runCatching {
+    context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true
+}.getOrDefault(false)
+
+/**
+ * Rückfrage vor großen Downloads über mobile Daten: liefert eine Funktion, die die Aktion sofort ausführt
+ * (WLAN) oder erst nach „Trotzdem laden“ (kostenpflichtige Verbindung).
+ */
+@Composable
+fun rememberWifiGuard(bytes: Long): (() -> Unit) -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var pending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
+    pending?.let { action ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(tr("Kein WLAN")) },
+            text = {
+                Text(trf("Sie sind nicht mit einem WLAN verbunden. Der Download (ca. {0}) verbraucht mobiles Datenvolumen und kann Kosten verursachen.", formatGb(bytes)))
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { pending = null; action() }) { Text(tr("Trotzdem laden")) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text(tr("Später im WLAN")) } },
+        )
+    }
+    return { action -> if (isMeteredNetwork(context)) { pending = action } else { action() } }
 }

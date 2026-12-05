@@ -91,7 +91,7 @@ object HttpDownload {
             } catch (e: Exception) {
                 if (DiskSpace.isDiskFull(e)) throw DiskFullException()   // erneut versuchen hilft nicht
                 if (++attempt >= attempts) throw IllegalStateException(
-                    "Download fehlgeschlagen (${e.message}). Bitte WLAN prüfen und erneut versuchen.")
+                    "Download fehlgeschlagen (${e.message}). Bitte WLAN prüfen und erneut versuchen.", e)
                 kotlinx.coroutines.delay(maxOf(baseDelayMs * attempt, serverWaitMs))
                 serverWaitMs = 0L
             }

@@ -459,7 +459,8 @@ fun SettingsScreen(
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        FachPaketRow(settings, ms, onDownload = { DownloadService.startFach(context) })
+                        val fachGuard = de.protokollki.ui.components.rememberWifiGuard(ModelCatalog.fach.bytes)
+                        FachPaketRow(settings, ms, onDownload = { fachGuard { DownloadService.startFach(context) } })
                     }
                 }
                 item(key = "fachsystem") { FachsystemSettingsGroup() }
@@ -704,16 +705,14 @@ private fun FachPaketRow(
     Column(Modifier.padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Fachbegriffe genauer (+$mb MB)", style = MaterialTheme.typography.titleSmall)
+                Text(trf("Fachbegriffe genauer (+{0} MB)", mb), style = MaterialTheme.typography.titleSmall)
                 Text(
                     when {
-                        !capable -> "Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher)."
+                        !capable -> tr("Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher).")
                         settings.branche == de.protokollki.data.Branche.ALLGEMEIN ->
-                            "Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme. Wirkt erst, wenn oben " +
-                                "eine Branche gewählt ist."
-                        settings.language != "de" -> "Prüft unsichere Fachbegriffe nach – nur bei deutscher Sprache."
-                        else -> "Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme (zweite Spracherkennung). " +
-                            "Weniger falsch geschriebene Fachwörter, die Verarbeitung dauert etwas länger."
+                            tr("Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme. Wirkt erst, wenn oben ein Arbeitsfeld gewählt ist.")
+                        settings.language != "de" -> tr("Prüft unsichere Fachbegriffe nach – nur bei deutscher Sprache.")
+                        else -> tr("Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme (zweite Spracherkennung). Weniger falsch geschriebene Fachwörter, die Verarbeitung dauert etwas länger.")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -737,7 +736,7 @@ private fun FachPaketRow(
                 modifier = Modifier.fillMaxWidth().height(8.dp),
             )
             Text(
-                "Lade Fachbegriff-Paket … ${(ms.fachProgress * 100).toInt()} %",
+                trf("Lade Fachbegriff-Paket … {0} %", (ms.fachProgress * 100).toInt()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -751,7 +750,7 @@ private fun FachPaketRow(
                 AppSettings.update { it.copy(fachGenauer = true) }
                 onDownload()
             }, modifier = Modifier.fillMaxWidth().testTag("fachDownload")) {
-                Text("Paket laden ($mb MB, einmalig, WLAN empfohlen)")
+                Text(trf("Paket laden ({0} MB, einmalig, WLAN empfohlen)", mb))
             }
         }
     }

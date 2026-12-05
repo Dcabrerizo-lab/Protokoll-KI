@@ -546,7 +546,7 @@ fun shareRedactedAsync(context: Context, m: Meeting, f: ExportFormat, choice: Re
             val title = file.nameWithoutExtension
             Exporter.shareFile(launch, file, f.mime, title, tr("Protokoll teilen"))
         } catch (e: Exception) {
-            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -597,7 +597,7 @@ fun DeletionLogDialog(onDismiss: () -> Unit) {
                             }
                             startShare(launchContext(context), uri, "text/csv", tr("Löschprotokoll"))
                         } catch (e: Exception) {
-                            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
                         }
                     }
                 },
