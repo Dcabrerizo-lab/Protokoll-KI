@@ -7,7 +7,7 @@ from PyInstaller.utils.hooks import collect_all
 
 datas = [("pkpc/ui", "pkpc/ui")]
 binaries = []
-hidden = ["pkpc.fach_zweitdurchgang", "pkpc.whisper_prompt", "pkpc.online", "pkpc.zweispur", "onnxruntime", "rapidfuzz",
+hidden = ["pkpc.fach_zweitdurchgang", "pkpc.whisper_prompt", "pkpc.online", "pkpc.zweispur", "pkpc.namen", "pkpc.sprecher", "onnxruntime", "rapidfuzz",
           "_cffi_backend"]
 # soundcard: Online-Besprechungen (liest zur Laufzeit seine .h-Dateien, daher collect_all)
 pkgs = ["sherpa_onnx", "av", "fpdf", "docx", "sounddevice", "soundcard"]

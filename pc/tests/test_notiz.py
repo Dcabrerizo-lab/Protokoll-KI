@@ -33,6 +33,10 @@ def test_vorlagen_titel_regeln_wie_golden():
         assert N.note_title(c["branche"], "  ", GOLDEN["at"], tz) == c["titleNoFolder"]
         assert g.template_head("\n\n".join([g.custom_rule(t), N.RULE]), GOLDEN["header"]) == c["head"]
         assert g.compact(g.sections_grammar(t.used_sections)) == c["grammar"]
+        ng = N.limit_grammar(g.sections_grammar(t.used_sections))
+        assert g.compact(ng) == c["noteGrammar"]
+        assert "thema)*" not in ng and "string){0,2}" in ng and "task){0,5}" in ng and "string){0,3}" in ng
+        assert '\\"beschluesse\\": " "[]"' in ng and '\\"offene_punkte\\": " "[]"' in ng
     for x in GOLDEN["builtinUnknown"]:
         assert N.builtin(x) is None
 
@@ -328,3 +332,54 @@ def test_server_vorhandene_aufnahme_als_notiz(web):
     assert call("/api/note/from-meeting", {"id": "nix"})[0] == 404
     app.lib.update(m.id, lambda x: x.copy(status="TRANSCRIBING"))
     assert call("/api/note/from-meeting", {"id": m.id})[0] == 400
+
+
+# ---------------------------------------------------------------- Nachbereinigung der Notiz-Aufgaben
+
+def test_aufgaben_nachbereinigung_wie_golden():
+    tin = [TaskItem(o["text"], o["owner"], o["due"], id=o["id"], ref=o["ref"]) for o in GOLDEN["tasksIn"]]
+    out = [{"text": t.text, "owner": t.owner, "due": t.due, "id": t.id, "ref": t.ref} for t in N.clean_tasks(tin)]
+    assert out == GOLDEN["tasksOut"]
+    assert {w: N.infinitive(w) for w in GOLDEN["infinitives"]} == GOLDEN["infinitives"]
+    assert N.MAX_TOKENS == GOLDEN["maxTokens"]
+    texts = [t["text"] for t in out]
+    assert not any("verantwortlich" in t.lower() or t.lower().startswith("abgesprochen") for t in texts)
+    assert "Blutdruck wurde gemessen" not in texts and all(t["owner"] != "Person 1" for t in out)
+
+
+def test_notiz_antwortlaenge_begrenzt():
+    md = NoteModel()
+    md.context_size = 16384
+    caps = []
+    orig = md.complete
+
+    def complete(system, user, max_tokens, temperature, grammar, progress):
+        caps.append(max_tokens)
+        return orig(system, user, max_tokens, temperature, grammar, progress)
+    md.complete = complete
+    segs = [Segment(0, 0, 6, "Frau Meier war unruhig, bitte Montag den Hausarzt anrufen.")]
+    g.ProtocolGenerator(md).generate("Notiz", 1796477400000, segs, [Speaker(0, "Anna")], True, template="UEBERGABE",
+                                     custom=N.template("PFLEGE"), note_rule=N.RULE)
+    assert caps[0] == N.MAX_TOKENS
+    caps.clear()
+    g.ProtocolGenerator(md).generate("B", 1796477400000, segs, [Speaker(0, "Anna")], True, template="UEBERGABE")
+    assert caps[0] == min(2600, 16384 // 3)
+
+
+# ---------------------------------------------------------------- Aufgaben aus dem Diktat
+
+def test_aufgaben_aus_dem_diktat_wie_golden():
+    from datetime import date
+    for c in GOLDEN["dictation"]:
+        r = N.dictated_task(c["sentence"])
+        assert (list(r) if r else None) == c["task"], c["sentence"]
+    tasks = [TaskItem(t["text"], t["owner"], t["due"], ref=0) for t in GOLDEN["modelTasks"]]
+    out = N.clean_tasks(N.with_dictated(tasks, N.dictated_tasks(GOLDEN["dictationTexts"],
+                                                                date.fromisoformat(GOLDEN["dictationDate"]))))
+    assert [{"text": t.text, "owner": t.owner, "due": t.due, "ref": t.ref} for t in out] == GOLDEN["dictatedOut"]
+    texts = [t.text for t in out]
+    # die Aufgaben des Pflege-Diktats mit aufgelöster Frist; Sätze über die Klientin und Erledigtes keine Aufgabe
+    assert {"Rollator reparieren", "Inkontinenzmaterialien nachbestellen", "Tochter anrufen"} <= set(texts)
+    assert "Bis Donnerstag nachbestellen" not in texts and "Blutzucker kontrollieren" in texts
+    assert "Tochter über Termin informieren" in texts and "Wiedervorlage in zwei Wochen" in texts
+    assert not any(t.startswith(("Viel trinken", "Sich schonen")) for t in texts)

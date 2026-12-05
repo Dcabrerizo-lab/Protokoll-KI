@@ -278,13 +278,16 @@ object LlmVorlauf {
             } else {
                 val turns = transcriber.diarize(view, meeting.expectedSpeakers) { !s.stop }
                 if (s.stop) return null
-                chunks = transcriber.planChunks(turns, view)
+                // wie die Verarbeitung: aufgeteilte Stimmen (Hall) zusammenlegen
+                chunks = transcriber.consolidate(view, transcriber.planChunks(turns, view), meeting.expectedSpeakers)
+                if (s.stop) return null
                 val count = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
                 val known = runCatching { VoiceProfiles.identify(context, s.meetingId, view, chunks) }.getOrDefault(emptyMap())
                 all = (0 until count).map { known[it]?.let { p -> Speaker(it, p.name, p.id) } ?: Speaker(it, "Person ${it + 1}") }
             }
             val vocab = (ProcessingService.participantTerms(meeting.participants) + Vocabulary.terms()).distinct()
-            transcriber.names = vocab
+            val learned = runCatching { de.protokollki.service.NameSources.learned(s.meetingId) }.getOrDefault(emptyList())
+            transcriber.names = vocab + learned
             transcriber.live = LiveWords.Lookup(live)
             transcriber.liveOnly = true
             val raw = transcriber.transcribe(view, chunks) { _, _, _ -> !s.stop }
@@ -292,7 +295,10 @@ object LlmVorlauf {
             lang = if (language == Lang.AUTO) LanguageDetect.detect(raw.take(60).joinToString(" ") { it.text }) ?: Lang.DE
             else Lang.of(language)
             val domain = if (lang == Lang.DE) Vocabulary.domainTerms() else emptyList()
-            segments = ProcessingService.correctTranscript(raw, lang, vocab, domain)
+            // wie die Verarbeitung: Schreibkorrektur, dann Namen vereinheitlichen (ohne Sprachwechsel)
+            segments = ProcessingService.unifyNames(ProcessingService.correctTranscript(raw, lang, vocab, domain),
+                lang = lang, mixed = false, participants = meeting.participants, vocab = vocab, learnedNames = learned,
+                report = false)
             speakers = ProcessingService.nameSpeakers(segments, all, meeting.participants, lang, meeting.isNote)
         }
         return prefill(context, s, vorlaufMeeting(meeting, lang, segments, speakers,

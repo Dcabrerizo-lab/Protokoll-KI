@@ -2,8 +2,8 @@
  "tz": "Europe/Berlin",
  "at": 1796477400000,
  "header": "Besprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
- "rule": "Sprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.",
- "ruleEn": "Voice note: one professional dictated this note alone (not a meeting). Write a factual documentation entry in the third person, without opinions or guesses. \"summary\": one or two sentences. Tasks and follow-ups go into \"tasks\"; the owner is the speaker unless someone else is named. \"decisions\" and \"open_points\": usually empty lists.",
+ "rule": "Sprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.",
+ "ruleEn": "Voice note: one professional dictated this note alone (not a meeting). Write a factual documentation entry in the third person, without opinions or guesses. \"summary\": one or two sentences. At most three brief points per section. Every request, every \"must\" or \"should\" and every follow-up in the dictation is a task in \"tasks\" (example: \"Please call the GP by Monday\" gives \"Call GP\", due \"Monday\"). Things already done belong only in the entry. The task text names only the activity, without the owner. Owner: only an explicitly named person, otherwise \"open\". \"decisions\" and \"open_points\": empty lists.",
  "shortSec": 120.0,
  "notes": [
   {
@@ -36,8 +36,9 @@
    },
    "title": "Pflegebericht Frau Meier 05.12.2026 14:30",
    "titleNoFolder": "Pflegebericht 05.12.2026 14:30",
-   "head": "Vorlage „Pflegebericht – Verlaufseintrag“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Beobachtung\": Befinden, Beobachtungen und Besonderheiten bei der Person, sachlich und ohne Wertung\n2. \"Maßnahme\": Durchgeführte Pflege, Behandlungspflege und sonstige Maßnahmen\n3. \"Absprachen\": Absprachen mit der Person, Angehörigen, Arzt oder Team; Hinweise für den nächsten Einsatz\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
-   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Beobachtung\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Maßnahme\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
+   "head": "Vorlage „Pflegebericht – Verlaufseintrag“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Beobachtung\": Befinden, Beobachtungen und Besonderheiten bei der Person, sachlich und ohne Wertung\n2. \"Maßnahme\": Durchgeführte Pflege, Behandlungspflege und sonstige Maßnahmen\n3. \"Absprachen\": Absprachen mit der Person, Angehörigen, Arzt oder Team; Hinweise für den nächsten Einsatz\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
+   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Beobachtung\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Maßnahme\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+   "noteGrammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" \"[]\" \", \\\"offene_punkte\\\": \" \"[]\" \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Beobachtung\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Maßnahme\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string){0,3} \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string){0,2} \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task){0,5} \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
   },
   {
    "branche": "SOZIAL",
@@ -73,8 +74,9 @@
    },
    "title": "Verlaufsvermerk Frau Meier 05.12.2026 14:30",
    "titleNoFolder": "Verlaufsvermerk 05.12.2026 14:30",
-   "head": "Vorlage „Verlaufsvermerk“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Anlass und Kontakt\": Art des Kontakts, Beteiligte, Anlass\n2. \"Inhalt und Beobachtungen\": Was besprochen oder beobachtet wurde, sachlich und ohne Wertung\n3. \"Vereinbarungen\": Absprachen und Vereinbarungen mit den Beteiligten\n4. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
-   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \", \" abschnitt4 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Anlass und Kontakt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Inhalt und Beobachtungen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Vereinbarungen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt4 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
+   "head": "Vorlage „Verlaufsvermerk“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Anlass und Kontakt\": Art des Kontakts, Beteiligte, Anlass\n2. \"Inhalt und Beobachtungen\": Was besprochen oder beobachtet wurde, sachlich und ohne Wertung\n3. \"Vereinbarungen\": Absprachen und Vereinbarungen mit den Beteiligten\n4. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
+   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \", \" abschnitt4 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Anlass und Kontakt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Inhalt und Beobachtungen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Vereinbarungen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt4 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+   "noteGrammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" \"[]\" \", \\\"offene_punkte\\\": \" \"[]\" \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \", \" abschnitt4 \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Anlass und Kontakt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Inhalt und Beobachtungen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Vereinbarungen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt4 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string){0,3} \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string){0,2} \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task){0,5} \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
   },
   {
    "branche": "MEDIZIN",
@@ -106,8 +108,9 @@
    },
    "title": "Verlaufsnotiz Frau Meier 05.12.2026 14:30",
    "titleNoFolder": "Verlaufsnotiz 05.12.2026 14:30",
-   "head": "Vorlage „Verlaufsnotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Anlass\": Anlass bzw. Beschwerden, wie genannt\n2. \"Befund und Verlauf\": Befunde, Werte und Verlauf nur wie genannt\n3. \"Procedere\": Maßnahmen, Verordnungen, Absprachen und Kontrolltermine wie genannt\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
-   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Anlass\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Befund und Verlauf\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Procedere\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
+   "head": "Vorlage „Verlaufsnotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Anlass\": Anlass bzw. Beschwerden, wie genannt\n2. \"Befund und Verlauf\": Befunde, Werte und Verlauf nur wie genannt\n3. \"Procedere\": Maßnahmen, Verordnungen, Absprachen und Kontrolltermine wie genannt\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
+   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Anlass\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Befund und Verlauf\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Procedere\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+   "noteGrammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" \"[]\" \", \\\"offene_punkte\\\": \" \"[]\" \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Anlass\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Befund und Verlauf\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Procedere\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string){0,3} \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string){0,2} \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task){0,5} \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
   },
   {
    "branche": "ALLGEMEIN",
@@ -139,8 +142,9 @@
    },
    "title": "Aktennotiz Frau Meier 05.12.2026 14:30",
    "titleNoFolder": "Aktennotiz 05.12.2026 14:30",
-   "head": "Vorlage „Aktennotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Sachverhalt\": Worum es geht, sachlich\n2. \"Ergebnis und Absprachen\": Ergebnisse, Absprachen und Entscheidungen\n3. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
-   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
+   "head": "Vorlage „Aktennotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Sachverhalt\": Worum es geht, sachlich\n2. \"Ergebnis und Absprachen\": Ergebnisse, Absprachen und Entscheidungen\n3. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
+   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+   "noteGrammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" \"[]\" \", \\\"offene_punkte\\\": \" \"[]\" \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string){0,3} \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string){0,2} \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task){0,5} \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
   },
   {
    "branche": "",
@@ -172,8 +176,9 @@
    },
    "title": "Aktennotiz Frau Meier 05.12.2026 14:30",
    "titleNoFolder": "Aktennotiz 05.12.2026 14:30",
-   "head": "Vorlage „Aktennotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Sachverhalt\": Worum es geht, sachlich\n2. \"Ergebnis und Absprachen\": Ergebnisse, Absprachen und Entscheidungen\n3. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
-   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
+   "head": "Vorlage „Aktennotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Sachverhalt\": Worum es geht, sachlich\n2. \"Ergebnis und Absprachen\": Ergebnisse, Absprachen und Entscheidungen\n3. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
+   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+   "noteGrammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" \"[]\" \", \\\"offene_punkte\\\": \" \"[]\" \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string){0,3} \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string){0,2} \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task){0,5} \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
   },
   {
    "branche": "UNBEKANNT",
@@ -205,8 +210,9 @@
    },
    "title": "Aktennotiz Frau Meier 05.12.2026 14:30",
    "titleNoFolder": "Aktennotiz 05.12.2026 14:30",
-   "head": "Vorlage „Aktennotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Sachverhalt\": Worum es geht, sachlich\n2. \"Ergebnis und Absprachen\": Ergebnisse, Absprachen und Entscheidungen\n3. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"beschluesse\" und \"offene_punkte\": meist leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
-   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
+   "head": "Vorlage „Aktennotiz“: Gliedere \"themen\" genau in diese Abschnitte, in dieser Reihenfolge und mit genau diesen Titeln:\n1. \"Sachverhalt\": Worum es geht, sachlich\n2. \"Ergebnis und Absprachen\": Ergebnisse, Absprachen und Entscheidungen\n3. \"Nächste Schritte\": Weiteres Vorgehen und Wiedervorlage\nJe Abschnitt alle passenden Punkte aus dem Gespräch als vollständige, knappe Sätze. Wurde zu einem Abschnitt nichts gesagt: \"punkte\": []. Was in keinen Abschnitt passt, danach als weiteres Thema mit eigenem Titel.\n\nSprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" (Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. \"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und \"offene_punkte\": leere Liste.\n\nBesprechung: Notiz\nDatum: Samstag, 05.12.2026\nTeilnehmende: Anna Becker",
+   "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 (\", \" thema)* \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+   "noteGrammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" \"[]\" \", \\\"offene_punkte\\\": \" \"[]\" \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" abschnitt1 \", \" abschnitt2 \", \" abschnitt3 \"]\"\nabschnitt1 ::= \"{\\\"titel\\\": \\\"Sachverhalt\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt2 ::= \"{\\\"titel\\\": \\\"Ergebnis und Absprachen\\\", \\\"punkte\\\": \" punktliste \"}\"\nabschnitt3 ::= \"{\\\"titel\\\": \\\"Nächste Schritte\\\", \\\"punkte\\\": \" punktliste \"}\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string){0,3} \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string){0,2} \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task){0,5} \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist"
   }
  ],
  "builtinUnknown": [
@@ -835,6 +841,436 @@
   "language": "de",
   "folderId": "leer"
  },
+ "tasksIn": [
+  {
+   "text": "Medikament für Frau Meier geben (mit Verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "offen",
+   "id": "t0",
+   "ref": -1
+  },
+  {
+   "text": "Frau Meyer in den Garten begleiten (mit Verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "offen",
+   "id": "t1",
+   "ref": 0
+  },
+  {
+   "text": "Hausarzt anrufen (mit Verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "Montag",
+   "id": "t2",
+   "ref": 1
+  },
+  {
+   "text": "Mit der Tochter über die Pflege besprechen (verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "offen",
+   "id": "t3",
+   "ref": -1
+  },
+  {
+   "text": "Abgesprochen werden, dass die Frau Meyer am Freitag zum Hausarzt begleitet (verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "Freitag",
+   "id": "t4",
+   "ref": 0
+  },
+  {
+   "text": "Abgesprochen werden, dass der Rollator bis Mittwoch repariert wird (verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "Mittwoch",
+   "id": "t5",
+   "ref": 1
+  },
+  {
+   "text": "Abgesprochen werden, dass die Inkontinenzmaterialien bis Donnerstag nachbestellt werden (verantwortlich: Person 1)",
+   "owner": "Person 1",
+   "due": "Donnerstag",
+   "id": "t6",
+   "ref": -1
+  },
+  {
+   "text": "Es wurde vereinbart, dass Herr Brandt den Antrag stellt",
+   "owner": "Herr Brandt",
+   "due": "Freitag",
+   "id": "t7",
+   "ref": 0
+  },
+  {
+   "text": "Es ist abgesprochen, dass die Patientin umgelagert wird",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t8",
+   "ref": 1
+  },
+  {
+   "text": "Abgesprochen wurde, dass der Verband gewechselt wird",
+   "owner": "offen",
+   "due": "morgen",
+   "id": "t9",
+   "ref": -1
+  },
+  {
+   "text": "Blutdruck wurde gemessen",
+   "owner": "Person 1",
+   "due": "offen",
+   "id": "t10",
+   "ref": 0
+  },
+  {
+   "text": "Verband gewechselt (erledigt)",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t11",
+   "ref": 1
+  },
+  {
+   "text": "Ich habe die Tochter bereits informiert",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t12",
+   "ref": -1
+  },
+  {
+   "text": "Wiedervorlage in zwei Wochen",
+   "owner": "Anna Becker",
+   "due": "in zwei Wochen",
+   "id": "t13",
+   "ref": 0
+  },
+  {
+   "text": "hausarzt anrufen.",
+   "owner": "offen",
+   "due": "Montag",
+   "id": "t14",
+   "ref": 1
+  },
+  {
+   "text": "Wunde kontrollieren, verantwortlich: Person 1",
+   "owner": "Person 1",
+   "due": "offen",
+   "id": "t15",
+   "ref": -1
+  },
+  {
+   "text": "Vereinbart: Pflegekasse informieren",
+   "owner": "Sprecher 2",
+   "due": "offen",
+   "id": "t16",
+   "ref": 0
+  },
+  {
+   "text": "Hausarzt bitte bis Montag informieren",
+   "owner": "  ",
+   "due": "Montag",
+   "id": "t17",
+   "ref": 1
+  },
+  {
+   "text": "It was agreed that the GP is called (responsible: Person 1)",
+   "owner": "Person 1",
+   "due": "Monday",
+   "id": "t18",
+   "ref": -1
+  },
+  {
+   "text": "Erledigen",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t19",
+   "ref": 0
+  }
+ ],
+ "tasksOut": [
+  {
+   "text": "Medikament für Frau Meier geben",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t0",
+   "ref": -1
+  },
+  {
+   "text": "Frau Meyer in den Garten begleiten",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t1",
+   "ref": 0
+  },
+  {
+   "text": "Hausarzt anrufen",
+   "owner": "offen",
+   "due": "Montag",
+   "id": "t2",
+   "ref": 1
+  },
+  {
+   "text": "Mit der Tochter über die Pflege besprechen",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t3",
+   "ref": -1
+  },
+  {
+   "text": "Frau Meyer am Freitag zum Hausarzt begleiten",
+   "owner": "offen",
+   "due": "Freitag",
+   "id": "t4",
+   "ref": 0
+  },
+  {
+   "text": "Rollator bis Mittwoch reparieren",
+   "owner": "offen",
+   "due": "Mittwoch",
+   "id": "t5",
+   "ref": 1
+  },
+  {
+   "text": "Inkontinenzmaterialien bis Donnerstag nachbestellen",
+   "owner": "offen",
+   "due": "Donnerstag",
+   "id": "t6",
+   "ref": -1
+  },
+  {
+   "text": "Herr Brandt den Antrag stellen",
+   "owner": "Herr Brandt",
+   "due": "Freitag",
+   "id": "t7",
+   "ref": 0
+  },
+  {
+   "text": "Patientin umlagern",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t8",
+   "ref": 1
+  },
+  {
+   "text": "Verband wechseln",
+   "owner": "offen",
+   "due": "morgen",
+   "id": "t9",
+   "ref": -1
+  },
+  {
+   "text": "Wiedervorlage in zwei Wochen",
+   "owner": "Anna Becker",
+   "due": "in zwei Wochen",
+   "id": "t13",
+   "ref": 0
+  },
+  {
+   "text": "Wunde kontrollieren",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t15",
+   "ref": -1
+  },
+  {
+   "text": "Pflegekasse informieren",
+   "owner": "offen",
+   "due": "offen",
+   "id": "t16",
+   "ref": 0
+  },
+  {
+   "text": "Hausarzt bis Montag informieren",
+   "owner": "offen",
+   "due": "Montag",
+   "id": "t17",
+   "ref": 1
+  },
+  {
+   "text": "The GP is called",
+   "owner": "offen",
+   "due": "Monday",
+   "id": "t18",
+   "ref": -1
+  }
+ ],
+ "infinitives": {
+  "repariert": "reparieren",
+  "nachbestellt": "nachbestellen",
+  "begleitet": "begleiten",
+  "umgelagert": "umlagern",
+  "gewechselt": "wechseln",
+  "gemacht": "machen",
+  "angerufen": "anrufen",
+  "informiert": "informieren",
+  "nachgeschaut": "nachschauen",
+  "abgeholt": "abholen",
+  "bestellt": "bestellen",
+  "gegeben": "geben",
+  "Termin": "Termin",
+  "ab": "ab"
+ },
+ "maxTokens": 1000,
+ "dictation": [
+  {
+   "sentence": "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen.",
+   "task": [
+    "Beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen",
+    "Montag"
+   ]
+  },
+  {
+   "sentence": "Außerdem muss der Rollator bis Mittwoch repariert werden.",
+   "task": [
+    "Rollator reparieren",
+    "Mittwoch"
+   ]
+  },
+  {
+   "sentence": "Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen.",
+   "task": [
+    "Inkontinenzmaterialien nachbestellen",
+    "Donnerstag"
+   ]
+  },
+  {
+   "sentence": "Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet.",
+   "task": null
+  },
+  {
+   "sentence": "Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen.",
+   "task": null
+  },
+  {
+   "sentence": "Sie muss viel trinken.",
+   "task": null
+  },
+  {
+   "sentence": "Frau Meier soll sich schonen.",
+   "task": null
+  },
+  {
+   "sentence": "Der Verband muss nicht gewechselt werden.",
+   "task": null
+  },
+  {
+   "sentence": "Ich muss morgen die Tochter anrufen.",
+   "task": [
+    "Tochter anrufen",
+    "morgen"
+   ]
+  },
+  {
+   "sentence": "Wir müssen die Pflegekasse informieren.",
+   "task": [
+    "Pflegekasse informieren",
+    "offen"
+   ]
+  },
+  {
+   "sentence": "Am Freitag bitte den Pflegedienst Nord benachrichtigen.",
+   "task": [
+    "Pflegedienst Nord benachrichtigen",
+    "Freitag"
+   ]
+  },
+  {
+   "sentence": "Das Rezept muss beim Arzt abgeholt werden.",
+   "task": [
+    "Rezept beim Arzt abholen",
+    "offen"
+   ]
+  },
+  {
+   "sentence": "Morgen muss der Verband gewechselt werden.",
+   "task": [
+    "Verband wechseln",
+    "Morgen"
+   ]
+  },
+  {
+   "sentence": "Wiedervorlage in zwei Wochen.",
+   "task": [
+    "Wiedervorlage in zwei Wochen",
+    "in zwei Wochen"
+   ]
+  },
+  {
+   "sentence": "Bitte schön.",
+   "task": null
+  },
+  {
+   "sentence": "Danke, bitte.",
+   "task": null
+  },
+  {
+   "sentence": "Der Arzt soll morgen kommen.",
+   "task": null
+  }
+ ],
+ "dictationDate": "2026-12-05",
+ "dictationTexts": [
+  "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen. Außerdem muss der Rollator bis Mittwoch repariert werden. Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen. Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet. Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen.",
+  "Medikamente gegeben. Ich muss morgen die Tochter anrufen.",
+  "Wiedervorlage in zwei Wochen."
+ ],
+ "modelTasks": [
+  {
+   "text": "Bis Donnerstag nachbestellen",
+   "owner": "offen",
+   "due": "Do., 10.12.2026"
+  },
+  {
+   "text": "Tochter über Termin informieren",
+   "owner": "offen",
+   "due": "offen"
+  },
+  {
+   "text": "Blutzucker kontrollieren",
+   "owner": "Anna",
+   "due": "offen"
+  }
+ ],
+ "dictatedOut": [
+  {
+   "text": "Beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen",
+   "owner": "offen",
+   "due": "Mo., 07.12.2026",
+   "ref": 0
+  },
+  {
+   "text": "Rollator reparieren",
+   "owner": "offen",
+   "due": "Mi., 09.12.2026",
+   "ref": 0
+  },
+  {
+   "text": "Inkontinenzmaterialien nachbestellen",
+   "owner": "offen",
+   "due": "Do., 10.12.2026",
+   "ref": 0
+  },
+  {
+   "text": "Tochter anrufen",
+   "owner": "offen",
+   "due": "So., 06.12.2026",
+   "ref": 1
+  },
+  {
+   "text": "Wiedervorlage in zwei Wochen",
+   "owner": "offen",
+   "due": "Sa., 19.12.2026",
+   "ref": 2
+  },
+  {
+   "text": "Tochter über Termin informieren",
+   "owner": "offen",
+   "due": "offen",
+   "ref": 0
+  },
+  {
+   "text": "Blutzucker kontrollieren",
+   "owner": "Anna",
+   "due": "offen",
+   "ref": 0
+  }
+ ],
  "oldMeeting": {
   "id": "alt-1",
   "title": "Alte Besprechung",

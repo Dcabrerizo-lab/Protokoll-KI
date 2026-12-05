@@ -193,18 +193,19 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             // Notizen, Fotos und Sprachwechsel-Hinweise: hängen vom Transkript ab, stehen hinter dem vorberechneten Anfang
             lateBlock.takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
         }.trimEnd()
-        val rule = listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }
-        val head = templateHead(rule, header)
+        val rules = listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }
+        val head = templateHead(rules, header)
         // Protokoll in einem Durchgang: was sich bis zum Ende der Aufnahme noch ändern kann (Stimmen, Schreibweisen
         // aus dem Transkript, Notizen, Sprachwechsel), steht HINTER dem Transkript. So bleibt der Prompt-Anfang bis
         // tief ins Transkript gleich und kann schon während der Aufnahme eingelesen werden ([LlmVorlauf]).
         val split = splitHeader(title, date, voices, invited, custom, template, vocabulary, agenda, openTasks, lateBlock)
-        val stableHead = templateHead(rule, split.first)
+        val stableHead = templateHead(rules, split.first)
 
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")
         val ctx = model.contextSize
-        val summaryMax = minOf(2600, ctx / 3)
+        // Sprachnotiz: kurzer Vermerk, Antwortlänge begrenzt (bestimmt am Handy fast die ganze Rechenzeit)
+        val summaryMax = minOf(if (noteRule != null) NoteDoc.MAX_TOKENS else 2600, ctx / 3)
         val notesMax = minOf(1000, ctx / 5)
         val tasksMax = minOf(1400, ctx / 4)
         val reserve = summaryMax + 900 + model.countTokens(head)
@@ -220,7 +221,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template, marked.isNotEmpty())
         else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN, marked.isNotEmpty())
         val sGrammar = if (sections.isEmpty()) summaryGrammar
-        else sectionsGrammar(sections).let { if (compactJson) compact(it) else it }
+        else sectionsGrammar(sections).let { if (noteRule != null) NoteDoc.limitGrammar(it) else it }
+            .let { if (compactJson) compact(it) else it }
         val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
         if (wantSummary) {
@@ -246,9 +248,23 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 if (tokens + summaryMax + 64 <= ctx) break
                 fitted = shortenEvenly(fitted, 0.8)
             }
+            // Messwerte für Sprachnotizen: Lesen (Prompt) und Schreiben (Antwort) getrennt, nur Zahlen
+            val t0 = System.currentTimeMillis()
+            var tWrite = 0L
+            val inner = llmProgress { prog(label, it) }
+            // Zwischenstand fürs Anzeigen während des Schreibens umschließt alles (sonst ginge onText verloren)
             raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, sHead, fitted),
-                summaryMax, 0.2f, sGrammar, previewProgress(llmProgress { prog(label, it) }, segments.size, progress),
-                fixedPart(SUMMARY_PROMPT, extras))
+                summaryMax, 0.2f, sGrammar, previewProgress(LlmProgress { phase, done, total ->
+                    if (phase != 0 && tWrite == 0L) tWrite = System.currentTimeMillis()
+                    inner.onProgress(phase, done, total)
+                }, segments.size, progress),
+                fixedPart(SUMMARY_PROMPT, extras).let { if (noteRule != null && rules != null) noteCachePrefix(it, rules) else it })
+            if (noteRule != null) runCatching {
+                val end = System.currentTimeMillis()
+                val w = if (tWrite == 0L) end else tWrite
+                Timing.report("notiz_llm", "Prompt ${model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, sHead, fitted))} " +
+                    "Tokens, lesen ${(w - t0) / 1000.0} s, Antwort ${model.countTokens(raws.last())} Tokens, schreiben ${(end - w) / 1000.0} s")
+            }
             step++
         } else {
             for ((i, c) in chunks.withIndex()) {
@@ -583,12 +599,22 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
          * dahinter die volle Variante. Das Modell lädt die längste vorhandene Stufe.
          */
         fun cacheLevels(fixed: String): String {
+            // Bereits gestuft (Sprachnotiz, [noteCachePrefix]): gemeinsamen Anfang davorsetzen, Rest behalten
+            if ('\u001f' in fixed) return cacheLevels(fixed.substringBefore('\u001f')).substringBefore('\u001f')
+                .let { if (it.length < fixed.substringBefore('\u001f').length) it + "\u001f" + fixed else fixed }
             for (rules in listOf(TASK_RULES, EnglishProtocol.TASK_RULES)) {
                 val i = fixed.indexOf(rules)
                 if (i >= 0 && i + rules.length < fixed.length) return fixed.substring(0, i + rules.length) + "\u001f" + fixed
             }
             return fixed
         }
+
+        /**
+         * Cache-Stufen einer Sprachnotiz: der Anfang wie bei jedem Protokoll, dazu eine Stufe mit Vorlagen- und
+         * Notiz-Regel (je Arbeitsfeld gleich, ca. 300 Tokens). Sie steht im Prompt direkt hinter dem Anfang
+         * ([templateHead]) und wird nach der ersten Notiz bzw. der Vorberechnung nur noch geladen.
+         */
+        fun noteCachePrefix(fixed: String, rules: String): String = "$fixed\u001f$fixed\n\n$rules"
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
                                 template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,

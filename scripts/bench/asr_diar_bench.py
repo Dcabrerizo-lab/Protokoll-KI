@@ -444,6 +444,29 @@ def refine_sentences(x, words, spk, emb_path, threads, iters=3):
     return out
 
 
+def consolidate_like_app(x, turns, emb_path, threads):
+    """Wie die App (SpeakerMerge.kt) und der PC (pc/pkpc/sprecher.py): Nachhall schätzen, Sprecher mit nahen
+    Stimm-Mittelwerten (Schwelle sinkt mit dem Hall) und Kleinstsprecher zusammenlegen. Auf den Abschnitten nach
+    planChunks; die Zuordnung gilt für die ursprünglichen Sprecher-IDs."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc"))
+    from pkpc import sprecher
+    rt, flanks = sprecher.hall(x)
+    h = sprecher.strength(rt, flanks)
+    ext = sherpa_onnx.SpeakerEmbeddingExtractor(
+        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=emb_path, num_threads=threads))
+    xn = normalize(x)
+
+    def embed(a_, b_):
+        st = ext.create_stream()
+        st.accept_waveform(SR, xn[int(a_ * SR):int(b_ * SR)])
+        st.input_finished()
+        return list(ext.compute(st)) if ext.is_ready(st) else None
+    chunks = plan_chunks(turns)
+    _, mapping = sprecher.consolidate(chunks, embed, h)
+    out = [(s_, e_, mapping.get(k, k)) for s_, e_, k in turns]
+    return out, f"Nachhall {rt:.2f} s ({flanks} Flanken), h {h:.2f}, {mapping or 'nichts'}"
+
+
 # ----------------------------------------------------------------------------- Ablauf
 def fmt(v, p=1, pct=False):
     if v is None or (isinstance(v, float) and np.isnan(v)):
@@ -463,6 +486,8 @@ def main():
                     help="echte Sprecherzahl vorgeben (wie „Anzahl Personen“ in der App) – obere Schranke")
     ap.add_argument("--refine", action="store_true",
                     help="Versuch: Nachclustering auf Satzebene (Embedding je Satz, k-Means-artige Neuzuordnung)")
+    ap.add_argument("--consolidate", action="store_true",
+                    help="zusätzlich je Modell: Sprecher nach Nachhall zusammenlegen (SpeakerMerge/sprecher.py)")
     ap.add_argument("--fallback-thr", type=float, default=0,
                     help="Versuch: findet die Diarisierung nur 1 Sprecher (Aufnahme > 20 s), mit dieser Schwelle wiederholen")
     ap.add_argument("--only", default="", help="nur diese Szenarien (Komma-Liste, Präfix erlaubt)")
@@ -487,6 +512,9 @@ def main():
                 path = f"{a.models}/emb/{path}"
             for t in (thr or "0.6").split(","):
                 embs.append((os.path.basename(path).removesuffix(".onnx") + tag, path, float(t), seg))
+                if a.consolidate:
+                    embs.append((os.path.basename(path).removesuffix(".onnx") + tag + " +Zusammenlegen", path,
+                                 float(t), seg))
 
     names = sorted(os.path.basename(p)[:-5] for p in glob.glob(f"{a.scenarios}/*.json"))
     skip = set(filter(None, a.skip.split(",")))
@@ -538,11 +566,22 @@ def main():
             info["kw"] = (sum(1 for k in kws if k.lower()[: max(4, len(k) - 2)] in text), len(kws))
         else:
             words = []
+        diar_cache = {}
         for emb_name, emb_path, thr, seg in embs:
-            turns, t_d = diarize(a.models, emb_path, thr, x, a.threads, seg, n_true if a.oracle_spk else -1)
-            if a.fallback_thr and dur > 20 and len({k for *_, k in turns}) <= 1:
-                turns, t2 = diarize(a.models, emb_path, a.fallback_thr, x, a.threads, seg)
-                t_d += t2
+            key = (emb_path, thr, seg)
+            if key in diar_cache:
+                turns, t_d = diar_cache[key]
+            else:
+                turns, t_d = diarize(a.models, emb_path, thr, x, a.threads, seg, n_true if a.oracle_spk else -1)
+                if a.fallback_thr and dur > 20 and len({k for *_, k in turns}) <= 1:
+                    turns, t2 = diarize(a.models, emb_path, a.fallback_thr, x, a.threads, seg)
+                    t_d += t2
+                diar_cache[key] = (turns, t_d)
+            if emb_name.endswith(" +Zusammenlegen") and not a.oracle_spk:
+                t0 = time.perf_counter()
+                turns, info_c = consolidate_like_app(x, turns, emb_path, a.threads)
+                t_d += time.perf_counter() - t0
+                print(f"[{name}] Zusammenlegen: {info_c}", file=sys.stderr, flush=True)
             chunks = plan_chunks(turns)
             row = dict(info, emb=emb_name, thr=thr, t_diar=t_d, rtf_diar=t_d / dur,
                        n_raw=len({k for *_, k in turns}), der=der(turns, ref, dur))

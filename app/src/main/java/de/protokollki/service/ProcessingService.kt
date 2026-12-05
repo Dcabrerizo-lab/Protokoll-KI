@@ -306,7 +306,10 @@ class ProcessingService : LifecycleService() {
         val vocab = (participantTerms(participants) + de.protokollki.engine.Vocabulary.terms()).distinct()
         val domain = de.protokollki.engine.Vocabulary.domainTerms()
         // Fachbegriffe genauer (Zusatzpaket): Vorlauf auf der Live-Mitschrift parallel zur Sprechererkennung
-        val fach = runCatching { startFach(id, samples, vocab, domain, set, language) }
+        // Gelernte Namen (NameSources) zusätzlich als Kandidaten mit akustischer Gegenprobe
+        val learnedNames = NameSources.learned(id)
+        val fachDomain = domain + learnedNames.filter { it.length >= 5 && it !in domain }
+        val fach = runCatching { startFach(id, samples, vocab, fachDomain, set, language) }
             .onFailure { android.util.Log.w(TAG, "Fachbegriff-Nachprüfung nicht gestartet: $it") }.getOrNull()
         try {
             transcribeWith(id, samples, expectedSpeakers, set, participants, duration, vocab, domain, fach, language)
@@ -410,7 +413,9 @@ class ProcessingService : LifecycleService() {
             }
             if (cancelled.get()) return
             de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
-            chunks = diarizer.planChunks(turns, samples)
+            // Hall: aufgeteilte Stimmen zusammenlegen (SpeakerMerge)
+            chunks = diarizer.consolidate(samples, diarizer.planChunks(turns, samples), expectedSpeakers)
+            if (diarizer.lastMerge.isNotEmpty()) de.protokollki.engine.Timing.report("sprecher_zusammen", diarizer.lastMerge)
             val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
             // Bekannte Stimmen erkennen (Stimmprofile)
             progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Erkenne bekannte Stimmen …"))
@@ -461,7 +466,8 @@ class ProcessingService : LifecycleService() {
             .also { it.expectedSpeakers = expectedSpeakers }
         // Branchenwortschatz und Fachkorrektur sind deutsch: bei anderen Sprachen aus
         val domainDe = if (mixed == null) domain else emptyList()
-        transcriber.names = vocab
+        val learnedNames = NameSources.learned(id)
+        transcriber.names = vocab + learnedNames
         // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
         // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
         val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
@@ -506,7 +512,7 @@ class ProcessingService : LifecycleService() {
         val domain = if (lang == de.protokollki.engine.Lang.DE) domainDe else emptyList()
         val snapped = correctTranscript(raw, lang, vocab, domain)
         // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
-        val segments = if (fach == null || lang != de.protokollki.engine.Lang.DE || mixed != null || transcriber.lastWords.isEmpty()) snapped else runCatching {
+        val checkedSegs = if (fach == null || lang != de.protokollki.engine.Lang.DE || mixed != null || transcriber.lastWords.isEmpty()) snapped else runCatching {
             progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
             val r = fach.anwenden(transcriber.lastWords, snapped) { done, total ->
                 if (total > 0 && done % 5 == 0) progress(id, MeetingStatus.TRANSCRIBING, 0.99f,
@@ -524,6 +530,8 @@ class ProcessingService : LifecycleService() {
         if (fach != null && lang == de.protokollki.engine.Lang.DE && mixed == null && transcriber.lastWords.isEmpty())
             de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
         if (cancelled.get()) return
+        // Namen einheitlich schreiben, auch ohne Teilnehmerliste (NameCanon)
+        val segments = unifyNames(checkedSegs, lang, mixed != null, participants, vocab, learnedNames)
         val named = nameSpeakers(segments, speakers, participants, lang, note)
         MeetingRepository.update(id) {
             it.copy(segments = segments, speakers = named)
@@ -609,14 +617,22 @@ class ProcessingService : LifecycleService() {
             val lang = meeting.lang
             val openTasks = openTasksFor(meeting)
             // Fertige Abschnitte schon während des Schreibens zeigen (nur Anzeige, gespeichert wird das Ergebnis)
-            val result = generateProtocol(LocalLlmModel(llm, draft), set, meeting, openTasks, object : ProtocolGenerator.Progress {
+            val rawResult = generateProtocol(LocalLlmModel(llm, draft), set, meeting, openTasks, object : ProtocolGenerator.Progress {
                 override fun update(fraction: Float, text: String): Boolean {
                     progress(id, MeetingStatus.SUMMARIZING, fraction, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
                     return !cancelled.get()
                 }
                 override fun preview(p: de.protokollki.engine.ProtocolPreview) = de.protokollki.engine.ProtocolPreviews.set(id, p)
             })
-            de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", result.tasks.size))
+            de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", rawResult.tasks.size))
+            // Namen im Protokoll gegen das Transkript prüfen (verschrieben oder erfunden, NameCanon)
+            val result = if (lang != de.protokollki.engine.Lang.DE) rawResult else runCatching {
+                val f = de.protokollki.engine.NameCanon.fixProtocol(rawResult.summary, rawResult.tasks,
+                    meeting.segments.map { it.text }, meeting.participants, meeting.speakers.map { it.name },
+                    rawResult.sensitiveTerms)
+                if (f.changed > 0) de.protokollki.engine.Timing.report("namen_protokoll", "${f.changed} korrigiert")
+                rawResult.copy(summary = f.summary, tasks = f.tasks, sensitiveTerms = f.sensitive)
+            }.getOrDefault(rawResult)
             // Erledigte Aufgaben in den Ursprungs-Besprechungen abhaken
             val dateText = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
                 .format(java.util.Date(meeting.createdAt))
@@ -636,7 +652,13 @@ class ProcessingService : LifecycleService() {
                 // Erledigt-Häkchen bei gleichem Aufgabentext beibehalten
                 val doneTexts = it.tasks.filter { t -> t.done }.map { t -> t.text }.toSet()
                 val newSummary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary
-                val newTasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
+                // Sprachnotiz: Aufgaben fest nachbereinigen (NoteDoc.cleanTasks, wortgleich mit dem PC)
+                // und Aufgaben, die ausdrücklich im Diktat stehen („Bitte … anrufen“, „… muss … werden“), fest übernehmen
+                val rawTasks = if (meeting.isNote) de.protokollki.engine.NoteDoc.cleanTasks(de.protokollki.engine.NoteDoc.withDictated(
+                    result.tasks, de.protokollki.engine.NoteDoc.dictatedTasks(meeting.segments.map { s -> s.text },
+                        java.time.Instant.ofEpochMilli(meeting.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
+                else result.tasks
+                val newTasks = rawTasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
                 val (sum, tasks) = if (keepEdits) de.protokollki.data.ManualEdit.keepEdited(it, newSummary, newTasks)
                 else newSummary to newTasks
                 it.copy(
@@ -887,6 +909,24 @@ class ProcessingService : LifecycleService() {
             // Englisch: verhörte Namen nach Anrede ("Mr Wacker") an Teilnehmerliste und Wörterbuch angleichen
             return if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.snapNames(corrected, vocab)
             else corrected
+        }
+
+        /**
+         * Namen im Transkript einheitlich schreiben, auch ohne Teilnehmerliste ([de.protokollki.engine.NameCanon]);
+         * nur Deutsch ohne Sprachwechsel. Auch der Vorlauf ([de.protokollki.engine.LlmVorlauf]) nutzt das, damit
+         * sein Prompt dem endgültigen gleicht.
+         */
+        internal fun unifyNames(
+            segs: List<de.protokollki.data.Segment>, lang: de.protokollki.engine.Lang, mixed: Boolean,
+            participants: List<String>, vocab: List<String>, learnedNames: List<String>, report: Boolean = true,
+        ): List<de.protokollki.data.Segment> {
+            if (lang != de.protokollki.engine.Lang.DE || mixed) return segs
+            return runCatching {
+                val known = de.protokollki.engine.NameCanon.learned(participants + vocab) + learnedNames
+                val (texts, mapping) = de.protokollki.engine.NameCanon.unify(segs.map { it.text }, known)
+                if (report && mapping.isNotEmpty()) de.protokollki.engine.Timing.report("namen", mapping.entries.joinToString { "${it.key}→${it.value}" })
+                segs.mapIndexed { i, g -> g.copy(text = texts[i]) }
+            }.getOrDefault(segs)
         }
 
         /** Sprecher mit Text, unbenannte mit Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“). */

@@ -240,6 +240,35 @@ class Transcriber(
         }
     }
 
+    /**
+     * Nach [planChunks]: Nachhall schätzen und Sprecher mit nahen Stimm-Mittelwerten oder Kleinstsprecher
+     * zusammenlegen ([SpeakerMerge], wie pc/pkpc/transcribe.consolidate). Nie unter [minSpeakers]; bei einem
+     * Fehler bleiben die Abschnitte, wie sie sind. [lastMerge] beschreibt das Ergebnis (für den Bericht).
+     */
+    fun consolidate(samples: Audio16k, chunks: List<Turn>, minSpeakers: Int = 0): List<Turn> {
+        if (chunks.map { it.speaker }.distinct().size < 2) return chunks
+        return runCatching {
+            val (rt, flanks) = SpeakerMerge.hall(samples)
+            val h = SpeakerMerge.strength(rt, flanks)
+            val gain = AudioLevel.gain(samples)
+            val turns = chunks.map { SpeakerMerge.Turn(it.start.toDouble(), it.end.toDouble(), it.speaker) }
+            val (out, plan) = SpeakerEmbedder(threads, ModelCatalog.EMBEDDING).use { emb ->
+                SpeakerMerge.consolidate(turns, { a, b ->
+                    val ia = (a * sampleRate).toInt().coerceIn(0, samples.size)
+                    val ib = (b * sampleRate).toInt().coerceIn(ia, samples.size)
+                    if (ib - ia < sampleRate) null else emb.embed(AudioLevel.applyGain(samples.floats(ia, ib), gain))
+                }, h, minSpeakers)
+            }
+            lastMerge = "Nachhall %.2f s (%d Flanken), Hall %.2f, %d → %d Sprecher".format(java.util.Locale.ROOT,
+                rt, flanks, h, chunks.map { it.speaker }.distinct().size, out.map { it.speaker }.distinct().size)
+            if (plan.isEmpty()) chunks else out.mapIndexed { i, t -> chunks[i].copy(speaker = t.speaker) }
+        }.onFailure { android.util.Log.w("ProtokollKI", "Sprecher zusammenlegen übersprungen: $it") }.getOrDefault(chunks)
+    }
+
+    /** Ergebnis von [consolidate] (Nachhall, Sprecher vorher/nachher), leer wenn nicht gelaufen. */
+    var lastMerge: String = ""
+        private set
+
     private fun splitLong(t: Turn, samples: Audio16k): List<Turn> {
         val out = mutableListOf<Turn>()
         var start = t.start
