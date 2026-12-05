@@ -1,0 +1,4034 @@
+[
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 07.12.2026",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Di., 08.12.2026",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 07.12.2026",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 07.12.2026",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 07.12.2026",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Sa., 05.12.2026",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 03.12.2026",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 17.12.2026",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 06.12.2026",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 03.01.2027",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 17.12.2026",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 03.06.2027",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Sa., 12.12.2026",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mi., 30.06.2027",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Sa., 05.12.2026",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 06.12.2026",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mi., 09.12.2026",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 10.12.2026",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "29.2.",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 28.01.2027",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 13.12.2026",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 04.12.2026",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mi., 05.05.2027",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 07.11.2027",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "So., 10.01.2027",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mo., 07.12.2026",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Di., 08.12.2026",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Mi., 09.12.2026",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Do., 10.12.2026",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Sa., 05.12.2026",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   3
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "nächste Woche Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Di., 05.01.2027",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Sa., 02.01.2027",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 14.01.2027",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 03.01.2027",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 14.01.2027",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mi., 30.06.2027",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 12.12.2027",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mi., 30.06.2027",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Sa., 02.01.2027",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 03.01.2027",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mi., 06.01.2027",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 07.01.2027",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "29.2.",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 25.02.2027",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 10.01.2027",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mi., 05.05.2027",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 07.11.2027",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "So., 10.01.2027",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Di., 05.01.2027",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Mi., 06.01.2027",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Do., 07.01.2027",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Sa., 02.01.2027",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   31
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "nächste Woche Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Di., 05.01.2027",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Sa., 02.01.2027",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 03.01.2027",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 31.12.2027",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Do., 01.07.2027",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 12.12.2027",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mi., 30.06.2027",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Sa., 02.01.2027",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 03.01.2027",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mi., 06.01.2027",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Do., 07.01.2027",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "29.2.",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 26.02.2027",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 11.01.2027",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 01.01.2027",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mi., 05.05.2027",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 07.11.2027",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "So., 10.01.2027",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mo., 04.01.2027",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Di., 05.01.2027",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Mi., 06.01.2027",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Do., 07.01.2027",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Sa., 02.01.2027",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2027,
+   1,
+   1
+  ],
+  "out": "Fr., 08.01.2027",
+  "raw": "nächste Woche Freitag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 03.03.2028",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 03.03.2028",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 03.03.2028",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 06.03.2028",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 07.03.2028",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 06.03.2028",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 06.03.2028",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 06.03.2028",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 01.03.2028",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 28.02.2028",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 31.03.2028",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 03.03.2028",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 10.03.2028",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "So., 31.12.2028",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 13.03.2028",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Do., 02.03.2028",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 28.03.2028",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 13.03.2028",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 28.08.2028",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 15.01.2029",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 01.03.2028",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 12.12.2028",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 31.01.2029",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 01.02.2028",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 15.03.2028",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 30.06.2028",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Sa., 04.03.2028",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "So., 05.03.2028",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 01.03.2028",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Do., 02.03.2028",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 28.02.2028",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 24.04.2028",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Do., 09.03.2028",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 03.03.2028",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 03.03.2028",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 05.05.2028",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 07.11.2028",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 10.01.2029",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mo., 06.03.2028",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Mi., 01.03.2028",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Do., 02.03.2028",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Sa., 04.03.2028",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2028,
+   2,
+   28
+  ],
+  "out": "Fr., 10.03.2028",
+  "raw": "nächste Woche Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 19.06.2026",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 19.06.2026",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 19.06.2026",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 22.06.2026",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 23.06.2026",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 22.06.2026",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 22.06.2026",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 22.06.2026",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 16.06.2026",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mi., 17.06.2026",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 15.06.2026",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 30.06.2026",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 30.06.2026",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 31.07.2026",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 19.06.2026",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 26.06.2026",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 29.06.2026",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Do., 18.06.2026",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mi., 15.07.2026",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 29.06.2026",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 15.12.2026",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Sa., 12.12.2026",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 30.06.2026",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Sa., 20.06.2026",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "So., 21.06.2026",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mi., 17.06.2026",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Do., 18.06.2026",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "29.2.",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 10.08.2026",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Do., 25.06.2026",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 19.06.2026",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 19.06.2026",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 30.06.2026",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 30.06.2026",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mi., 05.05.2027",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Sa., 07.11.2026",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "So., 10.01.2027",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mo., 22.06.2026",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Di., 16.06.2026",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Mi., 17.06.2026",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Do., 18.06.2026",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Sa., 20.06.2026",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2026,
+   6,
+   15
+  ],
+  "out": "Fr., 26.06.2026",
+  "raw": "nächste Woche Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 05.03.2027",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 05.03.2027",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 05.03.2027",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 08.03.2027",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Di., 09.03.2027",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 08.03.2027",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 08.03.2027",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 08.03.2027",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Di., 02.03.2027",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 03.03.2027",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 31.03.2027",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 31.03.2027",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 30.04.2027",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 05.03.2027",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 12.03.2027",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 31.12.2027",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Do., 04.03.2027",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Do., 01.04.2027",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 01.09.2027",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Sa., 15.01.2028",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "So., 12.12.2027",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 31.01.2028",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 30.06.2027",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Sa., 06.03.2027",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "So., 07.03.2027",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 03.03.2027",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Do., 04.03.2027",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "29.2.",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 26.04.2027",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Do., 11.03.2027",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 05.03.2027",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 05.03.2027",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 31.03.2027",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 31.03.2027",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 05.05.2027",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "So., 07.11.2027",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 10.01.2028",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mo., 08.03.2027",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Di., 02.03.2027",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Mi., 03.03.2027",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Do., 04.03.2027",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Sa., 06.03.2027",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2027,
+   3,
+   1
+  ],
+  "out": "Fr., 12.03.2027",
+  "raw": "nächste Woche Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "bis Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "nächsten Freitag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 14.12.2026",
+  "raw": "Montag nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Di., 15.12.2026",
+  "raw": "übernächste Woche Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 14.12.2026",
+  "raw": "nächste Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 14.12.2026",
+  "raw": "bis zur nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 14.12.2026",
+  "raw": "in der nächsten Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Di., 08.12.2026",
+  "raw": "morgen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mi., 09.12.2026",
+  "raw": "übermorgen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 07.12.2026",
+  "raw": "heute"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Ende des Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Monatsende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende nächsten Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "Ende der Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 18.12.2026",
+  "raw": "Ende nächster Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Jahresende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 21.12.2026",
+  "raw": "in zwei Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 10.12.2026",
+  "raw": "in 3 Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 07.01.2027",
+  "raw": "in einem Monat"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 21.12.2026",
+  "raw": "in vierzehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 07.06.2027",
+  "raw": "in sechs Monaten"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.01."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 15.01.2027",
+  "raw": "15.1.2027"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Sa., 03.04.2027",
+  "raw": "3.4.27"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "31.02.",
+  "raw": "31.02."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1. März"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 01.03.2027",
+  "raw": "1 März 2027"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Sa., 12.12.2026",
+  "raw": "12. Dez"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 31.01.2027",
+  "raw": "Ende Januar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "Anfang Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 15.03.2027",
+  "raw": "Mitte März"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mi., 30.06.2027",
+  "raw": "spätestens Ende Juni"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "Ende Feb"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "offen",
+  "raw": "offen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "offen",
+  "raw": ""
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "offen",
+  "raw": "  "
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "asap",
+  "raw": "asap"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Sa., 12.12.2026",
+  "raw": "Sonnabend"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 13.12.2026",
+  "raw": "Sonntag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mi., 09.12.2026",
+  "raw": "bis Mittwoch, 10 Uhr"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 10.12.2026",
+  "raw": "Donnerstag; spätestens"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 28.02.2027",
+  "raw": "28. Februar"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "29.2.",
+  "raw": "29.2."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Di., 29.02.2028",
+  "raw": "29.02.2028"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "32.01.",
+  "raw": "32.01."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "1.13.",
+  "raw": "1.13."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 01.02.2027",
+  "raw": "in acht Wochen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 17.12.2026",
+  "raw": "in zehn Tagen"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "Ende dieser Woche"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 11.12.2026",
+  "raw": "Wochenende"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "ende des laufenden monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 31.12.2026",
+  "raw": "Ende dieses Monats"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mi., 05.05.2027",
+  "raw": "zum 5. Mai"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 07.11.2027",
+  "raw": "am 7.11."
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Jänner 10",
+  "raw": "Jänner 10"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "So., 10.01.2027",
+  "raw": "10. Jänner"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mo., 14.12.2026",
+  "raw": "Montag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Di., 08.12.2026",
+  "raw": "Dienstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Mi., 09.12.2026",
+  "raw": "Mittwoch"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Do., 10.12.2026",
+  "raw": "Donnerstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Sa., 12.12.2026",
+  "raw": "Samstag"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "irgendwann",
+  "raw": "irgendwann"
+ },
+ {
+  "meeting": [
+   2026,
+   12,
+   7
+  ],
+  "out": "Fr., 18.12.2026",
+  "raw": "nächste Woche Freitag"
+ }
+]

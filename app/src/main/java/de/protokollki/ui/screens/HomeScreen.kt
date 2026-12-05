@@ -158,6 +158,8 @@ fun HomeScreen(
     /** Sprachnotiz starten (Ordner-Id, "" = ohne) und Ordnerübersicht (NoteFlow.kt, FolderScreen.kt). */
     onStartNote: (String) -> Unit = {},
     onOpenFolders: () -> Unit = {},
+    /** Teambereich (gemeinsame Aufgaben, Protokolle, Team-Postfach) */
+    onOpenTeam: (() -> Unit)? = null,
 ) {
     var pickNoteFolder by remember { mutableStateOf(false) }
     if (pickNoteFolder) NoteFolderPicker(onStart = { pickNoteFolder = false; onStartNote(it) }, onDismiss = { pickNoteFolder = false })
@@ -277,6 +279,7 @@ fun HomeScreen(
                 onTab = { tab = it },
                 showTabs = meetings.isNotEmpty(),
                 onOpenSettings = onOpenSettings,
+                onOpenTeam = onOpenTeam,
             )
         },
         bottomBar = {
@@ -513,6 +516,7 @@ private fun HomeTopBar(
     onTab: (Int) -> Unit,
     showTabs: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenTeam: (() -> Unit)? = null,
 ) {
   val side = de.protokollki.ui.components.extraSidePadding()
   Column(
@@ -544,6 +548,7 @@ private fun HomeTopBar(
                 )
             }
         }
+        if (onOpenTeam != null) TeamHomeButton(onOpenTeam)
         // Einstellungen nur noch unten in der Leiste (vorher doppelt: Zahnrad oben und „Einstellungen“ unten)
     }
     if (showTabs) {

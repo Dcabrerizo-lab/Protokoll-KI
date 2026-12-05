@@ -24,3 +24,10 @@ scripts/quality/eval/build/
 scripts/quality/eval/.gradle/
 scripts/quality/eval/.kotlin/
 scripts/quality/__pycache__/
+
+# iPhone
+ios/**/.build/
+ios/**/.swiftpm/
+ios/**/*.xcodeproj/
+ios/**/DerivedData/
+ios/vendor/

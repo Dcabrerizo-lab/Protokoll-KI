@@ -31,9 +31,16 @@ jobs:
         working-directory: pc
         run: python -m playwright install --with-deps chromium
 
-      - name: Unit-Tests Hausserver, Anbindungen und Meeting-Bot (mit echtem Browser)
+      - name: Unit-Tests Hausserver, Teambereich, Anbindungen und Meeting-Bot (mit echtem Browser)
         working-directory: pc
-        run: python -m pytest -q -rs tests/test_hausserver.py tests/test_hausserver_anbindungen.py tests/test_meetingbot.py tests/test_pc_anbindungen.py tests/test_llm_extern.py
+        run: python -m pytest -q -rs tests/test_hausserver.py tests/test_team.py tests/test_hausserver_anbindungen.py tests/test_meetingbot.py tests/test_pc_anbindungen.py tests/test_llm_extern.py
+
+      - name: Web-Ansicht des Teambereichs im echten Browser
+        working-directory: pc
+        run: |
+          npm install -g playwright@1.49.1 >/dev/null
+          npx -y playwright@1.49.1 install --with-deps chromium >/dev/null
+          python -m pytest -q -rs tests/test_team_web.py
 
       - name: llama-server und Testmodell laden
         working-directory: pc

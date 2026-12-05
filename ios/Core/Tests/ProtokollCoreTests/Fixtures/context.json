@@ -1,0 +1,1329 @@
+{
+ "clip": [
+  {
+   "limit": 5,
+   "out": "kurz",
+   "text": "kurz"
+  },
+  {
+   "limit": 12,
+   "out": "kurz",
+   "text": "kurz"
+  },
+  {
+   "limit": 30,
+   "out": "kurz",
+   "text": "kurz"
+  },
+  {
+   "limit": 5,
+   "out": "a b …",
+   "text": "a b c d e f g h i j k l m n o p"
+  },
+  {
+   "limit": 12,
+   "out": "a b c d e f …",
+   "text": "a b c d e f g h i j k l m n o p"
+  },
+  {
+   "limit": 30,
+   "out": "a b c d e f g h i j k l m n o …",
+   "text": "a b c d e f g h i j k l m n o p"
+  },
+  {
+   "limit": 5,
+   "out": "xxxxx …",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "limit": 12,
+   "out": "xxxxxxxxxxxx …",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "limit": 30,
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx …",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "limit": 5,
+   "out": "Wort …",
+   "text": "Wort\n  zwei\n\ndrei  vier, fünf; sechs / sieben"
+  },
+  {
+   "limit": 12,
+   "out": "Wort / zwei …",
+   "text": "Wort\n  zwei\n\ndrei  vier, fünf; sechs / sieben"
+  },
+  {
+   "limit": 30,
+   "out": "Wort / zwei / drei vier …",
+   "text": "Wort\n  zwei\n\ndrei  vier, fünf; sechs / sieben"
+  }
+ ],
+ "highlighted": [
+  {
+   "highlights": [],
+   "out": []
+  },
+  {
+   "highlights": [
+    0.1
+   ],
+   "out": [
+    0
+   ]
+  },
+  {
+   "highlights": [
+    5.0,
+    40.0
+   ],
+   "out": [
+    1,
+    7
+   ]
+  },
+  {
+   "highlights": [
+    1000.0
+   ],
+   "out": []
+  },
+  {
+   "highlights": [
+    22.14
+   ],
+   "out": [
+    4
+   ]
+  },
+  {
+   "highlights": [
+    13.96
+   ],
+   "out": [
+    2
+   ]
+  }
+ ],
+ "highlights": [
+  {
+   "marked": [],
+   "out": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    1
+   ],
+   "out": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    0,
+    5,
+    19
+   ],
+   "out": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken",
+       "Markierte Stelle: „Frau Meier ruft morgen beim Amt an“"
+      ],
+      "refs": [
+       0,
+       3,
+       19
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    7,
+    8,
+    15
+   ],
+   "out": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken",
+       "Markierte Stelle: „Ja, das mache ich“"
+      ],
+      "refs": [
+       0,
+       3,
+       15
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    50
+   ],
+   "out": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    2,
+    3,
+    4
+   ],
+   "out": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [],
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    1
+   ],
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": [
+     {
+      "points": [
+       "Markierte Stelle: „Das Budget für die Renovierung ist beschlossen“"
+      ],
+      "refs": [
+       1
+      ],
+      "title": "Markierte Stellen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    0,
+    5,
+    19
+   ],
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": [
+     {
+      "points": [
+       "Markierte Stelle: „Gut, dann machen wir das so“",
+       "Markierte Stelle: „Frau Meier ruft morgen beim Amt an“"
+      ],
+      "refs": [
+       0,
+       19
+      ],
+      "title": "Markierte Stellen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    7,
+    8,
+    15
+   ],
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": [
+     {
+      "points": [
+       "Markierte Stelle: „Gut, dann machen wir das so“",
+       "Markierte Stelle: „Ja, das mache ich“"
+      ],
+      "refs": [
+       8,
+       15
+      ],
+      "title": "Markierte Stellen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    50
+   ],
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  },
+  {
+   "marked": [
+    2,
+    3,
+    4
+   ],
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": [
+     {
+      "points": [
+       "Markierte Stelle: „Herr Schulz übernimmt die Abrechnung bis Freitag“",
+       "Markierte Stelle: „Offen ist noch der Termin mit dem Träger“"
+      ],
+      "refs": [
+       2,
+       4
+      ],
+      "title": "Markierte Stellen"
+     }
+    ]
+   },
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 6,
+     "text": "X"
+    }
+   ]
+  }
+ ],
+ "promptBlock": [
+  {
+   "notes": [
+    {
+     "at": 0.5,
+     "createdAt": 0,
+     "id": "a",
+     "image": null,
+     "ocr": "",
+     "text": "Erste Notiz\nmit Umbruch"
+    },
+    {
+     "at": 30.0,
+     "createdAt": 0,
+     "id": "b",
+     "image": "notes/x.jpg",
+     "ocr": "OCR Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text ",
+     "text": ""
+    },
+    {
+     "at": 9999.0,
+     "createdAt": 0,
+     "id": "c",
+     "image": null,
+     "ocr": "",
+     "text": "Ganz am Ende lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang "
+    },
+    {
+     "at": 12.0,
+     "createdAt": 0,
+     "id": "d",
+     "image": "notes/y.jpg",
+     "ocr": "",
+     "text": "Foto-Titel"
+    },
+    {
+     "at": 12.0,
+     "createdAt": 0,
+     "id": "e",
+     "image": "notes/z.jpg",
+     "ocr": "",
+     "text": ""
+    },
+    {
+     "at": 5.0,
+     "createdAt": 0,
+     "id": "f",
+     "image": null,
+     "ocr": "",
+     "text": "  "
+    }
+   ],
+   "out": "Notizen und Fotos der Protokollführung (ergänzende Hinweise, nicht Teil des Gesprächs; nur übernehmen, was zum Gespräch passt):\n- Zu Zeile [0]: Notiz: Erste Notiz / mit Umbruch\n- Zu Zeile [2]: Foto „Foto-Titel“\n- Zu Zeile [6]: Foto, darauf erkannter Text: OCR Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text Text …\n- Zu Zeile [19]: Notiz: Ganz am Ende lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang lang …"
+  },
+  {
+   "notes": [
+    {
+     "at": 0.0,
+     "createdAt": 0,
+     "id": "m0",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 0: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 3.0,
+     "createdAt": 0,
+     "id": "m1",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 1: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 6.0,
+     "createdAt": 0,
+     "id": "m2",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 2: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 9.0,
+     "createdAt": 0,
+     "id": "m3",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 3: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 12.0,
+     "createdAt": 0,
+     "id": "m4",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 4: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 15.0,
+     "createdAt": 0,
+     "id": "m5",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 5: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 18.0,
+     "createdAt": 0,
+     "id": "m6",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 6: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 21.0,
+     "createdAt": 0,
+     "id": "m7",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 7: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 24.0,
+     "createdAt": 0,
+     "id": "m8",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 8: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 27.0,
+     "createdAt": 0,
+     "id": "m9",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 9: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 30.0,
+     "createdAt": 0,
+     "id": "m10",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 10: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 33.0,
+     "createdAt": 0,
+     "id": "m11",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 11: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 36.0,
+     "createdAt": 0,
+     "id": "m12",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 12: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 39.0,
+     "createdAt": 0,
+     "id": "m13",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 13: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 42.0,
+     "createdAt": 0,
+     "id": "m14",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 14: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 45.0,
+     "createdAt": 0,
+     "id": "m15",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 15: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 48.0,
+     "createdAt": 0,
+     "id": "m16",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 16: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 51.0,
+     "createdAt": 0,
+     "id": "m17",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 17: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 54.0,
+     "createdAt": 0,
+     "id": "m18",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 18: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 57.0,
+     "createdAt": 0,
+     "id": "m19",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 19: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 60.0,
+     "createdAt": 0,
+     "id": "m20",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 20: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 63.0,
+     "createdAt": 0,
+     "id": "m21",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 21: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 66.0,
+     "createdAt": 0,
+     "id": "m22",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 22: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 69.0,
+     "createdAt": 0,
+     "id": "m23",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 23: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 72.0,
+     "createdAt": 0,
+     "id": "m24",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 24: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 75.0,
+     "createdAt": 0,
+     "id": "m25",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 25: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 78.0,
+     "createdAt": 0,
+     "id": "m26",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 26: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 81.0,
+     "createdAt": 0,
+     "id": "m27",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 27: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 84.0,
+     "createdAt": 0,
+     "id": "m28",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 28: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    },
+    {
+     "at": 87.0,
+     "createdAt": 0,
+     "id": "m29",
+     "image": null,
+     "ocr": "",
+     "text": "Notiz 29: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt "
+    }
+   ],
+   "out": "Notizen und Fotos der Protokollführung (ergänzende Hinweise, nicht Teil des Gesprächs; nur übernehmen, was zum Gespräch passt):\n- Zu Zeile [0]: Notiz: Notiz 0: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt\n- Zu Zeile [0]: Notiz: Notiz 1: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt\n- Zu Zeile [1]: Notiz: Notiz 2: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt\n- Zu Zeile [2]: Notiz: Notiz 3: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt\n- Zu Zeile [2]: Notiz: Notiz 4: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt\n- Zu Zeile [3]: Notiz: Notiz 5: inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt inhalt\n- … (weitere Notizen gekürzt)"
+  },
+  {
+   "notes": [],
+   "out": ""
+  },
+  {
+   "notes": [
+    {
+     "at": 12.0,
+     "createdAt": 0,
+     "id": "e",
+     "image": "notes/z.jpg",
+     "ocr": "",
+     "text": ""
+    }
+   ],
+   "out": ""
+  }
+ ],
+ "segments": [
+  {
+   "a": 0.0,
+   "b": 4.42,
+   "s": 0,
+   "t": "Gut, dann machen wir das so."
+  },
+  {
+   "a": 4.72,
+   "b": 7.8,
+   "s": 0,
+   "t": "Das Budget für die Renovierung ist beschlossen."
+  },
+  {
+   "a": 8.1,
+   "b": 14.66,
+   "s": 1,
+   "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+  },
+  {
+   "a": 14.96,
+   "b": 20.14,
+   "s": 2,
+   "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+  },
+  {
+   "a": 20.44,
+   "b": 22.98,
+   "s": 2,
+   "t": "Offen ist noch der Termin mit dem Träger."
+  },
+  {
+   "a": 23.28,
+   "b": 26.48,
+   "s": 2,
+   "t": "Gut, dann machen wir das so."
+  },
+  {
+   "a": 26.78,
+   "b": 32.31,
+   "s": 1,
+   "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+  },
+  {
+   "a": 32.61,
+   "b": 39.78,
+   "s": 0,
+   "t": "Das Budget für die Renovierung ist beschlossen."
+  },
+  {
+   "a": 40.08,
+   "b": 44.84,
+   "s": 0,
+   "t": "Gut, dann machen wir das so."
+  },
+  {
+   "a": 45.14,
+   "b": 49.18,
+   "s": 2,
+   "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+  },
+  {
+   "a": 49.48,
+   "b": 55.54,
+   "s": 0,
+   "t": "Offen ist noch der Termin mit dem Träger."
+  },
+  {
+   "a": 55.84,
+   "b": 59.74,
+   "s": 0,
+   "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+  },
+  {
+   "a": 60.04,
+   "b": 65.39,
+   "s": 1,
+   "t": "Kannst du bitte die Einladung verschicken?"
+  },
+  {
+   "a": 65.69,
+   "b": 69.86,
+   "s": 2,
+   "t": "Frau Meier ruft morgen beim Amt an."
+  },
+  {
+   "a": 70.16,
+   "b": 74.94,
+   "s": 0,
+   "t": "Gut, dann machen wir das so."
+  },
+  {
+   "a": 75.24,
+   "b": 80.01,
+   "s": 0,
+   "t": "Ja, das mache ich."
+  },
+  {
+   "a": 80.31,
+   "b": 83.09,
+   "s": 2,
+   "t": "Das Budget für die Renovierung ist beschlossen."
+  },
+  {
+   "a": 83.39,
+   "b": 89.87,
+   "s": 1,
+   "t": "Gut, dann machen wir das so."
+  },
+  {
+   "a": 90.17,
+   "b": 97.72,
+   "s": 0,
+   "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+  },
+  {
+   "a": 98.02,
+   "b": 103.98,
+   "s": 0,
+   "t": "Frau Meier ruft morgen beim Amt an."
+  }
+ ]
+}

@@ -104,6 +104,7 @@ fun SettingsScreen(
     onOpenVoices: () -> Unit = {},
     onOpenTemplates: () -> Unit = {},
     onOpenLegal: (LegalDoc) -> Unit = {},
+    onOpenTeam: () -> Unit = {},
     /** Bereich, der gleich geöffnet wird (z. B. für Tests/Screenshots), null = Übersicht. */
     initialSection: String? = null,
 ) {
@@ -590,6 +591,7 @@ fun SettingsScreen(
             }
             if (section == "server") {
                 item(key = "houseServer") { HouseServerGroup() }
+                item(key = "team") { TeamSettingsGroup(onOpenTeam) }
                 item(key = "houseConnect") { HouseConnectGroup() }
             }
             if (section == "ueber") {

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Weitere Schlüssel erzeugt Xcode aus project.yml (INFOPLIST_KEY_…) -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<!-- Aufnahme läuft bei gesperrtem Bildschirm weiter -->
+		<string>audio</string>
+		<!-- Team-Abgleich ohne Push-Dienst -->
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>de.protokollki.team.refresh</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>de.protokollki</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>protokollki</string>
+			</array>
+		</dict>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+		<string>metal</string>
+	</array>
+	<key>UIFileSharingEnabled</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Hausserver im eigenen Netz: HTTPS mit selbst erzeugtem Zertifikat, geprüft über den Fingerabdruck -->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Protokoll KI verbindet sich mit dem Hausserver deiner Einrichtung, um Team-Aufgaben und Nachrichten abzugleichen.</string>
+</dict>
+</plist>
