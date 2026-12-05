@@ -224,8 +224,7 @@ fun ServiceShareMenuItem(m: Meeting, onClose: () -> Unit) {
     val on by HouseConnect.shareEnabled.collectAsStateWithLifecycle()
     val cfg by HouseServer.config.collectAsStateWithLifecycle()
     if (!on || cfg?.enabled != true || (m.tasks.isEmpty() && m.summary.isEmpty)) return
-    HorizontalDivider()
-    DropdownMenuItem(
+    de.protokollki.ui.components.SheetItem(
         text = {
             Column {
                 Text(tr("Teilen an … (über Hausserver)"))

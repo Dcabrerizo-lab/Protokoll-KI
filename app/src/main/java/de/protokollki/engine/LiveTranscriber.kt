@@ -121,7 +121,9 @@ object LiveTranscriber {
     fun start(context: Context, meetingId: String, audioFile: String) {
         session?.let { stopSession(it) }
         session = null
-        if (!runCatching { enabled(context) }.getOrDefault(false)) {
+        // Türkisch, Arabisch: Parakeet kennt die Sprache nicht, die Mitschrift wäre unbrauchbar
+        val lang = runCatching { de.protokollki.data.MeetingRepository.get(meetingId)?.language }.getOrNull()
+        if (!runCatching { enabled(context) }.getOrDefault(false) || Lang.needsPack(lang)) {
             _state.value = LiveState()
             return
         }

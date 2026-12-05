@@ -179,7 +179,8 @@ class TemplateStore:
     def add_missing(self, items: list[CustomTemplate]) -> None:
         with self.lock:
             known = {t.id for t in self.templates}
-            add = [t for t in items if t.id not in known]
+            # eingebaute Notiz-Vorlagen („notiz-…“, notiz.py) nie als eigene Vorlage übernehmen
+            add = [t for t in items if t.id not in known and not str(t.id).startswith("notiz-")]
             if add:
                 self.templates.extend(add)
                 self._write()

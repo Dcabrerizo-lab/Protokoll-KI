@@ -37,9 +37,10 @@ data class MeetingFilter(
     val person: String? = null,         // Teilnehmende, benannte Sprecher oder Verantwortliche
     val period: MeetingPeriod = MeetingPeriod.ALL,
     val openTasks: Boolean = false,     // nur Besprechungen mit offenen Aufgaben
+    val folderId: String? = null,       // Ordner (data/Folders.kt), "" = ohne Ordner, null = alle
 ) {
     val isActive: Boolean
-        get() = tag != null || template != null || person != null || period != MeetingPeriod.ALL || openTasks
+        get() = tag != null || template != null || person != null || period != MeetingPeriod.ALL || openTasks || folderId != null
 
     fun matches(m: Meeting, now: Long = System.currentTimeMillis()): Boolean {
         if (tag != null && m.tags.none { it.equals(tag, ignoreCase = true) }) return false
@@ -50,6 +51,7 @@ data class MeetingFilter(
         }
         if (period.days > 0 && m.createdAt < now - period.days * DAY_MS) return false
         if (openTasks && m.tasks.none { !it.done }) return false
+        if (folderId != null && m.folderId != folderId) return false
         return true
     }
 

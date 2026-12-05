@@ -73,6 +73,37 @@ class ProtocolGeneratorTest {
         assertTrue(full.user.contains("Teilnehmende: Herr Wagner, Frau Becker, Person 3"))
     }
 
+    /**
+     * Sprachnotiz: die Notiz-Regel steht vor den Kopfdaten (fester Anfang, schon während der Aufnahme eingelesen);
+     * der frühe Prompt teilt den Anfang bis ins Transkript.
+     */
+    @Test
+    fun notePromptKeepsRuleBeforeTranscript() {
+        val note = listOf(Segment(0, 0f, 4f, "Hausbesuch bei Frau Meier, Blutdruck gemessen."),
+            Segment(0, 4f, 8f, "Ich rufe morgen den Hausarzt an."))
+        val sp = listOf(Speaker(0, "Anna Becker"))
+        fun capture(segs: List<Segment>) = PromptCapture({ it.length / 3 + 1 }, 8192).run { m ->
+            ProtocolGenerator(m).generate("Notiz", monday, segs, sp, wantSummary = true,
+                noteRule = NoteDoc.RULE) { _, _ -> true }
+        }!!
+        val early = capture(note.take(1))
+        val full = capture(note)
+        val transcript = full.user.indexOf("Transkript:\n[0] Anna Becker:")
+        assertTrue(full.user.indexOf(NoteDoc.RULE) in 0 until transcript)
+        assertTrue(early.user.commonPrefixWith(full.user).endsWith("[0] Anna Becker: ${note[0].text}\n"))
+    }
+
+    /** Sprachwechsel: Hinweis zu den Sprachen hängt vom Transkript ab und steht dahinter (Vorlauf bleibt nutzbar). */
+    @Test
+    fun crossLingualRuleFollowsTranscript() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model, language = Lang.DE, spoken = Lang.DE, alsoSpoken = listOf(Lang.TR))
+            .generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        val p = model.prompts[0]
+        val rule = p.indexOf(ProtocolGenerator.crossLingualRule(Lang.DE, listOf(Lang.TR)))
+        assertTrue(rule > p.indexOf("[2] Herr Wagner: ${segments[2].text}"))
+    }
+
     @Test
     fun promptCaptureStopsAtFirstCall() {
         var after = false

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from . import branchenarbeit
+from . import branchenarbeit, gaeste
 from .generator import Cancelled
 from .model import Meeting, MeetingVersion, Summary, TaskItem, Topic
 
@@ -46,7 +46,7 @@ RULE_KINDS = ("fristen", "risikohinweise", "icd_vorschlaege", "beschlusspruefung
 PERSON_KINDS = FACH_KINDS + ("sis", "teilhabeplan", "verlaufsbericht", "patientenbrief")
 # für Leser außerhalb des Gremiums: sensible Begriffe werden anonymisiert
 EXTERNAL_KINDS = ("mitgliederinfo",)
-KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") + FACH_KINDS \
+KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung", "gaeste") + FACH_KINDS \
     + BRANCH_LLM_KINDS + RULE_KINDS
 
 # ISO-Code -> deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen, siehe ASR_PARAKEET)
@@ -59,10 +59,18 @@ LANGUAGE_NAMES = {
     "mt": "Maltesisch", "ru": "Russisch", "uk": "Ukrainisch", "tr": "Türkisch", "ar": "Arabisch",
     "fa": "Persisch", "ku": "Kurdisch", "sq": "Albanisch", "zh": "Chinesisch", "ja": "Japanisch",
     "ko": "Koreanisch", "vi": "Vietnamesisch", "hi": "Hindi", "ur": "Urdu", "he": "Hebräisch",
+    "id": "Indonesisch", "ka": "Georgisch", "kk": "Kasachisch", "sw": "Suaheli", "ne": "Nepalesisch",
 }
 # Parakeet TDT 0.6B v3 (PC-Modelle): 25 europäische Sprachen, Sprache wird automatisch erkannt
 ASR_PARAKEET = ("bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv",
                 "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk")
+# Sprachen der Grundausstattung, die mit installiertem Sprachpaket deutlich besser erkannt werden (Messung
+# scripts/bench/sprachen_bench.py): dann übernimmt das Sprachpaket
+ASR_TURBO_BETTER = ("da", "el", "lv", "sk", "sv")
+# Besprechungssprachen (Auswahl, automatische Erkennung): nur Sprachen mit ausreichender Erkennungsqualität
+# (Messung scripts/bench/sprachen_bench.py); die übrigen Einträge oben dienen nur Übersetzungs-Fassungen.
+MEETING_LANGUAGES = ("de", "en", "fr", "es", "it", "nl", "pt", "pl", "cs", "sk", "ro", "hu", "sv", "da", "fi", "lv", "el",
+                     "ru", "uk", "tr", "ar", "id", "hi", "vi", "zh")
 
 SYSTEM = ("Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf "
           "Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder "
@@ -285,6 +293,9 @@ def requests_from_json(items, meeting_lang: str = "de") -> list[VersionRequest]:
             continue
         if r.kind == "uebersetzung" and (r.lang not in LANGUAGE_NAMES or r.lang == _base_lang(meeting_lang)):
             continue
+        # Kurzfassung für Gäste: Sprache der Gäste, die das Modell schreibt (auch die Besprechungssprache)
+        if r.kind == "gaeste" and not gaeste.offered(r.lang):
+            continue
         if r.lang and r.lang not in LANGUAGE_NAMES:
             r.lang = ""
         key = version_key(r.kind, r.role, r.lang or _base_lang(meeting_lang))
@@ -336,6 +347,7 @@ def label(v: MeetingVersion) -> str:
         "leichte_sprache": "Leichte Sprache",
         "meine_aufgaben": f"Aufgaben von {v.role}",
         "uebersetzung": language_name(v.lang),
+        "gaeste": f"Kurzfassung auf {language_name(v.lang)}",
     }.get(v.kind, v.kind)
 
 
@@ -868,6 +880,8 @@ def generate(m: Meeting, r: VersionRequest, llm, model_name: str = "", date: str
         return _new(m, r, lang, my_tasks_text(m, r.role, date), "")
     if r.kind == "uebersetzung":
         return translate(m, r, llm, model_name, progress)
+    if r.kind == "gaeste":
+        return gaeste.generate(m, r.lang, llm, model_name, date, progress)
     if r.kind in RULE_KINDS:
         text, tasks = branchenarbeit.generate_text(m, r.kind, r.role)
         return _new(m, r, lang, text, "", tasks=tasks)

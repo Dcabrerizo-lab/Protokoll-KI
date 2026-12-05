@@ -74,6 +74,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="protokollki" android:host="pair" />
             </intent-filter>
+            <!-- Team-Einladung (QR-Code mit der Kamera scannen) und Mitteilung des Team-Postfachs -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="protokollki" android:host="team" />
+                <data android:scheme="protokollki" android:host="teaminbox" />
+            </intent-filter>
             <!-- Alte Protokolle (PDF, Word, Text) importieren -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -124,6 +132,11 @@
                 android:value="true" />
         </service>
 
+        <!-- Team-Abgleich im Hintergrund (alle 15 min, nur mit Team und eingeschaltetem Postfach) -->
+        <service
+            android:name=".team.TeamSyncJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
             android:name=".audio.RecordingService"
             android:exported="false"

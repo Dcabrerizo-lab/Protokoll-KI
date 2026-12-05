@@ -165,10 +165,13 @@ data class Meeting(
     val chair: String = "",                         // Sitzungsleitung / Leitung
     val minuteTaker: String = "",                   // Protokollführung
     val importedFrom: String? = null,               // Dateiname, wenn aus altem Protokoll (PDF/Word/Text) importiert
+    val importedAt: Long = 0L,                      // Zeitpunkt des Imports (Epoch-Millis, nur bei Importen): Beginn der Löschfrist
     val customTemplateId: String? = null,           // eigene Vorlage (TemplateStore); unbekannt = [template]
     val templateChosen: Boolean = false,            // Vorlage ausdrücklich gewählt (keine automatische Wahl)
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
-    val language: String = "de",                    // Besprechungssprache ("de", "en"; "auto" bis zur Texterkennung)
+    val language: String = "de",                    // Besprechungssprache ("de", "en", "tr" …; "auto" bis zur Texterkennung)
+    val protocolLanguage: String = "",              // Protokollsprache fremdsprachiger Besprechungen ("" = wie [language])
+    val spokenLanguages: List<String> = emptyList(), // Sprachwechsel: alle erkannten Sprachen (Redezeit absteigend), sonst leer
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
     val notes: List<MeetingNote> = emptyList(),     // Notizen und Fotos zu Stellen der Besprechung
     val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
@@ -182,15 +185,35 @@ data class Meeting(
     val consentNoted: Boolean = false,              // Aufnahme-Hinweis bestätigt: Vermerk „Alle Anwesenden wurden … informiert“
     val redacted: Boolean = false,                  // beim Speichern geschwärzt (privacy/SaveRedaction.kt)
     val evidence: Evidence? = null,                 // Belege je Satz (engine/Belege.kt), null = nicht berechnet
+    val kind: String = KIND_MEETING,                // "meeting" oder "note" (Sprachnotiz, data/Folders.kt)
+    val folderId: String = "",                      // Ordner (Klient, Patient, Gremium, Projekt), "" = keiner
 ) {
+    /** Sprachnotiz (ein Sprecher, Dokumentationsvermerk statt Protokoll). */
+    val isNote get() = kind == KIND_NOTE
+
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
 
-    /** Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). */
-    val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
+    /**
+     * Sprache für Protokoll und Export ("auto" vor der Erkennung: Deutsch). Fremdsprachige Besprechungen:
+     * [protocolLanguage] (Deutsch oder Originalsprache, [de.protokollki.engine.ProtocolLanguage]).
+     */
+    val lang: de.protokollki.engine.Lang get() = de.protokollki.engine.ProtocolLanguage.output(language, protocolLanguage)
+
+    /** Gesprochene Sprache (Spracherkennung, Transkript). */
+    val spokenLang: de.protokollki.engine.Lang get() = de.protokollki.engine.Lang.of(language)
+
+    /** Bei Sprachwechsel die übrigen gesprochenen Sprachen (ohne [spokenLang]), sonst leer. */
+    val otherSpokenLangs: List<de.protokollki.engine.Lang>
+        get() = spokenLanguages.mapNotNull { de.protokollki.engine.Lang.known(it) }.filter { it != spokenLang }.distinct()
 
     /** Wirksame Vorlage (eigene, falls vorhanden, sonst eingebaute). */
     val templateChoice: TemplateChoice get() = TemplateChoice(template, customTemplateId)
+
+    companion object {
+        const val KIND_MEETING = "meeting"
+        const val KIND_NOTE = "note"
+    }
 
     fun speakerName(id: Int): String =
         speakers.firstOrNull { it.id == id }?.name ?: "Person ${id + 1}"
@@ -256,10 +279,13 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("template", template.name)
     put("location", location); put("chair", chair); put("minuteTaker", minuteTaker)
     put("importedFrom", importedFrom)
+    if (importedAt > 0L) put("importedAt", importedAt)
     put("customTemplateId", customTemplateId)
     put("templateChosen", templateChosen)
     put("templateAuto", templateAuto)
     put("language", language)
+    if (protocolLanguage.isNotEmpty()) put("protocolLanguage", protocolLanguage)
+    if (spokenLanguages.isNotEmpty()) put("spokenLanguages", spokenLanguages.toJson())
     put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
     put("notes", notesToJson(notes))
     put("phoneCall", phoneCall)
@@ -323,6 +349,9 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     if (redacted) put("redacted", true)
     // Belege je Satz: neues Feld am Ende, nur wenn vorhanden (ältere Versionen ignorieren es)
     evidence?.let { put("belege", it.toJson()) }
+    // Sprachnotiz und Ordner: nur wenn nicht Standard (ältere Dateien und Golden-Dateien bleiben unverändert)
+    if (kind != Meeting.KIND_MEETING) put("kind", kind)
+    if (folderId.isNotEmpty()) put("folderId", folderId)
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -388,10 +417,13 @@ fun meetingFromJson(o: JSONObject): Meeting {
         chair = o.optString("chair", ""),
         minuteTaker = o.optString("minuteTaker", ""),
         importedFrom = if (o.isNull("importedFrom")) null else o.optString("importedFrom"),
+        importedAt = o.optLong("importedAt", 0L),
         customTemplateId = if (o.isNull("customTemplateId")) null else o.optString("customTemplateId").ifBlank { null },
         templateChosen = o.optBoolean("templateChosen", false),
         templateAuto = o.optBoolean("templateAuto", false),
         language = o.optString("language", "de").ifBlank { "de" },
+        protocolLanguage = o.optString("protocolLanguage", ""),
+        spokenLanguages = o.optJSONArray("spokenLanguages").strings(),
         highlights = o.optJSONArray("highlights").let { a ->
             if (a == null) emptyList()
             else (0 until a.length()).map { a.optDouble(it, Double.NaN) }.filterNot { it.isNaN() }.map { it.toFloat() }
@@ -417,6 +449,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
         keep = o.optBoolean("keep", false),
         redacted = o.optBoolean("redacted", false),
         evidence = o.optJSONObject("belege")?.let { evidenceFromJson(it) },
+        kind = if (o.optString("kind") == Meeting.KIND_NOTE) Meeting.KIND_NOTE else Meeting.KIND_MEETING,
+        folderId = o.optString("folderId", "").trim(),
     )
 }
 

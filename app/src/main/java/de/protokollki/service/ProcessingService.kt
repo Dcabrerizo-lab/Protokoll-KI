@@ -97,7 +97,7 @@ class ProcessingService : LifecycleService() {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
                 val reqs = runCatching {
                     de.protokollki.engine.Versions.requestsFromJson(org.json.JSONArray(intent.getStringExtra(EXTRA_VERSIONS)),
-                        MeetingRepository.get(id)?.language ?: "de")
+                        MeetingRepository.get(id)?.lang?.code ?: "de")
                 }.getOrDefault(emptyList())
                 if (reqs.isEmpty()) VersionJobs.finished(id, VersionOutcome(0, 0))
                 else {
@@ -212,7 +212,9 @@ class ProcessingService : LifecycleService() {
         // Der Hausserver wertet immer die ganze Aufnahme neu aus: Handänderungen beim Neuerstellen
         // gingen dabei verloren, daher dann auf dem Handy rechnen.
         val keepLocal = job.summaryOnly && (meeting.hasTranscriptEdits || meeting.hasProtocolEdits)
-        if (!keepLocal && tryHouseServer(id, meeting)) return
+        // Sprachnotiz: immer auf dem Handy (kurz, ein Sprecher, sofort fertig)
+        if (!keepLocal && !meeting.isNote && tryHouseServer(id, meeting)) return
+        val tRun = System.currentTimeMillis()
         try {
             val retranscribe = !job.summaryOnly || meeting.segments.isEmpty()
             if (retranscribe) {
@@ -227,7 +229,10 @@ class ProcessingService : LifecycleService() {
             }
             AfterProcessing.afterSave(this, id)
             if (done != null) notifyDone(done.id, done.title)
-            enqueueAutoVersions(id)
+            if (meeting.isNote) {
+                // Messwert „Zeit bis fertig“ für Sprachnotizen (nur Zahlen, siehe Timing)
+                de.protokollki.engine.Timing.since("notiz_fertig", tRun, "Audio ${(done?.durationSec ?: 0f).toInt()} s")
+            } else enqueueAutoVersions(id)
         } catch (e: LlmException) {
             if (cancelled.get()) abort(id) else fail(id, e.message ?: tr("Fehler im Sprachmodell"))
         } catch (e: OutOfMemoryError) {
@@ -290,6 +295,11 @@ class ProcessingService : LifecycleService() {
         if (samples.size < 16000) throw IllegalStateException(tr("Die Aufnahme ist zu kurz."))
         val participants = MeetingRepository.get(id)?.participants.orEmpty()
         val language = MeetingRepository.get(id)?.language ?: "de"
+        // Türkisch, Arabisch: Spracherkennung nur mit dem Sprachpaket (Whisper)
+        if (de.protokollki.engine.Lang.needsPack(language) && !ModelManager.isFachInstalled()) {
+            throw IllegalStateException(trf("Für {0} wird das Sprachpaket benötigt. Bitte unter Einstellungen > Sprache laden.",
+                tr(de.protokollki.engine.Lang.of(language).german)))
+        }
         val duration = samples.size / 16000f
         MeetingRepository.update(id) { it.copy(durationSec = duration) }
 
@@ -318,7 +328,7 @@ class ProcessingService : LifecycleService() {
         language: String,
     ): de.protokollki.engine.FachNachpruefung? {
         // Nur deutsche Besprechungen (bei „automatisch“ entscheidet sich das erst nach der Erkennung)
-        if (language == de.protokollki.engine.Lang.EN.code) return null
+        if (language != de.protokollki.engine.Lang.DE.code && language != de.protokollki.engine.Lang.AUTO) return null
         if (domain.isEmpty() || !ModelManager.fachAktiv(set)) return null
         val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
         val live = if (audioFile.isEmpty()) null
@@ -382,36 +392,80 @@ class ProcessingService : LifecycleService() {
         fach: de.protokollki.engine.FachNachpruefung?,
         language: String,
     ) {
-        val transcriber = Transcriber(set, if (language == de.protokollki.engine.Lang.AUTO) "" else de.protokollki.engine.Lang.of(language).code)
+        val diarizer = Transcriber(set, if (language == de.protokollki.engine.Lang.AUTO) "" else de.protokollki.engine.Lang.of(language).code)
             .also { it.expectedSpeakers = expectedSpeakers }
-        progress(id, MeetingStatus.TRANSCRIBING, 0.01f, tr("Erkenne Sprecher …"))
+        val note = MeetingRepository.get(id)?.isNote == true
         var t0 = System.currentTimeMillis()
-        val turns = transcriber.diarize(samples, expectedSpeakers) { f ->
-            progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
-            !cancelled.get()
-        }
-        if (cancelled.get()) return
-        de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
-        val chunks = transcriber.planChunks(turns, samples)
-        val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
-        // Bekannte Stimmen erkennen (Stimmprofile)
-        progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Erkenne bekannte Stimmen …"))
-        val known = runCatching {
-            de.protokollki.engine.VoiceProfiles.identify(applicationContext, id, samples, chunks)
-        }.getOrDefault(emptyMap())
-        val speakers = (0 until speakerCount).map {
-            val p = known[it]
-            if (p != null) Speaker(it, p.name, p.id) else Speaker(it, "Person ${it + 1}")
+        val chunks: List<Transcriber.Turn>
+        val speakers: List<Speaker>
+        if (note) {
+            // Sprachnotiz: ein Sprecher, keine Sprechererkennung und keine Stimmprofile (spart die meiste Zeit)
+            chunks = diarizer.planChunks(emptyList(), samples)
+            speakers = listOf(Speaker(0, de.protokollki.data.Signer.ownName.value.trim().ifEmpty { "Person 1" }))
+        } else {
+            progress(id, MeetingStatus.TRANSCRIBING, 0.01f, tr("Erkenne Sprecher …"))
+            val turns = diarizer.diarize(samples, expectedSpeakers) { f ->
+                progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
+                !cancelled.get()
+            }
+            if (cancelled.get()) return
+            de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
+            chunks = diarizer.planChunks(turns, samples)
+            val speakerCount = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
+            // Bekannte Stimmen erkennen (Stimmprofile)
+            progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Erkenne bekannte Stimmen …"))
+            val known = runCatching {
+                de.protokollki.engine.VoiceProfiles.identify(applicationContext, id, samples, chunks)
+            }.getOrDefault(emptyMap())
+            speakers = (0 until speakerCount).map {
+                val p = known[it]
+                if (p != null) Speaker(it, p.name, p.id) else Speaker(it, "Person ${it + 1}")
+            }
         }
         MeetingRepository.update(id) { it.copy(speakers = speakers, segments = emptyList()) }
 
-        // Branchenwortschatz und Fachkorrektur sind deutsch: bei englischen Besprechungen aus
-        val domainDe = domain
+        // „Automatisch“ mit Sprachpaket: Sprache je Sprecher bestimmen (auch Sprachen, die nur das Sprachpaket
+        // kennt, und Sprachwechsel innerhalb der Besprechung, [de.protokollki.engine.LanguageMix])
+        var spoken = language
+        var chunkLangs: List<String>? = null
+        MeetingRepository.update(id) { it.copy(spokenLanguages = emptyList()) }
+        if (language == de.protokollki.engine.Lang.AUTO && ModelManager.isFachInstalled()) {
+            progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Erkenne Sprache …"))
+            val t1 = System.currentTimeMillis()
+            val mixTurns = chunks.map { de.protokollki.engine.LanguageMix.Turn(it.start, it.end, it.speaker) }
+            val plan = runCatching {
+                de.protokollki.engine.LanguageIdSession(de.protokollki.engine.ModelCatalog.FACH_PREFIX, 2).use { lid ->
+                    val gain = de.protokollki.engine.AudioLevel.gain(samples)
+                    val found = de.protokollki.engine.LanguageMix.samples(mixTurns)
+                        .mapValues { (_, groups) -> groups.map { lid.identify(samples, gain, it) } }
+                    val p = de.protokollki.engine.LanguageMix.plan(mixTurns, found)
+                    val perChunk = de.protokollki.engine.LanguageMix.needsCheck(mixTurns, p)
+                        .associateWith { i -> lid.identify(samples, gain, listOf(chunks[i].start to chunks[i].end)) }
+                    chunkLangs = de.protokollki.engine.LanguageMix.chunkLanguages(mixTurns, p) { perChunk[it] }
+                    p
+                }
+            }.onFailure { android.util.Log.w(TAG, "Spracherkennung übersprungen: $it") }.getOrNull()
+            de.protokollki.engine.Timing.since("sprache", t1, plan?.languages?.joinToString(",")?.ifEmpty { null } ?: "-")
+            val d = plan?.dominant
+            if (plan != null && d != null) {
+                spoken = d
+                val all = if (plan.mixed) plan.languages else emptyList()
+                MeetingRepository.update(id) { it.copy(language = d, spokenLanguages = all) }
+            }
+        }
+        // Sprachwechsel mit Sprachen des Sprachpakets: Abschnitte je Sprache getrennt erkennen
+        val mixed = chunkLangs?.takeIf { cl -> cl.distinct().size > 1 && cl.any { de.protokollki.engine.Lang.needsPack(it) } }
+        val asrSet = if (de.protokollki.engine.Lang.needsPack(spoken))
+            set.copy(whisperPrefix = de.protokollki.engine.ModelCatalog.FACH_PREFIX) else set
+        val transcriber = Transcriber(asrSet, if (spoken == de.protokollki.engine.Lang.AUTO) "" else de.protokollki.engine.Lang.of(spoken).code)
+            .also { it.expectedSpeakers = expectedSpeakers }
+        // Branchenwortschatz und Fachkorrektur sind deutsch: bei anderen Sprachen aus
+        val domainDe = if (mixed == null) domain else emptyList()
         transcriber.names = vocab
         // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
         // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
         val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
-        if (set.whisperPrefix == "parakeet" && audioFile.isNotEmpty()) {
+        if (mixed == null && asrSet.whisperPrefix == "parakeet" && audioFile.isNotEmpty()) {
             progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Übernehme Live-Mitschrift …"))
             LiveTranscriber.takeover(id)
             transcriber.live = LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.let { LiveWords.Lookup(it) }
@@ -420,31 +474,39 @@ class ProcessingService : LifecycleService() {
         val enhanced = enhanceIfNoisy(id, samples)
         if (cancelled.get()) { enhanced?.close(); return }
         t0 = System.currentTimeMillis()
-        val raw = try { transcriber.transcribe(enhanced ?: samples, chunks) { done, total, partial ->
+        val onPart = { f: Float, partial: List<de.protokollki.data.Segment> ->
             MeetingRepository.update(id, persist = false) {
                 it.copy(
                     status = MeetingStatus.TRANSCRIBING,
-                    progress = 0.2f + 0.8f * done / total,
-                    progressText = trf("Transkribiere … {0} %", (100f * done / total).toInt()),
+                    progress = 0.2f + 0.8f * f,
+                    progressText = trf("Transkribiere … {0} %", (100f * f).toInt()),
                     segments = partial.toList(),
                 )
             }
             !cancelled.get()
-        } } finally { enhanced?.close() }
+        }
+        val audio = enhanced ?: samples
+        val raw = try {
+            if (mixed != null) transcribeMixed(audio, chunks, mixed, set, vocab, expectedSpeakers, onPart)
+            else transcriber.transcribe(audio, chunks) { done, total, partial -> onPart(done.toFloat() / total, partial) }
+        } finally { enhanced?.close() }
         if (cancelled.get()) return
         de.protokollki.engine.Timing.since("text", t0, trf("{0} Beiträge", raw.size))
         if (transcriber.live != null) LiveTranscriber.lastReuse = transcriber.liveReused to transcriber.windowCount
         // Erledigt: Zwischenergebnisse der Live-Mitschrift werden nicht mehr gebraucht
         if (audioFile.isNotEmpty()) runCatching { LiveWords.delete(audioFile) }
         // Sprache bestimmen, wenn „automatisch“ gewählt ist (aus dem erkannten Text, sonst Deutsch)
-        val lang = if (language == de.protokollki.engine.Lang.AUTO) {
+        val lang = if (spoken == de.protokollki.engine.Lang.AUTO) {
             (de.protokollki.engine.LanguageDetect.detect(raw.take(60).joinToString(" ") { it.text }) ?: de.protokollki.engine.Lang.DE)
                 .also { l -> MeetingRepository.update(id) { it.copy(language = l.code) } }
-        } else de.protokollki.engine.Lang.of(language)
+        } else de.protokollki.engine.Lang.of(spoken)
+        // Protokollsprache fremdsprachiger Besprechungen: Deutsch oder Originalsprache (Einstellungen > Sprache)
+        val protocolLang = de.protokollki.engine.ProtocolLanguage.decide(lang, AppSettings.state.value.protocolOriginal)
+        MeetingRepository.update(id) { it.copy(protocolLanguage = protocolLang) }
         val domain = if (lang == de.protokollki.engine.Lang.DE) domainDe else emptyList()
         val snapped = correctTranscript(raw, lang, vocab, domain)
         // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
-        val segments = if (fach == null || lang != de.protokollki.engine.Lang.DE || transcriber.lastWords.isEmpty()) snapped else runCatching {
+        val segments = if (fach == null || lang != de.protokollki.engine.Lang.DE || mixed != null || transcriber.lastWords.isEmpty()) snapped else runCatching {
             progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
             val r = fach.anwenden(transcriber.lastWords, snapped) { done, total ->
                 if (total > 0 && done % 5 == 0) progress(id, MeetingStatus.TRANSCRIBING, 0.99f,
@@ -459,10 +521,10 @@ class ProcessingService : LifecycleService() {
             android.util.Log.w(TAG, "Fachbegriff-Nachprüfung übersprungen: $it")
             de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: ${it.javaClass.simpleName}: ${it.message}")
         }.getOrDefault(snapped)
-        if (fach != null && lang == de.protokollki.engine.Lang.DE && transcriber.lastWords.isEmpty())
+        if (fach != null && lang == de.protokollki.engine.Lang.DE && mixed == null && transcriber.lastWords.isEmpty())
             de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
         if (cancelled.get()) return
-        val named = nameSpeakers(segments, speakers, participants, lang)
+        val named = nameSpeakers(segments, speakers, participants, lang, note)
         MeetingRepository.update(id) {
             it.copy(segments = segments, speakers = named)
         }
@@ -477,6 +539,43 @@ class ProcessingService : LifecycleService() {
         }
         if (segments.isEmpty()) throw IllegalStateException(tr("In der Aufnahme wurde keine Sprache erkannt."))
         autoTemplate(id, segments)
+    }
+
+    /**
+     * Sprachwechsel: Abschnitte der Grundausstattung (sie wechselt die Sprache selbst) gemeinsam, die übrigen je
+     * Sprache mit dem Sprachpaket; Ergebnis zeitlich sortiert. [onPart]: Anteil 0–1 und Zwischenstand, false = Abbruch.
+     */
+    private fun transcribeMixed(
+        samples: MappedPcm16Audio,
+        chunks: List<Transcriber.Turn>,
+        chunkLangs: List<String>,
+        set: de.protokollki.engine.ModelSet,
+        vocab: List<String>,
+        expectedSpeakers: Int,
+        onPart: (Float, List<de.protokollki.data.Segment>) -> Boolean,
+    ): List<de.protokollki.data.Segment> {
+        // "" = Grundausstattung
+        val groups = chunks.indices.groupBy { i -> if (de.protokollki.engine.Lang.needsPack(chunkLangs[i])) chunkLangs[i] else "" }
+            .entries.sortedBy { it.key }
+        val out = mutableListOf<de.protokollki.data.Segment>()
+        var before = 0
+        for ((lang, idx) in groups) {
+            val sub = idx.map { chunks[it] }
+            val t = if (lang.isEmpty()) Transcriber(set, "mix")
+            else Transcriber(set.copy(whisperPrefix = de.protokollki.engine.ModelCatalog.FACH_PREFIX), lang)
+            t.expectedSpeakers = expectedSpeakers
+            t.names = vocab
+            val done0 = out.toList()
+            var go = true
+            val part = t.transcribe(samples, sub) { done, total, partial ->
+                go = onPart((before + sub.size * done.toFloat() / total) / chunks.size, (done0 + partial).sortedBy { it.start })
+                go
+            }
+            out += part
+            before += sub.size
+            if (!go || cancelled.get()) break
+        }
+        return out.sortedBy { it.start }
     }
 
     /**
@@ -553,13 +652,17 @@ class ProcessingService : LifecycleService() {
 
     // ---------------------------------------------------------------- Weitere Fassungen
 
-    /** Standard-Fassungen aus den Einstellungen (Standard: keine) nach einer fertigen Verarbeitung einreihen. */
+    /** Standard-Fassungen aus den Einstellungen (Standard: keine) und Kurzfassungen für Gäste nach einer fertigen Verarbeitung einreihen. */
     private fun enqueueAutoVersions(id: String) {
         runCatching {
             val m = MeetingRepository.get(id) ?: return
             if (m.mode != ProtocolMode.ERGEBNIS || m.summary.isEmpty) return
+            // Kurzfassung für Gäste: automatisch nur mit Standard/Premium/Ultra, mit „kompakt“ nur auf Knopfdruck
+            val auto = AppSettings.state.value.guestSummary &&
+                de.protokollki.engine.GuestSummary.autoAllowed(ModelManager.state.value.set.id)
+            val guests = if (auto) de.protokollki.ui.screens.VersionsLogic.guestRequests(m) else emptyList()
             val reqs = de.protokollki.ui.screens.VersionsLogic.missing(m,
-                de.protokollki.data.VersionDefaults.requests(applicationContext))
+                de.protokollki.data.VersionDefaults.requests(applicationContext) + guests)
             if (reqs.isNotEmpty() && VersionJobs.queued(id, reqs)) queue.trySend(Job(id, false, reqs))
         }.onFailure { android.util.Log.w(TAG, "Standard-Fassungen nicht eingereiht: $it") }
     }
@@ -587,6 +690,7 @@ class ProcessingService : LifecycleService() {
         workTitle = tr("Weitere Fassung wird erstellt")
         var llm: LocalLlm? = null
         val stopped = { cancelled.get() || VersionJobs.isCancelled(id) }
+        val tVersions = System.currentTimeMillis()
         try {
             VersionJobs.progress(id, 0f, 1)
             val model: de.protokollki.engine.TextModel = when {
@@ -610,6 +714,9 @@ class ProcessingService : LifecycleService() {
                 versionProgress(id, f, if (step != null) trf("Weitere Fassung {0} von {1} …", step.first, step.second) else text)
                 !stopped()
             }
+            // Zeit je Auftrag (mit Laden des Sprachmodells), nur Arten und Sprachen, keine Inhalte
+            de.protokollki.engine.Timing.since("fassungen", tVersions,
+                "${out.size}/${reqs.size}: " + reqs.joinToString(",") { r -> r.kind + if (r.lang.isEmpty()) "" else ":" + r.lang })
             if (out.isNotEmpty()) {
                 MeetingRepository.update(id) { it.copy(versions = de.protokollki.engine.Versions.merge(it.versions, out)) }
                 AfterProcessing.finish(this, id)     // neue Fassungen: schwärzen (falls eingestellt) und belegen
@@ -780,12 +887,14 @@ class ProcessingService : LifecycleService() {
         /** Sprecher mit Text, unbenannte mit Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“). */
         internal fun nameSpeakers(
             segments: List<de.protokollki.data.Segment>, speakers: List<Speaker>, participants: List<String>,
-            lang: de.protokollki.engine.Lang,
+            lang: de.protokollki.engine.Lang, note: Boolean = false,
         ): List<Speaker> {
             val used = segments.map { it.speakerId }.toSet()
-            val guessed = runCatching {
+            // Sprachnotiz: ein Sprecher mit eigenem Namen, nichts zu raten
+            val guessed = if (note) emptyMap() else runCatching {
                 if (lang == de.protokollki.engine.Lang.EN) de.protokollki.engine.EnglishRules.speakerNames(segments)
-                else de.protokollki.engine.SpeakerNaming.guess(segments, participants)
+                else if (lang == de.protokollki.engine.Lang.DE) de.protokollki.engine.SpeakerNaming.guess(segments, participants)
+                else emptyMap()
             }.getOrDefault(emptyMap())
             return speakers.map { s ->
                 val g = guessed[s.id]
@@ -829,7 +938,8 @@ class ProcessingService : LifecycleService() {
             progress: ProtocolGenerator.Progress,
         ): ProtocolGenerator.Result {
             val lang = meeting.lang
-            return ProtocolGenerator(model, compactJson = set.id == "kompakt", language = lang).generate(
+            return ProtocolGenerator(model, compactJson = set.id == "kompakt", language = lang,
+                spoken = meeting.spokenLang, alsoSpoken = meeting.otherSpokenLangs).generate(
                 title = meeting.title,
                 dateMillis = meeting.createdAt,
                 segments = meeting.segments,
@@ -848,6 +958,7 @@ class ProcessingService : LifecycleService() {
                 participants = meeting.participants,
                 highlights = meeting.highlights,
                 notes = meeting.notes,
+                noteRule = if (meeting.isNote) de.protokollki.engine.NoteDoc.RULE else null,
                 progress = progress,
             )
         }

@@ -111,6 +111,9 @@ object Retention {
         val active = all.filter { it.status == MeetingStatus.RECORDING || it.isBusy }.map { it.id }.toSet()
         val toDelete = all.filterNot { it.id in active }
         val log = log(context)
+        // Papierkorb gehört zu „Alles löschen“ (Inhalte gelöschter Ordner)
+        runCatching { MeetingRepository.purgeTrash(System.currentTimeMillis(), all = true).forEach { log.add(it, DeletionLog.WHAT_MEETING, DeletionLog.REASON_DELETE_ALL) } }
+        runCatching { de.protokollki.data.FolderStore.clear() }   // Ordnernamen sind oft Klientennamen
         toDelete.forEach {
             MeetingRepository.delete(it.id)
             log.add(it.id, DeletionLog.WHAT_MEETING, DeletionLog.REASON_DELETE_ALL)

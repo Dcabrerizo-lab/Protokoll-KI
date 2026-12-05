@@ -11,6 +11,8 @@ Ein ZIP-Archiv mit
   Statt audio.wav darf audio.m4a (AAC) oder audio.opus stehen: so schickt das Handy die Aufnahme
   an den Hausserver (rund 15 statt 115 MB je Stunde, wichtig über 4G/5G). Beim Lesen wird sie
   wieder zu audio.wav (16 kHz mono); ältere Leser übergehen den unbekannten Eintrag.
+- "folder": {"id", "name", "type"} (optional): Ordner der Besprechung (Klient, Patient …); der Empfänger legt
+  ihn an, falls er fehlt (notiz.py, data/Folders.kt).
 - notes/<id>.jpg: Fotos der Notizen (Meeting.notes[].image), vor der Tonspur; nur einfache Namen
   unter notes/ werden gelesen (kein Pfad außerhalb des Besprechungsordners).
 """
@@ -41,6 +43,7 @@ class Package:
     templates: list[tpl.CustomTemplate] = field(default_factory=list)
     versions: list[dict] = field(default_factory=list)     # gewünschte weitere Fassungen (versions.py)
     keep: bool = False      # „Nicht automatisch löschen“ (App: Feld keep im Besprechungs-JSON, PC: extra["keep"])
+    folder: dict | None = None   # Ordner {"id", "name", "type"} (notiz.py), nur wenn gesetzt
 
 
 def is_package(path: str | Path) -> bool:
@@ -109,7 +112,8 @@ def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = N
                        str(s.get("organization") or ""), list(info.get("openTasks") or []),
                        str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []),
                        [v for v in s.get("versions") or [] if isinstance(v, dict)],
-                       bool(info["meeting"].get("keep")))
+                       bool(info["meeting"].get("keep")),
+                       info["folder"] if isinstance(info.get("folder"), dict) else None)
 
 
 def _copy(src, out) -> None:
@@ -137,6 +141,9 @@ def write(path: str | Path, pkg: Package, audio: Path | None, photo_dir: Path | 
         info["meeting"]["keep"] = True
     if pkg.templates:
         info["templates"] = [tpl.to_json(t) for t in pkg.templates]
+    if pkg.folder and pkg.folder.get("id") == pkg.meeting.folder_id:   # Ordner nur, wenn gesetzt (wie PcPackage.kt)
+        info["folder"] = {"id": str(pkg.folder["id"]), "name": str(pkg.folder.get("name") or ""),
+                          "type": str(pkg.folder.get("type") or "sonstig")}
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         z.writestr("protokoll.json", json.dumps(info, ensure_ascii=False, indent=1))
         if photo_dir is not None:

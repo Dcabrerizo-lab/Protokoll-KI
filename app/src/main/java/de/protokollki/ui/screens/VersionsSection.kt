@@ -80,6 +80,7 @@ import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.MeetingVersion
 import de.protokollki.data.VersionDefaults
+import de.protokollki.engine.GuestSummary
 import de.protokollki.engine.Lang
 import de.protokollki.engine.ModelManager
 import de.protokollki.engine.Versions
@@ -117,7 +118,7 @@ internal fun launchContext(context: Context): Context {
     }
 }
 
-private val english: Boolean get() = Tr.ui == Lang.EN
+private val english: Lang get() = Tr.ui
 
 /** Bezeichnung einer Fassung in der Oberflächensprache (Gegenstück zu [Versions.label]). */
 fun versionLabel(v: MeetingVersion): String = when (v.kind) {
@@ -128,10 +129,20 @@ fun versionLabel(v: MeetingVersion): String = when (v.kind) {
     "leichte_sprache" -> tr("Leichte Sprache")
     "meine_aufgaben" -> trf("Aufgaben von {0}", v.role)
     "uebersetzung" -> trf("Übersetzung: {0}", VersionsLogic.languageLabel(v.lang, english))
+    GuestSummary.KIND -> guestVersionLabel(v)
     else -> branchenVersionLabel(v) ?: v.kind
 }
 
 private val ItemPad = Modifier.padding(horizontal = 16.dp)
+
+/** Sprachen, die das Sprachmodell weniger sicher schreibt (mit „kompakt“: alle), sind als „ungenauer“ gekennzeichnet. */
+private fun guestVersionLabel(v: MeetingVersion): String = VersionsLogic.languageLabel(v.lang, english).let {
+    if (GuestSummary.accurate(v.lang, GuestSummary.compactModel(v.model))) trf("Kurzfassung auf {0}", it) else trf("Kurzfassung auf {0} (ungenauer)", it)
+}
+
+private fun guestButtonLabel(lang: String): String = VersionsLogic.languageLabel(lang, english).let {
+    if (GuestSummary.accurate(lang, ModelManager.state.value.set.id == GuestSummary.COMPACT_SET)) trf("Kurzfassung in {0} erstellen", it) else trf("Kurzfassung in {0} erstellen (ungenauer)", it)
+}
 
 /**
  * Bereich „Weitere Fassungen“ unter dem Protokoll. [canCreate]: Protokoll fertig und keine Verarbeitung
@@ -164,6 +175,8 @@ fun LazyListScope.versionsItems(
         )
     }
     item(key = "versionsStatus") { VersionJobStatus(m) }
+    val guests = GuestSummary.missingLanguages(m)
+    if (guests.isNotEmpty()) item(key = "guestSummaries") { GuestSummaryButtons(m, guests, canCreate) }
     if (m.versions.isEmpty()) {
         item(key = "versionsEmpty") {
             Text(
@@ -175,6 +188,34 @@ fun LazyListScope.versionsItems(
         }
     }
     items(VersionsLogic.sorted(m.versions), key = { "version_${it.id}" }) { v -> VersionCard(m, v, evidence["v:${v.id}"], onCite) }
+}
+
+/**
+ * „Kurzfassung in <Sprache> erstellen“ je Sprache der Gäste ohne Kurzfassung (mehrsprachige Besprechung mit
+ * deutschem Protokoll, siehe [GuestSummary]).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuestSummaryButtons(m: Meeting, langs: List<String>, canCreate: Boolean) {
+    val context = LocalContext.current
+    val jobs by VersionJobs.jobs.collectAsStateWithLifecycle()
+    Column(ItemPad.fillMaxWidth().testTag("guestSummaries")) {
+        Text(
+            tr("In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            langs.forEach { l ->
+                OutlinedButton(
+                    onClick = { VersionJobs.start(context, m.id, listOf(Versions.Request(GuestSummary.KIND, "", l))) },
+                    enabled = canCreate && m.id !in jobs,
+                    modifier = Modifier.testTag("guestSummary_$l"),
+                ) { Text(guestButtonLabel(l)) }
+            }
+        }
+    }
 }
 
 /** Fortschritt eines laufenden Auftrags oder Ergebnis des letzten (mit Schließen). */
@@ -260,7 +301,7 @@ private fun VersionCard(m: Meeting, v: MeetingVersion, sentences: List<List<Int>
             Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 8.dp))
             val meta = listOfNotNull(
                 if (v.createdAt > 0) SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY).format(Date(v.createdAt)) else null,
-                if (v.kind != "uebersetzung" && v.lang != Versions.baseLang(m.language)) VersionsLogic.languageLabel(v.lang, english) else null,
+                if (v.kind != "uebersetzung" && v.lang != Versions.baseLang(m.lang.code)) VersionsLogic.languageLabel(v.lang, english) else null,
                 if (!VersionsLogic.needsModel(v.kind)) tr("ohne KI") else null,
             )
             if (meta.isNotEmpty()) {
@@ -423,7 +464,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
     val ms by remember { ModelManager.state }.collectAsStateWithLifecycle()
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val people = remember(m.tasks, m.speakers, m.participants) { VersionsLogic.people(m) }
-    val languages = remember(m.language) { VersionsLogic.languages(m.language) }
+    val languages = remember(m.lang) { VersionsLogic.languages(m.lang.code) }
     var kind by remember { mutableStateOf("kurzfassung") }
     var role by remember { mutableStateOf("") }
     var person by remember { mutableStateOf(people.firstOrNull().orEmpty()) }

@@ -68,6 +68,13 @@ object Recorder {
      */
     @Volatile var requestPhoneCall: Boolean = false
 
+    /**
+     * Nächste Aufnahme als Sprachnotiz ([de.protokollki.engine.NoteDoc]): ein Sprecher, Vorlage je Branche, nach dem
+     * Stopp immer sofort verarbeiten. Wert = Ordner-Id ("" = ohne Ordner); null = normale Besprechung.
+     * Wird von [start] zurückgesetzt.
+     */
+    @Volatile var requestNote: String? = null
+
     /** Verstärkung im Telefonat-Modus (Lautsprecherstimme ist leiser als Stimmen im Raum). */
     internal const val PHONE_GAIN = 2.5f
     @Volatile var testSpeed: Float = 1f
@@ -90,15 +97,29 @@ object Recorder {
 
         val ctx = context.applicationContext
         appContext = ctx
-        val phone = requestPhoneCall
+        val noteFolder = requestNote
+        requestNote = null
+        discardRequested = false
+        val phone = requestPhoneCall && noteFolder == null
         requestPhoneCall = false
-        val title = (if (phone) "Telefonat " else "Besprechung ") +
+        val branche = AppSettings.state.value.branche.name
+        val title = if (noteFolder != null) de.protokollki.engine.NoteDoc.title(branche,
+            de.protokollki.data.FolderStore.get(noteFolder)?.name.orEmpty(), System.currentTimeMillis())
+        else (if (phone) "Telefonat " else "Besprechung ") +
             SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
         val created = MeetingRepository.create(title, MeetingStatus.RECORDING)
         val mode = AppSettings.state.value.defaultMode
         MeetingRepository.update(created.id) {
-            if (phone) it.copy(mode = mode, phoneCall = true, expectedSpeakers = 2) else it.copy(mode = mode)
+            when {
+                // Sprachnotiz: ein Sprecher, Dokumentationsvermerk der Branche (feste Vorlage, keine automatische Wahl)
+                noteFolder != null -> it.copy(mode = de.protokollki.data.ProtocolMode.ERGEBNIS, kind = de.protokollki.data.Meeting.KIND_NOTE,
+                    folderId = noteFolder, expectedSpeakers = 1, customTemplateId = de.protokollki.engine.NoteDoc.templateId(branche),
+                    templateChosen = true)
+                phone -> it.copy(mode = mode, phoneCall = true, expectedSpeakers = 2)
+                else -> it.copy(mode = mode)
+            }
         }
+        if (noteFolder != null && noteFolder.isNotEmpty()) de.protokollki.data.FolderStore.setLastUsed(noteFolder)
         val id = created.id
 
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) !=
@@ -467,13 +488,20 @@ object Recorder {
         null
     }
 
+    /** Nach dem Stopp verarbeiten: Einstellung „automatisch“ oder Sprachnotiz (immer sofort dokumentieren). */
+    private fun processAfter(id: String): Boolean =
+        !discardRequested && (AppSettings.state.value.autoProcess || MeetingRepository.get(id)?.isNote == true)
+
+    /** Verwerfen läuft (keine Verarbeitung starten, auch nicht für Sprachnotizen). */
+    @Volatile var discardRequested: Boolean = false
+
     /** Abschluss: Besprechung aktualisieren, ggf. verarbeiten, Dienst beenden. */
     private fun finish(id: String, samples: Long, error: String?) {
         val ctx = appContext
         val duration = samples / RATE.toFloat()
         // Live-Mitschrift: bei anschließender Verarbeitung weiterarbeiten, bis diese übernimmt
         runCatching {
-            LiveTranscriber.recordingFinished(id, samples, continueAfter = samples > 0L && AppSettings.state.value.autoProcess)
+            LiveTranscriber.recordingFinished(id, samples, continueAfter = samples > 0L && processAfter(id))
         }
         runCatching { de.protokollki.engine.LlmVorlauf.recordingFinished(id) }
         if (samples <= 0L) {
@@ -488,7 +516,7 @@ object Recorder {
             }
             // Verarbeitung starten, solange unser Vordergrunddienst noch läuft
             // (erlaubt den Start eines weiteren Vordergrunddienstes auch aus dem Hintergrund).
-            if (ctx != null && AppSettings.state.value.autoProcess) {
+            if (ctx != null && processAfter(id)) {
                 try {
                     ProcessingService.process(ctx, id)
                 } catch (e: Exception) {

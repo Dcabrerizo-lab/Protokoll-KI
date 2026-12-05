@@ -305,6 +305,16 @@ const EN = {
   // Sprache
   "Sprache der Oberfläche": "App language", "Standard-Besprechungssprache": "Default meeting language", "Besprechungssprache": "Meeting language",
   "Deutsch": "German", "Englisch": "English", "Automatisch erkennen": "Detect automatically",
+  "Türkisch": "Turkish", "Arabisch": "Arabic", "Russisch": "Russian", "Ukrainisch": "Ukrainian", "Polnisch": "Polish",
+  "Französisch": "French", "Spanisch": "Spanish", "Italienisch": "Italian",
+  "Niederländisch": "Dutch", "Portugiesisch": "Portuguese", "Tschechisch": "Czech", "Slowakisch": "Slovak",
+  "Slowenisch": "Slovenian", "Rumänisch": "Romanian", "Ungarisch": "Hungarian", "Griechisch": "Greek",
+  "Schwedisch": "Swedish", "Dänisch": "Danish", "Finnisch": "Finnish", "Lettisch": "Latvian", "Persisch": "Persian",
+  "Indonesisch": "Indonesian", "Hindi": "Hindi", "Vietnamesisch": "Vietnamese", "Chinesisch": "Chinese",
+  "Georgisch": "Georgian", "Kasachisch": "Kazakh", "Suaheli": "Swahili", "Nepalesisch": "Nepali",
+  "Protokoll in der Originalsprache": "Minutes in the original language",
+  "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Englisch, Französisch, Spanisch und Portugiesisch schreibt die KI zuverlässig; weitere Sprachen sind als „ungenauer“ gekennzeichnet. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll und alle Sprachen „ungenauer“.": "If other languages were also spoken in a meeting with German minutes: additionally key points, decisions and tasks in each of these languages. The AI writes English, French, Spanish and Portuguese reliably; other languages are marked as “less accurate”. Machine-translated, check before passing it on. With the “Compact” model pack only via the button on the minutes, and all languages “less accurate”.",
+  "Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.": "For meetings in languages other than German and English; otherwise the minutes are written in German. Languages outside Europe (e.g. Turkish, Arabic), some European languages and language changes within a meeting need the “More accurate technical terms” package.",
   "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
   // Bearbeiten
   "Absatz bearbeiten": "Edit paragraph", "✂ An Cursor teilen": "✂ Split at cursor",
@@ -314,6 +324,10 @@ const EN = {
   "Suchen": "Find", "Ersetzen durch": "Replace with", "Nur ganze Wörter": "Whole words only",
   "Ins Wörterbuch übernehmen (künftig richtig erkannt)": "Add to vocabulary (recognised correctly in future)",
   "Alle ersetzen": "Replace all", "🔎 Suchen & ersetzen": "🔎 Find & replace", "Von Hand geändert": "Edited by hand",
+  "Kurzfassung für Gäste": "Summary for guests", "Kurzfassung auf": "Summary in", "(ungenauer)": "(less accurate)",
+  "Kurzfassung erstellen:": "Create summary:", "Kurzfassung wird erstellt …": "Creating summary …",
+  "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:": "Other languages were also spoken in this meeting. Summary for the guests in their language:",
+  "Kurzfassung für Gäste in ihrer Sprache": "Summary for guests in their language",
   "Aufgabe bearbeiten": "Edit task", "Aufgabe hinzufügen": "Add task", "+ Aufgabe hinzufügen": "+ Add task",
   "Erledigt": "Done",
   "Rückgängig": "Undo", "Änderung rückgängig gemacht.": "Change undone.", "Absatz geändert.": "Paragraph changed.",
@@ -321,6 +335,54 @@ const EN = {
   "Aufgabe gelöscht.": "Task deleted.", "Ersetzt.": "Replaced.", "Bearbeiten": "Edit",
   "Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)": "Keep parts edited by hand (recreate only unchanged parts)",
   "An dieser Stelle kann nicht geteilt werden.": "The paragraph cannot be split here.",
+  // Ordner und Sprachnotizen
+  "Notiz einsprechen": "Dictate note",
+  "Kurz einsprechen, sofort dokumentiert: Pflegebericht, Verlaufsvermerk, Verlaufsnotiz oder Aktennotiz je nach Branche, mit Aufgaben.": "Speak briefly, documented right away: care report, case note, progress note or file note depending on your field, with tasks.",
+  "Ordner": "Folders",
+  "Alles je Klient, Patient, Gremium oder Projekt: Einträge, offene Aufgaben und Verlauf als PDF oder Word.": "Everything per client, patient, committee or project: entries, open tasks and history as PDF or Word.",
+  "In Ordner verschieben": "Move to folder",
+  "Als Sprachnotiz dokumentieren": "Document as voice note",
+  "Notiz wird dokumentiert …": "Documenting note …",
+  "Alle Ordner": "All folders",
+  "Ohne Ordner": "No folder",
+  "Es läuft bereits eine Aufnahme.": "A recording is already running.",
+  "Nach dem Beenden wird die Notiz sofort dokumentiert, ohne Sprechererkennung.": "After you stop, the note is documented right away, without speaker detection.",
+  "Neuer Ordner": "New folder",
+  "Name": "Name",
+  "z. B. Frau Meier": "e.g. Mrs Meier",
+  "Verschieben": "Move",
+  "Archivierte zeigen": "Show archived",
+  "archiviert": "archived",
+  "Eintrag": "entry",
+  "Einträge": "Entries",
+  "offene Aufgaben": "open tasks",
+  "Noch keine Ordner. Lege einen an oder sprich eine Notiz ein.": "No folders yet. Create one or dictate a note.",
+  "Papierkorb": "Trash",
+  "Ordner umbenennen": "Rename folder",
+  "Bitte einen Namen eingeben.": "Please enter a name.",
+  "Noch keine Einträge in diesem Ordner.": "No entries in this folder yet.",
+  "Verlauf als PDF": "History as PDF",
+  "Verlauf als Word": "History as Word",
+  "Alle als .protokoll": "All as .protokoll",
+  "Umbenennen": "Rename",
+  "Aus dem Archiv holen": "Unarchive",
+  "Archivieren": "Archive",
+  "Datei erstellt.": "File created.",
+  "Keine Einträge zum Exportieren.": "No entries to export.",
+  "Ordner löschen?": "Delete folder?",
+  "kommen in den Papierkorb und werden nach 30 Tagen endgültig gelöscht.": "go to the trash and are deleted permanently after 30 days.",
+  "Einträge werden nach 30 Tagen endgültig gelöscht.": "Entries are deleted permanently after 30 days.",
+  "gelöscht am": "deleted on",
+  "Wiederherstellen": "Restore",
+  "Endgültig löschen": "Delete permanently",
+  "Der Papierkorb ist leer.": "The trash is empty.",
+  "Papierkorb leeren": "Empty trash",
+  "Alle Einträge im Papierkorb endgültig löschen?": "Delete all entries in the trash permanently?",
+  "Klient/in": "Client",
+  "Patient/in": "Patient",
+  "Gremium": "Committee",
+  "Projekt": "Project",
+  "Sonstiges": "Other",
 };
 let uiLang = "de";
 function T(s) { return uiLang === "en" && Object.prototype.hasOwnProperty.call(EN, s) ? EN[s] : s; }
@@ -343,9 +405,13 @@ function setUiLang(l) {
   document.documentElement.lang = uiLang;
   if (uiLang === "en") translateNode(document.body); else { lastMain = null; location.reload(); }
 }
+// Besprechungssprachen: Deutsch, Englisch, weitere (Türkisch und Arabisch über Whisper aus dem Paket „Fachbegriffe genauer“)
+const MEETING_LANGS = [["de", "Deutsch"], ["en", "Englisch"], ["tr", "Türkisch"], ["ar", "Arabisch"], ["ru", "Russisch"],
+  ["uk", "Ukrainisch"], ["pl", "Polnisch"], ["fr", "Französisch"], ["es", "Spanisch"], ["it", "Italienisch"]];
+// Liste vom Programm (versions.MEETING_LANGUAGES), sonst die eingebaute
+function langOpts(withAuto) { return ((S && S.meetingLanguages) || MEETING_LANGS).concat(withAuto ? [["auto", "Automatisch erkennen"]] : []); }
 function langSeg(id, cur, withAuto, onpick) {
-  const opts = [["de", "Deutsch"], ["en", "Englisch"]].concat(withAuto ? [["auto", "Automatisch erkennen"]] : []);
-  return `<div class="seg" id="${id}">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="${cur === k ? "on" : ""}" onclick="${onpick}('${k}')">${l}</button>`).join("")}</div>`;
+  return `<select id="${id}" onchange="${onpick}(this.value)">${langOpts(withAuto).map(([k, l]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 }
 let S = null;            // Programmzustand
 let sel = null;          // gewählte Besprechung
@@ -388,14 +454,14 @@ function dotClass(b) { return b.status === "DONE" ? "ok" : b.status === "ERROR" 
 
 // ------------------------------------------------------------------ Liste links
 // Filter wie in der App: Schlagwort, Person, nur mit offenen Aufgaben (bleibt bis zum Neuladen)
-const LF = {tag: "", person: "", open: false};
+const LF = {tag: "", person: "", open: false, folder: ""};
 let lastFilters = "";
 function uniq(list) { const m = new Map(); for (const x of list) { const k = (x || "").trim(); if (k && !m.has(k.toLowerCase())) m.set(k.toLowerCase(), k); } return [...m.values()].sort((a, b) => a.localeCompare(b, "de")); }
 function renderFilters() {
   const all = S.meetings, tags = uniq(all.flatMap(b => b.tags || [])), people = uniq(all.flatMap(b => b.people || []));
   const sel = (id, label, opts, cur) => opts.length ? `<select id="${id}" onchange="LF.${id === "fTag" ? "tag" : "person"}=this.value;renderList()">
       <option value="">${esc(label)}</option>${opts.map(o => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : "";
-  const html = all.length < 2 ? "" : sel("fTag", T("Alle Schlagworte"), tags, LF.tag) + sel("fPerson", T("Alle Personen"), people, LF.person) +
+  const html = all.length < 2 ? "" : sel("fTag", T("Alle Schlagworte"), tags, LF.tag) + sel("fPerson", T("Alle Personen"), people, LF.person) + folderFilter() +
     `<label><input type="checkbox" ${LF.open ? "checked" : ""} onchange="LF.open=this.checked;renderList()">${T("Offene Aufgaben")}</label>`;
   if (html !== lastFilters) { $("#filters").innerHTML = html; lastFilters = html; }
 }
@@ -403,6 +469,7 @@ function passes(b) {
   if (LF.tag && !(b.tags || []).some(t => t.toLowerCase() === LF.tag.toLowerCase())) return false;
   if (LF.person && !(b.people || []).some(p => p.toLowerCase() === LF.person.toLowerCase())) return false;
   if (LF.open && !b.openTasks) return false;
+  if (LF.folder && (b.folderId || "") !== (LF.folder === "-" ? "" : LF.folder)) return false;
   return true;
 }
 function renderList() {
@@ -420,7 +487,7 @@ function renderList() {
     html += `<button class="item ${b.id === sel ? "sel" : ""}" onclick="select('${b.id}')">
       <div class="t">${esc(b.title || "Besprechung")}</div>
       ${(b.tags || []).length ? `<div class="s">${b.tags.slice(0, 3).map(t => `<span class="tagm">#${esc(t)}</span>`).join("")}</div>` : ""}
-      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div></button>`;
+      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.kind === "note" ? "🗣️ " : ""}${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div></button>`;
   }
   $("#list").innerHTML = html;
 }
@@ -496,6 +563,10 @@ function renderHome() {
       <div style="margin-top:14px"><button class="btn primary" onclick="pickFile()">Datei auswählen</button></div>
     </div>
     <div class="ways">
+      <div class="way" id="wayNote"><div class="ic">🗣️</div><b>${T("Notiz einsprechen")}</b><p>${T("Kurz einsprechen, sofort dokumentiert: Pflegebericht, Verlaufsvermerk, Verlaufsnotiz oder Aktennotiz je nach Branche, mit Aufgaben.")}</p>
+        <button class="btn small" onclick="noteDialog()">${T("Notiz einsprechen")}</button></div>
+      <div class="way" id="wayFolders"><div class="ic">📁</div><b>${T("Ordner")}</b><p>${T("Alles je Klient, Patient, Gremium oder Projekt: Einträge, offene Aufgaben und Verlauf als PDF oder Word.")}</p>
+        <button class="btn small" onclick="openFolders()">${T("Ordner öffnen")}</button></div>
       <div class="way"><div class="ic">🎙️</div><b>Am PC aufnehmen</b><p>Mit dem Mikrofon des PCs oder einem Konferenzmikrofon. Danach wertet der PC sofort aus.</p>
         <button class="btn small" onclick="startRecording()">Aufnahme starten</button></div>
       <div class="way"><div class="ic">📱</div><b>Vom Handy</b><p>In der App bei der Aufnahme „Am PC auswerten“ tippen und per Quick Share oder USB-Kabel schicken.</p>
@@ -586,6 +657,7 @@ function renderMeeting() {
           ${statusChip(b)}
         </div>
       </div>
+      <button class="btn ghost small" id="btnFolder" onclick="moveDialog('${m.id}')" title="${T("In Ordner verschieben")}">📁 ${esc(folderName(b.folderId) || T("Ordner"))}</button>
       <button class="btn ghost small" onclick="delMeeting()" title="Löschen">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg></button>
     </div>
@@ -623,6 +695,7 @@ function renderSetup(m) {
     <div class="row"><button class="btn primary" ${ready ? "" : "disabled"} onclick="processNow()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.9H22l-6 4.6 2.3 7L12 16l-6.3 4.5 2.3-7-6-4.6h7.6z"/></svg>
       Protokoll erstellen</button>
+      ${ready && m.brief.kind !== "note" ? `<button class="btn small" id="btnAsNote" onclick="asNote('${m.id}')" title="${T("Als Sprachnotiz dokumentieren")}">🗣️ ${T("Als Sprachnotiz dokumentieren")}</button>` : ""}
       <span class="muted">${ready ? "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer." : "Bitte zuerst die KI einrichten."}</span></div>
     ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:16px"></audio>` : ""}
   </div>`;
@@ -659,7 +732,7 @@ function renderResult(m) {
         <h3>Beschlüsse${editMark(s.decisionsEdited)}</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
         <h3>Offene Punkte${editMark(s.openPointsEdited)}</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
         ${markedHtml(m)}${notesHtml(m)}
-        ${followHtml(m)}</div>`;
+        ${followHtml(m)}${guestHtml(m)}</div>`;
     }
   } else if (tab === "aufgaben") content = tasksHtml(m);
   else if (tab === "transkript") content = transcriptHtml(m);
@@ -772,6 +845,25 @@ function followHtml(m) {
   return `<h3>Stand offener Aufgaben aus früheren Besprechungen</h3><ul>${f.map(x => `<li>${esc(x.text)} <span class="chip ${x.done ? "ok" : ""}">${x.done ? "erledigt" : "offen"}</span></li>`).join("")}</ul>`;
 }
 
+// Kurzfassung für Gäste in ihrer Sprache (gaeste.py): vorhandene Fassungen und Knopf je fehlender Sprache
+function langName(c) { const x = langOpts(false).find(([k]) => k === c); return x ? x[1] : c; }
+function guestHtml(m) {
+  const have = (m.versions || []).filter(v => v.kind === "gaeste");
+  const missing = m.guestMissing || [], pending = m.guestPending || [], less = m.guestLessAccurate || [];
+  if (!have.length && !missing.length) return "";
+  const vless = m.guestVersionLessAccurate || [];
+  const mark = c => less.includes(c) ? " " + T("(ungenauer)") : "", vmark = c => vless.includes(c) ? " " + T("(ungenauer)") : "";
+  return `<h3>${T("Kurzfassung für Gäste")}</h3>
+    ${have.map(v => `<div class="guest" id="guest_${esc(v.lang)}"><b>${T("Kurzfassung auf")} ${esc(T(langName(v.lang)))}${vmark(v.lang)}</b><pre style="white-space:pre-wrap;font:inherit;margin:6px 0 12px">${esc(v.text)}</pre></div>`).join("")}
+    ${missing.length ? `<p class="hint">${T("In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:")}</p><div class="row">${missing.map(c => `<button class="btn small" id="guestBtn_${esc(c)}" ${pending.includes(c) || m.status !== "DONE" ? "disabled" : ""} onclick="guestSummary('${esc(c)}')">${T("Kurzfassung erstellen:")} ${esc(T(langName(c)))}${mark(c)}</button>`).join("")}</div>` : ""}`;
+}
+async function guestSummary(lang) {
+  const r = await api(`/api/meeting/${M.id}/guest-summary`, {lang});
+  if (r && r.error) return toast(r.error);
+  toast(T("Kurzfassung wird erstellt …"));
+  M = await api(`/api/meeting/${M.id}`); render();
+}
+
 function tasksHtml(m) {
   const add = `<div class="row" style="margin-top:12px"><button class="btn small" onclick="editTask(null)">+ Aufgabe hinzufügen</button></div>`;
   if (!(m.tasks || []).length) return `<div class="empty">Keine Aufgaben erkannt.</div>` + add;
@@ -872,7 +964,7 @@ async function stopRec() {
   if (j.id) {
     if (title.trim()) await api(`/api/meeting/${j.id}/update`, {title});
     $("#main").innerHTML = ""; lastMain = ""; sel = j.id; M = null; await refresh();
-    if (j.processing) toast("Wird ausgewertet …");
+    if (j.processing || j.note) toast(T(j.note ? "Notiz wird dokumentiert …" : "Wird ausgewertet …"));
     else if (S.models.ready && j.seconds) { cfg = {}; setupForm(M); }
   }
 }
@@ -887,7 +979,7 @@ function regenerate() {
   modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
     <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
     <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
-    <div class="field"><label>Besprechungssprache</label><select id="rgLang">${[["de", "Deutsch"], ["en", "Englisch"]].map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="field"><label>Besprechungssprache</label><select id="rgLang">${langOpts(false).map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     ${hasEdits(M) ? `<label class="row" style="margin-bottom:8px"><input type="checkbox" id="rgKeep" checked> Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)</label>` : ""}
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
     <div class="row"><span class="spacer"></span><button class="btn" onclick="closeModal()">Abbrechen</button>
@@ -1180,7 +1272,11 @@ async function openSettings() {
   modal(`<h2>Einstellungen</h2>
     <div class="grid2">
       <div class="field"><label>Sprache der Oberfläche</label><select id="stUiLang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<option value="${k}" ${(st.uiLanguage || "de") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-      <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${[["de", "Deutsch"], ["en", "Englisch"], ["auto", "Automatisch erkennen"]].map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${langOpts(true).map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label><input type="checkbox" id="stGuest" ${st.guestSummary !== false ? "checked" : ""}> Kurzfassung für Gäste in ihrer Sprache</label>
+        <span class="hint">Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Englisch, Französisch, Spanisch und Portugiesisch schreibt die KI zuverlässig; weitere Sprachen sind als „ungenauer“ gekennzeichnet. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll und alle Sprachen „ungenauer“.</span></div>
+      <div class="field"><label><input type="checkbox" id="stProtoOrig" ${st.protocolOriginal ? "checked" : ""}> Protokoll in der Originalsprache</label>
+        <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.</span></div>
     </div>
     <div class="field"><label>KI-Qualität</label>
       <span class="hint" style="display:block;margin-bottom:6px">Erkannt: ${esc(md.hardware)}. ${md.onGpu ? "Das Protokoll wird auf der Grafikkarte erstellt (schnell)." : "Das Protokoll wird auf dem Prozessor erstellt."} „empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.</span>
@@ -1301,7 +1397,7 @@ async function saveSettings(confirmed) {
     ownName: $("#stOwn").value.trim(),
     trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, exportEvidence: $("#stEvidence").checked,
     redactOnSave: $("#stRedactSave").checked, redactDeleteAudio: $("#stRedactAudio").checked,
-    alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, uiLanguage: $("#stUiLang").value,
+    alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, protocolOriginal: $("#stProtoOrig").checked, guestSummary: $("#stGuest").checked, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
 }
@@ -1544,6 +1640,167 @@ async function importPack(inp) {
 async function exportTemplates() {
   try { const r = await api("/api/templates/export", {}); toast(T("Datei erstellt.") + " " + r.path, 5000); } catch (e) { toast(e.message); }
 }
+
+// ------------------------------------------------------------------ Ordner und Sprachnotizen (notizserver.py)
+const FOLDER_ICON = {klient: "🧑", patient: "🩺", gremium: "👥", projekt: "📌", sonstig: "📁"};
+let lastNoteFolder = "", folderView = null, folderArchived = false;
+function folderName(id) { const f = ((S && S.folders) || []).find(x => x.id === id); return f ? f.name : ""; }
+function folderFilter() {
+  const fs = (S.folders || []).filter(f => !f.archived || f.id === LF.folder);
+  if (!fs.length) return "";
+  return `<select id="fFolder" onchange="LF.folder=this.value;renderList()"><option value="">${esc(T("Alle Ordner"))}</option>
+    <option value="-" ${LF.folder === "-" ? "selected" : ""}>${esc(T("Ohne Ordner"))}</option>
+    ${fs.map(f => `<option value="${esc(f.id)}" ${f.id === LF.folder ? "selected" : ""}>${FOLDER_ICON[f.type] || "📁"} ${esc(f.name)}</option>`).join("")}</select>`;
+}
+async function folderTypes() { if (!window._ftypes) window._ftypes = (await api("/api/folders")).types; return window._ftypes; }
+function folderOptions(cur, withNone) {
+  return (withNone ? `<option value="">${esc(T("Ohne Ordner"))}</option>` : "") + (S.folders || []).filter(f => !f.archived || f.id === cur)
+    .map(f => `<option value="${esc(f.id)}" ${f.id === cur ? "selected" : ""}>${FOLDER_ICON[f.type] || "📁"} ${esc(f.name)}</option>`).join("");
+}
+async function noteDialog(folderId) {
+  if (S.recorder.active) return toast(T("Es läuft bereits eine Aufnahme."));
+  const cur = folderId !== undefined ? folderId : (folderName(lastNoteFolder) ? lastNoteFolder : "");
+  let types;
+  try { types = await folderTypes(); } catch (e) { return toast(e.message); }
+  modal(`<h2 style="margin-top:0">${T("Notiz einsprechen")}</h2>
+    <p class="muted" style="margin-top:-6px">${T("Nach dem Beenden wird die Notiz sofort dokumentiert, ohne Sprechererkennung.")}</p>
+    <div class="field"><label>${T("Ordner")}</label><select id="noteFolder">${folderOptions(cur, true)}</select></div>
+    <details id="noteNew"><summary>${T("Neuer Ordner")}</summary>
+      <div class="grid2" style="margin-top:8px"><div class="field"><label>${T("Name")}</label><input type="text" id="newFolderName" placeholder="${T("z. B. Frau Meier")}"></div>
+      <div class="field"><label>${T("Art")}</label><select id="newFolderType">${types.map(t => `<option value="${t.id}">${esc(T(t.label))}</option>`).join("")}</select></div></div></details>
+    <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" onclick="closeModal()">${T("Abbrechen")}</button>
+      <button class="btn primary" id="noteGo" onclick="startNote()">🎙️ ${T("Aufnahme starten")}</button></div>`);
+}
+async function startNote() {
+  let fid = ($("#noteFolder") || {}).value || "";
+  const nn = (($("#newFolderName") || {}).value || "").trim();
+  try {
+    if (nn) { const f = await api("/api/folders/create", {name: nn, type: $("#newFolderType").value}); fid = f.id; }
+    const j = await api("/api/note/start", {folderId: fid});
+    lastNoteFolder = fid; closeModal(); sel = j.id; await refresh();
+  } catch (e) { toast(e.message, 6000); }
+}
+async function asNote(id) {
+  try { await api("/api/note/from-meeting", {id}); M = null; await refresh(); toast(T("Notiz wird dokumentiert …")); } catch (e) { toast(e.message); }
+}
+function moveDialog(id, back) {
+  const b = S.meetings.find(x => x.id === id) || {};
+  modal(`<h2 style="margin-top:0">${T("In Ordner verschieben")}</h2>
+    <div class="field"><label>${T("Ordner")}</label><select id="moveFolder">${folderOptions(b.folderId || "", true)}</select></div>
+    <div class="row" style="margin-top:12px"><button class="btn small" onclick="folderEdit()">${T("Neuer Ordner")}</button><span class="spacer"></span>
+      <button class="btn" onclick="closeModal()">${T("Abbrechen")}</button>
+      <button class="btn primary" id="moveGo" onclick="doMove('${id}','${back || ""}')">${T("Verschieben")}</button></div>`);
+}
+async function doMove(id, back) {
+  try { await api(`/api/meeting/${id}/folder`, {folderId: $("#moveFolder").value}); closeModal(); M = null; await refresh(); if (back) openFolder(back); }
+  catch (e) { toast(e.message); }
+}
+async function openFolders() {
+  folderView = null;
+  let d;
+  try { d = await api("/api/folders"); } catch (e) { return toast(e.message); }
+  window._ftypes = d.types;
+  const fs = d.folders.filter(f => folderArchived || !f.archived);
+  modal(`<h2 style="margin-top:0">${T("Ordner")}</h2>
+    <div class="row"><label><input type="checkbox" ${folderArchived ? "checked" : ""} onchange="folderArchived=this.checked;openFolders()"> ${T("Archivierte zeigen")}</label>
+      <span class="spacer"></span><button class="btn small" id="folderCreate" onclick="folderEdit()">＋ ${T("Neuer Ordner")}</button></div>
+    <div style="max-height:52vh;overflow:auto;margin-top:8px" id="folderList">
+    ${fs.length ? fs.map(f => `<button class="item" data-folder="${esc(f.name)}" onclick="openFolder('${f.id}')"><div class="t">${FOLDER_ICON[f.type] || "📁"} ${esc(f.name)}${f.archived ? ` <span class="chip">${T("archiviert")}</span>` : ""}</div>
+      <div class="s">${esc(T(f.typeLabel))} · ${f.count} ${T(f.count === 1 ? "Eintrag" : "Einträge")}${f.openTasks ? ` · ${f.openTasks} ${T("offene Aufgaben")}` : ""}</div></button>`).join("")
+      : `<div class="empty">${T("Noch keine Ordner. Lege einen an oder sprich eine Notiz ein.")}</div>`}</div>
+    <div class="row" style="margin-top:12px"><button class="btn small" id="trashOpen" onclick="openTrash()">🗑️ ${T("Papierkorb")} (${d.trash.length})</button>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">${T("Schließen")}</button></div>`);
+}
+async function folderEdit(id) {
+  let types;
+  try { types = await folderTypes(); } catch (e) { return toast(e.message); }
+  const f = id ? (S.folders || []).find(x => x.id === id) || {name: "", type: "klient"} : {name: "", type: "klient"};
+  modal(`<h2 style="margin-top:0">${T(id ? "Ordner umbenennen" : "Neuer Ordner")}</h2>
+    <div class="field"><label>${T("Name")}</label><input type="text" id="folderName" value="${esc(f.name)}" placeholder="${T("z. B. Frau Meier")}"></div>
+    <div class="field"><label>${T("Art")}</label><select id="folderType">${types.map(t => `<option value="${t.id}" ${t.id === f.type ? "selected" : ""}>${esc(T(t.label))}</option>`).join("")}</select></div>
+    <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" onclick="${id ? `openFolder('${id}')` : "openFolders()"}">${T("Abbrechen")}</button>
+      <button class="btn primary" id="folderSave" onclick="folderSave('${id || ""}')">${T("Speichern")}</button></div>`);
+  setTimeout(() => { const e = $("#folderName"); if (e) e.focus(); }, 30);
+}
+async function folderSave(id) {
+  const name = $("#folderName").value.trim(), type = $("#folderType").value;
+  if (!name) return toast(T("Bitte einen Namen eingeben."));
+  try {
+    const f = id ? await api(`/api/folder/${id}/update`, {name, type}) : await api("/api/folders/create", {name, type});
+    await refresh(); openFolder(f.id);
+  } catch (e) { toast(e.message); }
+}
+async function openFolder(id) {
+  let d;
+  try { d = await api(`/api/folder/${id}`); } catch (e) { return toast(e.message); }
+  folderView = id;
+  const f = d.folder;
+  modal(`<div class="row"><button class="btn ghost small" onclick="openFolders()">◀ ${T("Ordner")}</button><span class="spacer"></span>
+      <button class="btn small" id="folderNote" onclick="noteDialog('${id}')">🗣️ ${T("Notiz einsprechen")}</button></div>
+    <h2 style="margin:8px 0 2px">${FOLDER_ICON[f.type] || "📁"} ${esc(f.name)}</h2>
+    <div class="muted" style="font-size:13px">${esc(T(f.typeLabel))} · ${d.entries.length} ${T(d.entries.length === 1 ? "Eintrag" : "Einträge")}${f.archived ? " · " + T("archiviert") : ""}</div>
+    <div style="max-height:46vh;overflow:auto;margin-top:8px">
+    ${d.openTasks.length ? `<h3 style="margin:10px 0 6px">${T("Offene Aufgaben")} (${d.openTasks.length})</h3><ul style="margin:0" id="folderTasks">${d.openTasks.map(t =>
+      `<li><label><input type="checkbox" onchange="folderTaskDone('${t.meetingId}','${esc(t.taskId)}','${id}')"> ${esc(t.text)}</label> <span class="muted" style="font-size:12.5px">(${esc(t.owner)}${t.due ? " · " + esc(t.due) : ""} · ${esc(t.meetingTitle)})</span></li>`).join("")}</ul>` : ""}
+    <h3 style="margin:14px 0 6px">${T("Einträge")}</h3>
+    <div id="folderEntries">${d.entries.length ? d.entries.map(e => `<div class="row" style="border-bottom:1px solid #e5e7eb;padding:6px 0">
+      <button class="item" style="flex:1" data-entry="${e.id}" onclick="closeModal();select('${e.id}')"><div class="t">${e.kind === "note" ? "🗣️ " : ""}${esc(e.title)}</div>
+        <div class="s">${fmtDate(e.createdAt)}${e.templateLabel ? " · " + esc(e.templateLabel) : ""}${e.overview ? " · " + esc(e.overview.slice(0, 140)) : ""}</div></button>
+      <button class="btn ghost small" title="${T("In Ordner verschieben")}" onclick="moveDialog('${e.id}','${id}')">↪</button></div>`).join("")
+      : `<div class="empty">${T("Noch keine Einträge in diesem Ordner.")}</div>`}</div></div>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      <button class="btn small" id="folderPdf" onclick="folderExport('${id}','pdf')">📄 ${T("Verlauf als PDF")}</button>
+      <button class="btn small" id="folderDocx" onclick="folderExport('${id}','docx')">📝 ${T("Verlauf als Word")}</button>
+      <button class="btn small" id="folderPkg" onclick="folderExport('${id}','protokoll')">📦 ${T("Alle als .protokoll")}</button>
+      <span class="spacer"></span>
+      <button class="btn ghost small" onclick="folderEdit('${id}')">${T("Umbenennen")}</button>
+      <button class="btn ghost small" onclick="folderArchive('${id}',${!f.archived})">${T(f.archived ? "Aus dem Archiv holen" : "Archivieren")}</button>
+      <button class="btn ghost small" id="folderDelete" onclick="folderDelete('${id}')">${T("Löschen")}</button></div>`);
+}
+async function folderTaskDone(mid, tid, fid) {
+  try { await api(`/api/meeting/${mid}/update`, {taskDone: {[tid]: true}}); } catch (e) { toast(e.message); }
+  openFolder(fid);
+}
+async function folderExport(id, format) {
+  try {
+    const r = await api(`/api/folder/${id}/export`, {format});
+    toast(r.files.length ? T("Datei erstellt.") + " " + r.folder : T("Keine Einträge zum Exportieren."), 6000);
+  } catch (e) { toast(e.message); }
+}
+async function folderArchive(id, archived) {
+  try { await api(`/api/folder/${id}/update`, {archived}); await refresh(); openFolder(id); } catch (e) { toast(e.message); }
+}
+function folderDelete(id) {
+  const f = (S.folders || []).find(x => x.id === id) || {name: ""};
+  const n = S.meetings.filter(b => b.folderId === id).length;
+  modal(`<h2 style="margin-top:0">${T("Ordner löschen?")}</h2>
+    <p>${esc(f.name)}: ${n} ${T(n === 1 ? "Eintrag" : "Einträge")} ${T("kommen in den Papierkorb und werden nach 30 Tagen endgültig gelöscht.")}</p>
+    <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" onclick="openFolder('${id}')">${T("Abbrechen")}</button>
+      <button class="btn primary" id="folderDeleteConfirm" style="background:#B91C1C" onclick="folderDeleteNow('${id}')">${T("Löschen")}</button></div>`);
+}
+async function folderDeleteNow(id) {
+  try {
+    await api(`/api/folder/${id}/delete`, {});
+    if (sel && S.meetings.some(b => b.id === sel && b.folderId === id)) { sel = null; M = null; }
+    if (LF.folder === id) LF.folder = "";
+    await refresh(); openFolders();
+  } catch (e) { toast(e.message); }
+}
+async function openTrash() {
+  let d;
+  try { d = await api("/api/folders"); } catch (e) { return toast(e.message); }
+  modal(`<div class="row"><button class="btn ghost small" onclick="openFolders()">◀ ${T("Ordner")}</button></div>
+    <h2 style="margin:8px 0 2px">${T("Papierkorb")}</h2>
+    <p class="muted" style="margin-top:0;font-size:13px">${T("Einträge werden nach 30 Tagen endgültig gelöscht.")}</p>
+    <div style="max-height:50vh;overflow:auto" id="trashList">${d.trash.length ? d.trash.map(t => `<div class="row" style="padding:6px 0;border-bottom:1px solid #e5e7eb">
+      <div style="flex:1"><b>${esc(t.title)}</b><div class="muted" style="font-size:12.5px">${t.folderName ? esc(t.folderName) + " · " : ""}${T("gelöscht am")} ${fmtDate(t.trashedAt)}</div></div>
+      <button class="btn small" onclick="trashAct('restore','${t.id}')">${T("Wiederherstellen")}</button>
+      <button class="btn ghost small" onclick="trashAct('delete','${t.id}')">${T("Endgültig löschen")}</button></div>`).join("") : `<div class="empty">${T("Der Papierkorb ist leer.")}</div>`}</div>
+    <div class="row" style="margin-top:12px">${d.trash.length ? `<button class="btn ghost small" onclick="trashEmpty()">${T("Papierkorb leeren")}</button>` : ""}
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">${T("Schließen")}</button></div>`);
+}
+async function trashAct(a, id) { try { await api(`/api/trash/${a}`, {id}); await refresh(); openTrash(); } catch (e) { toast(e.message); } }
+async function trashEmpty() { if (!confirm(T("Alle Einträge im Papierkorb endgültig löschen?"))) return; try { await api("/api/trash/empty", {}); openTrash(); } catch (e) { toast(e.message); } }
 
 // Ziehen und Ablegen überall im Fenster
 let dragDepth = 0;

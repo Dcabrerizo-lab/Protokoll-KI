@@ -275,10 +275,13 @@ class Meeting:
     chair: str = ""
     minute_taker: str = ""
     imported_from: str | None = None
+    imported_at: int = 0                      # Zeitpunkt des Imports (ms, nur bei Importen): Beginn der Löschfrist
     custom_template_id: str | None = None     # eigene Vorlage (templates.py); unbekannt = template
     template_chosen: bool = False             # Vorlage ausdrücklich gewählt (keine automatische Wahl)
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
-    language: str = ""                        # Besprechungssprache "de"/"en"/"auto"; leer = aus Paket/Einstellungen
+    language: str = ""                        # Besprechungssprache ("de", "en", "tr" …, "auto"); leer = aus Paket/Einstellungen
+    protocol_language: str = ""               # Protokollsprache weiterer Sprachen ("de" oder Originalsprache; "" = wie language)
+    spoken_languages: list[str] = field(default_factory=list)   # Sprachwechsel: alle erkannten Sprachen, sonst leer
     highlights: list[float] = field(default_factory=list)   # markierte Stellen (Sekunden ab Beginn)
     notes: list[MeetingNote] = field(default_factory=list)  # Notizen und Fotos (Kontext fürs Protokoll)
     phone_call: bool = False                                 # Telefonat (Lautsprecher/Anrufaufnahme)
@@ -292,6 +295,12 @@ class Meeting:
     consent_noted: bool = False                            # Aufnahme-Hinweis bestätigt: Einwilligungsvermerk
     redacted: bool = False                                 # beim Speichern geschwärzt (saveredact.py, wie Model.kt)
     evidence: dict | None = None                           # Belege je Satz (belege.py), None = nicht berechnet
+    kind: str = "meeting"                                  # "meeting" oder "note" (Sprachnotiz, notiz.py)
+    folder_id: str = ""                                    # Ordner (notiz.py), "" = keiner
+
+    @property
+    def is_note(self) -> bool:
+        return self.kind == "note"
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -367,7 +376,8 @@ def template_key(m: Meeting) -> str:
 
 
 def matches_filter(m: Meeting, tag: str | None = None, template: str | None = None, person: str | None = None,
-                   period: str = "ALL", open_tasks: bool = False, now_ms: int | None = None) -> bool:
+                   period: str = "ALL", open_tasks: bool = False, now_ms: int | None = None,
+                   folder: str | None = None) -> bool:
     """Filter der Besprechungsliste (alle gesetzten Bedingungen müssen zutreffen)."""
     import time
     if tag and not any(t.lower() == tag.lower() for t in m.tags):
@@ -382,6 +392,8 @@ def matches_filter(m: Meeting, tag: str | None = None, template: str | None = No
         return False
     if open_tasks and not any(not t.done for t in m.tasks):
         return False
+    if folder is not None and m.folder_id != folder:     # Ordner ("" = ohne Ordner), wie MeetingFilter.kt
+        return False
     return True
 
 
@@ -391,6 +403,10 @@ def meeting_to_json(m: Meeting) -> dict:
     out = _meeting_json(m)
     if m.language:                      # fehlt = Deutsch (wie Model.kt), leer = aus Paket/Einstellungen
         out["language"] = m.language
+    if m.protocol_language:             # wie Model.kt: nur, wenn gesetzt
+        out["protocolLanguage"] = m.protocol_language
+    if m.spoken_languages:
+        out["spokenLanguages"] = list(m.spoken_languages)
     if m.versions:                      # fehlt = keine weiteren Fassungen (ältere Dateien bleiben gleich)
         out["versions"] = [version_to_json(v) for v in m.versions]
     # neue Felder nur, wenn gesetzt: ältere Dateien bleiben Byte für Byte gleich
@@ -413,6 +429,10 @@ def meeting_to_json(m: Meeting) -> dict:
         out["redacted"] = True
     if m.evidence:                      # Belege je Satz (belege.py): neues Feld am Ende, nur wenn vorhanden
         out["belege"] = m.evidence
+    if m.kind != "meeting":             # Sprachnotiz und Ordner nur, wenn nicht Standard (wie Model.kt)
+        out["kind"] = m.kind
+    if m.folder_id:
+        out["folderId"] = m.folder_id
     return out
 
 
@@ -426,6 +446,7 @@ def _meeting_json(m: Meeting) -> dict:
         "audioDeleted": m.audio_deleted, "template": m.template,
         "location": m.location, "chair": m.chair, "minuteTaker": m.minute_taker,
         "importedFrom": m.imported_from,
+        **({"importedAt": m.imported_at} if m.imported_at > 0 else {}),
         "customTemplateId": m.custom_template_id,
         "templateChosen": m.template_chosen,
         "templateAuto": m.template_auto,
@@ -522,10 +543,13 @@ def meeting_from_json(o: dict) -> Meeting:
         chair=str(o.get("chair") or ""),
         minute_taker=str(o.get("minuteTaker") or ""),
         imported_from=o.get("importedFrom"),
+        imported_at=int(o.get("importedAt") or 0),
         custom_template_id=(str(o.get("customTemplateId")).strip() or None) if o.get("customTemplateId") else None,
         template_chosen=bool(o.get("templateChosen")),
         template_auto=bool(o.get("templateAuto")),
         language=str(o.get("language") or ""),
+        protocol_language=str(o.get("protocolLanguage") or ""),
+        spoken_languages=[str(x) for x in (o.get("spokenLanguages") or []) if x],
         highlights=_floats(o.get("highlights")),
         notes=notes_from_json(o.get("notes")),
         phone_call=bool(o.get("phoneCall")),
@@ -534,6 +558,8 @@ def meeting_from_json(o: dict) -> Meeting:
         consent_noted=bool(o.get("consentNoted")),
         redacted=bool(o.get("redacted")),
         evidence=o["belege"] if isinstance(o.get("belege"), dict) else None,
+        kind="note" if o.get("kind") == "note" else "meeting",
+        folder_id=str(o.get("folderId") or "").strip(),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

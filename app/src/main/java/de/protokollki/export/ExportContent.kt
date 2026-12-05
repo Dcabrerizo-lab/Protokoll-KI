@@ -113,9 +113,17 @@ internal fun participants(m: Meeting): List<String> {
     return names.filter { it.isNotBlank() }.distinct()
 }
 
+/** Gebietsschema für Datumsangaben im Export (Englisch britisch, Arabisch mit lateinischen Ziffern). */
+internal fun exportLocale(lang: Lang): Locale = when (lang) {
+    Lang.DE -> Locale.GERMANY
+    Lang.EN -> Locale.UK
+    Lang.AR -> Locale.forLanguageTag("ar-u-nu-latn")
+    else -> lang.locale
+}
+
 internal fun formatDate(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
-    if (lang == Lang.EN) {
-        val f = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.UK)
+    if (lang != Lang.DE) {
+        val f = SimpleDateFormat("d MMM yyyy, HH:mm", exportLocale(lang))
         f.timeZone = tz
         return f.format(Date(epochMs))
     }
@@ -127,7 +135,7 @@ internal fun formatDate(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lan
 /** Dauer lesbar: „45 Sek.“, „12 Min.“, „1 Std. 5 Min.“ (englisch „45 sec“, „12 min“, „1 h 5 min“). */
 internal fun formatDuration(sec: Float, lang: Lang = Lang.DE): String {
     val total = if (sec.isNaN() || sec < 0f) 0 else Math.round(sec)
-    val en = lang == Lang.EN
+    val en = lang != Lang.DE   // andere Sprachen: internationale Kurzformen wie im Englischen
     if (total < 60) return if (en) "$total sec" else "$total Sek."
     val h = total / 3600
     val min = (total % 3600) / 60
@@ -177,7 +185,7 @@ internal fun followUpRows(m: Meeting, lang: Lang = Lang.DE): List<List<String>> 
 
 /** „01.01.1970“ (englisch „1 Jan 1970“) */
 internal fun formatDay(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
-    val f = if (lang == Lang.EN) SimpleDateFormat("d MMM yyyy", Locale.UK) else SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+    val f = if (lang != Lang.DE) SimpleDateFormat("d MMM yyyy", exportLocale(lang)) else SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
     f.timeZone = tz
     return f.format(Date(epochMs))
 }
@@ -187,7 +195,7 @@ internal fun formatTimeRange(epochMs: Long, durationSec: Float, tz: TimeZone = T
     val f = SimpleDateFormat("HH:mm", Locale.GERMANY)
     f.timeZone = tz
     val start = f.format(Date(epochMs))
-    val unit = if (lang == Lang.EN) "" else " Uhr"
+    val unit = if (lang != Lang.DE) "" else " Uhr"
     val dur = if (durationSec.isNaN() || durationSec < 60f) 0L else Math.round(durationSec.toDouble()) * 1000L
     return if (dur <= 0L) "$start$unit" else "$start – ${f.format(Date(epochMs + dur))}$unit"
 }
@@ -421,6 +429,7 @@ private fun buildPlainBlocks(
             open.forEach { b += Block.Bullet(it.trim()) }
 
             tasks()
+            b += guestBlocks(m)
         }
         ProtocolMode.WORT -> {
             tasks()
@@ -648,6 +657,26 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
 }
 
 // ------------------------------------------------------------------ weitere Fassungen
+
+/** Kurzfassungen für Gäste ([de.protokollki.engine.GuestSummary]) als eigene Abschnitte: „Özet · Türkçe“, darunter der Text. */
+internal fun guestBlocks(m: Meeting): List<Block> {
+    val out = mutableListOf<Block>()
+    for (v in m.versions.filter { it.kind == de.protokollki.engine.GuestSummary.KIND && it.text.isNotBlank() }.sortedBy { it.lang }) {
+        out += Block.Heading(de.protokollki.engine.GuestSummary.heading(v.lang))
+        for (raw in v.text.trim().split("\n")) {
+            val line = raw.trim()
+            if (line.isEmpty() || (line.startsWith("# ") && !line.startsWith("## "))) continue   // Titelzeile steht in der Überschrift
+            val num = MD_NUM.find(line)
+            out += when {
+                line.startsWith("#") -> Block.SubHeading(line.trimStart('#').trim())
+                line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> Block.Bullet(line.substring(2).trim())
+                num != null -> Block.Numbered(num.groupValues[1].toInt(), num.groupValues[2].trim())
+                else -> Block.Paragraph(line)
+            }
+        }
+    }
+    return out
+}
 
 /** Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ (wie pc/pkpc/export.py). */
 internal fun versionFileBase(m: Meeting, v: MeetingVersion): String =

@@ -40,6 +40,20 @@ object LlmVorlauf {
     private const val MIN_NEW_SEC = 20f
     private const val GROWTH = 0.4f
 
+    /**
+     * Sprachnotiz: schon ab dem ersten Live-Fenster (15–25 s) und danach in kürzeren Schritten. Notizen sind kurz
+     * und ohne Sprechererkennung billig; der Prompt-Anfang (Notiz-Regel, Kopfdaten) ist dann schon eingelesen.
+     */
+    private const val NOTE_FIRST_SEC = 12f
+    private const val NOTE_MIN_NEW_SEC = 12f
+
+    /** Jetzt einen Lauf beginnen? [covered] = erkanntes Audio, [lastSec] = Stand des letzten Laufs (0 = keiner). */
+    internal fun due(covered: Float, lastSec: Float, note: Boolean): Boolean {
+        val first = if (note) NOTE_FIRST_SEC else FIRST_SEC
+        val minNew = if (note) NOTE_MIN_NEW_SEC else MIN_NEW_SEC
+        return covered >= first && covered - lastSec >= maxOf(minNew, GROWTH * lastSec)
+    }
+
     /** Darüber entsteht das Protokoll meist abschnittsweise (8k-Kontext): kein Vorlauf mehr. */
     private const val MAX_SEC = 12 * 60f
 
@@ -177,7 +191,7 @@ object LlmVorlauf {
                 if (m.status != MeetingStatus.RECORDING) break
                 val covered = coveredSec(s.audioFile)
                 if (covered > MAX_SEC) break
-                if (covered < FIRST_SEC || covered - lastSec < maxOf(MIN_NEW_SEC, GROWTH * lastSec)) continue
+                if (!due(covered, lastSec, m.isNote)) continue
                 val why = blocked(context)
                 if (why != null) { Log.i(TAG, "pausiert: $why"); continue }
                 val n = runOnce(context, s, covered, expectTokens) ?: continue
@@ -220,6 +234,19 @@ object LlmVorlauf {
         return null
     }
 
+    /**
+     * Wo die Verarbeitung ihr Transkript NICHT aus den Live-Fenstern baut, passt ein Vorlauf-Prompt nicht zu ihrem:
+     * Grund oder null. Lärm: sie erkennt auf der entrauschten Fassung neu ([SpeechEnhancer]); Sprachen des
+     * Sprachpakets: anderes Erkennungsmodell; Hausserver: rechnet dort. (Fehlgriffe wären nur vergebene Rechenzeit,
+     * das Ergebnis bliebe gleich.)
+     */
+    internal fun mismatch(meeting: de.protokollki.data.Meeting, noisy: Boolean, houseServer: Boolean): String? = when {
+        Lang.needsPack(meeting.language) -> "Sprachpaket"
+        noisy -> "Lärm (Verarbeitung entrauscht)"
+        houseServer && !meeting.isNote -> "Hausserver"
+        else -> null
+    }
+
     /** Ein Lauf über die ersten [covered] Sekunden. Ergebnis: Prompt-Tokens (null = nichts eingelesen). */
     private fun runOnce(context: Context, s: Session, covered: Float, expectTokens: Int): Int? {
         val set = ModelManager.state.value.set
@@ -229,39 +256,59 @@ object LlmVorlauf {
         val live = LiveWords.load(s.audioFile, LiveWords.PARAKEET_MODEL) ?: return null
         val segments: List<de.protokollki.data.Segment>
         val speakers: List<Speaker>
+        val lang: Lang
         GrowingWavAudio(File(s.audioFile)).use { audio ->
             audio.refresh()
             val view = audio.limited((covered * SR).toInt())
             if (view.size < SR * 5) return null
+            val noisy = runCatching { SpeechEnhancer.needed(SpeechEnhancer.measure(view)) && SpeechEnhancer.available() }
+                .getOrDefault(false)
+            val house = de.protokollki.transfer.HouseServer.config.value?.enabled == true
+            mismatch(meeting, noisy, house)?.let { Log.i(TAG, "kein Vorlauf: $it"); return null }
             // Wie ProcessingService.transcribeWith, aber nur mit den Live-Fenstern und ohne Fach-Nachprüfung
             val language = meeting.language
             val transcriber = Transcriber(set, if (language == Lang.AUTO) "" else Lang.of(language).code, threads = 2)
                 .also { it.expectedSpeakers = meeting.expectedSpeakers }
-            val turns = transcriber.diarize(view, meeting.expectedSpeakers) { !s.stop }
-            if (s.stop) return null
-            val chunks = transcriber.planChunks(turns, view)
-            val count = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
-            val known = runCatching { VoiceProfiles.identify(context, s.meetingId, view, chunks) }.getOrDefault(emptyMap())
-            val all = (0 until count).map { known[it]?.let { p -> Speaker(it, p.name, p.id) } ?: Speaker(it, "Person ${it + 1}") }
+            val chunks: List<Transcriber.Turn>
+            val all: List<Speaker>
+            if (meeting.isNote) {
+                // Sprachnotiz: ein Sprecher, keine Sprechererkennung (wie die Verarbeitung)
+                chunks = transcriber.planChunks(emptyList(), view)
+                all = listOf(Speaker(0, de.protokollki.data.Signer.ownName.value.trim().ifEmpty { "Person 1" }))
+            } else {
+                val turns = transcriber.diarize(view, meeting.expectedSpeakers) { !s.stop }
+                if (s.stop) return null
+                chunks = transcriber.planChunks(turns, view)
+                val count = (chunks.maxOfOrNull { it.speaker } ?: 0) + 1
+                val known = runCatching { VoiceProfiles.identify(context, s.meetingId, view, chunks) }.getOrDefault(emptyMap())
+                all = (0 until count).map { known[it]?.let { p -> Speaker(it, p.name, p.id) } ?: Speaker(it, "Person ${it + 1}") }
+            }
             val vocab = (ProcessingService.participantTerms(meeting.participants) + Vocabulary.terms()).distinct()
             transcriber.names = vocab
             transcriber.live = LiveWords.Lookup(live)
             transcriber.liveOnly = true
             val raw = transcriber.transcribe(view, chunks) { _, _, _ -> !s.stop }
             if (s.stop || raw.isEmpty()) return null
-            val lang = if (language == Lang.AUTO) LanguageDetect.detect(raw.take(60).joinToString(" ") { it.text }) ?: Lang.DE
+            lang = if (language == Lang.AUTO) LanguageDetect.detect(raw.take(60).joinToString(" ") { it.text }) ?: Lang.DE
             else Lang.of(language)
             val domain = if (lang == Lang.DE) Vocabulary.domainTerms() else emptyList()
             segments = ProcessingService.correctTranscript(raw, lang, vocab, domain)
-            speakers = ProcessingService.nameSpeakers(segments, all, meeting.participants, lang)
-            if (lang.code != meeting.language) {
-                // Sprache wie nach der Erkennung (nur für den Prompt, die Besprechung bleibt unverändert)
-                return prefill(context, s, meeting.copy(language = lang.code, segments = segments, speakers = speakers),
-                    set, covered, expectTokens, t0)
-            }
+            speakers = ProcessingService.nameSpeakers(segments, all, meeting.participants, lang, meeting.isNote)
         }
-        return prefill(context, s, meeting.copy(segments = segments, speakers = speakers), set, covered, expectTokens, t0)
+        return prefill(context, s, vorlaufMeeting(meeting, lang, segments, speakers,
+            AppSettings.state.value.protocolOriginal), set, covered, expectTokens, t0)
     }
+
+    /**
+     * Besprechung, wie die Verarbeitung sie dem Protokoll übergibt: erkannte Sprache und daraus folgende
+     * Protokollsprache ([ProtocolLanguage.decide]), Transkript und Sprecher. Nur für den Prompt, gespeichert
+     * wird nichts.
+     */
+    internal fun vorlaufMeeting(
+        meeting: de.protokollki.data.Meeting, lang: Lang, segments: List<de.protokollki.data.Segment>,
+        speakers: List<Speaker>, protocolOriginal: Boolean,
+    ) = meeting.copy(language = lang.code, protocolLanguage = ProtocolLanguage.decide(lang, protocolOriginal),
+        spokenLanguages = emptyList(), segments = segments, speakers = speakers)
 
     private fun prefill(
         context: Context, s: Session, partial: de.protokollki.data.Meeting, set: ModelSet, covered: Float,

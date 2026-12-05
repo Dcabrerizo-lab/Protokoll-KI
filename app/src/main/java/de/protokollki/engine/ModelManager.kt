@@ -17,8 +17,6 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class ModelState(
     val set: ModelSet,
@@ -93,7 +91,10 @@ object ModelManager {
      * „Fachbegriffe genauer“ bleibt, solange es in den Einstellungen eingeschaltet ist.
      */
     fun deleteUnused() {
-        val files = filesOf(_state.value.set) + if (AppSettings.state.value.fachGenauer) listOf(ModelCatalog.fach) else emptyList()
+        // Sprachpaket (Türkisch, Arabisch) = dieselben Dateien wie „Fachbegriffe genauer“
+        val st = AppSettings.state.value
+        val files = filesOf(_state.value.set) + if (st.fachGenauer || Lang.needsPack(st.language) || st.language == Lang.AUTO)
+            listOf(ModelCatalog.fach) else emptyList()
         val keep = files.flatMap {
             if (it.extract.isEmpty()) listOf(it.target) else it.extract.values.toList()
         }.toSet()
@@ -260,71 +261,9 @@ object ModelManager {
         return f.direct.all { File(dir, it).let { d -> d.exists() && d.length() > 0 } }
     }
 
-    /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt. onProgress(geladen, Gesamtgröße oder -1). */
-    private suspend fun download(url: String, target: File, attempts: Int = 5, onProgress: (Long, Long) -> Unit) {
-        var attempt = 0
-        while (true) {
-            try {
-                var existing = if (target.exists()) target.length() else 0L
-                var current = URL(url)
-                var conn: HttpURLConnection
-                var redirects = 0
-                while (true) {
-                    conn = (current.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 20_000
-                        readTimeout = 60_000
-                        instanceFollowRedirects = false
-                        setRequestProperty("User-Agent", "ProtokollKI")
-                        if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
-                    }
-                    val code = conn.responseCode
-                    if (code in 300..399 && redirects < 10) {
-                        current = URL(current, conn.getHeaderField("Location"))
-                        conn.disconnect(); redirects++; continue
-                    }
-                    break
-                }
-                val code = conn.responseCode
-                if (code == 416) { onProgress(existing, existing); return }  // schon vollständig
-                if (code == 404) throw java.io.FileNotFoundException("nicht gefunden: $url")
-                if (code !in 200..299) throw IllegalStateException("Server antwortet mit $code")
-                if (code == 200) existing = 0L                       // kein Range-Support
-                val size = conn.contentLengthLong.let { if (it > 0) it + existing else -1L }
-                conn.inputStream.use { input ->
-                    FileOutputStream(target, existing > 0).use { out ->
-                        val buf = ByteArray(1 shl 16)
-                        var got = existing
-                        var lastReport = 0L
-                        var nextSpaceCheck = got
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            // Handy nicht randvoll schreiben (Android wird dann instabil): sauber abbrechen
-                            if (got >= nextSpaceCheck) {
-                                nextSpaceCheck = got + 8_000_000L
-                                if (DiskSpace.freeBytes(target.parentFile ?: dir) < MIN_FREE_DURING_DOWNLOAD) throw DiskFullException()
-                            }
-                            out.write(buf, 0, n)
-                            got += n
-                            if (got - lastReport > 1_000_000) { onProgress(got, size); lastReport = got }
-                        }
-                        onProgress(got, size)
-                    }
-                }
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: java.io.FileNotFoundException) {
-                throw e                                           // erneut versuchen hilft nicht
-            } catch (e: Exception) {
-                if (DiskSpace.isDiskFull(e)) throw DiskFullException()   // erneut versuchen hilft nicht
-                if (++attempt >= attempts) throw IllegalStateException(
-                    "Download fehlgeschlagen (${e.message}). Bitte WLAN prüfen und erneut versuchen.")
-                kotlinx.coroutines.delay(3000L * attempt)
-            }
-        }
-    }
+    /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt ([HttpDownload]). */
+    private suspend fun download(url: String, target: File, attempts: Int = 5, onProgress: (Long, Long) -> Unit) =
+        HttpDownload.download(url, target, attempts, MIN_FREE_DURING_DOWNLOAD, target.parentFile ?: dir, onProgress = onProgress)
 
     private suspend fun extractTarBz2(archive: File, wanted: Map<String, String>, onProgress: (Float) -> Unit = {}) {
         val total = archive.length().coerceAtLeast(1)

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 80 80" width="1024" height="1024">
+  <!-- Gleiches Motiv wie das Android-Symbol (app/src/main/res/drawable/ic_launcher_foreground.xml) -->
+  <rect x="0" y="0" width="108" height="108" fill="#4F46E5"/>
+  <path fill="#FFFFFF" d="M37,27 L60,27 L71,38 L71,77 A4,4 0 0 1 67,81 L37,81 A4,4 0 0 1 33,77 L33,31 A4,4 0 0 1 37,27 Z"/>
+  <path fill="#C7C4FF" d="M60,27 L60,35 A3,3 0 0 0 63,38 L71,38 Z"/>
+  <path stroke="#4F46E5" stroke-width="3.4" stroke-linecap="round" fill="none" d="M40,52 L40,58 M45.5,47 L45.5,63 M51,43 L51,67 M56.5,48 L56.5,62 M62,51 L62,59"/>
+  <path fill="#F97316" d="M71,62 A11,11 0 1 1 70.99,62 Z"/>
+  <path stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M66,73.5 L69.6,77 L76.2,69.8"/>
+</svg>
