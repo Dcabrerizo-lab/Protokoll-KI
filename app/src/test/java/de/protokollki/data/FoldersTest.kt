@@ -61,7 +61,7 @@ class FoldersTest {
         for (k in labels.keys()) assertEquals(k, labels.getString(k), folderTypeLabel(k))
         val ref = golden.getJSONObject("folderRef")
         val r = folderRefJson(got.first { it.id == "f1" })
-        assertEquals(ref.keySet(), r.keySet())
+        assertEquals(ref.keys().asSequence().toSet(), r.keys().asSequence().toSet())
         for (k in ref.keys()) assertEquals(ref.getString(k), r.getString(k))
         // Rundreise
         assertEquals(got, foldersFromJson(JSONArray(foldersToJson(got).toString())))
@@ -78,7 +78,7 @@ class FoldersTest {
         assertEquals((0 until open.length()).map { open.getJSONArray(it).strings() },
             Folders.openTasks("f1", ms).map { (m, t) -> listOf(m.id, t.id) })
         val counts = golden.getJSONObject("counts")
-        assertEquals(counts.keySet().associateWith { counts.getInt(it) }, Folders.counts(ms))
+        assertEquals(counts.keys().asSequence().toSet().associateWith { counts.getInt(it) }, Folders.counts(ms))
         fun same(key: String, m: Meeting) {
             val want = golden.getJSONObject(key)
             assertEquals(key, meetingFromJson(want), m)
@@ -127,7 +127,7 @@ class FoldersTest {
         val out = ByteArrayOutputStream()
         val info = PcPackage.infoJson(m, "de", emptyList(), "", emptyList(), folder = f)
         assertEquals("f9", info.getJSONObject("folder").getString("id"))
-        assertEquals(setOf("id", "name", "type"), info.getJSONObject("folder").keySet())
+        assertEquals(setOf("id", "name", "type"), info.getJSONObject("folder").keys().asSequence().toSet())
         PcPackage.write(out, info, null)
         val c = PcPackage.read(ByteArrayInputStream(out.toByteArray())) {}
         assertEquals(Folder("f9", "Frau Meier", Folder.TYPE_KLIENT), c.folder)
