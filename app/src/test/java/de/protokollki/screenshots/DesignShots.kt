@@ -4,7 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import de.protokollki.audio.RecState
 import de.protokollki.audio.Recorder
 import de.protokollki.ui.screens.AskScreen
@@ -74,6 +79,19 @@ class DesignShots(private val device: Device) {
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/shots/${device.name}/$name.png")
+    }
+
+    /** Wie [shot], tippt danach [tap] an (Menü, Blatt) und nimmt alle Fenster auf (auch Menüs und Blätter). */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun shotAfter(name: String, tap: () -> Unit, content: @Composable () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { ProtokollTheme(darkTheme = device.dark) { content() } }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+        if (runCatching { tap() }.isFailure) return
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+        captureScreenRoboImage("build/shots/${device.name}/$name.png")
     }
 
     @Test fun a_onboarding() {
@@ -147,5 +165,28 @@ class DesignShots(private val device: Device) {
     @Test fun k_ask() {
         SampleData.fill()
         shot("11-fragen") { AskScreen(onBack = {}, onOpenHit = { _, _ -> }) }
+    }
+
+    @Test fun l_meetingMore() {
+        if (device.name.startsWith("7")) return
+        SampleData.fill()
+        shotAfter("12-menue-mehr", { compose.onNodeWithContentDescription("Mehr").performClick() }) {
+            MeetingScreen(meetingId = SampleData.MAIN, onBack = {}, onOpenRecording = {}, initialTab = "summary")
+        }
+    }
+
+    @Test fun m_meetingShare() {
+        if (device.name.startsWith("7")) return
+        SampleData.fill()
+        shotAfter("13-teilen", { compose.onNodeWithContentDescription("Teilen").performClick() }) {
+            MeetingScreen(meetingId = SampleData.MAIN, onBack = {}, onOpenRecording = {}, initialTab = "summary")
+        }
+    }
+
+    @Test fun n_settingsSection() {
+        SampleData.fill()
+        shotAfter("14-einstellungen-aufnahme", { compose.onNode(hasTestTag("settingsSection_aufnahme")).performClick() }) {
+            SettingsScreen(onBack = {})
+        }
     }
 }

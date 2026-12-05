@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -300,18 +301,21 @@ private fun TemplateOption(
 fun TemplateChip(template: TemplateChoice, onClick: (() -> Unit)?, modifier: Modifier = Modifier, auto: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val content: @Composable () -> Unit = {
+        // gleiche Höhe und Schrift wie die übrigen Etiketten im Besprechungskopf (DesignKit.HeaderPill)
         Row(
-            modifier = Modifier.padding(start = 8.dp, end = if (onClick != null) 4.dp else 10.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .padding(start = 10.dp, end = if (onClick != null) 6.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 templateIcon(template), contentDescription = null,
-                tint = cs.onSecondaryContainer, modifier = Modifier.size(14.dp),
+                tint = cs.onSecondaryContainer, modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 if (auto) trf("{0} · automatisch", tr(template.label)) else tr(template.label),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = cs.onSecondaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -319,7 +323,7 @@ fun TemplateChip(template: TemplateChoice, onClick: (() -> Unit)?, modifier: Mod
             if (onClick != null) {
                 Icon(
                     Icons.Filled.ArrowDropDown, contentDescription = tr("Vorlage ändern"),
-                    tint = cs.onSecondaryContainer, modifier = Modifier.size(18.dp),
+                    tint = cs.onSecondaryContainer, modifier = Modifier.size(20.dp),
                 )
             }
         }

@@ -1,5 +1,15 @@
 package de.protokollki.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.ui.semantics.role
+
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.ui.semantics.semantics
+
 import de.protokollki.i18n.trf
 import de.protokollki.i18n.tr
 import android.Manifest
@@ -296,13 +306,14 @@ fun HomeScreen(
             }
         },
     ) { padding ->
+        val side = de.protokollki.ui.components.extraSidePadding()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 4.dp,
                 bottom = padding.calculateBottomPadding() + 24.dp,
-                start = 16.dp,
-                end = 16.dp,
+                start = 16.dp + side,
+                end = 16.dp + side,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -492,6 +503,7 @@ private fun HomeTopBar(
     showTabs: Boolean,
     onOpenSettings: () -> Unit,
 ) {
+  val side = de.protokollki.ui.components.extraSidePadding()
   Column(
       modifier = Modifier
           .fillMaxWidth()
@@ -501,7 +513,7 @@ private fun HomeTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+            .padding(start = 20.dp + side, end = 20.dp + side, top = 16.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -521,15 +533,13 @@ private fun HomeTopBar(
                 )
             }
         }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Filled.Settings, contentDescription = tr("Einstellungen"))
-        }
+        // Einstellungen nur noch unten in der Leiste (vorher doppelt: Zahnrad oben und „Einstellungen“ unten)
     }
     if (showTabs) {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                .padding(start = 16.dp + side, end = 16.dp + side, bottom = 8.dp),
         ) {
             SegmentedButton(
                 selected = tab == 0,
@@ -829,8 +839,11 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
             if (meeting.tags.isNotEmpty()) TagMarks(meeting.tags, Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusChip(meeting)
-                Spacer(Modifier.width(8.dp))
+                // Während der Verarbeitung zeigt der Fortschrittsbalken den Stand (Chip wäre doppelt)
+                if (!meeting.isBusy) {
+                    StatusChip(meeting)
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (meeting.tasks.isNotEmpty()) {
                     MetaItem(
                         Icons.Filled.TaskAlt,
@@ -862,11 +875,12 @@ private fun BottomDock(
     onImport: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    val side = de.protokollki.ui.components.extraSidePadding(560.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+            .padding(start = 20.dp + side, end = 20.dp + side, bottom = 12.dp)
             .height(104.dp),
     ) {
         Surface(
@@ -902,6 +916,9 @@ private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, mo
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
+            // Bedienungshilfe: als eine Schaltfläche mit Namen vorlesen (auch für Tests über die Beschreibung auffindbar)
+            .semantics(mergeDescendants = true) { contentDescription = label; role = Role.Button }
+            .heightIn(min = 48.dp)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
