@@ -2,14 +2,15 @@ package de.protokollki
 
 import android.graphics.Bitmap
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
@@ -122,18 +123,23 @@ class StoreShotsTest {
         TestEnv.log("Bildschirmfoto $name: ${bmp.width}x${bmp.height}")
     }
 
-    private fun click(m: SemanticsMatcher) { waitFor(m); composeRule.onNode(m).performClick() }
+    // Klick über die Semantik: Karten können unter der Schaltfläche „Neue Aufnahme“ liegen (ein Tipp würde aufnehmen)
+    private fun click(m: SemanticsMatcher) { waitFor(m); composeRule.onNode(m).performSemanticsAction(SemanticsActions.OnClick) }
 
     private fun back() { composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; composeRule.waitForIdle() }
 
     @Test
     fun storeScreenshots() {
+        try { allShots() } catch (e: Throwable) { runCatching { shot("fehler") }; throw e }
+    }
+
+    private fun allShots() {
         // 1 Startseite
         waitFor(hasText("Teamsitzung Wohngruppe Sonnenhof"))
         shot("01-start")
         // 2 Protokoll
         click(hasText("Teamsitzung Wohngruppe Sonnenhof") and hasClickAction())
-        waitFor(tab("Aufgaben"))
+        waitFor(hasContentDescription("Mehr"), 30_000)
         shot("02-protokoll")
         // 3 Aufgaben der Besprechung
         click(tab("Aufgaben"))
