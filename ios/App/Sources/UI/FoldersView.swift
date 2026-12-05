@@ -106,6 +106,7 @@ struct FolderDetail: View {
                         } label: { Label("Ordner löschen", systemImage: "trash") }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("Ordner bearbeiten")
             }
         }
         .alert("Ordner umbenennen", isPresented: $rename) {
