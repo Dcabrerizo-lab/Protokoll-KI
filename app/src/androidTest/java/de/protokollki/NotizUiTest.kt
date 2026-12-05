@@ -106,25 +106,37 @@ class NotizUiTest {
     private fun noteIn(folderId: String): Meeting? =
         MeetingRepository.meetings.value.firstOrNull { it.isNote && it.folderId == folderId }
 
+    /** Wartet, bis die Notiz im Ordner aufgenommen ist; sonst Fehler mit Bildschirm, Besprechungen und Rekorder. */
+    private fun awaitNote(folderId: String, timeoutMs: Long = 45_000): Meeting {
+        try {
+            composeRule.waitUntil(timeoutMs) { noteIn(folderId)?.let { it.status != MeetingStatus.RECORDING } == true }
+        } catch (e: Throwable) {
+            val tree = runCatching { composeRule.onAllNodes(isRoot()).printToString(maxDepth = 30) }.getOrDefault("–")
+            val ms = MeetingRepository.meetings.value.joinToString { "${it.title}/${it.kind}/${it.folderId}/${it.status}/${it.error}" }
+            throw AssertionError("Keine Notiz im Ordner $folderId. Rekorder ${Recorder.state.value}. Besprechungen: $ms\n$tree", e)
+        }
+        return noteIn(folderId)!!
+    }
+
     @Test
     fun noteFromFolder_entryAppearsInFolder() {
-        source(4f)
+        source(60f)
         click(hasTestTag("homeFolders"))
         click(hasTestTag("folderCreate"))
         newFolder("Frau Meier")
         val folder = FolderStore.folders.value.single { it.name == "Frau Meier" }
-        // im Ordner einsprechen: die Testquelle endet nach 4 s wie mit „Fertig – dokumentieren“
+        // im Ordner einsprechen, nach gut 3 s „Fertig – dokumentieren“
         click(hasTestTag("folderNote"))
-        TestEnv.waitUntil("Notiz aufgenommen", 30_000, describe = { "${noteIn(folder.id)?.status}" }) {
-            noteIn(folder.id)?.let { it.status != MeetingStatus.RECORDING } == true
-        }
-        val note = noteIn(folder.id)!!
+        waitForOrDump(hasTestTag("noteStop"))
+        composeRule.waitUntil(20_000) { Recorder.state.value.active && Recorder.state.value.elapsedMs > 3_500 }
+        click(hasTestTag("noteStop"))
+        val note = awaitNote(folder.id)
         assertEquals(Meeting.KIND_NOTE, note.kind)
         assertEquals(1, note.expectedSpeakers)
         assertEquals(NoteDoc.templateId(Branche.PFLEGE.name), note.customTemplateId)
         assertTrue(note.title, note.title.startsWith("Pflegebericht Frau Meier "))
         assertEquals("Pflegebericht – Verlaufseintrag", note.templateChoice.documentTitle)
-        assertTrue("Dauer ${note.durationSec}", note.durationSec in 3f..6f)
+        assertTrue("Dauer ${note.durationSec}", note.durationSec in 3f..15f)
         // ohne Modelle bleibt die Verarbeitung stehen; der Eintrag steht trotzdem im Ordner
         click(hasTestTag("noteToFolder"))
         waitForOrDump(hasTestTag("entry_${note.id}"), 20_000)
@@ -141,10 +153,7 @@ class NotizUiTest {
         click(hasTestTag("noteStart"))
         composeRule.waitUntil(15_000) { Recorder.state.value.active && Recorder.state.value.elapsedMs > 1_500 }
         click(hasTestTag("noteStop"))
-        TestEnv.waitUntil("Notiz gespeichert", 30_000, describe = { "${noteIn(folder.id)?.status}" }) {
-            noteIn(folder.id)?.let { it.status != MeetingStatus.RECORDING } == true
-        }
-        val note = noteIn(folder.id)!!
+        val note = awaitNote(folder.id)
         assertEquals(folder.id, FolderStore.lastUsed())
         click(hasTestTag("noteToFolder"))
         waitForOrDump(hasTestTag("entry_${note.id}"), 20_000)

@@ -83,7 +83,9 @@ object NoteDoc {
         "Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und " +
         "ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den " +
         "Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende " +
-        "Person, wenn niemand anderes genannt wird. \"beschluesse\" und \"offene_punkte\": meist leere Liste."
+        "Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht " +
+        "in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. " +
+        "\"beschluesse\" und \"offene_punkte\": meist leere Liste."
 
     const val RULE_EN = "Voice note: one professional dictated this note alone (not a meeting). Write a factual " +
         "documentation entry in the third person, without opinions or guesses. \"summary\": one or two sentences. Tasks " +
