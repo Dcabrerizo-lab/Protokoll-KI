@@ -130,6 +130,16 @@ SERVER_SETS = [
         catalog.ModelFile("Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
                           [f"{GGUF}/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf"], 18_560_000_000),
         32768),
+    # Nur für Messungen ohne Server-Hardware (z. B. GitHub-Runner mit 16 GB): dasselbe Modell, stärker
+    # komprimiert (Q3), kleinerer Kontext. Wird nie automatisch gewählt (PK_MODEL_SET=haus-gross-q3).
+    # Ergebnisse sind eine untere Grenze für haus-gross (Q8), das Tempo sagt nichts über echte Hardware.
+    catalog.ModelSet(
+        "haus-gross-q3", "Hausserver (Messung Q3)",
+        "Whisper large-v3-turbo und Qwen3 30B-A3B (Q3, nur für Messungen auf kleinen Rechnern).",
+        999.0, "turbo",
+        catalog.ModelFile("Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf",
+                          [f"{GGUF}/Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf"], 13_800_000_000),
+        16384),
 ]
 
 
