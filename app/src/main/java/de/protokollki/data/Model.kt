@@ -165,6 +165,7 @@ data class Meeting(
     val chair: String = "",                         // Sitzungsleitung / Leitung
     val minuteTaker: String = "",                   // Protokollführung
     val importedFrom: String? = null,               // Dateiname, wenn aus altem Protokoll (PDF/Word/Text) importiert
+    val importedAt: Long = 0L,                      // Zeitpunkt des Imports (Epoch-Millis, nur bei Importen): Beginn der Löschfrist
     val customTemplateId: String? = null,           // eigene Vorlage (TemplateStore); unbekannt = [template]
     val templateChosen: Boolean = false,            // Vorlage ausdrücklich gewählt (keine automatische Wahl)
     val templateAuto: Boolean = false,              // Vorlage nach der Texterkennung automatisch gewählt
@@ -268,6 +269,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("template", template.name)
     put("location", location); put("chair", chair); put("minuteTaker", minuteTaker)
     put("importedFrom", importedFrom)
+    if (importedAt > 0L) put("importedAt", importedAt)
     put("customTemplateId", customTemplateId)
     put("templateChosen", templateChosen)
     put("templateAuto", templateAuto)
@@ -402,6 +404,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         chair = o.optString("chair", ""),
         minuteTaker = o.optString("minuteTaker", ""),
         importedFrom = if (o.isNull("importedFrom")) null else o.optString("importedFrom"),
+        importedAt = o.optLong("importedAt", 0L),
         customTemplateId = if (o.isNull("customTemplateId")) null else o.optString("customTemplateId").ifBlank { null },
         templateChosen = o.optBoolean("templateChosen", false),
         templateAuto = o.optBoolean("templateAuto", false),

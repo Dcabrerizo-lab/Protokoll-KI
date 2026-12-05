@@ -275,6 +275,7 @@ class Meeting:
     chair: str = ""
     minute_taker: str = ""
     imported_from: str | None = None
+    imported_at: int = 0                      # Zeitpunkt des Imports (ms, nur bei Importen): Beginn der Löschfrist
     custom_template_id: str | None = None     # eigene Vorlage (templates.py); unbekannt = template
     template_chosen: bool = False             # Vorlage ausdrücklich gewählt (keine automatische Wahl)
     template_auto: bool = False               # Vorlage nach der Texterkennung automatisch gewählt
@@ -432,6 +433,7 @@ def _meeting_json(m: Meeting) -> dict:
         "audioDeleted": m.audio_deleted, "template": m.template,
         "location": m.location, "chair": m.chair, "minuteTaker": m.minute_taker,
         "importedFrom": m.imported_from,
+        **({"importedAt": m.imported_at} if m.imported_at > 0 else {}),
         "customTemplateId": m.custom_template_id,
         "templateChosen": m.template_chosen,
         "templateAuto": m.template_auto,
@@ -528,6 +530,7 @@ def meeting_from_json(o: dict) -> Meeting:
         chair=str(o.get("chair") or ""),
         minute_taker=str(o.get("minuteTaker") or ""),
         imported_from=o.get("importedFrom"),
+        imported_at=int(o.get("importedAt") or 0),
         custom_template_id=(str(o.get("customTemplateId")).strip() or None) if o.get("customTemplateId") else None,
         template_chosen=bool(o.get("templateChosen")),
         template_auto=bool(o.get("templateAuto")),

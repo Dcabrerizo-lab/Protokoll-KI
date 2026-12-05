@@ -50,6 +50,8 @@ class DocumentTextTest {
         assertEquals("Protokoll der Teamsitzung", m.title)
         assertEquals(LocalDate.of(2025, 3, 12), java.time.Instant.ofEpochMilli(m.createdAt).atZone(zone).toLocalDate())
         assertEquals("teamsitzung_maerz.pdf", m.importedFrom)
+        // Löschfrist zählt ab dem Import (now), nicht ab dem Sitzungsdatum 12.03.2025
+        assertEquals(42L, m.importedAt)
         assertTrue(m.audioDeleted)
         assertEquals(MeetingStatus.RECORDED, m.status)
         assertEquals(setOf(0), m.segments.map { it.speakerId }.toSet())

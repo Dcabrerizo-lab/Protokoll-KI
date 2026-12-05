@@ -34,6 +34,8 @@ internal object EnDatenschutzTexts {
         "Ganze Besprechung löschen nach" to "Delete entire meeting after",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to
             "Counted from the day of the meeting. Excluded: approved minutes, “Do not delete automatically” and ongoing recordings.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Retention period active: these imported minutes will be deleted automatically {0} days after the import. To keep them, choose “Do not delete automatically” in the meeting.",
         "Löschfrist verkürzen?" to "Shorten retention period?",
         "Würde sofort löschen:" to "Would delete immediately:",
         "• {0} Besprechungen vollständig" to "• {0} meetings entirely",

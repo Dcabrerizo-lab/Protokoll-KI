@@ -33,6 +33,8 @@ internal object RuTexts {
         "10 Jahre" to "10 лет",
         "Ganze Besprechung löschen nach" to "Удалять всю встречу через",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Отсчёт со дня встречи. Исключения: утверждённые протоколы, «Не удалять автоматически» и текущие записи.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Срок удаления активен: этот импортированный протокол будет автоматически удалён через {0} дней после импорта. Чтобы сохранить, выберите во встрече «Не удалять автоматически».",
         "Löschfrist verkürzen?" to "Сократить срок хранения?",
         "Würde sofort löschen:" to "Будет сразу удалено:",
         "• {0} Besprechungen vollständig" to "• {0} встреч полностью",

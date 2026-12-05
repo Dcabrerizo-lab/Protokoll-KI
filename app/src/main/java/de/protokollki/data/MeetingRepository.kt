@@ -29,7 +29,14 @@ object MeetingRepository {
                 // Absturz zwischen Schreiben und Umbenennen: vollständige Hilfsdatei übernehmen
                 val tmp = File(dir, "meeting.json.tmp")
                 meetingFromJson(JSONObject(tmp.readText())).also { tmp.renameTo(File(dir, "meeting.json")) }
-            }.getOrNull()
+            }.getOrNull()?.let { m ->
+                // Ältere Importe ohne Importzeitpunkt: Zeit der meeting.json (letztes Speichern, also nie vor dem
+                // Import) als Beginn der Löschfrist – lieber zu spät als zu früh gelöscht
+                if (m.importedFrom != null && m.importedAt <= 0L) {
+                    val t = File(dir, "meeting.json").lastModified()
+                    if (t > 0L) m.copy(importedAt = t).also { rawStatus.remove(m.id) } else m
+                } else m
+            }
         }.map {
             // Nach Absturz/Neustart hängende Zustände zurücksetzen
             when {

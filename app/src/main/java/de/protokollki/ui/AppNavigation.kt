@@ -1,6 +1,7 @@
 package de.protokollki.ui
 
 import de.protokollki.i18n.tr
+import de.protokollki.i18n.trf
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -157,6 +158,9 @@ fun AppNavigation(
                     val meeting = ProtocolImporter.import(context, uri, startProcessing = false)
                     runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
                     if (ModelManager.state.value.installed) ProcessingService.regenerate(context, meeting.id)
+                    // Löschfrist aktiv: sagen, dass sie ab heute zählt (nicht ab dem alten Sitzungsdatum)
+                    val days = AppSettings.state.value.meetingRetentionDays
+                    if (days > 0) android.widget.Toast.makeText(context, trf("Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen.", days), android.widget.Toast.LENGTH_LONG).show()
                     nav.navigate(Routes.meeting(meeting.id)) { launchSingleTop = true }
                     return@launch
                 }

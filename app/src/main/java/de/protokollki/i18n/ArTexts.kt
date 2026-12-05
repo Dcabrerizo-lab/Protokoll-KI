@@ -33,6 +33,8 @@ internal object ArTexts {
         "10 Jahre" to "10 سنوات",
         "Ganze Besprechung löschen nach" to "حذف الاجتماع بالكامل بعد",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "تُحسب من يوم الاجتماع. مستثنى: المحاضر المعتمدة، و«عدم الحذف تلقائيًا»، والتسجيلات الجارية.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "مدة الحذف مفعّلة: سيُحذف هذا المحضر المستورد تلقائيًا بعد {0} يومًا من الاستيراد. للاحتفاظ به اختر «عدم الحذف تلقائيًا» في الاجتماع.",
         "Löschfrist verkürzen?" to "تقصير مدة الاحتفاظ؟",
         "Würde sofort löschen:" to "سيُحذف فورًا:",
         "• {0} Besprechungen vollständig" to "• {0} اجتماعات بالكامل",
