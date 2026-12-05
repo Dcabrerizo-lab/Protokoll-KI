@@ -86,6 +86,17 @@ class _Span:
         return self._code
 
 
+def participant_terms(names: list[str]) -> list[str]:
+    """Teilnehmende als Begriffe (wie participantTerms in ProcessingService.kt): ohne Anrede/Titel, dazu
+    der Nachname einzeln („Frau Anna Becker“ → „Anna Becker“, „Becker“)."""
+    out: list[str] = []
+    for n in names:
+        core = " ".join(w for w in n.split(" ") if w.rstrip(".").lower() not in ("frau", "herr", "dr", "prof")).strip()
+        if core:
+            out += [core] + [w for w in core.split(" ")[1:] if len(w) >= 4]
+    return list(dict.fromkeys(out))
+
+
 def clean_terms(terms: list[str]) -> list[str]:
     seen, out = set(), []
     for t in terms:
