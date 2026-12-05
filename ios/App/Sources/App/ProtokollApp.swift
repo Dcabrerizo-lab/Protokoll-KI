@@ -24,9 +24,15 @@ struct ProtokollApp: App {
                 .onAppear {
                     if DemoMode.active { DemoMode.seed(store: store, teams: teams, nav: nav) }
                     processor.attach(store)
+                    if !DemoMode.active {
+                        store.resumeIds.filter { id in store.meeting(id).map { !$0.segments.isEmpty || store.hasAudio($0) } ?? false }
+                            .forEach { processor.enqueue($0) }
+                        store.resumeIds = []
+                    }
                     AppDelegate.teams = teams
                     AppDelegate.inboxEnabled = { store.settings.teamInbox }
                 }
+                .onChange(of: downloader.running) { _, running in if !running { processor.modelsReady() } }
                 .onOpenURL { url in nav.open(url) }
                 .tint(Theme.accent)
         }

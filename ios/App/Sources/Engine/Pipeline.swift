@@ -162,9 +162,19 @@ final class Processor: ObservableObject {
         if busyId == nil { next() }
     }
 
+    private var waiting: [(String, Bool)] = []
+
+    /// nach dem Laden der Modelle: wartende Aufnahmen auswerten
+    func modelsReady() {
+        let w = waiting
+        waiting = []
+        for (id, summaryOnly) in w { enqueue(id, summaryOnly: summaryOnly) }
+    }
+
     func cancel(_ id: String) {
         if busyId == id { pipeline?.cancel() }
         queue.removeAll { $0.0 == id }
+        waiting.removeAll { $0.0 == id }
         store?.update(id) { if $0.status == .QUEUED { $0.status = .RECORDED; $0.progressText = "" } }
     }
 
@@ -175,7 +185,9 @@ final class Processor: ObservableObject {
         let s = store.settings
         let set = ModelCatalog.set(s.modelSet)
         guard ModelCatalog.ready(set) else {
-            store.update(id) { $0.status = .FAILED; $0.error = "Die KI ist noch nicht eingerichtet. Bitte zuerst die KI-Modelle laden (Einstellungen)." }
+            // wie im Einrichtungsassistenten versprochen: warten, bis die Modelle geladen sind (modelsReady)
+            store.update(id) { $0.status = .QUEUED; $0.error = nil; $0.progressText = "Wartet, bis die KI geladen ist" }
+            waiting.append((id, summaryOnly))
             next()
             return
         }
