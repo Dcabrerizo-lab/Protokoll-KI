@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object TrTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.tr()); putAll(NotizTexts.tr()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.tr()); putAll(NotizTexts.tr()); putAll(VertriebTexts.tr()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Onayı kaydet",

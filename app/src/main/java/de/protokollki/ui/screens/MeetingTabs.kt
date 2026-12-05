@@ -544,7 +544,7 @@ private fun SegmentRow(
             Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Filled.Bookmark,
-                contentDescription = "Während der Aufnahme markiert",
+                contentDescription = tr("Während der Aufnahme markiert"),
                 tint = WarningAmber,
                 modifier = Modifier.padding(top = 2.dp).size(18.dp),
             )

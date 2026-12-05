@@ -36,6 +36,31 @@ class TextsTest {
         assertTrue("Ohne englische Übersetzung:\n" + missing.entries.joinToString("\n") { "${it.value}: ${it.key}" }, missing.isEmpty())
     }
 
+    /**
+     * Sichtbare Texte stehen nicht fest auf Deutsch im Code (sonst bleibt z. B. die englische Oberfläche teilweise
+     * deutsch, ohne dass [everyUiTextHasEnglishTranslation] es merkt). Geprüft werden Text("…"), Bedienhilfe-Texte
+     * (contentDescription), Systemdialoge und Toasts; Zahlen, Platzhalter und technische Kennungen sind erlaubt.
+     */
+    @Test
+    fun noHardcodedGermanUiTexts() {
+        val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
+        val literal = Regex("""(?:\bText\(|contentDescription\s*=\s*|setTitle\(|setSubtitle\(|makeText\([^,]+,\s*)"((?:[^"\\]|\\.)*)"""")
+        val allowed = setOf("protokollki://pair?…")
+        val bad = mutableListOf<String>()
+        root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") && it.parentFile.name != "i18n" }.forEach { f ->
+            f.readLines().forEachIndexed { i, line ->
+                literal.findAll(line).forEach { m ->
+                    val raw = m.groupValues[1]
+                    val plain = raw.replace(Regex("""\$\{[^}]*}|\$\w+"""), "").substringBefore("\${")
+                    if (raw !in allowed && !plain.startsWith("SHA-256") && Regex("[A-Za-zÄÖÜäöüß]{4,}").containsMatchIn(plain)) {
+                        bad += "${f.name}:${i + 1}: $raw"
+                    }
+                }
+            }
+        }
+        assertTrue("Fest eingetragene Texte ohne tr():\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
     @Test
     fun placeholdersMatch() {
         val ph = Regex("""\{\d}""")

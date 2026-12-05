@@ -69,7 +69,14 @@ def format_timestamp(sec: float) -> str:
 
 def sanitize_file_name(title: str) -> str:
     c = re.sub(r"\s+", " ", re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", title)).strip().strip("._ ")
-    return (c[:80].strip() if len(c) > 80 else c) or "Protokoll"
+    c = (c[:80].strip() if len(c) > 80 else c).rstrip(". ")
+    # unter Windows reservierte Namen (CON, NUL, COM1 …) lassen sich dort nicht speichern
+    if c.split(".")[0].upper() in _WINDOWS_RESERVED:
+        c += "_"
+    return c or "Protokoll"
+
+
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10)}
 
 
 def chair_role(template: str) -> str:

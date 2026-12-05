@@ -261,7 +261,13 @@ const EN = {
   "Die Datei konnte nicht übernommen werden.": "The file could not be imported.", "Übertragung fehlgeschlagen.": "Transfer failed.",
   "Aufnahme vom Handy übernommen.": "Recording from the phone imported.", "Fertiges Protokoll übernommen.": "Finished minutes imported.",
   "Übernommen. Jetzt Vorlage wählen und „Protokoll erstellen“.": "Imported. Now choose a template and “Create minutes”.",
-  "Fertig": "Done", "Fehler": "Error", "Besprechung": "Meeting", "🎙️ am PC aufgenommen": "🎙️ recorded on the PC", "📱 vom Handy": "📱 from the phone",
+  "Fertig": "Done", "Fehler": "Error",
+  "Keine Verbindung zu Protokoll KI. Läuft das Programm noch? Bitte neu starten.": "No connection to Protokoll KI. Is the program still running? Please restart it.",
+  "Nicht gefunden – vielleicht inzwischen gelöscht. Bitte die Liste neu laden.": "Not found – it may have been deleted. Please reload the list.",
+  "Kein Zugriff. Bitte Protokoll KI schließen und neu starten.": "No access. Please close and restart Protokoll KI.",
+  "Zu dieser Besprechung gibt es keine Aufnahme (mehr).": "There is no (longer a) recording for this meeting.",
+  "Dieses Paket ist unbekannt. Bitte die Seite neu laden.": "This package is unknown. Please reload the page.",
+  "Übertragung fehlgeschlagen. Läuft Protokoll KI noch? Bitte erneut versuchen.": "Transfer failed. Is Protokoll KI still running? Please try again.", "Besprechung": "Meeting", "🎙️ am PC aufgenommen": "🎙️ recorded on the PC", "📱 vom Handy": "📱 from the phone",
   "Das Protokoll wird auf dem Prozessor erstellt.": "The minutes are created on the processor.",
   "Das Protokoll wird auf der Grafikkarte erstellt (schnell).": "The minutes are created on the graphics card (fast).",
   "„empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.": "“recommended” is the fastest setting with the best quality for this PC.",
@@ -426,12 +432,21 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const COLORS = ["#4F46E5","#0F766E","#C2410C","#BE185D","#0369A1","#7E22CE","#15803D","#A16207"];
 
+// Kurzmeldungen des Servers (technisch, englisch) → verständlicher Text mit Handlungsanweisung
+const SERVER_ERRORS = {
+  "not found": "Nicht gefunden – vielleicht inzwischen gelöscht. Bitte die Liste neu laden.",
+  "forbidden": "Kein Zugriff. Bitte Protokoll KI schließen und neu starten.",
+  "no audio": "Zu dieser Besprechung gibt es keine Aufnahme (mehr).",
+  "unbekanntes Paket": "Dieses Paket ist unbekannt. Bitte die Seite neu laden.",
+};
 async function api(path, body) {
   const opt = {headers: {"X-Token": TOKEN}};
   if (body !== undefined) { opt.method = "POST"; opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
-  const r = await fetch(path, opt);
+  let r;
+  try { r = await fetch(path, opt); }
+  catch (e) { throw new Error(T("Keine Verbindung zu Protokoll KI. Läuft das Programm noch? Bitte neu starten.")); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "Fehler");
+  if (!r.ok) { const m = j.error || ""; throw new Error(T(SERVER_ERRORS[m] || m || "Fehler")); }
   return j;
 }
 function toast(t, ms = 3200) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), ms); }
@@ -937,12 +952,13 @@ function upload(file) {
   x.upload.onprogress = e => { if (e.lengthComputable) { uploading.f = e.loaded / e.total; if (!sel) renderHome(); } };
   x.onload = async () => {
     uploading = null;
-    const j = JSON.parse(x.responseText || "{}");
-    if (x.status !== 200) { toast(j.error || "Die Datei konnte nicht übernommen werden."); return refresh(); }
+    let j = {};
+    try { j = JSON.parse(x.responseText || "{}"); } catch (e) { /* z. B. Fehlerseite statt JSON */ }
+    if (x.status !== 200) { toast(T(SERVER_ERRORS[j.error] || j.error || "Die Datei konnte nicht übernommen werden."), 6000); return refresh(); }
     await refresh(); await select(j.id);
     toast(j.done ? "Fertiges Protokoll übernommen." : "Übernommen. Jetzt Vorlage wählen und „Protokoll erstellen“.");
   };
-  x.onerror = () => { uploading = null; toast("Übertragung fehlgeschlagen."); };
+  x.onerror = () => { uploading = null; toast(T("Übertragung fehlgeschlagen. Läuft Protokoll KI noch? Bitte erneut versuchen."), 6000); refresh().catch(() => {}); };
   x.send(file);
 }
 async function importPath(p) {
