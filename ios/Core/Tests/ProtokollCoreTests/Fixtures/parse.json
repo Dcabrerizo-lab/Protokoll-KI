@@ -1,0 +1,838 @@
+{
+ "completed": [
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [2]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Telefonanlage klären\",\"verantwortlich\":\"Anna\",\"frist\":\"offen\"},{\"aufgabe\":\"\",\"verantwortlich\":\"x\"},{\"aufgabe\":\"Neu [7]\",\"verantwortlich\":\"\",\"frist\":\"\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"A1\",\"beleg\":\"[3]\"}],\"sensible_daten\":[\"Frau Meier\",\"Diagnose F32\"]}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Kurz\",\"verantwortlich\":\"unbekannt\",\"frist\":\"k.A.\"},{\"aufgabe\":\"Lang [1, 2]\",\"verantwortlich\":\"n/a\",\"frist\":\"-\"}]}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Abgeschnitten\",\"verantwortlich\":\"Ben\""
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"aufgaben\": \"kein array\"}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"zusammenfassung\":\"Z.\",\"themen\":[{\"titel\":\"Umzug\",\"punkte\":[\"Möbel kommen Montag. [1]\",\"Kisten [2, 3]\"]}],\"beschluesse\":[\"Wir ziehen um [0]\"],\"offene_punkte\":[\"Termin? [9]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[],\"sensible_daten\":[]}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "```json\n{\"zusammenfassung\": \"A\", \"themen\": [{\"titel\": \"T\", \"punkte\": \"einzeln [4]\"}], \"beschluesse\": null}\n```"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"zusammenfassung\":\"Abgeschnitten\",\"themen\":[{\"titel\":\"X\",\"punkte\":[\"a [1]\",\"b"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"zusammenfassung\": 5, \"themen\": [], \"beschluesse\": [1, true, null, \"ok\"]}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "Antwort: {\"zusammenfassung\":\"Mit Text davor\",\"themen\":[]} und danach"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"zusammenfassung\":\"Zeilen\\nUmbruch\",\"themen\":[{\"titel\":\"\",\"punkte\":[\"leer\"]},{\"titel\":\"B\",\"punkte\":[]}]}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"zusammenfassung\":\"Refs\",\"themen\":[{\"titel\":\"R\",\"punkte\":[\"[12] vorn\",\"hinten [3]\",\"mitte [5] text\"]}]}"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "kein json"
+  },
+  {
+   "n": 10,
+   "out": [],
+   "raw": "{\"zusammenfassung\":\"Ä Ö Ü ß \\u00e4 \\ud83d\\ude00\",\"themen\":[]}"
+  }
+ ],
+ "dedupe": [
+  {
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Anna",
+     "ref": 0,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 4,
+     "text": "Einladung verschicken"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 2,
+     "text": "Antrag für Frau Meier stellen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Herr Schulz",
+     "ref": 3,
+     "text": "Unterlagen schicken"
+    }
+   ],
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Anna",
+     "ref": 0,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Ben",
+     "ref": 1,
+     "text": "Die Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 4,
+     "text": "Einladung verschicken"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 4,
+     "text": "einladung verschicken bis Freitag"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 2,
+     "text": "Antrag für Frau Meier stellen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Herr Schulz",
+     "ref": 3,
+     "text": "Unterlagen schicken"
+    }
+   ]
+  }
+ ],
+ "locateRef": [
+  {
+   "out": 0,
+   "task": "Telefonanlage klären"
+  },
+  {
+   "out": -1,
+   "task": "Einladung"
+  },
+  {
+   "out": 3,
+   "task": "Unterlagen an Frau Meier schicken"
+  },
+  {
+   "out": -1,
+   "task": "nichts passt"
+  },
+  {
+   "out": -1,
+   "task": ""
+  }
+ ],
+ "names": {
+  "0": "Anna",
+  "1": "Ben"
+ },
+ "repair": [
+  {
+   "out": "{\"zusammenfassung\":\"Z.\",\"themen\":[{\"titel\":\"Umzug\",\"punkte\":[\"Möbel kommen Montag. [1]\",\"Kisten [2, 3]\"]}],\"beschluesse\":[\"Wir ziehen um [0]\"],\"offene_punkte\":[\"Termin? [9]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[],\"sensible_daten\":[]}",
+   "raw": "{\"zusammenfassung\":\"Z.\",\"themen\":[{\"titel\":\"Umzug\",\"punkte\":[\"Möbel kommen Montag. [1]\",\"Kisten [2, 3]\"]}],\"beschluesse\":[\"Wir ziehen um [0]\"],\"offene_punkte\":[\"Termin? [9]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[],\"sensible_daten\":[]}"
+  },
+  {
+   "out": "```json\n{\"zusammenfassung\": \"A\", \"themen\": [{\"titel\": \"T\", \"punkte\": \"einzeln [4]\"}], \"beschluesse\": null}",
+   "raw": "```json\n{\"zusammenfassung\": \"A\", \"themen\": [{\"titel\": \"T\", \"punkte\": \"einzeln [4]\"}], \"beschluesse\": null}\n```"
+  },
+  {
+   "out": "{\"zusammenfassung\":\"Abgeschnitten\",\"themen\":[{\"titel\":\"X\",\"punkte\":[\"a [1]\"]}]}",
+   "raw": "{\"zusammenfassung\":\"Abgeschnitten\",\"themen\":[{\"titel\":\"X\",\"punkte\":[\"a [1]\",\"b"
+  },
+  {
+   "out": "{\"zusammenfassung\": 5, \"themen\": [], \"beschluesse\": [1, true, null, \"ok\"]}",
+   "raw": "{\"zusammenfassung\": 5, \"themen\": [], \"beschluesse\": [1, true, null, \"ok\"]}"
+  },
+  {
+   "out": "Antwort: {\"zusammenfassung\":\"Mit Text davor\",\"themen\":[]}",
+   "raw": "Antwort: {\"zusammenfassung\":\"Mit Text davor\",\"themen\":[]} und danach"
+  },
+  {
+   "out": "{\"zusammenfassung\":\"Zeilen\\nUmbruch\",\"themen\":[{\"titel\":\"\",\"punkte\":[\"leer\"]},{\"titel\":\"B\",\"punkte\":[]}]}",
+   "raw": "{\"zusammenfassung\":\"Zeilen\\nUmbruch\",\"themen\":[{\"titel\":\"\",\"punkte\":[\"leer\"]},{\"titel\":\"B\",\"punkte\":[]}]}"
+  },
+  {
+   "out": "{\"zusammenfassung\":\"Refs\",\"themen\":[{\"titel\":\"R\",\"punkte\":[\"[12] vorn\",\"hinten [3]\",\"mitte [5] text\"]}]}",
+   "raw": "{\"zusammenfassung\":\"Refs\",\"themen\":[{\"titel\":\"R\",\"punkte\":[\"[12] vorn\",\"hinten [3]\",\"mitte [5] text\"]}]}"
+  },
+  {
+   "out": null,
+   "raw": "kein json"
+  },
+  {
+   "out": "{\"zusammenfassung\":\"Ä Ö Ü ß \\u00e4 \\ud83d\\ude00\",\"themen\":[]}",
+   "raw": "{\"zusammenfassung\":\"Ä Ö Ü ß \\u00e4 \\ud83d\\ude00\",\"themen\":[]}"
+  },
+  {
+   "out": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [2]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Telefonanlage klären\",\"verantwortlich\":\"Anna\",\"frist\":\"offen\"},{\"aufgabe\":\"\",\"verantwortlich\":\"x\"},{\"aufgabe\":\"Neu [7]\",\"verantwortlich\":\"\",\"frist\":\"\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"A1\",\"beleg\":\"[3]\"}],\"sensible_daten\":[\"Frau Meier\",\"Diagnose F32\"]}",
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [2]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Telefonanlage klären\",\"verantwortlich\":\"Anna\",\"frist\":\"offen\"},{\"aufgabe\":\"\",\"verantwortlich\":\"x\"},{\"aufgabe\":\"Neu [7]\",\"verantwortlich\":\"\",\"frist\":\"\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"A1\",\"beleg\":\"[3]\"}],\"sensible_daten\":[\"Frau Meier\",\"Diagnose F32\"]}"
+  },
+  {
+   "out": "{\"aufgaben\":[{\"aufgabe\":\"Kurz\",\"verantwortlich\":\"unbekannt\",\"frist\":\"k.A.\"},{\"aufgabe\":\"Lang [1, 2]\",\"verantwortlich\":\"n/a\",\"frist\":\"-\"}]}",
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Kurz\",\"verantwortlich\":\"unbekannt\",\"frist\":\"k.A.\"},{\"aufgabe\":\"Lang [1, 2]\",\"verantwortlich\":\"n/a\",\"frist\":\"-\"}]}"
+  },
+  {
+   "out": "{\"aufgaben\":[{\"aufgabe\":\"Abgeschnitten\"}]}",
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Abgeschnitten\",\"verantwortlich\":\"Ben\""
+  },
+  {
+   "out": "{\"aufgaben\": \"kein array\"}",
+   "raw": "{\"aufgaben\": \"kein array\"}"
+  },
+  {
+   "out": null,
+   "raw": "{\"a\":\"b\\"
+  },
+  {
+   "out": "{\"a\":[1]}",
+   "raw": "{\"a\":[1,2"
+  },
+  {
+   "out": null,
+   "raw": "\"x\""
+  },
+  {
+   "out": "{}",
+   "raw": "{}"
+  },
+  {
+   "out": "{\"a\":\"x\"}",
+   "raw": "{\"a\":\"x\",\"b\":{\"c\":[{\"d\":\""
+  }
+ ],
+ "resolveOwner": [
+  {
+   "out": "Person 1",
+   "owner": "Person 1",
+   "ref": 0,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Person 2",
+   "owner": "Person 2",
+   "ref": 1,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Anna",
+   "owner": "Anna",
+   "ref": 1,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Herr Schulz",
+   "owner": "ich",
+   "ref": 4,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "offen",
+   "owner": "offen",
+   "ref": 0,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Herr Schulz",
+   "owner": "Sprecher 3",
+   "ref": 3,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Frau Meier",
+   "owner": "Frau Meier",
+   "ref": 2,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Ben",
+   "owner": "Ben",
+   "ref": -1,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "",
+   "owner": "",
+   "ref": 1,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Frau Meier",
+   "owner": "Person 9",
+   "ref": 2,
+   "task": "Antrag stellen"
+  },
+  {
+   "out": "Herr Schulz",
+   "owner": "Herr Schulz",
+   "ref": 3,
+   "task": "Antrag stellen"
+  }
+ ],
+ "segments": [
+  {
+   "a": 0,
+   "b": 3,
+   "s": 0,
+   "t": "Anna, kannst du bitte die Telefonanlage klären?"
+  },
+  {
+   "a": 3,
+   "b": 6,
+   "s": 1,
+   "t": "Ja, mache ich bis Ende Januar."
+  },
+  {
+   "a": 6,
+   "b": 9,
+   "s": 0,
+   "t": "Frau Meier braucht noch den Antrag."
+  },
+  {
+   "a": 9,
+   "b": 12,
+   "s": 2,
+   "t": "Herr Schulz schickt die Unterlagen an Frau Meier."
+  },
+  {
+   "a": 12,
+   "b": 15,
+   "s": 1,
+   "t": "Ich kümmere mich um die Einladung."
+  }
+ ],
+ "sensitive": [
+  {
+   "out": [
+    "Frau Meier",
+    "Diagnose F32"
+   ],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [2]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Telefonanlage klären\",\"verantwortlich\":\"Anna\",\"frist\":\"offen\"},{\"aufgabe\":\"\",\"verantwortlich\":\"x\"},{\"aufgabe\":\"Neu [7]\",\"verantwortlich\":\"\",\"frist\":\"\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"A1\",\"beleg\":\"[3]\"}],\"sensible_daten\":[\"Frau Meier\",\"Diagnose F32\"]}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Kurz\",\"verantwortlich\":\"unbekannt\",\"frist\":\"k.A.\"},{\"aufgabe\":\"Lang [1, 2]\",\"verantwortlich\":\"n/a\",\"frist\":\"-\"}]}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Abgeschnitten\",\"verantwortlich\":\"Ben\""
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"aufgaben\": \"kein array\"}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"zusammenfassung\":\"Z.\",\"themen\":[{\"titel\":\"Umzug\",\"punkte\":[\"Möbel kommen Montag. [1]\",\"Kisten [2, 3]\"]}],\"beschluesse\":[\"Wir ziehen um [0]\"],\"offene_punkte\":[\"Termin? [9]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[],\"sensible_daten\":[]}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "```json\n{\"zusammenfassung\": \"A\", \"themen\": [{\"titel\": \"T\", \"punkte\": \"einzeln [4]\"}], \"beschluesse\": null}\n```"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"zusammenfassung\":\"Abgeschnitten\",\"themen\":[{\"titel\":\"X\",\"punkte\":[\"a [1]\",\"b"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"zusammenfassung\": 5, \"themen\": [], \"beschluesse\": [1, true, null, \"ok\"]}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "Antwort: {\"zusammenfassung\":\"Mit Text davor\",\"themen\":[]} und danach"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"zusammenfassung\":\"Zeilen\\nUmbruch\",\"themen\":[{\"titel\":\"\",\"punkte\":[\"leer\"]},{\"titel\":\"B\",\"punkte\":[]}]}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"zusammenfassung\":\"Refs\",\"themen\":[{\"titel\":\"R\",\"punkte\":[\"[12] vorn\",\"hinten [3]\",\"mitte [5] text\"]}]}"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "kein json"
+  },
+  {
+   "out": [],
+   "participants": [
+    "Anna",
+    "Ben"
+   ],
+   "raw": "{\"zusammenfassung\":\"Ä Ö Ü ß \\u00e4 \\ud83d\\ude00\",\"themen\":[]}"
+  }
+ ],
+ "shorten": [
+  {
+   "factor": 0.3,
+   "out": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort ",
+   "text": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort \n[15] Person 1: Wort Wort Wort Wort \n[16] Person 1: Wort Wort Wort Wort Wort \n[17] Person 1: Wort Wort Wort Wort Wort Wort \n[18] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[19] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[20] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[21] Person 1: Wort Wort Wort \n[22] Person 1: Wort Wort Wort Wort \n[23] Person 1: Wort Wort Wort Wort Wort \n[24] Person 1: Wort Wort Wort Wort Wort Wort \n[25] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[26] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[27] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[28] Person 1: Wort Wort Wort \n[29] Person 1: Wort Wort Wort Wort "
+  },
+  {
+   "factor": 0.5,
+   "out": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort ",
+   "text": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort \n[15] Person 1: Wort Wort Wort Wort \n[16] Person 1: Wort Wort Wort Wort Wort \n[17] Person 1: Wort Wort Wort Wort Wort Wort \n[18] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[19] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[20] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[21] Person 1: Wort Wort Wort \n[22] Person 1: Wort Wort Wort Wort \n[23] Person 1: Wort Wort Wort Wort Wort \n[24] Person 1: Wort Wort Wort Wort Wort Wort \n[25] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[26] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[27] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[28] Person 1: Wort Wort Wort \n[29] Person 1: Wort Wort Wort Wort "
+  },
+  {
+   "factor": 0.9,
+   "out": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort \n[15] Person 1: Wort Wort Wort Wort \n[16] Person 1: Wort Wort Wort Wort Wort \n[17] Person 1: Wort Wort Wort Wort Wort Wort \n[18] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[19] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[20] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[21] Person 1: Wort Wort Wort \n[22] Person 1: Wort Wort Wort Wort \n[23] Person 1: Wort Wort Wort Wort Wort \n[24] Person 1: Wort Wort Wort Wort Wort Wort \n[25] Person 1: Wort Wort Wort Wort Wort Wort Wort ",
+   "text": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort \n[15] Person 1: Wort Wort Wort Wort \n[16] Person 1: Wort Wort Wort Wort Wort \n[17] Person 1: Wort Wort Wort Wort Wort Wort \n[18] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[19] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[20] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[21] Person 1: Wort Wort Wort \n[22] Person 1: Wort Wort Wort Wort \n[23] Person 1: Wort Wort Wort Wort Wort \n[24] Person 1: Wort Wort Wort Wort Wort Wort \n[25] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[26] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[27] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[28] Person 1: Wort Wort Wort \n[29] Person 1: Wort Wort Wort Wort "
+  },
+  {
+   "factor": 1.0,
+   "out": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort \n[15] Person 1: Wort Wort Wort Wort \n[16] Person 1: Wort Wort Wort Wort Wort \n[17] Person 1: Wort Wort Wort Wort Wort Wort \n[18] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[19] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[20] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[21] Person 1: Wort Wort Wort \n[22] Person 1: Wort Wort Wort Wort \n[23] Person 1: Wort Wort Wort Wort Wort \n[24] Person 1: Wort Wort Wort Wort Wort Wort \n[25] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[26] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[27] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[28] Person 1: Wort Wort Wort \n[29] Person 1: Wort Wort Wort Wort ",
+   "text": "[0] Person 1: Wort Wort Wort \n[1] Person 1: Wort Wort Wort Wort \n[2] Person 1: Wort Wort Wort Wort Wort \n[3] Person 1: Wort Wort Wort Wort Wort Wort \n[4] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[5] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[6] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[7] Person 1: Wort Wort Wort \n[8] Person 1: Wort Wort Wort Wort \n[9] Person 1: Wort Wort Wort Wort Wort \n[10] Person 1: Wort Wort Wort Wort Wort Wort \n[11] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[12] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[13] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[14] Person 1: Wort Wort Wort \n[15] Person 1: Wort Wort Wort Wort \n[16] Person 1: Wort Wort Wort Wort Wort \n[17] Person 1: Wort Wort Wort Wort Wort Wort \n[18] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[19] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[20] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[21] Person 1: Wort Wort Wort \n[22] Person 1: Wort Wort Wort Wort \n[23] Person 1: Wort Wort Wort Wort Wort \n[24] Person 1: Wort Wort Wort Wort Wort Wort \n[25] Person 1: Wort Wort Wort Wort Wort Wort Wort \n[26] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort \n[27] Person 1: Wort Wort Wort Wort Wort Wort Wort Wort Wort \n[28] Person 1: Wort Wort Wort \n[29] Person 1: Wort Wort Wort Wort "
+  }
+ ],
+ "splitRef": [
+  {
+   "n": 10,
+   "out": [
+    "Text",
+    3
+   ],
+   "raw": "Text [3]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Text",
+    3
+   ],
+   "raw": "Text [3, 5]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "vorn",
+    2
+   ],
+   "raw": "[2] vorn"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Text",
+    -1
+   ],
+   "raw": "Text [99]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Text",
+    -1
+   ],
+   "raw": "Text"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Text [x]",
+    -1
+   ],
+   "raw": "Text [x]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Satz.",
+    4
+   ],
+   "raw": "Satz. [4]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Mitte hier",
+    1
+   ],
+   "raw": "Mitte [1] hier"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Doppelt",
+    1
+   ],
+   "raw": "Doppelt [1] [2]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Klammer (3)",
+    -1
+   ],
+   "raw": "Klammer (3)"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Leer []",
+    -1
+   ],
+   "raw": "Leer []"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Neg [-1]",
+    -1
+   ],
+   "raw": "Neg [-1]"
+  }
+ ],
+ "summary": [
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [
+     0
+    ],
+    "decisions": [
+     "Wir ziehen um"
+    ],
+    "openPointRefs": [
+     9
+    ],
+    "openPoints": [
+     "Termin?"
+    ],
+    "overview": "Z.",
+    "topics": [
+     {
+      "points": [
+       "Möbel kommen Montag.",
+       "Kisten"
+      ],
+      "refs": [
+       1,
+       2
+      ],
+      "title": "Umzug"
+     }
+    ]
+   },
+   "raw": "{\"zusammenfassung\":\"Z.\",\"themen\":[{\"titel\":\"Umzug\",\"punkte\":[\"Möbel kommen Montag. [1]\",\"Kisten [2, 3]\"]}],\"beschluesse\":[\"Wir ziehen um [0]\"],\"offene_punkte\":[\"Termin? [9]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[],\"sensible_daten\":[]}"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "A",
+    "topics": [
+     {
+      "points": [],
+      "refs": [],
+      "title": "T"
+     }
+    ]
+   },
+   "raw": "```json\n{\"zusammenfassung\": \"A\", \"themen\": [{\"titel\": \"T\", \"punkte\": \"einzeln [4]\"}], \"beschluesse\": null}\n```"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "Abgeschnitten",
+    "topics": [
+     {
+      "points": [
+       "a"
+      ],
+      "refs": [
+       1
+      ],
+      "title": "X"
+     }
+    ]
+   },
+   "raw": "{\"zusammenfassung\":\"Abgeschnitten\",\"themen\":[{\"titel\":\"X\",\"punkte\":[\"a [1]\",\"b"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [
+     -1,
+     -1,
+     -1
+    ],
+    "decisions": [
+     "1",
+     "True",
+     "ok"
+    ],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "5",
+    "topics": []
+   },
+   "raw": "{\"zusammenfassung\": 5, \"themen\": [], \"beschluesse\": [1, true, null, \"ok\"]}"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "Mit Text davor",
+    "topics": []
+   },
+   "raw": "Antwort: {\"zusammenfassung\":\"Mit Text davor\",\"themen\":[]} und danach"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "Zeilen\nUmbruch",
+    "topics": [
+     {
+      "points": [],
+      "refs": [],
+      "title": "B"
+     }
+    ]
+   },
+   "raw": "{\"zusammenfassung\":\"Zeilen\\nUmbruch\",\"themen\":[{\"titel\":\"\",\"punkte\":[\"leer\"]},{\"titel\":\"B\",\"punkte\":[]}]}"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "Refs",
+    "topics": [
+     {
+      "points": [
+       "vorn",
+       "hinten",
+       "mitte text"
+      ],
+      "refs": [
+       -1,
+       3,
+       5
+      ],
+      "title": "R"
+     }
+    ]
+   },
+   "raw": "{\"zusammenfassung\":\"Refs\",\"themen\":[{\"titel\":\"R\",\"punkte\":[\"[12] vorn\",\"hinten [3]\",\"mitte [5] text\"]}]}"
+  },
+  {
+   "n": 10,
+   "ok": false,
+   "raw": "kein json"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "Ä Ö Ü ß ä 😀",
+    "topics": []
+   },
+   "raw": "{\"zusammenfassung\":\"Ä Ö Ü ß \\u00e4 \\ud83d\\ude00\",\"themen\":[]}"
+  }
+ ],
+ "tasks": [
+  {
+   "n": 10,
+   "ok": true,
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Ende Januar",
+     "owner": "Person 1",
+     "ref": 2,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Anna",
+     "ref": -1,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 7,
+     "text": "Neu"
+    }
+   ],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [2]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Telefonanlage klären\",\"verantwortlich\":\"Anna\",\"frist\":\"offen\"},{\"aufgabe\":\"\",\"verantwortlich\":\"x\"},{\"aufgabe\":\"Neu [7]\",\"verantwortlich\":\"\",\"frist\":\"\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"A1\",\"beleg\":\"[3]\"}],\"sensible_daten\":[\"Frau Meier\",\"Diagnose F32\"]}"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "k.A.",
+     "owner": "offen",
+     "ref": -1,
+     "text": "Kurz"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 1,
+     "text": "Lang"
+    }
+   ],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Kurz\",\"verantwortlich\":\"unbekannt\",\"frist\":\"k.A.\"},{\"aufgabe\":\"Lang [1, 2]\",\"verantwortlich\":\"n/a\",\"frist\":\"-\"}]}"
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": -1,
+     "text": "Abgeschnitten"
+    }
+   ],
+   "raw": "{\"aufgaben\":[{\"aufgabe\":\"Abgeschnitten\",\"verantwortlich\":\"Ben\""
+  },
+  {
+   "n": 10,
+   "ok": true,
+   "out": [],
+   "raw": "{\"aufgaben\": \"kein array\"}"
+  }
+ ]
+}

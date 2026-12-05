@@ -101,6 +101,7 @@ jobs:
           - { name: "Zufalls-Klicktest · Android 14", api: 34, set: none, cmd: "monkey.sh" }
           - { name: "Zufalls-Klicktest · Android 9", api: 28, set: none, cmd: "monkey.sh" }
           - { name: "Gerätetests (schnell)", api: 34, set: none, cmd: "instrumented.sh fast" }
+          - { name: "Store-Bilder · Android 14", api: 34, set: none, cmd: "storeshots.sh" }
           - { name: "Gerätetests (mit Modellen)", api: 34, set: kompakt, fach: true, cmd: "instrumented.sh models" }
           # Zusatzpaket „Fachbegriffe genauer“: lange Besprechung mit Branche, Zeitmessung der akustischen Nachprüfung
           - { name: "Fachbegriffe · Lange Besprechung · Android 14", api: 34, set: kompakt, fach: true, branche: SOZIAL, ram: 8192M, cmd: "scenarios.sh kompakt lang" }

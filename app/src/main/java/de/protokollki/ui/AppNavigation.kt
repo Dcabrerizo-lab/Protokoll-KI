@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +76,7 @@ object Routes {
     const val VOICES = "voices"
     const val TEMPLATES = "templates"
     const val ASK = "ask"
+    const val TEAM = "team"
     const val LEGAL = "legal/{doc}"
     const val FOLDERS = "folders"
     const val FOLDER = "folder/{id}"
@@ -205,6 +207,14 @@ fun AppNavigation(
     // Schnellstart: App-Shortcut, Schnelleinstellungs-Kachel, Widget, Erinnerung
     QuickStartEffect(nav, currentRoute, importFile)
 
+    // Team-Einladung oder Mitteilung des Team-Postfachs geöffnet
+    val teamOpen by de.protokollki.team.TeamRepository.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(teamOpen) {
+        if (teamOpen != null && currentRoute != Routes.ONBOARDING) {
+            nav.navigate(Routes.TEAM) { launchSingleTop = true }
+        }
+    }
+
     NavHost(
         navController = nav,
         startDestination = startDestination,
@@ -234,6 +244,7 @@ fun AppNavigation(
                 onOpenAsk = { nav.navigate(Routes.ASK) { launchSingleTop = true } },
                 onStartNote = { folder -> nav.navigate(Routes.note(folder)) { launchSingleTop = true } },
                 onOpenFolders = { nav.navigate(Routes.FOLDERS) { launchSingleTop = true } },
+                onOpenTeam = { nav.navigate(Routes.TEAM) { launchSingleTop = true } },
             )
         }
         composable(Routes.FOLDERS) {
@@ -321,7 +332,12 @@ fun AppNavigation(
                 onOpenVoices = { nav.navigate(Routes.VOICES) { launchSingleTop = true } },
                 onOpenTemplates = { nav.navigate(Routes.TEMPLATES) { launchSingleTop = true } },
                 onOpenLegal = { doc -> nav.navigate(Routes.legal(doc.id)) { launchSingleTop = true } },
+                onOpenTeam = { nav.navigate(Routes.TEAM) { launchSingleTop = true } },
             )
+        }
+        composable(Routes.TEAM) {
+            val req = de.protokollki.team.TeamRepository.openRequest.value
+            de.protokollki.ui.screens.TeamScreen(onBack = { nav.popBackStack() }, initialTeam = req?.first, initialInbox = req?.second == true)
         }
         composable(
             route = Routes.LEGAL,

@@ -82,6 +82,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -260,6 +261,7 @@ private fun MeetingContent(
     var showLanguage by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showSendToPc by remember { mutableStateOf(false) }
+    var showSendToTeam by remember { mutableStateOf(false) }
     var showVersionSheet by remember { mutableStateOf(false) }
     var showFachsystem by remember { mutableStateOf(false) }
     var showMindmap by rememberSaveable { mutableStateOf(false) }
@@ -677,6 +679,12 @@ private fun MeetingContent(
                                     leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
                                     enabled = m.status != MeetingStatus.RECORDING && !busy,
                                     onClick = { menuOpen = false; showSendToPc = true },
+                                )
+                                SheetItem(
+                                    text = { Text(tr("Ins Team geben")) },
+                                    leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null) },
+                                    enabled = m.status == MeetingStatus.DONE && !busy,
+                                    onClick = { menuOpen = false; showSendToTeam = true },
                                 )
                                 SheetSection(tr("Bearbeiten"))
                                 SheetItem(
@@ -1163,6 +1171,7 @@ private fun MeetingContent(
         )
     }
 
+    if (showSendToTeam) SendToTeamDialog(m) { showSendToTeam = false }
     ServiceShareHost(m)
 
     if (showSendToPc) {

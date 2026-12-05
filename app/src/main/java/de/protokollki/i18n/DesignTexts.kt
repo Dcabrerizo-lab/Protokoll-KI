@@ -6,6 +6,7 @@ package de.protokollki.i18n
  */
 internal object DesignTexts {
     fun en(): Map<String, String> = mapOf(
+        "Ins Team geben" to "Share with team",
         "Als Datei" to "As a file",
         "Weitere Formate" to "More formats",
         "Weiterverarbeiten" to "Use further",
@@ -33,6 +34,7 @@ internal object DesignTexts {
         "Liste" to "List",
     )
     fun tr(): Map<String, String> = mapOf(
+        "Ins Team geben" to "Ekiple paylaş",
         "Als Datei" to "Dosya olarak",
         "Weitere Formate" to "Diğer biçimler",
         "Weiterverarbeiten" to "Devam et",
@@ -60,6 +62,7 @@ internal object DesignTexts {
         "Liste" to "Liste",
     )
     fun ar(): Map<String, String> = mapOf(
+        "Ins Team geben" to "مشاركة مع الفريق",
         "Als Datei" to "كملف",
         "Weitere Formate" to "تنسيقات أخرى",
         "Weiterverarbeiten" to "معالجة إضافية",
@@ -87,6 +90,7 @@ internal object DesignTexts {
         "Liste" to "قائمة",
     )
     fun pl(): Map<String, String> = mapOf(
+        "Ins Team geben" to "Udostępnij zespołowi",
         "Als Datei" to "Jako plik",
         "Weitere Formate" to "Więcej formatów",
         "Weiterverarbeiten" to "Dalsze przetwarzanie",
@@ -114,6 +118,7 @@ internal object DesignTexts {
         "Liste" to "Lista",
     )
     fun ru(): Map<String, String> = mapOf(
+        "Ins Team geben" to "Передать команде",
         "Als Datei" to "Файлом",
         "Weitere Formate" to "Другие форматы",
         "Weiterverarbeiten" to "Дальнейшая обработка",
@@ -141,6 +146,7 @@ internal object DesignTexts {
         "Liste" to "Список",
     )
     fun uk(): Map<String, String> = mapOf(
+        "Ins Team geben" to "Передати команді",
         "Als Datei" to "Файлом",
         "Weitere Formate" to "Інші формати",
         "Weiterverarbeiten" to "Подальша обробка",
