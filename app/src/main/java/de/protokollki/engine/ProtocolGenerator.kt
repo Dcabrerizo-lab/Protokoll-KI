@@ -94,11 +94,14 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         custom: CustomTemplate? = null,
         highlights: List<Float> = emptyList(),
         notes: List<MeetingNote> = emptyList(),
+        /** Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: [NoteDoc.RULE]), null = keine. */
+        noteRule: String? = null,
         progress: Progress,
     ): Result {
         // Englisch und Protokolle in der Originalsprache (Türkisch, Polnisch …): englische Prompts und Regeln
         if (language != Lang.DE) return EnglishProtocol(model, compactJson, language).generate(title, dateMillis, segments, speakers,
-            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes)
+            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes,
+            noteRule?.let { NoteDoc.RULE_EN })
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
         // „Allgemein“) und werden per Grammatik als feste Themen erzwungen. Eingebaute Vorlagen: wie bisher.
         val sections = custom?.usedSections.orEmpty()
@@ -143,7 +146,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                     .takeIf { it.isNotEmpty() }?.let { append("\nIm Gespräch angeredet: ").append(it.joinToString(", ")) }
             }
         }.trimEnd()
-        val head = templateHead(custom?.let { customRule(it) }, header)
+        val head = templateHead(listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }, header)
 
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")

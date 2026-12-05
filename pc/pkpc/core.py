@@ -101,6 +101,9 @@ class Library:
         self.root = root / "meetings"
         self.root.mkdir(parents=True, exist_ok=True)
         self.templates = templates.TemplateStore(root)   # eigene Vorlagen (vom Handy mitgebracht)
+        from . import notiz
+        self.folders = notiz.FolderStore(root)            # Ordner je Klient, Patient, Gremium, Projekt
+        self.trash_root = root / "papierkorb"             # Inhalte gelöschter Ordner (30 Tage)
         self.lock = threading.RLock()
         self.meetings: dict[str, Meeting] = {}
         self.extra: dict[str, dict] = {}      # je Besprechung: Herkunft, Paketdaten, Ausgabedateien
@@ -126,7 +129,8 @@ class Library:
 
     def custom_template(self, m: Meeting):
         """Eigene Vorlage der Besprechung oder None (unbekannte ID: eingebaute Vorlage, also „Allgemein“)."""
-        return self.templates.find(m.custom_template_id)
+        from . import notiz
+        return self.templates.find(m.custom_template_id) or notiz.builtin(m.custom_template_id)
 
     def template_fields(self, tid: str | None) -> dict | None:
         """Felder für Meeting.copy: eingebaute Vorlage (Name) oder eigene (ID); None bei unbekannter Angabe."""
@@ -134,6 +138,9 @@ class Library:
         if tid in TEMPLATES:
             return {"template": tid, "custom_template_id": None}
         if self.templates.find(tid):
+            return {"template": "ALLGEMEIN", "custom_template_id": tid}
+        from . import notiz
+        if notiz.builtin(tid):
             return {"template": "ALLGEMEIN", "custom_template_id": tid}
         return None
 
@@ -188,6 +195,87 @@ class Library:
             self.meetings.pop(mid, None)
             self.extra.pop(mid, None)
             shutil.rmtree(self.root / mid, ignore_errors=True)
+
+    # -------------------------------------------------------------- Papierkorb (wie MeetingRepository.kt)
+
+    TRASH_DAYS = 30
+
+    def move_to_trash(self, mid: str, now_ms: int | None = None) -> bool:
+        """Besprechung samt Ordner in den Papierkorb (Inhalte gelöschter Ordner). Laufende bleiben."""
+        with self.lock:
+            m = self.meetings.get(mid)
+            if m is None or m.status in ACTIVE_STATES:
+                return False
+            self.trash_root.mkdir(parents=True, exist_ok=True)
+            dst = self.trash_root / mid
+            shutil.rmtree(dst, ignore_errors=True)
+            try:
+                shutil.move(str(self.root / mid), str(dst))
+            except OSError:
+                return False
+            (dst / "trashed-at.txt").write_text(str(now_ms if now_ms is not None else int(time.time() * 1000)))
+            self.meetings.pop(mid, None)
+            self.extra.pop(mid, None)
+            return True
+
+    def trash(self) -> list[dict]:
+        out = []
+        if not self.trash_root.is_dir():
+            return out
+        for d in self.trash_root.iterdir():
+            try:
+                data = json.loads((d / "meeting.json").read_text("utf-8"))
+                m = meeting_from_json(data["meeting"] if "meeting" in data else data)
+                out.append({"id": m.id, "title": m.title, "createdAt": m.created_at,
+                            "trashedAt": int((d / "trashed-at.txt").read_text().strip())})
+            except Exception:  # noqa: BLE001
+                continue
+        return sorted(out, key=lambda t: -t["trashedAt"])
+
+    def restore_from_trash(self, mid: str) -> Meeting | None:
+        with self.lock:
+            src = self.trash_root / mid
+            dst = self.root / mid
+            if not (src / "meeting.json").exists() or dst.exists():
+                return None
+            shutil.move(str(src), str(dst))
+            (dst / "trashed-at.txt").unlink(missing_ok=True)
+            data = json.loads((dst / "meeting.json").read_text("utf-8"))
+            m = meeting_from_json(data["meeting"] if "meeting" in data else data)
+            ex = data.get("extra", {}) if "meeting" in data else {}
+            if m.audio_file:
+                m = m.copy(audio_file=str(dst / Path(m.audio_file).name))
+            if m.folder_id and not self.folders.get(m.folder_id):
+                m = m.copy(folder_id="")
+            self.extra[m.id] = ex
+            return self.save(m)
+
+    def delete_from_trash(self, mid: str) -> None:
+        d = self.trash_root / mid
+        if d.is_dir():                          # Aufnahmen vorher überschreiben (wie bei Löschfristen)
+            for f in d.rglob("*"):
+                if f.is_file() and f.suffix.lower() in (".wav", ".m4a", ".mp3", ".ogg", ".opus", ".flac", package.EXT):
+                    wipe_file(f)
+        shutil.rmtree(d, ignore_errors=True)
+
+    def purge_trash(self, now_ms: int, everything: bool = False) -> list[str]:
+        gone = [t["id"] for t in self.trash() if everything or t["trashedAt"] < now_ms - self.TRASH_DAYS * DAY_MS]
+        for mid in gone:
+            self.delete_from_trash(mid)
+        if everything and self.trash_root.is_dir():
+            shutil.rmtree(self.trash_root, ignore_errors=True)
+        return gone
+
+    def delete_folder(self, fid: str) -> int:
+        """Ordner löschen: Einträge in den Papierkorb (nicht verschiebbare bleiben ohne Ordner). Rückgabe: verschoben."""
+        moved = 0
+        for m in [x for x in self.all() if x.folder_id == fid]:
+            if self.move_to_trash(m.id):
+                moved += 1
+            else:
+                self.update(m.id, lambda x: x.copy(folder_id=""))
+        self.folders.remove(fid)
+        return moved
 
     def create(self, title: str, status: str = "RECORDING", created_at: int | None = None) -> Meeting:
         mid = str(uuid.uuid4())
@@ -399,6 +487,11 @@ class Retention:
                             res["audio"] += 1
                 except Exception:  # noqa: BLE001  eine Besprechung darf die anderen nicht aufhalten
                     log.exception("Löschfrist für %s", m.id)
+            try:                                # Papierkorb (Inhalte gelöschter Ordner): nach 30 Tagen endgültig
+                for mid in self.lib.purge_trash(now_ms):
+                    self.log.add(mid, "Besprechung", f"Papierkorb {self.lib.TRASH_DAYS} Tage", now_ms)
+            except Exception:  # noqa: BLE001
+                log.exception("Papierkorb leeren")
             if res["meetings"] or res["audio"]:
                 log.info("Löschfristen: %(meetings)d Besprechungen, %(audio)d Aufnahmen gelöscht", res)
             return res
@@ -613,9 +706,13 @@ class Processor:
                 return
             raw, speakers = res
         else:
-            turns = tr.diarize(samples, m.expected_speakers,
-                               lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
-                                          not self.cancelled.is_set())[1])
+            if m.is_note:
+                # Sprachnotiz: ein Sprecher, keine Sprechererkennung (wie ProcessingService.kt)
+                turns = []
+            else:
+                turns = tr.diarize(samples, m.expected_speakers,
+                                   lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
+                                              not self.cancelled.is_set())[1])
             if self.cancelled.is_set():
                 return
             chunks = tr.plan_chunks(turns, samples)
@@ -633,6 +730,8 @@ class Processor:
                     s = self.asr_set(lang, base)
             count = max((c.speaker for c in chunks), default=0) + 1
             speakers = [Speaker(i, f"Person {i + 1}") for i in range(count)]
+            if m.is_note:
+                speakers = [Speaker(0, self.settings.value.own_name.strip() or "Person 1")]
             self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
 
             def on_prog(done: int, total: int, partial) -> bool:
@@ -869,6 +968,7 @@ class Processor:
         return branchen.terms(self.settings.value.branche, self.settings.value.subareas)
 
     def _summarize(self, mid: str, s: catalog.ModelSet, keep_edits: bool = False) -> None:
+        from . import notiz
         from .generator import OpenTask, ProtocolGenerator
         from .llm import LocalLlm
         m = self.lib.get(mid)
@@ -912,6 +1012,7 @@ class Processor:
                 if spoken == "de" else self.vocab(mid),
                 highlights=m.highlights, notes=m.notes,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
+                note_rule=notiz.RULE if m.is_note else None,
             )
         finally:
             self._llm = None
@@ -1041,9 +1142,12 @@ class Processor:
                                   evidence=self.settings.value.export_evidence)
         # weitere Sprachen (fr, pl …) bleiben an der Besprechung stehen, nur die Überschriften sind Deutsch
         keep = m if lang in ("de", "en", "auto") else stored
+        from . import notiz
+        fo = self.lib.folders.get(m.folder_id)
         pkg = package.Package(keep, ex.get("language") or self.settings.value.language,
                               self.vocab(m.id), self.settings.value.organization, created_by="pc",
-                              templates=[custom] if custom else [])
+                              templates=[custom] if custom and not notiz.is_builtin(custom.id) else [],
+                              folder=notiz.folder_ref(fo) if fo else None)
         audio_path = Path(m.audio_file) if m.audio_file and Path(m.audio_file).exists() else None
         phone = package.write(folder / f"{export.sanitize_file_name(m.title)} (fürs Handy){package.EXT}",
                               pkg, audio_path, self.lib.dir_for(m.id))
@@ -1075,6 +1179,11 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
         target = lib.dir_for(tmp_id) / "audio.wav"
         pkg = package.read(path, target)
         lib.templates.add_missing(pkg.templates)
+        if pkg.folder:                  # Ordner aus der Datei: fehlenden anlegen (vorhandener bleibt)
+            from . import notiz
+            ref = notiz.folder_from_json(pkg.folder)
+            if ref:
+                lib.folders.ensure(ref)
         m = pkg.meeting
         existing = lib.get(m.id)
         if existing is not None:

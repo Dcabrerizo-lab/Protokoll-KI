@@ -145,7 +145,12 @@ fun HomeScreen(
     onOpenAsk: () -> Unit = {},
     /** Anrufaufnahme der Telefon-App importieren (zwei Sprecher, Vorlage Telefonat). */
     onImportCall: (Uri) -> Unit = onImport,
+    /** Sprachnotiz starten (Ordner-Id, "" = ohne) und Ordnerübersicht (NoteFlow.kt, FolderScreen.kt). */
+    onStartNote: (String) -> Unit = {},
+    onOpenFolders: () -> Unit = {},
 ) {
+    var pickNoteFolder by remember { mutableStateOf(false) }
+    if (pickNoteFolder) NoteFolderPicker(onStart = { pickNoteFolder = false; onStartNote(it) }, onDismiss = { pickNoteFolder = false })
     val context = LocalContext.current
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val rec by Recorder.state.collectAsStateWithLifecycle()
@@ -311,6 +316,11 @@ fun HomeScreen(
                     NextMeetingCard(onOpen = { e -> briefingEvent = e; showBriefing = true })
                 }
             }
+            if (tab == 0 && !rec.active) {
+                item(key = "noteEntry") {
+                    NoteHomeEntry(onNote = { pickNoteFolder = true }, onFolders = onOpenFolders)
+                }
+            }
             if (meetings.isNotEmpty() && tab == 0) {
                 item(key = "search") {
                     AskEntry(onClick = onOpenAsk)
@@ -324,7 +334,8 @@ fun HomeScreen(
                     RecordingBanner(
                         elapsedMs = rec.elapsedMs,
                         paused = rec.paused,
-                        onClick = onStartRecording,
+                        // laufende Sprachnotiz: zurück zum Notiz-Bildschirm
+                        onClick = { if (MeetingRepository.get(rec.meetingId.orEmpty())?.isNote == true) onStartNote("") else onStartRecording() },
                     )
                 }
             }

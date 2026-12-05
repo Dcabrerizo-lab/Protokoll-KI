@@ -21,6 +21,12 @@ object MeetingRepository {
         if (::root.isInitialized) return
         runCatching { Signer.init(context) }
         root = File(context.filesDir, "meetings").apply { mkdirs() }
+        trashRoot = File(context.filesDir, TRASH_DIR)
+        runCatching { FolderStore.init(context.filesDir) }
+        runCatching {
+            val log = de.protokollki.privacy.DeletionLog.of(context.filesDir)
+            purgeTrash(System.currentTimeMillis()).forEach { log.add(it, de.protokollki.privacy.DeletionLog.WHAT_MEETING, TRASH_REASON) }
+        }
         rawStatus.clear()
         val loaded = root.listFiles().orEmpty().mapNotNull { dir ->
             runCatching {
@@ -139,5 +145,81 @@ object MeetingRepository {
     fun delete(id: String) {
         File(root, id).deleteRecursively()
         _meetings.value = _meetings.value.filterNot { it.id == id }
+    }
+
+    // ---------------------------------------------------------------- Papierkorb
+
+    /** Papierkorb: filesDir/papierkorb/<id>/ (ganzer Besprechungsordner) mit Zeitpunkt in trashed-at.txt. */
+    const val TRASH_DIR = "papierkorb"
+    /** Nach so vielen Tagen wird der Papierkorb endgültig geleert. */
+    const val TRASH_DAYS = 30
+    const val TRASH_REASON = "Papierkorb nach 30 Tagen geleert"
+    private lateinit var trashRoot: File
+
+    data class Trashed(val meeting: Meeting, val trashedAt: Long)
+
+    private val _trash = MutableStateFlow<List<Trashed>>(emptyList())
+    val trash: StateFlow<List<Trashed>> = _trash.asStateFlow()
+
+    private fun loadTrash(): List<Trashed> = trashRoot.listFiles().orEmpty().mapNotNull { dir ->
+        runCatching {
+            Trashed(meetingFromJson(JSONObject(File(dir, "meeting.json").readText())),
+                File(dir, "trashed-at.txt").readText().trim().toLong())
+        }.getOrNull()
+    }.sortedByDescending { it.trashedAt }
+
+    /**
+     * In den Papierkorb (z. B. beim Löschen eines Ordners): Ordner der Besprechung wird verschoben, nicht gelöscht.
+     * Laufende Aufnahmen und Verarbeitungen bleiben. false, wenn nicht möglich.
+     */
+    @Synchronized
+    fun moveToTrash(id: String, now: Long = System.currentTimeMillis()): Boolean {
+        val m = get(id) ?: return false
+        if (m.status == MeetingStatus.RECORDING || m.isBusy) return false
+        val src = File(root, id)
+        val dst = File(trashRoot.apply { mkdirs() }, id)
+        if (dst.exists()) dst.deleteRecursively()
+        val moved = src.renameTo(dst) || runCatching { src.copyRecursively(dst, overwrite = true); src.deleteRecursively() }.getOrDefault(false)
+        if (!moved) return false
+        // Pfad der Aufnahme zeigt nach dem Verschieben in den Papierkorb (für das Wiederherstellen egal: wird zurückgesetzt)
+        runCatching { File(dst, "trashed-at.txt").writeText(now.toString()) }
+        _meetings.value = _meetings.value.filterNot { it.id == id }
+        _trash.value = loadTrash()
+        return true
+    }
+
+    /** Aus dem Papierkorb zurückholen (ohne Ordner, falls dieser gelöscht ist). */
+    @Synchronized
+    fun restoreFromTrash(id: String): Meeting? {
+        val dir = File(trashRoot, id)
+        val m = runCatching { meetingFromJson(JSONObject(File(dir, "meeting.json").readText())) }.getOrNull() ?: return null
+        val dst = File(root, id)
+        if (dst.exists() || !(dir.renameTo(dst) || runCatching { dir.copyRecursively(dst, true); dir.deleteRecursively() }.getOrDefault(false))) return null
+        File(dst, "trashed-at.txt").delete()
+        val restored = m.copy(audioFile = File(dst, File(m.audioFile).name.ifEmpty { "audio.wav" }).absolutePath,
+            folderId = if (FolderStore.get(m.folderId) != null) m.folderId else "")
+        _trash.value = loadTrash()
+        save(restored)
+        return get(id)
+    }
+
+    /** Endgültig löschen (eine Besprechung im Papierkorb). */
+    @Synchronized
+    fun deleteFromTrash(id: String) {
+        File(trashRoot, id).deleteRecursively()
+        _trash.value = loadTrash()
+    }
+
+    /** Papierkorb leeren: alles bzw. nur Einträge älter als [TRASH_DAYS]. Rückgabe: gelöschte Ids. */
+    @Synchronized
+    fun purgeTrash(now: Long, all: Boolean = false): List<String> {
+        if (!::trashRoot.isInitialized) return emptyList()
+        val limit = now - TRASH_DAYS * 24L * 3600 * 1000
+        val gone = loadTrash().filter { all || it.trashedAt < limit }.map { it.meeting.id }
+        gone.forEach { File(trashRoot, it).deleteRecursively() }
+        // unlesbare Reste ebenfalls entfernen
+        if (all) trashRoot.listFiles()?.forEach { it.deleteRecursively() }
+        _trash.value = loadTrash()
+        return gone
     }
 }

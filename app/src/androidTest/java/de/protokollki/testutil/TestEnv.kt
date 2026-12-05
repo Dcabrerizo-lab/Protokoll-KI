@@ -59,6 +59,8 @@ object TestEnv {
         runCatching { AskEngine.clear() }
         MeetingRepository.meetings.value.forEach { MeetingRepository.delete(it.id) }
         File(context.filesDir, "meetings").listFiles()?.forEach { it.deleteRecursively() }
+        runCatching { MeetingRepository.purgeTrash(System.currentTimeMillis(), all = true) }   // Papierkorb (Ordner)
+        runCatching { de.protokollki.data.FolderStore.clear() }
         File(context.cacheDir, "exports").deleteRecursively()
         runCatching { VoiceProfiles.deleteAll() }
         de.protokollki.data.TemplateStore.templates.value.forEach { de.protokollki.data.TemplateStore.delete(it.id) }

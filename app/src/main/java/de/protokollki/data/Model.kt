@@ -184,7 +184,12 @@ data class Meeting(
     val consentNoted: Boolean = false,              // Aufnahme-Hinweis bestätigt: Vermerk „Alle Anwesenden wurden … informiert“
     val redacted: Boolean = false,                  // beim Speichern geschwärzt (privacy/SaveRedaction.kt)
     val evidence: Evidence? = null,                 // Belege je Satz (engine/Belege.kt), null = nicht berechnet
+    val kind: String = KIND_MEETING,                // "meeting" oder "note" (Sprachnotiz, data/Folders.kt)
+    val folderId: String = "",                      // Ordner (Klient, Patient, Gremium, Projekt), "" = keiner
 ) {
+    /** Sprachnotiz (ein Sprecher, Dokumentationsvermerk statt Protokoll). */
+    val isNote get() = kind == KIND_NOTE
+
     /** Freigegeben: Inhalt gesperrt, bis die Freigabe ausdrücklich zurückgenommen wird. */
     val isLocked get() = approval.status == ApprovalStatus.FREIGEGEBEN
 
@@ -203,6 +208,11 @@ data class Meeting(
 
     /** Wirksame Vorlage (eigene, falls vorhanden, sonst eingebaute). */
     val templateChoice: TemplateChoice get() = TemplateChoice(template, customTemplateId)
+
+    companion object {
+        const val KIND_MEETING = "meeting"
+        const val KIND_NOTE = "note"
+    }
 
     fun speakerName(id: Int): String =
         speakers.firstOrNull { it.id == id }?.name ?: "Person ${id + 1}"
@@ -337,6 +347,9 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     if (redacted) put("redacted", true)
     // Belege je Satz: neues Feld am Ende, nur wenn vorhanden (ältere Versionen ignorieren es)
     evidence?.let { put("belege", it.toJson()) }
+    // Sprachnotiz und Ordner: nur wenn nicht Standard (ältere Dateien und Golden-Dateien bleiben unverändert)
+    if (kind != Meeting.KIND_MEETING) put("kind", kind)
+    if (folderId.isNotEmpty()) put("folderId", folderId)
 }
 
 fun meetingFromJson(o: JSONObject): Meeting {
@@ -433,6 +446,8 @@ fun meetingFromJson(o: JSONObject): Meeting {
         keep = o.optBoolean("keep", false),
         redacted = o.optBoolean("redacted", false),
         evidence = o.optJSONObject("belege")?.let { evidenceFromJson(it) },
+        kind = if (o.optString("kind") == Meeting.KIND_NOTE) Meeting.KIND_NOTE else Meeting.KIND_MEETING,
+        folderId = o.optString("folderId", "").trim(),
     )
 }
 

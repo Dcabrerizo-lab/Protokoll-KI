@@ -47,6 +47,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         progress: ProtocolGenerator.Progress,
         highlights: List<Float> = emptyList(),
         notes: List<de.protokollki.data.MeetingNote> = emptyList(),
+        noteRule: String? = null,
     ): ProtocolGenerator.Result {
         val sections = custom?.usedSections.orEmpty()
         val base = custom?.base ?: template
@@ -81,7 +82,8 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
             MeetingContext.promptBlock(notes, segments, Lang.EN).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
             languageRule(outLang)?.let { append("\n").append(it) }
         }.trimEnd()
-        val head = ProtocolGenerator.templateHead(custom?.let { customRule(it) }, header)
+        val head = ProtocolGenerator.templateHead(listOfNotNull(custom?.let { customRule(it) }, noteRule)
+            .joinToString("\n\n").ifEmpty { null }, header)
 
         val ctx = model.contextSize
         val summaryMax = minOf(2600, ctx / 3)

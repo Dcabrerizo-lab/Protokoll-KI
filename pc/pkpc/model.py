@@ -294,6 +294,12 @@ class Meeting:
     consent_noted: bool = False                            # Aufnahme-Hinweis bestätigt: Einwilligungsvermerk
     redacted: bool = False                                 # beim Speichern geschwärzt (saveredact.py, wie Model.kt)
     evidence: dict | None = None                           # Belege je Satz (belege.py), None = nicht berechnet
+    kind: str = "meeting"                                  # "meeting" oder "note" (Sprachnotiz, notiz.py)
+    folder_id: str = ""                                    # Ordner (notiz.py), "" = keiner
+
+    @property
+    def is_note(self) -> bool:
+        return self.kind == "note"
 
     def speaker_name(self, sid: int) -> str:
         for s in self.speakers:
@@ -369,7 +375,8 @@ def template_key(m: Meeting) -> str:
 
 
 def matches_filter(m: Meeting, tag: str | None = None, template: str | None = None, person: str | None = None,
-                   period: str = "ALL", open_tasks: bool = False, now_ms: int | None = None) -> bool:
+                   period: str = "ALL", open_tasks: bool = False, now_ms: int | None = None,
+                   folder: str | None = None) -> bool:
     """Filter der Besprechungsliste (alle gesetzten Bedingungen müssen zutreffen)."""
     import time
     if tag and not any(t.lower() == tag.lower() for t in m.tags):
@@ -383,6 +390,8 @@ def matches_filter(m: Meeting, tag: str | None = None, template: str | None = No
     if days and m.created_at < now - days * 86_400_000:
         return False
     if open_tasks and not any(not t.done for t in m.tasks):
+        return False
+    if folder is not None and m.folder_id != folder:     # Ordner ("" = ohne Ordner), wie MeetingFilter.kt
         return False
     return True
 
@@ -419,6 +428,10 @@ def meeting_to_json(m: Meeting) -> dict:
         out["redacted"] = True
     if m.evidence:                      # Belege je Satz (belege.py): neues Feld am Ende, nur wenn vorhanden
         out["belege"] = m.evidence
+    if m.kind != "meeting":             # Sprachnotiz und Ordner nur, wenn nicht Standard (wie Model.kt)
+        out["kind"] = m.kind
+    if m.folder_id:
+        out["folderId"] = m.folder_id
     return out
 
 
@@ -542,6 +555,8 @@ def meeting_from_json(o: dict) -> Meeting:
         consent_noted=bool(o.get("consentNoted")),
         redacted=bool(o.get("redacted")),
         evidence=o["belege"] if isinstance(o.get("belege"), dict) else None,
+        kind="note" if o.get("kind") == "note" else "meeting",
+        folder_id=str(o.get("folderId") or "").strip(),
         follow_ups=[FollowUp(str(f.get("taskId", "")), str(f.get("meetingId", "")),
                              str(f.get("text", "")), str(f.get("owner", "")),
                              bool(f.get("done")), int(f.get("ref", -1)))

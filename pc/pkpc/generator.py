@@ -193,6 +193,11 @@ def custom_rule(t: CustomTemplate) -> str | None:
     return out + "\n" + CUSTOM_RULE_TAIL
 
 
+def english_note_rule() -> str:
+    from .notiz import RULE_EN
+    return RULE_EN
+
+
 def template_head(rule: str | None, header: str) -> str:
     return header if rule is None else f"{rule}\n\n{header}"
 
@@ -259,7 +264,9 @@ class ProtocolGenerator:
                  custom: CustomTemplate | None = None,
                  highlights: list[float] | None = None,
                  progress: Callable[[float, str], bool] = lambda f, t: True,
-                 notes: list[MeetingNote] | None = None) -> Result:
+                 notes: list[MeetingNote] | None = None,
+                 note_rule: str | None = None) -> Result:
+        """note_rule: Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: notiz.RULE), None = keine."""
         agenda = agenda or []
         open_tasks = open_tasks or []
         vocabulary = vocabulary or []
@@ -267,7 +274,8 @@ class ProtocolGenerator:
         if self.language == "en":
             from . import english
             return english.generate(self, title, date_millis, segments, speakers, want_summary, agenda, open_tasks,
-                                    template, vocabulary, custom, progress, highlights or [], notes)
+                                    template, vocabulary, custom, progress, highlights or [], notes,
+                                    english_note_rule() if note_rule else None)
         names = {s.id: s.name for s in speakers}
         cross = self.language == "de" and (self.spoken not in ("de", "en", "", "auto")
                                            or any(x != "de" for x in self.also_spoken))
@@ -311,7 +319,8 @@ class ProtocolGenerator:
             if extra:
                 header += "\nIm Gespräch angeredet: " + ", ".join(extra)
         header = header.rstrip()
-        head = template_head(custom_rule(custom) if custom is not None else None, header)
+        rules = [r for r in (custom_rule(custom) if custom is not None else None, note_rule) if r]
+        head = template_head("\n\n".join(rules) or None, header)
 
         # Platz für Systemprompt, Anweisungen und Antwort freihalten
         # Antwortlängen passend zum Kontext (bei kleinem Kontext sonst "Text zu lang")

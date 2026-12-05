@@ -231,6 +231,7 @@ fun RecordingScreen(
             val autoBefore = AppSettings.state.value.autoProcess
             // Verwerfen soll keine Verarbeitung auslösen
             if (autoBefore) AppSettings.update { it.copy(autoProcess = false) }
+            Recorder.discardRequested = true
             runCatching { Recorder.stop(context) }
             CoroutineScope(Dispatchers.Main).launch {
                 // Warten, bis der Aufnahme-Thread die Datei abgeschlossen hat
@@ -243,6 +244,7 @@ fun RecordingScreen(
                 delay(300)
                 if (id != null) runCatching { MeetingRepository.delete(id) }
                 if (autoBefore) AppSettings.update { it.copy(autoProcess = true) }
+                Recorder.discardRequested = false
             }
             onBack()
         }

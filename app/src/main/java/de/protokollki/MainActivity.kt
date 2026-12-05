@@ -166,13 +166,20 @@ class MainActivity : ComponentActivity() {
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
                     liveTranscript = intent.getBooleanExtra("live", it.liveTranscript),
                     liveSpeakers = intent.getBooleanExtra("live_speakers", it.liveSpeakers),
-                    autoTemplate = intent.getBooleanExtra("auto_template", false))
+                    autoTemplate = intent.getBooleanExtra("auto_template", false),
+                    branche = intent.getStringExtra("branche")?.let { b -> de.protokollki.data.Branche.of(b) } ?: it.branche)
             }
             when (intent.getStringExtra("cmd")) {
                 "start" -> {
                     // Optional: Datei statt Mikrofon einspielen (Live-Mitschrift im Emulator testen)
                     de.protokollki.audio.Recorder.testSource = intent.getStringExtra("source")?.let { java.io.File(it) }
                     de.protokollki.audio.Recorder.testSpeed = intent.getFloatExtra("speed", 1f)
+                    // Optional: als Sprachnotiz in den Ordner „note“ (scripts/e2e/notiz.sh; "" = ohne Ordner)
+                    intent.getStringExtra("note")?.let { name ->
+                        de.protokollki.audio.Recorder.requestNote = if (name.isBlank()) "" else
+                            (de.protokollki.data.FolderStore.folders.value.firstOrNull { f -> f.name == name }
+                                ?: de.protokollki.data.FolderStore.create(name, intent.getStringExtra("folder_type") ?: "klient")).id
+                    }
                     de.protokollki.audio.Recorder.start(this)
                 }
                 "stop" -> de.protokollki.audio.Recorder.stop(this)
