@@ -139,7 +139,7 @@ fun TemplatePacksDialog(onDismiss: () -> Unit) {
                             f.writeText(TemplatePacks.toFile(name, own), Charsets.UTF_8)
                             Exporter.shareFile(context, f, "application/json", tr("Vorlagen"), tr("Teilen"))
                         } catch (e: Exception) {
-                            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.IosShare, contentDescription = null)

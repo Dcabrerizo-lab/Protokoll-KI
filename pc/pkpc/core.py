@@ -724,6 +724,10 @@ class Processor:
             if self.cancelled.is_set():
                 return
             chunks = tr.plan_chunks(turns, samples)
+            if not m.is_note:   # Hall: aufgeteilte Stimmen zusammenlegen (sprecher.py)
+                chunks, merge_info = tr.consolidate(samples, chunks, m.expected_speakers)
+                if merge_info:
+                    log.info("Sprecher zusammenlegen %s: %s", mid, merge_info)
             chunk_langs = None
             if lang == "auto" and catalog.is_installed(catalog.FACH):
                 # „Automatisch“ mit Sprachpaket: Sprache je Sprecher (auch Sprachen, die nur das Sprachpaket kennt,
@@ -759,7 +763,7 @@ class Processor:
                 raw = self._transcribe_mixed(asr_samples, chunks, chunk_langs, base, m, mid, on_prog)
             else:
                 raw = tr.transcribe(asr_samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
-                                    m.expected_speakers, self.vocab(mid), words_out=words)
+                                    m.expected_speakers, self.vocab(mid) + self.learned_names(mid), words_out=words)
         if self.cancelled.is_set():
             return
         if lang == "auto":
@@ -780,11 +784,21 @@ class Processor:
         timing = {"erkennung": round(t_asr, 1), "audio": round(len(samples) / 16000, 1)}
         if fach and segs and lang == "de" and not mixed:
             self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
-            segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain, 0.2 + share)
+            # gelernte Namen als zusätzliche Kandidaten mit akustischer Gegenprobe (namen.py)
+            extra = [n for n in self.learned_names(mid) if len(n) >= 5 and n not in domain]
+            segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain + extra, 0.2 + share)
             timing["fachbegriffe"] = info.get("sekunden", 0.0)
             timing["fach"] = info
             if self.cancelled.is_set():
                 return
+        if lang == "de" and not mixed and segs:
+            # Namen einheitlich schreiben, auch ohne Teilnehmerliste (namen.py)
+            from . import namen
+            known = namen.learned(list(m.participants) + vocab) + self.learned_names(mid)
+            texts, mapping = namen.unify([g.text for g in segs], known)
+            if mapping:
+                log.info("Namen vereinheitlicht %s: %s", mid, mapping)
+                segs = [type(g)(g.speaker_id, g.start, g.end, t) for g, t in zip(segs, texts)]
         self._timing(mid, **timing)
         used = {g.speaker_id for g in segs}
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
@@ -971,6 +985,24 @@ class Processor:
         ex = self.lib.extra.get(mid, {})
         return vocabulary.clean_terms(list(ex.get("vocabulary") or []) + self.settings.value.vocabulary)
 
+    def learned_names(self, mid: str) -> list[str]:
+        """Gelernte Nachnamen (namen.py): Ordner für Klienten/Patienten, frühere Besprechungen (Teilnehmende,
+        benannte Sprecher, Zuständige), neueste zuerst. Einmal je Besprechung berechnet."""
+        cache = getattr(self, "_learned", None)
+        if cache and cache[0] == mid:
+            return cache[1]
+        from . import namen, notiz
+        entries = [f.name for f in self.lib.folders.all() if f.type in (notiz.TYPE_KLIENT, notiz.TYPE_PATIENT)]
+        for om in sorted(self.lib.all(), key=lambda x: -x.created_at)[:300]:
+            if om.id == mid:
+                continue
+            entries += list(om.participants) + [sp.name for sp in om.speakers if sp.profile_id or
+                                                not sp.name.startswith(("Person ", "Sprecher "))]
+            entries += [t.owner for t in om.tasks if t.owner not in ("", "offen")]
+        out = namen.learned(entries)
+        self._learned = (mid, out)
+        return out
+
     def domain(self) -> list[str]:
         """Fachwortschatz der gewählten Branche samt Unterbereichen."""
         return branchen.terms(self.settings.value.branche, self.settings.value.subareas)
@@ -1025,6 +1057,15 @@ class Processor:
         finally:
             self._llm = None
             llm.close()
+        if lang == "de":
+            # Namen im Protokoll gegen das Transkript prüfen (verschrieben oder erfunden, namen.py)
+            from . import namen
+            summ, tks, sens, n_fix = namen.fix_protocol(
+                res.summary, res.tasks, [g.text for g in m.segments], list(m.participants),
+                [sp.name for sp in m.speakers], res.sensitive_terms)
+            if n_fix:
+                log.info("Namen im Protokoll korrigiert %s: %d", mid, n_fix)
+                res = dataclasses.replace(res, summary=summ, tasks=tks, sensitive_terms=sens)
         date_text = datetime.fromtimestamp(m.created_at / 1000).strftime("%d.%m.%Y")
         done_ids = {t.task_id for t in res.completed}
         for t in res.completed:
@@ -1038,7 +1079,11 @@ class Processor:
 
         def apply(x: Meeting) -> Meeting:
             done_texts = {t.text for t in x.tasks if t.done}
-            tasks = [type(t)(**{**t.__dict__, "done": True}) if t.text in done_texts else t for t in res.tasks]
+            # Sprachnotiz: Aufgaben fest nachbereinigen (notiz.clean_tasks, wortgleich mit der App)
+            # und Aufgaben, die ausdrücklich im Diktat stehen („Bitte … anrufen“, „… muss … werden“), fest übernehmen
+            raw = notiz.clean_tasks(notiz.with_dictated(res.tasks, notiz.dictated_tasks(
+                [g.text for g in m.segments], datetime.fromtimestamp(m.created_at / 1000).date()))) if m.is_note else res.tasks
+            tasks = [type(t)(**{**t.__dict__, "done": True}) if t.text in done_texts else t for t in raw]
             seen, terms = set(), []
             for term in x.sensitive_terms + res.sensitive_terms:
                 if term.lower() not in seen:

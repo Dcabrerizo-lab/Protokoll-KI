@@ -53,6 +53,40 @@ def diarize(samples: np.ndarray, num_speakers: int, on_progress: Callable[[float
     return [Turn(r.start, r.end, r.speaker) for r in result]
 
 
+def consolidate(samples: np.ndarray, chunks: list[Turn], min_speakers: int = 0) -> tuple[list[Turn], dict]:
+    """Nach planChunks: Nachhall schätzen und Sprecher mit nahen Stimm-Mittelwerten oder Kleinstsprecher
+    zusammenlegen (sprecher.py, wie Transcriber.consolidate in der App). Rückgabe (Abschnitte, Bericht);
+    bei einem Fehler bleiben die Abschnitte, wie sie sind."""
+    from . import sprecher
+    if len({c.speaker for c in chunks}) < 2:
+        return chunks, {}
+    rt, flanks = sprecher.hall(samples)
+    h = sprecher.strength(rt, flanks)
+    info = {"nachhall": round(rt, 2), "hall": round(h, 2), "vorher": len({c.speaker for c in chunks})}
+    try:
+        import sherpa_onnx as so
+        ext = so.SpeakerEmbeddingExtractor(so.SpeakerEmbeddingExtractorConfig(
+            model=str(catalog.path(catalog.EMBEDDING)), num_threads=_threads()))
+        x = audio.normalize(samples)
+
+        def embed(a: float, b: float):
+            ia, ib = max(0, int(a * RATE)), min(len(x), int(b * RATE))
+            if ib - ia < RATE:
+                return None
+            st = ext.create_stream()
+            st.accept_waveform(RATE, x[ia:ib])
+            st.input_finished()
+            return list(ext.compute(st)) if ext.is_ready(st) else None
+
+        out, mapping = sprecher.consolidate([(c.start, c.end, c.speaker) for c in chunks], embed, h, min_speakers)
+    except Exception as e:  # noqa: BLE001  ohne Zusammenlegen weitermachen (wie die App)
+        import logging
+        logging.getLogger(__name__).warning("Sprecher zusammenlegen übersprungen: %s", e)
+        return chunks, info
+    info["nachher"] = len({k for _, _, k in out})
+    return [Turn(s, e, k) for s, e, k in out], info
+
+
 def plan_chunks(turns: list[Turn], samples: np.ndarray) -> list[Turn]:
     total = len(samples) / RATE
     if not turns:

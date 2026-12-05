@@ -25,7 +25,7 @@ object Vocabulary {
     internal val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*")
 
     /** Häufige Wörter, die nie ersetzt werden (Schutz vor Fehlkorrekturen). */
-    private val PROTECTED = setOf(
+    internal val PROTECTED = setOf(
         "aber", "alle", "also", "auch", "dann", "dass", "denn", "dies", "diese", "dieser", "doch",
         "eine", "einen", "einer", "haben", "heute", "hier", "jetzt", "kann", "können", "machen",
         "mehr", "noch", "oder", "schon", "sein", "sind", "unser", "wenn", "werden", "wieder", "wird",

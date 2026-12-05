@@ -1479,7 +1479,7 @@ private fun share(context: Context, m: Meeting, f: ExportFormat, anonymized: Boo
     try {
         Exporter.share(context, m, f, anonymized)
     } catch (e: Exception) {
-        Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+        Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
     }
 }
 

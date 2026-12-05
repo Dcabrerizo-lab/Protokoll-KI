@@ -19,4 +19,41 @@ object DownloadPolicy {
 
     /** true, wenn weniger als die angekündigte Größe ankam ([size] ≤ 0: Größe unbekannt, nicht prüfbar). */
     fun truncated(got: Long, size: Long): Boolean = size > 0 && got < size
+
+    const val NO_NETWORK =
+        "Keine Internetverbindung. Bitte WLAN einschalten und erneut versuchen – der Download setzt dort fort, wo er unterbrochen wurde."
+    const val FAILED =
+        "Download fehlgeschlagen. Bitte WLAN prüfen und erneut versuchen – der Download setzt dort fort, wo er unterbrochen wurde."
+    const val UNAVAILABLE =
+        "Die Modelle sind gerade nicht erreichbar. Bitte später erneut versuchen. Bleibt es so: Einstellungen → Über die App → Absturzbericht senden."
+
+    /**
+     * Anzeigetext (deutscher Schlüssel der Übersetzungstabellen) für einen fehlgeschlagenen Download – statt technischer
+     * Meldungen wie „Unable to resolve host …“. Speicher voll → [DiskSpace.FULL_MESSAGE]; eigene, schon übersetzte
+     * Meldungen ([UserMessageException], z. B. „Zu wenig Speicher frei …“) bleiben.
+     */
+    fun userMessage(e: Throwable?): String {
+        if (DiskSpace.isDiskFull(e)) return DiskSpace.FULL_MESSAGE
+        if (e is UserMessageException) return e.message.orEmpty()
+        var t = e
+        var depth = 0
+        while (t != null && depth++ < 10) {
+            if (t is java.net.UnknownHostException || t is java.net.ConnectException ||
+                t is java.net.NoRouteToHostException || t is java.net.SocketTimeoutException ||
+                t is javax.net.ssl.SSLException
+            ) return NO_NETWORK
+            if (t is java.io.FileNotFoundException) return UNAVAILABLE
+            t = t.cause
+        }
+        val m = e?.message.orEmpty()
+        return when {
+            m.contains("Unable to resolve host") || m.contains("No address associated") || m.contains("failed to connect") ||
+                m.contains("Network is unreachable") || m.contains("timeout", ignoreCase = true) ||
+                m.contains("timed out", ignoreCase = true) -> NO_NETWORK
+            else -> FAILED
+        }
+    }
+
+    /** Fehler mit fertigem Anzeigetext (schon in der Oberflächensprache). */
+    class UserMessageException(message: String) : IllegalStateException(message)
 }

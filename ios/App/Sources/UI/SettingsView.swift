@@ -51,7 +51,7 @@ struct SettingsView: View {
                         if v { TeamStore.requestNotifications() }
                     }))
                 } header: { Text("Team") } footer: {
-                    Text("Kurze Nachrichten, Protokolle und Aufgaben an Kolleg/innen über den Hausserver der Einrichtung, Ende-zu-Ende verschlüsselt. Standardmäßig aus. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.")
+                    Text("Kurze Nachrichten, Protokolle und Aufgaben an Kolleginnen und Kollegen über den Hausserver der Einrichtung, Ende-zu-Ende verschlüsselt. Standardmäßig aus. Die Verwaltung des Hausservers kann das Postfach für alle abschalten.")
                 }
                 Section {
                     Toggle("App-Sperre (Face ID oder Code)", isOn: $store.settings.appLock)
@@ -67,8 +67,11 @@ struct SettingsView: View {
                     Label("Kein Konto, keine Werbung, keine Analyse.", systemImage: "hand.raised")
                     Button("Alle Protokolle löschen", role: .destructive) { confirmDeleteAll = true }
                 }
-                Section {
+                Section("Über die App") {
                     LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "–"))")
+                    ForEach(LegalDoc.allCases) { doc in
+                        NavigationLink(doc.title) { LegalView(doc: doc) }
+                    }
                 }
             }
             .navigationTitle("Einstellungen")

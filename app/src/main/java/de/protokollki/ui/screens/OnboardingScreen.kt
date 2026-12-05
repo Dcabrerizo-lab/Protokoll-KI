@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -151,7 +152,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     Button(
                         onClick = { step++ },
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.height(52.dp),
+                        modifier = Modifier.heightIn(min = 52.dp),
                     ) {
                         Text(if (step == 0) tr("Los geht's") else tr("Weiter"))
                         Spacer(Modifier.width(8.dp))
@@ -211,7 +212,7 @@ private fun WelcomeStep() {
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone."),
+            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -499,7 +500,7 @@ private fun ModelStep(onFinished: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = finish,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(18.dp),
             ) {
                 Text(tr("Fertig – zur App"))

@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object PlTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.pl()); putAll(NotizTexts.pl()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.pl()); putAll(NotizTexts.pl()); putAll(VertriebTexts.pl()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Zarejestruj zgodę",
@@ -511,7 +511,7 @@ internal object PlTexts {
         "Diesen Text gleich vorlesen:" to "Za chwilę przeczytaj na głos ten tekst:",
         "Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät." to "Do nauki głosu aplikacja potrzebuje dostępu do mikrofonu. Nagranie pozostaje na tym urządzeniu.",
         "App-Einstellungen öffnen" to "Otwórz ustawienia aplikacji",
-        "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand." to "Ciche otoczenie, smartfon w normalnej odległości jak przy rozmowie.",
+        "Ruhige Umgebung, Handy in normalem Gesprächsabstand." to "Ciche otoczenie, smartfon w normalnej odległości jak przy rozmowie.",
         "Stimmprofil wird erstellt …" to "Tworzenie profilu głosowego …",
         "Stimme von {0} gespeichert" to "Zapisano głos: {0}",
         "{0} wird in neuen Besprechungen automatisch erkannt." to "{0} będzie automatycznie rozpoznawany(-a) na nowych spotkaniach.",
@@ -820,7 +820,7 @@ internal object PlTexts {
         "Minimieren" to "Minimalizuj",
         "Neue Aufnahme" to "Nowe nagranie",
         "Nur auf diesem Gerät" to "Tylko na tym urządzeniu",
-        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden." to "Wskazówka: połóż smartfon pośrodku między uczestnikami.",
+        "Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden." to "Wskazówka: połóż smartfon pośrodku między uczestnikami.",
         "Fortsetzen" to "Wznów",
         "Aufnahme verwerfen?" to "Odrzucić nagranie?",
         "Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden." to "Dotychczasowe nagranie zostanie usunięte i nie będzie można go przywrócić.",
@@ -839,7 +839,7 @@ internal object PlTexts {
         "Überspringen" to "Pomiń",
         "Los geht's" to "Zaczynamy",
         "Besprechung aufnehmen.\nProtokoll erhalten." to "Nagraj spotkanie.\nOtrzymaj protokół.",
-        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone." to "Transkrypcja z mówcami, podsumowanie lub protokół dosłowny oraz lista zadań – tworzone automatycznie, bezpośrednio na smartfonie.",
+        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy." to "Transkrypcja z mówcami, podsumowanie lub protokół dosłowny oraz lista zadań – tworzone automatycznie, bezpośrednio na smartfonie.",
         "100 % offline" to "100 % offline",
         "Ihre Gespräche verlassen nie das Gerät." to "Twoje rozmowy nigdy nie opuszczają urządzenia.",
         "So funktioniert's" to "Jak to działa",

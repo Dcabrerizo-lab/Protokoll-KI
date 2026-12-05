@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object ArTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.ar()); putAll(NotizTexts.ar()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.ar()); putAll(NotizTexts.ar()); putAll(VertriebTexts.ar()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "تسجيل الموافقة",
@@ -511,7 +511,7 @@ internal object ArTexts {
         "Diesen Text gleich vorlesen:" to "اقرأ هذا النص بصوت عالٍ بعد قليل:",
         "Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät." to "لتعلّم صوت يحتاج التطبيق إلى الوصول إلى الميكروفون. يبقى التسجيل على هذا الجهاز.",
         "App-Einstellungen öffnen" to "فتح إعدادات التطبيق",
-        "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand." to "مكان هادئ، والهاتف على مسافة حديث عادية.",
+        "Ruhige Umgebung, Handy in normalem Gesprächsabstand." to "مكان هادئ، والهاتف على مسافة حديث عادية.",
         "Stimmprofil wird erstellt …" to "جارٍ إنشاء البصمة الصوتية …",
         "Stimme von {0} gespeichert" to "حُفظ صوت {0}",
         "{0} wird in neuen Besprechungen automatisch erkannt." to "سيُتعرَّف على {0} تلقائيًا في الاجتماعات الجديدة.",
@@ -820,7 +820,7 @@ internal object ArTexts {
         "Minimieren" to "تصغير",
         "Neue Aufnahme" to "تسجيل جديد",
         "Nur auf diesem Gerät" to "على هذا الجهاز فقط",
-        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden." to "نصيحة: ضع الهاتف في المنتصف بين المشاركين.",
+        "Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden." to "نصيحة: ضع الهاتف في المنتصف بين المشاركين.",
         "Fortsetzen" to "استئناف",
         "Aufnahme verwerfen?" to "تجاهل التسجيل؟",
         "Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden." to "سيُحذف التسجيل حتى الآن ولا يمكن استعادته.",
@@ -839,7 +839,7 @@ internal object ArTexts {
         "Überspringen" to "تخطي",
         "Los geht's" to "لنبدأ",
         "Besprechung aufnehmen.\nProtokoll erhalten." to "سجّل الاجتماع.\nاحصل على المحضر.",
-        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone." to "نص مكتوب مع المتحدثين، وملخص أو محضر حرفي، وقائمة مهام – تُنشأ تلقائيًا على هاتفك مباشرة.",
+        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy." to "نص مكتوب مع المتحدثين، وملخص أو محضر حرفي، وقائمة مهام – تُنشأ تلقائيًا على هاتفك مباشرة.",
         "100 % offline" to "100 % دون اتصال",
         "Ihre Gespräche verlassen nie das Gerät." to "محادثاتك لا تغادر الجهاز أبدًا.",
         "So funktioniert's" to "كيف يعمل",

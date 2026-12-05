@@ -426,7 +426,7 @@ private fun shareVersion(context: Context, m: Meeting, v: MeetingVersion, f: Exp
     try {
         Exporter.shareVersion(launchContext(context), m, v, f)
     } catch (e: Exception) {
-        Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+        Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -623,7 +623,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
                     else onMessage(tr("Für diese Besprechung wird gerade schon eine Fassung erstellt."))
                 },
                 enabled = request != null && modelReady && !working,
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("createOnPhone"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("createOnPhone"),
                 shape = RoundedCornerShape(14.dp),
             ) {
                 Icon(Icons.Filled.PhoneAndroid, contentDescription = null)
@@ -648,7 +648,7 @@ fun VersionCreateSheet(m: Meeting, onDismiss: () -> Unit, onMessage: (String) ->
                     }
                 },
                 enabled = request != null && !working,
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("createOnPc"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("createOnPc"),
                 shape = RoundedCornerShape(14.dp),
             ) {
                 Icon(Icons.Filled.Computer, contentDescription = null)

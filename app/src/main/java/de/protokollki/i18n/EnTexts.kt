@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * EnTextsTest (alle tr/trf-Schlüssel der Hauptwege). In Teilen angelegt (Methodengröße der JVM).
  */
 internal object EnTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()); putAll(EnDatenschutzTexts.map()); putAll(EnAssistentTexts.map()); putAll(EnAnbindungTexts.map()); putAll(EnBranchenTexts.map()); putAll(EnLiveTexts.map()); putAll(EnBelegeTexts.map()); putAll(EnTextsSprachen.map()); putAll(EnGaesteTexts.map()); putAll(DesignTexts.en()); putAll(EnNotizTexts.map()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()); putAll(EnDatenschutzTexts.map()); putAll(EnAssistentTexts.map()); putAll(EnAnbindungTexts.map()); putAll(EnBranchenTexts.map()); putAll(EnLiveTexts.map()); putAll(EnBelegeTexts.map()); putAll(EnTextsSprachen.map()); putAll(EnGaesteTexts.map()); putAll(DesignTexts.en()); putAll(EnNotizTexts.map()); putAll(VertriebTexts.en()) } }
 
     private fun common() = mapOf(
         "Entsperren nicht möglich." to "Unlock not possible.",
@@ -208,7 +208,7 @@ internal object EnTexts {
         "Diesen Text gleich vorlesen:" to "Read this text aloud in a moment:",
         "Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät." to "To learn a voice, the app needs access to the microphone. The recording stays on this device.",
         "App-Einstellungen öffnen" to "Open app settings",
-        "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand." to "Quiet surroundings, smartphone at normal speaking distance.",
+        "Ruhige Umgebung, Handy in normalem Gesprächsabstand." to "Quiet surroundings, phone at normal speaking distance.",
         "Stimmprofil wird erstellt …" to "Creating voice profile …",
         "Stimme von {0} gespeichert" to "Voice of {0} saved",
         "{0} wird in neuen Besprechungen automatisch erkannt." to "{0} will be recognised automatically in new meetings.",
@@ -518,7 +518,7 @@ internal object EnTexts {
         "Minimieren" to "Minimise",
         "Neue Aufnahme" to "New recording",
         "Nur auf diesem Gerät" to "On this device only",
-        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden." to "Tip: place the smartphone in the middle between the participants.",
+        "Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden." to "Tip: place the phone in the middle between the participants.",
         "Fortsetzen" to "Resume",
         "Aufnahme verwerfen?" to "Discard recording?",
         "Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden." to "The recording so far will be deleted and cannot be restored.",
@@ -537,7 +537,7 @@ internal object EnTexts {
         "Überspringen" to "Skip",
         "Los geht's" to "Let's go",
         "Besprechung aufnehmen.\nProtokoll erhalten." to "Record the meeting.\nGet the minutes.",
-        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone." to "Transcript with speakers, summary or verbatim minutes and a task list – created automatically, right on your smartphone.",
+        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy." to "Transcript with speakers, summary or verbatim minutes and a task list – created automatically, right on your phone.",
         "100 % offline" to "100 % offline",
         "Ihre Gespräche verlassen nie das Gerät." to "Your conversations never leave the device.",
         "So funktioniert's" to "How it works",

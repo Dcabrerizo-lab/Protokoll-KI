@@ -1,6 +1,9 @@
 package de.protokollki.ui.screens
 
 import android.content.Intent
+import de.protokollki.i18n.openValue
+import de.protokollki.i18n.tr
+import de.protokollki.i18n.trf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,7 +82,7 @@ fun TeamHomeButton(onClick: () -> Unit) {
     val unread = remember(rev, inbox) { if (inbox) TeamRepository.teams.sumOf { TeamRepository.unread(it.teamId) } else 0 }
     IconButton(onClick = onClick) {
         BadgedBox(badge = { if (unread > 0) Badge { Text("$unread") } }) {
-            Icon(Icons.Filled.Groups, contentDescription = if (unread > 0) "Team, $unread neue Nachrichten" else "Team")
+            Icon(Icons.Filled.Groups, contentDescription = if (unread > 0) trf("Team, {0} neue Nachrichten", unread) else tr("Team"))
         }
     }
 }
@@ -89,20 +92,19 @@ fun TeamHomeButton(onClick: () -> Unit) {
 fun TeamSettingsGroup(onOpenTeam: () -> Unit) {
     val context = LocalContext.current
     val inbox by TeamRepository.inboxEnabled.collectAsStateWithLifecycle()
-    SettingsGroup("Team") {
+    SettingsGroup(tr("Team")) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Team-Postfach", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Team-Postfach"), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Kurze Nachrichten, Protokolle und Aufgaben an Kolleg:innen über den Hausserver, Ende-zu-Ende verschlüsselt. " +
-                            "Standardmäßig aus; die Verwaltung des Hausservers kann es für alle abschalten.",
+                        tr("Kurze Nachrichten, Protokolle und Aufgaben an Kolleginnen und Kollegen über den Hausserver, Ende-zu-Ende verschlüsselt. Standardmäßig aus; die Verwaltung des Hausservers kann es für alle abschalten."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Switch(checked = inbox, onCheckedChange = { TeamRepository.setInboxEnabled(context, it) })
             }
-            OutlinedButton(onClick = onOpenTeam) { Text("Teambereich öffnen") }
+            OutlinedButton(onClick = onOpenTeam) { Text(tr("Teambereich öffnen")) }
         }
     }
 }
@@ -132,8 +134,8 @@ fun TeamScreen(onBack: () -> Unit, initialTeam: String? = null, initialInbox: Bo
         return
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Team") }, navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
+        TopAppBar(title = { Text(tr("Team")) }, navigationIcon = {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück")) }
         })
     }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -142,9 +144,9 @@ fun TeamScreen(onBack: () -> Unit, initialTeam: String? = null, initialInbox: Bo
                 item {
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Gemeinsam arbeiten, ohne fremde Cloud", style = MaterialTheme.typography.titleMedium)
-                            Text("Aufgaben und Protokolle mit dem Team teilen: über den Hausserver Ihrer Einrichtung, Ende-zu-Ende verschlüsselt. Der Server kann nichts lesen.")
-                            Text("Lassen Sie sich von der Teamleitung eine Einladung geben und scannen Sie den QR-Code mit der Kamera, oder fügen Sie den Link ein.",
+                            Text(tr("Gemeinsam arbeiten, ohne fremde Cloud"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Aufgaben und Protokolle mit dem Team teilen: über den Hausserver Ihrer Einrichtung, Ende-zu-Ende verschlüsselt. Der Server kann nichts lesen."))
+                            Text(tr("Lassen Sie sich von der Teamleitung eine Einladung geben und scannen Sie den QR-Code mit der Kamera oder fügen Sie den Link ein."),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -158,13 +160,13 @@ fun TeamScreen(onBack: () -> Unit, initialTeam: String? = null, initialInbox: Bo
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(e.session.teamName, style = MaterialTheme.typography.titleMedium)
-                            Text("$openTasks offene Aufgaben", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(trf("{0} offene Aufgaben", openTasks), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (unread > 0) Badge { Text("$unread") }
                     }
                 }
             }
-            item { OutlinedButton(onClick = { joining = "" }) { Text("Einladung annehmen") } }
+            item { OutlinedButton(onClick = { joining = "" }) { Text(tr("Einladung annehmen")) } }
         }
     }
     joining?.let { link -> JoinDialog(link, onDone = { tid -> joining = null; if (tid != null) open = tid }) }
@@ -180,11 +182,11 @@ private fun JoinDialog(initial: String, onDone: (String?) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDone(null) },
-        title = { Text("Einladung annehmen") },
+        title = { Text(tr("Einladung annehmen")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(link, { link = it }, label = { Text("Einladungslink") }, maxLines = 4)
-                OutlinedTextField(name, { name = it }, label = { Text("Ihr Name im Team") }, singleLine = true)
+                OutlinedTextField(link, { link = it }, label = { Text(tr("Einladungslink")) }, maxLines = 4)
+                OutlinedTextField(name, { name = it }, label = { Text(tr("Ihr Name im Team")) }, singleLine = true)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -196,13 +198,13 @@ private fun JoinDialog(initial: String, onDone: (String?) -> Unit) {
                         try {
                             onDone(TeamRepository.join(context, link.trim(), name.trim()))
                         } catch (e: Exception) {
-                            error = e.message ?: "Beitritt fehlgeschlagen"
+                            error = e.message?.let { tr(it) } ?: tr("Beitritt fehlgeschlagen")
                         }
                         busy = false
                     }
-                }) { Text("Beitreten") }
+                }) { Text(tr("Beitreten")) }
         },
-        dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClick = { onDone(null) }, enabled = !busy) { Text(tr("Abbrechen")) } },
     )
 }
 
@@ -234,12 +236,12 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
     Scaffold(topBar = {
         TopAppBar(title = { Text(s.teamName, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = {
             IconButton(onClick = { if (openProto != null) openProto = null else onBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
             }
         })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            errors[tid]?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+            errors[tid]?.let { Text(tr(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
             val proto = openProto
             if (proto != null) {
                 ProtocolView(proto)
@@ -247,7 +249,7 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
             }
             TabRow(selectedTabIndex = tab.coerceIn(0, tabs.size - 1)) {
                 tabs.forEachIndexed { i, t ->
-                    val label = if (t == "Postfach" && TeamRepository.unread(tid) > 0) "$t (${TeamRepository.unread(tid)})" else t
+                    val label = if (t == "Postfach" && TeamRepository.unread(tid) > 0) "${tr(t)} (${TeamRepository.unread(tid)})" else tr(t)
                     Tab(selected = i == tab, onClick = { tab = i }, text = { Text(label, maxLines = 1) })
                 }
             }
@@ -255,19 +257,19 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
                 "Aufgaben" -> {
                     val list = remember(rev) { s.tasks().sortedWith(compareBy({ it.second.optBoolean("done") }, { -it.second.optLong("createdAt") })) }
                     LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (list.isEmpty()) item { Text("Noch keine Aufgaben im Team.", Modifier.padding(vertical = 16.dp)) }
+                        if (list.isEmpty()) item { Text(tr("Noch keine Aufgaben im Team."), Modifier.padding(vertical = 16.dp)) }
                         items(list, key = { it.first }) { (rid, v) ->
                             val done = v.optBoolean("done")
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                                 IconButton(enabled = canEdit, onClick = { TeamRepository.change(tid) { it.setDone(rid, !done, ownName()) } },
-                                    modifier = Modifier.semantics { contentDescription = (if (done) "Erledigt: " else "Offen: ") + v.optString("text") }) {
+                                    modifier = Modifier.semantics { contentDescription = (if (done) trf("Erledigt: {0}", v.optString("text")) else trf("Offen: {0}", v.optString("text"))) }) {
                                     Icon(if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, contentDescription = null,
                                         tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(Modifier.weight(1f).padding(top = 10.dp)) {
                                     Text(v.optString("text"), style = MaterialTheme.typography.bodyLarge)
-                                    Text("${v.optString("owner", "offen")} · bis ${v.optString("due", "offen")}" +
-                                        (if (done && v.optString("doneBy").isNotEmpty()) " · erledigt von ${v.optString("doneBy")}" else ""),
+                                    Text("${openValue(v.optString("owner", "offen"))} · " + trf("bis {0}", openValue(v.optString("due", "offen"))) +
+                                        (if (done && v.optString("doneBy").isNotEmpty()) " · " + trf("erledigt von {0}", v.optString("doneBy")) else ""),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     v.optString("meetingTitle").takeIf { it.isNotEmpty() }?.let {
                                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
@@ -277,19 +279,19 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
                         }
                     }
                     if (canEdit) Button(onClick = { newTask = true }, modifier = Modifier.padding(16.dp)) {
-                        Icon(Icons.Filled.Add, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Aufgabe")
+                        Icon(Icons.Filled.Add, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(tr("Aufgabe"))
                     }
                 }
                 "Protokolle" -> {
                     val list = remember(rev) { s.records("protocol").sortedByDescending { it.second.optLong("date") } }
                     LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (list.isEmpty()) item { Text("Noch keine Protokolle geteilt. Im Protokoll über „Teilen → Ins Team geben“.", Modifier.padding(vertical = 16.dp)) }
+                        if (list.isEmpty()) item { Text(tr("Noch keine Protokolle geteilt. Im Protokoll über „Teilen → Ins Team geben“."), Modifier.padding(vertical = 16.dp)) }
                         items(list, key = { it.first }) { (_, v) ->
                             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier.fillMaxWidth().clickable { openProto = v }) {
                                 Column(Modifier.padding(14.dp)) {
                                     Text(v.optString("title"), style = MaterialTheme.typography.titleSmall)
-                                    Text("${fmtDate(v.optLong("date"))} · geteilt von ${v.optString("sharedBy").ifEmpty { "?" }}",
+                                    Text("${fmtDate(v.optLong("date"))} · " + trf("geteilt von {0}", v.optString("sharedBy").ifEmpty { "?" }),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -305,18 +307,18 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
         var text by remember { mutableStateOf("") }
         var owner by remember { mutableStateOf(ownName().ifEmpty { "offen" }) }
         var due by remember { mutableStateOf("offen") }
-        AlertDialog(onDismissRequest = { newTask = false }, title = { Text("Neue Aufgabe") }, text = {
+        AlertDialog(onDismissRequest = { newTask = false }, title = { Text(tr("Neue Aufgabe")) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(text, { text = it }, label = { Text("Aufgabe") })
-                OutlinedTextField(owner, { owner = it }, label = { Text("Wer") }, singleLine = true)
-                OutlinedTextField(due, { due = it }, label = { Text("Bis wann") }, singleLine = true)
+                OutlinedTextField(text, { text = it }, label = { Text(tr("Aufgabe")) })
+                OutlinedTextField(owner, { owner = it }, label = { Text(tr("Wer")) }, singleLine = true)
+                OutlinedTextField(due, { due = it }, label = { Text(tr("Bis wann")) }, singleLine = true)
             }
         }, confirmButton = {
             Button(enabled = text.isNotBlank(), onClick = {
                 TeamRepository.change(tid) { it.addTask(text.trim(), owner.trim().ifEmpty { "offen" }, due.trim().ifEmpty { "offen" }) }
                 newTask = false
-            }) { Text("Speichern") }
-        }, dismissButton = { TextButton(onClick = { newTask = false }) { Text("Abbrechen") } })
+            }) { Text(tr("Speichern")) }
+        }, dismissButton = { TextButton(onClick = { newTask = false }) { Text(tr("Abbrechen")) } })
     }
 }
 
@@ -331,10 +333,10 @@ private fun ProtocolView(v: JSONObject) {
         item {
             Text(v.optString("title"), style = MaterialTheme.typography.titleLarge)
             Text(fmtDate(v.optLong("date")), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            v.strings("participants").takeIf { it.isNotEmpty() }?.let { Text("Anwesend: " + it.joinToString(", ")) }
+            v.strings("participants").takeIf { it.isNotEmpty() }?.let { Text(trf("Anwesend: {0}", it.joinToString(", "))) }
         }
         v.optString("overview").takeIf { it.isNotEmpty() }?.let { o ->
-            item { Text("Überblick", style = MaterialTheme.typography.titleMedium); Text(o) }
+            item { Text(tr("Überblick"), style = MaterialTheme.typography.titleMedium); Text(o) }
         }
         val topics = v.optJSONArray("topics")
         if (topics != null) items(List(topics.length()) { topics.getJSONObject(it) }) { t ->
@@ -343,7 +345,7 @@ private fun ProtocolView(v: JSONObject) {
         }
         listOf("Beschlüsse" to "decisions", "Offene Punkte" to "openPoints").forEach { (title, key) ->
             val list = v.strings(key)
-            if (list.isNotEmpty()) item { Text(title, style = MaterialTheme.typography.titleMedium); list.forEach { Text("• $it") } }
+            if (list.isNotEmpty()) item { Text(tr(title), style = MaterialTheme.typography.titleMedium); list.forEach { Text("• $it") } }
         }
     }
 }
@@ -359,7 +361,7 @@ private fun InboxTab(s: TeamSession, modifier: Modifier, canEdit: Boolean) {
     var pick by remember { mutableStateOf(false) }
     Column(modifier) {
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (msgs.isEmpty()) item { Text("Noch keine Nachrichten. Alles ist Ende-zu-Ende verschlüsselt.", Modifier.padding(vertical = 16.dp)) }
+            if (msgs.isEmpty()) item { Text(tr("Noch keine Nachrichten. Alles ist Ende-zu-Ende verschlüsselt."), Modifier.padding(vertical = 16.dp)) }
             items(msgs, key = { it.first }) { (_, v) ->
                 val mine = v.optString("from") == me
                 val rec = v.strings("to")
@@ -368,13 +370,13 @@ private fun InboxTab(s: TeamSession, modifier: Modifier, canEdit: Boolean) {
                         color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Text(v.optString("text"), Modifier.padding(10.dp))
                     }
-                    Text((if (mine) "Ich" else s.memberName(v.optString("from")).ifEmpty { "?" }) + " · " +
-                        (if (rec.isEmpty()) "an alle" else "an " + rec.joinToString(", ") { s.memberName(it) }) + " · " +
+                    Text((if (mine) tr("Ich") else s.memberName(v.optString("from")).ifEmpty { "?" }) + " · " +
+                        (if (rec.isEmpty()) tr("an alle") else trf("an {0}", rec.joinToString(", ") { s.memberName(it) })) + " · " +
                         fmtDate(v.optLong("sentAt"), true),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     v.optJSONObject("ref")?.let { r ->
                         s.state.records[r.optString("id")]?.let { x ->
-                            Text((if (r.optString("kind") == "protocol") "Protokoll: " + x.optString("title") else "Aufgabe: " + x.optString("text")),
+                            Text((if (r.optString("kind") == "protocol") trf("Protokoll: {0}", x.optString("title")) else trf("Aufgabe: {0}", x.optString("text"))),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -383,19 +385,19 @@ private fun InboxTab(s: TeamSession, modifier: Modifier, canEdit: Boolean) {
         }
         if (canEdit) Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                TextButton(onClick = { pick = true }) { Text(if (to.isEmpty()) "An alle" else "An " + s.memberName(to)) }
+                TextButton(onClick = { pick = true }) { Text(if (to.isEmpty()) tr("An alle") else trf("An {0}", s.memberName(to))) }
                 DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-                    DropdownMenuItem(text = { Text("Alle") }, onClick = { to = ""; pick = false })
+                    DropdownMenuItem(text = { Text(tr("Alle")) }, onClick = { to = ""; pick = false })
                     s.state.members.filter { !it.revoked && it.id != me }.forEach { m ->
-                        DropdownMenuItem(text = { Text(s.memberName(m.id).ifEmpty { "Mitglied ${m.id.take(4)}" }) }, onClick = { to = m.id; pick = false })
+                        DropdownMenuItem(text = { Text(s.memberName(m.id).ifEmpty { trf("Mitglied {0}", m.id.take(4)) }) }, onClick = { to = m.id; pick = false })
                     }
                 }
-                OutlinedTextField(text, { if (it.length <= 2000) text = it }, placeholder = { Text("Kurze Nachricht") }, maxLines = 4,
+                OutlinedTextField(text, { if (it.length <= 2000) text = it }, placeholder = { Text(tr("Kurze Nachricht")) }, maxLines = 4,
                     modifier = Modifier.fillMaxWidth())
             }
             IconButton(enabled = text.isNotBlank(), onClick = {
                 TeamRepository.send(tid, text.trim(), if (to.isEmpty()) emptyList() else listOf(to)); text = ""
-            }) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Senden") }
+            }) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("Senden")) }
         }
     }
 }
@@ -407,43 +409,51 @@ private fun MembersTab(s: TeamSession, canEdit: Boolean, onLeave: () -> Unit) {
     var link by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmLeave by remember { mutableStateOf(false) }
-    val roles = mapOf("admin" to "Verwalten", "edit" to "Bearbeiten", "read" to "Nur lesen")
+    val roles = mapOf("admin" to tr("Verwalten"), "edit" to tr("Bearbeiten"), "read" to tr("Nur lesen"))
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(s.state.members.filter { !it.revoked }, key = { it.id }) { m ->
             Row(Modifier.fillMaxWidth()) {
-                Text(s.memberName(m.id).ifEmpty { "Mitglied ${m.id.take(4)}" } + if (m.id == s.membership.memberId) " (ich)" else "", Modifier.weight(1f))
+                Text(s.memberName(m.id).ifEmpty { trf("Mitglied {0}", m.id.take(4)) } + if (m.id == s.membership.memberId) " (" + tr("ich") + ")" else "", Modifier.weight(1f))
                 Text(roles[m.role] ?: m.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (canEdit) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("edit" to "Einladen (bearbeiten)", "read" to "Einladen (nur lesen)").forEach { (role, label) ->
+            // FlowRow: bei großer Schrift untereinander statt abgeschnitten nebeneinander
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("edit" to tr("Einladen (bearbeiten)"), "read" to tr("Einladen (nur lesen)")).forEach { (role, label) ->
                     OutlinedButton(onClick = {
                         scope.launch {
-                            try { link = TeamRepository.invite(s.membership.teamId, role) } catch (e: Exception) { error = e.message }
+                            try { link = TeamRepository.invite(s.membership.teamId, role) } catch (e: Exception) { error = e.message?.let { tr(it) } ?: tr("Einladung fehlgeschlagen") }
                         }
-                    }) { Text(label) }
+                    }) { Text(label, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
                 }
             }
         }
         link?.let { l ->
             item {
                 val web = remember(l) { runCatching { TeamInvite.parse(l) }.getOrNull()?.takeIf { it.urls.isNotEmpty() }?.webLink() }
-                fun share(text: String) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Einladung teilen"))
-                Text("Einladung (72 Stunden, einmalig). Sicher weitergeben, nicht per offener E-Mail.", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { share(l) }) { Icon(Icons.Filled.Share, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Für die App") }
-                    if (web != null) OutlinedButton(onClick = { share(web) }) { Text("Für den Browser") }
+                fun share(text: String) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Einladung teilen")))
+                Text(tr("Einladung (72 Stunden, einmalig). Sicher weitergeben, nicht per offener E-Mail."), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(onClick = { share(l) }) { Icon(Icons.Filled.Share, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(tr("Für die App")) }
+                    if (web != null) OutlinedButton(onClick = { share(web) }) { Text(tr("Für den Browser")) }
                 }
+                if (web != null) Text(tr("Den Link für den Browser im Netz der Einrichtung öffnen. Beim ersten Öffnen warnt der Browser einmal vor dem eigenen Zertifikat des Hausservers."), style = MaterialTheme.typography.bodySmall)
             }
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-        item { TextButton(onClick = { confirmLeave = true }) { Text("Team auf diesem Handy verlassen", color = MaterialTheme.colorScheme.error) } }
+        item { TextButton(onClick = { confirmLeave = true }) { Text(tr("Team auf diesem Handy verlassen"), color = MaterialTheme.colorScheme.error) } }
     }
-    if (confirmLeave) AlertDialog(onDismissRequest = { confirmLeave = false }, title = { Text("Team verlassen?") },
-        text = { Text("Der Teambereich wird von diesem Handy entfernt. Für einen erneuten Beitritt brauchen Sie eine neue Einladung.") },
-        confirmButton = { TextButton(onClick = { confirmLeave = false; onLeave() }) { Text("Verlassen") } },
-        dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Abbrechen") } })
+    if (confirmLeave) AlertDialog(onDismissRequest = { confirmLeave = false }, title = { Text(tr("Team verlassen?")) },
+        text = { Text(tr("Der Teambereich wird von diesem Handy entfernt. Für einen erneuten Beitritt brauchen Sie eine neue Einladung.")) },
+        confirmButton = { TextButton(onClick = { confirmLeave = false; onLeave() }) { Text(tr("Verlassen")) } },
+        dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(tr("Abbrechen")) } })
 }
 
 /** Protokoll ins Team geben (aus dem Teilen-Menü eines Protokolls) */
@@ -454,24 +464,24 @@ fun SendToTeamDialog(m: Meeting, onDismiss: () -> Unit) {
     var tid by remember { mutableStateOf(teams.firstOrNull()?.teamId ?: "") }
     var note by remember { mutableStateOf("") }
     var pick by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Ins Team geben") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(tr("Ins Team geben")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (teams.isEmpty()) {
-                Text("Noch kein Team auf diesem Handy. Einladung annehmen unter Einstellungen → Team.")
+                Text(tr("Noch kein Team auf diesem Handy. Einladung annehmen unter Einstellungen → Team."))
             } else {
-                TextButton(onClick = { pick = true }) { Text(TeamRepository.entry(tid)?.session?.teamName ?: "Team wählen") }
+                TextButton(onClick = { pick = true }) { Text(TeamRepository.entry(tid)?.session?.teamName ?: tr("Team wählen")) }
                 DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
                     teams.forEach { e -> DropdownMenuItem(text = { Text(e.session.teamName) }, onClick = { tid = e.teamId; pick = false }) }
                 }
-                Text("Geteilt werden Überblick, Themen, Beschlüsse, offene Punkte und ${m.tasks.count { !it.done }} offene Aufgaben. Kein Transkript, keine Aufnahme.",
+                Text(trf("Geteilt werden Überblick, Themen, Beschlüsse, offene Punkte und {0} offene Aufgaben. Kein Transkript, keine Aufnahme.", m.tasks.count { !it.done }),
                     style = MaterialTheme.typography.bodySmall)
-                if (TeamRepository.inboxActive(tid)) OutlinedTextField(note, { if (it.length <= 2000) note = it }, label = { Text("Nachricht dazu (optional)") })
+                if (TeamRepository.inboxActive(tid)) OutlinedTextField(note, { if (it.length <= 2000) note = it }, label = { Text(tr("Nachricht dazu (optional)")) })
             }
         }
     }, confirmButton = {
         Button(enabled = tid.isNotEmpty(), onClick = {
             TeamRepository.shareProtocol(m, tid, ownName(), if (TeamRepository.inboxActive(tid)) note else "")
             onDismiss()
-        }) { Text("Teilen") }
-    }, dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+        }) { Text(tr("Teilen")) }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Abbrechen")) } })
 }

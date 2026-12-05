@@ -28,6 +28,10 @@ targets:
         buildPhase: resources
       - path: Resources/Demo/store-demo.json
         buildPhase: resources
+      # Rechtstexte wie Android und PC (Lizenzhinweise sind bei der Weitergabe Pflicht)
+      - path: ../../app/src/main/assets/legal
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: ProtokollCore
       - framework: ../vendor/sherpa-onnx.xcframework
