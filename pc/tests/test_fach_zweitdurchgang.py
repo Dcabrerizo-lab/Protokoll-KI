@@ -312,7 +312,7 @@ def test_abgeschriebene_prompt_liste_wird_verworfen():
 
 
 def test_varianten_wie_die_app_zulaessig():
-    assert not fz.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", [])
+    assert fz.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", [])
     assert fz.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", [])
     assert fz.zulaessig("Fallberatung", "Pflegeberatung", "die Pflegeberatung", [])
     assert not fz.zulaessig("Haushaltssperre", "Haushaltsstelle", "Wegen der Haushaltsstelle", ["Haushaltssperre"])
@@ -322,6 +322,36 @@ def test_varianten_wie_die_app_zulaessig():
     assert fz.anwaerter(-20.0, [-18.0, -21.0]) == [0]
     assert fz.entscheide(-20.0, vs, [-18.0, -19.5], {0: -5.0, 1: -6.0}) == {0: 0}
     assert fz.entscheide(-20.0, vs, [-18.0, -19.5], {}) == {}
+
+
+def test_gleiche_schreibung_gewinnt_ohne_akustik():
+    st = [fz.Stelle(4, 30, "schwer behinderten Menschen",
+                    [("Schwerbehindertenvertretung", 0.8), ("schwerbehinderten Menschen", 1.0)])]
+    vs = [(0, 0, "a"), (0, 1, "b")]
+    assert not fz.gleiche_schreibung(st, 0, 0) and fz.gleiche_schreibung(st, 0, 1)
+    assert fz.entscheide(-20.0, vs, [-18.0, -25.0], {}, st) == {0: 1}
+
+
+def test_sehr_aehnlicher_vorschlag_mit_spielraum():
+    st = [fz.Stelle(0, 5, "Haubehandlung", [("Hauptverhandlung", 0.9)]), fz.Stelle(10, 15, "Plann", [("Hilfeplan", 0.8)])]
+    vs = [(0, 0, "a"), (1, 0, "b")]
+    assert fz.anwaerter(-20.0, [-21.5, -21.5], vs, st) == [0]
+    assert fz.entscheide(-20.0, vs, [-21.5, -21.5], {0: -1.0}, st) == {0: 0}
+    assert fz.entscheide(-20.0, vs, [-22.5, -21.5], {0: 0.0}, st) == {}
+
+
+def test_weitere_kandidaten_wie_die_app():
+    def beste(text, b):
+        return [(g.window, g.vorschlaege[0][0]) for g in fz.stellen(text, branchen.terms(b, list(branchen.UNTERBEREICHE)))]
+    assert fz.abkuerzung("SAPV") and fz.abkuerzung("beA") and not fz.abkuerzung("Satzung")
+    assert fz.buchstabiert("SAPV") == "esapefau" and fz.buchstabiert("A P V Team") == "apefauteam"
+    assert ("A P V", "SAPV") in beste("Für Herrn Vogel ist das A P V Team eingebunden.", "PFLEGE")
+    assert ("APV", "SAPV") in beste("Für Herrn Vogel ist das APV-Team eingebunden.", "PFLEGE")
+    assert ("V.O.B", "VOB") in beste("Der Zuschlag geht an den günstigsten Bieter nach V.O.B.", "VERWALTUNG")
+    assert ("noch frisst", "Notfrist") in beste("Bitte prüfen, die noch frisst endet am Donnerstag.", "RECHT")
+    t = "Vertrauensperson der schwerbehinderten Menschen"
+    assert ("Vertrauensperson der schwer behinderten Menschen", t) in beste(
+        "Die Vertrauensperson der schwer behinderten Menschen wird gehört.", "MITBESTIMMUNG")
 
 
 def test_nachpruefung_aendert_nichts_wenn_original_wahrscheinlicher():
