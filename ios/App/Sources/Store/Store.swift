@@ -2,7 +2,7 @@ import Foundation
 import ProtokollCore
 import SwiftUI
 
-/// Ordner der App (alles bleibt auf dem Gerät, Dateischutz "complete": nur lesbar, solange das iPhone entsperrt ist).
+/// Ordner der App (alles bleibt auf dem Gerät, Dateischutz bis zur ersten Entsperrung nach dem Neustart; Aufnahme im Hintergrund bleibt möglich).
 enum AppPaths {
     static let root: URL = {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ProtokollKI")
@@ -96,14 +96,22 @@ final class MeetingStore: ObservableObject {
         reload()
     }
 
+    /// beim letzten Beenden unterbrochene Auswertungen (ProtokollApp startet sie neu)
+    var resumeIds: [String] = []
+
     func reload() {
+        resumeIds = []
         let fm = FileManager.default
         let dirs = (try? fm.contentsOfDirectory(at: AppPaths.meetings, includingPropertiesForKeys: nil)) ?? []
         var out: [Meeting] = []
         for d in dirs {
             if var m = readJSON(Meeting.self, from: d.appendingPathComponent("meeting.json")) {
                 // Abgebrochene Auswertung (App beendet): wieder als aufgenommen anzeigen
-                if [.TRANSCRIBING, .SUMMARIZING, .QUEUED].contains(m.status) { m.status = .RECORDED; m.progress = 0; m.progressText = "" }
+                // und beim Start von selbst weiter auswerten (resumeIds)
+                if [.TRANSCRIBING, .SUMMARIZING, .QUEUED].contains(m.status) {
+                    m.status = .RECORDED; m.progress = 0; m.progressText = ""
+                    resumeIds.append(m.id)
+                }
                 if m.status == .RECORDING { m.status = .RECORDED }
                 out.append(m)
             }
@@ -114,6 +122,7 @@ final class MeetingStore: ObservableObject {
 
     func meeting(_ id: String) -> Meeting? { meetings.first { $0.id == id } }
 
+    func hasAudio(_ m: Meeting) -> Bool { fileSize(audioURL(m)) > 44 }
     func audioURL(_ m: Meeting) -> URL { AppPaths.meeting(m.id).appendingPathComponent(m.audioFile.isEmpty ? "audio.wav" : m.audioFile) }
 
     func create(title: String, kind: String = "meeting", folderId: String = "") -> Meeting {

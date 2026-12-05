@@ -27,30 +27,61 @@ final class Recorder: ObservableObject {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
         try session.setActive(true)
-        let input = engine.inputNode
-        let inFormat = input.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0 else { throw NSError(domain: "pk", code: 1, userInfo: [NSLocalizedDescriptionKey: "Kein Mikrofon verfügbar"]) }
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
                                        AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false]
         file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
-        converter = AVAudioConverter(from: inFormat, to: target)
         written = 0
-        input.installTap(onBus: 0, bufferSize: 4096, format: inFormat) { [weak self] buf, _ in
-            self?.process(buf)
-        }
-        engine.prepare()
-        try engine.start()
+        try startEngine()
         isRecording = true
         isPaused = false
         seconds = 0
+        // Anruf, Siri, Wecker: pausieren und danach von selbst weiter aufnehmen (das System hält die Audio-Engine dabei an)
         observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil,
                                                                 queue: .main) { [weak self] n in
             guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
             Task { @MainActor in
-                if type == .began { self?.pause() } else { self?.resume() }
+                guard let self, self.isRecording else { return }
+                if type == .began { self.pause(); self.interrupted = true } else { self.restartAfterChange() }
             }
         })
+        // Kopfhörer oder Bluetooth-Mikrofon an/ab: neues Eingangsformat, Engine neu verdrahten
+        observers.append(NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
+                                                                queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isRecording, !self.interrupted else { return }
+                self.restartAfterChange()
+            }
+        })
+    }
+
+    private var interrupted = false
+
+    private func startEngine() throws {
+        let input = engine.inputNode
+        let inFormat = input.outputFormat(forBus: 0)
+        guard inFormat.sampleRate > 0 else { throw NSError(domain: "pk", code: 1, userInfo: [NSLocalizedDescriptionKey: "Kein Mikrofon verfügbar"]) }
+        converter = AVAudioConverter(from: inFormat, to: target)
+        input.installTap(onBus: 0, bufferSize: 4096, format: inFormat) { [weak self] buf, _ in
+            self?.process(buf)
+        }
+        engine.prepare()
+        try engine.start()
+    }
+
+    private func restartAfterChange() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            try startEngine()
+            interrupted = false
+            error = nil
+            isPaused = false
+        } catch {
+            isPaused = true
+            self.error = "Die Aufnahme ist unterbrochen. Bitte auf Fortsetzen tippen."
+        }
     }
 
     nonisolated private func process(_ buf: AVAudioPCMBuffer) {
@@ -82,7 +113,10 @@ final class Recorder: ObservableObject {
     }
 
     func pause() { isPaused = true; level = 0 }
-    func resume() { if isRecording { isPaused = false } }
+    func resume() {
+        guard isRecording else { return }
+        if interrupted || !engine.isRunning { restartAfterChange() } else { isPaused = false }
+    }
 
     func stop() {
         engine.inputNode.removeTap(onBus: 0)
@@ -91,6 +125,7 @@ final class Recorder: ObservableObject {
         converter = nil
         isRecording = false
         isPaused = false
+        interrupted = false
         level = 0
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []

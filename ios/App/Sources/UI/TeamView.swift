@@ -18,9 +18,9 @@ struct TeamView: View {
                     Section {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Gemeinsam arbeiten, ohne fremde Cloud", systemImage: "person.3").font(.headline)
-                            Text("Aufgaben und Protokolle mit dem Team teilen: über den Hausserver deiner Einrichtung, Ende-zu-Ende verschlüsselt. Der Server kann nichts lesen.")
+                            Text("Aufgaben und Protokolle mit dem Team teilen: über den Hausserver Ihrer Einrichtung, Ende-zu-Ende verschlüsselt. Der Server kann nichts lesen.")
                                 .foregroundStyle(.secondary)
-                            Text("Lass dir von der Teamleitung eine Einladung geben (QR-Code oder Link).").font(.callout)
+                            Text("Lassen Sie sich von der Teamleitung eine Einladung geben (QR-Code oder Link).").font(.callout)
                         }
                         .padding(.vertical, 6)
                     }
@@ -331,7 +331,7 @@ struct JoinTeamSheet: View {
                     }
                 }
                 Section {
-                    TextField("Dein Name im Team", text: $name).textContentType(.name)
+                    TextField("Ihr Name im Team", text: $name).textContentType(.name)
                 } footer: { Text("Das Team sieht diesen Namen bei Aufgaben und Nachrichten.") }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
             }

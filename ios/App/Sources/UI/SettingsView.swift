@@ -60,7 +60,7 @@ struct SettingsView: View {
                     Button("Alle Protokolle löschen", role: .destructive) { confirmDeleteAll = true }
                 }
                 Section {
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+                    LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "–"))")
                 }
             }
             .navigationTitle("Einstellungen")
