@@ -45,6 +45,8 @@ object PcPackage {
         val templates: List<CustomTemplate> = emptyList(),
         /** Gewünschte weitere Fassungen (settings.versions), siehe [Versions]. */
         val versions: List<Versions.Request> = emptyList(),
+        /** Ordner der Besprechung („folder“: id, name, type), null = keiner. */
+        val folder: de.protokollki.data.Folder? = null,
     )
 
     fun infoJson(
@@ -55,6 +57,7 @@ object PcPackage {
         openTasks: List<OpenTaskRef>,
         templates: List<CustomTemplate> = emptyList(),
         versions: List<Versions.Request> = emptyList(),
+        folder: de.protokollki.data.Folder? = null,
     ): JSONObject = JSONObject().apply {
         put("format", FORMAT)
         put("version", VERSION)
@@ -74,6 +77,8 @@ object PcPackage {
         })
         // Eigene Vorlage der Besprechung: der PC kennt sie sonst nicht (älteste Version ignoriert den Eintrag)
         if (templates.isNotEmpty()) put("templates", JSONArray().also { a -> templates.forEach { a.put(it.toJson()) } })
+        // Ordner (Klient, Patient …): nur wenn gesetzt; der Empfänger legt ihn an, falls er fehlt
+        if (folder != null && folder.id == m.folderId) put("folder", de.protokollki.data.folderRefJson(folder))
         // Pfad auf dem Handy ist für den PC bedeutungslos
         put("meeting", m.copy(audioFile = "audio.wav", progress = 0f, progressText = "").toJson())
     }
@@ -144,6 +149,7 @@ object PcPackage {
                 (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { customTemplateFromJson(it) } }
             },
             versions = Versions.requestsFromJson(s.optJSONArray("versions"), s.optString("language", "de")),
+            folder = o.optJSONObject("folder")?.let { de.protokollki.data.folderFromJson(it) },
         )
     }
 
@@ -187,6 +193,9 @@ object PcPackage {
             // Schlagworte von beiden Seiten; Einwilligungs-Vermerk bleibt, wenn eine Seite ihn gesetzt hat
             tags = (local.tags + incoming.tags).distinctBy { it.lowercase() },
             consentNoted = local.consentNoted || incoming.consentNoted,
+            // Sprachnotiz bleibt Sprachnotiz; Ordner vom Handy, sonst der vom PC
+            kind = if (local.isNote || incoming.isNote) Meeting.KIND_NOTE else Meeting.KIND_MEETING,
+            folderId = local.folderId.ifEmpty { incoming.folderId },
             status = if (hasContent) MeetingStatus.DONE else local.status,
             error = null, progress = 0f, progressText = "",
         )

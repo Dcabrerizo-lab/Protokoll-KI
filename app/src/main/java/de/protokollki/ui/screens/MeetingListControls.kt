@@ -43,6 +43,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -131,6 +133,18 @@ fun MeetingListControls(meetings: List<Meeting>, filter: MeetingFilter, sort: Me
                     current = filter.person,
                     allLabel = tr("Alle Personen"),
                     onPick = { set(filter.copy(person = it)) },
+                )
+            }
+            val folders = de.protokollki.data.FolderStore.folders.collectAsState().value
+            if (folders.isNotEmpty() || filter.folderId != null) {
+                ChoiceChip(
+                    icon = Icons.Filled.Folder,
+                    label = filter.folderId?.let { id -> if (id.isEmpty()) tr("Ohne Ordner") else folders.firstOrNull { it.id == id }?.name } ?: tr("Ordner"),
+                    selected = filter.folderId != null,
+                    options = listOf("" to tr("Ohne Ordner")) + de.protokollki.data.Folders.sorted(folders).map { it.id to it.name },
+                    current = filter.folderId,
+                    allLabel = tr("Alle Ordner"),
+                    onPick = { set(filter.copy(folderId = it)) },
                 )
             }
             ChoiceChip(
@@ -295,7 +309,16 @@ fun MeetingActionsSheet(meeting: Meeting, allMeetings: List<Meeting>, onDelete: 
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+            // Ordner (Klient, Patient, Gremium, Projekt): verschieben (FolderScreen.kt)
+            var moveFolder by remember { mutableStateOf(false) }
+            if (moveFolder) MoveToFolderDialog(current, onDismiss = { moveFolder = false })
+            TextButton(onClick = { moveFolder = true }) {
+                Icon(Icons.Filled.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(de.protokollki.data.FolderStore.get(current.folderId)?.let { trf("Ordner: {0}", it.name) } ?: tr("In Ordner verschieben"))
+            }
+            Spacer(Modifier.height(4.dp))
             HorizontalDivider()
             TextButton(
                 onClick = onDelete,

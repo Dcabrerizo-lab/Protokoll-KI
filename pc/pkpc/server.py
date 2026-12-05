@@ -19,6 +19,7 @@ from dataclasses import replace
 
 from . import __version__, approval, assistentserver, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
 from . import pcanbindung                 # Anbindungen am PC (standardmäßig aus)
+from . import notiz, notizserver        # Ordner und Sprachnotizen
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
 from .versions import LANGUAGE_NAMES, MEETING_LANGUAGES
@@ -131,7 +132,7 @@ class App:
                 "speakerCount": len(m.speakers),
                 "source": self.lib.extra.get(m.id, {}).get("source", ""),
                 "keep": self.retention.kept(m.id), "audioDeleted": m.audio_deleted,
-                "tags": list(m.tags), "people": people_of(m)}
+                "tags": list(m.tags), "people": people_of(m), "kind": m.kind, "folderId": m.folder_id}
 
     def state(self) -> dict:
         s = self.settings.value
@@ -140,6 +141,7 @@ class App:
         return {
             "version": __version__,
             "meetings": [self.meeting_brief(m) for m in self.lib.all()],
+            "folders": [notiz.folder_to_json(f) for f in notiz.sorted_folders(self.lib.folders.all())],
             "recorder": self.recorder_state(),
             "meetingApp": self.meeting_app,
             "pending": self.pending,
@@ -421,8 +423,11 @@ class App:
             self.lib.update(mid, lambda m: m.copy(status="ERROR", error="Die Aufnahme ist leer."))
             return {"id": mid}
         consent = self.settings.value.consent_sentence
-        self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec, consent_noted=m.consent_noted or consent))
-        return {"id": mid, "seconds": sec}
+        m = self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec,
+                                                  consent_noted=m.consent_noted or ("" if m.is_note else consent)))
+        if m is not None and m.is_note:         # Sprachnotiz: sofort dokumentieren (notiz.py)
+            self.proc.enqueue(mid)
+        return {"id": mid, "seconds": sec, "note": bool(m and m.is_note)}
 
     def _stop_online(self) -> dict:
         import shutil
@@ -597,6 +602,8 @@ def make_handler(app: App):
                 return self._json({"error": "forbidden"}, 403)
             if pcanbindung.handle(self, app, "GET", p):     # Anbindungen (Outlook, Planner …), standardmäßig aus
                 return
+            if notizserver.handle(self, app, "GET", p):     # Ordner und Sprachnotizen
+                return
             if p == "/api/state":
                 app.last_seen = time.time()
                 return self._json(app.state())
@@ -688,6 +695,8 @@ def make_handler(app: App):
                 return self._json({"error": "forbidden"}, 403)
             p = urllib.parse.urlparse(self.path).path
             if pcanbindung.handle(self, app, "POST", p):
+                return
+            if notizserver.handle(self, app, "POST", p):
                 return
             try:
                 if p == "/api/upload":

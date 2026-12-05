@@ -12,6 +12,9 @@ Stress-Szenarien (werden nicht eingecheckt, siehe scenarios.STRESS):
 Englische Szenarien (scenarios_en.py, Stimmen vits-piper-en_*):
   python make_audio.py <voices_dir> <out_dir> --en           nur Englisch (en_*.wav, dazu en_three_people_noise)
 
+Sprachnotizen (scenarios.NOTIZEN, eine Stimme):
+  python make_audio.py <voices_dir> <out_dir> --notiz        nur notiz_*.wav
+
 Weitere Sprachen (scenarios_ml.py, Stimmen je Szenario):
   python make_audio.py <voices_dir> <out_dir> --ml [name …]   nur diese (Standard: alle)
 """
@@ -120,6 +123,14 @@ if ENGLISH:
         if name == "en_three_people":
             write("en_three_people_noise", noisy(audio), {**meta, "scenario": "en_three_people_noise",
                                                           "expect": {**sc["expect"], "speakers": [2, 4]}})
+    sys.exit(0)
+
+if "--notiz" in FLAGS:                   # nur Sprachnotizen (scenarios.NOTIZEN), eine Stimme, etwas ruhiger
+    from scenarios import NOTIZEN  # noqa: E402
+    for name, sc in NOTIZEN.items():
+        audio, ref = synth(sc["lines"], speed=1.0)
+        write(name, audio, {"scenario": name, "kind": "note", "branche": sc["branche"], "folder": sc["folder"],
+                            "template": "ALLGEMEIN", "agenda": [], "ref": ref, "expect": sc["expect"], "vocabulary": []})
     sys.exit(0)
 
 cache = {}

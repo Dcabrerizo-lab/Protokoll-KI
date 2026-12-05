@@ -77,6 +77,12 @@ object Routes {
     const val TEMPLATES = "templates"
     const val ASK = "ask"
     const val LEGAL = "legal/{doc}"
+    const val FOLDERS = "folders"
+    const val FOLDER = "folder/{id}"
+    fun folder(id: String) = "folder/$id"
+    /** Sprachnotiz; [folder] = Ordner-Id ("" = ohne Ordner). */
+    const val NOTE = "note?folder={folder}"
+    fun note(folder: String) = "note?folder=$folder"
     fun legal(doc: String) = "legal/$doc"
     const val MEETING = "meeting/{id}?tab={tab}&seg={seg}"
     /**
@@ -230,6 +236,38 @@ fun AppNavigation(
                 onImport = importFile,
                 onImportCall = { importFileAs(it, true) },
                 onOpenAsk = { nav.navigate(Routes.ASK) { launchSingleTop = true } },
+                onStartNote = { folder -> nav.navigate(Routes.note(folder)) { launchSingleTop = true } },
+                onOpenFolders = { nav.navigate(Routes.FOLDERS) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.FOLDERS) {
+            de.protokollki.ui.screens.FoldersScreen(
+                onBack = { nav.popBackStack() },
+                onOpenFolder = { id -> nav.navigate(Routes.folder(id)) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.FOLDER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            de.protokollki.ui.screens.FolderDetailScreen(
+                folderId = entry.arguments?.getString("id").orEmpty(),
+                onBack = { nav.popBackStack() },
+                onOpenMeeting = { id -> nav.navigate(Routes.meeting(id)) { launchSingleTop = true } },
+                onStartNote = { folder -> nav.navigate(Routes.note(folder)) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.NOTE, arguments = listOf(navArgument("folder") {
+            type = NavType.StringType
+            defaultValue = ""
+        })) { entry ->
+            de.protokollki.ui.screens.NoteScreen(
+                folderId = entry.arguments?.getString("folder").orEmpty(),
+                onOpenMeeting = { id -> nav.navigate(Routes.meeting(id)) { popUpTo(Routes.NOTE) { inclusive = true } } },
+                onOpenFolder = { id ->
+                    nav.navigate(Routes.folder(id)) {
+                        popUpTo(Routes.NOTE) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onClose = { nav.popBackStack() },
             )
         }
         composable(Routes.ASK) {

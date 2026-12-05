@@ -470,7 +470,7 @@ def clients(segments: list[Segment], staff: set[str], all_titled: bool) -> list[
 def generate(gen, title: str, date_millis: int, segments: list[Segment], speakers: list[Speaker],
              want_summary: bool, agenda: list[str], open_tasks: list, template: str, vocabulary: list[str],
              custom: CustomTemplate | None, progress, highlights: list[float] | None = None,
-             notes: list | None = None) -> "g.Result":
+             notes: list | None = None, note_rule: str | None = None) -> "g.Result":
     names = {s.id: s.name for s in speakers}
     segments = [Segment(s.speaker_id, s.start, s.end, snap_names(normalize_titles(s.text), vocabulary)) for s in segments]
 
@@ -502,7 +502,8 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
     if block:
         header += "\n" + block
     header = header.rstrip()
-    head = g.template_head(custom_rule(custom) if custom is not None else None, header)
+    rules = [r for r in (custom_rule(custom) if custom is not None else None, note_rule) if r]
+    head = g.template_head("\n\n".join(rules) or None, header)
 
     model = gen.model
     ctx = model.context_size
