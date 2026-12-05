@@ -7,6 +7,7 @@ so bleiben Handy und PC wortgleich. Nur nach einer gewollten Änderung neu erzeu
 """
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -86,6 +87,32 @@ INFINITIVES = ["repariert", "nachbestellt", "begleitet", "umgelagert", "gewechse
                "nachgeschaut", "abgeholt", "bestellt", "gegeben", "Termin", "ab"]
 
 
+# Diktat-Sätze: Aufgabe oder keine (aus dem e2e-Szenario notiz_pflege und Grenzfällen)
+DICTATION = [
+    "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen.",
+    "Außerdem muss der Rollator bis Mittwoch repariert werden.",
+    "Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen.",
+    "Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet.",
+    "Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen.",
+    "Sie muss viel trinken.",
+    "Frau Meier soll sich schonen.",
+    "Der Verband muss nicht gewechselt werden.",
+    "Ich muss morgen die Tochter anrufen.",
+    "Wir müssen die Pflegekasse informieren.",
+    "Am Freitag bitte den Pflegedienst Nord benachrichtigen.",
+    "Das Rezept muss beim Arzt abgeholt werden.",
+    "Morgen muss der Verband gewechselt werden.",
+    "Wiedervorlage in zwei Wochen.",
+    "Bitte schön.",
+    "Danke, bitte.",
+    "Der Arzt soll morgen kommen.",
+]
+DICTATION_DATE = "2026-12-05"
+DICTATION_TEXTS = [" ".join(DICTATION[:5]), "Medikamente gegeben. " + DICTATION[8], DICTATION[13]]
+MODEL_TASKS = [("Bis Donnerstag nachbestellen", "offen", "Do., 10.12.2026"), ("Tochter über Termin informieren", "offen", "offen"),
+               ("Blutzucker kontrollieren", "Anna", "offen")]
+
+
 def golden() -> dict:
     tz = ZoneInfo(TZ)
     notes = []
@@ -124,6 +151,13 @@ def golden() -> dict:
                      for t in N.clean_tasks([TaskItem(t, o, d, id=f"t{i}", ref=i % 3 - 1) for i, (t, o, d) in enumerate(TASKS_IN)])],
         "infinitives": {w: N.infinitive(w) for w in INFINITIVES},
         "maxTokens": N.MAX_TOKENS,
+        "dictation": [{"sentence": s, "task": list(r) if (r := N.dictated_task(s)) else None} for s in DICTATION],
+        "dictationDate": DICTATION_DATE,
+        "dictationTexts": DICTATION_TEXTS,
+        "modelTasks": [{"text": t, "owner": o, "due": d} for t, o, d in MODEL_TASKS],
+        "dictatedOut": [{"text": t.text, "owner": t.owner, "due": t.due, "ref": t.ref} for t in N.clean_tasks(N.with_dictated(
+            [TaskItem(t, o, d, ref=0) for t, o, d in MODEL_TASKS],
+            N.dictated_tasks(DICTATION_TEXTS, date.fromisoformat(DICTATION_DATE))))],
         "oldMeeting": old,
         "oldMeetingOut": meeting_to_json(meeting_from_json(old)),
     }

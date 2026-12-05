@@ -463,3 +463,105 @@ def limit_grammar(grammar: str) -> str:
                     .replace(r'\"offene_punkte\": " strlist', r'\"offene_punkte\": " "[]"'))
         return s
     return "\n".join(line(s) for s in grammar.split("\n"))
+
+
+# ---------------------------------------------------------------- Aufgaben aus dem Diktat (wie NoteDoc.dictatedTasks)
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_MODALS = {"muss", "müssen", "soll", "sollen", "sollte", "sollten"}
+_LEAD = {"ich", "wir", "man", "sie", "er", "es", "noch", "auch", "unbedingt", "dringend", "außerdem", "bitte", "dann",
+         "und"}
+_NEGATION = {"nicht", "kein", "keine", "keinen", "nichts"}
+_AUX = {"sind", "ist", "war", "waren", "wird", "werden", "hat", "haben"}
+_DUE_WORDS = {"montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag", "morgen", "übermorgen"}
+_DUE_LEAD = {"bis", "spätestens", "am", "zum", "kommenden", "nächsten"}
+_ARTICLES = {"der", "die", "das", "den", "dem"}
+_FILLER_WORDS = {"außerdem", "dann", "und", "noch", "auch", "also", "heute"}
+_SELF = {"ich", "wir", "man"}
+_COMMON = {"bitte", "werden", "sollen", "müssen", "wiedervorlage"}
+
+
+def _verb_like(w: str) -> bool:
+    return bool(w) and all(c.isalpha() and c.islower() for c in w) and w.endswith(("en", "ern", "eln"))
+
+
+def _strip_article(ws: list[str]) -> list[str]:
+    return ws[1:] if len(ws) >= 2 and ws[0].lower() in _ARTICLES and ws[1][0].isupper() else ws
+
+
+def dictated_task(sentence: str):
+    """Eine Aufgabe aus einem Satz des Diktats („Bitte bis Montag den Hausarzt anrufen.“) als (Text, Frist), sonst None."""
+    clauses = [[w for w in c.split(" ") if w] for c in sentence.strip().rstrip(".!?").split(",")]
+    for ci, ws in enumerate(clauses):
+        if not ws:
+            continue
+        if ws[0].lower() == "wiedervorlage":
+            if len(ws) < 2:
+                return None
+            text = " ".join(ws)
+            return text[0].upper() + text[1:], " ".join(ws[1:])
+        k = next((i for i, w in enumerate(ws) if w.lower() == "bitte" or w.lower() in _MODALS), -1)
+        if k < 0:
+            continue
+        body = ws[k + 1:]
+        if not body or not _verb_like(body[-1]) or any(w.lower() in _NEGATION for w in body):
+            return None
+        # „muss/soll“: nur Passiv oder eigene Aufgabe („ich muss …“), nicht über die Klientin („Sie muss viel trinken“)
+        subject = [w for w in ws[:k] if w.lower() not in _FILLER_WORDS and w.lower() not in _DUE_WORDS
+                   and w.lower() not in _DUE_LEAD]
+        if ws[k].lower() != "bitte" and body[-1] != "werden" and any(w.lower() not in _SELF for w in subject):
+            return None
+        # Passiv mit Gegenstand vor dem Modalverb („Das Rezept muss … abgeholt werden“): Gegenstand voranstellen
+        if ws[k].lower() != "bitte" and body[-1] == "werden":
+            body = _strip_article(subject) + body
+        while body and body[0].lower() in _LEAD:
+            body = body[1:]
+        if len(body) >= 2 and body[-1] == "werden":
+            body = body[:-1]
+            if all(c.islower() for c in body[-1]):
+                body = body[:-1] + [infinitive(body[-1])]
+        due = next((w for w in ws[:k] if w.lower() in _DUE_WORDS), "offen")
+        d = next((i for i, w in enumerate(body) if w.lower() in _DUE_WORDS), -1)
+        if d >= 0:
+            due = body[d]
+            start = d
+            while start > 0 and body[start - 1].lower() in _DUE_LEAD:
+                start -= 1
+            body = body[:start] + body[d + 1:]
+        body = _strip_article(body)
+        if len(body) < 2 and ci > 0:
+            prev = clauses[ci - 1]
+            j = next((i for i, w in enumerate(prev) if w.lower() in _AUX), -1)
+            if j > 0:
+                body = _strip_article(prev[:j]) + body
+        if len(body) < 2:
+            return None
+        text = " ".join(body)
+        return text[0].upper() + text[1:], due
+    return None
+
+
+def dictated_tasks(texts: list[str], meeting_date) -> list:
+    """Aufgaben, die im Diktat ausdrücklich stehen (Sätze mit „bitte“, „muss“, „soll“, „Wiedervorlage“); Frist
+    aufgelöst wie im Protokoll, verantwortlich „offen“ (wortgleich mit NoteDoc.dictatedTasks)."""
+    from .dates import resolve
+    from .model import TaskItem
+    out = []
+    for ref, text in enumerate(texts):
+        for s in _SENTENCE_END.split(text):
+            r = dictated_task(s)
+            if r is not None:
+                out.append(TaskItem(r[0], "offen", resolve(r[1], meeting_date), ref=ref))
+    return out
+
+
+def with_dictated(tasks: list, dictated: list) -> list:
+    """Aufgaben aus dem Diktat zuerst; eine Aufgabe des Modells fällt weg, wenn eine Diktat-Aufgabe sie abdeckt (alle
+    ihre Stichwörter oder mindestens zwei davon gleich)."""
+    def keys(s: str) -> set[str]:
+        return {w for w in _words(s) if len(w) >= 5 and w not in _DUE_WORDS and w not in _COMMON}
+    dk = [keys(t.text) for t in dictated]
+
+    def covered(k: set[str]) -> bool:
+        return bool(k) and any(k <= d or len(d & k) >= 2 for d in dk)
+    return dictated + [t for t in tasks if not covered(keys(t.text))]

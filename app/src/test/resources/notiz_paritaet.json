@@ -1107,6 +1107,170 @@
   "ab": "ab"
  },
  "maxTokens": 1000,
+ "dictation": [
+  {
+   "sentence": "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen.",
+   "task": [
+    "Beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen",
+    "Montag"
+   ]
+  },
+  {
+   "sentence": "Außerdem muss der Rollator bis Mittwoch repariert werden.",
+   "task": [
+    "Rollator reparieren",
+    "Mittwoch"
+   ]
+  },
+  {
+   "sentence": "Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen.",
+   "task": [
+    "Inkontinenzmaterialien nachbestellen",
+    "Donnerstag"
+   ]
+  },
+  {
+   "sentence": "Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet.",
+   "task": null
+  },
+  {
+   "sentence": "Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen.",
+   "task": null
+  },
+  {
+   "sentence": "Sie muss viel trinken.",
+   "task": null
+  },
+  {
+   "sentence": "Frau Meier soll sich schonen.",
+   "task": null
+  },
+  {
+   "sentence": "Der Verband muss nicht gewechselt werden.",
+   "task": null
+  },
+  {
+   "sentence": "Ich muss morgen die Tochter anrufen.",
+   "task": [
+    "Tochter anrufen",
+    "morgen"
+   ]
+  },
+  {
+   "sentence": "Wir müssen die Pflegekasse informieren.",
+   "task": [
+    "Pflegekasse informieren",
+    "offen"
+   ]
+  },
+  {
+   "sentence": "Am Freitag bitte den Pflegedienst Nord benachrichtigen.",
+   "task": [
+    "Pflegedienst Nord benachrichtigen",
+    "Freitag"
+   ]
+  },
+  {
+   "sentence": "Das Rezept muss beim Arzt abgeholt werden.",
+   "task": [
+    "Rezept beim Arzt abholen",
+    "offen"
+   ]
+  },
+  {
+   "sentence": "Morgen muss der Verband gewechselt werden.",
+   "task": [
+    "Verband wechseln",
+    "Morgen"
+   ]
+  },
+  {
+   "sentence": "Wiedervorlage in zwei Wochen.",
+   "task": [
+    "Wiedervorlage in zwei Wochen",
+    "in zwei Wochen"
+   ]
+  },
+  {
+   "sentence": "Bitte schön.",
+   "task": null
+  },
+  {
+   "sentence": "Danke, bitte.",
+   "task": null
+  },
+  {
+   "sentence": "Der Arzt soll morgen kommen.",
+   "task": null
+  }
+ ],
+ "dictationDate": "2026-12-05",
+ "dictationTexts": [
+  "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen. Außerdem muss der Rollator bis Mittwoch repariert werden. Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen. Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet. Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen.",
+  "Medikamente gegeben. Ich muss morgen die Tochter anrufen.",
+  "Wiedervorlage in zwei Wochen."
+ ],
+ "modelTasks": [
+  {
+   "text": "Bis Donnerstag nachbestellen",
+   "owner": "offen",
+   "due": "Do., 10.12.2026"
+  },
+  {
+   "text": "Tochter über Termin informieren",
+   "owner": "offen",
+   "due": "offen"
+  },
+  {
+   "text": "Blutzucker kontrollieren",
+   "owner": "Anna",
+   "due": "offen"
+  }
+ ],
+ "dictatedOut": [
+  {
+   "text": "Beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen",
+   "owner": "offen",
+   "due": "Mo., 07.12.2026",
+   "ref": 0
+  },
+  {
+   "text": "Rollator reparieren",
+   "owner": "offen",
+   "due": "Mi., 09.12.2026",
+   "ref": 0
+  },
+  {
+   "text": "Inkontinenzmaterialien nachbestellen",
+   "owner": "offen",
+   "due": "Do., 10.12.2026",
+   "ref": 0
+  },
+  {
+   "text": "Tochter anrufen",
+   "owner": "offen",
+   "due": "So., 06.12.2026",
+   "ref": 1
+  },
+  {
+   "text": "Wiedervorlage in zwei Wochen",
+   "owner": "offen",
+   "due": "Sa., 19.12.2026",
+   "ref": 2
+  },
+  {
+   "text": "Tochter über Termin informieren",
+   "owner": "offen",
+   "due": "offen",
+   "ref": 0
+  },
+  {
+   "text": "Blutzucker kontrollieren",
+   "owner": "Anna",
+   "due": "offen",
+   "ref": 0
+  }
+ ],
  "oldMeeting": {
   "id": "alt-1",
   "title": "Alte Besprechung",

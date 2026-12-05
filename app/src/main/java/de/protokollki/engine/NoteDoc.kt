@@ -212,4 +212,97 @@ object NoteDoc {
             else -> l
         }
     }
+
+    // ---------------------------------------------------------------- Aufgaben aus dem Diktat
+
+    private val SENTENCE_END = Regex("(?<=[.!?])\\s+")
+    private val MODALS = setOf("muss", "müssen", "soll", "sollen", "sollte", "sollten")
+    private val LEAD = setOf("ich", "wir", "man", "sie", "er", "es", "noch", "auch", "unbedingt", "dringend",
+        "außerdem", "bitte", "dann", "und")
+    private val NEGATION = setOf("nicht", "kein", "keine", "keinen", "nichts")
+    private val AUX = setOf("sind", "ist", "war", "waren", "wird", "werden", "hat", "haben")
+    private val DUE_WORDS = setOf("montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag",
+        "morgen", "übermorgen")
+    private val DUE_LEAD = setOf("bis", "spätestens", "am", "zum", "kommenden", "nächsten")
+    private val ARTICLES = setOf("der", "die", "das", "den", "dem")
+    private val FILLER_WORDS = setOf("außerdem", "dann", "und", "noch", "auch", "also", "heute")
+    private val SELF = setOf("ich", "wir", "man")
+    private val COMMON = setOf("bitte", "werden", "sollen", "müssen", "wiedervorlage")
+
+    private fun verbLike(w: String) = w.isNotEmpty() && w.all { it.isLetter() && it.isLowerCase() } &&
+        (w.endsWith("en") || w.endsWith("ern") || w.endsWith("eln"))
+
+    private fun stripArticle(ws: List<String>) =
+        if (ws.size >= 2 && ws[0].lowercase() in ARTICLES && ws[1].first().isUpperCase()) ws.drop(1) else ws
+
+    /** Eine Aufgabe aus einem Satz des Diktats („Bitte bis Montag den Hausarzt anrufen.“), sonst null. */
+    internal fun dictatedTask(sentence: String): Pair<String, String>? {
+        val clauses = sentence.trim().trimEnd('.', '!', '?').split(',').map { c -> c.split(' ').filter { it.isNotEmpty() } }
+        for ((ci, ws) in clauses.withIndex()) {
+            if (ws.isEmpty()) continue
+            if (ws[0].lowercase() == "wiedervorlage") {
+                if (ws.size < 2) return null
+                return ws.joinToString(" ").let { it.substring(0, 1).uppercase() + it.substring(1) } to ws.drop(1).joinToString(" ")
+            }
+            val k = ws.indexOfFirst { it.lowercase() == "bitte" || it.lowercase() in MODALS }
+            if (k < 0) continue
+            var body = ws.drop(k + 1)
+            if (body.isEmpty() || !verbLike(body.last()) || body.any { it.lowercase() in NEGATION }) return null
+            // „muss/soll“: nur Passiv („… muss repariert werden“) oder eigene Aufgabe („ich muss …“), nicht über
+            // die Klientin („Sie muss viel trinken“)
+            val subject = ws.subList(0, k).filter { it.lowercase() !in FILLER_WORDS && it.lowercase() !in DUE_WORDS && it.lowercase() !in DUE_LEAD }
+            if (ws[k].lowercase() != "bitte" && body.last() != "werden" && subject.any { it.lowercase() !in SELF }) return null
+            // Passiv mit Gegenstand vor dem Modalverb („Das Rezept muss … abgeholt werden“): Gegenstand voranstellen
+            if (ws[k].lowercase() != "bitte" && body.last() == "werden") body = stripArticle(subject) + body
+            body = body.dropWhile { it.lowercase() in LEAD }
+            if (body.size >= 2 && body.last() == "werden") {
+                body = body.dropLast(1)
+                if (body.last().all { it.isLowerCase() }) body = body.dropLast(1) + infinitive(body.last())
+            }
+            var due = ws.subList(0, k).firstOrNull { it.lowercase() in DUE_WORDS } ?: "offen"
+            val d = body.indexOfFirst { it.lowercase() in DUE_WORDS }
+            if (d >= 0) {
+                due = body[d]
+                var from = d
+                while (from > 0 && body[from - 1].lowercase() in DUE_LEAD) from--
+                body = body.subList(0, from) + body.subList(d + 1, body.size)
+            }
+            body = stripArticle(body)
+            if (body.size < 2 && ci > 0) {
+                val prev = clauses[ci - 1]
+                val j = prev.indexOfFirst { it.lowercase() in AUX }
+                if (j > 0) body = stripArticle(prev.subList(0, j)) + body
+            }
+            if (body.size < 2) return null
+            val text = body.joinToString(" ")
+            return text.substring(0, 1).uppercase() + text.substring(1) to due
+        }
+        return null
+    }
+
+    /**
+     * Aufgaben, die im Diktat ausdrücklich stehen (wortgleich mit notiz.dictated_tasks): Sätze mit „bitte“, „muss“,
+     * „soll“ oder „Wiedervorlage“. Kleine Modelle lassen solche Aufgaben bei Notizen oft weg; sie werden hier fest
+     * übernommen, Frist aufgelöst wie im Protokoll ([DateResolver]), verantwortlich „offen“.
+     */
+    fun dictatedTasks(texts: List<String>, meetingDate: java.time.LocalDate): List<de.protokollki.data.TaskItem> =
+        texts.flatMapIndexed { ref, text ->
+            text.split(SENTENCE_END).mapNotNull { s ->
+                dictatedTask(s)?.let { (t, due) ->
+                    de.protokollki.data.TaskItem(t, "offen", DateResolver.resolve(due, meetingDate), ref = ref)
+                }
+            }
+        }
+
+    /**
+     * Aufgaben aus dem Diktat zuerst; eine Aufgabe des Modells fällt weg, wenn eine Diktat-Aufgabe sie abdeckt (alle
+     * ihre Stichwörter oder mindestens zwei davon gleich).
+     */
+    fun withDictated(tasks: List<de.protokollki.data.TaskItem>, dictated: List<de.protokollki.data.TaskItem>):
+        List<de.protokollki.data.TaskItem> {
+        fun keys(s: String) = words(s).filter { it.length >= 5 && it !in DUE_WORDS && it !in COMMON }.toSet()
+        val dk = dictated.map { keys(it.text) }
+        fun covered(k: Set<String>) = k.isNotEmpty() && dk.any { d -> d.containsAll(k) || (d intersect k).size >= 2 }
+        return dictated + tasks.filterNot { covered(keys(it.text)) }
+    }
 }

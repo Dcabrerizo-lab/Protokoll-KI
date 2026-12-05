@@ -186,4 +186,21 @@ class FoldersTest {
         for (w in inf.keys()) assertEquals(w, inf.getString(w), NoteDoc.infinitive(w))
         assertEquals(golden.getInt("maxTokens"), NoteDoc.MAX_TOKENS)
     }
+
+    @Test fun `aufgaben aus dem diktat wie pc`() {
+        for (c in golden.getJSONArray("dictation").objects()) {
+            val want = if (c.isNull("task")) null else c.getJSONArray("task").let { it.getString(0) to it.getString(1) }
+            assertEquals(c.getString("sentence"), want, NoteDoc.dictatedTask(c.getString("sentence")))
+        }
+        val tasks = golden.getJSONArray("modelTasks").objects().map {
+            TaskItem(it.getString("text"), it.getString("owner"), it.getString("due"), ref = 0)
+        }
+        val texts = golden.getJSONArray("dictationTexts").let { a -> (0 until a.length()).map { a.getString(it) } }
+        val out = NoteDoc.cleanTasks(NoteDoc.withDictated(tasks,
+            NoteDoc.dictatedTasks(texts, java.time.LocalDate.parse(golden.getString("dictationDate")))))
+        val want = golden.getJSONArray("dictatedOut").objects().map {
+            listOf(it.getString("text"), it.getString("owner"), it.getString("due"), it.getInt("ref").toString())
+        }
+        assertEquals(want, out.map { listOf(it.text, it.owner, it.due, it.ref.toString()) })
+    }
 }

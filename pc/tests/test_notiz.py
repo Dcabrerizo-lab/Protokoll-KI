@@ -364,3 +364,22 @@ def test_notiz_antwortlaenge_begrenzt():
     caps.clear()
     g.ProtocolGenerator(md).generate("B", 1796477400000, segs, [Speaker(0, "Anna")], True, template="UEBERGABE")
     assert caps[0] == min(2600, 16384 // 3)
+
+
+# ---------------------------------------------------------------- Aufgaben aus dem Diktat
+
+def test_aufgaben_aus_dem_diktat_wie_golden():
+    from datetime import date
+    for c in GOLDEN["dictation"]:
+        r = N.dictated_task(c["sentence"])
+        assert (list(r) if r else None) == c["task"], c["sentence"]
+    tasks = [TaskItem(t["text"], t["owner"], t["due"], ref=0) for t in GOLDEN["modelTasks"]]
+    out = N.clean_tasks(N.with_dictated(tasks, N.dictated_tasks(GOLDEN["dictationTexts"],
+                                                                date.fromisoformat(GOLDEN["dictationDate"]))))
+    assert [{"text": t.text, "owner": t.owner, "due": t.due, "ref": t.ref} for t in out] == GOLDEN["dictatedOut"]
+    texts = [t.text for t in out]
+    # die Aufgaben des Pflege-Diktats mit aufgelöster Frist; Sätze über die Klientin und Erledigtes keine Aufgabe
+    assert {"Rollator reparieren", "Inkontinenzmaterialien nachbestellen", "Tochter anrufen"} <= set(texts)
+    assert "Bis Donnerstag nachbestellen" not in texts and "Blutzucker kontrollieren" in texts
+    assert "Tochter über Termin informieren" in texts and "Wiedervorlage in zwei Wochen" in texts
+    assert not any(t.startswith(("Viel trinken", "Sich schonen")) for t in texts)

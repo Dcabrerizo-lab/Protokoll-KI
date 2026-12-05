@@ -688,7 +688,11 @@ class ProcessingService : LifecycleService() {
                 val doneTexts = it.tasks.filter { t -> t.done }.map { t -> t.text }.toSet()
                 val newSummary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary
                 // Sprachnotiz: Aufgaben fest nachbereinigen (NoteDoc.cleanTasks, wortgleich mit dem PC)
-                val rawTasks = if (meeting.isNote) de.protokollki.engine.NoteDoc.cleanTasks(result.tasks) else result.tasks
+                // und Aufgaben, die ausdrücklich im Diktat stehen („Bitte … anrufen“, „… muss … werden“), fest übernehmen
+                val rawTasks = if (meeting.isNote) de.protokollki.engine.NoteDoc.cleanTasks(de.protokollki.engine.NoteDoc.withDictated(
+                    result.tasks, de.protokollki.engine.NoteDoc.dictatedTasks(meeting.segments.map { s -> s.text },
+                        java.time.Instant.ofEpochMilli(meeting.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
+                else result.tasks
                 val newTasks = rawTasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
                 val (sum, tasks) = if (keepEdits) de.protokollki.data.ManualEdit.keepEdited(it, newSummary, newTasks)
                 else newSummary to newTasks
