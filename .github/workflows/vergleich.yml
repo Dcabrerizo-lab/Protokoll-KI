@@ -12,6 +12,9 @@ on:
       modelle:
         description: "Modellpakete, durch Komma getrennt"
         default: "premium,haus-gross-q3"
+      szenarien:
+        description: "Besprechungen, durch Komma getrennt"
+        default: "1,2,3,4,5"
       teilnehmer:
         description: "Namen der Teilnehmenden mitschicken (wie in der App eingetragen)"
         type: boolean
@@ -25,11 +28,14 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       modelle: ${{ steps.m.outputs.modelle }}
+      szenarien: ${{ steps.m.outputs.szenarien }}
     steps:
       - id: m
         run: |
           M="${{ github.event.inputs.modelle }}"; M="${M:-premium,haus-gross-q3}"
           echo "modelle=$(echo "$M" | python3 -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin.read().split(",") if x.strip()]))')" >> "$GITHUB_OUTPUT"
+          S="${{ github.event.inputs.szenarien }}"; S="${S:-1,2,3,4,5}"
+          echo "szenarien=$(echo "$S" | python3 -c 'import json,sys; print(json.dumps([x.strip() for x in sys.stdin.read().split(",") if x.strip()]))')" >> "$GITHUB_OUTPUT"
 
   selbsttest:
     needs: plan
@@ -39,7 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         modell: ${{ fromJson(needs.plan.outputs.modelle) }}
-        szenario: ["1", "2", "3", "4", "5"]
+        szenario: ${{ fromJson(needs.plan.outputs.szenarien) }}
     name: ${{ matrix.modell }} · ${{ matrix.szenario }}
     steps:
       - uses: actions/checkout@v4
