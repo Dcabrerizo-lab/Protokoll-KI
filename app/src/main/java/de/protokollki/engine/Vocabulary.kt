@@ -145,7 +145,38 @@ object Vocabulary {
             } else i++
         }
         out.append(src, pos, src.length)
-        return addressedNames(out.toString(), ownEntries, known)
+        return addressedNames(garbledAddress(out.toString(), ownEntries), ownEntries, known)
+    }
+
+    /** Verstümmelte Anrede: „Rau“/„Fau“/„Frao“ (Frau), „Her“/„Hehr“ (Herr), auch mit angehängtem Namensanfang. */
+    private val GARBLED = Regex("(?<![\\p{L}])(Rau|Fau|Frao|Hehr|Her)(\\p{Ll}*)(?:\\s+(\\p{L}[\\p{L}-]*))?(?![\\p{L}])")
+
+    /**
+     * Bei Lärm und Hall verschluckt die Erkennung oft den Anlaut von „Frau“ vor einem Namen (Stress-Szenarien:
+     * „Rau Wolf fordert …“, „vereinbaren wir Rausch mit beantragt“ für „Frau Schmidt“). Steht nach der verstümmelten
+     * Anrede ein eigener Name (gleich geschrieben oder gleich klingend, [sound]), wird daraus „Frau/Herr <Name>“.
+     * Angehängter Namensanfang („Rausch mit“) nur bei „Rau“; ohne bekannten Namen bleibt alles, wie es ist.
+     */
+    private fun garbledAddress(text: String, own: List<Entry>): String {
+        val names = own.filter { it.words == 1 && it.term.first().isUpperCase() && it.norm.length >= 4 }
+        if (names.isEmpty()) return text
+        fun nameOf(rest: String): String? {
+            val n = norm(rest)
+            if (n.length < 4) return null
+            val s = sound(rest)
+            return names.firstOrNull { it.norm == n }?.term ?: names.filter { sound(it.term) == s }.singleOrNull()?.term
+        }
+        return GARBLED.replace(text) { m ->
+            val (head, tail, next) = m.destructured
+            val title = if (head.startsWith("H")) "Herr" else "Frau"
+            val name = when {
+                tail.isEmpty() && next.isNotEmpty() && next.first().isUpperCase() -> nameOf(next)?.let { "$title $it" }
+                tail.isNotEmpty() && head == "Rau" -> nameOf(tail + next)?.let { "Frau $it" }
+                    ?: nameOf(tail)?.let { n -> "Frau $n" + if (next.isEmpty()) "" else " $next" }
+                else -> null
+            }
+            name ?: m.value
+        }
     }
 
     private val ADDRESSED = Regex("(?<![\\p{L}])(Frau|Herrn?)\\s+([A-ZÄÖÜ][\\p{L}-]{2,30})(?![\\p{L}])")

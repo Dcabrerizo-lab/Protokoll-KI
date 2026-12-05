@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Lädt die Modelle für die Emulator-Tests nach e2e-models/. Aufruf: download_models.sh <kompakt|standard|fach>
+# laerm: nur die Sprachverbesserung (dpdfnet_baseline.onnx) nachladen
 # fach: nur das Zusatzpaket „Fachbegriffe genauer“ (Whisper small int8) zusätzlich nach e2e-models/
 set -e
 SET=$1
@@ -7,6 +8,13 @@ C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
 GH=https://github.com/k2-fsa/sherpa-onnx/releases/download
 HF=https://huggingface.co
 MIRROR=https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1
+# laerm: Sprachverbesserung bei Lärm (optional im Modellpaket, SpeechEnhancer), klein: immer nachladen
+if [ "$SET" = laerm ]; then
+  mkdir -p e2e-models
+  [ -s e2e-models/dpdfnet_baseline.onnx ] || $C -o e2e-models/dpdfnet_baseline.onnx $GH/speech-enhancement-models/dpdfnet_baseline.onnx
+  ls -lh e2e-models/dpdfnet_baseline.onnx
+  exit 0
+fi
 if [ "$SET" = fach ]; then
   mkdir -p e2e-models
   for f in small-encoder.int8.onnx small-decoder.int8.onnx small-tokens.txt; do

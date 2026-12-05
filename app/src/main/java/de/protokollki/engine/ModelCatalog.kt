@@ -15,6 +15,8 @@ data class ModelFile(
      * Schlägt das fehl, wird das Archiv geladen und entpackt.
      */
     val direct: List<String> = emptyList(),
+    /** Optional: wird mitgeladen, fehlt sie (ältere Installation), gilt das Paket trotzdem als vollständig. */
+    val optional: Boolean = false,
 )
 
 /** Ein Paket aus Spracherkennung + Sprachmodell, passend zur Geräteleistung. */
@@ -56,6 +58,12 @@ object ModelCatalog {
     /** Stimmprofile bleiben beim bisherigen Modell, damit gespeicherte Profile weiter passen. */
     const val VOICE_EMBEDDING = "wespeaker_en_voxceleb_resnet34_LM.onnx"
 
+    /**
+     * Sprachverbesserung bei Lärm ([SpeechEnhancer]): DPDFNet-Grundmodell (Apache-2.0, Ceva), 8,8 MB.
+     * Optional, damit bestehende Installationen nicht neu laden müssen (ohne Datei wird nicht entrauscht).
+     */
+    const val ENHANCER = "dpdfnet_baseline.onnx"
+
     /** Sprechererkennung, für alle Pakete gleich. */
     val common = listOf(
         ModelFile(
@@ -74,6 +82,12 @@ object ModelCatalog {
             url = "$GH/speaker-recongition-models/$VOICE_EMBEDDING",
             target = VOICE_EMBEDDING,
             bytes = 26_530_550,
+        ),
+        ModelFile(
+            url = "$GH/speech-enhancement-models/$ENHANCER",
+            target = ENHANCER,
+            bytes = 8_791_035,
+            optional = true,
         ),
     )
 
@@ -105,7 +119,7 @@ object ModelCatalog {
     /**
      * Optionales Zusatzpaket „Fachbegriffe genauer“: Whisper small (int8, 80 Mel-Bänder) für die akustische
      * Nachprüfung unsicherer Fachbegriffe ([FachNachpruefung]). Nur Encoder, Decoder und Tokenizer
-     * (Spiegel models-v1, sonst Archiv von sherpa-onnx). Messung: Fachbegriffe klar 88 → 94 %, Lärm 82 → 90 %.
+     * (Spiegel models-v1, sonst Archiv von sherpa-onnx). Messung: Fachbegriffe klar 88 → 97 %, Lärm 82 → 94 %.
      */
     const val FACH_PREFIX = "small"
     val fach = whisper(FACH_PREFIX, 112_442_483L + 262_226_114L + 816_730L)

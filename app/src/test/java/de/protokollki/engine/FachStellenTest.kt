@@ -95,6 +95,75 @@ class FachStellenTest {
         assertEquals(text, FachStellen.anwenden(text, stellen, emptyMap()))
     }
 
+    @Test fun `mit prompt gewinnt ein vorschlag nur mit gegenprobe ohne prompt`() {
+        val v = FachStellen.varianten(text, stellen)
+        val scores = doubleArrayOf(-18.0, -19.5)   // Gewinn mit Prompt: 2 und 0,5
+        assertEquals(listOf(0, 1), FachStellen.anwaerter(-20.0, v, scores, stellen))
+        // ohne Gegenprobe kein Gewinn
+        assertTrue(FachStellen.entscheide(-20.0, v, scores, stellen, emptyMap()).isEmpty())
+        // ohne Prompt etwas schlechter: 2 + 0,1·(−5) > 0 gewinnt, 0,5 + 0,1·(−6) < 0 nicht
+        assertEquals(mapOf(0 to 0), FachStellen.entscheide(-20.0, v, scores, stellen, mapOf(0 to -5.0, 1 to -6.0)))
+        // ohne Prompt deutlich schlechter: nichts
+        assertTrue(FachStellen.entscheide(-20.0, v, scores, stellen, mapOf(0 to -25.0, 1 to -30.0)).isEmpty())
+        assertEquals(mapOf(0 to 0, 1 to 0), FachStellen.entscheide(-20.0, v, scores, stellen, mapOf(0 to 1.0, 1 to 0.0)))
+    }
+
+    @Test fun `prompt aus allen vorschlaegen`() {
+        assertEquals("Hausarzt, Hausbesuch, Hilfeplan.", FachStellen.prompt(stellen))
+        assertEquals("", FachStellen.prompt(emptyList()))
+    }
+
+    @Test fun `keine variante verliert einen richtigen begriff`() {
+        val d = dom(Branche.SOZIAL)
+        // Kompositum: entscheidet die Akustik mit Gegenprobe
+        assertTrue(FachStellen.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", emptyList()))
+        assertTrue(FachStellen.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", emptyList()))
+        assertTrue(FachStellen.zulaessig("Fallberatung", "Pflegeberatung", "die Pflegeberatung", emptyList()))
+        // richtiger Begriff im Original geht verloren: nicht
+        assertFalse(FachStellen.zulaessig("Haushaltssperre", "Haushaltsstelle", "Wegen der Haushaltsstelle gibt es",
+            listOf("Haushaltssperre")))
+        val t = "Wegen der Kindeswohlgefährdung wurde eine Gefährdungseinschätzung gemacht."
+        val st = FachStellen.stellen(t, d)
+        val alle = FachStellen.varianten(t, st, min = 0.0)
+        val gefiltert = FachStellen.varianten(t, st, min = 0.0, domain = d)
+        assertTrue(gefiltert.all { v -> FachStellen.gefunden("Gefährdungseinschätzung", v.text) || !FachStellen.gefunden("Gefährdungseinschätzung", t) })
+        assertTrue(gefiltert.size <= alle.size)
+    }
+
+    @Test fun `gleiche schreibung gewinnt ohne akustik`() {
+        val st = listOf(FachStellen.Stelle(4, 30, "schwer behinderten Menschen",
+            listOf(FachStellen.Vorschlag("Schwerbehindertenvertretung", 0.8), FachStellen.Vorschlag("schwerbehinderten Menschen", 1.0))))
+        val v = listOf(FachStellen.Variante(0, 0, "a"), FachStellen.Variante(0, 1, "b"))
+        assertFalse(FachStellen.gleicheSchreibung(st, v[0]))
+        assertTrue(FachStellen.gleicheSchreibung(st, v[1]))
+        // akustisch schlechter, ohne Gegenprobe: gewinnt trotzdem
+        assertEquals(mapOf(0 to 1), FachStellen.entscheide(-20.0, v, doubleArrayOf(-18.0, -25.0), st, emptyMap()))
+    }
+
+    @Test fun `sehr aehnlicher vorschlag mit spielraum`() {
+        val st = listOf(FachStellen.Stelle(0, 5, "Haubehandlung", listOf(FachStellen.Vorschlag("Hauptverhandlung", 0.9))),
+            FachStellen.Stelle(10, 15, "Plann", listOf(FachStellen.Vorschlag("Hilfeplan", 0.8))))
+        val v = listOf(FachStellen.Variante(0, 0, "a"), FachStellen.Variante(1, 0, "b"))
+        // beide 1,5 schlechter: nur der sehr ähnliche ist Anwärter und gewinnt (Gegenprobe −1: −1,5 + 2 − 0,15 > 0)
+        assertEquals(listOf(0), FachStellen.anwaerter(-20.0, v, doubleArrayOf(-21.5, -21.5), st))
+        assertEquals(mapOf(0 to 0), FachStellen.entscheide(-20.0, v, doubleArrayOf(-21.5, -21.5), st, mapOf(0 to -1.0)))
+        // 2,5 schlechter: nicht
+        assertTrue(FachStellen.entscheide(-20.0, v, doubleArrayOf(-22.5, -21.5), st, mapOf(0 to 0.0)).isEmpty())
+    }
+
+    @Test fun `weitere kandidaten abkuerzung fuellwort langer begriff`() {
+        fun beste(text: String, b: Branche) = FachStellen.stellen(text, dom(b)).map { it.window to it.vorschlaege.first().term }
+        assertTrue(FachStellen.abkuerzung("SAPV") && FachStellen.abkuerzung("beA") && !FachStellen.abkuerzung("Satzung"))
+        assertEquals("esapefau", FachStellen.buchstabiert("SAPV"))
+        assertEquals("apefauteam", FachStellen.buchstabiert("A P V Team"))
+        assertTrue(("A P V" to "SAPV") in beste("Für Herrn Vogel ist das A P V Team eingebunden.", Branche.PFLEGE))
+        assertTrue(("APV" to "SAPV") in beste("Für Herrn Vogel ist das APV-Team eingebunden.", Branche.PFLEGE))
+        assertTrue(("V.O.B" to "VOB") in beste("Der Zuschlag geht an den günstigsten Bieter nach V.O.B.", Branche.VERWALTUNG))
+        assertTrue(("noch frisst" to "Notfrist") in beste("Bitte prüfen, die noch frisst endet am Donnerstag.", Branche.RECHT))
+        assertTrue(("Vertrauensperson der schwer behinderten Menschen" to "Vertrauensperson der schwerbehinderten Menschen") in
+            beste("Die Vertrauensperson der schwer behinderten Menschen wird gehört.", Branche.MITBESTIMMUNG))
+    }
+
     // ------------------------------------------------------------------ Ablauf mit Testmodell
 
     /** Testmodell: Texte mit [lieber] sind wahrscheinlicher; zählt die Aufrufe. */
@@ -102,9 +171,11 @@ class FachStellenTest {
         var calls = 0
         var closed = false
         val clips = mutableListOf<Int>()
-        override fun score(clip: FloatArray, texts: List<String>): DoubleArray {
+        val prompts = mutableListOf<String>()
+        override fun score(clip: FloatArray, texts: List<String>, prompt: String): DoubleArray {
             calls++
             clips += clip.size
+            prompts += prompt
             return DoubleArray(texts.size) { if (lieber in texts[it]) -10.0 else -20.0 - it }
         }
         override fun close() { closed = true }
@@ -143,7 +214,11 @@ class FachStellenTest {
         assertEquals("Das Praxisverwaltungssystem sitzt ab, seit die Telematikinfrastruktur umgestellt wurde.", r.segments[0].text)
         assertEquals("Wir treffen uns um zehn.", r.segments[1].text)
         // Ausschnitt: Satz plus Rand (davor bis zum Audiobeginn, danach 0,35 s)
-        assertEquals(((4f + 0.4f + 0.35f) * 16000f).toInt(), fake.clips.single())
+        assertEquals(((4f + 0.4f + 0.35f) * 16000f).toInt(), fake.clips.distinct().single())
+        // erst mit den Vorschlägen als Kontext-Prompt, dann Gegenprobe des Gewinners ohne Prompt
+        assertEquals(2, fake.calls)
+        assertEquals(listOf(FachStellen.prompt(FachStellen.stellen(korr, d)), ""), fake.prompts)
+        assertTrue(fake.prompts[0], "Praxisverwaltungssystem" in fake.prompts[0])
         val calls = fake.calls
         // gleiche Wörter noch einmal (wie nach dem Vorlauf): Ergebnis aus dem Zwischenspeicher
         val r2 = f.anwenden(ws, segs)

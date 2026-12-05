@@ -138,6 +138,21 @@ class VocabularyTest {
         assertEquals("jilmats", Vocabulary.sound("Yilmaz"))
     }
 
+    @Test fun `verstuemmelte anrede vor eigenem namen`() {
+        val own = listOf("Hoffmann", "Wolf", "Neumann", "Schmidt", "Becker")
+        // Lärm/Hall: Anlaut von „Frau“ verschluckt (Stress-Szenarien)
+        assertEquals("Dann beschließen wir, Frau Wolf fordert beim Hausarzt an.",
+            Vocabulary.correct("Dann beschließen wir, Rau Wolf fordert beim Hausarzt an.", own))
+        assertEquals("Dann vereinbaren wir Frau Schmidt beantragt bis zum 20. Dezember.",
+            Vocabulary.correct("Dann vereinbaren wir Rausch mit beantragt bis zum 20. Dezember.", own))
+        assertEquals("Herbert und Herr Becker.", Vocabulary.correct("Herbert und Her Becker.", own))
+        // Ohne bekannten Namen oder bei echten Wörtern bleibt alles
+        assertEquals("Der Raum ist rau. Rau Jansen ruft an.", Vocabulary.correct("Der Raum ist rau. Rau Jansen ruft an.", own))
+        assertEquals("Hermann Wolf kommt.", Vocabulary.correct("Hermann Wolf kommt.", own))
+        assertEquals("Rauch steigt auf.", Vocabulary.correct("Rauch steigt auf.", own))
+        assertEquals("Frau Wolf kommt.", Vocabulary.correct("Frau Wolf kommt.", own))
+    }
+
     @Test fun `name fuer ein gehoertes wort`() {
         val names = listOf("Wagner", "Becker", "Haus Sonnenschein", "Roth", "pflegekasse")
         assertEquals("Wagner", Vocabulary.nameFor("wagner", names))

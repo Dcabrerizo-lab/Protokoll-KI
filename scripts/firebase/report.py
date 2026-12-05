@@ -43,6 +43,7 @@ NAMES = {
     "step2_meetingWav_toFinishedProtocol_andExport": "2. Besprechung 69 s → fertiges Protokoll + PDF/Word",
     "step3_longMeeting_toFinishedProtocol": "3. Lange Besprechung 4,7 min → fertiges Protokoll",
     "step4_recordingWithLiveTranscript_toFinishedProtocol": "4. Aufnahme mit Live-Mitschrift → fertiges Protokoll",
+    "step5_liveRecognizer_cpuVsNnapi": "5. Live-Erkenner CPU gegen NNAPI (NPU)",
 }
 ok = code == 0 and tests and all(s != "FEHLER" for _, s, _ in tests) and not crash_lines
 
@@ -76,6 +77,15 @@ def power(key):
     th = g(key + ".thermal_max")
     if th not in (None, "", "?"):
         parts.append(f"Wärmestufe max. {th}" + (" ⚠️" if th[:1].isdigit() and int(th[:1]) >= 3 else ""))
+    mah = g(key + ".akku_verbrauch_mah")
+    if mah not in (None, "", "?"):
+        parts.append(f"Ladungszähler {mah} mAh" + (f" ({g(key + '.akku_mah_pro_stunde')} mAh/h)" if g(key + ".akku_mah_pro_stunde") else ""))
+    if g(key + ".strom_mittel_ma") not in (None, "", "?"):
+        parts.append(f"Strom Ø {g(key + '.strom_mittel_ma')} mA")
+    if g(key + ".akku_energie_mwh") not in (None, "", "?"):
+        parts.append(f"Energie {g(key + '.akku_energie_mwh')} mWh")
+    if g(key + ".prozess_cpu_s"):
+        parts.append(f"CPU {g(key + '.prozess_cpu_s')} s")
     return (" · " + ", ".join(parts)) if parts else ""
 
 for key, label in (("kurz", "Besprechung 69 s"), ("lang", "Lange Besprechung 4,7 min")):
@@ -88,7 +98,10 @@ for key, label in (("kurz", "Besprechung 69 s"), ("lang", "Lange Besprechung 4,7
             + (" · ⚠️ Speicher knapp" if g(key + ".speicher_knapp") == "true" else "")
             + power(key)
             + (f" · Fehlermeldung: {g(key + '.fehler')}" if g(key + ".fehler") not in (None, "", "null") else ""))
-for key, label, ref in (("live_kurz", "Aufnahme 69 s mit Live-Mitschrift", "kurz"), ("live_lang", "Aufnahme 4,7 min mit Live-Mitschrift", "lang")):
+live_keys = [("live_kurz", "Aufnahme 69 s mit Live-Mitschrift", "kurz"), ("live_lang", "Aufnahme 4,7 min mit Live-Mitschrift", "lang")]
+live_keys += [(k[:-len(".sekunden")], f"Live-Aufnahme {k[len('live_dauer'):-len('.sekunden')]} min (Akku-Langtest)", "")
+              for k in facts if re.fullmatch(r"live_dauer\d+\.sekunden", k)]
+for key, label, ref in live_keys:
     if g(f"{key}.sekunden"):
         lines.append(
             f"- {label}: {g(key + '.status')}, **{g(key + '.sekunden_nach_fertig')} s von „Fertig“ bis Protokoll**"
@@ -97,7 +110,24 @@ for key, label, ref in (("live_kurz", "Aufnahme 69 s mit Live-Mitschrift", "kurz
             + f" · pausiert: {g(key + '.pausiert')}"
             + (f" · Transkript wie beim Import: {'ja' if g(key + '.transkript_wie_import') == 'true' else 'NEIN'}" if g(key + ".transkript_wie_import") else "")
             + f" · App-Speicher max. {g(key + '.max_app_speicher_mb')} MB, freier RAM min. {g(key + '.min_frei_ram_mb')} MB"
-            + power(key))
+            + power(key)
+            + (f" · Live: {g(key + '.live_cpu_s_pro_audiominute')} CPU-s je Audiominute"
+               f" (Erkennung {g(key + '.live_erkennung_s')} s, Sprecher {g(key + '.live_sprecher_s')} s)" if g(key + ".live_cpu_s_pro_audiominute") else "")
+            + (f" · **Live-Sprecher gleich Endergebnis {g(key + '.live_sprecher_gleich_ende_pct')} %**"
+               f" (zugeordnet {g(key + '.live_sprecher_gleich_ende_zugeordnet_pct')} %, Abdeckung {g(key + '.live_sprecher_abdeckung_pct')} %,"
+               f" {g(key + '.live_sprecher_anzahl')} Sprecher)" if g(key + ".live_sprecher_gleich_ende_pct") else ""))
+# Live-Erkenner CPU gegen NNAPI (Schritt 5)
+npu = []
+for v, label in (("cpu2", "CPU 2 Kerne"), ("cpu1", "CPU 1 Kern"), ("nnapi", "NNAPI")):
+    k = "npu_" + v
+    if g(k + ".fehler"):
+        npu.append(f"{label}: Fehler {g(k + '.fehler')}")
+    elif g(k + ".sekunden"):
+        npu.append(f"{label}: {g(k + '.sekunden')} s für {g(k + '.audio_s')} s Audio, CPU {g(k + '.prozess_cpu_s')} s"
+                   + (f", {g(k + '.akku_verbrauch_mah')} mAh" if g(k + ".akku_verbrauch_mah") not in (None, "?") else "")
+                   + f", Text wie CPU: {'ja' if g(k + '.text_wie_cpu') == 'true' else 'NEIN'}")
+if npu:
+    lines.append("- Live-Erkenner: " + " · ".join(npu))
 # Zusatzpaket „Fachbegriffe genauer“ (modelSet „…+fach“): Sätze geprüft/geändert, Sekunden nach „Fertig“
 if g("fach_erzwungen") == "true":
     lines.append(f"- Fachbegriffe genauer: Paket {g('fach_download') or '?'}, Handy geeignet: {g('fach_geeignet') or '?'} · "

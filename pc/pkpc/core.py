@@ -1,6 +1,7 @@
 """Besprechungen speichern und verarbeiten (wie MeetingRepository + ProcessingService der App)."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -15,16 +16,26 @@ from datetime import date, datetime
 from pathlib import Path
 
 from . import beschluesse, branchen, catalog, edits, export, package, templates, vocabulary
+from .versions import LANGUAGE_NAMES, MEETING_LANGUAGES
 from .model import FollowUp, Meeting, Speaker, meeting_from_json, meeting_to_json
 
 log = logging.getLogger("pkpc")
+
+
+def _same_language(a: str | None, b: str | None) -> bool:
+    """Gleiche Besprechungssprache; „automatisch“, leer und Regionsangaben wie die App ("auto" zählt als Deutsch)."""
+    def norm(c):
+        c = (c or "de").lower().replace("_", "-").split("-")[0]
+        return "de" if c in ("", "auto") else c
+    return norm(a) == norm(b)
 
 
 # ------------------------------------------------------------------ Einstellungen
 
 @dataclass
 class Settings:
-    language: str = "de"                                # Standard-Besprechungssprache: de, en oder auto
+    language: str = "de"                                # Standard-Besprechungssprache: Sprachcode oder auto
+    protocol_original: bool = False                     # andere Sprachen als de/en: Protokoll in der Originalsprache
     ui_language: str = "de"                             # Sprache der Oberfläche
     vocabulary: list[str] = field(default_factory=list)
     organization: str = ""
@@ -52,6 +63,11 @@ class Settings:
     gdt_charset: int = 3            # 9206: 2 = IBM CP 437, 3 = ISO 8859
     gdt_pdf: bool = True            # PDF/A daneben ablegen und in der GDT-Datei verweisen (6305)
     consent_sentence: bool = False  # neue Aufnahmen: „Alle Anwesenden wurden … informiert“ als Einwilligungsvermerk (wie die App)
+    # Beim Speichern schwärzen (saveredact.py, wie die App): nur geschwärzt speichern, optional Aufnahme löschen
+    redact_on_save: bool = False
+    redact_delete_audio: bool = False
+    always_redact: list[str] = field(default_factory=list)   # „Immer schwärzen“ (wie customTerms der App)
+    export_evidence: bool = False   # Belege je Satz als Fußnoten in Word/PDF/Markdown (belege.py)
 
 
 class SettingsStore:
@@ -142,6 +158,11 @@ class Library:
         with self.lock:
             if extra is not None:
                 self.extra[m.id] = {**self.extra.get(m.id, {}), **extra}
+            try:                     # Zeitpunkt des Abhakens für die Wochenübersicht (assistent.stamp_done)
+                from .assistent import stamp_done
+                m = stamp_done(self.meetings.get(m.id), m, int(time.time() * 1000))
+            except Exception:  # noqa: BLE001  nie das Speichern verhindern
+                pass
             self.meetings[m.id] = m
             f = self.dir_for(m.id) / "meeting.json"
             tmp = f.with_suffix(".tmp")
@@ -179,6 +200,9 @@ class Library:
         out = []
         for m in self.all():
             if m.id == meeting.id or not (start <= m.created_at < meeting.created_at):
+                continue
+            # nur Besprechungen derselben Sprache (Aufgaben einer polnischen Besprechung gehören nicht in eine türkische)
+            if not _same_language(m.language, meeting.language):
                 continue
             out += [(m, t) for t in m.tasks if not t.done]
         return out[:limit]
@@ -532,7 +556,8 @@ class Processor:
             self._summarize(mid, s, keep_edits=not retranscribe)
             if self.cancelled.is_set():
                 return self._abort(mid)
-            m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+            self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+            m = self.after_processing(mid)
             try:
                 self.write_outputs(m)
             except Exception:  # noqa: BLE001  Protokoll ist fertig, nur die Dateien fehlen
@@ -577,7 +602,11 @@ class Processor:
         self.lib.update(mid, lambda x: x.copy(duration_sec=len(samples) / 16000))
         self._prog(mid, "TRANSCRIBING", 0.01, "Erkenne Sprecher …")
         lang = self.language(mid)
+        base = s
+        s = self.asr_set(lang, s)
         words: list = []
+        mixed = False
+        self.lib.update(mid, lambda x: x.copy(spoken_languages=[]))
         if online is not None:
             res = self._online_transcribe(mid, m, s, online, lang, share, words)
             if res is None:
@@ -590,6 +619,18 @@ class Processor:
             if self.cancelled.is_set():
                 return
             chunks = tr.plan_chunks(turns, samples)
+            chunk_langs = None
+            if lang == "auto" and catalog.is_installed(catalog.FACH):
+                # „Automatisch“ mit Sprachpaket: Sprache je Sprecher (auch Sprachen, die nur das Sprachpaket kennt,
+                # und Sprachwechsel innerhalb der Besprechung, wie LanguageMix.kt)
+                self._prog(mid, "TRANSCRIBING", 0.2, "Erkenne Sprache …")
+                plan = tr.language_plan(samples, chunks, set(MEETING_LANGUAGES), "turbo")
+                if plan and plan[0]:
+                    langs, chunk_langs = plan
+                    lang = langs[0]
+                    every = langs if len(langs) > 1 else []
+                    self.lib.update(mid, lambda x: x.copy(language=langs[0], spoken_languages=every))
+                    s = self.asr_set(lang, base)
             count = max((c.speaker for c in chunks), default=0) + 1
             speakers = [Speaker(i, f"Person {i + 1}") for i in range(count)]
             self.lib.update(mid, lambda x: x.copy(speakers=speakers, segments=[]))
@@ -600,8 +641,18 @@ class Processor:
                            f"Schreibe mit … {int(100 * done / total)} %")
                 return not self.cancelled.is_set()
 
-            raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
-                                m.expected_speakers, self.vocab(mid), words_out=words)
+            # Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf, wie die App)
+            from . import enhance
+            if enhance.needed(samples) and enhance.available():
+                self._prog(mid, "TRANSCRIBING", 0.2, "Verbessere Sprache bei Lärm …")
+            asr_samples, _ = enhance.prepare(samples)
+            from .versions import ASR_PARAKEET
+            mixed = bool(chunk_langs) and len(set(chunk_langs)) > 1 and any(c not in ASR_PARAKEET for c in chunk_langs)
+            if mixed:
+                raw = self._transcribe_mixed(asr_samples, chunks, chunk_langs, base, m, mid, on_prog)
+            else:
+                raw = tr.transcribe(asr_samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
+                                    m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():
             return
         if lang == "auto":
@@ -610,7 +661,7 @@ class Processor:
             lang = english.detect(" ".join(g.text for g in raw[:60])) or "de"
             self.lib.update(mid, lambda x: x.copy(language=lang))
         # Fachwortschatz und Fachkorrektur nur für deutsche Besprechungen
-        vocab, domain = (self.vocab(mid), self.domain()) if lang == "de" else ([], [])
+        vocab, domain = (self.vocab(mid), self.domain()) if lang == "de" and not mixed else ([], [])
         segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
             if vocab or domain else raw
         if lang == "en":   # buchstabierte Anrede, verhörte Namen nach Anrede (Teilnehmer/Wörterbuch)
@@ -620,7 +671,7 @@ class Processor:
                     for g in segs]
         t_asr = time.time() - t_start
         timing = {"erkennung": round(t_asr, 1), "audio": round(len(samples) / 16000, 1)}
-        if fach and segs and lang == "de":
+        if fach and segs and lang == "de" and not mixed:
             self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
             segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain, 0.2 + share)
             timing["fachbegriffe"] = info.get("sekunden", 0.0)
@@ -719,6 +770,49 @@ class Processor:
         speakers = [Speaker(0, self.own_name())] + [Speaker(n, f"Person {n}") for o, n in remap.items() if n > 0]
         return raw, speakers
 
+    def _transcribe_mixed(self, samples, chunks, chunk_langs: list[str], base: catalog.ModelSet, m: Meeting, mid: str,
+                          on_prog) -> list:
+        """Sprachwechsel: Abschnitte der Grundausstattung gemeinsam, die übrigen je Sprache mit dem Sprachpaket;
+        Ergebnis zeitlich sortiert (wie transcribeMixed in der App)."""
+        from . import transcribe as tr
+        from .versions import ASR_PARAKEET
+        groups: dict[str, list[int]] = {}
+        for i, code in enumerate(chunk_langs):
+            groups.setdefault("" if code in ASR_PARAKEET else code, []).append(i)
+        out: list = []
+        before = 0
+        for code in sorted(groups):
+            sub = [chunks[i] for i in groups[code]]
+            done0 = list(out)
+
+            def prog(done: int, total: int, partial, _n=len(sub), _b=before, _d=done0) -> bool:
+                return on_prog(_b + _n * done / max(1, total), len(chunks), sorted(_d + list(partial), key=lambda g: g.start))
+
+            whisper = base.whisper if not code else "turbo"
+            out += tr.transcribe(samples, sub, whisper, code, prog, m.expected_speakers, self.vocab(mid))
+            before += len(sub)
+            if self.cancelled.is_set():
+                break
+        return sorted(out, key=lambda g: g.start)
+
+    @staticmethod
+    def asr_set(lang: str, s: catalog.ModelSet) -> catalog.ModelSet:
+        """Spracherkennung für [lang]: die Grundausstattung kennt 25 europäische Sprachen; andere (Türkisch,
+        Arabisch …) erkennt das große Modell aus dem Paket „Fachbegriffe genauer“. Fehlt es, eine verständliche
+        Meldung."""
+        from .versions import ASR_PARAKEET, ASR_TURBO_BETTER, language_name
+        if lang in ("auto", "") or s.whisper != "parakeet":
+            return s
+        if lang in ASR_PARAKEET:
+            # einige europäische Sprachen erkennt das große Modell deutlich besser (Messung), falls installiert
+            if lang in ASR_TURBO_BETTER and catalog.is_installed(catalog.FACH):
+                return dataclasses.replace(s, whisper="turbo")
+            return s
+        if not catalog.is_installed(catalog.FACH):
+            raise RuntimeError(f"Für {language_name(lang)} wird das Paket „Fachbegriffe genauer“ (Whisper-Spracherkennung) "
+                               "benötigt. Bitte unter Einstellungen > Modelle laden.")
+        return dataclasses.replace(s, whisper="turbo")
+
     def language(self, mid: str) -> str:
         """Besprechungssprache: an der Besprechung, sonst aus dem Handy-Paket, sonst Einstellung ("de", "en", "auto")."""
         m = self.lib.get(mid)
@@ -804,14 +898,18 @@ class Processor:
             if lang == "auto":
                 from . import english
                 lang = english.detect(" ".join(g.text for g in m.segments[:60])) or "de"
-            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt", language=lang)
+            # andere Sprachen: Protokoll auf Deutsch (Standard) oder in der Originalsprache (Einstellung)
+            spoken = lang
+            if lang not in ("de", "en") and not self.settings.value.protocol_original:
+                lang = "de"
+            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt", language=lang, spoken=spoken)
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
                 template=m.template, custom=self.lib.custom_template(m),
                 # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
                 vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain())
-                if lang == "de" else self.vocab(mid),
+                if spoken == "de" else self.vocab(mid),
                 highlights=m.highlights, notes=m.notes,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
             )
@@ -854,11 +952,43 @@ class Processor:
             log.error("Weitere Fassungen fehlgeschlagen\n%s", traceback.format_exc())
         if self.cancelled.is_set():
             return self._abort(mid)
-        m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+        self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+        m = self.after_processing(mid)
         try:
             self.write_outputs(m)
         except Exception:  # noqa: BLE001
             log.error("Export fehlgeschlagen\n%s", traceback.format_exc())
+
+    def after_processing(self, mid: str) -> Meeting | None:
+        """Nach der Verarbeitung: auf Wunsch geschwärzt speichern (saveredact.py), dann Belege je Satz berechnen
+        (belege.py). Fehler hier dürfen das fertige Protokoll nicht verderben."""
+        from . import belege, saveredact
+        st = self.settings.value
+        root = self.lib.root.parent
+        redacted = False
+
+        def change(x: Meeting) -> Meeting:
+            nonlocal redacted
+            if st.redact_on_save:
+                table = saveredact.PseudonymTable.load(root)
+                y = saveredact.apply(x, list(st.always_redact), table)
+                if y is not x:
+                    table.save(root)
+                    redacted = True
+                    x = y
+            return belege.attach(x)
+        try:
+            m = self.lib.update(mid, change)
+        except Exception:  # noqa: BLE001
+            log.error("Schwärzen/Belege fehlgeschlagen\n%s", traceback.format_exc())
+            return self.lib.get(mid)
+        if redacted and st.redact_delete_audio and m is not None and not m.audio_deleted:
+            try:
+                Retention(self.lib, self.settings, root).delete_audio(mid, "Beim Speichern geschwärzt")
+            except Exception:  # noqa: BLE001
+                log.error("Aufnahme nicht gelöscht\n%s", traceback.format_exc())
+            m = self.lib.get(mid)
+        return m
 
     versions_after_summary = True      # Hausserver: erst nach der Gegenprüfung (siehe HausProcessor)
 
@@ -907,7 +1037,8 @@ class Processor:
         ex = self.lib.extra.get(m.id, {})
         from .english import CONSENT_NOTE
         note = CONSENT_NOTE if ex.get("consent") and self.settings.value.consent_note else ""
-        files = export.export_all(m, folder, self.settings.value.organization, custom, note)
+        files = export.export_all(m, folder, self.settings.value.organization, custom, note,
+                                  evidence=self.settings.value.export_evidence)
         # weitere Sprachen (fr, pl …) bleiben an der Besprechung stehen, nur die Überschriften sind Deutsch
         keep = m if lang in ("de", "en", "auto") else stored
         pkg = package.Package(keep, ex.get("language") or self.settings.value.language,

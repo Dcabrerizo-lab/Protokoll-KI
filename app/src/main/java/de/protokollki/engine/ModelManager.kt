@@ -67,7 +67,7 @@ object ModelManager {
         if (f.extract.isEmpty()) File(dir, f.target).let { it.exists() && it.length() > 0 }
         else f.extract.values.all { File(dir, it).exists() }
 
-    fun isInstalled(set: ModelSet) = filesOf(set).all(::isComplete)
+    fun isInstalled(set: ModelSet) = filesOf(set).filterNot { it.optional }.all(::isComplete)
 
     /** Nur die Spracherkennung des Pakets liegt vollständig vor (für die Live-Mitschrift). */
     fun isAsrInstalled(set: ModelSet) = ::dir.isInitialized && isComplete(set.whisper)
@@ -93,7 +93,10 @@ object ModelManager {
      * „Fachbegriffe genauer“ bleibt, solange es in den Einstellungen eingeschaltet ist.
      */
     fun deleteUnused() {
-        val files = filesOf(_state.value.set) + if (AppSettings.state.value.fachGenauer) listOf(ModelCatalog.fach) else emptyList()
+        // Sprachpaket (Türkisch, Arabisch) = dieselben Dateien wie „Fachbegriffe genauer“
+        val st = AppSettings.state.value
+        val files = filesOf(_state.value.set) + if (st.fachGenauer || Lang.needsPack(st.language) || st.language == Lang.AUTO)
+            listOf(ModelCatalog.fach) else emptyList()
         val keep = files.flatMap {
             if (it.extract.isEmpty()) listOf(it.target) else it.extract.values.toList()
         }.toSet()
@@ -182,7 +185,18 @@ object ModelManager {
                         status = text,
                     )
                 }
-                if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
+                if (f.optional) {
+                    // Optionale Datei (z. B. Sprachverbesserung): ein Fehler hält das Paket nicht auf
+                    try {
+                        val tmp = File(dir, f.target + ".part")
+                        download(f.url, tmp) { got, size -> report(got.toFloat() / (if (size > 0) size else f.bytes)) }
+                        tmp.renameTo(File(dir, f.target))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("ProtokollKI", "Optionale Datei ${f.target} nicht geladen: $e")
+                    }
+                } else if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
                     // fertig, ohne Entpacken
                 } else {
                     val tmp = File(dir, f.target + ".part")
@@ -252,6 +266,7 @@ object ModelManager {
     /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt. onProgress(geladen, Gesamtgröße oder -1). */
     private suspend fun download(url: String, target: File, attempts: Int = 5, onProgress: (Long, Long) -> Unit) {
         var attempt = 0
+        var serverWaitMs = 0L
         while (true) {
             try {
                 var existing = if (target.exists()) target.length() else 0L
@@ -275,8 +290,14 @@ object ModelManager {
                 }
                 val code = conn.responseCode
                 if (code == 416) { onProgress(existing, existing); return }  // schon vollständig
-                if (code == 404) throw java.io.FileNotFoundException("nicht gefunden: $url")
-                if (code !in 200..299) throw IllegalStateException("Server antwortet mit $code")
+                // Eindeutig nicht verfügbar (fehlt, gesperrt, nicht öffentlich): erneut versuchen hilft nicht,
+                // beim Spiegel gleich auf das Archiv ausweichen
+                if (code in DownloadPolicy.PERMANENT) throw java.io.FileNotFoundException("nicht verfügbar ($code): $url")
+                if (code !in 200..299) {
+                    // Überlastet (429/503): Wartezeit des Servers beachten (höchstens 60 s)
+                    serverWaitMs = DownloadPolicy.retryAfterMs(conn.getHeaderField("Retry-After"))
+                    throw IllegalStateException("Server antwortet mit $code")
+                }
                 if (code == 200) existing = 0L                       // kein Range-Support
                 val size = conn.contentLengthLong.let { if (it > 0) it + existing else -1L }
                 conn.inputStream.use { input ->
@@ -299,6 +320,9 @@ object ModelManager {
                             if (got - lastReport > 1_000_000) { onProgress(got, size); lastReport = got }
                         }
                         onProgress(got, size)
+                        // Verbindung ohne Fehlermeldung vorzeitig beendet: nicht als fertig werten
+                        // (sonst bliebe ein abgeschnittenes Modell liegen), sondern fortsetzen
+                        if (DownloadPolicy.truncated(got, size)) throw java.io.IOException("Download unvollständig ($got von $size Byte)")
                     }
                 }
                 return
@@ -310,7 +334,8 @@ object ModelManager {
                 if (DiskSpace.isDiskFull(e)) throw DiskFullException()   // erneut versuchen hilft nicht
                 if (++attempt >= attempts) throw IllegalStateException(
                     "Download fehlgeschlagen (${e.message}). Bitte WLAN prüfen und erneut versuchen.")
-                kotlinx.coroutines.delay(3000L * attempt)
+                kotlinx.coroutines.delay(maxOf(3000L * attempt, serverWaitMs))
+                serverWaitMs = 0L
             }
         }
     }

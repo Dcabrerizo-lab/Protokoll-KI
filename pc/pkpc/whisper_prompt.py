@@ -129,11 +129,42 @@ class WhisperPrompt:
         mel = log_mel(x, self.filters)[None]
         return self.enc.run(None, {"mel": mel})
 
+    def score(self, x: np.ndarray, texts: list[str], prompt: str = "") -> list[float]:
+        """Akustische Bewertung (Teacher Forcing): je Text die Summe der Log-Wahrscheinlichkeiten seiner Tokens
+        und des Ende-Tokens auf demselben Ausschnitt. Der Encoder läuft nur einmal je Ausschnitt (der letzte
+        wird gemerkt, transcribe() desselben Ausschnitts davor spart ihn hier)."""
+        k, v = self._encoded(x)
+        pre: list[int] = []
+        if prompt.strip():
+            pre = [self.sot_prev] + self.tok.encode(" " + prompt.strip())[-(self.ctx // 2 - 1):]
+        pre = pre + self.prefix
+        zeros = np.zeros((self.layers, 1, self.ctx, self.width), dtype=np.float32)
+        out = []
+        for t in texts:
+            s = pre + self.tok.encode(" " + t.strip()) + [self.eot]
+            if len(s) >= self.ctx:
+                out.append(float("-inf"))
+                continue
+            lg = self.dec.run(["logits"], {
+                "tokens": np.array([s], dtype=np.int64), "in_n_layer_self_k_cache": zeros,
+                "in_n_layer_self_v_cache": zeros, "n_layer_cross_k": k, "n_layer_cross_v": v,
+                "offset": np.zeros(1, dtype=np.int64)})[0][0, len(pre) - 1:len(s) - 1].astype(np.float64)
+            m = lg.max(axis=-1, keepdims=True)
+            lp = lg - m - np.log(np.exp(lg - m).sum(axis=-1, keepdims=True))
+            out.append(float(lp[np.arange(len(lp)), s[len(pre):]].sum()))
+        return out
+
+    def _encoded(self, x: np.ndarray):
+        key = (len(x), float(np.asarray(x[: 4000], dtype=np.float64).sum()), float(np.abs(x).sum()))
+        if getattr(self, "_last", None) is None or self._last[0] != key:
+            self._last = (key, self.encode(x))
+        return self._last[1]
+
     def transcribe(self, x: np.ndarray, prompt: str = "", max_tokens: int | None = None) -> str:
         """Greedy-Dekodierung mit Kontext-Prompt, ohne Zeitmarken. Wirkt das Ergebnis unsicher (mittlere
         Log-Wahrscheinlichkeit < -1 oder stark wiederholend), wird wie bei faster-whisper mit steigender
         Temperatur neu gezogen (fester Zufallsstartwert, also reproduzierbar)."""
-        k, v = self.encode(x)
+        k, v = self._encoded(x)
         pre: list[int] = []
         if prompt.strip():
             pre = [self.sot_prev] + self.tok.encode(" " + prompt.strip())[-(self.ctx // 2 - 1):]

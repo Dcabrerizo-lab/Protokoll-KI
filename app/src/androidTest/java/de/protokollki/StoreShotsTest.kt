@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -133,6 +134,12 @@ class StoreShotsTest {
         try { allShots() } catch (e: Throwable) { runCatching { shot("fehler") }; throw e }
     }
 
+    private fun scrollTo(m: SemanticsMatcher) {
+        composeRule.waitForIdle()
+        runCatching { composeRule.onAllNodes(hasScrollToIndexAction())[0].performScrollToNode(m) }
+        waitFor(m)
+    }
+
     private fun allShots() {
         // 1 Startseite
         waitFor(hasText("Teamsitzung Wohngruppe Sonnenhof"))
@@ -140,22 +147,22 @@ class StoreShotsTest {
         // 2 Protokoll
         click(hasText("Teamsitzung Wohngruppe Sonnenhof") and hasClickAction())
         waitFor(hasContentDescription("Mehr"), 30_000)
+        Thread.sleep(600)
         shot("02-protokoll")
-        // 3 Aufgaben der Besprechung
+        // 3 Aufgaben der Besprechung (unterhalb des Kopfes: hinscrollen)
         click(tab("Aufgaben"))
-        waitFor(hasText("Dienstplan Januar erstellen"))
+        scrollTo(hasText("Dienstplan Januar erstellen"))
         shot("03-aufgaben")
         // 4 Transkript mit Sprechern
         click(tab("Transkript"))
-        waitFor(hasText("Mehmet Yılmaz", substring = true))
+        scrollTo(hasText("Wir haben heute drei Punkte", substring = true))
         shot("04-transkript")
         back()
         // 5 Aufgaben aller Besprechungen
-        waitFor(tab("Aufgaben"))
-        click(tab("Aufgaben"))
-        Thread.sleep(500)
+        click(hasText("Aufgaben ·", substring = true) and hasClickAction())
+        Thread.sleep(600)
         shot("05-alle-aufgaben")
-        click(tab("Besprechungen"))
+        click(hasText("Besprechungen", substring = true) and hasClickAction())
         // 6 Teambereich: gemeinsame Aufgaben
         click(hasContentDescription("Team", substring = true))
         click(hasText("Wohngruppe Sonnenhof") and hasClickAction())
@@ -166,10 +173,10 @@ class StoreShotsTest {
         waitFor(hasText("Dienstplan ist in Arbeit", substring = true))
         shot("07-postfach")
         back(); back()
-        // 8 Datenschutz (Einstellungen)
-        click(hasContentDescription("Einstellungen"))
-        waitFor(hasScrollToIndexAction())
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("So schützt Protokoll KI Ihre Daten"))
+        // 8 Datenschutz (Einstellungen → Datenschutz)
+        click(hasContentDescription("Einstellungen") or (hasText("Einstellungen") and hasClickAction()))
+        click(hasTestTag("settingsSection_datenschutz"))
+        scrollTo(hasText("So schützt Protokoll KI Ihre Daten"))
         Thread.sleep(400)
         shot("08-datenschutz")
     }

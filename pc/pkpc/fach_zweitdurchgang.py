@@ -46,6 +46,16 @@ MAX_ABSCHNITT = 12.0   # Sätze ohne längere Pause bis zu dieser Länge gemeins
 MAX_PAUSE = 1.0
 MIN_PEGEL_DB = -55.0   # leiser Ausschnitt (RMS der lauteren Hälfte) gilt als Stille
 MIN_SPRACHE = 0.25     # Anteil Sprache laut VAD, darunter kein zweiter Durchgang
+# Akustische Nachprüfung danach (wie die Handy-App, FachStellen.kt): verbliebene offene Stellen per
+# Teacher Forcing auf demselben Ausschnitt bewerten (Vorschläge als Prompt, Gegenprobe ohne Prompt); ein
+# Vorschlag ersetzt nur nach derselben Regel wie in der App.
+NACHPRUEFUNG = True
+NACH_SUCHE = 0.62
+NACH_SCHWELLE = 0.72   # Mindest-Ähnlichkeit eines Vorschlags, der bewertet wird (FachStellen.SCHWELLE)
+NACH_ABSTAND = 0.0
+NACH_GEWICHT_OHNE = 0.15  # Gegenprobe ohne Prompt (FachStellen.GEWICHT_OHNE)
+NACH_HOCH = 0.85          # ab dieser Ähnlichkeit Spielraum NACH_HOCH_ABSTAND (FachStellen.HOCH_AEHNLICH)
+NACH_HOCH_ABSTAND = 2.0
 
 _WORD = re.compile(r"[\wÄÖÜäöüß]+(?:-[\wÄÖÜäöüß]+)*")
 _STOP = {"und", "oder", "aber", "die", "der", "das", "den", "dem", "des", "ein", "eine", "einen", "einem",
@@ -74,11 +84,18 @@ except ImportError:  # pragma: no cover  (rapidfuzz ist im Paket; Rückfall nur 
         return 2.0 * prev[-1] / (len(a) + len(b))
 
 
-def _windows(text: str, kmax: int = 4):
+def _windows(text: str, kmax: int = 4, teile: bool = False):
+    """(start, ende, Fenstertext, Wortzahl); mit teile zusätzlich die Teile von Bindestrich-Wörtern."""
     toks = list(_WORD.finditer(text))
     for i in range(len(toks)):
         for k in range(1, min(kmax, len(toks) - i) + 1):
-            yield toks[i].start(), toks[i + k - 1].end(), text[toks[i].start():toks[i + k - 1].end()]
+            yield toks[i].start(), toks[i + k - 1].end(), text[toks[i].start():toks[i + k - 1].end()], k
+        if teile and "-" in toks[i].group():
+            pos = toks[i].start()
+            for part in toks[i].group().split("-"):
+                if part:
+                    yield pos, pos + len(part), part, 1
+                pos += len(part) + 1
 
 
 _PREP: dict[tuple[str, ...], list[tuple[str, str, str]]] = {}
@@ -95,24 +112,74 @@ def _prep(domain: list[str]) -> list[tuple[str, str, str]]:
     return out
 
 
+# Weitere Kandidaten (streng): Fenster bis Wortzahl des Begriffs + 1, Bindestrich-Teile, Abkürzungen über
+# Buchstabennamen („A P V“ → SAPV), Fenster mit Füllwort am Rand nur als Erweiterung eines Kandidaten.
+KANDIDATEN_V2 = True
+_BUCHSTABE = {"a": "a", "b": "be", "c": "ze", "d": "de", "e": "e", "f": "ef", "g": "ge", "h": "ha", "i": "i",
+              "j": "jot", "k": "ka", "l": "el", "m": "em", "n": "en", "o": "o", "p": "pe", "q": "ku", "r": "er",
+              "s": "es", "t": "te", "u": "u", "v": "fau", "w": "we", "x": "ix", "y": "ypsilon", "z": "zet"}
+
+
+def abkuerzung(term: str) -> bool:
+    """Abkürzung: höchstens 5 Buchstaben, ein Großbuchstabe nach dem ersten Zeichen (SAPV, VOB, beA)."""
+    return len(key(term)) <= 5 and any(c.isupper() for c in term[1:])
+
+
+def buchstabiert(w: str) -> str:
+    """Gesprochene Form: Einzelbuchstaben und Großbuchstaben-Wörter (bis 5) als Buchstabennamen."""
+    out = []
+    for tok in re.findall(r"[\wÄÖÜäöüß]+", w):
+        if len(tok) == 1 or (tok.isupper() and len(tok) <= 5):
+            out.append("".join(_BUCHSTABE.get(c, c) for c in key(tok)))
+        else:
+            out.append(key(tok))
+    return "".join(out)
+
+
 def kandidaten(text: str, domain: list[str], top: int = 8, min_score: float = PROMPT_MIN,
                strict: bool = False) -> list[tuple[str, float, tuple[int, int, str]]]:
     """Branchenbegriffe, deren Schreibweise oder Klang einem Fenster aus 1–4 Wörtern ähnelt (auch schon
     richtig geschriebene): [(Begriff, Ähnlichkeit, (start, ende, Fenstertext))], beste zuerst."""
+    v2 = strict and KANDIDATEN_V2
+    terms = _prep(domain)
+    kmax = max([4] + [len(_WORD.findall(t)) + 1 for t, _, _ in terms]) if v2 else 4
     wins = []
-    for s, e, w in _windows(text):
+    for s, e, w, n in _windows(text, kmax, teile=v2):
         kw = key(w)
         if kw:
-            wins.append((s, e, w, kw, v.cologne_phonetic(w)))
+            parts = w.split()
+            stop = w.lower() in _STOP or parts[0].lower() in _STOP or parts[-1].lower() in _STOP
+            core = None
+            if v2 and stop and w.lower() not in _STOP:   # Kern ohne Füllwörter am Rand
+                toks = list(_WORD.finditer(w))
+                a, b = 0, len(toks)
+                while a < b and toks[a].group().lower() in _STOP:
+                    a += 1
+                while b > a and toks[b - 1].group().lower() in _STOP:
+                    b -= 1
+                if a < b:
+                    core = (s + toks[a].start(), s + toks[b - 1].end())
+            wins.append((s, e, w, kw, v.cologne_phonetic(w), n, stop, core, buchstabiert(w) if v2 else ""))
     best: dict[str, tuple[float, tuple[int, int, str]]] = {}
-    for t, kt, ct in _prep(domain):
+    ext: dict[tuple[str, int, int], tuple[float, tuple[int, int, str]]] = {}
+    for t, kt, ct in terms:
         short = len(kt) <= 5
-        for s, e, w, kw, cw in wins:
+        abk = v2 and abkuerzung(t)
+        bt = buchstabiert(t) if abk else ""
+        nmax = max(4, len(_WORD.findall(t)) + 1) if v2 else 4
+        for s, e, w, kw, cw, n, stop, core, bw in wins:
+            if n > nmax:
+                continue
+            if abk:
+                if abs(len(bw) - len(bt)) > max(3, len(bt) // 2) or (strict and stop):
+                    continue
+                sc = max(_sim(kw, kt), _sim(bw, bt)) - 0.1
+                if sc >= min_score and (t not in best or sc > best[t][0]):
+                    best[t] = (sc, (s, e, w))
+                continue
             if abs(len(kw) - len(kt)) > max(3, len(kt) // 2):
                 continue
-            parts = w.split()
-            if strict and (len(kw) < 4 or w.lower() in _STOP or parts[0].lower() in _STOP
-                           or parts[-1].lower() in _STOP):
+            if strict and (len(kw) < 4 or (stop and core is None)):
                 continue
             sc = _sim(kw, kt)
             if ct and cw and (not strict or (len(kt) >= 7 and len(ct) >= 4 and sc >= 0.6)):
@@ -121,8 +188,17 @@ def kandidaten(text: str, domain: list[str], top: int = 8, min_score: float = PR
                 sc -= 0.1   # Abkürzungen: nur sehr nahe Fenster
             if strict and len(kw) < len(kt) and (kt.endswith(kw) or kt.startswith(kw)) and " " not in w:
                 sc -= 0.1   # Teil eines Kompositums ("Beratung" in Fallberatung) ist meist richtig
+            if strict and stop:   # nur als Erweiterung desselben Kandidaten ohne Füllwort am Rand
+                k3 = (t, core[0], core[1])
+                if k3 not in ext or sc > ext[k3][0]:
+                    ext[k3] = (sc, (s, e, w))
+                continue
             if sc >= min_score and (t not in best or sc > best[t][0]):
                 best[t] = (sc, (s, e, w))
+    for t, (sc, (s, e, w)) in list(best.items()):
+        x = ext.get((t, s, e))
+        if x and x[0] > sc:
+            best[t] = x
     ranked = sorted(best.items(), key=lambda x: -x[1][0])[:top]
     return [(t, sc, win) for t, (sc, win) in ranked]
 
@@ -175,6 +251,108 @@ def offene_stellen(text: str, domain: list[str], schwelle: float | None = None,
     schwelle = SCHWELLE if schwelle is None else schwelle
     return [c for c in kandidaten(text, domain, top=top, min_score=schwelle, strict=True)
             if not gefunden(c[0], text)]
+
+
+@dataclass
+class Stelle:
+    """Offene Stelle eines Satzes (wie FachStellen.Stelle in der App): Zeichenbereich und Vorschläge."""
+    start: int
+    end: int
+    window: str
+    vorschlaege: list[tuple[str, float]]
+
+
+def stellen(text: str, domain: list[str]) -> list[Stelle]:
+    """Offene Stellen für die akustische Nachprüfung, genau wie FachStellen.stellen in der App: Kandidaten
+    (streng, Suche NACH_SUCHE, höchstens 8), deren Begriff noch nicht genau so dasteht; überlappende
+    Kandidaten bilden eine Stelle mit höchstens 3 Vorschlägen (Ähnlichkeit auf 3 Stellen gerundet)."""
+    if not domain or not text.strip():
+        return []
+    out: list[Stelle] = []
+    for t, sc, (s, e, w) in kandidaten(text, domain, top=8, min_score=NACH_SUCHE, strict=True):
+        if gefunden(t, text):
+            continue
+        g = next((g for g in out if s < g.end and e > g.start), None)
+        if g is None:
+            out.append(Stelle(s, e, w, [(t, round(sc, 3))]))
+        elif len(g.vorschlaege) < 3:
+            g.vorschlaege.append((t, round(sc, 3)))
+    return sorted(out, key=lambda g: g.start)
+
+
+def einsetzen(text: str, st: list[Stelle], wahl: dict[int, int]) -> str:
+    """Gewählte Vorschläge (Stelle → Vorschlag) in den Text einsetzen."""
+    out, shift = text, 0
+    for i, g in enumerate(st):
+        if i in wahl:
+            term = g.vorschlaege[wahl[i]][0]
+            out = out[:g.start + shift] + term + out[g.end + shift:]
+            shift += len(term) - (g.end - g.start)
+    return out
+
+
+def zulaessig(window: str, term: str, neu: str, vorher: list[str]) -> bool:
+    """Wie FachStellen.zulaessig: kein im Original richtiger Begriff ([vorher]) geht verloren."""
+    return all(gefunden(t, neu) for t in vorher)
+
+
+def gleiche_schreibung(st: list[Stelle], gi: int, ci: int) -> bool:
+    """Vorschlag unterscheidet sich vom Fenster nur in Leerzeichen, Bindestrichen, Punkten oder Groß-/Klein-
+    schreibung (gleicher Schlüssel): gewinnt ohne akustische Bewertung (wie FachStellen.gleicheSchreibung)."""
+    return key(st[gi].window) == key(st[gi].vorschlaege[ci][0])
+
+
+def varianten(text: str, st: list[Stelle], domain: list[str] | None = None) -> list[tuple[int, int, str]]:
+    """Je Vorschlag ≥ NACH_SCHWELLE eine Variante mit genau dieser einen Ersetzung: (Stelle, Vorschlag, Text);
+    mit [domain] nur zulässige (wie FachStellen.varianten)."""
+    vorher = [t for t in domain if gefunden(t, text)] if domain else []
+    out = []
+    for gi, g in enumerate(st):
+        for ci, (term, sc) in enumerate(g.vorschlaege):
+            if sc < NACH_SCHWELLE:
+                continue
+            neu = einsetzen(text, st, {gi: ci})
+            if domain is None or zulaessig(g.window, term, neu, vorher):
+                out.append((gi, ci, neu))
+    return out
+
+
+def nach_prompt(st: list[Stelle]) -> str:
+    """Kontext-Prompt der Nachprüfung: alle Vorschläge der offenen Stellen („A, B, C.“), wie FachStellen.prompt."""
+    terms = list(dict.fromkeys(t for g in st for t, _ in g.vorschlaege))
+    return ", ".join(terms) + "." if terms else ""
+
+
+def spielraum(st: list[Stelle] | None, gi: int, ci: int) -> float:
+    """NACH_HOCH_ABSTAND für Vorschläge ab NACH_HOCH, sonst 0 (wie FachStellen.spielraum)."""
+    return NACH_HOCH_ABSTAND if st is not None and st[gi].vorschlaege[ci][1] >= NACH_HOCH else 0.0
+
+
+def anwaerter(original: float, scores: list[float], vs: list[tuple[int, int, str]] | None = None,
+              st: list[Stelle] | None = None) -> list[int]:
+    """Varianten, die mit Prompt das Original übertreffen (nur sie brauchen die Gegenprobe ohne Prompt)."""
+    return [k for k, s in enumerate(scores)
+            if s - original > NACH_ABSTAND - (spielraum(st, vs[k][0], vs[k][1]) if vs else 0.0)]
+
+
+def entscheide(original: float, vs: list[tuple[int, int, str]], scores: list[float],
+               ohne: dict[int, float] | None = None, st: list[Stelle] | None = None) -> dict[int, int]:
+    """Je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als NACH_ABSTAND
+    übertrifft und (mit [ohne], Gewinn ohne Prompt je Variante) Gewinn + NACH_GEWICHT_OHNE × Gewinn ohne
+    Prompt > 0 ist (wie FachStellen.entscheide). Mit [st]: gleiche Schreibung gewinnt immer (der erste)."""
+    best: dict[int, tuple[int, float]] = {}
+    for k, ((gi, ci, _), s) in enumerate(zip(vs, scores)):
+        if st is not None and gleiche_schreibung(st, gi, ci):
+            if gi not in best or best[gi][1] < float("inf"):
+                best[gi] = (ci, float("inf"))
+            continue
+        m = spielraum(st, gi, ci)
+        if ohne is not None:
+            if k not in ohne or s - original + m + NACH_GEWICHT_OHNE * ohne[k] <= 0:
+                continue
+        if s - original > NACH_ABSTAND - m and (gi not in best or s > best[gi][1]):
+            best[gi] = (ci, s)
+    return {gi: ci for gi, (ci, _) in best.items()}
 
 
 def _norm_words(s: str) -> list[str]:
@@ -247,12 +425,11 @@ def waehle(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
         return parakeet, False
     tp = {t for t in domain if gefunden(t, parakeet)}
     tw = {t for t in domain if gefunden(t, whisper)}
-    if len(tw) > len(tp):
+    kw = [key(t) for t in tw]
+    # Kein Parakeet-Begriff darf verloren gehen (Whisper schreibt sonst z. B. die Prompt-Liste ab)
+    behalten = all(t in tw or any(key(t) in k and key(t) != k for k in kw) for t in tp)
+    if behalten and (len(tw) > len(tp) or (len(tw) == len(tp) and tw != tp)):
         return whisper, True
-    if len(tw) == len(tp) and tw != tp:
-        kw = [key(t) for t in tw]
-        if all(t in tw or any(key(t) in k and key(t) != k for k in kw) for t in tp):
-            return whisper, True
     return parakeet, False
 
 
@@ -336,10 +513,14 @@ class Ergebnis:
     verbessert: int = 0       # Whisper-Fassung übernommen
     sekunden: float = 0.0     # Rechenzeit des zweiten Durchgangs
     beispiele: list[tuple[str, str]] = field(default_factory=list)
+    nachgeprueft: int = 0     # Sätze mit offenen Stellen, die die akustische Nachprüfung bewertet hat
+    nach_geaendert: int = 0   # davon geändert
+    ohne_nachpruefung: str = ""   # Gesamttext vor der Nachprüfung (nur Messung; leer = unverändert)
 
     def info(self) -> dict:
         return {"saetze": self.saetze, "geprueft": self.geprueft, "uebersprungen": self.uebersprungen,
-                "verbessert": self.verbessert, "sekunden": round(self.sekunden, 1)}
+                "verbessert": self.verbessert, "nachgeprueft": self.nachgeprueft,
+                "nach_geaendert": self.nach_geaendert, "sekunden": round(self.sekunden, 1)}
 
 
 def saetze(words, segments: list[Segment]) -> list[Satz]:
@@ -400,6 +581,7 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
     if on_progress and not on_progress(0, len(todo)):
         return res
     final = list(fixed)
+    ohne: dict[int, str] = {}   # Stand vor der akustischen Nachprüfung (Messung)
     changed: set[int] = set()
     gain = _gain(samples)
     for n, grp in enumerate(todo):
@@ -417,8 +599,9 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
             res.geprueft += n_open
             x = clip if gain == 1.0 else np.clip(clip * gain, -1, 1).astype(np.float32)
             raw_text = " ".join(sl[i].text for i in grp)
+            pr = prompt(raw_text, domain)
             try:
-                raw = erkenner.transcribe(x, prompt(raw_text, domain))
+                raw = erkenner.transcribe(x, pr)
             except Exception as e:  # noqa: BLE001  ein Abschnitt misslingt: Parakeet-Fassung behalten
                 log.warning("Fachbegriff-Durchgang: Abschnitt übersprungen: %s", e)
                 raw = ""
@@ -427,7 +610,7 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
                               sl[grp[-1] + 1].text if grp[-1] + 1 < len(sl) else "")
             parts = aufteilen(w, [sl[i].text for i in grp]) if w else []
             for i, wpart in zip(grp, parts):   # Regel je Satz des Abschnitts (wie im Messaufbau je Ausschnitt)
-                if not _laenge_ok(wpart, sl[i].text):
+                if not _laenge_ok(wpart, sl[i].text) or prompt_kopie(wpart, sl[i].text, pr.rstrip(".").split(", ")):
                     continue
                 pick, won = waehle(fixed[i], v.correct(wpart, own, domain), domain)
                 if won:
@@ -436,6 +619,9 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
                     res.verbessert += 1
                     if len(res.beispiele) < 20:
                         res.beispiele.append((fixed[i], pick))
+            ohne.update({i: final[i] for i in grp})
+            if NACHPRUEFUNG and hasattr(erkenner, "score"):
+                _nachpruefen(x, grp, final, domain, erkenner, res, changed, sl)
         if on_progress and not on_progress(n + 1, len(todo)):
             break
     if changed:
@@ -445,14 +631,61 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
             segs[si] = Segment(g.speaker_id, g.start, g.end,
                                " ".join(final[i] for i, s in enumerate(sl) if s.seg == si))
         res.segments = segs
+        res.ohne_nachpruefung = " ".join(ohne.get(i, final[i]) for i in range(len(sl)))
     res.sekunden = time.time() - t0
     return res
+
+
+def _nachpruefen(x: np.ndarray, grp: list[int], final: list[str], domain: list[str], erkenner,
+                 res: "Ergebnis", changed: set[int], sl: list[Satz]) -> None:
+    """Akustische Nachprüfung der verbliebenen offenen Stellen eines Abschnitts (wie die Handy-App): Whisper
+    bewertet den Abschnittstext mit dem Original-Satz und mit je einem eingesetzten Vorschlag."""
+    for i in grp:
+        st = stellen(final[i], domain)
+        vs = varianten(final[i], st, domain)
+        if not vs:
+            continue
+
+        def mit(satz: str) -> str:
+            return " ".join(satz if j == i else final[j] for j in grp)
+        try:
+            scores = erkenner.score(x, [mit(final[i])] + [mit(t) for _, _, t in vs], nach_prompt(st))
+            anw = anwaerter(scores[0], scores[1:], vs, st)
+            o = erkenner.score(x, [mit(final[i])] + [mit(vs[k][2]) for k in anw]) if anw else [0.0]
+        except Exception as e:  # noqa: BLE001  Bewertung misslingt: Satz bleibt
+            log.warning("Fachbegriff-Nachprüfung übersprungen: %s", e)
+            return
+        res.nachgeprueft += 1
+        wahl = entscheide(scores[0], vs, scores[1:], {k: o[j + 1] - o[0] for j, k in enumerate(anw)}, st)
+        if wahl:
+            neu = einsetzen(final[i], st, wahl)
+            if len(res.beispiele) < 20:
+                res.beispiele.append((final[i], neu))
+            final[i] = neu
+            changed.add(sl[i].seg)
+            res.nach_geaendert += 1
 
 
 def _gain(samples: np.ndarray) -> float:
     from . import audio
     g = audio.gain(samples)
     return 1.0 if 0.9 <= g <= 1.1 else g
+
+
+def prompt_kopie(whisper: str, parakeet: str, terms: list[str]) -> bool:
+    """Whisper schreibt die Prompt-Liste ab: Der letzte Komma-Abschnitt ist genau ein Prompt-Begriff
+    („Die Delegiertenversammlung, Landessportbund, Mitgliederversammlung“), oder die Fassung endet mit einem
+    Prompt-Begriff und ist deutlich kürzer als der Parakeet-Satz (≥ 3 Wörter, < 90 % der Buchstaben; „…, die
+    Satzungszweck“ statt „Die Satzung muss das erlauben.“)."""
+    w = whisper.strip().rstrip(".;:!? ")
+    terms = [t for t in terms if t]
+    if "," in w and w.rsplit(",", 1)[1].strip() in terms:
+        return True
+    w = w.rstrip(", ")
+    if not any(w.endswith(t) and (len(w) == len(t) or not w[-len(t) - 1].isalnum()) for t in terms):
+        return False
+    return (len(_WORD.findall(parakeet)) - len(_WORD.findall(whisper)) >= 3
+            and len(key(whisper)) < 0.9 * len(key(parakeet)))
 
 
 def _laenge_ok(whisper: str, parakeet: str) -> bool:

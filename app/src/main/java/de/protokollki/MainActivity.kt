@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
             de.protokollki.data.AppSettings.update {
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
                     liveTranscript = intent.getBooleanExtra("live", it.liveTranscript),
+                    liveSpeakers = intent.getBooleanExtra("live_speakers", it.liveSpeakers),
                     autoTemplate = intent.getBooleanExtra("auto_template", false))
             }
             when (intent.getStringExtra("cmd")) {

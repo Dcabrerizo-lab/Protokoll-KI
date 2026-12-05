@@ -140,6 +140,9 @@ data_free_kb() { adb shell df -k /data 2>/dev/null | awk 'NR==2{print $4}' | tr 
 # Füllt /data, bis nur noch etwa $2 MB frei sind (Datei $1 unter /data/local/tmp)
 fill_disk() {
   local name=$1 leave_mb=$2 free fill
+  # Zwischenspeicher aller Apps vorher leeren: sonst gibt Android ihn bei Speichermangel selbst frei
+  # (Play-Dienste u. a., oft Hunderte MB), und der Test hätte plötzlich wieder genug Platz (flaky).
+  adb shell pm trim-caches 999G > /dev/null 2>&1; sleep 2
   free=$(data_free_kb); fill=$(( free - leave_mb * 1024 ))
   [ "$fill" -le 0 ] && return 0
   adb shell "fallocate -l ${fill}k /data/local/tmp/$name" 2>/dev/null || \

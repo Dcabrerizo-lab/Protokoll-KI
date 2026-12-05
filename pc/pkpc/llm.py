@@ -1,4 +1,6 @@
-"""Lokales Sprachmodell über llama-server (llama.cpp), ausschließlich auf 127.0.0.1.
+"""Lokales Sprachmodell über llama-server (llama.cpp), standardmäßig ausschließlich auf 127.0.0.1.
+
+Auf einem Mietserver mit mehreren Mandanten optional ein gemeinsamer Dienst im internen Netz (PK_LLAMA_URL).
 
 Gleiches Verhalten wie LocalLlm.kt der App: eingebaute Chat-Vorlage des Modells, Grammatik für
 gültiges JSON, bei Qwen3-Hybridmodellen "/no_think".
@@ -23,6 +25,19 @@ from .generator import Cancelled, LlmError
 from .paths import app_data, resource
 
 HOST = "127.0.0.1"
+
+
+def external() -> tuple[str, int, str] | None:
+    """Gemeinsamer Inferenzdienst (Mietserver mit mehreren Mandanten): PK_LLAMA_URL=http://llm:8080,
+    Schlüssel in PK_LLAMA_KEY. Nur im internen Netz der Container (kein TLS); sonst None."""
+    import urllib.parse
+    url = os.environ.get("PK_LLAMA_URL", "").strip()
+    if not url:
+        return None
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "http" or not u.hostname:
+        raise LlmError("PK_LLAMA_URL muss die Form http://host:port haben")
+    return u.hostname, u.port or 80, os.environ.get("PK_LLAMA_KEY", "")
 
 
 def server_binary() -> Path | None:
@@ -82,6 +97,20 @@ class LocalLlm:
         self.context_size = context
         self._proc: subprocess.Popen | None = None
         self._cancel = threading.Event()
+        self.host, self._key = HOST, ""
+        ext = external()
+        self._external = bool(ext)
+        if ext:
+            self.host, self.port, self._key = ext
+            self.on_gpu, self.settings = True, "extern"
+            if on_status:
+                on_status("Warte auf das Sprachmodell …")
+            if not self._wait_ready(timeout=600):
+                raise LlmError(f"Gemeinsamer Inferenzdienst {self.host}:{self.port} antwortet nicht")
+            self._read_props()
+            logging.info("Sprachmodell: gemeinsamer Dienst %s:%d, Kontext %d", self.host, self.port,
+                         self.context_size)
+            return
         binary = server_binary()
         if binary is None:
             raise LlmError("Die KI-Komponente (llama-server) fehlt. Bitte Protokoll KI neu installieren.")
@@ -127,12 +156,18 @@ class LocalLlm:
     # ------------------------------------------------------------ HTTP
 
     def _conn(self, timeout: float = 30) -> http.client.HTTPConnection:
-        return http.client.HTTPConnection(HOST, self.port, timeout=timeout)
+        return http.client.HTTPConnection(self.host, self.port, timeout=timeout)
+
+    def _headers(self) -> dict:
+        h = {"Content-Type": "application/json"}
+        if self._key:
+            h["Authorization"] = "Bearer " + self._key
+        return h
 
     def _request(self, method: str, path: str, body: dict | None = None, timeout: float = 60):
         c = self._conn(timeout)
         data = json.dumps(body).encode() if body is not None else None
-        c.request(method, path, body=data, headers={"Content-Type": "application/json"})
+        c.request(method, path, body=data, headers=self._headers())
         r = c.getresponse()
         raw = r.read()
         c.close()
@@ -141,7 +176,9 @@ class LocalLlm:
     def _wait_ready(self, timeout: float) -> bool:
         end = time.time() + timeout
         while time.time() < end:
-            if self._proc is None or self._proc.poll() is not None:
+            if self._proc is not None and self._proc.poll() is not None:
+                return False
+            if self._proc is None and not self._external:
                 return False
             try:
                 status, _ = self._request("GET", "/health", timeout=5)
@@ -189,7 +226,7 @@ class LocalLlm:
             body["seed"] = int(os.environ["PK_LLM_SEED"])
         c = self._conn(timeout=3600)
         c.request("POST", "/v1/chat/completions", body=json.dumps(body).encode(),
-                  headers={"Content-Type": "application/json"})
+                  headers=self._headers())
         r = c.getresponse()
         if r.status != 200:
             msg = r.read().decode("utf-8", "replace")
