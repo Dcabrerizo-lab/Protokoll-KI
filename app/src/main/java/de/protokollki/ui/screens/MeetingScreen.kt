@@ -790,8 +790,8 @@ private fun MeetingContent(
                                         )
                                     },
                                     onClick = { menuOpen = false; confirmDelete = true },
+                                )
                             }
-                        }
                         }
                     }
                 },
