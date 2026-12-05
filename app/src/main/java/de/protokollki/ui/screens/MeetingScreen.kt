@@ -1278,7 +1278,7 @@ private fun MeetingHeader(
             (list.sumOf { (it.end - it.start).coerceAtLeast(0f).toDouble() } * 100 / total).toInt()
         }
     }
-    Column(Modifier.padding(horizontal = 20.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MetaItem(Icons.Filled.CalendarToday, formatDate(m.createdAt))
             MetaItem(Icons.Filled.Schedule, formatTime(m.createdAt))

@@ -86,14 +86,14 @@ fun HeaderPill(
         Row(
             modifier = Modifier
                 .heightIn(min = 32.dp)
-                .padding(start = 10.dp, end = if (dropdown) 4.dp else 12.dp)
+                .padding(start = 8.dp, end = if (dropdown) 2.dp else 10.dp)
                 .alpha(if (enabled) 1f else 0.5f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (dropdown) Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+            if (dropdown) Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
         }
     }
     if (onClick != null) {

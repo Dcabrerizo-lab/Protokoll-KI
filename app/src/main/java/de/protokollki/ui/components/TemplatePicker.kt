@@ -305,14 +305,14 @@ fun TemplateChip(template: TemplateChoice, onClick: (() -> Unit)?, modifier: Mod
         Row(
             modifier = Modifier
                 .heightIn(min = 32.dp)
-                .padding(start = 10.dp, end = if (onClick != null) 4.dp else 12.dp),
+                .padding(start = 8.dp, end = if (onClick != null) 2.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 templateIcon(template), contentDescription = null,
                 tint = cs.onSecondaryContainer, modifier = Modifier.size(15.dp),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
                 if (auto) trf("{0} · automatisch", tr(template.label)) else tr(template.label),
                 style = MaterialTheme.typography.labelMedium,
@@ -323,7 +323,7 @@ fun TemplateChip(template: TemplateChoice, onClick: (() -> Unit)?, modifier: Mod
             if (onClick != null) {
                 Icon(
                     Icons.Filled.ArrowDropDown, contentDescription = tr("Vorlage ändern"),
-                    tint = cs.onSecondaryContainer, modifier = Modifier.size(18.dp),
+                    tint = cs.onSecondaryContainer, modifier = Modifier.size(16.dp),
                 )
             }
         }
