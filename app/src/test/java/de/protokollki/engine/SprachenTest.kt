@@ -4,6 +4,7 @@ import de.protokollki.data.Meeting
 import de.protokollki.data.Segment
 import de.protokollki.data.Speaker
 import de.protokollki.data.TaskItem
+import de.protokollki.data.TaskTracker
 import de.protokollki.data.meetingFromJson
 import de.protokollki.data.toJson
 import org.junit.Assert.assertEquals
@@ -258,8 +259,8 @@ class SprachenTest {
         val tr = Meeting(id = "b", title = "B", createdAt = monday + 1, audioFile = "/b.wav", language = "tr")
         val de = Meeting(id = "c", title = "C", createdAt = monday + 2, audioFile = "/c.wav", language = "de")
         val auto = Meeting(id = "d", title = "D", createdAt = monday + 3, audioFile = "/d.wav", language = "auto")
-        assertFalse(de.protokollki.data.TaskTracker.sameLanguage(pl, tr))
-        assertTrue(de.protokollki.data.TaskTracker.sameLanguage(de, auto))
-        assertTrue(de.protokollki.data.TaskTracker.sameLanguage(tr, tr.copy(id = "e")))
+        assertFalse(TaskTracker.sameLanguage(pl, tr))
+        assertTrue(TaskTracker.sameLanguage(de, auto))
+        assertTrue(TaskTracker.sameLanguage(tr, tr.copy(id = "e")))
     }
 }
