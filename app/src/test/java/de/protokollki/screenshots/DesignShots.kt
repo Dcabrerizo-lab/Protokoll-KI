@@ -89,10 +89,12 @@ class DesignShots(private val device: Device) {
         compose.setContent { ProtokollTheme(darkTheme = device.dark) { content() } }
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
+        compose.mainClock.autoAdvance = true
         if (runCatching { tap() }.onFailure { println("SHOT-TAP $name: $it") }.isFailure) return
-        repeat(30) { compose.mainClock.advanceTimeByFrame() }
-        compose.mainClock.advanceTimeBy(1_500)
-        compose.waitForIdle()
+        runCatching { compose.waitForIdle() }.onFailure { println("SHOT-IDLE $name: $it") }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1_500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(1_000)
         println("SHOT-ROOTS $name: " + compose.onAllNodes(isRoot()).fetchSemanticsNodes().size +
             " Titel=" + compose.onAllNodes(androidx.compose.ui.test.hasText("Aufnahme & Protokoll")).fetchSemanticsNodes().size)
         // Blätter und Menüs liegen in eigenen Fenstern: das oberste Fenster aufnehmen
