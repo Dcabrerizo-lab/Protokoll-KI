@@ -80,7 +80,7 @@ struct TeamDetail: View {
             Picker("Bereich", selection: $tab) {
                 Text("Aufgaben").tag(0)
                 Text("Protokolle").tag(1)
-                if inbox { Text(teams.unread(teamId) > 0 ? "Nachrichten (\(teams.unread(teamId)))" : "Nachrichten").tag(3) }
+                if inbox { Text(teams.unread(teamId) > 0 ? "Postfach (\(teams.unread(teamId)))" : "Postfach").tag(3) }
                 Text("Mitglieder").tag(2)
             }
             .pickerStyle(.segmented)

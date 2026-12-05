@@ -103,13 +103,13 @@ jobs:
           xcrun simctl install "$DEV" "$APP"
           mkdir -p "$RUNNER_TEMP/shots"
           # erster Start ohne Beispieldaten: läuft die App?
-          xcrun simctl launch "$DEV" de.protokollki; sleep 8
+          xcrun simctl launch "$DEV" de.protokollki -AppleLanguages "(de)" -AppleLocale de_DE; sleep 8
           xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/00-erster-start.png"
           i=1
           for s in "meetings" "detail 0" "detail 1" "detail 2" "note 0" "folder" "tasks" "team" "inbox" "settings"; do
             set -- $s
             xcrun simctl terminate "$DEV" de.protokollki 2>/dev/null || true
-            xcrun simctl launch "$DEV" de.protokollki -pkdemo -pkscreen "$1" -pksection "${2:-0}"
+            xcrun simctl launch "$DEV" de.protokollki -AppleLanguages "(de)" -AppleLocale de_DE -pkdemo -pkscreen "$1" -pksection "${2:-0}"
             sleep 7
             n=$(printf "%02d" $i)
             xcrun simctl io "$DEV" screenshot "$RUNNER_TEMP/shots/$n-$1${2:+-$2}.png"
