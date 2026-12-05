@@ -328,3 +328,35 @@ def test_server_vorhandene_aufnahme_als_notiz(web):
     assert call("/api/note/from-meeting", {"id": "nix"})[0] == 404
     app.lib.update(m.id, lambda x: x.copy(status="TRANSCRIBING"))
     assert call("/api/note/from-meeting", {"id": m.id})[0] == 400
+
+
+# ---------------------------------------------------------------- Nachbereinigung der Notiz-Aufgaben
+
+def test_aufgaben_nachbereinigung_wie_golden():
+    tin = [TaskItem(o["text"], o["owner"], o["due"], id=o["id"], ref=o["ref"]) for o in GOLDEN["tasksIn"]]
+    out = [{"text": t.text, "owner": t.owner, "due": t.due, "id": t.id, "ref": t.ref} for t in N.clean_tasks(tin)]
+    assert out == GOLDEN["tasksOut"]
+    assert {w: N.infinitive(w) for w in GOLDEN["infinitives"]} == GOLDEN["infinitives"]
+    assert N.MAX_TOKENS == GOLDEN["maxTokens"]
+    texts = [t["text"] for t in out]
+    assert not any("verantwortlich" in t.lower() or t.lower().startswith("abgesprochen") for t in texts)
+    assert "Blutdruck wurde gemessen" not in texts and all(t["owner"] != "Person 1" for t in out)
+
+
+def test_notiz_antwortlaenge_begrenzt():
+    md = NoteModel()
+    md.context_size = 16384
+    caps = []
+    orig = md.complete
+
+    def complete(system, user, max_tokens, temperature, grammar, progress):
+        caps.append(max_tokens)
+        return orig(system, user, max_tokens, temperature, grammar, progress)
+    md.complete = complete
+    segs = [Segment(0, 0, 6, "Frau Meier war unruhig, bitte Montag den Hausarzt anrufen.")]
+    g.ProtocolGenerator(md).generate("Notiz", 1796477400000, segs, [Speaker(0, "Anna")], True, template="UEBERGABE",
+                                     custom=N.template("PFLEGE"), note_rule=N.RULE)
+    assert caps[0] == N.MAX_TOKENS
+    caps.clear()
+    g.ProtocolGenerator(md).generate("B", 1796477400000, segs, [Speaker(0, "Anna")], True, template="UEBERGABE")
+    assert caps[0] == min(2600, 16384 // 3)

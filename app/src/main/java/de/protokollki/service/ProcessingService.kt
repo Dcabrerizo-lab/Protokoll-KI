@@ -687,7 +687,9 @@ class ProcessingService : LifecycleService() {
                 // Erledigt-Häkchen bei gleichem Aufgabentext beibehalten
                 val doneTexts = it.tasks.filter { t -> t.done }.map { t -> t.text }.toSet()
                 val newSummary = if (meeting.mode == ProtocolMode.ERGEBNIS) result.summary else it.summary
-                val newTasks = result.tasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
+                // Sprachnotiz: Aufgaben fest nachbereinigen (NoteDoc.cleanTasks, wortgleich mit dem PC)
+                val rawTasks = if (meeting.isNote) de.protokollki.engine.NoteDoc.cleanTasks(result.tasks) else result.tasks
+                val newTasks = rawTasks.map { t -> if (t.text in doneTexts) t.copy(done = true) else t }
                 val (sum, tasks) = if (keepEdits) de.protokollki.data.ManualEdit.keepEdited(it, newSummary, newTasks)
                 else newSummary to newTasks
                 it.copy(

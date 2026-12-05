@@ -86,7 +86,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
             .joinToString("\n\n").ifEmpty { null }, header)
 
         val ctx = model.contextSize
-        val summaryMax = minOf(2600, ctx / 3)
+        val summaryMax = minOf(if (noteRule != null) NoteDoc.MAX_TOKENS else 2600, ctx / 3)
         val notesMax = minOf(1000, ctx / 5)
         val tasksMax = minOf(1400, ctx / 4)
         val reserve = summaryMax + 900 + model.countTokens(head)

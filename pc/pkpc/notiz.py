@@ -63,18 +63,23 @@ _KINDS = {
 }
 _KEYS = {"PFLEGE": "pflege", "SOZIAL": "sozial", "MEDIZIN": "medizin"}
 
+# Bewusst kurze Ausgabe: die Antwortlänge bestimmt am Handy fast die ganze Rechenzeit.
 RULE = ("Sprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). "
-        "Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und "
-        "ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den "
-        "Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende "
-        "Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht "
-        "in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. "
-        "\"beschluesse\" und \"offene_punkte\": meist leere Liste.")
+        "Schreibe einen kurzen, sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. "
+        "Kurz halten: \"zusammenfassung\": genau ein Satz. Je Abschnitt höchstens drei knappe Punkte, jeder Sachverhalt "
+        "nur einmal. \"aufgaben\": nur, was noch zu tun ist (Anrufe, Bestellungen, Termine, Wiedervorlagen), kurz mit "
+        "dem Verb am Ende und ohne Namen der Verantwortlichen im Text; bereits Erledigtes steht nur im Vermerk. "
+        "\"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und "
+        "\"offene_punkte\": leere Liste.")
 
-RULE_EN = ("Voice note: one professional dictated this note alone (not a meeting). Write a factual "
-           "documentation entry in the third person, without opinions or guesses. \"summary\": one or two sentences. Tasks "
-           "and follow-ups go into \"tasks\"; the owner is the speaker unless someone else is named. \"decisions\" and "
-           "\"open_points\": usually empty lists.")
+RULE_EN = ("Voice note: one professional dictated this note alone (not a meeting). Write a short, factual "
+           "documentation entry in the third person, without opinions or guesses. Keep it short: \"summary\": exactly one "
+           "sentence. At most three brief points per section, each fact only once. \"tasks\": only what is still to be "
+           "done (calls, orders, appointments, follow-ups), short and without the owner's name in the text; things already "
+           "done belong only in the entry. Owner: only an explicitly named person, otherwise \"open\". \"decisions\" "
+           "and \"open_points\": empty lists.")
+
+MAX_TOKENS = 1000       # Höchstlänge der Antwort einer Notiz; ein kurzer Vermerk braucht meist unter 400
 
 
 def kind_for(branche: str) -> Kind:
@@ -331,3 +336,106 @@ class FolderStore:
         with self.lock:
             self.folders = []
             self._write()
+
+
+# ---------------------------------------------------------------- Nachbereinigung der Aufgaben (wie NoteDoc.kt)
+
+_LETTERS = "A-Za-zÄÖÜäöüß"
+_RESP = re.compile(r"\s*\((?:mit\s+)?(?:verantwortlich|zuständig|responsible|owner)\s*:[^)]*(?:\)|$)", re.I)
+_RESP_TAIL = re.compile(r"\s*[,;]\s*(?:verantwortlich|zuständig|responsible|owner)\s*:.*$", re.I)
+_FILLER = re.compile(r"^(?:es\s+(?:wurde|ist)\s+(?:vereinbart|abgesprochen|besprochen|festgelegt)|"
+                     r"(?:abgesprochen|vereinbart|festgelegt)\s+(?:werden|wurde|wird|ist)|it\s+was\s+agreed)\s*,?\s*(?:dass|that)\s+",
+                     re.I)
+_FILLER_LABEL = re.compile(r"^(?:absprache|vereinbarung|vereinbart|abgesprochen)\s*:\s*", re.I)
+_BITTE = re.compile(r"(?:^|(?<=\s))bitte\s+", re.I)
+_PASSIVE_END = re.compile(r"\s+(?:wird|werden)$", re.I)
+_ARTICLE = re.compile(r"^(?:der|die|das|den|dem)\s+(?=[A-ZÄÖÜ])")
+_GENERIC_OWNER = re.compile(r"^(?:person|sprecher|sprecherin|speaker)\s*\d+$", re.I)
+_NON_LETTERS = re.compile(f"[^{_LETTERS}]+")
+_DONE_WORDS = {"erledigt", "durchgeführt", "gegeben", "verabreicht", "gemacht", "erfolgt", "gewechselt", "kontrolliert",
+               "gemessen", "aufgetragen", "gekühlt", "umgelagert", "eingecremt", "informiert", "angerufen", "done",
+               "completed"}
+_PAST_AUX = {"wurde", "wurden", "ist", "sind", "habe", "hat", "haben", "bereits", "schon", "was", "were", "has", "have",
+             "already"}
+_OPEN_WORDS = {"wird", "werden", "soll", "sollen", "muss", "müssen", "bitte", "bis", "will", "should", "must"}
+_SEPARABLE = ["zurück", "weiter", "nach", "fest", "auf", "aus", "bei", "ein", "mit", "vor", "her", "hin", "ab", "an",
+              "um", "zu"]
+
+
+def _words(s: str) -> list[str]:
+    return [w for w in _NON_LETTERS.split(s.lower()) if w]
+
+
+def reports_done(text: str) -> bool:
+    """Berichtet der Text Erledigtes („Blutdruck wurde gemessen“, „… (erledigt)“)?"""
+    if "(erledigt)" in text.lower():
+        return True
+    w = _words(text)
+    if any(x in _OPEN_WORDS for x in w):
+        return False
+    return any(x in _PAST_AUX for x in w) and any(x in _DONE_WORDS for x in w)
+
+
+def infinitive(word: str) -> str:
+    """Partizip am Satzende in den Infinitiv („repariert“ → „reparieren“, „nachbestellt“ → „nachbestellen“)."""
+    if len(word) < 4:
+        return word
+    if word.endswith("iert"):
+        return word[:-1] + "en"
+
+    def drop_ge(b: str) -> str:
+        if b.startswith("ge") and len(b) > 5:
+            return b[2:]
+        pre = next((x for x in _SEPARABLE if b.startswith(x + "ge") and len(b) > len(x) + 4), None)
+        return b if pre is None else pre + b[len(pre) + 2:]
+    if word.endswith("en"):
+        return drop_ge(word)
+    if word.endswith("et"):
+        base = word[:-2]
+    elif word.endswith("t"):
+        base = word[:-1]
+    else:
+        return word
+    base = drop_ge(base)
+    return base + "n" if base.endswith("er") or base.endswith("el") else base + "en"
+
+
+def clean_task(t):
+    """Eine Aufgabe bereinigen; None = keine Aufgabe (Erledigtes, zu kurz)."""
+    s = _RESP.sub("", t.text.strip())
+    s = _RESP_TAIL.sub("", s).strip().rstrip(".").strip()
+    clause = False
+    f = _FILLER.match(s)
+    if f:
+        s, clause = s[f.end():], True
+    else:
+        s = _FILLER_LABEL.sub("", s)
+    if not clause and reports_done(s):
+        return None
+    s = _BITTE.sub("", s)
+    if clause:
+        s = _ARTICLE.sub("", _PASSIVE_END.sub("", s.strip()))
+        i = s.rfind(" ")
+        last = s[i + 1:]
+        if i > 0 and last and all(c.islower() for c in last):
+            s = s[:i + 1] + infinitive(last)
+    s = s.strip()
+    if len([w for w in s.split(" ") if w]) < 2:
+        return None
+    s = s[0].upper() + s[1:]
+    owner = t.owner.strip()
+    if not owner or _GENERIC_OWNER.match(owner):
+        owner = "offen"
+    return replace(t, text=s, owner=owner)
+
+
+def clean_tasks(tasks: list) -> list:
+    """Aufgaben einer Notiz nach dem Sprachmodell bereinigen (wortgleich mit NoteDoc.cleanTasks): Zusätze wie
+    „(verantwortlich: Person 1)“ und Füllphrasen entfernen, Erledigtes verwerfen, „Person 1“ → „offen“, Fristen bleiben."""
+    out, seen = [], set()
+    for t in tasks:
+        c = clean_task(t)
+        if c is not None and c.text.lower() not in seen:
+            seen.add(c.text.lower())
+            out.append(c)
+    return out

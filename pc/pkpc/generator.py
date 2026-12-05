@@ -325,7 +325,9 @@ class ProtocolGenerator:
         # Platz für Systemprompt, Anweisungen und Antwort freihalten
         # Antwortlängen passend zum Kontext (bei kleinem Kontext sonst "Text zu lang")
         ctx = self.model.context_size
-        summary_max = min(2600, ctx // 3)
+        # Sprachnotiz: kurzer Vermerk, Antwortlänge begrenzt (bestimmt am Handy fast die ganze Rechenzeit)
+        from .notiz import MAX_TOKENS as NOTE_MAX
+        summary_max = min(NOTE_MAX if note_rule else 2600, ctx // 3)
         notes_max = min(1000, ctx // 5)
         tasks_max = min(1400, ctx // 4)
         reserve = summary_max + 900 + self.model.count_tokens(head)

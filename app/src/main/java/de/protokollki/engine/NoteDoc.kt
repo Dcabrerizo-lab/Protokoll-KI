@@ -78,19 +78,27 @@ object NoteDoc {
             documentTitle = k.documentTitle, sections = k.sections, showParticipants = false, base = k.base)
     }
 
-    /** Zusatzregel für den Prompt (steht hinter dem vorberechneten Anfang, wie die Vorlagen-Regel). */
+    /**
+     * Zusatzregel für den Prompt (steht hinter dem vorberechneten Anfang, wie die Vorlagen-Regel). Bewusst kurz
+     * gehaltene Ausgabe: die Antwortlänge bestimmt am Handy fast die ganze Rechenzeit.
+     */
     const val RULE = "Sprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). " +
-        "Schreibe einen sachlichen Dokumentationsvermerk in der dritten Person bzw. ohne Ich-Form, ohne Wertungen und " +
-        "ohne Vermutungen. \"zusammenfassung\": ein bis zwei Sätze. Aufgaben und Wiedervorlagen (\"Ich rufe morgen den " +
-        "Hausarzt an\", \"Wiedervorlage in zwei Wochen\") gehören in \"aufgaben\", verantwortlich ist die sprechende " +
-        "Person, wenn niemand anderes genannt wird. Nur was noch zu tun ist; bereits Erledigtes steht im Vermerk, nicht " +
-        "in \"aufgaben\". Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. " +
-        "\"beschluesse\" und \"offene_punkte\": meist leere Liste."
+        "Schreibe einen kurzen, sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. " +
+        "Kurz halten: \"zusammenfassung\": genau ein Satz. Je Abschnitt höchstens drei knappe Punkte, jeder Sachverhalt " +
+        "nur einmal. \"aufgaben\": nur, was noch zu tun ist (Anrufe, Bestellungen, Termine, Wiedervorlagen), kurz mit " +
+        "dem Verb am Ende und ohne Namen der Verantwortlichen im Text; bereits Erledigtes steht nur im Vermerk. " +
+        "\"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und " +
+        "\"offene_punkte\": leere Liste."
 
-    const val RULE_EN = "Voice note: one professional dictated this note alone (not a meeting). Write a factual " +
-        "documentation entry in the third person, without opinions or guesses. \"summary\": one or two sentences. Tasks " +
-        "and follow-ups go into \"tasks\"; the owner is the speaker unless someone else is named. \"decisions\" and " +
-        "\"open_points\": usually empty lists."
+    const val RULE_EN = "Voice note: one professional dictated this note alone (not a meeting). Write a short, factual " +
+        "documentation entry in the third person, without opinions or guesses. Keep it short: \"summary\": exactly one " +
+        "sentence. At most three brief points per section, each fact only once. \"tasks\": only what is still to be " +
+        "done (calls, orders, appointments, follow-ups), short and without the owner's name in the text; things already " +
+        "done belong only in the entry. Owner: only an explicitly named person, otherwise \"open\". \"decisions\" " +
+        "and \"open_points\": empty lists."
+
+    /** Höchstlänge der Antwort einer Notiz (Tokens); ein kurzer Vermerk braucht meist unter 400. */
+    const val MAX_TOKENS = 1000
 
     /** Titel einer neuen Notiz: „Pflegebericht Frau Meier 05.12.2026 14:30“ (ohne Ordner ohne Namen). */
     fun title(branche: String, folderName: String, at: Long, tz: TimeZone = TimeZone.getDefault()): String {
@@ -101,4 +109,83 @@ object NoteDoc {
 
     /** Eine Notiz unter 2 Minuten gilt als kurz: am Handy schnell fertig (Live-Mitschrift, kurzer Prompt). */
     const val SHORT_SEC = 120f
+
+    // ---------------------------------------------------------------- Nachbereinigung der Aufgaben
+
+    private const val LETTERS = "A-Za-zÄÖÜäöüß"
+    private val RESP = Regex("\\s*\\((?:mit\\s+)?(?:verantwortlich|zuständig|responsible|owner)\\s*:[^)]*(?:\\)|$)",
+        RegexOption.IGNORE_CASE)
+    private val RESP_TAIL = Regex("\\s*[,;]\\s*(?:verantwortlich|zuständig|responsible|owner)\\s*:.*$", RegexOption.IGNORE_CASE)
+    private val FILLER = Regex("^(?:es\\s+(?:wurde|ist)\\s+(?:vereinbart|abgesprochen|besprochen|festgelegt)|" +
+        "(?:abgesprochen|vereinbart|festgelegt)\\s+(?:werden|wurde|wird|ist)|it\\s+was\\s+agreed)\\s*,?\\s*(?:dass|that)\\s+",
+        RegexOption.IGNORE_CASE)
+    private val FILLER_LABEL = Regex("^(?:absprache|vereinbarung|vereinbart|abgesprochen)\\s*:\\s*", RegexOption.IGNORE_CASE)
+    private val BITTE = Regex("(?:^|(?<=\\s))bitte\\s+", RegexOption.IGNORE_CASE)
+    private val PASSIVE_END = Regex("\\s+(?:wird|werden)$", RegexOption.IGNORE_CASE)
+    private val ARTICLE = Regex("^(?:der|die|das|den|dem)\\s+(?=[A-ZÄÖÜ])")
+    private val GENERIC_OWNER = Regex("^(?:person|sprecher|sprecherin|speaker)\\s*\\d+$", RegexOption.IGNORE_CASE)
+    private val NON_LETTERS = Regex("[^$LETTERS]+")
+    private val DONE_WORDS = setOf("erledigt", "durchgeführt", "gegeben", "verabreicht", "gemacht", "erfolgt", "gewechselt",
+        "kontrolliert", "gemessen", "aufgetragen", "gekühlt", "umgelagert", "eingecremt", "informiert", "angerufen",
+        "done", "completed")
+    private val PAST_AUX = setOf("wurde", "wurden", "ist", "sind", "habe", "hat", "haben", "bereits", "schon",
+        "was", "were", "has", "have", "already")
+    private val OPEN_WORDS = setOf("wird", "werden", "soll", "sollen", "muss", "müssen", "bitte", "bis", "will", "should", "must")
+    private val SEPARABLE = listOf("zurück", "weiter", "nach", "fest", "auf", "aus", "bei", "ein", "mit", "vor", "her",
+        "hin", "ab", "an", "um", "zu")
+
+    private fun words(s: String) = s.lowercase().split(NON_LETTERS).filter { it.isNotEmpty() }
+
+    /** Berichtet der Text Erledigtes („Blutdruck wurde gemessen“, „… (erledigt)“)? */
+    internal fun reportsDone(text: String): Boolean {
+        if ("(erledigt)" in text.lowercase()) return true
+        val w = words(text)
+        if (w.any { it in OPEN_WORDS }) return false
+        return w.any { it in PAST_AUX } && w.any { it in DONE_WORDS }
+    }
+
+    /** Partizip am Satzende in den Infinitiv („repariert“ → „reparieren“, „nachbestellt“ → „nachbestellen“). */
+    internal fun infinitive(word: String): String {
+        if (word.length < 4) return word
+        if (word.endsWith("iert")) return word.dropLast(1) + "en"
+        fun dropGe(b: String): String {
+            if (b.startsWith("ge") && b.length > 5) return b.substring(2)
+            val pre = SEPARABLE.firstOrNull { b.startsWith(it + "ge") && b.length > it.length + 4 } ?: return b
+            return pre + b.substring(pre.length + 2)
+        }
+        if (word.endsWith("en")) return dropGe(word)
+        val base = dropGe(if (word.endsWith("et")) word.dropLast(2) else if (word.endsWith("t")) word.dropLast(1) else return word)
+        return if (base.endsWith("er") || base.endsWith("el")) base + "n" else base + "en"
+    }
+
+    /** Eine Aufgabe bereinigen; null = keine Aufgabe (Erledigtes, zu kurz). */
+    internal fun cleanTask(t: de.protokollki.data.TaskItem): de.protokollki.data.TaskItem? {
+        var s = RESP.replace(t.text.trim(), "")
+        s = RESP_TAIL.replace(s, "").trim().trimEnd('.').trim()
+        var clause = false
+        val f = FILLER.find(s)
+        if (f != null) { s = s.substring(f.range.last + 1); clause = true }
+        else s = FILLER_LABEL.replace(s, "")
+        if (!clause && reportsDone(s)) return null
+        s = BITTE.replace(s, "")
+        if (clause) {
+            s = ARTICLE.replace(PASSIVE_END.replace(s.trim(), ""), "")
+            val i = s.lastIndexOf(' ')
+            val last = s.substring(i + 1)
+            if (i > 0 && last.isNotEmpty() && last.all { it.isLowerCase() }) s = s.substring(0, i + 1) + infinitive(last)
+        }
+        s = s.trim()
+        if (s.split(' ').filter { it.isNotEmpty() }.size < 2) return null
+        s = s.substring(0, 1).uppercase() + s.substring(1)
+        val owner = t.owner.trim().let { if (it.isEmpty() || GENERIC_OWNER.matches(it)) "offen" else it }
+        return t.copy(text = s, owner = owner)
+    }
+
+    /**
+     * Aufgaben einer Notiz nach dem Sprachmodell bereinigen (wortgleich mit notiz.clean_tasks): Zusätze wie
+     * „(verantwortlich: Person 1)“ und Füllphrasen („Abgesprochen werden, dass …“) entfernen, Erledigtes verwerfen,
+     * Verantwortliche ohne Namen („Person 1“) → „offen“. Fristen bleiben, doppelte Texte fallen weg.
+     */
+    fun cleanTasks(tasks: List<de.protokollki.data.TaskItem>): List<de.protokollki.data.TaskItem> =
+        tasks.mapNotNull { cleanTask(it) }.distinctBy { it.text.lowercase() }
 }

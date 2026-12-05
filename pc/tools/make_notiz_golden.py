@@ -58,6 +58,34 @@ def meetings() -> list[Meeting]:
     ]
 
 
+# Aufgaben aus echten Emulator-Läufen (e2e notiz_pflege) und Randfälle: (Text, Verantwortlich, Frist)
+TASKS_IN = [
+    ("Medikament für Frau Meier geben (mit Verantwortlich: Person 1)", "Person 1", "offen"),
+    ("Frau Meyer in den Garten begleiten (mit Verantwortlich: Person 1)", "Person 1", "offen"),
+    ("Hausarzt anrufen (mit Verantwortlich: Person 1)", "Person 1", "Montag"),
+    ("Mit der Tochter über die Pflege besprechen (verantwortlich: Person 1)", "Person 1", "offen"),
+    ("Abgesprochen werden, dass die Frau Meyer am Freitag zum Hausarzt begleitet (verantwortlich: Person 1)", "Person 1", "Freitag"),
+    ("Abgesprochen werden, dass der Rollator bis Mittwoch repariert wird (verantwortlich: Person 1)", "Person 1", "Mittwoch"),
+    ("Abgesprochen werden, dass die Inkontinenzmaterialien bis Donnerstag nachbestellt werden (verantwortlich: Person 1)",
+     "Person 1", "Donnerstag"),
+    ("Es wurde vereinbart, dass Herr Brandt den Antrag stellt", "Herr Brandt", "Freitag"),
+    ("Es ist abgesprochen, dass die Patientin umgelagert wird", "offen", "offen"),
+    ("Abgesprochen wurde, dass der Verband gewechselt wird", "offen", "morgen"),
+    ("Blutdruck wurde gemessen", "Person 1", "offen"),
+    ("Verband gewechselt (erledigt)", "offen", "offen"),
+    ("Ich habe die Tochter bereits informiert", "offen", "offen"),
+    ("Wiedervorlage in zwei Wochen", "Anna Becker", "in zwei Wochen"),
+    ("hausarzt anrufen.", "offen", "Montag"),
+    ("Wunde kontrollieren, verantwortlich: Person 1", "Person 1", "offen"),
+    ("Vereinbart: Pflegekasse informieren", "Sprecher 2", "offen"),
+    ("Hausarzt bitte bis Montag informieren", "  ", "Montag"),
+    ("It was agreed that the GP is called (responsible: Person 1)", "Person 1", "Monday"),
+    ("Erledigen", "offen", "offen"),
+]
+INFINITIVES = ["repariert", "nachbestellt", "begleitet", "umgelagert", "gewechselt", "gemacht", "angerufen", "informiert",
+               "nachgeschaut", "abgeholt", "bestellt", "gegeben", "Termin", "ab"]
+
+
 def golden() -> dict:
     tz = ZoneInfo(TZ)
     notes = []
@@ -90,6 +118,11 @@ def golden() -> dict:
         "verlaufEn": meeting_to_json(N.verlauf(f1, ms, AT + 60000, en=True, tz=tz)),
         "verlaufOne": meeting_to_json(N.verlauf(next(f for f in folders if f.id == "f2"), ms, AT, tz=tz)),
         "verlaufEmpty": meeting_to_json(N.verlauf(empty, ms, AT, tz=tz)),
+        "tasksIn": [{"text": t, "owner": o, "due": d, "id": f"t{i}", "ref": i % 3 - 1} for i, (t, o, d) in enumerate(TASKS_IN)],
+        "tasksOut": [{"text": t.text, "owner": t.owner, "due": t.due, "id": t.id, "ref": t.ref}
+                     for t in N.clean_tasks([TaskItem(t, o, d, id=f"t{i}", ref=i % 3 - 1) for i, (t, o, d) in enumerate(TASKS_IN)])],
+        "infinitives": {w: N.infinitive(w) for w in INFINITIVES},
+        "maxTokens": N.MAX_TOKENS,
         "oldMeeting": old,
         "oldMeetingOut": meeting_to_json(meeting_from_json(old)),
     }

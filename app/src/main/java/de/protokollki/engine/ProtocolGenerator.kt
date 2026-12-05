@@ -151,7 +151,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")
         val ctx = model.contextSize
-        val summaryMax = minOf(2600, ctx / 3)
+        // Sprachnotiz: kurzer Vermerk, Antwortlänge begrenzt (bestimmt am Handy fast die ganze Rechenzeit)
+        val summaryMax = minOf(if (noteRule != null) NoteDoc.MAX_TOKENS else 2600, ctx / 3)
         val notesMax = minOf(1000, ctx / 5)
         val tasksMax = minOf(1400, ctx / 4)
         val reserve = summaryMax + 900 + model.countTokens(head)
@@ -191,8 +192,21 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 if (tokens + summaryMax + 64 <= ctx) break
                 fitted = shortenEvenly(fitted, 0.8)
             }
+            // Messwerte für Sprachnotizen: Lesen (Prompt) und Schreiben (Antwort) getrennt, nur Zahlen
+            val t0 = System.currentTimeMillis()
+            var tWrite = 0L
+            val inner = llmProgress { prog(label, it) }
             raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, head, fitted),
-                summaryMax, 0.2f, sGrammar, llmProgress { prog(label, it) }, fixedPart(SUMMARY_PROMPT, extras))
+                summaryMax, 0.2f, sGrammar, LlmProgress { phase, done, total ->
+                    if (phase != 0 && tWrite == 0L) tWrite = System.currentTimeMillis()
+                    inner.onProgress(phase, done, total)
+                }, fixedPart(SUMMARY_PROMPT, extras))
+            if (noteRule != null) runCatching {
+                val end = System.currentTimeMillis()
+                val w = if (tWrite == 0L) end else tWrite
+                Timing.report("notiz_llm", "Prompt ${model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, head, fitted))} " +
+                    "Tokens, lesen ${(w - t0) / 1000.0} s, Antwort ${model.countTokens(raws.last())} Tokens, schreiben ${(end - w) / 1000.0} s")
+            }
             step++
         } else {
             for ((i, c) in chunks.withIndex()) {

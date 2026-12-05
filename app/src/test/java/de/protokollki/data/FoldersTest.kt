@@ -171,4 +171,17 @@ class FoldersTest {
         assertTrue(FolderStore.folders.value.isEmpty())
         dir.deleteRecursively()
     }
+
+    @Test fun `aufgaben der notiz nachbereinigt wie pc`() {
+        val tin = golden.getJSONArray("tasksIn").objects().map {
+            TaskItem(it.getString("text"), it.getString("owner"), it.getString("due"), id = it.getString("id"), ref = it.getInt("ref"))
+        }
+        val want = golden.getJSONArray("tasksOut").objects().map {
+            listOf(it.getString("text"), it.getString("owner"), it.getString("due"), it.getString("id"), it.getInt("ref").toString())
+        }
+        assertEquals(want, NoteDoc.cleanTasks(tin).map { listOf(it.text, it.owner, it.due, it.id, it.ref.toString()) })
+        val inf = golden.getJSONObject("infinitives")
+        for (w in inf.keys()) assertEquals(w, inf.getString(w), NoteDoc.infinitive(w))
+        assertEquals(golden.getInt("maxTokens"), NoteDoc.MAX_TOKENS)
+    }
 }
