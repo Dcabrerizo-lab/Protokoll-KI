@@ -22,6 +22,13 @@ fun isExpired(createdAt: Long, now: Long, days: Int): Boolean {
 }
 
 /**
+ * Beginn der Löschfrist: Sitzungsdatum, bei importierten alten Protokollen aber der Zeitpunkt des Imports
+ * (sonst wären ältere Importe sofort nach der Auswertung wieder gelöscht). Importe ohne bekannten
+ * Importzeitpunkt: 0 = nie automatisch löschen (im Zweifel behalten). Wie retention_start in pc/pkpc/core.py.
+ */
+fun retentionStart(m: Meeting): Long = if (m.importedFrom != null) m.importedAt else m.createdAt
+
+/**
  * Soll das Audio dieser Besprechung jetzt gelöscht werden? Nur wenn die Frist abgelaufen ist, das
  * Audio noch da ist und die Besprechung fertig verarbeitet wurde. Laufende Aufnahmen/Verarbeitungen
  * und noch nicht transkribierte Aufnahmen werden nie angerührt – sonst ginge die Besprechung
@@ -31,7 +38,7 @@ fun shouldDeleteAudio(m: Meeting, now: Long, days: Int): Boolean =
     !m.audioDeleted &&
         m.status == MeetingStatus.DONE &&
         m.segments.isNotEmpty() &&
-        isExpired(m.createdAt, now, days) &&
+        isExpired(retentionStart(m), now, days) &&
         !isRetentionExempt(m)
 
 /**
@@ -46,7 +53,7 @@ fun isRetentionExempt(m: Meeting): Boolean = m.keep || m.status == MeetingStatus
  * gelöscht (ihre Aufnahme fällt weiter unter [shouldDeleteAudio]).
  */
 fun shouldDeleteMeeting(m: Meeting, now: Long, days: Int): Boolean =
-    isExpired(m.createdAt, now, days) &&
+    isExpired(retentionStart(m), now, days) &&
         m.approval.status != ApprovalStatus.FREIGEGEBEN &&
         !isRetentionExempt(m)
 

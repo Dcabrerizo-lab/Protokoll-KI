@@ -91,6 +91,7 @@ jobs:
           - { name: "Android 12", api: 31, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
           - { name: "Android 13", api: 33, set: kompakt, cmd: "scenarios.sh kompakt fallbesprechung" }
           - { name: "Android 15", api: 35, set: kompakt, cmd: "scenarios.sh kompakt drei_personen folgesitzung" }
+          - { name: "Android 16", api: 36, set: kompakt, cmd: "scenarios.sh kompakt drei_personen folgesitzung" }
           - { name: "Randfälle · Abbruch · Neustart", api: 34, set: kompakt, cmd: "edge.sh kompakt" }
           - { name: "Import alter Protokolle", api: 34, set: kompakt, cmd: "docs.sh kompakt" }
           - { name: "Härtetest · Unterbrechungen · Ressourcen · Android 14", api: 34, set: kompakt, cmd: "stress.sh kompakt" }

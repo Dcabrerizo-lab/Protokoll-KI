@@ -103,6 +103,29 @@ class RetentionTest {
         assertEquals("Frist 30 Tage", retentionReason(30))
     }
 
+    /** Altes Protokoll (Sitzung vor 5 Jahren) importiert: die Frist zählt ab dem Import, nicht ab der Sitzung. */
+    @Test fun importedMinutesCountFromImport_unknownImportTimeIsKept() {
+        val old = meeting(ageDays = 5 * 365).copy(audioDeleted = true, importedFrom = "protokoll_2021.pdf")
+        val fresh = old.copy(importedAt = now - 2 * day)
+        assertEquals(now - 2 * day, retentionStart(fresh))
+        assertEquals(RetentionAction.NONE, retentionAction(fresh, now, 30, 365))
+        assertEquals(RetentionAction.MEETING, retentionAction(fresh.copy(importedAt = now - 400 * day), now, 30, 365))
+        // ohne bekannten Importzeitpunkt nie automatisch löschen
+        assertEquals(0L, retentionStart(old))
+        assertEquals(RetentionAction.NONE, retentionAction(old, now, 1, 1))
+        // eigene Aufnahmen weiter ab dem Sitzungsdatum
+        assertEquals(meeting().createdAt, retentionStart(meeting().copy(importedAt = now)))
+        assertEquals(RetentionImpact(0, 0), retentionImpact(listOf(fresh, old), now, 30, 365))
+    }
+
+    @Test fun importedAtIsWrittenOnlyForImports_andReadBack() {
+        assertFalse(meeting().toJson().has("importedAt"))
+        val imp = meeting().copy(importedFrom = "a.pdf", importedAt = now)
+        assertEquals(now, imp.toJson().getLong("importedAt"))
+        assertEquals(now, meetingFromJson(imp.toJson()).importedAt)
+        assertEquals(0L, meetingFromJson(meeting().toJson()).importedAt)
+    }
+
     @Test fun keepIsWrittenOnlyWhenSet() {
         val plain = meeting()
         assertFalse(plain.toJson().has("keep"))

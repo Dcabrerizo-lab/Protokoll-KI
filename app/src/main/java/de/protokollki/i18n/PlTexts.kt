@@ -33,6 +33,8 @@ internal object PlTexts {
         "10 Jahre" to "10 lat",
         "Ganze Besprechung löschen nach" to "Usuń całe spotkanie po",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Liczone od dnia spotkania. Wyjątki: zatwierdzone protokoły, „Nie usuwaj automatycznie” i trwające nagrania.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Okres usuwania aktywny: ten zaimportowany protokół zostanie automatycznie usunięty {0} dni po imporcie. Aby go zachować, wybierz w spotkaniu „Nie usuwaj automatycznie”.",
         "Löschfrist verkürzen?" to "Skrócić okres przechowywania?",
         "Würde sofort löschen:" to "Zostanie od razu usunięte:",
         "• {0} Besprechungen vollständig" to "• {0} spotkań w całości",

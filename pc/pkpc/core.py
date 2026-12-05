@@ -333,6 +333,12 @@ def is_expired(created_at: int, now_ms: int, days: int) -> bool:
     return now_ms - created_at >= days * DAY_MS
 
 
+def retention_start(m) -> int:
+    """Wie retentionStart der App: Beginn der Löschfrist. Importierte alte Protokolle ab dem Import (nicht ab
+    dem oft Jahre alten Sitzungsdatum); ohne bekannten Importzeitpunkt 0 = nie automatisch löschen."""
+    return int(m.imported_at or 0) if m.imported_from is not None else m.created_at
+
+
 def wipe_file(p: Path) -> bool:
     """Datei einmal mit Nullen überschreiben, dann löschen (nach bestem Bemühen).
 
@@ -457,11 +463,11 @@ class Retention:
     def should_delete_audio(self, m: Meeting, now_ms: int, days: int) -> bool:
         """Wie shouldDeleteAudio der App: Frist abgelaufen, fertig verarbeitet, Transkript vorhanden."""
         return (not m.audio_deleted and m.status == "DONE" and bool(m.segments)
-                and is_expired(m.created_at, now_ms, days) and not self._skip(m))
+                and is_expired(retention_start(m), now_ms, days) and not self._skip(m))
 
     def should_delete_meeting(self, m: Meeting, now_ms: int, days: int) -> bool:
         approved = m.approval is not None and m.approval.status == "freigegeben"
-        return is_expired(m.created_at, now_ms, days) and not approved and not self._skip(m)
+        return is_expired(retention_start(m), now_ms, days) and not approved and not self._skip(m)
 
     def affected(self, audio_days: int, meeting_days: int, now: float | None = None) -> dict:
         """Wie viele Besprechungen eine neue Einstellung sofort beträfe (Rückfrage in der Oberfläche)."""

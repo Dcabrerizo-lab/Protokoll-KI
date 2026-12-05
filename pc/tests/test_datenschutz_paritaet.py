@@ -75,3 +75,22 @@ def test_keep_aus_dem_handy_paket(tmp_path):
     lib = core.Library(tmp_path / "data")
     got, _ = core.import_file(lib, p, "ALLGEMEIN")
     assert lib.extra.get(got.id, {}).get("keep") is True
+
+
+def test_importzeitpunkt_rundreise_und_fristbeginn(tmp_path):
+    """importedAt (Beginn der Löschfrist bei importierten Protokollen) bleibt beim Austausch mit dem Handy erhalten."""
+    from pkpc import package
+    from pkpc.model import meeting_to_json
+    o = {"id": "i9", "title": "t", "createdAt": 1612137600000, "audioFile": "", "importedFrom": "a.pdf",
+         "importedAt": 1799913600000}
+    m = meeting_from_json(o)
+    assert m.imported_at == 1799913600000
+    assert meeting_to_json(m)["importedAt"] == 1799913600000
+    assert core.retention_start(m) == 1799913600000
+    p = package.write(tmp_path / "i.protokoll", package.Package(m), None)
+    assert package.read(p, None).meeting.imported_at == 1799913600000
+    # ohne Import: kein Feld, Frist ab Sitzungsdatum
+    plain = meeting_from_json({"id": "p", "title": "t", "createdAt": 5, "audioFile": ""})
+    assert "importedAt" not in meeting_to_json(plain) and core.retention_start(plain) == 5
+    # Import ohne Zeitpunkt: 0 = nie automatisch löschen
+    assert core.retention_start(meeting_from_json({**o, "importedAt": None})) == 0

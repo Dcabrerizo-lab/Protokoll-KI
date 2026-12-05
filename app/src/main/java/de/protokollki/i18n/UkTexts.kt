@@ -33,6 +33,8 @@ internal object UkTexts {
         "10 Jahre" to "10 років",
         "Ganze Besprechung löschen nach" to "Видаляти всю зустріч через",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Відлік від дня зустрічі. Винятки: затверджені протоколи, «Не видаляти автоматично» і поточні записи.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Строк видалення активний: цей імпортований протокол буде автоматично видалено через {0} днів після імпорту. Щоб зберегти, виберіть у зустрічі «Не видаляти автоматично».",
         "Löschfrist verkürzen?" to "Скоротити строк зберігання?",
         "Würde sofort löschen:" to "Буде одразу видалено:",
         "• {0} Besprechungen vollständig" to "• {0} зустрічей повністю",

@@ -33,6 +33,8 @@ internal object TrTexts {
         "10 Jahre" to "10 yıl",
         "Ganze Besprechung löschen nach" to "Toplantının tamamını şu süreden sonra sil",
         "Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen." to "Toplantı gününden itibaren sayılır. Hariç: onaylanmış tutanaklar, “Otomatik olarak silme” ve devam eden kayıtlar.",
+        "Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen." to
+            "Silme süresi etkin: Bu içe aktarılan tutanak, içe aktarmadan {0} gün sonra otomatik olarak silinir. Saklamak için toplantıda “Otomatik olarak silme”yi seçin.",
         "Löschfrist verkürzen?" to "Saklama süresi kısaltılsın mı?",
         "Würde sofort löschen:" to "Hemen silinecekler:",
         "• {0} Besprechungen vollständig" to "• {0} toplantının tamamı",
