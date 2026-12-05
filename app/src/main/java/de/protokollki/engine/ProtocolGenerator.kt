@@ -146,7 +146,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                     .takeIf { it.isNotEmpty() }?.let { append("\nIm Gespräch angeredet: ").append(it.joinToString(", ")) }
             }
         }.trimEnd()
-        val head = templateHead(listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }, header)
+        val rules = listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }
+        val head = templateHead(rules, header)
 
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")
@@ -201,7 +202,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 summaryMax, 0.2f, sGrammar, LlmProgress { phase, done, total ->
                     if (phase != 0 && tWrite == 0L) tWrite = System.currentTimeMillis()
                     inner.onProgress(phase, done, total)
-                }, fixedPart(SUMMARY_PROMPT, extras))
+                }, fixedPart(SUMMARY_PROMPT, extras).let { if (noteRule != null && rules != null) noteCachePrefix(it, rules) else it })
             if (noteRule != null) runCatching {
                 val end = System.currentTimeMillis()
                 val w = if (tWrite == 0L) end else tWrite
@@ -482,12 +483,22 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
          * dahinter die volle Variante. Das Modell lädt die längste vorhandene Stufe.
          */
         fun cacheLevels(fixed: String): String {
+            // Bereits gestuft (Sprachnotiz, [noteCachePrefix]): gemeinsamen Anfang davorsetzen, Rest behalten
+            if ('\u001f' in fixed) return cacheLevels(fixed.substringBefore('\u001f')).substringBefore('\u001f')
+                .let { if (it.length < fixed.substringBefore('\u001f').length) it + "\u001f" + fixed else fixed }
             for (rules in listOf(TASK_RULES, EnglishProtocol.TASK_RULES)) {
                 val i = fixed.indexOf(rules)
                 if (i >= 0 && i + rules.length < fixed.length) return fixed.substring(0, i + rules.length) + "\u001f" + fixed
             }
             return fixed
         }
+
+        /**
+         * Cache-Stufen einer Sprachnotiz: der Anfang wie bei jedem Protokoll, dazu eine Stufe mit Vorlagen- und
+         * Notiz-Regel (je Arbeitsfeld gleich, ca. 300 Tokens). Sie steht im Prompt direkt hinter dem Anfang
+         * ([templateHead]) und wird nach der ersten Notiz bzw. der Vorberechnung nur noch geladen.
+         */
+        fun noteCachePrefix(fixed: String, rules: String): String = "$fixed\u001f$fixed\n\n$rules"
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
                                 template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,

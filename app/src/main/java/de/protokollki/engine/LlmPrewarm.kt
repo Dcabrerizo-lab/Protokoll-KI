@@ -42,7 +42,7 @@ object LlmPrewarm {
      * gemeinsamem Anfang aller Varianten und der häufigsten Variante (Vorlage „Allgemein“, ohne Tagesordnung,
      * ohne offene Aufgaben). Zwei Dateien je Sprache, Pixel 8 ca. 50 s.
      */
-    internal fun jobs(english: Boolean, tasksOnly: Boolean): List<Job> {
+    internal fun jobs(english: Boolean, tasksOnly: Boolean, branche: String? = null): List<Job> {
         fun job(system: String, prompt: String, extras: String): Job {
             val fixed = ProtocolGenerator.fixedPart(prompt, extras)
             // Hinter dem Anfang folgen in echten Prompts Leerzeile und Kopfdaten
@@ -51,6 +51,13 @@ object LlmPrewarm {
         val de = ProtocolGenerator.extraRules(false, false, ProtocolTemplate.ALLGEMEIN)
         val out = mutableListOf(job(ProtocolGenerator.SYSTEM,
             if (tasksOnly) ProtocolGenerator.TASKS_PROMPT else ProtocolGenerator.SUMMARY_PROMPT, de))
+        // Sprachnotiz des eingestellten Arbeitsfelds: Vorlagen- und Notiz-Regel als weitere Stufe
+        if (branche != null) {
+            val fixed = ProtocolGenerator.fixedPart(ProtocolGenerator.SUMMARY_PROMPT, de)
+            val rules = listOfNotNull(ProtocolGenerator.customRule(NoteDoc.template(branche)), NoteDoc.RULE).joinToString("\n\n")
+            out += Job(ProtocolGenerator.SYSTEM, "$fixed\n\n$rules\n\nNotiz: Vorberechnung",
+                ProtocolGenerator.cacheLevels(ProtocolGenerator.noteCachePrefix(fixed, rules)))
+        }
         if (english) {
             val en = EnglishProtocol.extraRules(false, false, ProtocolTemplate.ALLGEMEIN)
             out += job(EnglishProtocol.SYSTEM, if (tasksOnly) EnglishProtocol.TASKS_PROMPT else EnglishProtocol.SUMMARY_PROMPT, en)
@@ -59,7 +66,7 @@ object LlmPrewarm {
     }
 
     private fun currentJobs() = jobs(AppSettings.state.value.language == "en",
-        AppSettings.state.value.defaultMode == de.protokollki.data.ProtocolMode.WORT)
+        AppSettings.state.value.defaultMode == de.protokollki.data.ProtocolMode.WORT, AppSettings.state.value.branche.name)
 
     /** Kennung von Modell und Prompts: ändert sich eins davon, wird neu vorberechnet. */
     internal fun signature(set: ModelSet, modelBytes: Long, jobs: List<Job>): String =
