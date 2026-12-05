@@ -11,6 +11,7 @@ Schreibt nach app/src/test/resources/fach_handy/:
                   wie die Messung items62)
 
 Aufruf: python3 fach_handy_golden.py --tokens <small-tokens.txt> --items <items62.json>
+Nur stellen.json neu (gleiche Sätze, geänderte Kandidatensuche): python3 fach_handy_golden.py --nur-stellen
 """
 import argparse
 import base64
@@ -107,6 +108,18 @@ def tokenizer_golden(tokens_file, texts):
     return {"cases": cases, "vocab": len(sub)}
 
 
+# Zusätzliche Sätze für stellen.json: Abkürzungen (buchstabiert, mit Punkten, Bindestrich-Teil),
+# Füllwort am Fensterrand, Begriffe mit mehr als vier Wörtern
+STELLEN_EXTRA = [
+    ("PFLEGE", "Für die Palliativversorgung von Herrn Vogel ist das A P V Team eingebunden."),
+    ("PFLEGE", "Für die Palliativversorgung von Herrn Vogel ist das APV-Team eingebunden."),
+    ("RECHT", "Die Rechtsanwaltsfachangestellte schickt den Schriftsatz über das BIA."),
+    ("VERWALTUNG", "Der Zuschlag in der Ausschreibung geht an den günstigsten Bieter nach V.O.B."),
+    ("RECHT", "Bitte das Aktenzeichen prüfen, die noch frisst endet am Donnerstag."),
+    ("MITBESTIMMUNG", "Die Vertrauensperson der schwer behinderten Menschen wird zum Umlaufverfahren gehört."),
+]
+
+
 def stellen_golden(items):
     import branchen_bench as bb
     import fach_llm
@@ -120,11 +133,20 @@ def stellen_golden(items):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tokens", required=True)
-    ap.add_argument("--items", required=True)
+    ap.add_argument("--tokens")
+    ap.add_argument("--items")
+    ap.add_argument("--nur-stellen", action="store_true", help="stellen.json mit denselben Sätzen neu berechnen")
     ap.add_argument("--n", type=int, default=300)
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    if a.nur_stellen:
+        old = json.load(open(os.path.join(OUT, "stellen.json"), encoding="utf-8"))
+        seen = {x["text"] for x in old}
+        pick = [{"branche": x["branche"], "text": x["text"]} for x in old] + \
+            [{"branche": b, "text": t} for b, t in STELLEN_EXTRA if t not in seen]
+        json.dump(stellen_golden(pick), open(os.path.join(OUT, "stellen.json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=0)
+        return
     items = [x for x in json.load(open(a.items, encoding="utf-8")) if x["kind"] in ("pruef", "normal")]
     # gleichmäßig über den Prüfsatz verteilt, Sätze mit Stellen bevorzugt
     with_g = [x for x in items if x["groups"]]

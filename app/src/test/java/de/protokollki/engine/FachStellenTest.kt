@@ -113,10 +113,10 @@ class FachStellenTest {
         assertEquals("", FachStellen.prompt(emptyList()))
     }
 
-    @Test fun `keine variante verliert einen richtigen begriff oder verlaengert ein wort zum kompositum`() {
+    @Test fun `keine variante verliert einen richtigen begriff`() {
         val d = dom(Branche.SOZIAL)
-        // Kompositum aus gebeugtem Wort: „Beratungen“ → Beratungsschein nicht
-        assertFalse(FachStellen.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", emptyList()))
+        // Kompositum: entscheidet die Akustik mit Gegenprobe
+        assertTrue(FachStellen.zulaessig("Beratungen", "Beratungsschein", "an diesen Beratungsschein teilzunehmen", emptyList()))
         assertTrue(FachStellen.zulaessig("Job Zentrum", "Jobcenter", "beim Jobcenter", emptyList()))
         assertTrue(FachStellen.zulaessig("Fallberatung", "Pflegeberatung", "die Pflegeberatung", emptyList()))
         // richtiger Begriff im Original geht verloren: nicht
@@ -128,6 +128,40 @@ class FachStellenTest {
         val gefiltert = FachStellen.varianten(t, st, min = 0.0, domain = d)
         assertTrue(gefiltert.all { v -> FachStellen.gefunden("Gefährdungseinschätzung", v.text) || !FachStellen.gefunden("Gefährdungseinschätzung", t) })
         assertTrue(gefiltert.size <= alle.size)
+    }
+
+    @Test fun `gleiche schreibung gewinnt ohne akustik`() {
+        val st = listOf(FachStellen.Stelle(4, 30, "schwer behinderten Menschen",
+            listOf(FachStellen.Vorschlag("Schwerbehindertenvertretung", 0.8), FachStellen.Vorschlag("schwerbehinderten Menschen", 1.0))))
+        val v = listOf(FachStellen.Variante(0, 0, "a"), FachStellen.Variante(0, 1, "b"))
+        assertFalse(FachStellen.gleicheSchreibung(st, v[0]))
+        assertTrue(FachStellen.gleicheSchreibung(st, v[1]))
+        // akustisch schlechter, ohne Gegenprobe: gewinnt trotzdem
+        assertEquals(mapOf(0 to 1), FachStellen.entscheide(-20.0, v, doubleArrayOf(-18.0, -25.0), st, emptyMap()))
+    }
+
+    @Test fun `sehr aehnlicher vorschlag mit spielraum`() {
+        val st = listOf(FachStellen.Stelle(0, 5, "Haubehandlung", listOf(FachStellen.Vorschlag("Hauptverhandlung", 0.9))),
+            FachStellen.Stelle(10, 15, "Plann", listOf(FachStellen.Vorschlag("Hilfeplan", 0.8))))
+        val v = listOf(FachStellen.Variante(0, 0, "a"), FachStellen.Variante(1, 0, "b"))
+        // beide 1,5 schlechter: nur der sehr ähnliche ist Anwärter und gewinnt (Gegenprobe −1: −1,5 + 2 − 0,15 > 0)
+        assertEquals(listOf(0), FachStellen.anwaerter(-20.0, v, doubleArrayOf(-21.5, -21.5), st))
+        assertEquals(mapOf(0 to 0), FachStellen.entscheide(-20.0, v, doubleArrayOf(-21.5, -21.5), st, mapOf(0 to -1.0)))
+        // 2,5 schlechter: nicht
+        assertTrue(FachStellen.entscheide(-20.0, v, doubleArrayOf(-22.5, -21.5), st, mapOf(0 to 0.0)).isEmpty())
+    }
+
+    @Test fun `weitere kandidaten abkuerzung fuellwort langer begriff`() {
+        fun beste(text: String, b: Branche) = FachStellen.stellen(text, dom(b)).map { it.window to it.vorschlaege.first().term }
+        assertTrue(FachStellen.abkuerzung("SAPV") && FachStellen.abkuerzung("beA") && !FachStellen.abkuerzung("Satzung"))
+        assertEquals("esapefau", FachStellen.buchstabiert("SAPV"))
+        assertEquals("apefauteam", FachStellen.buchstabiert("A P V Team"))
+        assertTrue(("A P V" to "SAPV") in beste("Für Herrn Vogel ist das A P V Team eingebunden.", Branche.PFLEGE))
+        assertTrue(("APV" to "SAPV") in beste("Für Herrn Vogel ist das APV-Team eingebunden.", Branche.PFLEGE))
+        assertTrue(("V.O.B" to "VOB") in beste("Der Zuschlag geht an den günstigsten Bieter nach V.O.B.", Branche.VERWALTUNG))
+        assertTrue(("noch frisst" to "Notfrist") in beste("Bitte prüfen, die noch frisst endet am Donnerstag.", Branche.RECHT))
+        assertTrue(("Vertrauensperson der schwer behinderten Menschen" to "Vertrauensperson der schwerbehinderten Menschen") in
+            beste("Die Vertrauensperson der schwer behinderten Menschen wird gehört.", Branche.MITBESTIMMUNG))
     }
 
     // ------------------------------------------------------------------ Ablauf mit Testmodell

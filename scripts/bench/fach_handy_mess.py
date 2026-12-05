@@ -234,6 +234,8 @@ def run_score(a):
     import fach_rescore
     from pkpc import fach_zweitdurchgang as fz
     from pkpc.audio import gain
+    if a.kand_v1:
+        fz.KANDIDATEN_V2 = False
     sc = fach_rescore.Scorer(a.whisper, a.threads)
     asr = read_jsonl([a.asr])
     si, sn = map(int, a.shard.split("/"))
@@ -331,26 +333,33 @@ def decide(rec, mode, margin=0.0, thr=SCHWELLE, norm=None):
     return {gi: c for gi, (c, _) in best.items()}
 
 
-GEWICHT_OHNE = 0.1   # FachStellen.GEWICHT_OHNE
+GEWICHT_OHNE = 0.15  # FachStellen.GEWICHT_OHNE
+HOCH = (0.85, 2.0)   # FachStellen.HOCH_AEHNLICH, HOCH_ABSTAND
 
 
-def zulaessig(window, term, neu, vorher):
-    """Wie FachStellen.zulaessig: kein richtiger Begriff geht verloren, kein Wort nur zum Kompositum verlängert."""
+def zulaessig(window, term, neu, vorher, kompositum=False):
+    """Wie FachStellen.zulaessig: kein richtiger Begriff geht verloren. kompositum (frühere Regel): auch kein
+    einzelnes Wort nur zum längeren Kompositum ergänzen."""
     from pkpc import fach_zweitdurchgang as fz
     from pkpc.fachkorrektur import key
     if any(not fz.gefunden(t, neu) for t in vorher):
         return False
-    if any(c.isspace() for c in window):
+    if not kompositum or any(c.isspace() for c in window):
         return True
     kt = key(term)
     return not any(len(x) >= 5 and kt.startswith(x) and len(kt) > len(x) + 2 for x in v._stems(key(window)))
 
 
-def app_rule(rec, dom, mode="stellen", thr=SCHWELLE, gewicht=GEWICHT_OHNE, dekodiert=None):
+def app_rule(rec, dom, mode="stellen", thr=SCHWELLE, gewicht=GEWICHT_OHNE, dekodiert=None, kompositum=False,
+             gleich=True, hoch=HOCH):
     """Regel der App (FachNachpruefung.pruefe): zulässige Varianten, Bewertung mit Prompt [mode], Gegenprobe
     ohne Prompt (Gewinn + gewicht × Gewinn ohne Prompt > 0), je Stelle der höchste Gewinn mit Prompt.
+    gleich: Vorschlag mit gleichem Schlüssel wie das Fenster (nur Leerzeichen, Bindestriche, Groß/klein,
+    Punkte anders) gewinnt ohne Akustik. hoch (Ähnlichkeit, Abstand): ab dieser Ähnlichkeit darf der Gewinn
+    bis zu −Abstand betragen. kompositum: frühere Schutzregel (kein Wort nur zum Kompositum verlängern).
     dekodiert (Mindestähnlichkeit): zusätzlich Stellen aus der freien Dekodierung nach derselben Regel."""
     from pkpc import fach_zweitdurchgang as fz
+    from pkpc.fachkorrektur import key
     korr, groups = rec["korr"], rec["groups"]
     if dekodiert is not None and rec.get("dgroups"):
         base = app_rule(rec, dom, mode, thr, gewicht)
@@ -376,10 +385,15 @@ def app_rule(rec, dom, mode="stellen", thr=SCHWELLE, gewicht=GEWICHT_OHNE, dekod
         term, sim = groups[gi]["cands"][ci]
         if sim < thr:
             continue
-        if not zulaessig(groups[gi]["win"], term, apply_pick(korr, groups, {gi: ci}), vorher):
+        if not zulaessig(groups[gi]["win"], term, apply_pick(korr, groups, {gi: ci}), vorher, kompositum):
+            continue
+        if gleich and key(groups[gi]["win"]) == key(term):
+            if gi not in best or best[gi][1] < float("inf"):
+                best[gi] = (ci, float("inf"))
             continue
         d, dn = sp[k + 1] - sp[0], sn[k + 1] - sn[0]
-        if d > 0 and d + gewicht * dn > 0 and (gi not in best or d > best[gi][1]):
+        m = hoch[1] if hoch and sim >= hoch[0] else 0.0
+        if d > -m and d + m + gewicht * dn > 0 and (gi not in best or d > best[gi][1]):
             best[gi] = (ci, d)
     return apply_pick(korr, groups, {g: c for g, (c, _) in best.items()})
 
@@ -411,9 +425,16 @@ def evaluate(a):
                 r["korr"], r["groups"], decide(r, m, margin)))(m, margin)
     for m in modes:
         if m != "none" and "none" in modes:
-            for g in (0.05, 0.1, 0.2):
+            for g in (0.1, 0.15, 0.2):
                 rules[f"App-Regel {m} Gewicht {g}"] = (lambda m, g: lambda r: app_rule(
                     r, bb.domain_terms(r["_branche"]), m, gewicht=g))(m, g)
+            rules[f"frühere App-Regel {m}"] = (lambda m: lambda r: app_rule(
+                r, bb.domain_terms(r["_branche"]), m, gewicht=0.1, kompositum=True, gleich=False, hoch=None))(m)
+            rules[f"App-Regel {m} ohne Spielraum"] = (lambda m: lambda r: app_rule(
+                r, bb.domain_terms(r["_branche"]), m, hoch=None))(m)
+            for hoch in ((0.9, 2.0), (0.85, 3.0)):
+                rules[f"App-Regel {m} hoch {hoch[0]}/{hoch[1]}"] = (lambda m, hoch: lambda r: app_rule(
+                    r, bb.domain_terms(r["_branche"]), m, hoch=hoch))(m, hoch)
             for thr in (0.62, 0.67):
                 rules[f"App-Regel {m} Schwelle {thr}"] = (lambda m, thr: lambda r: app_rule(
                     r, bb.domain_terms(r["_branche"]), m, thr=thr))(m, thr)
@@ -518,6 +539,7 @@ def main():
     ap.add_argument("--modes", default="none,stellen")
     ap.add_argument("--var-min", type=float, default=SCHWELLE, help="Varianten ab dieser Ähnlichkeit bewerten")
     ap.add_argument("--decode", action="store_true")
+    ap.add_argument("--kand-v1", action="store_true", help="frühere Kandidatensuche (ohne KANDIDATEN_V2)")
     ap.add_argument("--log", action="store_true", help="Ergebnisse zusätzlich als HRES-Zeilen ausgeben (CI-Log)")
     ap.add_argument("--misses", help="Regelname: verfehlte Begriffe und geänderte normale Sätze ausgeben")
     a = ap.parse_args()
