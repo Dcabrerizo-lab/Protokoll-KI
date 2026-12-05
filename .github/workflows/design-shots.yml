@@ -1,0 +1,70 @@
+name: Design-Screenshots
+
+# Bildschirmfotos aller Hauptbildschirme (Robolectric auf dem JVM, kein Emulator nötig):
+# mehrere Bildschirmgrößen, hell/dunkel, große Schrift. Ergebnis als ZIP im Release "design-shots-<Kennung>".
+on:
+  push:
+    branches: [claude/project-thread-1wdjcp]
+    paths:
+      - "app/src/main/java/de/protokollki/ui/**"
+      - "app/src/test/java/de/protokollki/screenshots/**"
+      - "app/build.gradle.kts"
+      - ".github/workflows/design-shots.yml"
+  workflow_dispatch:
+    inputs:
+      label:
+        description: "Kennung für das Release (z. B. vorher, nachher)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: design-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHERPA_VERSION: "2.0.3"
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android-Plattform installieren
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
+      - name: sherpa-onnx herunterladen
+        run: |
+          mkdir -p app/libs
+          curl -fsSL -o app/libs/sherpa-onnx.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
+      - name: Screenshots aufnehmen
+        run: ./gradlew --no-daemon testDebugUnitTest -Ppk.shots --tests 'de.protokollki.screenshots.*'
+      - name: ZIP packen
+        if: always()
+        run: |
+          ls -R app/build/shots | head -120 || true
+          cd app/build && zip -qr ../../design-shots.zip shots || true
+      - name: Testbericht bei Fehler
+        if: failure()
+        run: |
+          find app/build/test-results -name '*.xml' -exec grep -l "<failure" {} \; | head -5 | xargs -r -I{} sh -c 'echo "== {}"; grep -A30 "<failure" {} | head -60'
+      - name: Release veröffentlichen
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ github.event.inputs.label }}
+        run: |
+          [ -f design-shots.zip ] || exit 0
+          tag="design-shots-${LABEL:-${GITHUB_SHA::7}}"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" design-shots.zip --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Design-Screenshots ${LABEL:-${GITHUB_SHA::7}}" --notes "Commit ${GITHUB_SHA::7}"
