@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dataclasses import replace
 
-from . import __version__, approval, assistentserver, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
+from . import __version__, approval, assistentserver, branchen, catalog, core, edits, fachserver, fachsystem, gaeste, hardware, online, package, recorder
 from . import pcanbindung                 # Anbindungen am PC (standardmäßig aus)
 from . import notiz, notizserver        # Ordner und Sprachnotizen
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
@@ -160,7 +160,7 @@ class App:
             },
             # Besprechungssprachen zur Auswahl (Code, deutscher Name), Reihenfolge wie in versions.MEETING_LANGUAGES
             "meetingLanguages": [[c, LANGUAGE_NAMES.get(c, c)] for c in MEETING_LANGUAGES],
-            "settings": {"language": s.language, "protocolOriginal": s.protocol_original, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
+            "settings": {"language": s.language, "protocolOriginal": s.protocol_original, "guestSummary": s.guest_summary, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
                          "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
@@ -201,6 +201,14 @@ class App:
         d["approvalValid"] = approval.approval_valid(m)
         d["keep"] = self.retention.kept(mid)
         d["markedSegments"] = sorted(m.highlighted_segment_indices())
+        # Kurzfassung für Gäste: noch fehlende Sprachen (Knopf), angefordert bzw. in Arbeit, weniger genaue Sprachen
+        d["guestMissing"] = gaeste.missing_languages(m) if m.mode == "ERGEBNIS" and not m.summary.is_empty else []
+        d["guestPending"] = list(self.proc.guest_requests.get(mid, []))
+        ms = self.proc.model_set()
+        compact = ms is not None and ms.id == gaeste.COMPACT_SET
+        d["guestLessAccurate"] = [c for c in gaeste.languages(m) if not gaeste.accurate(c, compact)]
+        d["guestVersionLessAccurate"] = [v.lang for v in m.versions
+                                         if v.kind == gaeste.KIND and not gaeste.accurate(v.lang, gaeste.compact_model(v.model))]
         return d
 
     def editor_name(self) -> str:
@@ -773,6 +781,10 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/approve", p)
                 if m:
                     return self._json(app.approve(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/guest-summary", p)
+                if m:
+                    app.proc.request_guest_summary(m.group(1), str(b.get("lang") or ""))
+                    return self._json({})
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(keep|redact-preview|export-redacted)", p)
                 if m:
                     if m.group(2) == "keep":
@@ -858,7 +870,7 @@ def make_handler(app: App):
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
-                                    ("protocolOriginal", "protocol_original"),
+                                    ("protocolOriginal", "protocol_original"), ("guestSummary", "guest_summary"),
                                     ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),
                                     ("consentNote", "consent_note"), ("fachZiel", "fach_ziel"),
                                     ("gdtFolder", "gdt_folder"), ("gdtReceiver", "gdt_receiver"),

@@ -706,13 +706,17 @@ class ProcessingService : LifecycleService() {
 
     // ---------------------------------------------------------------- Weitere Fassungen
 
-    /** Standard-Fassungen aus den Einstellungen (Standard: keine) nach einer fertigen Verarbeitung einreihen. */
+    /** Standard-Fassungen aus den Einstellungen (Standard: keine) und Kurzfassungen für Gäste nach einer fertigen Verarbeitung einreihen. */
     private fun enqueueAutoVersions(id: String) {
         runCatching {
             val m = MeetingRepository.get(id) ?: return
             if (m.mode != ProtocolMode.ERGEBNIS || m.summary.isEmpty) return
+            // Kurzfassung für Gäste: automatisch nur mit Standard/Premium/Ultra, mit „kompakt“ nur auf Knopfdruck
+            val auto = AppSettings.state.value.guestSummary &&
+                de.protokollki.engine.GuestSummary.autoAllowed(ModelManager.state.value.set.id)
+            val guests = if (auto) de.protokollki.ui.screens.VersionsLogic.guestRequests(m) else emptyList()
             val reqs = de.protokollki.ui.screens.VersionsLogic.missing(m,
-                de.protokollki.data.VersionDefaults.requests(applicationContext))
+                de.protokollki.data.VersionDefaults.requests(applicationContext) + guests)
             if (reqs.isNotEmpty() && VersionJobs.queued(id, reqs)) queue.trySend(Job(id, false, reqs))
         }.onFailure { android.util.Log.w(TAG, "Standard-Fassungen nicht eingereiht: $it") }
     }
@@ -740,6 +744,7 @@ class ProcessingService : LifecycleService() {
         workTitle = tr("Weitere Fassung wird erstellt")
         var llm: LocalLlm? = null
         val stopped = { cancelled.get() || VersionJobs.isCancelled(id) }
+        val tVersions = System.currentTimeMillis()
         try {
             VersionJobs.progress(id, 0f, 1)
             val model: de.protokollki.engine.TextModel = when {
@@ -763,6 +768,9 @@ class ProcessingService : LifecycleService() {
                 versionProgress(id, f, if (step != null) trf("Weitere Fassung {0} von {1} …", step.first, step.second) else text)
                 !stopped()
             }
+            // Zeit je Auftrag (mit Laden des Sprachmodells), nur Arten und Sprachen, keine Inhalte
+            de.protokollki.engine.Timing.since("fassungen", tVersions,
+                "${out.size}/${reqs.size}: " + reqs.joinToString(",") { r -> r.kind + if (r.lang.isEmpty()) "" else ":" + r.lang })
             if (out.isNotEmpty()) {
                 MeetingRepository.update(id) { it.copy(versions = de.protokollki.engine.Versions.merge(it.versions, out)) }
                 AfterProcessing.finish(this, id)     // neue Fassungen: schwärzen (falls eingestellt) und belegen

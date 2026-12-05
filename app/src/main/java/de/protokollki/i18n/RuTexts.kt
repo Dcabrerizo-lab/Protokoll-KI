@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object RuTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1889).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.ru()); putAll(NotizTexts.ru()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.ru()); putAll(NotizTexts.ru()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Зафиксировать согласие",
@@ -1448,5 +1448,12 @@ internal object RuTexts {
         "Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku." to "Уже во время записи показывать, кто говорит (обученные голоса с именами). Предварительно – решающим является распознавание говорящих после «Готово». Расходует немного больше заряда.",
         "Verbessere Sprache bei Lärm …" to "Улучшаю речь при шуме …",
         "Verbessere Sprache bei Lärm … {0} %" to "Улучшаю речь при шуме … {0} %",
+        "Kurzfassung für Gäste in ihrer Sprache" to "Краткое изложение для гостей на их языке",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Maschinell übersetzt, vor Weitergabe prüfen. Mit dem Modellpaket „Kompakt“ nur auf Knopfdruck am Protokoll." to "Если на встрече с протоколом на немецком говорили и на других языках: дополнительно основные пункты, решения и задачи на каждом из этих языков. Машинный перевод, проверьте перед передачей. С пакетом моделей «Компактный» только по кнопке в протоколе.",
+        "Kurzfassung auf {0}" to "Краткое изложение: {0}",
+        "Kurzfassung auf {0} (ungenauer)" to "Краткое изложение: {0} (менее точно)",
+        "Kurzfassung in {0} erstellen" to "Создать краткое изложение: {0}",
+        "Kurzfassung in {0} erstellen (ungenauer)" to "Создать краткое изложение: {0} (менее точно)",
+        "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:" to "На встрече говорили и на других языках. Краткое изложение для гостей на их языке:",
     )
 }

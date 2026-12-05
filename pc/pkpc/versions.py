@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-from . import branchenarbeit
+from . import branchenarbeit, gaeste
 from .generator import Cancelled
 from .model import Meeting, MeetingVersion, Summary, TaskItem, Topic
 
@@ -46,7 +46,7 @@ RULE_KINDS = ("fristen", "risikohinweise", "icd_vorschlaege", "beschlusspruefung
 PERSON_KINDS = FACH_KINDS + ("sis", "teilhabeplan", "verlaufsbericht", "patientenbrief")
 # für Leser außerhalb des Gremiums: sensible Begriffe werden anonymisiert
 EXTERNAL_KINDS = ("mitgliederinfo",)
-KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") + FACH_KINDS \
+KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung", "gaeste") + FACH_KINDS \
     + BRANCH_LLM_KINDS + RULE_KINDS
 
 # ISO-Code -> deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen, siehe ASR_PARAKEET)
@@ -293,6 +293,9 @@ def requests_from_json(items, meeting_lang: str = "de") -> list[VersionRequest]:
             continue
         if r.kind == "uebersetzung" and (r.lang not in LANGUAGE_NAMES or r.lang == _base_lang(meeting_lang)):
             continue
+        # Kurzfassung für Gäste: Sprache der Gäste, die das Modell schreibt (auch die Besprechungssprache)
+        if r.kind == "gaeste" and not gaeste.offered(r.lang):
+            continue
         if r.lang and r.lang not in LANGUAGE_NAMES:
             r.lang = ""
         key = version_key(r.kind, r.role, r.lang or _base_lang(meeting_lang))
@@ -344,6 +347,7 @@ def label(v: MeetingVersion) -> str:
         "leichte_sprache": "Leichte Sprache",
         "meine_aufgaben": f"Aufgaben von {v.role}",
         "uebersetzung": language_name(v.lang),
+        "gaeste": f"Kurzfassung auf {language_name(v.lang)}",
     }.get(v.kind, v.kind)
 
 
@@ -876,6 +880,8 @@ def generate(m: Meeting, r: VersionRequest, llm, model_name: str = "", date: str
         return _new(m, r, lang, my_tasks_text(m, r.role, date), "")
     if r.kind == "uebersetzung":
         return translate(m, r, llm, model_name, progress)
+    if r.kind == "gaeste":
+        return gaeste.generate(m, r.lang, llm, model_name, date, progress)
     if r.kind in RULE_KINDS:
         text, tasks = branchenarbeit.generate_text(m, r.kind, r.role)
         return _new(m, r, lang, text, "", tasks=tasks)

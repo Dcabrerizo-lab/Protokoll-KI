@@ -83,7 +83,7 @@ jobs:
           - { name: "Sprachnotiz · Pflege · Android 14", api: 34, set: kompakt, cmd: "notiz.sh kompakt notiz_pflege" }
           - { name: "Modell Standard · Android 14", api: 34, set: standard, ram: 8192M, cmd: "scenarios.sh standard drei_personen vereinssitzung fallbesprechung" }
           - { name: "Englisch · Android 14", api: 34, set: kompakt, cmd: "scenarios.sh kompakt en_two_people en_three_people" }
-          - { name: "Weitere Sprachen · Polnisch · Türkisch · Android 14", api: 34, set: kompakt, fach: true, cmd: "scenarios.sh kompakt pl_dwie_osoby tr_iki_kisi" }
+          - { name: "Weitere Sprachen · Polnisch · Türkisch · Android 14", api: 34, set: kompakt, fach: true, cmd: "scenarios.sh kompakt pl_dwie_osoby tr_iki_kisi de_tr_wechsel" }
           - { name: "Android 9", api: 28, set: kompakt, cmd: "scenarios.sh kompakt drei_personen" }
           # Android 10 (Speicherzugriff neu) und 12 (Vordergrunddienste eingeschränkt): Abnahme – jede Version 9–15
           - { name: "Android 10", api: 29, set: kompakt, cmd: "scenarios.sh kompakt zwei_personen" }

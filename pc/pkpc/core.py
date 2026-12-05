@@ -36,6 +36,7 @@ def _same_language(a: str | None, b: str | None) -> bool:
 class Settings:
     language: str = "de"                                # Standard-Besprechungssprache: Sprachcode oder auto
     protocol_original: bool = False                     # andere Sprachen als de/en: Protokoll in der Originalsprache
+    guest_summary: bool = True                          # mehrsprachig mit deutschem Protokoll: Kurzfassung je Sprache der Gäste
     ui_language: str = "de"                             # Sprache der Oberfläche
     vocabulary: list[str] = field(default_factory=list)
     organization: str = ""
@@ -590,6 +591,7 @@ class Processor:
         self.cancelled = threading.Event()
         self.current: str | None = None
         self._llm = None
+        self.guest_requests: dict[str, list[str]] = {}   # Knopf „Kurzfassung in … erstellen“ (auch bei ausgeschalteter Einstellung)
         threading.Thread(target=self._worker, daemon=True).start()
 
     def model_set(self) -> catalog.ModelSet | None:
@@ -1099,12 +1101,45 @@ class Processor:
 
     versions_after_summary = True      # Hausserver: erst nach der Gegenprüfung (siehe HausProcessor)
 
+    def version_requests(self, mid: str) -> list:
+        """Erbetene weitere Fassungen (Paket vom Handy, Knopf am PC) und, wenn eingestellt, fehlende Kurzfassungen
+        für Gäste in ihrer Sprache (mehrsprachige Besprechung mit deutschem Protokoll)."""
+        from . import gaeste, versions
+        m = self.lib.get(mid)
+        reqs = versions.requests_from_json(self.lib.extra.get(mid, {}).get("versions"), self.language(mid))
+        if m is None or m.mode != "ERGEBNIS" or m.summary.is_empty:
+            return reqs
+        langs = list(self.guest_requests.get(mid, []))
+        ms = self.model_set()      # mit „kompakt“ nur auf Knopfdruck (Messung: Sinn oft falsch)
+        if self.settings.value.guest_summary and ms is not None and gaeste.auto_allowed(ms.id):
+            langs += gaeste.missing_languages(m)
+        have = {r.lang for r in reqs if r.kind == gaeste.KIND}
+        for lang in langs:
+            if gaeste.offered(lang) and lang not in have:
+                have.add(lang)
+                reqs.append(versions.VersionRequest(gaeste.KIND, "", lang))
+        return reqs
+
+    def request_guest_summary(self, mid: str, lang: str) -> None:
+        """Kurzfassung für Gäste in [lang] erzeugen (Knopf am fertigen Protokoll)."""
+        from . import gaeste
+        if not gaeste.offered(lang):
+            raise ValueError("Für diese Sprache gibt es keine Kurzfassung.")
+        m = self.lib.get(mid)
+        if m is None or m.status != "DONE" or not m.segments:
+            raise ValueError("Nur fertige Protokolle.")
+        self.guest_requests.setdefault(mid, [])
+        if lang not in self.guest_requests[mid]:
+            self.guest_requests[mid].append(lang)
+        self.enqueue_versions(mid)
+
     def make_versions(self, mid: str, s: catalog.ModelSet, llm=None) -> None:
-        """Weitere Fassungen, die das Handy im Paket erbeten hat (settings.versions). Ohne Anfrage: nichts."""
+        """Weitere Fassungen, die das Handy im Paket erbeten hat (settings.versions), und Kurzfassungen für Gäste.
+        Ohne Anfrage: nichts."""
         from . import versions
         from .generator import Cancelled
         m = self.lib.get(mid)
-        reqs = versions.requests_from_json(self.lib.extra.get(mid, {}).get("versions"), self.language(mid))
+        reqs = self.version_requests(mid)
         if not reqs or m is None or not m.segments or self.cancelled.is_set():
             return
         t_start = time.time()
@@ -1124,6 +1159,7 @@ class Processor:
             if own:
                 self._llm = None
                 llm.close()
+        self.guest_requests.pop(mid, None)
         self.lib.update(mid, lambda x: x.copy(versions=versions.merge(x.versions, new)))
         log.info("Weitere Fassungen: %(erbeten)d erbeten, %(erstellt)d erstellt, %(verworfen)d verworfen", stats)
         self._timing(mid, fassungen=round(time.time() - t_start, 1))

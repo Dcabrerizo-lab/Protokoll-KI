@@ -44,7 +44,7 @@ object Versions {
     val PERSON_KINDS = FACH_KINDS + listOf("sis", "teilhabeplan", "verlaufsbericht", "patientenbrief")
     /** Für Leser außerhalb des Gremiums: sensible Begriffe werden anonymisiert. */
     val EXTERNAL_KINDS = listOf("mitgliederinfo")
-    val KINDS = listOf("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") +
+    val KINDS = listOf("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung", GuestSummary.KIND) +
         FACH_KINDS + BRANCH_LLM_KINDS + RULE_KINDS
 
     /** ISO-Code → deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen). */
@@ -57,6 +57,7 @@ object Versions {
         "mt" to "Maltesisch", "ru" to "Russisch", "uk" to "Ukrainisch", "tr" to "Türkisch", "ar" to "Arabisch",
         "fa" to "Persisch", "ku" to "Kurdisch", "sq" to "Albanisch", "zh" to "Chinesisch", "ja" to "Japanisch",
         "ko" to "Koreanisch", "vi" to "Vietnamesisch", "hi" to "Hindi", "ur" to "Urdu", "he" to "Hebräisch",
+        "id" to "Indonesisch", "ka" to "Georgisch", "kk" to "Kasachisch", "sw" to "Suaheli", "ne" to "Nepalesisch",
     )
 
     const val SYSTEM = "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf " +
@@ -272,6 +273,8 @@ Zeilen:
             if (r.kind !in KINDS) continue
             if ((r.kind == "rolle" || r.kind == "meine_aufgaben") && r.role.isEmpty()) continue
             if (r.kind == "uebersetzung" && (r.lang !in LANGUAGE_NAMES || r.lang == baseLang(meetingLang))) continue
+            // Kurzfassung für Gäste: Sprache der Gäste, die das Modell schreibt (auch die Besprechungssprache)
+            if (r.kind == GuestSummary.KIND && !GuestSummary.offered(r.lang)) continue
             if (r.lang.isNotEmpty() && r.lang !in LANGUAGE_NAMES) r = r.copy(lang = "")
             val key = versionKey(r.kind, r.role, r.lang.ifEmpty { baseLang(meetingLang) })
             if (seen.add(key)) out += r
@@ -308,6 +311,7 @@ Zeilen:
         "leichte_sprache" -> "Leichte Sprache"
         "meine_aufgaben" -> "Aufgaben von ${v.role}"
         "uebersetzung" -> languageName(v.lang)
+        GuestSummary.KIND -> "Kurzfassung auf ${languageName(v.lang)}"
         else -> v.kind
     }
 
@@ -809,6 +813,7 @@ Zeilen:
         val lang = r.lang.ifEmpty { baseLang(m.lang.code) }
         if (r.kind == "meine_aufgaben") return newVersion(r, lang, myTasksText(m, r.role, date), "")
         if (r.kind == "uebersetzung") return translate(m, r, model, modelName, progress)
+        if (r.kind == GuestSummary.KIND) return GuestSummary.generate(m, r.lang, model, modelName, date, progress)
         if (r.kind in RULE_KINDS) {
             val (text, tasks) = Branchenarbeit.generateText(m, r.kind, r.role)
             return newVersion(r, lang, text, "", tasks = tasks)

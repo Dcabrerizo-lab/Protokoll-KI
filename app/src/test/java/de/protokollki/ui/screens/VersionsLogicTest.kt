@@ -77,9 +77,10 @@ class VersionsLogicTest {
         assertNull(VersionsLogic.request(m, "uebersetzung", lang = "xx"))
         assertNull(VersionsLogic.request(m, "unbekannt"))
         // Fachsystem-Entwürfe (Versions.FACH_KINDS) haben einen eigenen Einstieg (Fachsystem-Export),
-        // Branchen-Fassungen erscheinen nur für die gewählte Branche (VersionsLogic.branchKinds).
+        // Branchen-Fassungen erscheinen nur für die gewählte Branche (VersionsLogic.branchKinds),
+        // die Kurzfassung für Gäste über eigene Knöpfe je Sprache der Gäste.
         assertEquals(Versions.KINDS.toSet(), VersionsLogic.CREATE_KINDS.toSet() + Versions.FACH_KINDS +
-            Versions.BRANCH_LLM_KINDS + Versions.RULE_KINDS)
+            Versions.BRANCH_LLM_KINDS + Versions.RULE_KINDS + de.protokollki.engine.GuestSummary.KIND)
     }
 
     @Test
