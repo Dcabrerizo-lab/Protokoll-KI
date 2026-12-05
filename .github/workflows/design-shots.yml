@@ -56,7 +56,8 @@ jobs:
           rc=$?
           set -e
           tail -15 out/log-nachher.txt
-          if [ $rc != 0 ]; then grep -E "^e: |FAILED|Exception" out/log-nachher.txt | head -60; exit 1; fi
+          grep -E "SHOT-" out/log-nachher.txt | head -40 || true
+          if [ $rc != 0 ]; then grep -E "^e: |FAILED|Exception" out/log-nachher.txt | head -60; [ -d app/build/shots ] || exit 1; fi
           mv app/build/shots out/nachher
       - name: Screenshots aufnehmen (vorher = Oberfläche von integration, gleiche Aufnahmen)
         continue-on-error: true

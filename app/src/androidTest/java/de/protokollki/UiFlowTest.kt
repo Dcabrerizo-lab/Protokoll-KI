@@ -263,7 +263,7 @@ class UiFlowTest {
     @Test
     fun meeting_tabsSwitch_andSourceChipShowsQuote() {
         openMeeting(UI_AUDIO_TITLE)
-        composeRule.onNode(tab("Zusammenfassung")).assertIsSelected()
+        composeRule.onNode(tab("Protokoll")).assertIsSelected()
         waitFor(hasText("Überblick"))
 
         composeRule.onNode(tab("Transkript")).performClick()
@@ -274,8 +274,8 @@ class UiFlowTest {
         composeRule.onNode(tab("Aufgaben")).assertIsSelected()
         waitFor(hasText("0 von ${seed.audio.tasks.size} erledigt"))
 
-        composeRule.onNode(tab("Zusammenfassung")).performClick()
-        composeRule.onNode(tab("Zusammenfassung")).assertIsSelected()
+        composeRule.onNode(tab("Protokoll")).performClick()
+        composeRule.onNode(tab("Protokoll")).assertIsSelected()
 
         val chip = hasContentDescription("Quelle abspielen") and hasClickAction()
         scrollTo(chip)

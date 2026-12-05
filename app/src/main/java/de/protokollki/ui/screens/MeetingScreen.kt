@@ -874,10 +874,6 @@ private fun MeetingContent(
             if (hasContent) {
                 stickyHeader(key = "tabs") {
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        // gemeinsame Schriftgröße aller Reiter (verkleinert sich nur, wenn der längste nicht passt)
-                        val tabFont = remember(m.mode, m.importedFrom) {
-                            mutableStateOf(androidx.compose.ui.unit.TextUnit.Unspecified)
-                        }
                         PrimaryTabRow(
                             selectedTabIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
                             containerColor = MaterialTheme.colorScheme.background,
@@ -891,7 +887,8 @@ private fun MeetingContent(
                                             // verkleinert sich auf schmalen Handys / großer Schrift statt „Zusammenfas…“
                                             de.protokollki.ui.components.AutoShrinkText(
                                                 when (key) {
-                                                    TAB_SUMMARY -> tr("Zusammenfassung")
+                                                    // kurz, damit drei Reiter auch auf schmalen Handys lesbar bleiben
+                                                    TAB_SUMMARY -> tr("Protokoll")
                                                     TAB_TRANSCRIPT -> when {
                                                         m.importedFrom != null -> tr("Originaltext")
                                                         m.mode == ProtocolMode.WORT -> tr("Wortprotokoll")
@@ -900,7 +897,6 @@ private fun MeetingContent(
                                                     else -> tr("Aufgaben")
                                                 },
                                                 style = MaterialTheme.typography.titleSmall,
-                                                sharedSize = tabFont,
                                                 modifier = Modifier.weight(1f, fill = false),
                                             )
                                             if (key == TAB_TASKS && openTasks > 0) {

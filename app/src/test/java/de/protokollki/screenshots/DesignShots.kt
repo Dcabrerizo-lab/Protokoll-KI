@@ -89,9 +89,12 @@ class DesignShots(private val device: Device) {
         compose.setContent { ProtokollTheme(darkTheme = device.dark) { content() } }
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
-        if (runCatching { tap() }.isFailure) return
+        if (runCatching { tap() }.onFailure { println("SHOT-TAP $name: $it") }.isFailure) return
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
+        println("SHOT-ROOTS $name: " + compose.onAllNodes(isRoot()).fetchSemanticsNodes().size +
+            " Titel=" + compose.onAllNodes(androidx.compose.ui.test.hasText("Aufnahme & Protokoll")).fetchSemanticsNodes().size)
         // Blätter und Menüs liegen in eigenen Fenstern: das oberste Fenster aufnehmen
         val roots = compose.onAllNodes(isRoot())
         val n = roots.fetchSemanticsNodes().size
