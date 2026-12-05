@@ -97,6 +97,10 @@ info "[Live/Abschuss] Live-Fenster: $(adb shell "run-as $PKG cat files/meetings/
 try:
     d=json.loads(sys.stdin.read()); print([(round(w['start'],2), round(w['end'],2), round(w['gain'],3), len(w['words'])) for w in d['windows']])
 except Exception as e: print('unlesbar', e)")"
+# Verstärkungen der Live-Fenster (gerastert, siehe AudioLevel.rasterGain), für die Prüfung nach dem Neustart
+live_gains=$(adb shell "run-as $PKG cat files/meetings/$kid/live-words.json" 2>/dev/null | python3 -c "import json,sys
+try: print(' '.join(sorted({'%.3f' % w['gain'] for w in json.loads(sys.stdin.read())['windows']})))
+except Exception: print('')")
 if kill9_app; then pass "[Live/Abschuss] Prozess während der Live-Aufnahme per kill -9 beendet"; else fail "[Live/Abschuss] kill -9 nicht möglich"; fi
 start_app; sleep 8
 st=$(status_of "$kid")
@@ -110,8 +114,15 @@ if [ "$st" = DONE ]; then
   n=$(field_of "$kid" segments)
   if [ "${n:-0}" -gt 3 ]; then pass "[Live/Abschuss] nach Neustart fertig verarbeitet: $n Beiträge"; else fail "[Live/Abschuss] nur ${n:-0} Beiträge"; fi
   if [ "${lw:-0}" -gt 0 ]; then
+    # Die Verarbeitung übernimmt ein Live-Fenster nur bei exakt gleicher Verstärkung (LiveWords.gainMatches,
+    # sonst änderten sich einzelne Wörter). Sie wird über die ganze Aufnahme bestimmt; endet die Aufnahme
+    # durch den Abschuss früher, kann sie eine Rasterstufe neben der Live-Schätzung liegen (Lauf 47237592672:
+    # live 0,794, nach Abschuss bei 54 s 1,0). Dann ist die Neuerkennung richtig und kein Fehler.
+    final_gain=$(live_report 5 | grep -o 'Verstärkung [0-9.]*' | tail -1 | awk '{printf "%.3f", $2}')
     if live_report 5 | grep -qE "wiederverwendet [1-9][0-9]* von"; then pass "[Live/Abschuss] Live-Fenster von vor dem Abschuss übernommen"
-    else fail "[Live/Abschuss] Live-Fenster von vor dem Abschuss nicht übernommen ($(live_report 5 | tr '\n' ' '))"; fi
+    elif [ -n "$final_gain" ] && [ -n "$live_gains" ] && ! echo " $live_gains " | grep -q " $final_gain "; then
+      pass "[Live/Abschuss] Live-Fenster richtig neu erkannt: Verstärkung nach dem Abschuss $final_gain, live $live_gains"
+    else fail "[Live/Abschuss] Live-Fenster von vor dem Abschuss nicht übernommen (live ${live_gains:-?}; $(live_report 5 | tr '\n' ' '))"; fi
   fi
 else fail "[Live/Abschuss] Verarbeitung nach Abschuss: Status $st ($(error_of "$kid"))"; debug_log "Live-Abschuss"; fi
 

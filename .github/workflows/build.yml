@@ -114,14 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Nur eindeutig kaputte Links (404/403/410/401) färben rot; Überlastung (429, 5xx) wird mit
+      # wachsender Wartezeit wiederholt und bleibt sonst eine Warnung (huggingface drosselt CI-Abfragen).
       - name: Alle Download-Links erreichbar?
-        run: |
-          fail=0
-          for u in $(python3 scripts/model_urls.py | sort -u); do
-            info=$(curl -sIL -o /dev/null -w '%{http_code} %{size_download} %{url_effective}' "$u")
-            len=$(curl -sIL "$u" | grep -i '^content-length' | tail -1 | tr -d '\r' | awk '{print $2}')
-            code=${info%% *}
-            echo "$code  ${len:-?} bytes  $u"
-            if [ "$code" != "200" ]; then fail=1; fi
-          done
-          exit $fail
+        run: bash scripts/check_model_urls.sh
