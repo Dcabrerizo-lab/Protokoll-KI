@@ -40,23 +40,33 @@ class GuestSummaryTest {
                 spokenLanguages = c.getJSONArray("spokenLanguages").strings())
             assertEquals(c.toString(), c.getJSONArray("result").strings(), GuestSummary.languages(m))
         }
+        val lines = golden.getJSONArray("lines")
+        assertEquals((0 until lines.length()).map { lines.getJSONArray(it).let { l -> l.getString(0) to l.getString(1) } },
+            GuestSummary.lines(meeting))
         val prompts = golden.getJSONArray("prompts")
         for (i in 0 until prompts.length()) {
             val p = prompts.getJSONObject(i)
-            val (system, user) = GuestSummary.prompt(meeting, p.getString("lang"), date)
+            val (system, user) = GuestSummary.prompt(meeting, p.getString("lang"))
             assertEquals(p.getString("system"), system)
             assertEquals(p.getString("lang"), p.getString("user"), user)
         }
         val req = GuestSummary.required(meeting)
         assertEquals(golden.getJSONArray("required").strings(), req)
-        val source = Versions.protocolText(meeting, date)
+        val acc = golden.getJSONArray("accept")
+        for (i in 0 until acc.length()) {
+            val a = acc.getJSONObject(i)
+            assertEquals(a.toString(), a.getBoolean("ok"), GuestSummary.accept(a.getString("src"), a.getString("dst")))
+            assertEquals(a.toString(), a.getInt("german"), GuestSummary.germanWords(a.getString("dst")))
+        }
         val answers = golden.getJSONArray("answers")
         for (i in 0 until answers.length()) {
             val a = answers.getJSONObject(i)
-            val body = GuestSummary.clean(a.getString("raw"), source)
-            assertEquals(a.getString("clean"), body)
+            val got = GuestSummary.take(a.getString("raw"), GuestSummary.lines(meeting))
+            val exp = a.getJSONObject("accepted")
+            assertEquals(exp.keys().asSequence().associateWith { exp.getString(it) }, got)
+            val body = GuestSummary.body(meeting, "tr", got)
+            assertEquals(a.getString("body"), body)
             assertEquals(a.getJSONArray("missing").strings(), GuestSummary.missing(body, req))
-            assertEquals(a.getString("withTasks"), GuestSummary.withTaskList(body, meeting, "tr"))
             assertEquals(a.getString("composed"), GuestSummary.compose(meeting, "tr", body))
         }
         val h = golden.getJSONObject("headings")
@@ -66,23 +76,31 @@ class GuestSummaryTest {
     }
 
     @Test
-    fun completeAnswerKeptAndIncompleteRetriedThenTasksAppended() {
+    fun translatedLinesCheckedRetriedAndTasksKept() {
         val answers = golden.getJSONArray("answers")
         val good = Answers(answers.getJSONObject(0).getString("raw"))
         val v = GuestSummary.generate(meeting, "tr", good, "m", date)!!
-        assertEquals(listOf(0.2f), good.calls)
+        assertEquals(listOf(0.1f), good.calls)
         assertEquals(GuestSummary.KIND, v.kind)
         assertEquals("tr", v.lang)
-        assertTrue(v.text.startsWith("# Özet: Dienstplan Dezember"))
+        assertEquals(answers.getJSONObject(0).getString("composed"), v.text)
 
+        // auf Deutsch geblieben, erfundene Zahl, fehlende Zeilen: einmal nachgefragt, Aufgaben trotzdem vollständig
         val bad = Answers(answers.getJSONObject(1).getString("raw"))
         val w = GuestSummary.generate(meeting, "tr", bad, "m", date)!!
-        assertEquals(listOf(0.2f, 0.0f), bad.calls)         // einmal nachgefasst
+        assertEquals(listOf(0.1f, 0.0f), bad.calls)
+        assertEquals(answers.getJSONObject(1).getString("composed"), w.text)
         assertTrue(w.text.contains("Yılmaz Bey") && w.text.contains("02.12.2026") && w.text.contains("Anna Becker"))
+        assertFalse(w.text.contains("45") || w.text.contains("wurde"))
         assertTrue(GuestSummary.missing(w.text, GuestSummary.required(meeting)).isEmpty())
+        // zweiter Versuch ergänzt nur die fehlenden Zeilen
+        val mixed = Answers(answers.getJSONObject(1).getString("raw"), answers.getJSONObject(0).getString("raw"))
+        val x = GuestSummary.generate(meeting, "tr", mixed, "m", date)!!.text
+        assertTrue(x.contains("## Ana noktalar") && x.contains("## Kararlar") && x.contains("- Planı as – sorumlu: Yılmaz Bey"))
 
-        // Sprache, die das Modell nicht zuverlässig schreibt: keine Kurzfassung
+        // Sprache, die das Modell nicht zuverlässig schreibt: keine Kurzfassung; ohne Aufgaben und Kernpunkte: keine
         assertNull(GuestSummary.generate(meeting, "hu", good, "m", date))
+        assertNull(GuestSummary.generate(meeting.copy(tasks = emptyList()), "tr", Answers("   "), "m", date))
         assertFalse(GuestSummary.accurate("ar"))
     }
 

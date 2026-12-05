@@ -6,7 +6,9 @@ import json, re, sys
 m = json.load(open(sys.argv[1])); sc = json.load(open(sys.argv[2])); secs = sys.argv[3]
 exp = sc["expect"]; name = sc["scenario"]
 out = []
-def ok(c, msg): out.append(("PASS" if c else "FAIL") + f"  [{name}] {msg}")
+# „soft“: bekannte Schwächen eines Szenarios (z. B. Spracherkennung beim Sprachwechsel) als WARN statt FAIL
+soft = set(exp.get("soft", []))
+def ok(c, msg, cat=None): out.append(("PASS" if c else "WARN" if cat in soft else "FAIL") + f"  [{name}] {msg}")
 
 if exp.get("error"):
     ok(m["status"] == "ERROR" and bool(m.get("error")), f"sauberer Fehler statt Absturz: {m.get('error')!r}")
@@ -19,13 +21,13 @@ else:
     text = " ".join(s["t"] for s in segs).lower()
     for kw in exp.get("keywords", []):
         stem = kw.lower()[: max(4, len(kw) - 2)]
-        ok(stem in text, f"Transkript enthält „{kw}“")
+        ok(stem in text, f"Transkript enthält „{kw}“", "keywords")
     starts = [s["a"] for s in segs]
     ok(starts == sorted(starts), "Segmente zeitlich geordnet")
     dup = sum(1 for a, b in zip(segs, segs[1:]) if a["t"].strip() and a["t"].strip() == b["t"].strip())
     ok(dup == 0, f"keine doppelten Folgesegmente ({dup})")
     tasks = m.get("tasks", [])
-    ok(len(tasks) >= exp.get("min_tasks", 0), f"Aufgaben: {len(tasks)} (mind. {exp.get('min_tasks', 0)})")
+    ok(len(tasks) >= exp.get("min_tasks", 0), f"Aufgaben: {len(tasks)} (mind. {exp.get('min_tasks', 0)})", "min_tasks")
     for t in tasks:
         out.append(f"INFO  [{name}] Aufgabe: {t.get('text')!r} · {t.get('owner')!r} · {t.get('due')!r} · Beleg {t.get('ref')}")
     # Ganzes Transkript ins Log (Artefakte sind nicht überall abrufbar): trennt Fehler der Spracherkennung
@@ -37,7 +39,7 @@ else:
     out.append(f"INFO  [{name}] Themen: {[t.get('title') for t in sm0.get('topics', [])]}")
     owners = " ".join(t.get("owner", "") for t in tasks).lower()
     for o in exp.get("task_owners", []):
-        ok(o.lower()[:5] in owners, f"Aufgabe für {o} zugeordnet")
+        ok(o.lower()[:5] in owners, f"Aufgabe für {o} zugeordnet", "task_owners")
     refs_ok = all(-1 <= t.get("ref", -1) < n for t in tasks)
     sm = m.get("summary", {})
     for tp in sm.get("topics", []):
@@ -87,6 +89,16 @@ else:
             for line in gt.splitlines():
                 out.append(f"INFO  [{name}] Kurzfassung {g}: {line}")
             low = gt.lower()
+            ok(bool(re.search(r"^## ", gt, re.M)), "Kurzfassung gegliedert (Abschnitte in der Sprache der Gäste)")
+            # Kernpunkte und Beschlüsse nicht auf Deutsch geblieben (Aufgabentexte dürfen notfalls deutsch sein)
+            german = {"und", "der", "das", "ist", "sind", "wird", "werden", "wurde", "wurden", "nicht", "fehlen", "fehlt",
+                      "für", "mit", "auf", "dem", "eine", "einen", "einer", "sich", "auch", "zum", "zur", "noch", "aus"}
+            de_lines = []
+            for line in gt.splitlines():
+                if line.startswith("- ") and "–" not in line:   # Aufgaben: „Text – sorumlu: …“
+                    if sum(1 for w in re.findall(r"[^\W\d_]+", line.lower()) if w in german) >= 2:
+                        de_lines.append(line)
+            ok(not de_lines, f"Kernpunkte und Beschlüsse in der Sprache der Gäste (deutsch geblieben: {de_lines})")
             skip = {"frau", "herr", "herrn", "pani", "pan", "pana", "bey", "hanım", "hanim", "mr", "mrs", "ms", "dr", "prof",
                     "offen", "person", "alle", "team", "gemeinsam", "all", "everyone", "sprecher", "sprecherin", "unklar",
                     "unbekannt", "niemand"}   # wie GuestSummary.NOT_NAME

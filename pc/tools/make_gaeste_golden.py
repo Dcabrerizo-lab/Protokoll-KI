@@ -1,5 +1,5 @@
 """Erzeugt app/src/test/resources/gaeste_paritaet.json: Kurzfassung für Gäste (gaeste.py) – Sprachen der Gäste,
-Prompt, Pflichtangaben, Bereinigung, Prüfung und angehängte Aufgabenliste.
+Zeilen und Prompt der Übersetzung, Prüfung je Zeile, Pflichtangaben und fertiger Text.
 
 Beide Seiten (App-Unit-Test GuestSummaryTest und pc/tests/test_gaeste.py) vergleichen ihre Ausgabe mit dieser
 Datei. Nur nach einer gewollten Änderung neu erzeugen:
@@ -46,15 +46,31 @@ LANG_CASES = [
 ]
 
 ANSWERS = [
-    # vollständig
-    "## Ana noktalar\n- Aralık nöbet planı konuşuldu. [1]\n- Noel kutlaması 18.12. tarihinde.\n## Kararlar\n- Kutlama "
-    "toplantı salonunda.\n## Görevler\n- Planı tamamla ve as – sorumlu: Yılmaz Bey, son tarih: 02.12.2026\n- 2 gece nöbeti "
-    "al – sorumlu: Anna Becker, son tarih: açık\n- Herkesi davet et – sorumlu: Person 1, son tarih: açık",
-    # Name fehlt, erfundene Zahl
-    "```\n## Ana noktalar\n- Plan konuşuldu.\n- 45 kişi gelecek.\n## Görevler\n- Planı as – sorumlu: Anna, son tarih: "
-    "Çarşamba\n```",
+    # vollständig übersetzt
+    "K1: Aralık nöbet planı konuşuldu.\nK2: İkinci haftada iki gece nöbeti hâlâ boş.\nK3: Noel kutlaması 18.12. tarihinde.\n"
+    "B1: Kutlama toplantı salonunda yapılacak.\nA1: Nöbet planını tamamla ve as\nA2: 2 gece nöbetini üstlen\n"
+    "A3: Herkesi kutlamaya davet et",
+    # auf Deutsch geblieben, erfundene Zahl, Datum und Zahl fehlen, Zeilen fehlen
+    "```\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: İkinci haftada 45 kişi gelecek.\nK3: Noel kutlaması.\n"
+    "**A1:** Planı as\nA2: Nachtdienste übernehmen\n```",
     # leer
     "   ",
+]
+
+ACCEPT = [
+    ("Weihnachtsfeier am 18.12.", "Noel kutlaması 18.12. tarihinde."),
+    ("Weihnachtsfeier am 18.12.", "Noel kutlaması."),
+    ("Zwei Nachtdienste sind offen.", "Zwei Nachtdienste sind noch offen."),
+    ("Zwei Nachtdienste sind offen.", "Two night shifts are still open."),
+    ("Dienstplan aushängen", "Dienstplan aushängen"),
+    ("Plan bis Mittwoch aushängen", "Plan bis Mittwoch aushängen"),
+    ("Alle zur Feier einladen", "Invite Mr Smith to the party"),
+    ("Kosten von 300 Euro", "Koszt 300 euro"),
+    ("Kosten von 300 Euro", "Koszt 3000 euro"),
+    ("Die Feier findet statt.", "De viering vindt plaats, die is in de zaal."),
+    # so im Emulator beim freien Schreiben passiert: Überschrift auf Türkisch, Inhalt auf Deutsch
+    ("Der Plan wird bis Mittwoch ausgehängt.", "Der Plan wird bis Mittwoch ausgeschlossen."),
+    ("In der zweiten Woche fehlen zwei Nachtdienste.", "2 ana noktalar (Nachtdienste) fehlen in der zweiten Woche."),
 ]
 
 
@@ -66,17 +82,17 @@ def golden() -> dict:
         langs.append({**c, "result": G.languages(x)})
     prompts = []
     for lang in ("tr", "en", "ar"):
-        system, user = G.prompt(m, lang, DATE)
+        system, user = G.prompt(m, lang)
         prompts.append({"lang": lang, "system": system, "user": user})
-    from pkpc import versions as V
-    source = V.protocol_text(m, DATE)
-    req = G.required(m)
     answers = []
     for raw in ANSWERS:
-        body = G.clean(raw, source)
-        answers.append({"raw": raw, "clean": body, "missing": G.missing(body, req),
-                        "withTasks": G.with_task_list(body, m, "tr"), "composed": G.compose(m, "tr", body)})
-    return {"meeting": meeting_to_json(m), "date": DATE, "languages": langs, "prompts": prompts, "required": req,
+        got = G.take(raw, G.lines(m))
+        body = G.body(m, "tr", got)
+        answers.append({"raw": raw, "accepted": got, "body": body, "missing": G.missing(body, G.required(m)),
+                        "composed": G.compose(m, "tr", body)})
+    return {"meeting": meeting_to_json(m), "date": DATE, "languages": langs, "lines": [list(x) for x in G.lines(m)],
+            "prompts": prompts, "required": G.required(m),
+            "accept": [{"src": a, "dst": b, "ok": G.accept(a, b), "german": G.german_words(b)} for a, b in ACCEPT],
             "answers": answers, "headings": {k: G.heading(k) for k in ("tr", "en", "zh")},
             "offered": [c for c in ("en", "tr", "ar", "zh", "hu", "fa", "de") if G.offered(c)]}
 

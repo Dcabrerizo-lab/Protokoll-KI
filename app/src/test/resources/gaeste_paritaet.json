@@ -180,21 +180,51 @@
    ]
   }
  ],
+ "lines": [
+  [
+   "K1",
+   "Der Dienstplan für Dezember wurde besprochen."
+  ],
+  [
+   "K2",
+   "Zwei Nachtdienste in der zweiten Woche sind offen."
+  ],
+  [
+   "K3",
+   "Weihnachtsfeier am 18.12."
+  ],
+  [
+   "B1",
+   "Die Weihnachtsfeier findet im Konferenzraum statt."
+  ],
+  [
+   "A1",
+   "Dienstplan fertigstellen und aushängen"
+  ],
+  [
+   "A2",
+   "2 Nachtdienste übernehmen"
+  ],
+  [
+   "A3",
+   "Alle zur Feier einladen"
+  ]
+ ],
  "prompts": [
   {
    "lang": "tr",
-   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
-   "user": "Besprechung: Dienstplan Dezember\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Yılmaz Bey\n\nProtokoll:\nZusammenfassung: Der Dienstplan für Dezember wurde besprochen.\nThema: Dienstplan\n- Zwei Nachtdienste in der zweiten Woche sind offen. [1]\n- Weihnachtsfeier am 18.12. [2]\nBeschlüsse:\n- Die Weihnachtsfeier findet im Konferenzraum statt. [2]\nAufgaben:\n- Dienstplan fertigstellen und aushängen (verantwortlich: Yılmaz Bey, Frist: Mi., 02.12.2026) [2]\n- 2 Nachtdienste übernehmen (verantwortlich: Anna Becker, Frist: offen) [1]\n- Alle zur Feier einladen (verantwortlich: Person 1, Frist: offen) [2]\n\nSchreibe eine kurze Fassung dieses Protokolls auf Türkisch für Teilnehmende, die kein Deutsch sprechen.\nAufbau, Überschriften wörtlich übernehmen:\n## Ana noktalar\n3 bis 5 Stichpunkte mit \"- \": die wichtigsten Ergebnisse.\n## Kararlar\nje Beschluss ein Stichpunkt; ohne Beschlüsse den Abschnitt weglassen.\n## Görevler\nje Aufgabe ein Stichpunkt: Aufgabe – sorumlu: Name, son tarih: Frist.\nNamen von Personen, Zahlen und Datumsangaben unverändert aus dem Protokoll übernehmen.\nHöchstens 200 Wörter, alles auf Türkisch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   "system": "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+   "user": "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Türkisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: Zwei Nachtdienste in der zweiten Woche sind offen.\nK3: Weihnachtsfeier am 18.12.\nB1: Die Weihnachtsfeier findet im Konferenzraum statt.\nA1: Dienstplan fertigstellen und aushängen\nA2: 2 Nachtdienste übernehmen\nA3: Alle zur Feier einladen"
   },
   {
    "lang": "en",
-   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
-   "user": "Besprechung: Dienstplan Dezember\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Yılmaz Bey\n\nProtokoll:\nZusammenfassung: Der Dienstplan für Dezember wurde besprochen.\nThema: Dienstplan\n- Zwei Nachtdienste in der zweiten Woche sind offen. [1]\n- Weihnachtsfeier am 18.12. [2]\nBeschlüsse:\n- Die Weihnachtsfeier findet im Konferenzraum statt. [2]\nAufgaben:\n- Dienstplan fertigstellen und aushängen (verantwortlich: Yılmaz Bey, Frist: Mi., 02.12.2026) [2]\n- 2 Nachtdienste übernehmen (verantwortlich: Anna Becker, Frist: offen) [1]\n- Alle zur Feier einladen (verantwortlich: Person 1, Frist: offen) [2]\n\nSchreibe eine kurze Fassung dieses Protokolls auf Englisch für Teilnehmende, die kein Deutsch sprechen.\nAufbau, Überschriften wörtlich übernehmen:\n## Key points\n3 bis 5 Stichpunkte mit \"- \": die wichtigsten Ergebnisse.\n## Decisions\nje Beschluss ein Stichpunkt; ohne Beschlüsse den Abschnitt weglassen.\n## Tasks\nje Aufgabe ein Stichpunkt: Aufgabe – responsible: Name, due: Frist.\nNamen von Personen, Zahlen und Datumsangaben unverändert aus dem Protokoll übernehmen.\nHöchstens 200 Wörter, alles auf Englisch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   "system": "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+   "user": "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Englisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: Zwei Nachtdienste in der zweiten Woche sind offen.\nK3: Weihnachtsfeier am 18.12.\nB1: Die Weihnachtsfeier findet im Konferenzraum statt.\nA1: Dienstplan fertigstellen und aushängen\nA2: 2 Nachtdienste übernehmen\nA3: Alle zur Feier einladen"
   },
   {
    "lang": "ar",
-   "system": "Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder Tatsachen. Was nicht im Material steht, lässt du weg.",
-   "user": "Besprechung: Dienstplan Dezember\nDatum: Montag, 23.11.2026\nTeilnehmende: Anna Becker, Yılmaz Bey\n\nProtokoll:\nZusammenfassung: Der Dienstplan für Dezember wurde besprochen.\nThema: Dienstplan\n- Zwei Nachtdienste in der zweiten Woche sind offen. [1]\n- Weihnachtsfeier am 18.12. [2]\nBeschlüsse:\n- Die Weihnachtsfeier findet im Konferenzraum statt. [2]\nAufgaben:\n- Dienstplan fertigstellen und aushängen (verantwortlich: Yılmaz Bey, Frist: Mi., 02.12.2026) [2]\n- 2 Nachtdienste übernehmen (verantwortlich: Anna Becker, Frist: offen) [1]\n- Alle zur Feier einladen (verantwortlich: Person 1, Frist: offen) [2]\n\nSchreibe eine kurze Fassung dieses Protokolls auf Arabisch für Teilnehmende, die kein Deutsch sprechen.\nAufbau, Überschriften wörtlich übernehmen:\n## النقاط الرئيسية\n3 bis 5 Stichpunkte mit \"- \": die wichtigsten Ergebnisse.\n## القرارات\nje Beschluss ein Stichpunkt; ohne Beschlüsse den Abschnitt weglassen.\n## المهام\nje Aufgabe ein Stichpunkt: Aufgabe – المسؤول: Name, الموعد النهائي: Frist.\nNamen von Personen, Zahlen und Datumsangaben unverändert aus dem Protokoll übernehmen.\nHöchstens 200 Wörter, alles auf Arabisch.\nWichtig: Verwende nur Namen, Zahlen, Termine und Tatsachen, die im Material stehen. Erfinde nichts dazu. Keine Zeilennummern in eckigen Klammern. Gib nur den fertigen Text aus, ohne Vorbemerkung."
+   "system": "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+   "user": "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Arabisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: Zwei Nachtdienste in der zweiten Woche sind offen.\nK3: Weihnachtsfeier am 18.12.\nB1: Die Weihnachtsfeier findet im Konferenzraum statt.\nA1: Dienstplan fertigstellen und aushängen\nA2: 2 Nachtdienste übernehmen\nA3: Alle zur Feier einladen"
   }
  ],
  "required": [
@@ -204,38 +234,111 @@
   "Becker",
   "2"
  ],
- "answers": [
+ "accept": [
   {
-   "raw": "## Ana noktalar\n- Aralık nöbet planı konuşuldu. [1]\n- Noel kutlaması 18.12. tarihinde.\n## Kararlar\n- Kutlama toplantı salonunda.\n## Görevler\n- Planı tamamla ve as – sorumlu: Yılmaz Bey, son tarih: 02.12.2026\n- 2 gece nöbeti al – sorumlu: Anna Becker, son tarih: açık\n- Herkesi davet et – sorumlu: Person 1, son tarih: açık",
-   "clean": "## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- Noel kutlaması 18.12. tarihinde.\n## Kararlar\n- Kutlama toplantı salonunda.\n## Görevler\n- Planı tamamla ve as – sorumlu: Yılmaz Bey, son tarih: 02.12.2026\n- 2 gece nöbeti al – sorumlu: Anna Becker, son tarih: açık\n- Herkesi davet et – sorumlu: Person 1, son tarih: açık",
-   "missing": [],
-   "withTasks": "## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- Noel kutlaması 18.12. tarihinde.\n## Kararlar\n- Kutlama toplantı salonunda.\n\n## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
-   "composed": "# Özet: Dienstplan Dezember\n\n## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- Noel kutlaması 18.12. tarihinde.\n## Kararlar\n- Kutlama toplantı salonunda.\n## Görevler\n- Planı tamamla ve as – sorumlu: Yılmaz Bey, son tarih: 02.12.2026\n- 2 gece nöbeti al – sorumlu: Anna Becker, son tarih: açık\n- Herkesi davet et – sorumlu: Person 1, son tarih: açık"
+   "src": "Weihnachtsfeier am 18.12.",
+   "dst": "Noel kutlaması 18.12. tarihinde.",
+   "ok": true,
+   "german": 0
   },
   {
-   "raw": "```\n## Ana noktalar\n- Plan konuşuldu.\n- 45 kişi gelecek.\n## Görevler\n- Planı as – sorumlu: Anna, son tarih: Çarşamba\n```",
-   "clean": "## Ana noktalar\n- Plan konuşuldu.\n## Görevler\n- Planı as – sorumlu: Anna, son tarih: Çarşamba",
-   "missing": [
-    "Yılmaz",
-    "02.12.2026",
-    "Becker",
-    "2"
-   ],
-   "withTasks": "## Ana noktalar\n- Plan konuşuldu.\n\n## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
-   "composed": "# Özet: Dienstplan Dezember\n\n## Ana noktalar\n- Plan konuşuldu.\n## Görevler\n- Planı as – sorumlu: Anna, son tarih: Çarşamba"
+   "src": "Weihnachtsfeier am 18.12.",
+   "dst": "Noel kutlaması.",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Zwei Nachtdienste sind offen.",
+   "dst": "Zwei Nachtdienste sind noch offen.",
+   "ok": false,
+   "german": 2
+  },
+  {
+   "src": "Zwei Nachtdienste sind offen.",
+   "dst": "Two night shifts are still open.",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Dienstplan aushängen",
+   "dst": "Dienstplan aushängen",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Plan bis Mittwoch aushängen",
+   "dst": "Plan bis Mittwoch aushängen",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Alle zur Feier einladen",
+   "dst": "Invite Mr Smith to the party",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Kosten von 300 Euro",
+   "dst": "Koszt 300 euro",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Kosten von 300 Euro",
+   "dst": "Koszt 3000 euro",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Die Feier findet statt.",
+   "dst": "De viering vindt plaats, die is in de zaal.",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Der Plan wird bis Mittwoch ausgehängt.",
+   "dst": "Der Plan wird bis Mittwoch ausgeschlossen.",
+   "ok": false,
+   "german": 2
+  },
+  {
+   "src": "In der zweiten Woche fehlen zwei Nachtdienste.",
+   "dst": "2 ana noktalar (Nachtdienste) fehlen in der zweiten Woche.",
+   "ok": false,
+   "german": 2
+  }
+ ],
+ "answers": [
+  {
+   "raw": "K1: Aralık nöbet planı konuşuldu.\nK2: İkinci haftada iki gece nöbeti hâlâ boş.\nK3: Noel kutlaması 18.12. tarihinde.\nB1: Kutlama toplantı salonunda yapılacak.\nA1: Nöbet planını tamamla ve as\nA2: 2 gece nöbetini üstlen\nA3: Herkesi kutlamaya davet et",
+   "accepted": {
+    "K1": "Aralık nöbet planı konuşuldu.",
+    "K2": "İkinci haftada iki gece nöbeti hâlâ boş.",
+    "K3": "Noel kutlaması 18.12. tarihinde.",
+    "B1": "Kutlama toplantı salonunda yapılacak.",
+    "A1": "Nöbet planını tamamla ve as",
+    "A2": "2 gece nöbetini üstlen",
+    "A3": "Herkesi kutlamaya davet et"
+   },
+   "body": "## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- İkinci haftada iki gece nöbeti hâlâ boş.\n- Noel kutlaması 18.12. tarihinde.\n\n## Kararlar\n- Kutlama toplantı salonunda yapılacak.\n\n## Görevler\n- Nöbet planını tamamla ve as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 gece nöbetini üstlen – sorumlu: Anna Becker, son tarih: açık\n- Herkesi kutlamaya davet et – sorumlu: Person 1, son tarih: açık",
+   "missing": [],
+   "composed": "# Özet: Dienstplan Dezember\n\n## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- İkinci haftada iki gece nöbeti hâlâ boş.\n- Noel kutlaması 18.12. tarihinde.\n\n## Kararlar\n- Kutlama toplantı salonunda yapılacak.\n\n## Görevler\n- Nöbet planını tamamla ve as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 gece nöbetini üstlen – sorumlu: Anna Becker, son tarih: açık\n- Herkesi kutlamaya davet et – sorumlu: Person 1, son tarih: açık"
+  },
+  {
+   "raw": "```\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: İkinci haftada 45 kişi gelecek.\nK3: Noel kutlaması.\n**A1:** Planı as\nA2: Nachtdienste übernehmen\n```",
+   "accepted": {
+    "A1": "Planı as"
+   },
+   "body": "## Görevler\n- Planı as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
+   "missing": [],
+   "composed": "# Özet: Dienstplan Dezember\n\n## Görevler\n- Planı as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık"
   },
   {
    "raw": "   ",
-   "clean": "",
-   "missing": [
-    "Yılmaz",
-    "02.12.2026",
-    "Anna",
-    "Becker",
-    "2"
-   ],
-   "withTasks": "## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
-   "composed": "# Özet: Dienstplan Dezember\n\n"
+   "accepted": {},
+   "body": "## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
+   "missing": [],
+   "composed": "# Özet: Dienstplan Dezember\n\n## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık"
   }
  ],
  "headings": {

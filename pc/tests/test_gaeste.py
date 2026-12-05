@@ -30,16 +30,22 @@ def test_golden_is_current():
     assert GOLDEN == json.loads(json.dumps(TOOL.golden(), ensure_ascii=False))
 
 
-def test_generate_retries_and_appends_tasks():
+def test_generate_retries_and_keeps_tasks():
     m = meeting_from_json(GOLDEN["meeting"])
     good = Answers(GOLDEN["answers"][0]["raw"])
     v = G.generate(m, "tr", good, "m", GOLDEN["date"])
-    assert good.calls == [0.2] and v.kind == "gaeste" and v.text.startswith("# Özet: Dienstplan Dezember")
+    assert good.calls == [0.1] and v.kind == "gaeste" and v.text == GOLDEN["answers"][0]["composed"]
+    # Deutsch, erfundene Zahl, fehlende Zeilen: einmal nachgefragt, Aufgaben trotzdem vollständig
     bad = Answers(GOLDEN["answers"][1]["raw"])
     w = G.generate(m, "tr", bad, "m", GOLDEN["date"])
-    assert bad.calls == [0.2, 0.0]
-    assert not G.missing(w.text, G.required(m))
+    assert bad.calls == [0.1, 0.0] and w.text == GOLDEN["answers"][1]["composed"]
+    assert not G.missing(w.text, G.required(m)) and "45" not in w.text and "wurde" not in w.text
+    # zweiter Versuch ergänzt nur die fehlenden Zeilen
+    mixed = Answers(GOLDEN["answers"][1]["raw"], GOLDEN["answers"][0]["raw"])
+    x = G.generate(m, "tr", mixed, "m", GOLDEN["date"]).text
+    assert "## Ana noktalar" in x and "## Kararlar" in x and "- Planı as – sorumlu: Yılmaz Bey" in x
     assert G.generate(m, "hu", good, "m", GOLDEN["date"]) is None
+    assert G.generate(m.copy(tasks=[]), "tr", Answers("   "), "m", GOLDEN["date"]) is None
 
 
 def test_versions_request_label_export(tmp_path):

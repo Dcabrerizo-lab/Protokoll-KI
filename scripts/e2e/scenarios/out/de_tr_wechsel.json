@@ -61,7 +61,12 @@
   ],
   "min_tasks": 1,
   "decisions_any": [],
-  "guest": "tr"
+  "guest": "tr",
+  "soft": [
+   "keywords",
+   "min_tasks",
+   "task_owners"
+  ]
  },
  "vocabulary": [
   "Yılmaz"

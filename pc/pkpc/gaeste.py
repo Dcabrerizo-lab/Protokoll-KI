@@ -2,9 +2,11 @@
 
 Bei Besprechungen mit deutschem Protokoll, in denen (auch) eine andere Sprache gesprochen wurde, entsteht aus
 dem fertigen deutschen Ergebnisprotokoll (nicht aus dem Transkript) eine kurze Fassung je Sprache der Gäste:
-Kernpunkte, Beschlüsse, Aufgaben mit Verantwortlichen und Fristen. Gespeichert als weitere Fassung
-(versions.py, Art KIND). Alle Namen, Daten und Zahlen aus den Aufgaben müssen vorkommen; sonst wird einmal
-nachgefasst und dann die Aufgabenliste regelbasiert angehängt. Wortgleich mit der App geprüft über
+Kernpunkte, Beschlüsse, Aufgaben mit Verantwortlichen und Fristen. Das Sprachmodell übersetzt dazu Zeile für
+Zeile (Kennungen wie bei der Fassung „Übersetzung“); jede Zeile wird geprüft (Zahlen und Daten vollständig, keine
+neuen Namen oder Zahlen, nicht auf Deutsch geblieben), Fehlendes einmal nachgefragt. Verantwortliche und Fristen
+kommen unverändert aus dem Protokoll, so stehen alle Namen und Daten der Aufgaben sicher in der Kurzfassung.
+Gespeichert als weitere Fassung (versions.py, Art KIND). Wortgleich mit der App geprüft über
 app/src/test/resources/gaeste_paritaet.json (tools/make_gaeste_golden.py).
 """
 from __future__ import annotations
@@ -17,7 +19,6 @@ from dataclasses import dataclass
 from .model import Meeting, MeetingVersion
 
 KIND = "gaeste"
-MAX_TOKENS = 600
 RELIABLE = ("en", "fr", "es", "it", "nl", "pt", "pl", "tr")        # schreibt das Sprachmodell zuverlässig
 LESS_ACCURATE = ("ru", "uk", "cs", "ro", "ar", "id", "vi", "zh")   # angeboten, als „ungenauer“ gekennzeichnet
 
@@ -84,30 +85,72 @@ def missing_languages(m: Meeting) -> list[str]:
     return [lang for lang in languages(m) if not any(v.kind == KIND and v.lang == lang for v in m.versions)]
 
 
-def prompt(m: Meeting, lang: str, date: str) -> tuple[str, str]:
+MAX_KEY_POINTS = 5
+MAX_DECISIONS = 5
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
+def lines(m: Meeting) -> list[tuple[str, str]]:
+    """Deutsche Zeilen zum Übersetzen, aus dem fertigen Protokoll: K = Kernpunkte (Überblick, dann Themenpunkte),
+    B = Beschlüsse, A = Aufgaben. Verantwortliche und Fristen werden nicht übersetzt."""
+    s = m.summary
+    key: list[str] = []
+    for x in [p.strip() for p in _SENTENCE.split(s.overview.strip())][:2] + [p.strip() for t in s.topics for p in t.points]:
+        if x and x not in key and len(key) < MAX_KEY_POINTS:
+            key.append(x)
+    out = [(f"K{i + 1}", x) for i, x in enumerate(key)]
+    out += [(f"B{i + 1}", d.strip()) for i, d in enumerate([d for d in s.decisions if d.strip()][:MAX_DECISIONS])]
+    out += [(f"A{i + 1}", t.text.strip()) for i, t in enumerate(m.tasks)]
+    return out
+
+
+def prompt(m: Meeting, lang: str) -> tuple[str, str]:
+    """Zeilenweise Übersetzung mit Kennungen (wie die Fassung „Übersetzung“): kleine Modelle halten so Sprache,
+    Aufbau und Namen besser ein als beim freien Schreiben."""
     from . import versions as V
-    w = WORDS[lang]
-    name = V.language_name(lang)
-    rules = (f"Schreibe eine kurze Fassung dieses Protokolls auf {name} für Teilnehmende, die kein Deutsch sprechen.\n"
-             "Aufbau, Überschriften wörtlich übernehmen:\n"
-             f"## {w.key_points}\n"
-             '3 bis 5 Stichpunkte mit "- ": die wichtigsten Ergebnisse.\n'
-             f"## {w.decisions}\n"
-             "je Beschluss ein Stichpunkt; ohne Beschlüsse den Abschnitt weglassen.\n"
-             f"## {w.tasks}\n"
-             f"je Aufgabe ein Stichpunkt: Aufgabe – {w.owner}: Name, {w.due}: Frist.\n"
-             "Namen von Personen, Zahlen und Datumsangaben unverändert aus dem Protokoll übernehmen.\n"
-             f"Höchstens 200 Wörter, alles auf {name}.\n"
-             f"{V.GROUND_RULE}")
-    return V.SYSTEM, V.protocol_text(m, date) + "\n\n" + rules
+    return V.translate_prompt(lines(m), "de", lang)
 
 
 _LETTERS = re.compile(r"[^\W\d_]+")
 _NUMBER = re.compile(r"[0-9]+")
 _DATE = re.compile(r"[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}")
+# typisch deutsche Wörter, die es in den Zielsprachen nicht gibt (nicht „die“, „den“, „des“, „bis“: nl, fr, id)
+_GERMAN = {"und", "der", "das", "ist", "sind", "wird", "werden", "wurde", "wurden", "nicht", "fehlen", "fehlt", "für",
+           "mit", "auf", "dem", "eine", "einen", "einer", "sich", "auch", "zum", "zur", "vom", "beim", "über", "soll",
+           "sollen", "muss", "bitte", "noch", "aus"}
 _NOT_NAME = {"frau", "herr", "herrn", "pani", "pan", "pana", "bey", "hanım", "hanim", "mr", "mrs", "ms", "dr", "prof",
              "offen", "person", "alle", "team", "gemeinsam", "all", "everyone", "sprecher", "sprecherin", "unklar",
              "unbekannt", "niemand"}
+
+
+def german_words(text: str) -> int:
+    return sum(1 for w in _LETTERS.findall(text.lower()) if w in _GERMAN)
+
+
+def accept(src: str, dst: str) -> bool:
+    """Übersetzte Zeile übernehmen? Keine neuen Namen oder Zahlen, alle Zahlen und Daten der Vorlage dabei,
+    nicht auf Deutsch geblieben (zwei typisch deutsche Wörter) und nicht unverändert abgeschrieben."""
+    from . import versions as V
+    d = dst.strip()
+    if not d or not V.check_translated_line(src, d):
+        return False
+    if any(not re.search(rf"(?<![0-9]){n}(?![0-9])", d) for n in _NUMBER.findall(src)):
+        return False
+    if german_words(d) >= 2:
+        return False
+    return not (d.lower() == src.strip().lower() and len(_LETTERS.findall(src)) >= 2)
+
+
+def take(raw: str, todo: list[tuple[str, str]]) -> dict[str, str]:
+    """Antwort des Modells → geprüfte Zeilen je Kennung (Hervorhebungen wie „**A1:** …“ entfernt)."""
+    from . import versions as V
+    src = dict(todo)
+    out = {}
+    for k, x in V.parse_translation(raw, list(src)).items():
+        x = x.strip().strip("*_").strip()
+        if accept(src[k], x):
+            out[k] = x
+    return out
 
 
 def required(m: Meeting) -> list[str]:
@@ -140,62 +183,50 @@ def missing(text: str, req: list[str]) -> list[str]:
     return out
 
 
-def clean(raw: str, source: str) -> str:
-    """Antwort bereinigen; Zeilen mit Zahlen, die nicht im Protokoll stehen (außer 1 bis 12), fallen weg."""
-    from . import versions as V
-    _, nums = V.source_index(source)
-    keep = [line for line in V.clean_output(raw).split("\n")
-            if all(int(n) in nums or int(n) <= 12 for n in _NUMBER.findall(line) if len(n) <= 9)]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(keep)).strip()
-
-
-def with_task_list(body: str, m: Meeting, lang: str) -> str:
-    """Aufgabenabschnitt des Modells durch die Aufgabenliste aus dem Protokoll ersetzen."""
+def body(m: Meeting, lang: str, tr: dict[str, str]) -> str:
+    """Kurzfassung aus den übernommenen Zeilen: Kernpunkte und Beschlüsse nur übersetzt (Deutsch fällt weg),
+    Aufgaben vollständig mit Verantwortlichen und Fristen wie im Protokoll (Text notfalls auf Deutsch)."""
     w = WORDS[lang]
-    kept, skip = [], False
-    for line in body.split("\n"):
-        t = line.strip()
-        if t.startswith("#"):
-            skip = t.lstrip("#").strip().lower() == w.tasks.lower()
-        if not skip:
-            kept.append(line)
-    base = "\n".join(kept).strip()
-    if not m.tasks:
-        return base
+    keys = [k for k, _ in lines(m)]
+    parts = []
+    kp = [tr[k] for k in keys if k.startswith("K") and k in tr]
+    if kp:
+        parts.append(f"## {w.key_points}\n" + "\n".join(f"- {x}" for x in kp))
+    dec = [tr[k] for k in keys if k.startswith("B") and k in tr]
+    if dec:
+        parts.append(f"## {w.decisions}\n" + "\n".join(f"- {x}" for x in dec))
+    if m.tasks:
+        def v(s: str) -> str:
+            return w.open if not s.strip() or s.strip().lower() == "offen" else s.strip()
+        parts.append(f"## {w.tasks}\n" + "\n".join(
+            f"- {tr.get(f'A{i + 1}', t.text.strip())} – {w.owner}: {v(t.owner)}, {w.due}: {v(t.due)}"
+            for i, t in enumerate(m.tasks)))
+    return "\n\n".join(parts)
 
-    def v(s: str) -> str:
-        return w.open if not s.strip() or s.strip().lower() == "offen" else s.strip()
-    lst = "\n".join(f"- {t.text.strip()} – {w.owner}: {v(t.owner)}, {w.due}: {v(t.due)}" for t in m.tasks)
-    return (base + "\n\n" if base else "") + f"## {w.tasks}\n" + lst
 
-
-def compose(m: Meeting, lang: str, body: str) -> str:
-    return f"# {WORDS[lang].title}: {m.title.strip() or 'Besprechung'}\n\n" + body.strip()
+def compose(m: Meeting, lang: str, text: str) -> str:
+    return f"# {WORDS[lang].title}: {m.title.strip() or 'Besprechung'}\n\n" + text.strip()
 
 
 def generate(m: Meeting, lang: str, llm, model_name: str = "", date: str | None = None, progress=None) -> MeetingVersion | None:
+    """Kurzfassung erzeugen; None, wenn die Sprache nicht angeboten wird oder weder Kernpunkte noch Aufgaben
+    entstehen. Zeilen, die die Prüfung nicht bestehen, werden einmal nachgefragt."""
     from . import versions as V
     if not offered(lang):
         return None
-    date = date or V.date_text(m.created_at)
-    system, user = prompt(m, lang, date)
-    source = V.protocol_text(m, date)
-    req = required(m)
-    best, best_missing = None, 10 ** 9
-    for temp in (0.2, 0.0):
-        body = clean(llm.complete(system, user, MAX_TOKENS, temp, None, progress), source)
-        if not body.strip():
-            continue
-        miss = len(missing(body, req))
-        if miss == 0:
-            return _version(lang, compose(m, lang, body), model_name)
-        if miss < best_missing:
-            best, best_missing = body, miss
-    if best is None:
-        if not m.tasks:
-            return None
-        best = ""
-    return _version(lang, compose(m, lang, with_task_list(best, m, lang)), model_name)
+    src = dict(lines(m))
+    tr: dict[str, str] = {}
+    for temp in (0.1, 0.0):
+        todo = [(k, v) for k, v in src.items() if k not in tr]
+        if not todo:
+            break
+        system, user = V.translate_prompt(todo, "de", lang)
+        chars = sum(len(v) for _, v in todo)
+        raw = llm.complete(system, user, min(max(256, llm.context_size // 2), chars // 2 + 300), temp, None, progress)
+        tr.update(take(raw, todo))
+    if not m.tasks and not any(k.startswith("K") for k in tr):
+        return None
+    return _version(lang, compose(m, lang, body(m, lang, tr)), model_name)
 
 
 def _version(lang: str, text: str, model: str) -> MeetingVersion:
