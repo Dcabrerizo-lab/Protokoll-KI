@@ -39,3 +39,10 @@ class LocalLlm {
 
 class Holder<T>(val value: T)
 object VoiceProfiles { class P(val name: String); val profiles = Holder(listOf<P>()) }
+
+/** Host-Ersatz für engine/Timing.kt (dort android.util.Log): Messzeilen nur auf stderr. */
+object Timing {
+    fun report(step: String, text: String) { System.err.println("PKREPORT $step: $text") }
+    fun since(step: String, startMs: Long, extra: String = "") =
+        report(step, "${(System.currentTimeMillis() - startMs) / 1000.0} s" + if (extra.isEmpty()) "" else ", $extra")
+}
