@@ -314,11 +314,10 @@
    "out": [
     "Wir besprechen heute Frau Haller aus Zimmer zwölf. Herr Kraus, wie ist der Stand?",
     "Frau Haller hat seit letzter Woche einen Dekubitus. Ich bin Anna Lorenz von der Station.",
-    "Dann besprechen wir Frau Haller wieder in zwei Wochen. Herr Kraus, informieren Sie bitte Doktor Nowak.",
+    "Dann besprechen wir Frau Haller wieder in zwei Wochen. Herr Krauss, informieren Sie bitte Doktor Nowak.",
     "Mein Name ist Jansen. Frau Lorenz, bestellen Sie bitte die Matratze. Herrn Kraus' Bericht kommt morgen."
    ],
    "map": {
-    "Krauss": "Kraus",
     "Maller": "Haller"
    }
   },
@@ -396,13 +395,11 @@
    ],
    "known": [],
    "out": [
-    "Frau Schmidt sagt ja.",
+    "Frau Schmitt sagt ja.",
     "Frau Schmidt sagt nein.",
     "Frau Schmidt kommt."
    ],
-   "map": {
-    "Schmitt": "Schmidt"
-   }
+   "map": {}
   },
   {
    "texts": [
@@ -463,6 +460,70 @@
    "map": {
     "Wagener": "Wagner"
    }
+  },
+  {
+   "texts": [
+    "Frau Meyer kommt.",
+    "Frau Meyer bleibt.",
+    "Frau Meyer geht.",
+    "Frau Meier ruft an."
+   ],
+   "known": [],
+   "out": [
+    "Frau Meyer kommt.",
+    "Frau Meyer bleibt.",
+    "Frau Meyer geht.",
+    "Frau Meier ruft an."
+   ],
+   "map": {}
+  },
+  {
+   "texts": [
+    "Frau Meyer kommt.",
+    "Frau Meyer bleibt.",
+    "Frau Meier ruft an."
+   ],
+   "known": [
+    "Meier"
+   ],
+   "out": [
+    "Frau Meier kommt.",
+    "Frau Meier bleibt.",
+    "Frau Meier ruft an."
+   ],
+   "map": {
+    "Meyer": "Meier"
+   }
+  },
+  {
+   "texts": [
+    "Herr Maier kommt.",
+    "Herr Mayer geht.",
+    "Herr Mayer bleibt."
+   ],
+   "known": [],
+   "out": [
+    "Herr Maier kommt.",
+    "Herr Mayer geht.",
+    "Herr Mayer bleibt."
+   ],
+   "map": {}
+  },
+  {
+   "texts": [
+    "Frau Hallerr kommt.",
+    "Frau Haller geht.",
+    "Frau Haller bleibt.",
+    "Frau Hallerr ruft."
+   ],
+   "known": [],
+   "out": [
+    "Frau Hallerr kommt.",
+    "Frau Haller geht.",
+    "Frau Haller bleibt.",
+    "Frau Hallerr ruft."
+   ],
+   "map": {}
   }
  ],
  "fixText": [

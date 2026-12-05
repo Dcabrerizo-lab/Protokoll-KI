@@ -28,7 +28,7 @@ object NameCanon {
         "und", "oder", "bitte", "danke", "sie", "ihr", "ihre", "mit", "von", "aus", "die", "der", "das", "den",
         "person", "sprecher", "sprecherin", "teilnehmer", "teilnehmerin",
     )
-    /** Verbreitete Nachnamen (normiert): entscheiden nur bei gleich häufigen Schreibweisen. */
+    /** Verbreitete Nachnamen (normiert): entscheiden bei gleich häufigen Schreibweisen und werden nie überstimmt. */
     internal val COMMON = setOf(
         "müller", "schmidt", "schneider", "fischer", "weber", "meyer", "wagner", "becker", "schulz", "hoffmann",
         "schäfer", "koch", "bauer", "richter", "klein", "wolf", "schröder", "neumann", "schwarz", "zimmermann",
@@ -48,6 +48,7 @@ object NameCanon {
         "petersen", "jensen", "nielsen", "fiedler", "marx", "funk", "dittrich", "mertens", "kern", "heinz", "heinze",
         "stephan", "busch", "hübner", "kunz", "kunze", "riedel", "behrens", "stahl", "hein", "michel", "bock",
         "ebert", "krug", "martens", "wendt", "seifert", "götz", "kirchner", "sander", "frey", "ritter", "wenzel",
+        "schultz", "wegner", "naumann", "schröter", "kayser", "schaefer", "schäffer", "krauss",
         "paul", "lenz", "herzog", "heller", "beyer", "schütz", "kraft", "schreiner", "hermann",
     )
     private val PLACEHOLDER = Regex("^(offen|alle|team|niemand|unklar|person \\d+|sprecher(in)? \\d+|speaker \\d+|open|all)$",
@@ -167,9 +168,10 @@ object NameCanon {
             if (vKnown) continue
             val cb = count[best] ?: 0
             val cv = count[v] ?: 0
-            // gleich häufig: nur zu einem verbreiteten Nachnamen („Barand“ → „Brandt“)
-            val more = cb > cv || (cb == cv && norm(best) in COMMON && norm(v) !in COMMON)
-            if (!bKnown && !(more && cv <= 2)) continue
+            // deutlich seltener (mind. halb so oft); gleich häufig nur zu einem verbreiteten Nachnamen
+            // („Barand“ → „Brandt“); ein verbreiteter Nachname bleibt stehen (Meier/Meyer: nur bekannte Namen)
+            val more = cb >= 2 * cv || (cb == cv && norm(best) in COMMON && norm(v) !in COMMON)
+            if (!bKnown && (norm(v) in COMMON || !(more && cv <= 2))) continue
             out[v] = best
         }
         for (k in out.keys.toList()) {
