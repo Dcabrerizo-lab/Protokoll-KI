@@ -109,7 +109,7 @@ fun LazyListScope.summaryItems(
         item(key = "sumEmpty") {
             EmptyState(
                 icon = Icons.Filled.AutoAwesome,
-                title = if (m.isBusy) tr("Protokoll wird erstellt …") else tr("Noch keine Zusammenfassung"),
+                title = if (m.isBusy) tr("Protokoll wird erstellt …") else tr("Noch kein Protokoll"),
                 message = when {
                     m.isBusy -> tr("Die KI arbeitet gerade offline auf Ihrem Gerät. Das Ergebnis erscheint hier automatisch.")
                     m.segments.isEmpty() -> tr("Sobald das Transkript fertig ist, entsteht hier das Ergebnisprotokoll mit Themen, Beschlüssen und offenen Punkten.")
@@ -121,7 +121,7 @@ fun LazyListScope.summaryItems(
                             FilledTonalButton(onClick = onGenerate) {
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text(tr("Zusammenfassung erstellen"))
+                                Text(tr("Protokoll erstellen"))
                             }
                             if (onEdit != null) {
                                 TextButton(onClick = { onEdit(EditRequest.Overview) }) { Text(tr("Selbst schreiben")) }
@@ -544,7 +544,7 @@ private fun SegmentRow(
             Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Filled.Bookmark,
-                contentDescription = "Während der Aufnahme markiert",
+                contentDescription = tr("Während der Aufnahme markiert"),
                 tint = WarningAmber,
                 modifier = Modifier.padding(top = 2.dp).size(18.dp),
             )

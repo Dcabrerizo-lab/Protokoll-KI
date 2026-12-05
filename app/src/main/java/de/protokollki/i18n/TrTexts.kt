@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object TrTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.tr()); putAll(NotizTexts.tr()); putAll(VorschauTexts.tr()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.tr()); putAll(NotizTexts.tr()); putAll(VertriebTexts.tr()); putAll(VorschauTexts.tr()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Onayı kaydet",
@@ -511,7 +511,7 @@ internal object TrTexts {
         "Diesen Text gleich vorlesen:" to "Birazdan bu metni yüksek sesle okuyun:",
         "Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät." to "Ses öğretmek için uygulamanın mikrofona erişmesi gerekir. Kayıt bu cihazda kalır.",
         "App-Einstellungen öffnen" to "Uygulama ayarlarını aç",
-        "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand." to "Sessiz ortam, akıllı telefon normal konuşma mesafesinde.",
+        "Ruhige Umgebung, Handy in normalem Gesprächsabstand." to "Sessiz ortam, akıllı telefon normal konuşma mesafesinde.",
         "Stimmprofil wird erstellt …" to "Ses profili oluşturuluyor …",
         "Stimme von {0} gespeichert" to "{0} adlı kişinin sesi kaydedildi",
         "{0} wird in neuen Besprechungen automatisch erkannt." to "{0} yeni toplantılarda otomatik tanınacak.",
@@ -820,7 +820,7 @@ internal object TrTexts {
         "Minimieren" to "Küçült",
         "Neue Aufnahme" to "Yeni kayıt",
         "Nur auf diesem Gerät" to "Yalnızca bu cihazda",
-        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden." to "İpucu: akıllı telefonu katılımcıların ortasına koyun.",
+        "Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden." to "İpucu: akıllı telefonu katılımcıların ortasına koyun.",
         "Fortsetzen" to "Devam et",
         "Aufnahme verwerfen?" to "Kayıt atılsın mı?",
         "Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden." to "Şimdiye kadarki kayıt silinecek ve geri getirilemez.",
@@ -839,7 +839,7 @@ internal object TrTexts {
         "Überspringen" to "Atla",
         "Los geht's" to "Başlayalım",
         "Besprechung aufnehmen.\nProtokoll erhalten." to "Toplantıyı kaydedin.\nTutanağı alın.",
-        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone." to "Konuşmacılı transkript, özet veya kelimesi kelimesine tutanak ve görev listesi – doğrudan akıllı telefonunuzda otomatik olarak oluşturulur.",
+        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy." to "Konuşmacılı transkript, özet veya kelimesi kelimesine tutanak ve görev listesi – doğrudan akıllı telefonunuzda otomatik olarak oluşturulur.",
         "100 % offline" to "%100 çevrimdışı",
         "Ihre Gespräche verlassen nie das Gerät." to "Konuşmalarınız cihazdan asla çıkmaz.",
         "So funktioniert's" to "Nasıl çalışır",

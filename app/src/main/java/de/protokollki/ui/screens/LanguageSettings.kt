@@ -214,8 +214,9 @@ private fun LanguagePackRow(settings: SettingsState) {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(8.dp))
+            val wifiGuard = de.protokollki.ui.components.rememberWifiGuard(de.protokollki.engine.ModelCatalog.fach.bytes)
             OutlinedButton(
-                onClick = { DownloadService.startFach(context) },
+                onClick = { wifiGuard { DownloadService.startFach(context) } },
                 modifier = Modifier.fillMaxWidth().testTag("languagePackDownload"),
             ) { Text(trf("Sprachpaket laden ({0} MB, einmalig, WLAN empfohlen)", mb)) }
         }

@@ -175,6 +175,7 @@ data class Meeting(
     val highlights: List<Float> = emptyList(),      // während der Aufnahme markierte Stellen (Sekunden ab Beginn)
     val notes: List<MeetingNote> = emptyList(),     // Notizen und Fotos zu Stellen der Besprechung
     val phoneCall: Boolean = false,                 // Telefonat (Lautsprecher-Aufnahme oder importierte Anrufaufnahme)
+    val sourceKey: String = "",                     // Fingerabdruck der importierten Datei (doppelter Import, AudioImporter)
     val versions: List<MeetingVersion> = emptyList(),   // weitere Fassungen (engine/Versions.kt)
     val approval: Approval = Approval(),            // Freigabe und Unterschriften (data/Approval.kt)
     val history: List<HistoryEntry> = emptyList(),  // Versionsverlauf (data/History.kt)
@@ -289,6 +290,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     put("highlights", JSONArray().also { a -> highlights.forEach { a.put(it.toDouble()) } })
     put("notes", notesToJson(notes))
     put("phoneCall", phoneCall)
+    if (sourceKey.isNotEmpty()) put("sourceKey", sourceKey)
     put("followUps", JSONArray().also { a ->
         followUps.forEach {
             a.put(JSONObject().put("taskId", it.taskId).put("meetingId", it.meetingId)
@@ -439,6 +441,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         },
         notes = notesFromJson(o.optJSONArray("notes")),
         phoneCall = o.optBoolean("phoneCall", false),
+        sourceKey = o.optString("sourceKey", ""),
         versions = (o.optJSONArray("versions") ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { versionFromJson(it, o.getString("id")) } }
         },

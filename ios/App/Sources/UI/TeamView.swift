@@ -137,7 +137,7 @@ struct TeamDetail: View {
     @ViewBuilder var protocols: some View {
         let list = (session?.records(kind: "protocol") ?? []).sorted { ($0.1["date"]?.intValue ?? 0) > ($1.1["date"]?.intValue ?? 0) }
         Section {
-            if list.isEmpty { Text("Noch keine Protokolle geteilt. Öffne ein Protokoll und wähle „Ins Team geben“.").foregroundStyle(.secondary) }
+            if list.isEmpty { Text("Noch keine Protokolle geteilt. Öffnen Sie ein Protokoll und wählen Sie „Ins Team geben“.").foregroundStyle(.secondary) }
             ForEach(list, id: \.0) { rid, v in
                 NavigationLink { TeamProtocolView(record: v) } label: {
                     VStack(alignment: .leading, spacing: 3) {

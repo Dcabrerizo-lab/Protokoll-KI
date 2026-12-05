@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -495,31 +496,41 @@ private fun shareMany(context: Context, files: List<java.io.File>, subject: Stri
 @Composable
 fun NoteHomeEntry(onNote: () -> Unit, onFolders: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
+    // Ab 150 % Schrift: „Ordner“ unter den Text, Titel und Erklärung dürfen umbrechen (vorher „Noti…“ / „Einfach sprec…“)
+    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val folders: @Composable () -> Unit = {
+        de.protokollki.ui.components.HeaderPill(Icons.Filled.Folder, tr("Ordner"), onClick = onFolders,
+            modifier = Modifier.testTag("homeFolders"))
+    }
     Surface(
         onClick = onNote,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
         color = cs.primaryContainer,
         modifier = modifier.fillMaxWidth().testTag("homeNote"),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primary),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.KeyboardVoice, contentDescription = null, tint = cs.onPrimary) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr("Notiz einsprechen"), style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tr("Einfach sprechen: was beobachtet, was getan, was abgesprochen wurde."),
-                    style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primary),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.KeyboardVoice, contentDescription = null, tint = cs.onPrimary) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Notiz einsprechen"), style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer,
+                        fontWeight = FontWeight.SemiBold, maxLines = if (big) 3 else 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("Einfach sprechen: was beobachtet, was getan, was abgesprochen wurde."),
+                        style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f),
+                        maxLines = if (big) 6 else 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (!big) {
+                    Spacer(Modifier.width(8.dp))
+                    folders()
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            de.protokollki.ui.components.HeaderPill(Icons.Filled.Folder, tr("Ordner"), onClick = onFolders,
-                modifier = Modifier.testTag("homeFolders"))
+            if (big) {
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { folders() }
+            }
         }
     }
 }

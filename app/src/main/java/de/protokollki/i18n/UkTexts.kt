@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object UkTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.uk()); putAll(NotizTexts.uk()); putAll(VorschauTexts.uk()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()); putAll(DesignTexts.uk()); putAll(NotizTexts.uk()); putAll(VertriebTexts.uk()); putAll(VorschauTexts.uk()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Зафіксувати згоду",
@@ -511,7 +511,7 @@ internal object UkTexts {
         "Diesen Text gleich vorlesen:" to "Зараз прочитайте цей текст уголос:",
         "Für das Einlernen braucht die App Zugriff auf das Mikrofon. Die Aufnahme bleibt auf diesem Gerät." to "Щоб запам'ятати голос, застосунку потрібен доступ до мікрофона. Запис залишається на цьому пристрої.",
         "App-Einstellungen öffnen" to "Відкрити налаштування застосунку",
-        "Ruhige Umgebung, Smartphone in normalem Gesprächsabstand." to "Тихе місце, смартфон на звичайній відстані для розмови.",
+        "Ruhige Umgebung, Handy in normalem Gesprächsabstand." to "Тихе місце, смартфон на звичайній відстані для розмови.",
         "Stimmprofil wird erstellt …" to "Створюється голосовий профіль …",
         "Stimme von {0} gespeichert" to "Голос {0} збережено",
         "{0} wird in neuen Besprechungen automatisch erkannt." to "{0} автоматично впізнаватиметься в нових зустрічах.",
@@ -820,7 +820,7 @@ internal object UkTexts {
         "Minimieren" to "Згорнути",
         "Neue Aufnahme" to "Новий запис",
         "Nur auf diesem Gerät" to "Лише на цьому пристрої",
-        "Tipp: Legen Sie das Smartphone mittig zwischen die Teilnehmenden." to "Порада: покладіть смартфон посередині між учасниками.",
+        "Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden." to "Порада: покладіть смартфон посередині між учасниками.",
         "Fortsetzen" to "Продовжити",
         "Aufnahme verwerfen?" to "Видалити запис?",
         "Die bisherige Aufnahme wird gelöscht und kann nicht wiederhergestellt werden." to "Зроблений запис буде видалено без можливості відновлення.",
@@ -839,7 +839,7 @@ internal object UkTexts {
         "Überspringen" to "Пропустити",
         "Los geht's" to "Почнімо",
         "Besprechung aufnehmen.\nProtokoll erhalten." to "Запишіть зустріч.\nОтримайте протокол.",
-        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone." to "Транскрипт із мовцями, підсумок або дослівний протокол і список завдань – створюється автоматично просто на вашому смартфоні.",
+        "Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy." to "Транскрипт із мовцями, підсумок або дослівний протокол і список завдань – створюється автоматично просто на вашому смартфоні.",
         "100 % offline" to "100 % офлайн",
         "Ihre Gespräche verlassen nie das Gerät." to "Ваші розмови ніколи не залишають пристрій.",
         "So funktioniert's" to "Як це працює",

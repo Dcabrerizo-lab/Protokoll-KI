@@ -82,13 +82,12 @@ object AppLock {
         }
         if (!isAvailable(activity)) {
             _locked.value = false
-            onFail("Keine Displaysperre eingerichtet. Bitte in den Android-Einstellungen eine PIN, " +
-                "ein Muster oder einen Fingerabdruck einrichten, damit die App-Sperre wirkt.")
+            onFail(de.protokollki.i18n.tr("Keine Displaysperre eingerichtet. Bitte in den Android-Einstellungen eine PIN, ein Muster oder einen Fingerabdruck einrichten, damit die App-Sperre wirkt."))
             return
         }
         val builder = BiometricPrompt.Builder(activity)
-            .setTitle("Protokoll KI entsperren")
-            .setSubtitle("Mit Fingerabdruck, Gesicht oder Geräte-PIN")
+            .setTitle(de.protokollki.i18n.tr("Protokoll KI entsperren"))
+            .setSubtitle(de.protokollki.i18n.tr("Mit Fingerabdruck, Gesicht oder Geräte-PIN"))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             builder.setAllowedAuthenticators(AUTHENTICATORS)
         } else {
@@ -117,7 +116,7 @@ object AppLock {
             builder.build().authenticate(signal, activity.mainExecutor, callback)
         } catch (e: Exception) {
             cancel = null
-            onFail("Entsperren nicht möglich: ${e.message ?: e.javaClass.simpleName}")
+            onFail(de.protokollki.i18n.tr("Entsperren nicht möglich.") + " " + de.protokollki.i18n.tr("Bitte die App neu öffnen."))
         }
     }
 
@@ -130,10 +129,10 @@ object AppLock {
 
     private fun errorMessage(code: Int, raw: CharSequence?): String = when (code) {
         BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
-        BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> "Entsperren abgebrochen."
-        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT -> "Zu viele Versuche. Bitte kurz warten und erneut versuchen."
-        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> "Biometrie gesperrt. Bitte mit Geräte-PIN entsperren."
-        BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT -> "Zeit abgelaufen. Bitte erneut versuchen."
-        else -> raw?.toString()?.takeIf { it.isNotBlank() } ?: "Entsperren fehlgeschlagen."
+        BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> de.protokollki.i18n.tr("Entsperren abgebrochen.")
+        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT -> de.protokollki.i18n.tr("Zu viele Versuche. Bitte kurz warten und erneut versuchen.")
+        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> de.protokollki.i18n.tr("Fingerabdruck und Gesichtserkennung sind gesperrt. Bitte mit der Geräte-PIN entsperren.")
+        BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT -> de.protokollki.i18n.tr("Zeit abgelaufen. Bitte erneut versuchen.")
+        else -> raw?.toString()?.takeIf { it.isNotBlank() } ?: de.protokollki.i18n.tr("Entsperren fehlgeschlagen.")
     }
 }

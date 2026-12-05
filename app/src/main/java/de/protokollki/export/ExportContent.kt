@@ -160,9 +160,16 @@ internal fun sanitizeFileName(title: String): String {
         .replace(Regex("\\s+"), " ")
         .trim()
         .trim('.', ' ', '_')
-    val cut = if (cleaned.length > 80) cleaned.substring(0, 80).trim() else cleaned
-    return cut.ifBlank { "Protokoll" }
+    // nicht mitten in einem Emoji (Ersatzzeichenpaar) abschneiden
+    val end = if (cleaned.length > 80 && Character.isHighSurrogate(cleaned[79])) 79 else 80
+    val cut = (if (cleaned.length > 80) cleaned.substring(0, end).trim() else cleaned).trimEnd('.', ' ')
+    // Unter Windows reservierte Namen (CON, NUL, COM1 …) lassen sich dort nicht speichern
+    val safe = if (cut.substringBefore('.').uppercase() in WINDOWS_RESERVED) cut + "_" else cut
+    return safe.ifBlank { "Protokoll" }
 }
+
+private val WINDOWS_RESERVED = setOf("CON", "PRN", "AUX", "NUL") +
+    (1..9).flatMap { listOf("COM$it", "LPT$it") }
 
 internal fun taskRows(m: Meeting, lang: Lang = Lang.DE): List<List<String>> = m.tasks.mapIndexed { i, t ->
     listOf(

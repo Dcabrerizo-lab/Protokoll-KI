@@ -113,6 +113,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isUnspecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.Meeting
@@ -534,9 +535,12 @@ private fun HomeTopBar(
         Column(Modifier.weight(1f)) {
             Text(tr("Protokoll KI"), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // FlowRow: bei großer Schrift brach „Keine Besprechungen“ sonst silbenweise neben dem Etikett um
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 OfflineBadge(label = tr("Offline · privat"))
-                Spacer(Modifier.width(8.dp))
                 Text(
                     when (count) {
                         0 -> tr("Keine Besprechungen")
@@ -938,13 +942,36 @@ private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, mo
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(2.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Beschriftung wächst höchstens bis 130 % mit; passt sie trotzdem nicht in die Breite, nur das Symbol
+        // (der Name bleibt für Bedienungshilfen erhalten). Vorher bei 200 %: „Importi“, „Einstell“.
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+        val cap = fs.coerceAtMost(1.3f) / fs
+        val base = MaterialTheme.typography.labelSmall
+        val style = base.copy(
+            fontSize = if (base.fontSize.isUnspecified) base.fontSize else base.fontSize * cap,
+            lineHeight = if (base.lineHeight.isUnspecified) base.lineHeight else base.lineHeight * cap,
         )
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val maxPx = constraints.maxWidth
+            val fits = remember(label, style, maxPx) {
+                measurer.measure(label, style, maxLines = 1, softWrap = false).size.width <= maxPx
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(if (fits) 24.dp else 30.dp))
+                if (fits) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        label,
+                        style = style,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
     }
 }
 

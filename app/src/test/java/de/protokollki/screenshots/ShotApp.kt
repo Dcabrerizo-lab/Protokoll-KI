@@ -33,5 +33,6 @@ class ShotApp : Application() {
         runCatching { de.protokollki.transfer.HouseServer.init(this) }
         runCatching { de.protokollki.transfer.HouseConnect.init(this) }
         runCatching { de.protokollki.engine.VoiceProfiles.init(this) }
+        runCatching { de.protokollki.team.TeamRepository.init(this) }
     }
 }

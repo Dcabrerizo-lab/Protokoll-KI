@@ -187,6 +187,7 @@ const TOKEN = "__TOKEN__";
 // ---------------------------------------------------------------- Sprache der Oberfläche
 // Deutsch ist Standard. Bei Englisch werden feste Texte nach jedem Zeichnen ersetzt (Text, title, placeholder).
 const EN = {
+  "Heute": "Today", "Gestern": "Yesterday",
   "Aufnehmen": "Record", "Datei öffnen": "Open file", "Offline · bleibt auf diesem PC": "Offline · stays on this PC",
   "Alle Aufnahmen und Protokolle bleiben auf diesem PC.": "All recordings and minutes stay on this PC.",
   "Einstellungen": "Settings", "für Windows": "for Windows", "Loslassen zum Übernehmen": "Drop to import",
@@ -204,7 +205,7 @@ const EN = {
   "Keine Besprechung passt zum Filter": "No meeting matches the filter", "Schlagworte:": "Tags:", "Schlagworte": "Tags",
   "Schlagworte zum Ordnen und Filtern": "Tags for organising and filtering",
   "Zum Ordnen und Filtern, z. B. Fall, Team, Projekt oder Gremium. Mehrere mit Komma trennen.": "For organising and filtering, e.g. case, team, project or committee. Separate several with commas.",
-  "Noch keine Besprechungen.": "No meetings yet.", "Nimm etwas auf oder ziehe eine Datei hierher.": "Record something or drag a file here.",
+  "Noch keine Besprechungen.": "No meetings yet.", "Nehmen Sie etwas auf oder ziehen Sie eine Datei hierher.": "Record something or drag a file here.",
   "Abbrechen": "Cancel", "Ignorieren": "Ignore", "Übernehmen": "Import", "Neue Aufnahme vom Handy gefunden": "New recording from the phone found",
   "KI wird eingerichtet …": "Setting up the AI …", "Anhalten": "Pause", "Einmalig: KI einrichten": "One-time: set up the AI",
   "Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.": "One time only. After that Protokoll KI works completely without internet.",
@@ -225,7 +226,7 @@ const EN = {
   "Zusammenfassung, Themen, Beschlüsse, offene Punkte und Aufgaben.": "Summary, topics, decisions, open points and tasks.",
   "Protokoll entsteht …": "Creating minutes …", "Wartet auf Verarbeitung …": "Waiting for processing …",
   "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
-  "Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
+  "Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
   "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Besprochene Themen": "Topics discussed",
   "Beschlüsse": "Decisions", "Notizen und Fotos": "Notes and photos", "Markierte Stellen": "Marked passages", "Foto": "Photo", "Notiz": "Note", "Bei der Aufnahme markiert": "Marked during recording", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
   "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
@@ -261,7 +262,13 @@ const EN = {
   "Die Datei konnte nicht übernommen werden.": "The file could not be imported.", "Übertragung fehlgeschlagen.": "Transfer failed.",
   "Aufnahme vom Handy übernommen.": "Recording from the phone imported.", "Fertiges Protokoll übernommen.": "Finished minutes imported.",
   "Übernommen. Jetzt Vorlage wählen und „Protokoll erstellen“.": "Imported. Now choose a template and “Create minutes”.",
-  "Fertig": "Done", "Fehler": "Error", "Besprechung": "Meeting", "🎙️ am PC aufgenommen": "🎙️ recorded on the PC", "📱 vom Handy": "📱 from the phone",
+  "Fertig": "Done", "Fehler": "Error",
+  "Keine Verbindung zu Protokoll KI. Läuft das Programm noch? Bitte neu starten.": "No connection to Protokoll KI. Is the program still running? Please restart it.",
+  "Nicht gefunden – vielleicht inzwischen gelöscht. Bitte die Liste neu laden.": "Not found – it may have been deleted. Please reload the list.",
+  "Kein Zugriff. Bitte Protokoll KI schließen und neu starten.": "No access. Please close and restart Protokoll KI.",
+  "Zu dieser Besprechung gibt es keine Aufnahme (mehr).": "There is no (longer a) recording for this meeting.",
+  "Dieses Paket ist unbekannt. Bitte die Seite neu laden.": "This package is unknown. Please reload the page.",
+  "Übertragung fehlgeschlagen. Läuft Protokoll KI noch? Bitte erneut versuchen.": "Transfer failed. Is Protokoll KI still running? Please try again.", "Besprechung": "Meeting", "🎙️ am PC aufgenommen": "🎙️ recorded on the PC", "📱 vom Handy": "📱 from the phone",
   "Das Protokoll wird auf dem Prozessor erstellt.": "The minutes are created on the processor.",
   "Das Protokoll wird auf der Grafikkarte erstellt (schnell).": "The minutes are created on the graphics card (fast).",
   "„empfohlen“ ist die schnellste Einstellung bei bester Qualität für diesen PC.": "“recommended” is the fastest setting with the best quality for this PC.",
@@ -284,7 +291,7 @@ const EN = {
     "Record Teams, Zoom, Google Meet, Webex or phone calls on the PC – no bot joins the meeting. Your voice comes from the microphone, the others' from the speakers or headset.",
   "Mikrofon (ich)": "Microphone (me)", "Systemton (die anderen)": "System sound (the others)",
   "Mikrofon": "Microphone", "Systemton": "System sound", "Dein Name im Protokoll": "Your name in the minutes",
-  "Alles, was über das Mikrofon kommt, wird dir zugeordnet.": "Everything from the microphone is attributed to you.",
+  "Alles, was über das Mikrofon kommt, wird Ihnen zugeordnet.": "Everything from the microphone is attributed to you.",
   "Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.": "Please inform all participants beforehand and ask for their consent.",
   "Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“":
     "Secretly recording private conversations is a criminal offence in Germany (§ 201 StGB) and not permitted under the GDPR. Easiest at the start: “I am recording for the minutes, is that OK for everyone?”",
@@ -426,22 +433,35 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const COLORS = ["#4F46E5","#0F766E","#C2410C","#BE185D","#0369A1","#7E22CE","#15803D","#A16207"];
 
+// Kurzmeldungen des Servers (technisch, englisch) → verständlicher Text mit Handlungsanweisung
+const SERVER_ERRORS = {
+  "not found": "Nicht gefunden – vielleicht inzwischen gelöscht. Bitte die Liste neu laden.",
+  "forbidden": "Kein Zugriff. Bitte Protokoll KI schließen und neu starten.",
+  "no audio": "Zu dieser Besprechung gibt es keine Aufnahme (mehr).",
+  "unbekanntes Paket": "Dieses Paket ist unbekannt. Bitte die Seite neu laden.",
+};
 async function api(path, body) {
   const opt = {headers: {"X-Token": TOKEN}};
   if (body !== undefined) { opt.method = "POST"; opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
-  const r = await fetch(path, opt);
+  let r;
+  try { r = await fetch(path, opt); }
+  catch (e) { throw new Error(T("Keine Verbindung zu Protokoll KI. Läuft das Programm noch? Bitte neu starten.")); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "Fehler");
+  if (!r.ok) { const m = j.error || ""; throw new Error(T(SERVER_ERRORS[m] || m || "Fehler")); }
   return j;
 }
 function toast(t, ms = 3200) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), ms); }
-function fmtDur(s) { s = Math.round(s || 0); if (s < 60) return s + " Sek."; const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h ? `${h} Std. ${m} Min.` : `${m} Min.`; }
+// Datum, Uhrzeit und Zahlen im Format der Oberflächensprache (vorher immer deutsch)
+function loc() { return uiLang === "en" ? "en-GB" : "de-DE"; }
+function fmtDur(s) { s = Math.round(s || 0); const en = uiLang === "en";
+  if (s < 60) return s + (en ? " sec" : " Sek."); const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return h ? (en ? `${h} h ${m} min` : `${h} Std. ${m} Min.`) : (en ? `${m} min` : `${m} Min.`); }
 function fmtTime(s) { s = Math.floor(s || 0); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; const p = n => String(n).padStart(2,"0"); return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`; }
-function fmtDate(ms) { const d = new Date(ms); return d.toLocaleDateString("de-DE", {weekday:"short", day:"2-digit", month:"2-digit", year:"numeric"}) + ", " + d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}) + " Uhr"; }
+function fmtDate(ms) { const d = new Date(ms); return d.toLocaleDateString(loc(), {weekday:"short", day:"2-digit", month:"2-digit", year:"numeric"}) + ", " + d.toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}) + (uiLang === "en" ? "" : " Uhr"); }
 function dayKey(ms) { const d = new Date(ms), t = new Date(); const y = new Date(); y.setDate(t.getDate()-1);
-  if (d.toDateString() === t.toDateString()) return "Heute"; if (d.toDateString() === y.toDateString()) return "Gestern";
-  return d.toLocaleDateString("de-DE", {month:"long", year:"numeric"}); }
-function gb(b) { return (b/1e9).toLocaleString("de-DE", {maximumFractionDigits:1}) + " GB"; }
+  if (d.toDateString() === t.toDateString()) return T("Heute"); if (d.toDateString() === y.toDateString()) return T("Gestern");
+  return d.toLocaleDateString(loc(), {month:"long", year:"numeric"}); }
+function gb(b) { return (b/1e9).toLocaleString(loc(), {maximumFractionDigits:1}) + " GB"; }
 const BUSY = ["QUEUED","TRANSCRIBING","SUMMARIZING"];
 function statusChip(b) {
   if (b.status === "DONE") return `<span class="chip ok">Fertig</span>`;
@@ -476,7 +496,7 @@ function renderList() {
   renderFilters();
   const ms = S.meetings.filter(passes);
   if (S.meetings.length && !ms.length) { $("#list").innerHTML = `<div class="empty">Keine Besprechung passt zum Filter</div>`; return; }
-  if (!ms.length) { $("#list").innerHTML = `<div class="empty">Noch keine Besprechungen.<br>Nimm etwas auf oder ziehe eine Datei hierher.</div>`; return; }
+  if (!ms.length) { $("#list").innerHTML = `<div class="empty">Noch keine Besprechungen.<br>Nehmen Sie etwas auf oder ziehen Sie eine Datei hierher.</div>`; return; }
   let html = "", last = "";
   for (const b of ms) {
     const k = dayKey(b.createdAt);
@@ -712,7 +732,7 @@ function renderBusy(m) {
     <div class="row" style="margin-top:8px"><span class="muted">${esc(b.progressText)}</span><span class="spacer"></span>
       <button class="btn small" onclick="api('/api/cancel',{})">Abbrechen</button></div>
     ${live.length ? `<div class="livetext">${live.map(s => `<div><b style="color:${COLORS[s.s % 8]}">${esc(spName(m, s.s))}:</b> ${esc(s.t)}</div>`).join("")}</div>` : ""}
-    <p class="muted" style="font-size:13px;margin-bottom:0">Du kannst das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.</p>
+    <p class="muted" style="font-size:13px;margin-bottom:0">Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.</p>
   </div>`;
 }
 
@@ -769,7 +789,7 @@ function renderResult(m) {
 }
 
 // ------------------------------------------------------------------ Freigabe
-function fmtStamp(ms) { const d = new Date(ms); return d.toLocaleDateString("de-DE", {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"}); }
+function fmtStamp(ms) { const d = new Date(ms); return d.toLocaleDateString(loc(), {day:"2-digit", month:"2-digit", year:"numeric"}) + " " + d.toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}); }
 function approvalChip(m) {
   const a = m.approval;
   if (m.approvalValid) return `<span class="chip ok" title="Prüfsumme ${esc(a.contentHash)}">✔ Freigegeben von ${esc(a.by)} am ${fmtStamp(a.at)}</span>`;
@@ -937,12 +957,13 @@ function upload(file) {
   x.upload.onprogress = e => { if (e.lengthComputable) { uploading.f = e.loaded / e.total; if (!sel) renderHome(); } };
   x.onload = async () => {
     uploading = null;
-    const j = JSON.parse(x.responseText || "{}");
-    if (x.status !== 200) { toast(j.error || "Die Datei konnte nicht übernommen werden."); return refresh(); }
+    let j = {};
+    try { j = JSON.parse(x.responseText || "{}"); } catch (e) { /* z. B. Fehlerseite statt JSON */ }
+    if (x.status !== 200) { toast(T(SERVER_ERRORS[j.error] || j.error || "Die Datei konnte nicht übernommen werden."), 6000); return refresh(); }
     await refresh(); await select(j.id);
     toast(j.done ? "Fertiges Protokoll übernommen." : "Übernommen. Jetzt Vorlage wählen und „Protokoll erstellen“.");
   };
-  x.onerror = () => { uploading = null; toast("Übertragung fehlgeschlagen."); };
+  x.onerror = () => { uploading = null; toast(T("Übertragung fehlgeschlagen. Läuft Protokoll KI noch? Bitte erneut versuchen."), 6000); refresh().catch(() => {}); };
   x.send(file);
 }
 async function importPath(p) {
@@ -1096,7 +1117,7 @@ async function startOnline() {
     <div class="lvl"><span>🔊 Systemton</span><div class="bar"><div id="pvSys"></div></div></div>
     <p class="hint muted" style="font-size:12.5px;margin:4px 0 12px" id="pvHint">Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.</p>
     <div class="field"><label>Dein Name im Protokoll</label><input type="text" id="onName" value="${esc(d.ownName || "")}" placeholder="Ich">
-      <span class="hint">Alles, was über das Mikrofon kommt, wird dir zugeordnet.</span></div>
+      <span class="hint">Alles, was über das Mikrofon kommt, wird Ihnen zugeordnet.</span></div>
     <div class="consent"><b>Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.</b><br>
       Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“</div>
     <label class="row" style="margin:0 0 16px"><input type="checkbox" id="onNote" ${d.consentNote ? "checked" : ""}> Hinweis zur Einwilligung ins Protokoll übernehmen</label>
@@ -1364,7 +1385,7 @@ async function quitApp() {
 }
 async function showDeletionLog() {
   const r = await api("/api/deletion-log");
-  const rows = r.entries.slice().reverse().map(e => `<tr><td>${new Date(e.time).toLocaleString("de-DE", {dateStyle: "short", timeStyle: "short"})}</td><td style="font-family:monospace;font-size:12px">${esc(String(e.meeting).slice(0, 8))}…</td><td>${esc(e.what)}</td><td>${esc(e.reason)}</td></tr>`).join("");
+  const rows = r.entries.slice().reverse().map(e => `<tr><td>${new Date(e.time).toLocaleString(loc(), {dateStyle: "short", timeStyle: "short"})}</td><td style="font-family:monospace;font-size:12px">${esc(String(e.meeting).slice(0, 8))}…</td><td>${esc(e.what)}</td><td>${esc(e.reason)}</td></tr>`).join("");
   modal(`<h2>Löschprotokoll</h2>
     <p class="muted" style="font-size:13px">Nachweis, was wann gelöscht wurde – ohne Inhalte: nur Datum, Kennung der Besprechung, was gelöscht wurde und warum. Keine Titel, keine Namen.</p>
     <div style="max-height:50vh;overflow:auto">${rows ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">Datum</th><th align="left">Besprechung</th><th align="left">Gelöscht</th><th align="left">Grund</th></tr>${rows}</table>` : `<p class="muted">Noch nichts gelöscht.</p>`}</div>

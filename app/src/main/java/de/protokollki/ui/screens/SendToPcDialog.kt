@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,7 +105,7 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
                         }
                     },
                     enabled = !working,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     Icon(Icons.Filled.Share, contentDescription = null)
@@ -114,7 +115,7 @@ fun SendToPcDialog(m: Meeting, onDismiss: () -> Unit, onResult: (String) -> Unit
                 OutlinedButton(
                     onClick = { saveLauncher.launch(PcTransfer.suggestedName(m)) },
                     enabled = !working,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
                     Icon(Icons.Filled.SaveAlt, contentDescription = null)

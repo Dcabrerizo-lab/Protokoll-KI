@@ -282,7 +282,7 @@ fun FachsystemDialog(m: Meeting, onDismiss: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(pid, { pid = it.take(40) }, label = { Text(tr("Nummer")) }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(birth, { birth = it.take(10) }, label = { Text(tr("Geburtsdatum")) }, singleLine = true,
-                        placeholder = { Text("TT.MM.JJJJ") }, modifier = Modifier.weight(1f))
+                        placeholder = { Text(tr("TT.MM.JJJJ")) }, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(last, { last = it.take(80) }, label = { Text(tr("Nachname")) }, singleLine = true, modifier = Modifier.weight(1f))
