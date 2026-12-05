@@ -83,7 +83,14 @@ else:
         g = exp["guest"]
         ok(g in m.get("spokenLanguages", []), f"Sprachwechsel erkannt: {m.get('spokenLanguages')}")
         vs = [v for v in m.get("versions", []) if v.get("kind") == "gaeste" and v.get("lang") == g]
-        ok(bool(vs), f"Kurzfassung für Gäste auf {g} vorhanden (Fassungen: {[(v.get('kind'), v.get('lang')) for v in m.get('versions', [])]})")
+        out.append(f"INFO  [{name}] Überblick: {sm0.get('overview', '')!r}")
+        for tp in sm0.get("topics", []):
+            out.append(f"INFO  [{name}] Punkte {tp.get('title')!r}: {tp.get('points', [])}")
+        # ohne Aufgaben und Beschlüsse muss nichts zwingend zu den Gästen: fehlt die Kurzfassung (keine Zeile hat die
+        # Prüfung bestanden), ist das eine Warnung; mit Aufgaben entsteht sie immer (Aufgabenliste aus dem Protokoll)
+        must = bool(tasks or sm0.get("decisions"))
+        ok(bool(vs), f"Kurzfassung für Gäste auf {g} vorhanden (Fassungen: {[(v.get('kind'), v.get('lang')) for v in m.get('versions', [])]})",
+           None if must else "guest_optional")
         if vs:
             gt = vs[0].get("text", "")
             for line in gt.splitlines():

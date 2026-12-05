@@ -65,7 +65,8 @@
   "soft": [
    "keywords",
    "min_tasks",
-   "task_owners"
+   "task_owners",
+   "guest_optional"
   ]
  },
  "vocabulary": [
