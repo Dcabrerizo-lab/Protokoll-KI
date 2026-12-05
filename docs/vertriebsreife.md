@@ -64,7 +64,7 @@ Geräte: klein/S23+/Tablet hell+dunkel, Schrift 130 %, **200 % auf 320 dp**, **1
 | # | Prüfung | Befund 05.12. | Behoben |
 |---|---|---|---|
 | R1 | Sehr kurze Aufnahme (< 1 s), nur Stille | Verarbeitung meldet „zu kurz“/„keine Sprache erkannt“ – jetzt mit Handlungsanweisung | ja |
-| R2 | Dateinamen beim Export: Umlaute, Doppelpunkt, Windows-ungültige Zeichen, reservierte Namen (CON, NUL, COM1), Punkt am Ende, Emoji an der 80-Zeichen-Grenze | **B**: Titel „CON“ / „Ende…“ ergab unter Windows nicht speicherbare Dateien; Emoji konnte halbiert werden | ja (App + PC, ExportContentTest, test_vertriebsreife.py). iPhone `safeName`: reservierte Namen noch offen (C) |
+| R2 | Dateinamen beim Export: Umlaute, Doppelpunkt, Windows-ungültige Zeichen, reservierte Namen (CON, NUL, COM1), Punkt am Ende, Emoji an der 80-Zeichen-Grenze | **B**: Titel „CON“ / „Ende…“ ergab unter Windows nicht speicherbare Dateien; Emoji konnte halbiert werden | ja (App + PC + iPhone, ExportContentTest, test_vertriebsreife.py) |
 | R3 | Export bei vollem Speicher | verständliche Meldung statt ENOSPC | ja |
 | R4 | Modell-Download ohne Netz / Netz weg | Fortsetzen getestet; Meldung jetzt „Keine Internetverbindung …“ | ja |
 | R5 | PC: Programm beendet, Seite noch offen; Port belegt; zweite Instanz | Seite zeigt jetzt „Keine Verbindung zu Protokoll KI …“; zweite Instanz leitet an die laufende weiter (run.py), Port wird frei gewählt | ja / vorher ok |
@@ -103,7 +103,6 @@ Geräte: klein/S23+/Tablet hell+dunkel, Schrift 130 %, **200 % auf 320 dp**, **1
 | B | Fehlertext der Verarbeitung wird beim Speichern in der damaligen Sprache abgelegt; Sprachwechsel danach zeigt ihn teils deutsch | Fehlercodes statt Texte speichern (Umbau ProcessingService, Branch tempo2 berühren) |
 | B | Meldungen des lokalen Sprachmodells (`LocalLlm`) nur deutsch | in `tr()` fassen, sobald tempo2 gemergt ist |
 | C | Doppelter Import derselben Datei legt zweite Besprechung an | Prüfsumme der Quelldatei speichern und nachfragen |
-| C | iPhone `Export.safeName`: reservierte Windows-Namen, Punkt am Ende | wie `sanitizeFileName` |
 | C | „Smartphone“ (3×) neben „Handy“ | vereinheitlichen, wenn Texte ohnehin angefasst werden |
 | C | Einladungs-Knöpfe im Team (zwei nebeneinander) bei 200 % Schrift eng | in Spalte stapeln, falls design-shots das zeigt |
 | C | PC-Oberfläche: Datumsformat immer deutsch, auch bei englischer Oberfläche | `toLocaleDateString(uiLang)` |
