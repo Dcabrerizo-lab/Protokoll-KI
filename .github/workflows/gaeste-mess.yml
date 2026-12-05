@@ -1,7 +1,7 @@
 name: Messung Kurzfassung für Gäste (Host)
 
 # Kurzfassung für Gäste (pc/pkpc/gaeste.py, gleiche Regeln wie GuestSummary.kt) mit den echten Sprachmodellen der
-# Modellpakete: drei deutsche Protokolle, Zielsprachen tr, pl, en, fr (pc/tools/gaeste_mess.py). Ergebnis: Texte und
+# Modellpakete: drei deutsche Protokolle, Zielsprachen tr, pl, en, fr, es, it, nl, pt (pc/tools/gaeste_mess.py). Ergebnis: Texte und
 # Anteil der Zeilen, die die Prüfung bestehen, je Modell; daraus die Stufen (zuverlässig / ungenauer).
 on:
   push:
@@ -46,4 +46,4 @@ jobs:
         run: |
           export PK_LLAMA_SERVER="$PWD/build/llama/llama-server" PK_DATA_DIR="$RUNNER_TEMP/pkdata"
           cp "$RUNNER_TEMP/model.gguf" "$RUNNER_TEMP/$(basename '${{ matrix.url }}')"
-          timeout 80m python tools/gaeste_mess.py "$RUNNER_TEMP/$(basename '${{ matrix.url }}')" tr,pl,en,fr
+          timeout 80m python tools/gaeste_mess.py "$RUNNER_TEMP/$(basename '${{ matrix.url }}')" tr,pl,en,fr,es,it,nl,pt
