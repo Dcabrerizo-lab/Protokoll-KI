@@ -18,6 +18,7 @@ data class SettingsState(
     val language: String = "de",            // Standard-Besprechungssprache: Sprachcode (engine/Language.kt) oder "auto"
     val uiLanguage: String = "de",          // Sprache der Oberfläche ("de", "en", "tr", "ar", "ru", "uk", "pl")
     val protocolOriginal: Boolean = false,  // fremdsprachige Besprechungen: Protokoll in der Originalsprache statt Deutsch
+    val guestSummary: Boolean = true,       // mehrsprachige Besprechungen: Kurzfassung für Gäste in ihrer Sprache
     val modelSetId: String? = null,          // null = automatisch nach Gerät
     val onboardingDone: Boolean = false,
     val phoneConsentShown: Boolean = false,     // Hinweis zur Einwilligung (§ 201 StGB) beim ersten Telefonat gezeigt
@@ -79,6 +80,7 @@ object AppSettings {
             language = prefs.getString("language", "de") ?: "de",
             uiLanguage = prefs.getString("uiLanguage", "de") ?: "de",
             protocolOriginal = prefs.getBoolean("protocolOriginal", false),
+            guestSummary = prefs.getBoolean("guestSummary", true),
             modelSetId = prefs.getString("modelSetId", null),
             onboardingDone = prefs.getBoolean("onboardingDone", false),
             phoneConsentShown = prefs.getBoolean("phoneConsentShown", false),
@@ -116,6 +118,7 @@ object AppSettings {
             .putString("language", s.language)
             .putString("uiLanguage", s.uiLanguage)
             .putBoolean("protocolOriginal", s.protocolOriginal)
+            .putBoolean("guestSummary", s.guestSummary)
             .putString("modelSetId", s.modelSetId)
             .putBoolean("onboardingDone", s.onboardingDone)
             .putBoolean("phoneConsentShown", s.phoneConsentShown)

@@ -313,6 +313,7 @@ const EN = {
   "Indonesisch": "Indonesian", "Hindi": "Hindi", "Vietnamesisch": "Vietnamese", "Chinesisch": "Chinese",
   "Georgisch": "Georgian", "Kasachisch": "Kazakh", "Suaheli": "Swahili", "Nepalesisch": "Nepali",
   "Protokoll in der Originalsprache": "Minutes in the original language",
+  "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Türkisch, Polnisch, Englisch, Französisch, Spanisch, Italienisch, Niederländisch und Portugiesisch schreibt die KI zuverlässig; weitere Sprachen sind als „ungenauer“ gekennzeichnet.": "If other languages were also spoken in a meeting with German minutes: additionally key points, decisions and tasks in each of these languages. The AI writes Turkish, Polish, English, French, Spanish, Italian, Dutch and Portuguese reliably; other languages are marked as “less accurate”.",
   "Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.": "For meetings in languages other than German and English; otherwise the minutes are written in German. Languages outside Europe (e.g. Turkish, Arabic), some European languages and language changes within a meeting need the “More accurate technical terms” package.",
   "Fachwortschatz und Fachkorrektur gelten nur für deutsche Besprechungen.": "Specialist vocabulary and term correction apply to German meetings only.",
   // Bearbeiten
@@ -323,6 +324,10 @@ const EN = {
   "Suchen": "Find", "Ersetzen durch": "Replace with", "Nur ganze Wörter": "Whole words only",
   "Ins Wörterbuch übernehmen (künftig richtig erkannt)": "Add to vocabulary (recognised correctly in future)",
   "Alle ersetzen": "Replace all", "🔎 Suchen & ersetzen": "🔎 Find & replace", "Von Hand geändert": "Edited by hand",
+  "Kurzfassung für Gäste": "Summary for guests", "Kurzfassung auf": "Summary in", "(ungenauer)": "(less accurate)",
+  "Kurzfassung erstellen:": "Create summary:", "Kurzfassung wird erstellt …": "Creating summary …",
+  "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:": "Other languages were also spoken in this meeting. Summary for the guests in their language:",
+  "Kurzfassung für Gäste in ihrer Sprache": "Summary for guests in their language",
   "Aufgabe bearbeiten": "Edit task", "Aufgabe hinzufügen": "Add task", "+ Aufgabe hinzufügen": "+ Add task",
   "Erledigt": "Done",
   "Rückgängig": "Undo", "Änderung rückgängig gemacht.": "Change undone.", "Absatz geändert.": "Paragraph changed.",
@@ -672,7 +677,7 @@ function renderResult(m) {
         <h3>Beschlüsse${editMark(s.decisionsEdited)}</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
         <h3>Offene Punkte${editMark(s.openPointsEdited)}</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
         ${markedHtml(m)}${notesHtml(m)}
-        ${followHtml(m)}</div>`;
+        ${followHtml(m)}${guestHtml(m)}</div>`;
     }
   } else if (tab === "aufgaben") content = tasksHtml(m);
   else if (tab === "transkript") content = transcriptHtml(m);
@@ -783,6 +788,24 @@ function followHtml(m) {
   const f = (m.followUps || []).filter(x => x.text);
   if (!f.length) return "";
   return `<h3>Stand offener Aufgaben aus früheren Besprechungen</h3><ul>${f.map(x => `<li>${esc(x.text)} <span class="chip ${x.done ? "ok" : ""}">${x.done ? "erledigt" : "offen"}</span></li>`).join("")}</ul>`;
+}
+
+// Kurzfassung für Gäste in ihrer Sprache (gaeste.py): vorhandene Fassungen und Knopf je fehlender Sprache
+function langName(c) { const x = langOpts(false).find(([k]) => k === c); return x ? x[1] : c; }
+function guestHtml(m) {
+  const have = (m.versions || []).filter(v => v.kind === "gaeste");
+  const missing = m.guestMissing || [], pending = m.guestPending || [], less = m.guestLessAccurate || [];
+  if (!have.length && !missing.length) return "";
+  const mark = c => less.includes(c) ? " " + T("(ungenauer)") : "";
+  return `<h3>${T("Kurzfassung für Gäste")}</h3>
+    ${have.map(v => `<div class="guest" id="guest_${esc(v.lang)}"><b>${T("Kurzfassung auf")} ${esc(T(langName(v.lang)))}${mark(v.lang)}</b><pre style="white-space:pre-wrap;font:inherit;margin:6px 0 12px">${esc(v.text)}</pre></div>`).join("")}
+    ${missing.length ? `<p class="hint">${T("In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:")}</p><div class="row">${missing.map(c => `<button class="btn small" id="guestBtn_${esc(c)}" ${pending.includes(c) || m.status !== "DONE" ? "disabled" : ""} onclick="guestSummary('${esc(c)}')">${T("Kurzfassung erstellen:")} ${esc(T(langName(c)))}${mark(c)}</button>`).join("")}</div>` : ""}`;
+}
+async function guestSummary(lang) {
+  const r = await api(`/api/meeting/${M.id}/guest-summary`, {lang});
+  if (r && r.error) return toast(r.error);
+  toast(T("Kurzfassung wird erstellt …"));
+  M = await api(`/api/meeting/${M.id}`); render();
 }
 
 function tasksHtml(m) {
@@ -1194,6 +1217,8 @@ async function openSettings() {
     <div class="grid2">
       <div class="field"><label>Sprache der Oberfläche</label><select id="stUiLang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<option value="${k}" ${(st.uiLanguage || "de") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="field"><label>Standard-Besprechungssprache</label><select id="stLang">${langOpts(true).map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label><input type="checkbox" id="stGuest" ${st.guestSummary !== false ? "checked" : ""}> Kurzfassung für Gäste in ihrer Sprache</label>
+        <span class="hint">Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Türkisch, Polnisch, Englisch, Französisch, Spanisch, Italienisch, Niederländisch und Portugiesisch schreibt die KI zuverlässig; weitere Sprachen sind als „ungenauer“ gekennzeichnet.</span></div>
       <div class="field"><label><input type="checkbox" id="stProtoOrig" ${st.protocolOriginal ? "checked" : ""}> Protokoll in der Originalsprache</label>
         <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.</span></div>
     </div>
@@ -1316,7 +1341,7 @@ async function saveSettings(confirmed) {
     ownName: $("#stOwn").value.trim(),
     trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, exportEvidence: $("#stEvidence").checked,
     redactOnSave: $("#stRedactSave").checked, redactDeleteAudio: $("#stRedactAudio").checked,
-    alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, protocolOriginal: $("#stProtoOrig").checked, uiLanguage: $("#stUiLang").value,
+    alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, protocolOriginal: $("#stProtoOrig").checked, guestSummary: $("#stGuest").checked, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
   closeModal(); toast("Gespeichert."); refresh();
 }

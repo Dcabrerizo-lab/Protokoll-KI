@@ -75,6 +75,27 @@ else:
         ok(m.get("language") == sc["language"], f"Besprechungssprache gespeichert: {m.get('language')}")
         ok(m.get("protocolLanguage") == "de", f"Protokollsprache Deutsch: {m.get('protocolLanguage')!r}")
         ok(bool(re.search(r"\b(und|der|die|das|wird|wurde|ist|für)\b", prose)), "Protokoll auf Deutsch")
+    if exp.get("guest"):
+        # Kurzfassung für Gäste in ihrer Sprache (GuestSummary): aus dem deutschen Protokoll, mit allen Namen
+        # der Verantwortlichen und Daten der Fristen aus den Aufgaben
+        g = exp["guest"]
+        ok(g in m.get("spokenLanguages", []), f"Sprachwechsel erkannt: {m.get('spokenLanguages')}")
+        vs = [v for v in m.get("versions", []) if v.get("kind") == "gaeste" and v.get("lang") == g]
+        ok(bool(vs), f"Kurzfassung für Gäste auf {g} vorhanden (Fassungen: {[(v.get('kind'), v.get('lang')) for v in m.get('versions', [])]})")
+        if vs:
+            gt = vs[0].get("text", "")
+            for line in gt.splitlines():
+                out.append(f"INFO  [{name}] Kurzfassung {g}: {line}")
+            low = gt.lower()
+            skip = {"frau", "herr", "herrn", "pani", "pan", "pana", "bey", "hanım", "hanim", "mr", "mrs", "ms", "dr", "prof",
+                    "offen", "person", "alle", "team", "gemeinsam", "all", "everyone", "sprecher", "sprecherin", "unklar",
+                    "unbekannt", "niemand"}   # wie GuestSummary.NOT_NAME
+            for t in tasks:
+                for w in re.findall(r"[^\W\d_]{3,}", t.get("owner", "")):
+                    if w.lower() not in skip:
+                        ok(w.lower() in low, f"Kurzfassung nennt Verantwortliche(n) {w}")
+                for d in re.findall(r"\d{1,2}\.\d{1,2}\.\d{4}", t.get("due", "")):
+                    ok(d in gt, f"Kurzfassung nennt Frist {d}")
     if sc.get("agenda"):
         ok(m.get("agenda") == sc["agenda"], "Tagesordnung gespeichert")
 print("\n".join(out))

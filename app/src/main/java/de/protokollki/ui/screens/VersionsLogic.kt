@@ -3,6 +3,7 @@ package de.protokollki.ui.screens
 import de.protokollki.data.Meeting
 import de.protokollki.data.MeetingVersion
 import de.protokollki.engine.Branchenarbeit
+import de.protokollki.engine.GuestSummary
 import de.protokollki.engine.Versions
 import java.util.Locale
 
@@ -123,7 +124,7 @@ object VersionsLogic {
     fun request(m: Meeting, kind: String, role: String = "", lang: String = ""): Versions.Request? {
         val keepRole = kind == "rolle" || kind == "meine_aufgaben" || kind in PERSON_INPUT_KINDS || kind == "stellungnahme" ||
             kind == "fristen" || kind == "beschlusspruefung"
-        val r = Versions.Request(kind, if (keepRole) role.trim() else "", if (kind == "uebersetzung") lang else "")
+        val r = Versions.Request(kind, if (keepRole) role.trim() else "", if (kind == "uebersetzung" || kind == GuestSummary.KIND) lang else "")
         return Versions.requestsFromJson(Versions.requestsToJson(listOf(r)), m.lang.code).firstOrNull()
     }
 
@@ -135,6 +136,10 @@ object VersionsLogic {
         val have = m.versions.map { Versions.versionKey(it.kind, it.role, it.lang) }.toSet()
         return reqs.filter { key(m, it) !in have }.distinctBy { key(m, it) }
     }
+
+    /** Kurzfassungen für Gäste, die noch fehlen (je Sprache der Gäste, siehe [GuestSummary.languages]). */
+    fun guestRequests(m: Meeting): List<Versions.Request> =
+        GuestSummary.missingLanguages(m).map { Versions.Request(GuestSummary.KIND, "", it) }
 
     /** Standard-Fassungen aus der Einstellung (Reihenfolge wie [AUTO_KINDS], Unbekanntes fällt weg). */
     fun autoRequests(kinds: Set<String>): List<Versions.Request> =

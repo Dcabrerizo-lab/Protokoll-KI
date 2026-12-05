@@ -132,6 +132,8 @@ internal fun LanguageSettingsGroup(settings: SettingsState) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         ProtocolLanguageRow(settings)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        GuestSummaryRow(settings)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         LanguagePackRow(settings)
     }
 }
@@ -153,6 +155,27 @@ private fun ProtocolLanguageRow(settings: SettingsState) {
             checked = settings.protocolOriginal,
             onCheckedChange = { v -> AppSettings.update { it.copy(protocolOriginal = v) } },
             modifier = Modifier.testTag("protocolOriginal"),
+        )
+    }
+}
+
+/** Mehrsprachige Besprechungen mit deutschem Protokoll: zusätzlich eine Kurzfassung je Sprache der Gäste. */
+@Composable
+private fun GuestSummaryRow(settings: SettingsState) {
+    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("Kurzfassung für Gäste in ihrer Sprache"), style = MaterialTheme.typography.titleSmall)
+            Text(
+                tr("Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = settings.guestSummary,
+            onCheckedChange = { v -> AppSettings.update { it.copy(guestSummary = v) } },
+            modifier = Modifier.testTag("guestSummary"),
         )
     }
 }

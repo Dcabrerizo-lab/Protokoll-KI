@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object PlTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1889).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "Zarejestruj zgodę",
@@ -1446,5 +1446,12 @@ internal object PlTexts {
         "Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku." to "Już podczas nagrywania pokazuje, kto mówi (nauczone głosy z nazwiskami). Wstępnie – decyduje rozpoznawanie mówców po „Gotowe”. Zużywa nieco więcej baterii.",
         "Verbessere Sprache bei Lärm …" to "Poprawiam mowę w hałasie …",
         "Verbessere Sprache bei Lärm … {0} %" to "Poprawiam mowę w hałasie … {0} %",
+        "Kurzfassung für Gäste in ihrer Sprache" to "Podsumowanie dla gości w ich języku",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "Jeśli na spotkaniu z protokołem po niemiecku mówiono też w innych językach: dodatkowo najważniejsze punkty, decyzje i zadania w każdym z tych języków.",
+        "Kurzfassung auf {0}" to "Podsumowanie – {0}",
+        "Kurzfassung auf {0} (ungenauer)" to "Podsumowanie – {0} (mniej dokładne)",
+        "Kurzfassung in {0} erstellen" to "Utwórz podsumowanie – {0}",
+        "Kurzfassung in {0} erstellen (ungenauer)" to "Utwórz podsumowanie – {0} (mniej dokładne)",
+        "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:" to "Na spotkaniu mówiono też w innych językach. Podsumowanie dla gości w ich języku:",
     )
 }

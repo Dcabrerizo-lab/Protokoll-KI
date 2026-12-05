@@ -545,7 +545,7 @@ class HausProcessor(core.Processor):
     versions_after_summary = False     # weitere Fassungen erst nach der Gegenprüfung (auf dem Server immer erlaubt)
 
     def _versions(self, mid, s):
-        if not self.lib.extra.get(mid, {}).get("versions"):
+        if not self.version_requests(mid):
             return                      # nichts erbeten: kein Aufruf des Sprachmodells
         try:
             self.make_versions(mid, s, self._warm.get(catalog.path(s.llm.name), s.context, s.no_think))

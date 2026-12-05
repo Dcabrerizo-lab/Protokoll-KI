@@ -293,6 +293,7 @@ def _build_blocks(m: Meeting, organization: str = "", custom=None, photo_dir: Pa
         op = [d.strip() for d in s.open_points if d.strip()]
         b += [Block("bullet", d) for d in op] or [Block("para", "Keine")]
         tasks()
+        b += guest_blocks(m)
     else:
         tasks()
         b.append(Block("heading", "Wortlaut"))
@@ -320,6 +321,28 @@ def _build_blocks(m: Meeting, organization: str = "", custom=None, photo_dir: Pa
         b.append(Block("sign", lines=lines))
     b.append(Block("note", FOOTER_NOTE))
     return b
+
+
+def guest_blocks(m: Meeting) -> list[Block]:
+    """Kurzfassungen für Gäste (gaeste.py) als eigene Abschnitte: „Özet · Türkçe“, darunter der Text."""
+    from . import gaeste
+    out: list[Block] = []
+    for v in sorted((v for v in m.versions if v.kind == gaeste.KIND and v.text.strip()), key=lambda v: v.lang):
+        out.append(Block("heading", gaeste.heading(v.lang)))
+        for raw in v.text.strip().split("\n"):
+            line = raw.strip()
+            if not line or (line.startswith("# ") and not line.startswith("## ")):
+                continue                                  # Titelzeile steht schon in der Überschrift
+            num = _MD_NUM.match(line)
+            if line.startswith("#"):
+                out.append(Block("sub", line.lstrip("#").strip()))
+            elif line[:2] in ("- ", "* ", "• "):
+                out.append(Block("bullet", line[2:].strip()))
+            elif num:
+                out.append(Block("num", num.group(2).strip(), number=int(num.group(1))))
+            else:
+                out.append(Block("para", line))
+    return out
 
 
 def _sig_label(role: str, name: str) -> str:

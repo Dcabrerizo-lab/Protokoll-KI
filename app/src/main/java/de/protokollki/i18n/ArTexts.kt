@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * Vollständigkeit und Platzhalter prüft TextsTest. In Teilen angelegt (Methodengröße der JVM).
  */
 internal object ArTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1889).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1898).apply { putAll(p0()); putAll(p1()); putAll(p2()); putAll(p3()); putAll(p4()); putAll(p5()); putAll(p6()); putAll(p7()); putAll(p8()); putAll(p9()); putAll(p10()); putAll(p11()) } }
 
     private fun p0() = mapOf(
         "Einwilligung erfassen" to "تسجيل الموافقة",
@@ -1446,5 +1446,12 @@ internal object ArTexts {
         "Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku." to "إظهار من يتحدث أثناء التسجيل (أصوات مُعلَّمة بأسماء). مبدئي – المعتمد هو التعرّف على المتحدثين بعد «تم». يستهلك بطارية أكثر قليلًا.",
         "Verbessere Sprache bei Lärm …" to "جارٍ تحسين الكلام في الضجيج …",
         "Verbessere Sprache bei Lärm … {0} %" to "جارٍ تحسين الكلام في الضجيج … {0} %",
+        "Kurzfassung für Gäste in ihrer Sprache" to "ملخص للضيوف بلغتهم",
+        "Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen." to "إذا تُحدِّث في اجتماع محضره بالألمانية بلغات أخرى أيضًا: إضافةً إلى ذلك النقاط الرئيسية والقرارات والمهام بكل لغة من هذه اللغات.",
+        "Kurzfassung auf {0}" to "ملخص: {0}",
+        "Kurzfassung auf {0} (ungenauer)" to "ملخص: {0} (أقل دقة)",
+        "Kurzfassung in {0} erstellen" to "إنشاء ملخص: {0}",
+        "Kurzfassung in {0} erstellen (ungenauer)" to "إنشاء ملخص: {0} (أقل دقة)",
+        "In der Besprechung wurde auch in anderen Sprachen gesprochen. Kurzfassung für die Gäste in ihrer Sprache:" to "تُحدِّث في الاجتماع بلغات أخرى أيضًا. ملخص للضيوف بلغتهم:",
     )
 }
