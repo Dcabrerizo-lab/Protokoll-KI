@@ -25,6 +25,10 @@ _INTEGRATED = re.compile(r"llvmpipe|lavapipe|swiftshader|microsoft basic|"
                          r"intel\(r\) (uhd|hd|iris)|intel (uhd|hd|iris)|iris xe|"
                          r"radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|"
                          r"(amd|ati) radeon\(tm\) [0-9]+m|adreno|mali", re.I)
+# Große Prozessorgrafik mit gemeinsamem Speicher (Ryzen AI Max „Strix Halo“, Radeon 8060S/8050S, RADV GFX1151):
+# zählt wie eine eigene Grafikkarte, sonst rechnet der empfohlene Hausserver das Sprachmodell nur auf dem Prozessor.
+# Wie viel Speicher sie nutzen darf, bestimmt die Einstellung im BIOS (siehe docs/hausserver-einrichten.md).
+_BIG_IGPU = re.compile(r"gfx115[01]|radeon\(tm\) 80[56]0s|radeon 80[56]0s|strix halo|ryzen ai max", re.I)
 
 
 @dataclass
@@ -87,7 +91,7 @@ def parse_list_devices(text: str) -> list[Gpu]:
         if backend.upper() == "CPU":
             continue
         vram, free = int(m.group(4)), int(m.group(5) or 0)
-        out.append(Gpu(name, vram, free, dedicated=not _INTEGRATED.search(name)))
+        out.append(Gpu(name, vram, free, dedicated=bool(_BIG_IGPU.search(name)) or not _INTEGRATED.search(name)))
     return out
 
 
