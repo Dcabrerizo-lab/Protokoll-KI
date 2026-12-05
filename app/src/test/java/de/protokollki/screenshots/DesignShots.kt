@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -91,7 +92,11 @@ class DesignShots(private val device: Device) {
         if (runCatching { tap() }.isFailure) return
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
-        captureScreenRoboImage("build/shots/${device.name}/$name.png")
+        // Blätter und Menüs liegen in eigenen Fenstern: das oberste Fenster aufnehmen
+        val roots = compose.onAllNodes(isRoot())
+        val n = roots.fetchSemanticsNodes().size
+        if (n > 1) roots[n - 1].captureRoboImage("build/shots/${device.name}/$name.png")
+        else captureScreenRoboImage("build/shots/${device.name}/$name.png")
     }
 
     @Test fun a_onboarding() {

@@ -86,14 +86,14 @@ fun HeaderPill(
         Row(
             modifier = Modifier
                 .heightIn(min = 32.dp)
-                .padding(start = 10.dp, end = if (dropdown) 6.dp else 12.dp)
+                .padding(start = 10.dp, end = if (dropdown) 4.dp else 12.dp)
                 .alpha(if (enabled) 1f else 0.5f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (dropdown) Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (dropdown) Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
         }
     }
     if (onClick != null) {
@@ -198,19 +198,31 @@ fun SheetItem(
     }
 }
 
-/** Einzeiliger Text, der sich verkleinert statt abgeschnitten zu werden (z. B. Reiter auf schmalen Handys). */
+/**
+ * Einzeiliger Text, der sich verkleinert statt abgeschnitten zu werden (z. B. Reiter auf schmalen Handys).
+ * [sharedSize]: gemeinsame Schriftgröße mehrerer Texte (alle Reiter gleich groß, der längste bestimmt).
+ */
 @Composable
-fun AutoShrinkText(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyleOrDefault(), minSize: TextUnit = 10.sp) {
-    var size by remember(text) { mutableStateOf(style.fontSize.takeIf { it != TextUnit.Unspecified } ?: 14.sp) }
-    var ready by remember(text) { mutableStateOf(false) }
+fun AutoShrinkText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyleOrDefault(),
+    minSize: TextUnit = 11.sp,
+    sharedSize: androidx.compose.runtime.MutableState<TextUnit>? = null,
+) {
+    val start = style.fontSize.takeIf { it != TextUnit.Unspecified } ?: 14.sp
+    val own = remember(text) { mutableStateOf(start) }
+    val size = sharedSize ?: own
+    val current = if (size.value == TextUnit.Unspecified) start else size.value
     Text(
         text,
-        modifier = modifier.alpha(if (ready) 1f else 0f),
-        style = style.copy(fontSize = size),
+        modifier = modifier,
+        style = style.copy(fontSize = current),
         maxLines = 1,
         softWrap = false,
+        overflow = TextOverflow.Ellipsis,
         onTextLayout = { r ->
-            if (r.hasVisualOverflow && size.value > minSize.value) size = (size.value * 0.92f).sp else ready = true
+            if (r.hasVisualOverflow && current.value > minSize.value) size.value = (current.value * 0.93f).sp
         },
     )
 }

@@ -154,7 +154,7 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTopAppBar(
-                title = { Text(section?.let { settingsSectionTitle(it) } ?: tr("Einstellungen")) },
+                title = { androidx.compose.runtime.key(section) { Text(section?.let { settingsSectionTitle(it) } ?: tr("Einstellungen")) } },
                 navigationIcon = {
                     IconButton(onClick = { if (section != null) section = null else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))
