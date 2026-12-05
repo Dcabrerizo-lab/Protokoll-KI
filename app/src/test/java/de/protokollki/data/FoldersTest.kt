@@ -47,6 +47,8 @@ class FoldersTest {
             val rule = listOf(ProtocolGenerator.customRule(t)!!, NoteDoc.RULE).joinToString("\n\n")
             assertEquals(b, c.getString("head"), ProtocolGenerator.templateHead(rule, golden.getString("header")))
             assertEquals(b, c.getString("grammar"), ProtocolGenerator.compact(ProtocolGenerator.sectionsGrammar(t.usedSections)))
+            assertEquals(b, c.getString("noteGrammar"),
+                ProtocolGenerator.compact(NoteDoc.limitGrammar(ProtocolGenerator.sectionsGrammar(t.usedSections))))
         }
         for (x in golden.getJSONArray("builtinUnknown").strings()) assertNull(x, NoteDoc.builtin(x))
         // eingebaute Notiz-Vorlage wird über die Vorlagenauswahl gefunden, ohne gespeichert zu sein

@@ -33,6 +33,10 @@ def test_vorlagen_titel_regeln_wie_golden():
         assert N.note_title(c["branche"], "  ", GOLDEN["at"], tz) == c["titleNoFolder"]
         assert g.template_head("\n\n".join([g.custom_rule(t), N.RULE]), GOLDEN["header"]) == c["head"]
         assert g.compact(g.sections_grammar(t.used_sections)) == c["grammar"]
+        ng = N.limit_grammar(g.sections_grammar(t.used_sections))
+        assert g.compact(ng) == c["noteGrammar"]
+        assert "thema)*" not in ng and "string){0,2}" in ng and "task){0,5}" in ng and "string){0,3}" in ng
+        assert '\\"beschluesse\\": " "[]"' in ng and '\\"offene_punkte\\": " "[]"' in ng
     for x in GOLDEN["builtinUnknown"]:
         assert N.builtin(x) is None
 

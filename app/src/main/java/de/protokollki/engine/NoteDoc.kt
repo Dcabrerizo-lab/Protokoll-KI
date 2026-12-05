@@ -188,4 +188,25 @@ object NoteDoc {
      */
     fun cleanTasks(tasks: List<de.protokollki.data.TaskItem>): List<de.protokollki.data.TaskItem> =
         tasks.mapNotNull { cleanTask(it) }.distinctBy { it.text.lowercase() }
+
+    // ---------------------------------------------------------------- Ausgabeform der Notiz
+
+    /**
+     * Grammatik einer Notiz begrenzen (wortgleich mit notiz.limit_grammar): nur die Vorlagenabschnitte (keine
+     * weiteren Themen), je Abschnitt höchstens drei Punkte, höchstens sechs Aufgaben, übrige Listen höchstens
+     * vier Einträge, Beschlüsse und offene Punkte leer. Kleine Modelle halten sich sonst nicht an „kurz“ und
+     * wiederholen Punkte bis zur Längengrenze, dann fehlen die
+     * Aufgaben. Eingabe: Grammatik vor [ProtocolGenerator.compact].
+     */
+    fun limitGrammar(grammar: String): String = grammar.lines().joinToString("\n") { l ->
+        when {
+            l.startsWith("themen ::=") -> l.replace(""" (",\n    " thema)*""", "")
+            l.startsWith("punktliste ::=") -> l.replace(")* ", "){0,2} ")
+            l.startsWith("tasks ::=") -> l.replace(")* ", "){0,5} ")
+            l.startsWith("strlist ::=") -> l.replace(")* ", "){0,3} ")
+            l.startsWith("root ::=") -> l.replace("""\"beschluesse\": " strlist""", """\"beschluesse\": " "[]"""")
+                .replace("""\"offene_punkte\": " strlist""", """\"offene_punkte\": " "[]"""")
+            else -> l
+        }
+    }
 }

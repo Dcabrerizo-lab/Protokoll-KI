@@ -105,7 +105,9 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
 
         val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template)
         else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN)
-        val sGrammar = (if (sections.isEmpty()) SUMMARY_GRAMMAR else sectionsGrammar(sections)).let { if (compactJson) ProtocolGenerator.compact(it) else it }
+        val sGrammar = (if (sections.isEmpty()) SUMMARY_GRAMMAR
+            else if (noteRule != null) englishKeys(NoteDoc.limitGrammar(ProtocolGenerator.sectionsGrammar(sections)))
+            else sectionsGrammar(sections)).let { if (compactJson) ProtocolGenerator.compact(it) else it }
         val tGrammar = if (compactJson) ProtocolGenerator.compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
         val raws = mutableListOf<String>()
         if (wantSummary) {

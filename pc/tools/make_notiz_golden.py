@@ -95,7 +95,8 @@ def golden() -> dict:
         notes.append({"branche": b, "templateId": N.template_id(b), "template": T.to_json(t),
                       "title": N.note_title(b, "Frau Meier", AT, tz), "titleNoFolder": N.note_title(b, "  ", AT, tz),
                       "head": g.template_head("\n\n".join([rule, N.RULE]), HEADER),
-                      "grammar": g.compact(g.sections_grammar(t.used_sections))})
+                      "grammar": g.compact(g.sections_grammar(t.used_sections)),
+                      "noteGrammar": g.compact(N.limit_grammar(g.sections_grammar(t.used_sections)))})
     folders = N.folders_from_json(FOLDERS_IN)
     ms = meetings()
     f1 = next(f for f in folders if f.id == "f1")

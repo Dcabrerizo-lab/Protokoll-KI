@@ -353,6 +353,9 @@ class ProtocolGenerator:
             s_grammar = self.summary_grammar
             if sections:
                 g = sections_grammar(sections)
+                if note_rule:
+                    from .notiz import limit_grammar
+                    g = limit_grammar(g)
                 s_grammar = compact(g) if self.compact_json else g
         if self.language not in ("de", "en", "", "auto"):
             from .versions import language_name

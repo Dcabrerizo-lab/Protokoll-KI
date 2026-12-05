@@ -524,7 +524,11 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name)
     else:
         extras = extra_rules(bool(agenda) and not sections, bool(open_tasks), "ALLGEMEIN")
-    s_grammar = english_keys(g.sections_grammar(sections)) if sections else SUMMARY_GRAMMAR
+    if sections and note_rule:
+        from .notiz import limit_grammar
+        s_grammar = english_keys(limit_grammar(g.sections_grammar(sections)))
+    else:
+        s_grammar = english_keys(g.sections_grammar(sections)) if sections else SUMMARY_GRAMMAR
     t_grammar = TASKS_GRAMMAR
     if gen.compact_json:
         s_grammar, t_grammar = g.compact(s_grammar), g.compact(t_grammar)

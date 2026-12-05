@@ -439,3 +439,24 @@ def clean_tasks(tasks: list) -> list:
             seen.add(c.text.lower())
             out.append(c)
     return out
+
+
+# ---------------------------------------------------------------- Ausgabeform der Notiz (wie NoteDoc.limitGrammar)
+
+def limit_grammar(grammar: str) -> str:
+    """Grammatik einer Notiz begrenzen: nur die Vorlagenabschnitte, je Abschnitt höchstens drei Punkte, höchstens
+    sechs Aufgaben, Beschlüsse und offene Punkte leer (kleine Modelle wiederholen sonst Punkte bis zur Längengrenze)."""
+    def line(s: str) -> str:
+        if s.startswith("themen ::="):
+            return s.replace(r' (",\n    " thema)*', "")
+        if s.startswith("punktliste ::="):
+            return s.replace(")* ", "){0,2} ")
+        if s.startswith("tasks ::="):
+            return s.replace(")* ", "){0,5} ")
+        if s.startswith("strlist ::="):
+            return s.replace(")* ", "){0,3} ")
+        if s.startswith("root ::="):
+            return (s.replace(r'\"beschluesse\": " strlist', r'\"beschluesse\": " "[]"')
+                    .replace(r'\"offene_punkte\": " strlist', r'\"offene_punkte\": " "[]"'))
+        return s
+    return "\n".join(line(s) for s in grammar.split("\n"))

@@ -168,7 +168,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template, marked.isNotEmpty())
         else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN, marked.isNotEmpty())
         val sGrammar = if (sections.isEmpty()) summaryGrammar
-        else sectionsGrammar(sections).let { if (compactJson) compact(it) else it }
+        else sectionsGrammar(sections).let { if (noteRule != null) NoteDoc.limitGrammar(it) else it }
+            .let { if (compactJson) compact(it) else it }
         val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
         if (wantSummary) {
