@@ -18,10 +18,11 @@ sie nicht lesen. Ohne Hausserver geht alles wie bisher, nur eben ohne Team.
 2. In der App: Einstellungen → **Teambereich** → „Team anlegen“ (Name eingeben).
 3. „Einladen“: QR-Code für Handys mit der App oder **Link für den Browser** (Web-Ansicht). Rolle wählen:
    *Bearbeiten*, *Nur lesen* (z. B. für die Leitung) oder *Verwalten*. Jede Einladung gilt einmal und 3 Tage.
-4. In einer Besprechung: Teilen → **Im Team teilen**. Protokoll und Aufgaben erscheinen bei allen.
+4. In einer Besprechung: Mehr → **Ins Team geben**. Protokoll und Aufgaben erscheinen bei allen.
    Wer eine Aufgabe abhakt (App, iPhone oder Browser), hakt sie für alle ab, auch in der ursprünglichen Besprechung.
 
-Web-Ansicht: `https://<Hausserver>:8443/team/`. Der Browser warnt einmal vor dem eigenen Zertifikat des Servers
+Web-Ansicht: `https://<Hausserver>:8443/team/`. Zugang per Einladung „Für den Browser“ (in der App unter Mitglieder → Einladen,
+oder in der Web-Ansicht selbst). Der Browser warnt einmal vor dem eigenen Zertifikat des Servers
 („Erweitert → Weiter“); danach merkt er sich den Zugang. Funktioniert auf PC, Mac, iPhone (Safari) und Android.
 Aufgaben: suchen, filtern (offen, meine, überfällig, erledigt), nach Person/Frist/Besprechung gruppieren, abhaken,
 anlegen, bearbeiten, drucken/PDF. Protokolle: lesen, suchen, drucken. Mitglieder: Rollen, entfernen, einladen.

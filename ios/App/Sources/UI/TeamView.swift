@@ -209,7 +209,7 @@ struct InviteSheet: View {
                             .accessibilityLabel("QR-Code der Einladung")
                     }
                     Text(forBrowser
-                         ? "Im Browser eines Rechners im Netz der Einrichtung öffnen. Der Link gilt einmal und 72 Stunden. Er enthält den Teamschlüssel: nur sicher weitergeben, nicht per offener E-Mail."
+                         ? "Im Browser eines Rechners im Netz der Einrichtung öffnen. Der Link gilt einmal und 72 Stunden. Er enthält den Teamschlüssel: nur sicher weitergeben, nicht per offener E-Mail. Beim ersten Öffnen warnt der Browser einmal vor dem eigenen Zertifikat des Hausservers."
                          : "Mit der Kamera der Protokoll-KI-App scannen oder den Link sicher weitergeben (nicht per offener E-Mail). Gilt einmal und 72 Stunden.")
                         .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal)
                     ShareLink(item: shown) { Label("Link teilen", systemImage: "square.and.arrow.up") }.buttonStyle(.borderedProminent)
