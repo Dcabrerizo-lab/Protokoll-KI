@@ -65,19 +65,22 @@ _KEYS = {"PFLEGE": "pflege", "SOZIAL": "sozial", "MEDIZIN": "medizin"}
 
 # Bewusst kurze Ausgabe: die Antwortlänge bestimmt am Handy fast die ganze Rechenzeit.
 RULE = ("Sprachnotiz: Eine Fachkraft hat die Notiz allein eingesprochen (Diktat, keine Besprechung). "
-        "Schreibe einen kurzen, sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. "
-        "Kurz halten: \"zusammenfassung\": genau ein Satz. Je Abschnitt höchstens drei knappe Punkte, jeder Sachverhalt "
-        "nur einmal. \"aufgaben\": nur, was noch zu tun ist (Anrufe, Bestellungen, Termine, Wiedervorlagen), kurz mit "
-        "dem Verb am Ende und ohne Namen der Verantwortlichen im Text; bereits Erledigtes steht nur im Vermerk. "
-        "\"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". \"beschluesse\" und "
-        "\"offene_punkte\": leere Liste.")
+        "Schreibe einen sachlichen Dokumentationsvermerk ohne Ich-Form, ohne Wertungen und ohne Vermutungen. "
+        "\"zusammenfassung\": ein bis zwei Sätze. Je Abschnitt höchstens drei knappe Punkte. "
+        "Jede Bitte, jedes \"muss\" oder \"soll\" und jede Wiedervorlage im Diktat ist eine Aufgabe in \"aufgaben\" "
+        "(Beispiel: \"Bitte bis Montag den Hausarzt anrufen\" ergibt \"Hausarzt anrufen\", Frist \"Montag\"). "
+        "Bereits Erledigtes steht nur im Vermerk. Der Aufgabentext nennt nur die Tätigkeit, ohne Verantwortliche. "
+        "\"verantwortlich\": nur ein ausdrücklich genannter Name, sonst \"offen\". "
+        "\"beschluesse\" und \"offene_punkte\": leere Liste.")
 
-RULE_EN = ("Voice note: one professional dictated this note alone (not a meeting). Write a short, factual "
-           "documentation entry in the third person, without opinions or guesses. Keep it short: \"summary\": exactly one "
-           "sentence. At most three brief points per section, each fact only once. \"tasks\": only what is still to be "
-           "done (calls, orders, appointments, follow-ups), short and without the owner's name in the text; things already "
-           "done belong only in the entry. Owner: only an explicitly named person, otherwise \"open\". \"decisions\" "
-           "and \"open_points\": empty lists.")
+RULE_EN = ("Voice note: one professional dictated this note alone (not a meeting). "
+           "Write a factual documentation entry in the third person, without opinions or guesses. "
+           "\"summary\": one or two sentences. At most three brief points per section. "
+           "Every request, every \"must\" or \"should\" and every follow-up in the dictation is a task in \"tasks\" "
+           "(example: \"Please call the GP by Monday\" gives \"Call GP\", due \"Monday\"). "
+           "Things already done belong only in the entry. The task text names only the activity, without the owner. "
+           "Owner: only an explicitly named person, otherwise \"open\". "
+           "\"decisions\" and \"open_points\": empty lists.")
 
 MAX_TOKENS = 1000       # Höchstlänge der Antwort einer Notiz; ein kurzer Vermerk braucht meist unter 400
 
