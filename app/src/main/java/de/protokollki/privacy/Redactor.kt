@@ -34,6 +34,14 @@ object Redactor {
     fun redact(m: Meeting, choice: RedactionChoice): Meeting = applyPlan(m, planFor(m, choice), null)
 
     /**
+     * Wie [redact], die Platzhalter der Personen kommen aber von [labeler] (Name ohne Anrede, klein → „Person A“),
+     * z. B. aus der lokalen Zuordnungstabelle, damit dieselbe Person über Sitzungen gleich heißt
+     * ([SaveRedaction], wie redact.redact(labeler=…) am PC).
+     */
+    fun redact(m: Meeting, choice: RedactionChoice, labeler: (String) -> String): Meeting =
+        applyPlan(m, planFor(m, choice, labeler), null)
+
+    /**
      * Was beim Schwärzen ersetzt würde: (Original → Ersatz), je Fundstelle einmal
      * (ohne Unterscheidung der Groß-/Kleinschreibung), in Reihenfolge des Auftretens.
      */
@@ -89,8 +97,8 @@ object Redactor {
         return out
     }
 
-    private fun planFor(m: Meeting, choice: RedactionChoice): RedactionPlan =
-        RedactionPlan.build((choice.terms ?: m.sensitiveTerms) + choice.extra, m.speakers.map { it.name })
+    private fun planFor(m: Meeting, choice: RedactionChoice, labeler: ((String) -> String)? = null): RedactionPlan =
+        RedactionPlan.build((choice.terms ?: m.sensitiveTerms) + choice.extra, m.speakers.map { it.name }, labeler)
             .also { plan -> plan.keep = choice.keep.filter { it.isNotBlank() }.map(::normalize).toSet() }
 
     /**
@@ -119,6 +127,8 @@ object Redactor {
             location = r(m.location),
             chair = r(m.chair),
             minuteTaker = r(m.minuteTaker),
+            // vorab eingegebene Namen (Kalender/Aufnahme-Dialog) stünden sonst im Klartext in der Datei
+            participants = m.participants.map(::r),
             versions = m.versions.map { v ->
                 v.copy(role = r(v.role), text = r(v.text), summary = v.summary?.let(::summary), tasks = v.tasks.map(::task))
             },
@@ -282,8 +292,9 @@ internal class RedactionPlan private constructor(
         /**
          * @param terms zu schwärzende Begriffe (Reihenfolge bestimmt „Person A, B, …“)
          * @param participantNames Sprechernamen; deren Wörter werden nicht automatisch abgeleitet
+         * @param labeler Platzhalter je Person (Name ohne Anrede, klein); null = „Person A, B, …“ in Reihenfolge
          */
-        fun build(terms: List<String>, participantNames: List<String>): RedactionPlan {
+        fun build(terms: List<String>, participantNames: List<String>, labeler: ((String) -> String)? = null): RedactionPlan {
             // 1) bereinigen, doppelte entfernen
             val entries = mutableListOf<Entry>()
             val seen = HashSet<String>()
@@ -316,7 +327,7 @@ internal class RedactionPlan private constructor(
             val labels = HashMap<String, String>()
             entries.sortedBy { it.index }.forEach { e ->
                 val k = keys.getValue(e)
-                if (e.person && k !in labels) labels[k] = "Person " + letters(labels.size)
+                if (e.person && k !in labels) labels[k] = labeler?.invoke(k.removePrefix("p:")) ?: ("Person " + letters(labels.size))
             }
             fun targetOf(e: Entry) =
                 if (e.person) Target(labels.getValue(keys.getValue(e)), true) else Target(Redactor.REDACTED, false)

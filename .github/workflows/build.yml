@@ -75,6 +75,17 @@ jobs:
             --notes "Zum Installieren die Datei ProtokollKI.apk auf dem Handy öffnen. Build ${GITHUB_RUN_NUMBER}, Commit ${GITHUB_SHA::7}." \
             --latest
 
+      - name: Testversion vom Arbeitsstand (Branch integration)
+        if: github.ref == 'refs/heads/integration' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/ProtokollKI.apk out/ProtokollKI-Test.apk
+          gh release delete test --yes --cleanup-tag 2>/dev/null || true
+          gh release create test out/ProtokollKI-Test.apk --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Protokoll KI – Testversion Arbeitsstand (Build ${GITHUB_RUN_NUMBER})" \
+            --notes "Neuester zusammengeführter Arbeitsstand, noch nicht freigegeben. Commit ${GITHUB_SHA::7}."
+
       - name: Testversion zur Freigabe (Hausserver-Branch)
         if: github.head_ref == 'claude/project-thread-ynxwpp'
         env:

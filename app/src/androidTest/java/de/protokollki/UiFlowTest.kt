@@ -48,6 +48,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
+import de.protokollki.engine.Branchenarbeit
 import de.protokollki.data.Branche
 import de.protokollki.data.Unterbereich
 import de.protokollki.engine.Vocabulary
@@ -668,6 +669,59 @@ class UiFlowTest {
         }
     }
 
+    /** Branchen-Fassungen: nur die der gewählten Branche, Fristen ohne KI und als Erinnerung übernehmen. */
+    @Test
+    fun meeting_branchDeadlines_onlyForChosenBranche_adoptAsReminder() {
+        val before = AppSettings.state.value
+        composeRule.runOnUiThread { AppSettings.update { it.withBranche(de.protokollki.data.Branche.MITBESTIMMUNG) } }
+        MeetingRepository.update(seed.audio.id) {
+            it.copy(segments = it.segments + de.protokollki.data.Segment(0, 60f, 66f,
+                "Der Arbeitgeber hat uns die Einstellung von Frau Demir zur Zustimmung vorgelegt."))
+        }
+        try {
+            openMeeting(UI_AUDIO_TITLE)
+            composeRule.onNodeWithContentDescription("Mehr").performClick()
+            waitFor(hasTestTag("versionsMenu"))
+            composeRule.onNode(hasTestTag("versionsMenu")).performClick()
+            waitFor(hasTestTag("kind_fristen"))
+            assertTrue(exists(hasTestTag("kind_stellungnahme")))
+            assertFalse("Pflege-Fassung bei Mitbestimmung", exists(hasTestTag("kind_sis")))
+            assertFalse("Medizin-Fassung bei Mitbestimmung", exists(hasTestTag("kind_icd_vorschlaege")))
+            composeRule.onNode(hasTestTag("kind_fristen")).performScrollTo().performClick()
+            waitFor(hasTestTag("law_MAVO"))
+            composeRule.onNode(hasTestTag("law_BetrVG")).performScrollTo().performClick()
+            composeRule.onNode(hasTestTag("createOnPhone")).performScrollTo().performClick()
+
+            // ohne Sprachmodell: entsteht sofort, Frist nach § 99 BetrVG als Aufgabe in der Fassung
+            composeRule.waitUntil(30_000) {
+                MeetingRepository.get(seed.audio.id)!!.versions.any { it.kind == "fristen" } && !VersionJobs.active
+            }
+            val v = MeetingRepository.get(seed.audio.id)!!.versions.single { it.kind == "fristen" }
+            assertEquals("BetrVG", v.role)
+            assertTrue(v.text, v.text.contains("§ 99 Abs. 3 BetrVG"))
+            assertEquals("", v.model)
+            val frist = v.tasks.single()
+            assertTrue(frist.id.startsWith("frist-betrvg_99-"))
+
+            scrollTo(hasTestTag("version_fristen"))
+            waitFor(hasText("Fristen (BetrVG)"))
+            scrollTo(hasTestTag("fristenAdopt"))
+            composeRule.onNode(hasTestTag("fristenAdopt")).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitUntil(5_000) { MeetingRepository.get(seed.audio.id)!!.tasks.any { it.id == frist.id } }
+            val t = MeetingRepository.get(seed.audio.id)!!.tasks.single { it.id == frist.id }
+            assertEquals(frist.due, t.due)
+            assertTrue(t.edited)
+            assertTrue(de.protokollki.data.DueTasks.parse(t.due) != null)
+            waitFor(hasText("In den Aufgaben"))
+            // zweimal übernehmen verdoppelt nicht
+            Branchenarbeit.adoptTasks(MeetingRepository.get(seed.audio.id)!!, v.tasks).let { m ->
+                assertEquals(1, m.tasks.count { it.id == frist.id })
+            }
+        } finally {
+            composeRule.runOnUiThread { AppSettings.update { before } }
+        }
+    }
+
     // ================================================================ Datenschutz (DatenschutzUi.kt)
 
     @Test
@@ -753,6 +807,65 @@ class UiFlowTest {
         waitFor(hasText("$UI_OPEN_TASKS offene Aufgaben"))
         scrollTo(hasText(UI_TASK_BECKER))
         composeRule.onNode(checkbox, useUnmergedTree = true).assertIsOff()
+    }
+
+    // ================================================================ Belege und Schwärzen beim Speichern
+
+    @Test
+    fun meeting_evidenceMarkPerSentence_jumpsToAlignedSegment() {
+        val m = seed.audio
+        val overview = de.protokollki.engine.Belege.resolve(m)["o"].orEmpty()
+        val i = overview.indexOfFirst { !it.isNullOrEmpty() }
+        assertTrue("Überblick ohne Beleg: ${m.summary.overview}", i >= 0)
+        val segment = m.segments[overview[i]!!.first()]
+        openMeeting(UI_AUDIO_TITLE)
+        val mark = hasTestTag("evidence_o_$i")
+        scrollTo(mark)
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNode(mark).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.mainClock.advanceTimeBy(1_500)
+            assertTrue("Zitatkarte erscheint nicht", exists(hasText("Im Transkript zeigen"), unmerged = true))
+            assertTrue("Zitatkarte zeigt nicht den belegten Redebeitrag „${segment.text}“",
+                exists(hasText("„${segment.text}“")))
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun settings_redactOnSave_storesOnlyPlaceholders() {
+        waitFor(hasContentDescription("Einstellungen"))
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        val toggle = hasAnyAncestor(hasTestTag("redactOnSave")) and isToggleable()
+        scrollTo(hasTestTag("redactOnSave"))
+        composeRule.onNode(toggle).assertIsOff().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(5_000) { de.protokollki.data.SaveOptions.state.value.redactOnSave }
+        assertTrue(TestEnv.context.getSharedPreferences("speichern", Context.MODE_PRIVATE)
+            .getBoolean("redactOnSave", false))
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+        // Abschluss der Verarbeitung wie im Dienst: danach nur noch Platzhalter gespeichert
+        val out = de.protokollki.service.AfterProcessing.finish(TestEnv.context, seed.audio.id)!!
+        assertTrue(out.redacted)
+        val stored = MeetingRepository.dirFor(seed.audio.id).walkTopDown()
+            .filter { it.isFile && it.extension == "json" }.joinToString("\n") { it.readText() }
+        assertFalse("Klarname auf dem Speicher", stored.contains("Becker") || stored.contains("Wagner"))
+        assertTrue(out.speakers.joinToString { it.name }, out.speakers.any { it.name.startsWith("Person ") })
+        out.history.filter { it.snapshot.isNotEmpty() }.forEach {
+            val text = de.protokollki.data.History.decompress(it.snapshot).orEmpty()
+            assertFalse("Klarname im Verlauf (${it.action})", text.contains("Becker"))
+        }
+        val table = java.io.File(TestEnv.context.filesDir, de.protokollki.privacy.PseudonymTable.FILE_NAME).readText()
+        assertFalse("Zuordnungstabelle enthält Namen", table.contains("Becker", ignoreCase = true))
+
+        openMeeting(UI_AUDIO_TITLE)
+        scrollToTop()
+        waitFor(hasText("Geschwärzt gespeichert"))
+        composeRule.onNode(tab("Transkript")).performClick()
+        waitFor(hasText("Person A", substring = true))
+        assertFalse(exists(hasText("Becker", substring = true)))
     }
 
     // ================================================================ Einstellungen
@@ -1056,6 +1169,39 @@ class UiFlowTest {
         }
         composeRule.onNodeWithContentDescription("Schließen").performClick()
         composeRule.waitUntil(5_000) { !exists(hasTestTag("decisionRegister")) }
+    }
+
+    @Test
+    fun assistant_briefingAndWeekly_fromTasksTab_packAddsTemplates() {
+        waitFor(hasText("Aufgaben · $UI_OPEN_TASKS"))
+        composeRule.onNodeWithText("Aufgaben · $UI_OPEN_TASKS").performClick()
+        waitFor(hasText("$UI_OPEN_TASKS offene Aufgaben"))
+        scrollTo(hasTestTag("briefingEntry"))
+        waitForOrDump(hasTestTag("briefingEntry"))
+        composeRule.onNode(hasTestTag("briefingEntry")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("briefingDialog"))
+        waitFor(hasText("Zusammengestellt auf diesem Gerät", substring = true))
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasTestTag("briefingDialog")) }
+
+        scrollTo(hasTestTag("weeklyEntry"))
+        composeRule.onNode(hasTestTag("weeklyEntry")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("weeklyDialog"))
+        waitFor(hasContentDescription("Vorherige Woche"))
+        composeRule.onNodeWithContentDescription("Schließen").performClick()
+        composeRule.waitUntil(5_000) { !exists(hasTestTag("weeklyDialog")) }
+
+        // Vorlagenpaket „Verein“ über Einstellungen → Eigene Vorlagen
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        waitFor(hasText("Standard-Protokollart"))
+        scrollTo(hasText("Eigene Vorlagen"))
+        composeRule.onNodeWithText("Eigene Vorlagen").performClick()
+        waitForOrDump(hasTestTag("templatePacks"))
+        composeRule.onNode(hasTestTag("templatePacks")).performSemanticsAction(SemanticsActions.OnClick)
+        waitForOrDump(hasTestTag("pack_verein"))
+        composeRule.onNode(hasTestTag("pack_verein")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(5_000) { TemplateStore.templates.value.any { it.name == "Vorstandssitzung" } }
+        assertTrue(TemplateStore.templates.value.any { it.name == "Mitgliederversammlung" && !it.locked })
     }
 
     /** Wie [openMeeting], wartet aber auf den englischen Reiter. */

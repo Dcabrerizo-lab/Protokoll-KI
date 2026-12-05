@@ -52,6 +52,11 @@ class Settings:
     gdt_charset: int = 3            # 9206: 2 = IBM CP 437, 3 = ISO 8859
     gdt_pdf: bool = True            # PDF/A daneben ablegen und in der GDT-Datei verweisen (6305)
     consent_sentence: bool = False  # neue Aufnahmen: „Alle Anwesenden wurden … informiert“ als Einwilligungsvermerk (wie die App)
+    # Beim Speichern schwärzen (saveredact.py, wie die App): nur geschwärzt speichern, optional Aufnahme löschen
+    redact_on_save: bool = False
+    redact_delete_audio: bool = False
+    always_redact: list[str] = field(default_factory=list)   # „Immer schwärzen“ (wie customTerms der App)
+    export_evidence: bool = False   # Belege je Satz als Fußnoten in Word/PDF/Markdown (belege.py)
 
 
 class SettingsStore:
@@ -142,6 +147,11 @@ class Library:
         with self.lock:
             if extra is not None:
                 self.extra[m.id] = {**self.extra.get(m.id, {}), **extra}
+            try:                     # Zeitpunkt des Abhakens für die Wochenübersicht (assistent.stamp_done)
+                from .assistent import stamp_done
+                m = stamp_done(self.meetings.get(m.id), m, int(time.time() * 1000))
+            except Exception:  # noqa: BLE001  nie das Speichern verhindern
+                pass
             self.meetings[m.id] = m
             f = self.dir_for(m.id) / "meeting.json"
             tmp = f.with_suffix(".tmp")
@@ -532,7 +542,8 @@ class Processor:
             self._summarize(mid, s, keep_edits=not retranscribe)
             if self.cancelled.is_set():
                 return self._abort(mid)
-            m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+            self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+            m = self.after_processing(mid)
             try:
                 self.write_outputs(m)
             except Exception:  # noqa: BLE001  Protokoll ist fertig, nur die Dateien fehlen
@@ -600,7 +611,12 @@ class Processor:
                            f"Schreibe mit … {int(100 * done / total)} %")
                 return not self.cancelled.is_set()
 
-            raw = tr.transcribe(samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
+            # Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf, wie die App)
+            from . import enhance
+            if enhance.needed(samples) and enhance.available():
+                self._prog(mid, "TRANSCRIBING", 0.2, "Verbessere Sprache bei Lärm …")
+            asr_samples, _ = enhance.prepare(samples)
+            raw = tr.transcribe(asr_samples, chunks, s.whisper, "" if lang == "auto" else lang, on_prog,
                                 m.expected_speakers, self.vocab(mid), words_out=words)
         if self.cancelled.is_set():
             return
@@ -854,11 +870,43 @@ class Processor:
             log.error("Weitere Fassungen fehlgeschlagen\n%s", traceback.format_exc())
         if self.cancelled.is_set():
             return self._abort(mid)
-        m = self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+        self.lib.update(mid, lambda x: x.copy(status="DONE", error=None))
+        m = self.after_processing(mid)
         try:
             self.write_outputs(m)
         except Exception:  # noqa: BLE001
             log.error("Export fehlgeschlagen\n%s", traceback.format_exc())
+
+    def after_processing(self, mid: str) -> Meeting | None:
+        """Nach der Verarbeitung: auf Wunsch geschwärzt speichern (saveredact.py), dann Belege je Satz berechnen
+        (belege.py). Fehler hier dürfen das fertige Protokoll nicht verderben."""
+        from . import belege, saveredact
+        st = self.settings.value
+        root = self.lib.root.parent
+        redacted = False
+
+        def change(x: Meeting) -> Meeting:
+            nonlocal redacted
+            if st.redact_on_save:
+                table = saveredact.PseudonymTable.load(root)
+                y = saveredact.apply(x, list(st.always_redact), table)
+                if y is not x:
+                    table.save(root)
+                    redacted = True
+                    x = y
+            return belege.attach(x)
+        try:
+            m = self.lib.update(mid, change)
+        except Exception:  # noqa: BLE001
+            log.error("Schwärzen/Belege fehlgeschlagen\n%s", traceback.format_exc())
+            return self.lib.get(mid)
+        if redacted and st.redact_delete_audio and m is not None and not m.audio_deleted:
+            try:
+                Retention(self.lib, self.settings, root).delete_audio(mid, "Beim Speichern geschwärzt")
+            except Exception:  # noqa: BLE001
+                log.error("Aufnahme nicht gelöscht\n%s", traceback.format_exc())
+            m = self.lib.get(mid)
+        return m
 
     versions_after_summary = True      # Hausserver: erst nach der Gegenprüfung (siehe HausProcessor)
 
@@ -907,7 +955,8 @@ class Processor:
         ex = self.lib.extra.get(m.id, {})
         from .english import CONSENT_NOTE
         note = CONSENT_NOTE if ex.get("consent") and self.settings.value.consent_note else ""
-        files = export.export_all(m, folder, self.settings.value.organization, custom, note)
+        files = export.export_all(m, folder, self.settings.value.organization, custom, note,
+                                  evidence=self.settings.value.export_evidence)
         # weitere Sprachen (fr, pl …) bleiben an der Besprechung stehen, nur die Überschriften sind Deutsch
         keep = m if lang in ("de", "en", "auto") else stored
         pkg = package.Package(keep, ex.get("language") or self.settings.value.language,

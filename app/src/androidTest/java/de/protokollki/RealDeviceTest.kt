@@ -51,7 +51,9 @@ import java.util.concurrent.atomic.AtomicLong
  *     für dieses Handy empfiehlt; mit `-e modelSet premium` ein bestimmtes Paket.
  *  2. meeting.wav (69 s, 3 Personen) bis zum fertigen Protokoll verarbeiten, PDF und Word exportieren.
  *  3. Lange Besprechung (lang.wav, 4,7 min) – prüft den Speicher beim Schreiben des Protokolls.
- *  4. Aufnahme mit Live-Mitschrift (Datei in Echtzeit statt Mikrofon) bis zum fertigen Protokoll.
+ *  4. Aufnahme mit Live-Mitschrift und Live-Sprechern (Datei in Echtzeit statt Mikrofon) bis zum fertigen
+ *     Protokoll, mit Akku-/Energie- und Zeitmessung (`-e live dauer20`: 20-min-Aufnahme).
+ *  5. Live-Erkenner CPU (2 und 1 Rechenkern) gegen NNAPI (NPU/GPU über Android): Zeit, CPU-Zeit, Akku, gleicher Text.
  *
  * Jede wichtige Messung wird als Zeile „PKREPORT schlüssel=wert“ ins Systemprotokoll geschrieben;
  * der Workflow liest sie aus und baut daraus den Bericht. Die Tests laufen in Namensreihenfolge
@@ -130,6 +132,12 @@ class RealDeviceTest {
         val maxTempTenths = AtomicLong(Long.MIN_VALUE)
         val maxThermal = AtomicLong(-1)
         val pluggedSeen = AtomicBoolean(before?.plugged == true)
+        // Energie: Ladungszähler (µAh), Energiezähler (nWh, selten unterstützt), mittlerer Strom (µA)
+        val chargeBefore = batteryInt(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        val energyBefore = batteryLong(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER)
+        val cpuBefore = android.os.Process.getElapsedCpuTime()
+        val currentSum = AtomicLong(0)
+        val currentN = AtomicLong(0)
         val sampler = Thread {
             while (running.get()) {
                 runCatching {
@@ -138,6 +146,9 @@ class RealDeviceTest {
                         if (b.plugged) pluggedSeen.set(true)
                     }
                     thermalStatus()?.let { t -> maxThermal.accumulateAndGet(t.toLong()) { a, c -> maxOf(a, c) } }
+                    batteryInt(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)?.let { c ->
+                        currentSum.addAndGet(kotlin.math.abs(c.toLong())); currentN.incrementAndGet()
+                    }
                 }
                 runCatching {
                     val mi = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
@@ -167,8 +178,32 @@ class RealDeviceTest {
             report("$label.akku_temp_max", if (maxTempTenths.get() == Long.MIN_VALUE) "?" else "%.1f".format(java.util.Locale.ROOT, maxTempTenths.get() / 10.0))
             report("$label.thermal_max", if (maxThermal.get() < 0) "?" else thermalName(maxThermal.get().toInt()))
             report("$label.laedt", pluggedSeen.get())
+            val hours = (SystemClock.elapsedRealtime() - t0) / 3_600_000.0
+            report("$label.prozess_cpu_s", (android.os.Process.getElapsedCpuTime() - cpuBefore) / 1000)
+            val chargeAfter = batteryInt(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+            if (chargeBefore != null && chargeAfter != null) {
+                val mah = (chargeBefore - chargeAfter) / 1000.0
+                report("$label.akku_verbrauch_mah", "%.1f".format(java.util.Locale.ROOT, mah))
+                if (hours > 0) report("$label.akku_mah_pro_stunde", "%.0f".format(java.util.Locale.ROOT, mah / hours))
+            } else report("$label.akku_verbrauch_mah", "?")
+            val energyAfter = batteryLong(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER)
+            report("$label.akku_energie_mwh", if (energyBefore != null && energyAfter != null)
+                "%.1f".format(java.util.Locale.ROOT, (energyBefore - energyAfter) / 1e6) else "?")
+            report("$label.strom_mittel_ma", if (currentN.get() > 0)
+                "%.0f".format(java.util.Locale.ROOT, currentSum.get() / currentN.get() / 1000.0) else "?")
         }
     }
+
+    /** BatteryManager-Wert (Int) oder null, wenn das Gerät ihn nicht liefert. */
+    private fun batteryInt(prop: Int): Int? = runCatching {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        bm.getIntProperty(prop).takeIf { it != Int.MIN_VALUE && it != 0 }
+    }.getOrNull()
+
+    private fun batteryLong(prop: Int): Long? = runCatching {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        bm.getLongProperty(prop).takeIf { it != Long.MIN_VALUE && it != 0L }
+    }.getOrNull()
 
     /** Akkustand in Prozent laut BatteryManager (genauer als der Broadcast), null wenn unbekannt. */
     private fun batteryCapacity(): Int? = runCatching {
@@ -352,8 +387,10 @@ class RealDeviceTest {
      * „nimmt“ die Testquelle des Recorders eine Datei in Echtzeit auf – mit Vordergrunddienst, Live-
      * Mitschrift, Akku-/Wärme-/Speicherprüfungen und automatischer Verarbeitung wie bei „Fertig“.
      * Standard: meeting.wav (69 s, vergleichbar mit Schritt 2); `-e live lang`: lang.wav (4,7 min, wie
-     * Schritt 3); `-e live aus`: überspringen. Gemessen: Zeit von „Fertig“ bis zum Protokoll,
-     * übernommene Fenster, Akku und Wärme während der Aufnahme, gleiches Transkript wie beim Import.
+     * Schritt 3); `-e live dauerN`: N Minuten (lang.wav wiederholt, Akku-Langtest); `-e live aus`: überspringen.
+     * Live-Sprecher sind eingeschaltet (`-e livesprecher aus`: ohne). Gemessen: Zeit von „Fertig“ bis zum
+     * Protokoll, übernommene Fenster, Akku (Prozent, Ladungszähler, Strom), Wärme, CPU-Zeit der Live-Mitschrift
+     * je Audiominute, Übereinstimmung der Live-Sprecher mit dem Endergebnis, gleiches Transkript wie beim Import.
      */
     @Test
     fun step4_recordingWithLiveTranscript_toFinishedProtocol() {
@@ -361,10 +398,19 @@ class RealDeviceTest {
         val variant = arg("live") ?: if ("livelang" in arg("modelSet")?.split('+').orEmpty()) "lang" else "kurz"
         if (variant == "aus") { report("live", "übersprungen"); return }
         prepareForProcessing()
-        val (key, wav) = if (variant == "lang") "lang" to assetToCache("scenarios/out/lang.wav") else "kurz" to TestEnv.meetingWav()
+        val minutes = variant.removePrefix("dauer").toIntOrNull()?.takeIf { variant.startsWith("dauer") }
+        val (key, wav) = when {
+            minutes != null -> "dauer$minutes" to repeatedWav(assetToCache("scenarios/out/lang.wav"), minutes)
+            variant == "lang" -> "lang" to assetToCache("scenarios/out/lang.wav")
+            else -> "kurz" to TestEnv.meetingWav()
+        }
         val label = "live_$key"
+        val speakersOn = arg("livesprecher") != "aus"
         report("$label.geraet_geeignet", LiveTranscriber.deviceCapable(context))
-        de.protokollki.data.AppSettings.update { it.copy(autoProcess = true, liveTranscript = true) }
+        report("$label.live_sprecher", speakersOn)
+        LiveTranscriber.lastStats = null
+        LiveTranscriber.lastSpeakers = null
+        de.protokollki.data.AppSettings.update { it.copy(autoProcess = true, liveTranscript = true, liveSpeakers = speakersOn) }
         Recorder.testSource = wav
         Recorder.testSpeed = 1f
         var maxWindows = 0
@@ -374,7 +420,7 @@ class RealDeviceTest {
             val run = measured(label) {
                 TestEnv.withAppInForeground {
                     val id = Recorder.start(context)
-                    TestEnv.waitUntil("Aufnahme aus Datei beendet", 20 * 60_000L, pollMs = 2_000,
+                    TestEnv.waitUntil("Aufnahme aus Datei beendet", ((minutes ?: 0) + 20) * 60_000L, pollMs = 2_000,
                         describe = { "${MeetingRepository.get(id)?.status} ${LiveTranscriber.state.value}" }) {
                         val st = LiveTranscriber.state.value
                         if (st.meetingId == id) maxWindows = maxOf(maxWindows, st.windows)
@@ -397,6 +443,24 @@ class RealDeviceTest {
             report("$label.vorlauf", "${de.protokollki.engine.LlmVorlauf.lastRuns} Läufe, " +
                 "${de.protokollki.engine.LlmVorlauf.lastTokens} Tokens vorab eingelesen" +
                 if (de.protokollki.engine.LlmVorlauf.deviceCapable(context)) "" else " (Gerät nicht geeignet)")
+            LiveTranscriber.lastStats?.let { st ->
+                val audioMin = (st.audioSec / 60f).coerceAtLeast(0.01f)
+                report("$label.live_audio_min", "%.1f".format(java.util.Locale.ROOT, audioMin))
+                report("$label.live_erkennung_s", "%.1f".format(java.util.Locale.ROOT, st.busySec))
+                report("$label.live_prozess_cpu_s", "%.1f".format(java.util.Locale.ROOT, st.cpuSec))
+                report("$label.live_cpu_s_pro_audiominute", "%.2f".format(java.util.Locale.ROOT, st.cpuSec / audioMin))
+                report("$label.live_sprecher_s", "%.1f".format(java.util.Locale.ROOT, st.speakerSec))
+                report("$label.live_sprecher_saetze", st.speakerSentences)
+                report("$label.live_sprecher_anzahl", st.speakers)
+            }
+            LiveTranscriber.lastSpeakers?.let { sp ->
+                val names = m.speakers.associate { it.id to it.name }
+                val final = m.segments.map { Triple(it.start, it.end, names[it.speakerId] ?: "Person ${it.speakerId + 1}") }
+                val a = sp.agreement(final)
+                report("$label.live_sprecher_gleich_ende_pct", "%.1f".format(java.util.Locale.ROOT, 100 * a.exact))
+                report("$label.live_sprecher_gleich_ende_zugeordnet_pct", "%.1f".format(java.util.Locale.ROOT, 100 * a.mapped))
+                report("$label.live_sprecher_abdeckung_pct", "%.1f".format(java.util.Locale.ROOT, 100 * a.coverage))
+            }
             val text = m.segments.joinToString(" ") { it.text }
             importedTranscript[key]?.let { report("$label.transkript_wie_import", it == text) }
             assertNull("[$label] Fehler: ${m.error}", m.error)
@@ -409,6 +473,80 @@ class RealDeviceTest {
         } finally {
             Recorder.testSource = null
             AskEngine.releaseNow()
+            TestEnv.resetAppState()
+        }
+    }
+
+    /** WAV aus [src] (16 kHz mono PCM16) so oft wiederholt, bis [minutes] Minuten erreicht sind. */
+    private fun repeatedWav(src: File, minutes: Int): File {
+        val out = File(context.cacheDir, "realdevice-dauer$minutes.wav")
+        val target = minutes * 60L * 16000L
+        if (out.exists() && out.length() >= 44 + target * 2) return out
+        val samples = de.protokollki.audio.WavIO.readMono16k(src.absolutePath)
+        val pcm = ShortArray(samples.size) { (samples[it] * 32767f).toInt().coerceIn(-32768, 32767).toShort() }
+        de.protokollki.audio.WavWriter(out).use { w ->
+            var written = 0L
+            while (written < target) {
+                val n = minOf(pcm.size.toLong(), target - written).toInt()
+                w.write(pcm, n)
+                written += n
+            }
+        }
+        return out
+    }
+
+    // ================================================================ 5. Live-Erkenner: CPU gegen NNAPI
+
+    /**
+     * Prüft, ob der Live-Erkenner über NNAPI (Android-Schnittstelle zu NPU/GPU/DSP, z. B. Snapdragon-NPU im S23)
+     * schneller oder sparsamer wäre als auf der CPU – und ob er dabei denselben Text liefert. Gleiche Fenster wie
+     * die Live-Mitschrift über meeting.wav, je Variante dreimal (der Akku-Ladungszähler braucht etwas Laufzeit).
+     * Die App nutzt NNAPI erst, wenn diese Messung auf echten Handys gleichen Text und weniger Energie zeigt;
+     * bis dahin bleibt sie bei der CPU. `-e npu aus`: überspringen.
+     */
+    @Test
+    fun step5_liveRecognizer_cpuVsNnapi() {
+        if (arg("npu") == "aus") { report("npu", "übersprungen"); return }
+        val set = prepareForProcessing()
+        if (set.whisperPrefix != "parakeet") { report("npu", "nur mit Parakeet (Paket ${set.id})"); return }
+        val audio = de.protokollki.audio.GrowingWavAudio(TestEnv.meetingWav())
+        try {
+            val size = audio.refresh()
+            val total = size / 16000f
+            val windows = de.protokollki.engine.TokenAlign.windows(total) { a, b ->
+                de.protokollki.engine.TokenAlign.quietestPoint(audio, a, b)
+            }
+            val gain = de.protokollki.engine.AudioLevel.rasterGain(de.protokollki.engine.AudioLevel.gain(audio))
+            var cpuText: String? = null
+            for ((name, threads, provider) in listOf(Triple("cpu2", 2, "cpu"), Triple("cpu1", 1, "cpu"), Triple("nnapi", 2, "nnapi"))) {
+                val label = "npu_$name"
+                val tl = SystemClock.elapsedRealtime()
+                val rec = runCatching { de.protokollki.engine.Transcriber.parakeetRecognizer(threads, provider) }
+                    .onFailure { report("$label.fehler", "${it.javaClass.simpleName}: ${it.message}") }.getOrNull() ?: continue
+                report("$label.laden_s", "%.1f".format(java.util.Locale.ROOT, (SystemClock.elapsedRealtime() - tl) / 1000.0))
+                try {
+                    var text = ""
+                    val rounds = 3
+                    measured(label) {
+                        repeat(rounds) {
+                            text = windows.joinToString(" ") { (a, b) ->
+                                val ia = (a * 16000).toInt()
+                                val ib = (b * 16000).toInt().coerceAtMost(size)
+                                de.protokollki.engine.Transcriber.recognizeWindow(rec, audio.floats(ia, ib), gain, a)
+                                    .joinToString(" ") { it.text }
+                            }
+                        }
+                    }
+                    report("$label.audio_s", "%.0f".format(java.util.Locale.ROOT, total * rounds))
+                    if (cpuText == null) cpuText = text
+                    report("$label.text_wie_cpu", text == cpuText)
+                    report("$label.woerter", text.split(' ').count { it.isNotBlank() })
+                } finally {
+                    rec.release()
+                }
+            }
+        } finally {
+            audio.close()
             TestEnv.resetAppState()
         }
     }

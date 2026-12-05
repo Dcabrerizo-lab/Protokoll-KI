@@ -364,4 +364,13 @@ class TranscriptRulesTest {
         assertEquals("Januar", TranscriptRules.expandMonth("Januar", "Im Januar ziehen drei Mieter ein."))
         assertTrue(TranscriptRules.reportedDone("Höherstufung beantragen", "Der Antrag auf Höherstufung ist gestellt, die Begutachtung ist am dritten März."))
     }
+
+    @Test fun `zuweisung auch ohne end-t des verbs`() {
+        // Lärm: Erkennung verschluckt das End-t (Stress-Szenario Café)
+        assertEquals("Frau Schmidt", TranscriptRules.assignedName(
+            "Dann vereinbaren wir Frau Schmidt beantrag Bis zum 20. Dezember die Höherstufung bei der Pflegekasse."))
+        assertEquals("Herr Wolf", TranscriptRules.assignedName("Herr Wolf organisier den Rollator."))
+        assertEquals("Frau Schmidt", TranscriptRules.assignedName("Frau Schmidt beantragt die Höherstufung."))
+        assertEquals(null, TranscriptRules.assignedName("Wir besprechen heute Frau Schmidt aus der Lindenstraße."))
+    }
 }

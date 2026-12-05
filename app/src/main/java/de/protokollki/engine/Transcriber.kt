@@ -436,8 +436,11 @@ class Transcriber(
     }
 
     companion object {
-        /** Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen). */
-        fun parakeetRecognizer(threads: Int): OfflineRecognizer = OfflineRecognizer(
+        /**
+         * Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen).
+         * [provider]: Ausführung in ONNX Runtime, "cpu" (Standard) oder z. B. "nnapi" (nur Messung, RealDeviceTest).
+         */
+        fun parakeetRecognizer(threads: Int, provider: String = "cpu"): OfflineRecognizer = OfflineRecognizer(
             config = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
@@ -447,6 +450,7 @@ class Transcriber(
                     ),
                     tokens = ModelManager.file("parakeet-tokens.txt").absolutePath,
                     numThreads = threads,
+                    provider = provider,
                     modelType = "nemo_transducer",
                 ),
                 decodingMethod = "greedy_search",

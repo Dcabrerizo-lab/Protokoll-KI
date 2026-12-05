@@ -1,0 +1,211 @@
+{
+ "_info": "„Beim Speichern schwärzen“ über zwei Sitzungen mit derselben Zuordnungstabelle (pc/pkpc/saveredact.py / privacy/SaveRedaction.kt). Erzeugt von pc/tools/make_schwaerzen_golden.py.",
+ "salt": "salz-fuer-tests",
+ "always": [
+  "Pflegeheim Sonnenschein"
+ ],
+ "cases": [
+  {
+   "meeting": {
+    "id": "s1",
+    "title": "Fallbesprechung Herr Krüger",
+    "createdAt": 1,
+    "durationSec": 0.0,
+    "audioFile": "",
+    "status": "RECORDED",
+    "mode": "ERGEBNIS",
+    "expectedSpeakers": 0,
+    "error": null,
+    "agenda": [],
+    "sensitiveTerms": [
+     "Herr Krüger"
+    ],
+    "audioDeleted": false,
+    "template": "ALLGEMEIN",
+    "location": "",
+    "chair": "",
+    "minuteTaker": "",
+    "importedFrom": null,
+    "customTemplateId": null,
+    "templateChosen": false,
+    "templateAuto": false,
+    "highlights": [],
+    "notes": [],
+    "phoneCall": false,
+    "followUps": [],
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 4.0,
+      "t": "Herr Krüger aus dem Pflegeheim Sonnenschein braucht einen Rollator."
+     },
+     {
+      "s": 1,
+      "a": 4.0,
+      "b": 8.0,
+      "t": "Frau Becker beantragt das bis Freitag, Telefon 0170 1234567."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Thomas Wagner",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Anna Becker",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Herr Krüger braucht einen Rollator. Frau Becker beantragt ihn.",
+     "topics": [
+      {
+       "title": "Herr Krüger",
+       "points": [
+        "Rollator über das Sanitätshaus, Antrag durch Anna Becker."
+       ],
+       "refs": [
+        0
+       ]
+      }
+     ],
+     "decisions": [
+      "Thomas Wagner prüft den Pflegegrad."
+     ],
+     "openPoints": [],
+     "decisionRefs": [],
+     "openPointRefs": []
+    },
+    "tasks": [
+     {
+      "text": "Rollator beantragen",
+      "owner": "Frau Becker",
+      "due": "Freitag",
+      "done": false,
+      "id": "a1",
+      "ref": 1,
+      "doneNote": null
+     }
+    ],
+    "participants": [
+     "Anna Becker",
+     "Thomas Wagner"
+    ]
+   },
+   "expect": [
+    "Fallbesprechung Person A",
+    "Person B",
+    "Person C",
+    "Person A braucht einen Rollator. Person C beantragt ihn.",
+    "Person A",
+    "Rollator über das Sanitätshaus, Antrag durch Person C.",
+    "Person B prüft den Pflegegrad.",
+    "Rollator beantragen",
+    "Person C",
+    "Person A aus dem [geschwärzt] braucht einen Rollator.",
+    "Person C beantragt das bis Freitag, Telefon [Telefon].",
+    "Person C",
+    "Person B"
+   ],
+   "next": 3,
+   "redacted": true
+  },
+  {
+   "meeting": {
+    "id": "s2",
+    "title": "Folgesitzung",
+    "createdAt": 2,
+    "durationSec": 0.0,
+    "audioFile": "",
+    "status": "RECORDED",
+    "mode": "ERGEBNIS",
+    "expectedSpeakers": 0,
+    "error": null,
+    "agenda": [],
+    "sensitiveTerms": [
+     "Krüger",
+     "Frau Lehmann",
+     "Person B"
+    ],
+    "audioDeleted": false,
+    "template": "ALLGEMEIN",
+    "location": "",
+    "chair": "",
+    "minuteTaker": "",
+    "importedFrom": null,
+    "customTemplateId": null,
+    "templateChosen": false,
+    "templateAuto": false,
+    "highlights": [],
+    "notes": [],
+    "phoneCall": false,
+    "followUps": [],
+    "segments": [
+     {
+      "s": 0,
+      "a": 0.0,
+      "b": 4.0,
+      "t": "Frau Becker, ist der Rollator für Herrn Krüger beantragt?"
+     },
+     {
+      "s": 1,
+      "a": 4.0,
+      "b": 8.0,
+      "t": "Ja. Und Frau Lehmann braucht ab Montag Hilfe beim Duschen."
+     }
+    ],
+    "speakers": [
+     {
+      "id": 0,
+      "name": "Person 1",
+      "profileId": null
+     },
+     {
+      "id": 1,
+      "name": "Becker",
+      "profileId": null
+     }
+    ],
+    "summary": {
+     "overview": "Der Rollator für Herrn Krüger ist beantragt. Frau Lehmann braucht Hilfe beim Duschen.",
+     "topics": [],
+     "decisions": [],
+     "openPoints": [],
+     "decisionRefs": [],
+     "openPointRefs": []
+    },
+    "tasks": [
+     {
+      "text": "Hilfe beim Duschen für Frau Lehmann planen",
+      "owner": "Becker",
+      "due": "Montag",
+      "done": false,
+      "id": "b1",
+      "ref": 1,
+      "doneNote": null
+     }
+    ]
+   },
+   "expect": [
+    "Folgesitzung",
+    "Person 1",
+    "Person C",
+    "Der Rollator für Person A ist beantragt. Person D braucht Hilfe beim Duschen.",
+    "Hilfe beim Duschen für Person D planen",
+    "Person C",
+    "Person C, ist der Rollator für Person A beantragt?",
+    "Ja. Und Person D braucht ab Montag Hilfe beim Duschen."
+   ],
+   "next": 4,
+   "redacted": true
+  }
+ ],
+ "lookup": {
+  "Becker": "Person C",
+  "Frau Anna Becker": "Person C",
+  "Unbekannt": null
+ }
+}

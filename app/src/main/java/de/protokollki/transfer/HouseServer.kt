@@ -275,6 +275,19 @@ object HouseServer {
         }
     }
 
+    // ------------------------------------------------------------------ für HouseConnect (Teilen, Meeting-Bot)
+
+    /** Anfrage an den gekoppelten Server (erste erreichbare Adresse). Netzwerk: nicht im Haupt-Thread. */
+    internal fun call(method: String, path: String, body: ByteArray? = null, contentType: String? = "application/json",
+                      headers: Map<String, String> = emptyMap(), timeoutMs: Int = 20_000): Pair<Int, ByteArray> {
+        val c = _config.value?.takeIf { it.enabled } ?: throw HouseServerException("Kein Hausserver gekoppelt")
+        val base = pickBase(c) ?: throw HouseServerException("Hausserver nicht erreichbar")
+        val r = request(base, c.fingerprint, c.token, method, path, body, contentType, timeoutMs = timeoutMs, headers = headers)
+        return r.code to r.body
+    }
+
+    internal fun decryptResult(blob: ByteArray, key: ByteArray): ByteArray = decrypt(blob, key)
+
     /** AES-256-GCM wie pc/pkpc/hausserver.py: 12 Byte Nonce + Geheimtext mit Prüfsumme. */
     private fun decrypt(blob: ByteArray, key: ByteArray): ByteArray {
         if (blob.size < 28) throw HouseServerException("Verschlüsseltes Ergebnis unvollständig")

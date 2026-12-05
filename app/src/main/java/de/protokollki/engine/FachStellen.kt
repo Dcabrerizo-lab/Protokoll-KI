@@ -12,15 +12,18 @@ import java.math.RoundingMode
  *    (streng: keine Füllwörter am Rand, Teile von Komposita abgewertet), höchstens [TOP] je Satz.
  *  - Offene Stelle: Kandidat, dessen Begriff noch nicht genau so im Satz steht; überlappende Kandidaten
  *    bilden eine Stelle mit höchstens 3 Vorschlägen.
- *  - Entscheidung: Je Stelle gewinnt der Vorschlag mit der höchsten Log-Wahrscheinlichkeit (Whisper,
- *    Teacher Forcing auf derselben Audiostelle), wenn er das Original übertrifft ([ABSTAND]) und seine
- *    Text-Ähnlichkeit mindestens [SCHWELLE] beträgt. Sonst bleibt der Satz, wie er ist.
+ *  - Varianten: je Vorschlag ≥ [SCHWELLE] eine; keine, die einen schon richtig geschriebenen Begriff
+ *    verliert oder ein einzelnes Wort nur zum längeren Kompositum ergänzt („Beratungen“ → Beratungsschein).
+ *  - Entscheidung: Whisper bewertet Original und Varianten per Teacher Forcing auf derselben Audiostelle,
+ *    mit den Vorschlägen als Kontext-Prompt ([prompt]). Je Stelle gewinnt der Vorschlag mit dem höchsten
+ *    Gewinn gegenüber dem Original, wenn er positiv ist ([ABSTAND]) und auch ohne Prompt nicht deutlich
+ *    unwahrscheinlicher ist (Gewinn + [GEWICHT_OHNE] × Gewinn ohne Prompt > 0). Sonst bleibt der Satz.
  *
- * Messung (Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes Encoder-Fenster): klar 88,4 → 93,9 %,
- * Lärm 81,9 → 90,2 %, Fernmikrofon 36,0 → 50,7 %, keine Verschlechterung; 1 von 825 geprüften normalen
- * Sätzen geändert. Diese Kotlin-Umsetzung (gleiche Stellen 2380/2380) erreicht auf demselben Prüfsatz
- * klar 93,6 %, Lärm 90,1 %, fern 50,5 %; 98,5 % der Einzelentscheidungen stimmen mit der Messung überein,
- * der Rest liegt im Rauschen des quantisierten Modells. Reine Logik, ohne android.*.
+ * Messung (scripts/bench/fach_handy_mess.py: Prüfsatz 2970 Begriffe, synthetische Stimmen, kurzes
+ * Encoder-Fenster; Python-Nachbau dieser Regel): klar 88,6 → 96,7 %, Lärm 82,6 → 93,9 %, kein richtiger
+ * Begriff verloren, 2 von 600 normalen Sätzen geändert (beide schon falsch erkannt; ohne Prompt und
+ * Schutzregeln: 94,2 / 90,5 %).
+ * Reine Logik, ohne android.*.
  */
 object FachStellen {
     /** Mindest-Ähnlichkeit (gerundet auf 3 Stellen) eines Vorschlags, der gewinnen darf. */
@@ -31,6 +34,8 @@ object FachStellen {
     const val MAX_VORSCHLAEGE = 3
     /** Abstand der Log-Wahrscheinlichkeit, um den ein Vorschlag das Original übertreffen muss. */
     const val ABSTAND = 0.0
+    /** Gewicht des Gewinns ohne Prompt: Prompt-Gewinn + GEWICHT_OHNE × Gewinn ohne Prompt muss positiv sein. */
+    const val GEWICHT_OHNE = 0.1
 
     private val WORD = Regex("[\\p{L}\\p{N}_]+(?:-[\\p{L}\\p{N}_]+)*")
     private val SPACE = Regex("\\s+")
@@ -140,24 +145,57 @@ object FachStellen {
     /** Eine Variante: Stelle [stelle] durch Vorschlag [vorschlag] ersetzt, alles andere wie im Original. */
     data class Variante(val stelle: Int, val vorschlag: Int, val text: String)
 
-    /** Varianten zum Bewerten (nur Vorschläge ≥ [SCHWELLE]; schwächere könnten ohnehin nicht gewinnen). */
-    fun varianten(text: String, stellen: List<Stelle>, min: Double = SCHWELLE): List<Variante> {
+    /**
+     * Varianten zum Bewerten (nur Vorschläge ≥ [SCHWELLE]; schwächere könnten ohnehin nicht gewinnen). Mit
+     * [domain] ohne Varianten, die einen schon richtig geschriebenen Begriff verlieren ([zulaessig]).
+     */
+    fun varianten(text: String, stellen: List<Stelle>, min: Double = SCHWELLE, domain: List<String>? = null): List<Variante> {
+        val vorher = domain?.filter { gefunden(it, text) }.orEmpty()
         val out = ArrayList<Variante>()
         for ((gi, g) in stellen.withIndex()) for ((ci, v) in g.vorschlaege.withIndex()) {
             if (v.score < min) continue
-            out += Variante(gi, ci, anwenden(text, stellen, mapOf(gi to ci)))
+            val neu = anwenden(text, stellen, mapOf(gi to ci))
+            if (domain != null && !zulaessig(g.window, v.term, neu, vorher)) continue
+            out += Variante(gi, ci, neu)
         }
         return out
     }
 
     /**
-     * Auswahlregel: je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als
-     * [ABSTAND] übertrifft (Gleichstand: der zuerst bewertete). Ergebnis: Stelle → Vorschlag.
+     * Variante zulässig: kein Begriff aus [vorher] (richtig im Original) geht verloren, und ein einzelnes Wort
+     * wird nicht nur zum längeren Kompositum ergänzt (Stamm des Worts ab 5 Buchstaben ist Anfang des Begriffs).
      */
-    fun entscheide(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>): Map<Int, Int> {
+    internal fun zulaessig(window: String, term: String, neu: String, vorher: List<String>): Boolean {
+        if (vorher.any { !gefunden(it, neu) }) return false
+        if (window.any { it.isWhitespace() }) return true
+        val kt = Fachkorrektur.key(term)
+        return Vocabulary.stems(Fachkorrektur.key(window)).none { it.length >= 5 && kt.startsWith(it) && kt.length > it.length + 2 }
+    }
+
+    /** Kontext-Prompt der Nachprüfung: alle Vorschläge der offenen Stellen als Komma-Liste („A, B, C.“). */
+    fun prompt(stellen: List<Stelle>): String {
+        val terms = stellen.flatMap { s -> s.vorschlaege.map { it.term } }.distinct()
+        return if (terms.isEmpty()) "" else terms.joinToString(", ") + "."
+    }
+
+    /** Varianten (Indizes), deren Bewertung mit Prompt das Original übertrifft: nur sie brauchen die zweite Bewertung. */
+    fun anwaerter(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>): List<Int> =
+        varianten.indices.filter { scores[it] - original > ABSTAND && stellen[varianten[it].stelle].vorschlaege[varianten[it].vorschlag].score >= SCHWELLE }
+
+    /**
+     * Auswahlregel: je Stelle der Vorschlag mit der höchsten Bewertung, wenn er das Original um mehr als
+     * [ABSTAND] übertrifft (Gleichstand: der zuerst bewertete). [ohne]: wenn angegeben (Bewertung mit Prompt),
+     * je Variante der Gewinn ohne Prompt; fehlt er, gewinnt die Variante nicht. Ergebnis: Stelle → Vorschlag.
+     */
+    fun entscheide(original: Double, varianten: List<Variante>, scores: DoubleArray, stellen: List<Stelle>,
+                   ohne: Map<Int, Double>? = null): Map<Int, Int> {
         val best = HashMap<Int, Pair<Int, Double>>()
         for ((i, v) in varianten.withIndex()) {
             val s = scores[i]
+            if (ohne != null) {
+                val o = ohne[i] ?: continue
+                if (s - original + GEWICHT_OHNE * o <= 0) continue
+            }
             if (s - original > ABSTAND && stellen[v.stelle].vorschlaege[v.vorschlag].score >= SCHWELLE) {
                 val b = best[v.stelle]
                 if (b == null || s > b.second) best[v.stelle] = v.vorschlag to s

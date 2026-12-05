@@ -5,7 +5,7 @@ package de.protokollki.i18n
  * EnTextsTest (alle tr/trf-Schlüssel der Hauptwege). In Teilen angelegt (Methodengröße der JVM).
  */
 internal object EnTexts {
-    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()); putAll(EnDatenschutzTexts.map()) } }
+    val map: Map<String, String> by lazy { HashMap<String, String>(1600).apply { putAll(EnTextsKomfort.texts()); putAll(common()); putAll(meeting()); putAll(settings()); putAll(home()); putAll(engine()); putAll(export()); putAll(EnEditTexts.map()); putAll(EnTextsFassungen.map()); putAll(notes()); putAll(EnFachTexts.map()); putAll(EnFreigabeTexts.map()); putAll(EnDatenschutzTexts.map()); putAll(EnAssistentTexts.map()); putAll(EnAnbindungTexts.map()); putAll(EnBranchenTexts.map()); putAll(EnLiveTexts.map()); putAll(EnBelegeTexts.map()) } }
 
     private fun common() = mapOf(
         "Entsperren nicht möglich." to "Unlock not possible.",
@@ -620,6 +620,8 @@ internal object EnTexts {
         "Audio {0} s" to "Audio {0} s",
         "Erkenne bekannte Stimmen …" to "Recognising known voices …",
         "Übernehme Live-Mitschrift …" to "Taking over live transcript …",
+        "Verbessere Sprache bei Lärm …" to "Enhancing speech in noise …",
+        "Verbessere Sprache bei Lärm … {0} %" to "Enhancing speech in noise … {0} %",
         "Transkribiere … {0} %" to "Transcribing … {0} %",
         "{0} Beiträge" to "{0} contributions",
         "In der Aufnahme wurde keine Sprache erkannt." to "No speech was recognised in the recording.",

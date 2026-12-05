@@ -12,6 +12,10 @@ sealed class QuickRoute {
     data object Import : QuickRoute()
     data object Ask : QuickRoute()
     data object Tasks : QuickRoute()
+    /** Vorbereitung „Für die nächste Sitzung“ (Benachrichtigung vor dem Termin). */
+    data object Briefing : QuickRoute()
+    /** Wochenübersicht (wöchentliche Benachrichtigung). */
+    data object Weekly : QuickRoute()
     data class Meeting(val id: String) : QuickRoute()
 }
 
@@ -25,6 +29,8 @@ object QuickStart {
     const val ACTION_ASK = "de.protokollki.action.ASK"
     const val ACTION_TASKS = "de.protokollki.action.TASKS"
     const val ACTION_OPEN_MEETING = "de.protokollki.action.OPEN_MEETING"
+    const val ACTION_BRIEFING = "de.protokollki.action.BRIEFING"
+    const val ACTION_WEEKLY = "de.protokollki.action.WEEKLY"
     const val EXTRA_MEETING_ID = "meeting_id"
 
     /** Noch auszuführender Schnellstart (null = keiner). */
@@ -45,6 +51,8 @@ object QuickStart {
         ACTION_IMPORT -> QuickRoute.Import
         ACTION_ASK -> QuickRoute.Ask
         ACTION_TASKS -> QuickRoute.Tasks
+        ACTION_BRIEFING -> QuickRoute.Briefing
+        ACTION_WEEKLY -> QuickRoute.Weekly
         ACTION_OPEN_MEETING -> intent.getStringExtra(EXTRA_MEETING_ID)?.takeIf { it.isNotBlank() }
             ?.let { QuickRoute.Meeting(it) } ?: QuickRoute.Tasks
         else -> null
