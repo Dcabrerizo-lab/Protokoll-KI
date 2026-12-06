@@ -62,11 +62,12 @@ object SpeakerNaming {
         val titles = HashMap<String, String>()
         val fullNames = HashMap<String, String>()   // „Anna Becker“ aus einer Selbstvorstellung
         fun vote(spk: Int, raw: String, w: Int) {
-            val key = surname(raw)
-            if (key.isEmpty() || key in NOT_NAMES) return
+            val key0 = surname(raw)
+            if (key0.isEmpty() || key0 in NOT_NAMES) return
+            val key = snap(key0, known)
             score.getOrPut(spk) { LinkedHashMap() }.merge(key, w, Int::plus)
         }
-        fun say(key: String, spk: Int) { sayers.getOrPut(key) { mutableSetOf() } += spk }
+        fun say(key: String, spk: Int) { sayers.getOrPut(snap(key, known)) { mutableSetOf() } += spk }
         fun nextOther(i: Int, spk: Int) = segments.drop(i + 1).firstOrNull { it.speakerId != spk }
         fun prevOther(i: Int, spk: Int) = segments.take(i).lastOrNull { it.speakerId != spk }
 
@@ -121,13 +122,18 @@ object SpeakerNaming {
                 say(key, spk)
                 if (m.groupValues[1] == "Herrn") continue   // „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
                 val sentence = before.split(Regex("[.?!]")).last()   // nur der eigene Satz („Danke, Frau X. Herr Y, …“)
-                if ((m.range.first >= 3 && "dank" in sentence || m.range.first < 3 && isReply(text)) && isVocative(text, m.range)) {
+                if ((m.range.first >= 3 && "dank" in sentence || m.range.first < 3 && isReply(text) && i > 0) && isVocative(text, m.range)) {
+                    // „Danke, Frau X“ zählt schon unten (nicht doppelt)
+                    if (THANKS.find(text)?.groups?.get(2)?.range?.first == m.groups[2]!!.range.first) continue
                     // „Danke für die Übergabe, Frau Peters.“ / „Frau Albers, ich habe …“ → die vorige andere Stimme
                     prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
                     continue
                 }
-                // Anrede: die nächste andere Stimme antwortet, nur der zuletzt genannten Person („Frau Sommer, … Herr Vogt …“)
-                val next = if (j == titled.size - 1) nextOther(i, spk) else null
+                // Anrede: die nächste andere Stimme antwortet, außer in einem späteren Satz wird noch jemand genannt
+                // („Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie …“)
+                val endAt = Regex("[.?!]").find(text, m.range.last + 1)?.range?.first ?: text.length
+                val later = titled.drop(j + 1).any { it.range.first > endAt }
+                val next = if (later) null else nextOther(i, spk)
                 if (next != null && (m.range.first < 3 || isVocative(text, m.range))) vote(next.speakerId, key, 1)
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
@@ -190,11 +196,25 @@ object SpeakerNaming {
         return out
     }
 
+    private val ICH = Regex("$B(?:ich|wir)(?![$L])")
     private val AN_JEMAND = Regex("$B(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![$L])")
 
-    /** Beitrag ist eine Antwort/Feststellung (keine Frage, keine Bitte, niemand direkt angesprochen):
+    /** Beitrag ist eine Antwort/Feststellung in der Ich-Form (keine Frage, keine Bitte, niemand mit Sie/du angesprochen):
      *  „Frau Albers, ich habe zwei Angebote eingeholt.“ richtet sich an die vorige Stimme. */
-    private fun isReply(text: String) = '?' !in text && !AN_JEMAND.containsMatchIn(text)
+    private fun isReply(text: String) = '?' !in text && !AN_JEMAND.containsMatchIn(text) && ICH.containsMatchIn(text)
+
+    /** Verhörter Name auf die Teilnehmerliste bringen („Zelig“ → „Celik“, „Tini“/„Team“ → „Thiel“): klanglich
+     *  nächster Name oder eindeutig gleicher bzw. um einen Laut abweichender Kölner Code. */
+    private fun snap(key: String, known: Map<String, String>): String {
+        if (known.isEmpty() || key in known) return key
+        NameCanon.closest(key, known.keys.toList())?.let { return it }
+        val code = Vocabulary.colognePhonetic(key)
+        val cands = known.keys.filter { k ->
+            val ck = Vocabulary.colognePhonetic(k)
+            code.isNotEmpty() && (ck == code || (code.length >= 2 && ck.take(1) == code.take(1) && Vocabulary.levenshtein(ck, code) <= 1))
+        }
+        return if (cands.size == 1) cands[0] else key
+    }
 
     /** Name steht als Anrede: direkt gefolgt von Komma/Fragezeichen oder am Ende des Beitrags. */
     private fun isVocative(text: String, range: IntRange): Boolean {

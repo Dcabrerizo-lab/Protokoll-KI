@@ -74,13 +74,30 @@ def _vocative(text: str, start: int, end: int) -> bool:
     return not after or after[0] in ",?!" or (after.startswith(".") and len(after) <= 1)
 
 
+_ICH = re.compile(rf"{_B}(?:ich|wir)(?![{_L}])")
 _AN_JEMAND = re.compile(rf"{_B}(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![{_L}])")
 
 
 def _reply(text: str) -> bool:
-    """Beitrag ist eine Antwort/Feststellung (keine Frage, keine Bitte, niemand direkt angesprochen):
+    """Beitrag ist eine Antwort/Feststellung in der Ich-Form (keine Frage, keine Bitte, niemand mit Sie/du angesprochen):
     „Frau Albers, ich habe zwei Angebote eingeholt.“ richtet sich an die vorige Stimme."""
-    return "?" not in text and not _AN_JEMAND.search(text)
+    return "?" not in text and not _AN_JEMAND.search(text) and bool(_ICH.search(text))
+
+
+def _snap(key: str, known: dict) -> str:
+    """Verhörter Name auf die Teilnehmerliste bringen („Zelig“ → „Celik“, „Tini“/„Team“ → „Thiel“): klanglich
+    nächster Name oder eindeutig gleicher bzw. um einen Laut abweichender Kölner Code."""
+    if not known or key in known:
+        return key
+    from .namen import _closest
+    from .vocabulary import cologne_phonetic, levenshtein
+    c = _closest(key, list(known))
+    if c:
+        return c
+    code = cologne_phonetic(key)
+    cands = [k for k in known if code and (cologne_phonetic(k) == code or (
+        len(code) >= 2 and cologne_phonetic(k)[:1] == code[:1] and levenshtein(cologne_phonetic(k), code) <= 1))]
+    return cands[0] if len(cands) == 1 else key
 
 
 def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str]:
@@ -95,11 +112,12 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         key = surname(raw)
         if not key or key in NOT_NAMES:
             return
+        key = _snap(key, known)
         d = score.setdefault(spk, {})
         d[key] = d.get(key, 0) + w
 
     def say(key: str, spk: int) -> None:
-        sayers.setdefault(key, set()).add(spk)
+        sayers.setdefault(_snap(key, known), set()).add(spk)
 
     def next_other(i: int, spk: int):
         return next((g for g in segments[i + 1:] if g.speaker_id != spk), None)
@@ -164,15 +182,22 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             if m.group(1) == "Herrn":   # „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
                 continue
             sentence = re.split(r"[.?!]", before)[-1]   # nur der eigene Satz („Danke, Frau X. Herr Y, …“)
-            if (m.start() >= 3 and "dank" in sentence or m.start() < 3 and _reply(text)) \
+            if (m.start() >= 3 and "dank" in sentence or m.start() < 3 and _reply(text) and i > 0) \
                     and _vocative(text, m.start(), m.end()):
+                t = THANKS.search(text)
+                if t and t.start(2) == m.start(2):   # „Danke, Frau X“ zählt schon unten (nicht doppelt)
+                    continue
                 # „Danke für die Übergabe, Frau Peters.“ / „Frau Albers, ich habe …“ → die vorige andere Stimme
                 prv = prev_other(i, spk)
                 if prv is not None:
                     vote(prv.speaker_id, key, 1)
                 continue
-            # die nächste Stimme antwortet nur der zuletzt genannten Person („Frau Sommer, Sie schreiben … Herr Vogt …“)
-            nxt = next_other(i, spk) if j == len(titled) - 1 else None
+            # die nächste Stimme antwortet nicht, wenn in einem späteren Satz noch jemand genannt wird
+            # („Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie …“)
+            end = re.search(r"[.?!]", text[m.end():])
+            end_at = m.end() + end.start() if end else len(text)
+            later = any(o.start() > end_at for o in titled[j + 1:])
+            nxt = None if later else next_other(i, spk)
             if nxt is not None and (m.start() < 3 or _vocative(text, m.start(), m.end())):
                 vote(nxt.speaker_id, key, 1)
         m = THANKS.search(text)

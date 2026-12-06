@@ -65,6 +65,10 @@ CASES = [
     # Anrede am Anfang einer Antwort gilt der vorigen Stimme, Bitte/Frage der nächsten
     ([(0, "Der alte Bus ist kaputt."), (1, "Frau Albers, ich habe zwei Angebote eingeholt."),
       (0, "Herr Brandt, schicken Sie mir bitte beide."), (1, "Mache ich.")], []),
+    # verhörte Namen werden auf die Teilnehmerliste gebracht
+    ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig."), (0, "Danke. Frau Zelig, und bei Ihnen?"), (2, "Alles gut.")],
+     ["Herr Thiel", "Frau Celik", "Frau Albers"]),
+    ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig.")], []),
     ([], []),
 ]
 

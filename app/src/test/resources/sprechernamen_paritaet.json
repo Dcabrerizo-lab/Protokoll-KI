@@ -467,7 +467,8 @@
   ],
   "participants": [],
   "out": {
-   "0": "Frau Peters"
+   "0": "Frau Peters",
+   "1": "Herr Quast"
   }
  },
  {
@@ -533,6 +534,51 @@
   "out": {
    "0": "Frau Albers",
    "1": "Herr Brandt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Tini, bitte."
+   ],
+   [
+    1,
+    "Der Plan ist fertig."
+   ],
+   [
+    0,
+    "Danke. Frau Zelig, und bei Ihnen?"
+   ],
+   [
+    2,
+    "Alles gut."
+   ]
+  ],
+  "participants": [
+   "Herr Thiel",
+   "Frau Celik",
+   "Frau Albers"
+  ],
+  "out": {
+   "1": "Herr Thiel",
+   "2": "Frau Celik"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Tini, bitte."
+   ],
+   [
+    1,
+    "Der Plan ist fertig."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Herr Tini"
   }
  },
  {

@@ -212,7 +212,7 @@ object NameCanon {
         return out
     }
 
-    private fun closest(name: String, names: List<String>): String? {
+    internal fun closest(name: String, names: List<String>): String? {
         val h = sound(name)
         val scored = names.map { lev(h, sound(it)) to it }.sortedBy { it.first }
         val (d, best) = scored.firstOrNull() ?: return null
