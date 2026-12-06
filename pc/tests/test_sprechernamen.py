@@ -46,3 +46,25 @@ def test_name_speakers_nur_unbenannte():
     assert [s.name for s in out] == ["Anna Becker", "Person 2"]
     assert [s.name for s in SN.name_speakers(segs, sp, note=True)] == ["Person 1", "Person 2"]
     assert [s.name for s in SN.name_speakers(segs, sp, lang="en")] == ["Person 1", "Person 2"]
+
+
+def test_englisch_wie_app():
+    from pkpc import english as E
+    segs = [seg(0, "Mr Wagner, could you send the budget by Friday?"), seg(1, "Sure, I'll do that."),
+            seg(2, "I'll book the room."), seg(0, "Thank you, Ms Becker. Next item.")]
+    assert E.speaker_names(segs) == {1: "Mr Wagner", 2: "Ms Becker"}
+    sp = [Speaker(0, "Person 1"), Speaker(1, "Person 2"), Speaker(2, "Person 3")]
+    assert [s.name for s in SN.name_speakers(segs, sp, lang="en")] == ["Person 1", "Mr Wagner", "Ms Becker"]
+
+
+def test_faelle_aus_der_app():
+    """Fälle aus TranscriptRulesTest (Android) mit der Namensregel."""
+    assert SN.guess([seg(0, "Frau Brandt, können Sie bitte die Liste aktualisieren?"), seg(1, "Ja, mache ich."),
+                     seg(2, "Ich übernehme die Bestellung bis Freitag."),
+                     seg(0, "Danke, Herr Okafor. Dann zum nächsten Punkt.")]) == {1: "Frau Brandt", 2: "Herr Okafor"}
+    assert SN.guess([seg(0, "Wir besprechen heute Herrn Krüger aus der Lindenstraße."),
+                     seg(1, "Frau Schmidt beantragt die Höherstufung."),
+                     seg(0, "Danke. Frau Lange, holen Sie bitte Angebote ein."),
+                     seg(2, "Ja, das übernehme ich.")]) == {2: "Frau Lange"}
+    assert SN.guess([seg(0, "Frau Kaiser, übernehmen Sie das?"), seg(1, "Ja."),
+                     seg(0, "Frau Becker, können Sie das prüfen?"), seg(1, "Ja.")]) == {}

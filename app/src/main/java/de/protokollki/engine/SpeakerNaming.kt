@@ -134,7 +134,8 @@ object SpeakerNaming {
                 val endAt = Regex("[.?!]").find(text, m.range.last + 1)?.range?.first ?: text.length
                 val later = titled.drop(j + 1).any { it.range.first > endAt }
                 val next = if (later) null else nextOther(i, spk)
-                if (next != null && (m.range.first < 3 || isVocative(text, m.range))) vote(next.speakerId, key, 1)
+                // nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
+                if (next != null && isVocative(text, m.range)) vote(next.speakerId, key, 1)
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
             THANKS.find(text)?.let { m ->

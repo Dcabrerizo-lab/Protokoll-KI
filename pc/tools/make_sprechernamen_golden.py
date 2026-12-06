@@ -69,6 +69,10 @@ CASES = [
     ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig."), (0, "Danke. Frau Zelig, und bei Ihnen?"), (2, "Alles gut.")],
      ["Herr Thiel", "Frau Celik", "Frau Albers"]),
     ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig.")], []),
+    # Fälle aus TranscriptRulesTest: Erwähnung am Satzanfang ist keine Anrede
+    ([(0, "Wir besprechen heute Herrn Krüger aus der Lindenstraße."), (1, "Frau Schmidt beantragt die Höherstufung."),
+      (0, "Danke. Frau Lange, holen Sie bitte Angebote ein."), (2, "Ja, das übernehme ich.")], []),
+    ([(0, "Frau Kaiser, übernehmen Sie das?"), (1, "Ja."), (0, "Frau Becker, können Sie das prüfen?"), (1, "Ja.")], []),
     ([], []),
 ]
 
