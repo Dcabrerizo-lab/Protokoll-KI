@@ -34,7 +34,10 @@ class SpeakerNamingTest {
             seg(1, "Nein."),
         )
         assertEquals("Frau Schmidt", SpeakerNaming.guess(segs)[1])
-        assertEquals(emptyMap<Int, String>(), SpeakerNaming.guess(segs.take(2)))
+        // nur zwei Stimmen: eine Anrede reicht, angesprochen ist die andere Person
+        assertEquals(mapOf(1 to "Frau Schmidt"), SpeakerNaming.guess(segs.take(2)))
+        // drei Stimmen: eine einzelne Anrede reicht nicht
+        assertEquals(emptyMap<Int, String>(), SpeakerNaming.guess(segs.take(2) + seg(2, "Ich auch.")))
     }
 
     @Test

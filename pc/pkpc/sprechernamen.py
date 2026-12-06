@@ -151,6 +151,12 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             if before.endswith(("ich bin ", "hier spricht ", "name ist ")):
                 continue
             say(key, spk)
+            if m.start() >= 3 and "dank" in before and _vocative(text, m.start(), m.end()):
+                # „Danke für die Übergabe, Frau Peters.“ → bezieht sich auf die vorige andere Stimme
+                prv = prev_other(i, spk)
+                if prv is not None:
+                    vote(prv.speaker_id, key, 1)
+                continue
             nxt = next_other(i, spk)
             if nxt is not None and (m.start() < 3 or _vocative(text, m.start(), m.end())):
                 vote(nxt.speaker_id, key, 1)
@@ -198,14 +204,16 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         t = t[:-1] if t.endswith("n") else t
         return f"{'Dr.' if t == 'Doktor' else t} {key}"
 
-    # Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte, klarer Abstand zum Zweitbesten
+    # Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte (bei nur zwei Stimmen reicht eine Anrede,
+    # denn angesprochen ist dann die andere Person), klarer Abstand zum Zweitbesten
+    min_score = 1 if len({g.speaker_id for g in segments}) == 2 else 2
     cands = []
     for s, d in score.items():
         ranked = sorted(d.items(), key=lambda kv: -kv[1])   # stabil: bei Gleichstand erste Nennung zuerst
         if not ranked:
             continue
         best, second = ranked[0], (ranked[1][1] if len(ranked) > 1 else 0)
-        if best[1] >= 2 and best[1] >= 2 * second:
+        if best[1] >= min_score and best[1] >= 2 * second:
             cands.append((s, best[0], best[1]))
     cands.sort(key=lambda c: (-c[2], c[0]))
     out: dict[int, str] = {}

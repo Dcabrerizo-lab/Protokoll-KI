@@ -118,6 +118,11 @@ object SpeakerNaming {
                 val before = text.substring(0, m.range.first).lowercase()
                 if (before.endsWith("ich bin ") || before.endsWith("hier spricht ") || before.endsWith("name ist ")) continue
                 say(key, spk)
+                if (m.range.first >= 3 && "dank" in before && isVocative(text, m.range)) {
+                    // „Danke für die Übergabe, Frau Peters.“ → bezieht sich auf die vorige andere Stimme
+                    prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
+                    continue
+                }
                 // Anrede: die nächste andere Stimme antwortet
                 val next = nextOther(i, spk)
                 if (next != null && (m.range.first < 3 || isVocative(text, m.range))) vote(next.speakerId, key, 1)
@@ -161,12 +166,14 @@ object SpeakerNaming {
             val t = titles[key]?.removeSuffix("n") ?: return key
             return "${if (t == "Doktor") "Dr." else t} $key"
         }
-        // Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte, klarer Abstand zum Zweitbesten
+        // Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte (bei nur zwei Stimmen reicht eine Anrede,
+        // denn angesprochen ist dann die andere Person), klarer Abstand zum Zweitbesten
+        val minScore = if (segments.map { it.speakerId }.toSet().size == 2) 1 else 2
         val candidates = score.flatMap { (spk, m) ->
             val sorted = m.entries.sortedByDescending { it.value }
             val best = sorted.firstOrNull() ?: return@flatMap emptyList()
             val second = sorted.getOrNull(1)?.value ?: 0
-            if (best.value >= 2 && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
+            if (best.value >= minScore && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
         }.sortedWith(compareBy({ -it.third }, { it.first }))
         val out = LinkedHashMap<Int, String>()
         val used = mutableSetOf<String>()

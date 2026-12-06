@@ -579,7 +579,10 @@ def verify_enabled(s: catalog.ModelSet) -> bool:
 
 def tune_for_server() -> None:
     """Einstellungen, die auf dem Server die Qualität erhöhen (Rechenzeit ist dort reichlich da)."""
-    catalog.SEGMENTATION_SHIFT = float(os.environ.get("PK_SEG_SHIFT", "0.1"))
+    # Fensterversatz der Sprechererkennung: 0,2 wie Handy/PC. Das feinere 0,1 zählte in halligen Räumen mehr
+    # Personen als anwesend waren (Vergleichsaufnahmen 06.12.: Leitungsrunde 6 statt 5, Fallbesprechung 4 statt 3;
+    # mit 0,2 stimmte die Sprecherzahl in 4 von 5 Aufnahmen, mit 0,1 nur in 2). PK_SEG_SHIFT überschreibt.
+    catalog.SEGMENTATION_SHIFT = float(os.environ.get("PK_SEG_SHIFT", "0.2"))
 
 
 @dataclass

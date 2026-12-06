@@ -54,6 +54,9 @@ CASES = [
     ([(0, "Ergebnis, wir machen weiter?"), (1, "Ja."), (0, "Ergebnis, so bleibt das?"), (1, "Ja."),
       (0, "Das ist ein Ergebnis."), (0, "Kinder, wer räumt auf?"), (1, "Ich."), (0, "Kinder, und wer spült?"),
       (1, "Auch ich.")], []),
+    # Dank am Satzende gilt der vorigen Stimme
+    ([(0, "Herr Quast, zuerst Herr Schuster in Zimmer vier."), (1, "Soll ich messen?"),
+      (0, "Ja, bitte um sechzehn Uhr."), (1, "Alles klar. Danke für die Übergabe, Frau Peters.")], []),
     ([], []),
 ]
 

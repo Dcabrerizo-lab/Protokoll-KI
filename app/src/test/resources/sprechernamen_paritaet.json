@@ -68,7 +68,9 @@
    ]
   ],
   "participants": [],
-  "out": {}
+  "out": {
+   "1": "Frau Schmidt"
+  }
  },
  {
   "segments": [
@@ -442,6 +444,31 @@
   ],
   "participants": [],
   "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Quast, zuerst Herr Schuster in Zimmer vier."
+   ],
+   [
+    1,
+    "Soll ich messen?"
+   ],
+   [
+    0,
+    "Ja, bitte um sechzehn Uhr."
+   ],
+   [
+    1,
+    "Alles klar. Danke für die Übergabe, Frau Peters."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
  },
  {
   "segments": [],
