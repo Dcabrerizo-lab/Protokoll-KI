@@ -172,3 +172,68 @@ final class Denoiser {
         return Array(UnsafeBufferPointer(start: r.pointee.samples, count: Int(r.pointee.n)))
     }
 }
+
+/// Spracherkennung der gesprochenen Sprache (Whisper small aus dem Zusatzpaket), wie Android LanguageMix
+final class LanguageIdentifier {
+    private let lid: OpaquePointer
+
+    init(dir: URL, prefix: String = ModelCatalog.fachPrefix) throws {
+        let s = CStrings()
+        var c = SherpaOnnxSpokenLanguageIdentificationConfig()
+        c.whisper.encoder = s(dir.appendingPathComponent("\(prefix)-encoder.int8.onnx").path)
+        c.whisper.decoder = s(dir.appendingPathComponent("\(prefix)-decoder.int8.onnx").path)
+        c.num_threads = engineThreads()
+        c.provider = s("cpu")
+        guard let l = SherpaOnnxCreateSpokenLanguageIdentification(&c) else { throw SherpaError.load("Spracherkennung (Sprache) konnte nicht geladen werden") }
+        lid = l
+    }
+
+    deinit { SherpaOnnxDestroySpokenLanguageIdentification(lid) }
+
+    func identify(_ samples: [Float]) -> String? {
+        guard samples.count >= 16000, let st = SherpaOnnxSpokenLanguageIdentificationCreateOfflineStream(lid) else { return nil }
+        defer { SherpaOnnxDestroyOfflineStream(st) }
+        samples.withUnsafeBufferPointer { SherpaOnnxAcceptWaveformOffline(st, 16000, $0.baseAddress, Int32($0.count)) }
+        guard let r = SherpaOnnxSpokenLanguageIdentificationCompute(lid, st) else { return nil }
+        defer { SherpaOnnxDestroySpokenLanguageIdentificationResult(r) }
+        guard let p = r.pointee.lang else { return nil }
+        let code = String(cString: p)
+        return code.isEmpty ? nil : code
+    }
+}
+
+/// Whisper small für Sprachen, die Parakeet nicht kennt (z. B. Türkisch, Arabisch), wie Android das Sprachpaket
+final class WhisperRecognizer {
+    private let rec: OpaquePointer
+
+    init(dir: URL, language: String, prefix: String = ModelCatalog.fachPrefix) throws {
+        let s = CStrings()
+        var c = SherpaOnnxOfflineRecognizerConfig()
+        c.feat_config.sample_rate = 16000
+        c.feat_config.feature_dim = 80
+        c.model_config.whisper.encoder = s(dir.appendingPathComponent("\(prefix)-encoder.int8.onnx").path)
+        c.model_config.whisper.decoder = s(dir.appendingPathComponent("\(prefix)-decoder.int8.onnx").path)
+        c.model_config.whisper.language = s(language)
+        c.model_config.whisper.task = s("transcribe")
+        c.model_config.whisper.tail_paddings = -1
+        c.model_config.tokens = s(dir.appendingPathComponent("\(prefix)-tokens.txt").path)
+        c.model_config.num_threads = engineThreads()
+        c.model_config.provider = s("cpu")
+        c.decoding_method = s("greedy_search")
+        guard let r = SherpaOnnxCreateOfflineRecognizer(&c) else { throw SherpaError.load("Sprachpaket konnte nicht geladen werden") }
+        rec = r
+    }
+
+    deinit { SherpaOnnxDestroyOfflineRecognizer(rec) }
+
+    /// Text eines Ausschnitts (höchstens 30 s je Aufruf)
+    func text(_ samples: [Float]) -> String {
+        guard !samples.isEmpty, let st = SherpaOnnxCreateOfflineStream(rec) else { return "" }
+        defer { SherpaOnnxDestroyOfflineStream(st) }
+        samples.withUnsafeBufferPointer { SherpaOnnxAcceptWaveformOffline(st, 16000, $0.baseAddress, Int32($0.count)) }
+        SherpaOnnxDecodeOfflineStream(rec, st)
+        guard let r = SherpaOnnxGetOfflineStreamResult(st) else { return "" }
+        defer { SherpaOnnxDestroyOfflineRecognizerResult(r) }
+        return r.pointee.text.map { String(cString: $0) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+}

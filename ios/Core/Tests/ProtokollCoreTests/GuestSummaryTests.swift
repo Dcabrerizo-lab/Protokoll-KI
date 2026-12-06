@@ -61,3 +61,24 @@ final class GuestSummaryTests: XCTestCase {
         XCTAssertTrue(v?.text.contains("Finish and post the roster") == true)
     }
 }
+
+final class LanguageMixTests: XCTestCase {
+    func testPlanUndErsetzen() {
+        let turns = [Align.Turn(0, 20, 0), Align.Turn(20, 30, 1), Align.Turn(30, 80, 0)]
+        let s = LanguageMix.samples(turns)
+        XCTAssertEqual(s[0]?.count, 2)          // 70 s Redezeit: Anfang und Ende
+        XCTAssertEqual(s[1]?.count, 1)
+        XCTAssertEqual(s[0]?[0].map { $0.1 - $0.0 }.reduce(0, +), 30)
+        let p = LanguageMix.plan(turns, [0: ["de", "de"], 1: ["tr"]])
+        XCTAssertEqual(p.languages, ["de", "tr"])
+        XCTAssertEqual(p.bySpeaker[1], "tr")
+        XCTAssertEqual(LanguageMix.plan(turns, [0: ["xx"]]).languages, [])
+        let w = LanguageMix.spread("Merhaba nasılsın", 20, 22)
+        XCTAssertEqual(w.count, 2)
+        XCTAssertEqual(w[0].start, 20)
+        let old = [Align.Word("a", 1, 2), Align.Word("b", 20.5, 21), Align.Word("c", 31, 32)]
+        XCTAssertEqual(LanguageMix.replace(old, 20, 30, with: w).map { $0.text }, ["a", "Merhaba", "nasılsın", "c"])
+        XCTAssertEqual(ProtocolGenerator.crossLanguageRule(["de"]), nil)
+        XCTAssertEqual(ProtocolGenerator.crossLanguageRule(["de", "tr"]), "Sprachen des Transkripts: Deutsch und Türkisch. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden.")
+    }
+}

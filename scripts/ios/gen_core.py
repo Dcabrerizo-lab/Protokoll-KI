@@ -53,6 +53,8 @@ def prompts_swift() -> str:
         lines.append(f"        {swift_str(k)}: {swift_str(v)},")
     lines.append("    ]")
     # Übersetzung und Kurzfassung für Gäste (pkpc/versions.py, pkpc/gaeste.py)
+    lines.append(f"    public static let CROSS_LANGUAGE_RULE = {swift_str(g.CROSS_LANGUAGE_RULE)}")
+    lines.append(f"    public static let CROSS_LANGUAGES_RULE = {swift_str(g.CROSS_LANGUAGES_RULE)}")
     lines.append(f"    public static let TRANSLATE_SYSTEM = {swift_str(versions.TRANSLATE_SYSTEM)}")
     lines.append(f"    public static let TRANSLATE_PROMPT = {swift_str(versions.TRANSLATE_PROMPT)}")
     lines.append("    public static let LANGUAGE_NAMES: [String: String] = [")
