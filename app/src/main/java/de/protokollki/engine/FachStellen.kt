@@ -218,6 +218,31 @@ object FachStellen {
     internal fun round3(x: Double): Double = BigDecimal(x).setScale(3, RoundingMode.HALF_EVEN).toDouble()
 
     /** Nur Stellen mit mindestens einem Vorschlag ≥ [SCHWELLE] lohnen die Nachprüfung. */
+    /**
+     * Parakeet (mehrsprachig, Sprache nicht festlegbar) rutscht bei Hall/leisen Stellen manchmal ins Englische
+     * („I got for Dienst“, „How 1000 Euro“). Eindeutig englische Wörter (keine Lehnwörter wie Team, Software,
+     * okay; keine Wörter, die es auch im Deutschen gibt) – wortgleich mit fach_zweitdurchgang.ENGLISCH am PC.
+     */
+    val ENGLISCH: Set<String> = ("the to of and for you your i i'm i'll it's got get how what is are were with this " +
+        "that these those there they them we our my me be been being have has had does did would could should please " +
+        "thanks thank exactly yes yeah well right because about which who where when why from into just very really " +
+        "documentation").split(' ').toSet()
+    private val EN_WORT = Regex("[A-Za-z']+")
+
+    /** Anzahl eindeutig englischer Wörter (für deutsche Besprechungen). */
+    fun englisch(text: String): Int = EN_WORT.findAll(text).count { it.value.lowercase() in ENGLISCH }
+
+    /**
+     * Englisch-Ausrutscher: die deutsche Neuerkennung [frei] ersetzt den Satz, wenn sie weniger englische Wörter
+     * hat, etwa gleich lang ist und kein Branchenbegriff des Satzes verloren geht.
+     */
+    fun waehleDrift(korr: String, frei: String, domain: List<String>): Boolean {
+        if (frei.isBlank() || englisch(frei) >= englisch(korr)) return false
+        val nw = WORD.findAll(frei).count(); val np = WORD.findAll(korr).count()
+        if (nw == 0 || nw < np / 2 - 1 || nw > 2 * np + 3) return false
+        return domain.filter { gefunden(it, korr) }.all { gefunden(it, frei) }
+    }
+
     fun zuPruefen(stellen: List<Stelle>): Boolean = stellen.any { s -> s.vorschlaege.any { it.score >= SCHWELLE } }
 
     /** Eine Variante: Stelle [stelle] durch Vorschlag [vorschlag] ersetzt, alles andere wie im Original. */

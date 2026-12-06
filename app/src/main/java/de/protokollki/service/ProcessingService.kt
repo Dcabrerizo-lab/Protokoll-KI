@@ -343,7 +343,10 @@ class ProcessingService : LifecycleService() {
         val cores = Runtime.getRuntime().availableProcessors()
         val threads = if (parallel) 2 else minOf(4, maxOf(1, cores - 2))
         val gain = de.protokollki.engine.AudioLevel.gain(samples)
-        val f = de.protokollki.engine.FachNachpruefung(domain, vocab, samples, gain) {
+        val f = de.protokollki.engine.FachNachpruefung(domain, vocab, samples, gain, frei = {
+            // Sätze mit englischen Ausrutschern von Parakeet einmal frei auf Deutsch neu erkennen (wie am PC)
+            de.protokollki.engine.FreiWhisper(de.protokollki.engine.ModelCatalog.FACH_PREFIX, threads)
+        }) {
             de.protokollki.engine.OrtWhisper(ModelManager.modelsDir, de.protokollki.engine.ModelCatalog.FACH_PREFIX, threads)
         }
         if (parallel) f.vorlauf(live!!)
