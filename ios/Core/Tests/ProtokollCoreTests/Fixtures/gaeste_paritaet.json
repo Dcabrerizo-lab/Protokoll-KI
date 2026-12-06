@@ -1,0 +1,355 @@
+{
+ "meeting": {
+  "id": "gaeste-1",
+  "title": "Dienstplan Dezember",
+  "createdAt": 1795431600000,
+  "durationSec": 0.0,
+  "audioFile": "",
+  "status": "RECORDED",
+  "mode": "ERGEBNIS",
+  "expectedSpeakers": 0,
+  "error": null,
+  "agenda": [],
+  "sensitiveTerms": [],
+  "audioDeleted": false,
+  "template": "ALLGEMEIN",
+  "location": "",
+  "chair": "",
+  "minuteTaker": "",
+  "importedFrom": null,
+  "customTemplateId": null,
+  "templateChosen": false,
+  "templateAuto": false,
+  "highlights": [],
+  "notes": [],
+  "phoneCall": false,
+  "followUps": [],
+  "segments": [
+   {
+    "s": 0,
+    "a": 0.0,
+    "b": 6.0,
+    "t": "Günaydın Yılmaz Bey, Aralık ayının nöbet planına kısaca bakalım."
+   },
+   {
+    "s": 1,
+    "a": 6.0,
+    "b": 12.0,
+    "t": "Gerne, ich übernehme die zwei Nachtdienste."
+   },
+   {
+    "s": 0,
+    "a": 12.0,
+    "b": 20.0,
+    "t": "Planı tamamlayıp 2 Aralık Çarşamba'ya kadar panoya asabilir misiniz?"
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna Becker",
+    "profileId": null
+   },
+   {
+    "id": 1,
+    "name": "Yılmaz Bey",
+    "profileId": null
+   }
+  ],
+  "summary": {
+   "overview": "Der Dienstplan für Dezember wurde besprochen.",
+   "topics": [
+    {
+     "title": "Dienstplan",
+     "points": [
+      "Zwei Nachtdienste in der zweiten Woche sind offen.",
+      "Weihnachtsfeier am 18.12."
+     ],
+     "refs": [
+      1,
+      2
+     ]
+    }
+   ],
+   "decisions": [
+    "Die Weihnachtsfeier findet im Konferenzraum statt."
+   ],
+   "openPoints": [],
+   "decisionRefs": [
+    2
+   ],
+   "openPointRefs": []
+  },
+  "tasks": [
+   {
+    "text": "Dienstplan fertigstellen und aushängen",
+    "owner": "Yılmaz Bey",
+    "due": "Mi., 02.12.2026",
+    "done": false,
+    "id": "t1",
+    "ref": 2,
+    "doneNote": null
+   },
+   {
+    "text": "2 Nachtdienste übernehmen",
+    "owner": "Anna Becker",
+    "due": "offen",
+    "done": false,
+    "id": "t2",
+    "ref": 1,
+    "doneNote": null
+   },
+   {
+    "text": "Alle zur Feier einladen",
+    "owner": "Person 1",
+    "due": "offen",
+    "done": false,
+    "id": "t3",
+    "ref": 2,
+    "doneNote": null
+   }
+  ],
+  "language": "de",
+  "spokenLanguages": [
+   "de",
+   "tr"
+  ]
+ },
+ "date": "Montag, 23.11.2026",
+ "languages": [
+  {
+   "language": "de",
+   "protocolLanguage": "",
+   "spokenLanguages": [
+    "de",
+    "tr"
+   ],
+   "result": [
+    "tr"
+   ]
+  },
+  {
+   "language": "de",
+   "protocolLanguage": "",
+   "spokenLanguages": [
+    "de",
+    "en",
+    "fa"
+   ],
+   "result": [
+    "en"
+   ]
+  },
+  {
+   "language": "pl",
+   "protocolLanguage": "de",
+   "spokenLanguages": [],
+   "result": [
+    "pl"
+   ]
+  },
+  {
+   "language": "pl",
+   "protocolLanguage": "pl",
+   "spokenLanguages": [],
+   "result": []
+  },
+  {
+   "language": "en",
+   "protocolLanguage": "",
+   "spokenLanguages": [],
+   "result": []
+  },
+  {
+   "language": "de",
+   "protocolLanguage": "",
+   "spokenLanguages": [],
+   "result": []
+  },
+  {
+   "language": "auto",
+   "protocolLanguage": "",
+   "spokenLanguages": [
+    "de",
+    "pt-BR",
+    "zh"
+   ],
+   "result": [
+    "pt",
+    "zh"
+   ]
+  }
+ ],
+ "lines": [
+  [
+   "K1",
+   "Der Dienstplan für Dezember wurde besprochen."
+  ],
+  [
+   "K2",
+   "Zwei Nachtdienste in der zweiten Woche sind offen."
+  ],
+  [
+   "K3",
+   "Weihnachtsfeier am 18.12."
+  ],
+  [
+   "B1",
+   "Die Weihnachtsfeier findet im Konferenzraum statt."
+  ],
+  [
+   "A1",
+   "Dienstplan fertigstellen und aushängen"
+  ],
+  [
+   "A2",
+   "2 Nachtdienste übernehmen"
+  ],
+  [
+   "A3",
+   "Alle zur Feier einladen"
+  ]
+ ],
+ "prompts": [
+  {
+   "lang": "tr",
+   "system": "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+   "user": "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Türkisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: Zwei Nachtdienste in der zweiten Woche sind offen.\nK3: Weihnachtsfeier am 18.12.\nB1: Die Weihnachtsfeier findet im Konferenzraum statt.\nA1: Dienstplan fertigstellen und aushängen\nA2: 2 Nachtdienste übernehmen\nA3: Alle zur Feier einladen"
+  },
+  {
+   "lang": "en",
+   "system": "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+   "user": "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Englisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: Zwei Nachtdienste in der zweiten Woche sind offen.\nK3: Weihnachtsfeier am 18.12.\nB1: Die Weihnachtsfeier findet im Konferenzraum statt.\nA1: Dienstplan fertigstellen und aushängen\nA2: 2 Nachtdienste übernehmen\nA3: Alle zur Feier einladen"
+  },
+  {
+   "lang": "ar",
+   "system": "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu.",
+   "user": "Übersetze jede Zeile. Ausgangssprache: Deutsch. Zielsprache: Arabisch.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: Zwei Nachtdienste in der zweiten Woche sind offen.\nK3: Weihnachtsfeier am 18.12.\nB1: Die Weihnachtsfeier findet im Konferenzraum statt.\nA1: Dienstplan fertigstellen und aushängen\nA2: 2 Nachtdienste übernehmen\nA3: Alle zur Feier einladen"
+  }
+ ],
+ "required": [
+  "Yılmaz",
+  "02.12.2026",
+  "Anna",
+  "Becker",
+  "2"
+ ],
+ "accept": [
+  {
+   "src": "Weihnachtsfeier am 18.12.",
+   "dst": "Noel kutlaması 18.12. tarihinde.",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Weihnachtsfeier am 18.12.",
+   "dst": "Noel kutlaması.",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Zwei Nachtdienste sind offen.",
+   "dst": "Zwei Nachtdienste sind noch offen.",
+   "ok": false,
+   "german": 2
+  },
+  {
+   "src": "Zwei Nachtdienste sind offen.",
+   "dst": "Two night shifts are still open.",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Dienstplan aushängen",
+   "dst": "Dienstplan aushängen",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Plan bis Mittwoch aushängen",
+   "dst": "Plan bis Mittwoch aushängen",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Alle zur Feier einladen",
+   "dst": "Invite Mr Smith to the party",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Kosten von 300 Euro",
+   "dst": "Koszt 300 euro",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Kosten von 300 Euro",
+   "dst": "Koszt 3000 euro",
+   "ok": false,
+   "german": 0
+  },
+  {
+   "src": "Die Feier findet statt.",
+   "dst": "De viering vindt plaats, die is in de zaal.",
+   "ok": true,
+   "german": 0
+  },
+  {
+   "src": "Der Plan wird bis Mittwoch ausgehängt.",
+   "dst": "Der Plan wird bis Mittwoch ausgeschlossen.",
+   "ok": false,
+   "german": 2
+  },
+  {
+   "src": "In der zweiten Woche fehlen zwei Nachtdienste.",
+   "dst": "2 ana noktalar (Nachtdienste) fehlen in der zweiten Woche.",
+   "ok": false,
+   "german": 2
+  }
+ ],
+ "answers": [
+  {
+   "raw": "K1: Aralık nöbet planı konuşuldu.\nK2: İkinci haftada iki gece nöbeti hâlâ boş.\nK3: Noel kutlaması 18.12. tarihinde.\nB1: Kutlama toplantı salonunda yapılacak.\nA1: Nöbet planını tamamla ve as\nA2: 2 gece nöbetini üstlen\nA3: Herkesi kutlamaya davet et",
+   "accepted": {
+    "K1": "Aralık nöbet planı konuşuldu.",
+    "K2": "İkinci haftada iki gece nöbeti hâlâ boş.",
+    "K3": "Noel kutlaması 18.12. tarihinde.",
+    "B1": "Kutlama toplantı salonunda yapılacak.",
+    "A1": "Nöbet planını tamamla ve as",
+    "A2": "2 gece nöbetini üstlen",
+    "A3": "Herkesi kutlamaya davet et"
+   },
+   "body": "## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- İkinci haftada iki gece nöbeti hâlâ boş.\n- Noel kutlaması 18.12. tarihinde.\n\n## Kararlar\n- Kutlama toplantı salonunda yapılacak.\n\n## Görevler\n- Nöbet planını tamamla ve as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 gece nöbetini üstlen – sorumlu: Anna Becker, son tarih: açık\n- Herkesi kutlamaya davet et – sorumlu: Person 1, son tarih: açık",
+   "missing": [],
+   "composed": "# Özet: Dienstplan Dezember\n\n⚠ Makine çevirisidir – paylaşmadan önce lütfen kontrol edin.\n⚠ Maschinell übersetzt – vor Weitergabe bitte prüfen.\n\n## Ana noktalar\n- Aralık nöbet planı konuşuldu.\n- İkinci haftada iki gece nöbeti hâlâ boş.\n- Noel kutlaması 18.12. tarihinde.\n\n## Kararlar\n- Kutlama toplantı salonunda yapılacak.\n\n## Görevler\n- Nöbet planını tamamla ve as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 gece nöbetini üstlen – sorumlu: Anna Becker, son tarih: açık\n- Herkesi kutlamaya davet et – sorumlu: Person 1, son tarih: açık"
+  },
+  {
+   "raw": "```\nK1: Der Dienstplan für Dezember wurde besprochen.\nK2: İkinci haftada 45 kişi gelecek.\nK3: Noel kutlaması.\n**A1:** Planı as\nA2: Nachtdienste übernehmen\n```",
+   "accepted": {
+    "A1": "Planı as"
+   },
+   "body": "## Görevler\n- Planı as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
+   "missing": [],
+   "composed": "# Özet: Dienstplan Dezember\n\n⚠ Makine çevirisidir – paylaşmadan önce lütfen kontrol edin.\n⚠ Maschinell übersetzt – vor Weitergabe bitte prüfen.\n\n## Görevler\n- Planı as – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık"
+  },
+  {
+   "raw": "   ",
+   "accepted": {},
+   "body": "## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık",
+   "missing": [],
+   "composed": "# Özet: Dienstplan Dezember\n\n⚠ Makine çevirisidir – paylaşmadan önce lütfen kontrol edin.\n⚠ Maschinell übersetzt – vor Weitergabe bitte prüfen.\n\n## Görevler\n- Dienstplan fertigstellen und aushängen – sorumlu: Yılmaz Bey, son tarih: Mi., 02.12.2026\n- 2 Nachtdienste übernehmen – sorumlu: Anna Becker, son tarih: açık\n- Alle zur Feier einladen – sorumlu: Person 1, son tarih: açık"
+  }
+ ],
+ "headings": {
+  "tr": "Özet · Türkçe",
+  "en": "Summary · English",
+  "zh": "摘要 · 中文"
+ },
+ "offered": [
+  "en",
+  "tr",
+  "ar",
+  "zh"
+ ]
+}

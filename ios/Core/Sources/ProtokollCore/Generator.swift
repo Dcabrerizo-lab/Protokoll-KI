@@ -146,7 +146,7 @@ public final class ProtocolGenerator {
     public func generate(title: String, dateMillis: Int64, segments: [Segment], speakers: [Speaker], wantSummary: Bool,
                          agenda: [String] = [], openTasks: [OpenTask] = [], template: String = "ALLGEMEIN",
                          vocabulary: [String] = [], custom: CustomTemplate? = nil, highlights: [Double] = [],
-                         notes: [MeetingNote] = [],
+                         notes: [MeetingNote] = [], spoken: [String] = [],
                          progress: @escaping (Double, String) -> Bool = { _, _ in true }) throws -> GeneratorResult {
         var names: [Int: String] = [:]
         for s in speakers { names[s.id] = s.name }
@@ -178,6 +178,7 @@ public final class ProtocolGenerator {
         }
         let block = MeetingContext.promptBlock(notes, segments)
         if !block.isEmpty { header += "\n" + block }
+        if let rule = ProtocolGenerator.crossLanguageRule(spoken) { header += "\n" + rule }
         header = header.prstripWS
         let head = ProtocolGenerator.templateHead(custom.flatMap { ProtocolGenerator.customRule($0) }, header)
 
@@ -521,5 +522,18 @@ public final class ProtocolGenerator {
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
         }
         return out
+    }
+}
+
+extension ProtocolGenerator {
+    /// Deutsches Protokoll aus fremdsprachigem Transkript (wie cross_language_rule am PC); nil bei rein deutschem Gespräch.
+    /// Anders als am PC auch bei Englisch: das iPhone schreibt Protokolle immer auf Deutsch.
+    public static func crossLanguageRule(_ spoken: [String]) -> String? {
+        var langs: [String] = []
+        for l in spoken where !l.isEmpty && l != "auto" && !langs.contains(l) { langs.append(l) }
+        if langs.isEmpty || langs == ["de"] { return nil }
+        let names = langs.map { GuestSummary.languageName($0) }
+        if names.count == 1 { return pyFormat(Prompts.CROSS_LANGUAGE_RULE, [names[0]]) }
+        return pyFormat(Prompts.CROSS_LANGUAGES_RULE, [names.dropLast().joined(separator: ", ") + " und " + names.last!])
     }
 }

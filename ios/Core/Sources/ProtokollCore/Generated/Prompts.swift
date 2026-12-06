@@ -33,4 +33,77 @@ public enum Prompts {
         "TELEFONAT": "Vorlage Telefonat/Gesprächsnotiz: Gespräch zwischen zwei Personen. Themen mit diesen Titeln, soweit besprochen: \"Anlass und Anliegen\", \"Besprochene Punkte\", \"Absprachen\", \"Rückruf und nächste Schritte\". Bei jeder Aussage und Zusage klar angeben, welche der beiden Personen sie macht. Telefonnummern, Termine und Fristen genau so übernehmen, wie sie genannt wurden.",
         "SUPERVISION": "Vorlage Supervision: Je Fall oder Anliegen ein Thema mit dem Titel \"Fall: <Kürzel>\" bzw. \"Anliegen: <kurzer Titel>\". Punkte, soweit besprochen: \"Fragestellung: …\", \"Erkenntnisse: …\", \"Nächste Schritte: …\". Klienten, Patienten und Bewohner nie mit vollem Namen, nur mit Kürzel (z. B. \"Frau M.\"). Persönliches aus dem Team nur sinngemäß und ohne Wertung.",
     ]
+    public static let CROSS_LANGUAGE_RULE = "Sprache des Transkripts: %s. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+    public static let CROSS_LANGUAGES_RULE = "Sprachen des Transkripts: %s. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+    public static let TRANSLATE_SYSTEM = "Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und vollständig und fügst nichts hinzu."
+    public static let TRANSLATE_PROMPT = "Übersetze jede Zeile. Ausgangssprache: %s. Zielsprache: %s.\n- Jede Zeile beginnt mit einer Kennung wie \"T1.2:\". Gib jede Kennung genau einmal und unverändert zurück, danach die Übersetzung, eine Zeile je Kennung.\n- Namen von Personen, Orten und Einrichtungen, Zahlen, Datumsangaben und Abkürzungen unverändert übernehmen.\n- Nichts hinzufügen, nichts weglassen, keine Erklärungen.\n\nZeilen:\n%s"
+    public static let LANGUAGE_NAMES: [String: String] = [
+        "de": "Deutsch",
+        "en": "Englisch",
+        "fr": "Französisch",
+        "es": "Spanisch",
+        "it": "Italienisch",
+        "pt": "Portugiesisch",
+        "nl": "Niederländisch",
+        "pl": "Polnisch",
+        "cs": "Tschechisch",
+        "sk": "Slowakisch",
+        "sl": "Slowenisch",
+        "hr": "Kroatisch",
+        "sr": "Serbisch",
+        "bs": "Bosnisch",
+        "bg": "Bulgarisch",
+        "ro": "Rumänisch",
+        "hu": "Ungarisch",
+        "el": "Griechisch",
+        "da": "Dänisch",
+        "sv": "Schwedisch",
+        "no": "Norwegisch",
+        "fi": "Finnisch",
+        "et": "Estnisch",
+        "lv": "Lettisch",
+        "lt": "Litauisch",
+        "mt": "Maltesisch",
+        "ru": "Russisch",
+        "uk": "Ukrainisch",
+        "tr": "Türkisch",
+        "ar": "Arabisch",
+        "fa": "Persisch",
+        "ku": "Kurdisch",
+        "sq": "Albanisch",
+        "zh": "Chinesisch",
+        "ja": "Japanisch",
+        "ko": "Koreanisch",
+        "vi": "Vietnamesisch",
+        "hi": "Hindi",
+        "ur": "Urdu",
+        "he": "Hebräisch",
+        "id": "Indonesisch",
+        "ka": "Georgisch",
+        "kk": "Kasachisch",
+        "sw": "Suaheli",
+        "ne": "Nepalesisch",
+    ]
+    public static let GUEST_RELIABLE: [String] = ["en", "fr", "es", "pt"]
+    public static let GUEST_LESS_ACCURATE: [String] = ["it", "nl", "pl", "tr", "ru", "uk", "cs", "ro", "ar", "id", "vi", "zh"]
+    public static let GUEST_NOTICE_DE = "Maschinell übersetzt – vor Weitergabe bitte prüfen."
+    /// Titel, Kernpunkte, Beschlüsse, Aufgaben, verantwortlich, Frist, offen, Sprachname, Hinweis
+    public static let GUEST_WORDS: [String: [String]] = [
+        "en": ["Summary", "Key points", "Decisions", "Tasks", "responsible", "due", "open", "English", "Machine-translated – please check before passing it on."],
+        "fr": ["Résumé", "Points clés", "Décisions", "Tâches", "responsable", "échéance", "ouvert", "Français", "Traduction automatique – à vérifier avant toute diffusion."],
+        "es": ["Resumen", "Puntos clave", "Decisiones", "Tareas", "responsable", "plazo", "abierto", "Español", "Traducción automática – revísela antes de compartirla."],
+        "it": ["Sintesi", "Punti chiave", "Decisioni", "Compiti", "responsabile", "scadenza", "aperto", "Italiano", "Traduzione automatica – verificare prima di inoltrarla."],
+        "nl": ["Samenvatting", "Kernpunten", "Besluiten", "Taken", "verantwoordelijk", "termijn", "open", "Nederlands", "Machinaal vertaald – controleer dit vóór het doorsturen."],
+        "pt": ["Resumo", "Pontos principais", "Decisões", "Tarefas", "responsável", "prazo", "em aberto", "Português", "Tradução automática – verifique antes de partilhar."],
+        "pl": ["Podsumowanie", "Najważniejsze punkty", "Decyzje", "Zadania", "odpowiedzialny", "termin", "otwarte", "Polski", "Tłumaczenie maszynowe – sprawdź przed przekazaniem."],
+        "tr": ["Özet", "Ana noktalar", "Kararlar", "Görevler", "sorumlu", "son tarih", "açık", "Türkçe", "Makine çevirisidir – paylaşmadan önce lütfen kontrol edin."],
+        "ru": ["Краткое изложение", "Основные пункты", "Решения", "Задачи", "ответственный", "срок", "открыто", "Русский", "Машинный перевод – проверьте перед передачей."],
+        "uk": ["Короткий виклад", "Основні пункти", "Рішення", "Завдання", "відповідальний", "строк", "відкрито", "Українська", "Машинний переклад – перевірте перед передаванням."],
+        "cs": ["Shrnutí", "Hlavní body", "Rozhodnutí", "Úkoly", "odpovídá", "termín", "otevřeno", "Čeština", "Strojový překlad – před předáním zkontrolujte."],
+        "ro": ["Rezumat", "Puncte principale", "Decizii", "Sarcini", "responsabil", "termen", "deschis", "Română", "Traducere automată – verificați înainte de transmitere."],
+        "ar": ["ملخص", "النقاط الرئيسية", "القرارات", "المهام", "المسؤول", "الموعد النهائي", "مفتوح", "العربية", "ترجمة آلية – يرجى المراجعة قبل المشاركة."],
+        "id": ["Ringkasan", "Poin utama", "Keputusan", "Tugas", "penanggung jawab", "tenggat", "terbuka", "Bahasa Indonesia", "Terjemahan mesin – periksa sebelum dibagikan."],
+        "vi": ["Tóm tắt", "Điểm chính", "Quyết định", "Nhiệm vụ", "người phụ trách", "hạn", "chưa xác định", "Tiếng Việt", "Bản dịch máy – vui lòng kiểm tra trước khi chia sẻ."],
+        "zh": ["摘要", "要点", "决定", "任务", "负责人", "期限", "待定", "中文", "机器翻译 – 转发前请核对。"],
+    ]
 }

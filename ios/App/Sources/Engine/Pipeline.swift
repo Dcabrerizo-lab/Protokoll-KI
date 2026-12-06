@@ -12,6 +12,8 @@ final class Pipeline: @unchecked Sendable {
         var openTasks: [OpenTask]
         var set: ModelSet
         var summaryOnly: Bool
+        /// Zusatzpaket „Fachbegriffe genauer“ geladen und das iPhone hat genug Arbeitsspeicher
+        var fach: Bool = false
     }
 
     struct Output {
@@ -19,7 +21,15 @@ final class Pipeline: @unchecked Sendable {
         var speakers: [Speaker]
         var durationSec: Double
         var result: GeneratorResult?
+        /// erkannte Hauptsprache und (bei Sprachwechsel) alle gesprochenen Sprachen; nil = nicht neu bestimmt
+        var language: String?
+        var spokenLanguages: [String]?
+        /// Kurzfassungen für Gäste (in der Sprache der Gäste)
+        var versions: [MeetingVersion] = []
     }
+
+    /// Ergebnis der Spracherkennung je Sprecher (nur mit Sprachpaket)
+    private var langPlan: LanguageMix.Plan?
 
     private var cancelled = false
     private var llm: LlamaModel?
@@ -48,8 +58,15 @@ final class Pipeline: @unchecked Sendable {
         var m = inp.meeting
         m.segments = segments
         m.speakers = speakers
-        let res = try summarize(m, inp) { f, text in progress(base + (1 - base) * f, text, nil); return !self.isCancelled }
-        return Output(segments: segments, speakers: speakers, durationSec: duration, result: res)
+        if let p = langPlan, let d = p.dominant {
+            m.language = d
+            m.spokenLanguages = p.languages.count > 1 ? p.languages : []
+        }
+        m.protocolLanguage = "de"
+        let (res, versions) = try summarize(m, inp) { f, text in progress(base + (1 - base) * f, text, nil); return !self.isCancelled }
+        return Output(segments: segments, speakers: speakers, durationSec: duration, result: res,
+                      language: langPlan?.dominant, spokenLanguages: langPlan.map { $0.languages.count > 1 ? $0.languages : [] },
+                      versions: versions)
     }
 
     // MARK: Mitschreiben
@@ -70,17 +87,51 @@ final class Pipeline: @unchecked Sendable {
         let chunks = Align.planChunks(turns, samples)
         let count = (chunks.map { $0.speaker }.max() ?? 0) + 1
         let speakers = (0..<count).map { Speaker(id: $0, name: "Person \($0 + 1)") }
+        // Sprachpaket: Sprache je Sprecher bestimmen (auch Sprachen, die nur Whisper kennt, und Sprachwechsel)
+        langPlan = nil
+        if inp.fach, let lid = try? LanguageIdentifier(dir: AppPaths.models) {
+            progress(0.25, "Erkenne Sprache …", nil)
+            let gl = Align.gain(samples)
+            var found: [Int: [String?]] = [:]
+            for (spk, groups) in LanguageMix.samples(chunks) {
+                found[spk] = groups.map { group -> String? in
+                    var x: [Float] = []
+                    for (fa, fb) in group {
+                        let a = min(max(Int(fa * 16000), 0), samples.count), b = min(max(Int(fb * 16000), a), samples.count)
+                        x += Align.amplify(samples[a..<b], gl)
+                    }
+                    return x.count >= 16000 ? lid.identify(x) : nil
+                }
+            }
+            let p = LanguageMix.plan(chunks, found)
+            if p.dominant != nil { langPlan = p }
+            if isCancelled { throw LlmError.cancelled }
+        }
+        let german = langPlan?.dominant == nil || langPlan?.dominant == "de"
 
-        let rec = try ParakeetRecognizer(dir: AppPaths.models)
-        let wins = Align.parakeetWindows(samples, chunks, "de")
         var g = Align.gain(samples)
         if g >= 0.9 && g <= 1.1 { g = 1.0 }
+        // Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf; Sprechererkennung bleibt beim Original)
+        var asr = samples
+        var ga = g
+        if ModelCatalog.enhancerReady && SpeechEnhancer.needed(SpeechEnhancer.measure(samples)) {
+            progress(0.25, "Verbessere Sprache bei Lärm …", nil)
+            if let den = try? Denoiser(model: ModelCatalog.path(ModelCatalog.enhancer.name)),
+               let y = SpeechEnhancer.enhance(samples, denoise: { den.run($0) }, progress: { f in
+                   progress(0.25, "Verbessere Sprache bei Lärm … \(Int(100 * f)) %", nil); return !self.isCancelled }) {
+                asr = y
+                ga = 1.0   // schon pegelangeglichen
+            }
+            if isCancelled { throw LlmError.cancelled }
+        }
+        let rec = try ParakeetRecognizer(dir: AppPaths.models)
+        let wins = Align.parakeetWindows(asr, chunks, "de")
         let rate = 16000
-        func piece(_ a: Int, _ b: Int) -> [Float] { g == 1.0 ? Array(samples[a..<b]) : Align.amplify(samples[a..<b], g) }
+        func piece(_ a: Int, _ b: Int) -> [Float] { ga == 1.0 ? Array(asr[a..<b]) : Align.amplify(asr[a..<b], ga) }
         func decode(_ x: [Float], _ off: Double) -> [Align.Word] { rec.decode(x, offset: off) }
         func again(_ fa: Double, _ fb: Double) -> [Align.Word] {
-            let a = min(max(Int(fa * Double(rate)), 0), samples.count)
-            let b = min(max(Int(fb * Double(rate)), a), samples.count)
+            let a = min(max(Int(fa * Double(rate)), 0), asr.count)
+            let b = min(max(Int(fb * Double(rate)), a), asr.count)
             return b - a >= rate / 4 ? Align.recognizeWindow(piece(a, b), Double(a) / Double(rate), decode: decode) : []
         }
         var words: [Align.Word] = []
@@ -101,6 +152,35 @@ final class Pipeline: @unchecked Sendable {
             let f = Double(i + 1) / Double(max(1, wins.count))
             progress(0.25 + 0.7 * f, "Schreibe mit … \(Int(100 * f)) %", segments)
         }
+        // Sprecher in Sprachen, die Parakeet nicht kennt (z. B. Türkisch, Arabisch): Abschnitte mit Whisper erkennen
+        if let p = langPlan {
+            var byLang: [String: [Align.Turn]] = [:]
+            for c in chunks { if let l = p.bySpeaker[c.speaker], LanguageMix.whisper.contains(l) { byLang[l, default: []].append(c) } }
+            var doneCount = 0
+            let total = byLang.values.reduce(0) { $0 + $1.count }
+            for (l, cs) in byLang.sorted(by: { $0.key < $1.key }) {
+                guard let wr = try? WhisperRecognizer(dir: AppPaths.models, language: l) else { continue }
+                for c in cs {
+                    if isCancelled { throw LlmError.cancelled }
+                    var neu: [Align.Word] = []
+                    var t = c.start
+                    while t < c.end - 0.25 {
+                        let e = min(c.end, t + 28)
+                        let a = min(max(Int(t * Double(rate)), 0), asr.count), b = min(max(Int(e * Double(rate)), a), asr.count)
+                        if b - a >= rate / 4 { neu += LanguageMix.spread(wr.text(piece(a, b)).trimmingCharacters(in: .whitespacesAndNewlines), t, e) }
+                        t = e
+                    }
+                    words = LanguageMix.replace(words, c.start, c.end, with: neu)
+                    doneCount += 1
+                    progress(0.95, "Schreibe mit (\(GuestSummary.languageName(l))) … \(doneCount) von \(total)", nil)
+                }
+            }
+            if total > 0 {
+                segments = Align.wordsToSegments(words, chunks, renumber: false)
+                    .map { Segment(speakerId: $0.speakerId, start: $0.start, end: $0.end, text: Align.clean($0.text)) }
+                    .filter { !$0.text.isEmpty }
+            }
+        }
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher, gleiche Stimmen zusammen (wie App und PC)
         if !words.isEmpty && Set(chunks.map { $0.speaker }).count >= 2, let ext = try? SpeakerEmbedder(model: emb) {
             progress(0.96, "Ordne Sprecher zu …", nil)
@@ -115,13 +195,26 @@ final class Pipeline: @unchecked Sendable {
                 .filter { !$0.text.isEmpty }
         }
         // Eigenes Wörterbuch und Branchen-Wortschatz
-        if !inp.vocabulary.isEmpty || !inp.domain.isEmpty {
+        let domain = german ? inp.domain : []
+        if !inp.vocabulary.isEmpty || !domain.isEmpty {
             progress(0.98, "Prüfe Fachbegriffe …", nil)
             segments = segments.map {
                 var s = $0
-                s.text = Vocabulary.correct(s.text, own: inp.vocabulary, domain: inp.domain)
+                s.text = Vocabulary.correct(s.text, own: inp.vocabulary, domain: domain)
                 return s
             }
+        }
+        // Akustische Nachprüfung unsicherer Fachbegriffe (Zusatzpaket, nur deutsche Besprechungen)
+        if inp.fach && german && !inp.domain.isEmpty && !words.isEmpty {
+            progress(0.98, "Prüfe Fachbegriffe genauer …", nil)
+            let f = FachNachpruefung(own: inp.vocabulary, domain: inp.domain, samples: samples.count,
+                                     clip: { a, b in g == 1.0 ? Array(samples[a..<b]) : Align.amplify(samples[a..<b], g) },
+                                     modell: { try OrtWhisper(dir: AppPaths.models) })
+            if let r = try? f.anwenden(words, segments, progress: { done, total in
+                progress(0.98, "Prüfe Fachbegriffe genauer … \(done) von \(total)", nil); return !self.isCancelled }) {
+                segments = r.segments
+            }
+            if isCancelled { throw LlmError.cancelled }
         }
         let used = Set(segments.map { $0.speakerId })
         if segments.isEmpty { throw LlmError.failed("In der Aufnahme wurde keine Sprache erkannt.") }
@@ -130,17 +223,48 @@ final class Pipeline: @unchecked Sendable {
 
     // MARK: Protokoll
 
-    func summarize(_ m: Meeting, _ inp: Input, progress: @escaping (Double, String) -> Bool) throws -> GeneratorResult {
+    func summarize(_ m: Meeting, _ inp: Input, progress: @escaping (Double, String) -> Bool) throws -> (GeneratorResult, [MeetingVersion]) {
         let model = try LlamaModel(path: ModelCatalog.path(inp.set.llm.name), context: inp.set.context)
         lock.lock(); llm = model; lock.unlock()
         defer { lock.lock(); llm = nil; lock.unlock() }
         if isCancelled { throw LlmError.cancelled }
         let gen = ProtocolGenerator(model: model, compactJson: inp.set.compactJson)
         let vocab = Vocabulary.forPrompt(m.segments.map { $0.text }.joined(separator: "\n"), own: inp.vocabulary, domain: inp.domain)
-        return try gen.generate(title: m.title, dateMillis: m.createdAt, segments: m.segments, speakers: m.speakers,
-                                wantSummary: m.mode == "ERGEBNIS", agenda: m.agenda, openTasks: inp.openTasks,
-                                template: m.template, vocabulary: vocab, highlights: m.highlights, notes: m.notes,
-                                progress: progress)
+        let spoken = !m.spokenLanguages.isEmpty ? m.spokenLanguages
+            : (GuestSummary.code(m.language).isEmpty || m.language == "auto" ? [] : [GuestSummary.code(m.language)])
+        let res = try gen.generate(title: m.title, dateMillis: m.createdAt, segments: m.segments, speakers: m.speakers,
+                                   wantSummary: m.mode == "ERGEBNIS", agenda: m.agenda, openTasks: inp.openTasks,
+                                   template: m.template, vocabulary: vocab, highlights: m.highlights, notes: m.notes,
+                                   spoken: spoken, progress: progress)
+        // Kurzfassung für Gäste: automatisch mit Standard und größer, mit „kompakt“ nur auf Knopfdruck (wie Android)
+        var versions: [MeetingVersion] = []
+        if m.mode == "ERGEBNIS" && inp.set.id != GuestSummary.COMPACT_SET {
+            var g = m
+            g.summary = res.summary
+            g.tasks = res.tasks
+            for l in GuestSummary.missingLanguages(g) {
+                if isCancelled { throw LlmError.cancelled }
+                _ = progress(1, "Kurzfassung für Gäste (\(GuestSummary.languageName(l))) …")
+                if let v = try? guest(g, l, model, inp.set) { versions.append(v) }
+            }
+        }
+        return (res, versions)
+    }
+
+    private func guest(_ m: Meeting, _ lang: String, _ model: LlamaModel, _ set: ModelSet) throws -> MeetingVersion? {
+        try GuestSummary.generate(m, lang, contextSize: set.context, modelName: set.llm.name,
+                                  nowMs: Int64(Date().timeIntervalSince1970 * 1000)) { system, user, maxTokens, temp in
+            try model.complete(system: system, user: user, maxTokens: maxTokens, temperature: temp, grammar: nil,
+                               progress: { _ in !self.isCancelled })
+        }
+    }
+
+    /// Kurzfassung für Gäste auf Knopfdruck (lädt das Sprachmodell)
+    func guestSummary(_ m: Meeting, _ lang: String, set: ModelSet) throws -> MeetingVersion? {
+        let model = try LlamaModel(path: ModelCatalog.path(set.llm.name), context: set.context)
+        lock.lock(); llm = model; lock.unlock()
+        defer { lock.lock(); llm = nil; lock.unlock() }
+        return try guest(m, lang, model, set)
     }
 }
 
@@ -197,7 +321,8 @@ final class Processor: ObservableObject {
                 OpenTask(key: "A\(i + 1)", taskId: x.1.id, meetingId: x.0.id, text: x.1.text, owner: x.1.owner) }
             : []
         let inp = Pipeline.Input(meeting: m, audio: store.audioURL(m), vocabulary: Vocabulary.cleanTerms(s.vocabulary + m.participants),
-                                 domain: s.domain, openTasks: open, set: set, summaryOnly: summaryOnly)
+                                 domain: s.domain, openTasks: open, set: set, summaryOnly: summaryOnly,
+                                 fach: ModelCatalog.fachReady && ModelCatalog.fachSuitable)
         let p = Pipeline()
         pipeline = p
         let bg = UIApplicationShim.beginBackground("Auswertung")
@@ -238,6 +363,40 @@ final class Processor: ObservableObject {
         }
     }
 
+    /// Kurzfassung für Gäste auf Knopfdruck (nicht parallel zu einer Auswertung)
+    @Published private(set) var guestBusy: String?
+    @Published var guestError: String?
+
+    func guestSummary(_ id: String, _ lang: String) {
+        guard let store, let m = store.meeting(id), busyId == nil, guestBusy == nil else { return }
+        let set = ModelCatalog.set(store.settings.modelSet)
+        guard ModelCatalog.ready(set) else { guestError = "Die KI ist noch nicht geladen."; return }
+        guestBusy = id
+        busyId = id
+        let p = Pipeline()
+        pipeline = p
+        var g = m
+        g.protocolLanguage = "de"
+        Task.detached(priority: .userInitiated) {
+            let r = Result { try p.guestSummary(g, lang, set: set) }
+            await MainActor.run {
+                switch r {
+                case .success(let v?):
+                    store.update(id) { x in
+                        x.versions.removeAll { $0.kind == v.kind && $0.lang == v.lang }
+                        x.versions.append(v)
+                    }
+                case .success(nil): self.guestError = "Für diese Besprechung ließ sich keine Kurzfassung erstellen."
+                case .failure(let e): if !p.isCancelled { self.guestError = e.localizedDescription }
+                }
+                self.guestBusy = nil
+                self.pipeline = nil
+                self.busyId = nil
+                self.next()
+            }
+        }
+    }
+
     private func apply(_ id: String, _ out: Pipeline.Output, _ open: [OpenTask]) {
         guard let store, let m = store.meeting(id) else { return }
         let dateText = DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double(m.createdAt) / 1000), dateStyle: .medium, timeStyle: .none)
@@ -257,6 +416,13 @@ final class Processor: ObservableObject {
                 if x.mode == "ERGEBNIS" { x.summary = res.summary }
                 x.followUps = follow
                 x.sensitiveTerms = distinctCI(x.sensitiveTerms + res.sensitiveTerms)
+                x.protocolLanguage = "de"
+                if let l = out.language { x.language = l }
+                if let sp = out.spokenLanguages { x.spokenLanguages = sp }
+                for v in out.versions {
+                    x.versions.removeAll { $0.kind == v.kind && $0.lang == v.lang }
+                    x.versions.append(v)
+                }
                 // Sprachnotiz ohne Ordner: Ordner aus dem Diktat vorschlagen ("Notiz für Frau Meier", "Ordner Teamsitzung")
                 if x.isNote && x.folderId.isEmpty {
                     let said = x.title + " " + out.segments.prefix(6).map { $0.text }.joined(separator: " ")

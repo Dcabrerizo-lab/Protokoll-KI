@@ -78,6 +78,9 @@ struct MeetingDetailView: View {
         .alert("Teilen fehlgeschlagen", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(shareError ?? "") }
+        .alert("Kurzfassung für Gäste", isPresented: Binding(get: { processor.guestError != nil }, set: { if !$0 { processor.guestError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(processor.guestError ?? "") }
         .alert("Titel ändern", isPresented: $editTitle) {
             TextField("Titel", text: $titleDraft)
             Button("Speichern") { store.update(m.id) { $0.title = titleDraft } }
@@ -141,6 +144,17 @@ struct MeetingDetailView: View {
                 } label: { Label("Protokollart", systemImage: "text.alignleft") }
                 Button { processor.enqueue(m.id, summaryOnly: true) } label: { Label("Protokoll neu schreiben", systemImage: "sparkles") }
                     .disabled(m.segments.isEmpty || processor.busyId == m.id)
+                if m.mode == "ERGEBNIS" && !m.summary.isEmpty {
+                    Menu {
+                        ForEach(GuestSummary.all, id: \.self) { l in
+                            let compact = store.settings.modelSet == GuestSummary.COMPACT_SET
+                            Button(GuestSummary.languageName(l) + (GuestSummary.accurate(l, compact: compact) ? "" : " (ungenauer)")) {
+                                processor.guestSummary(m.id, l)
+                            }
+                        }
+                    } label: { Label("Kurzfassung für Gäste …", systemImage: "globe") }
+                    .disabled(processor.busyId != nil)
+                }
             }
             Section {
                 if !m.audioDeleted {
@@ -170,6 +184,7 @@ struct MeetingDetailView: View {
 
 struct SummarySection: View {
     let meeting: Meeting
+    @EnvironmentObject var processor: Processor
     var body: some View {
         let s = meeting.summary
         if meeting.status != .DONE && s.isEmpty {
@@ -195,6 +210,19 @@ struct SummarySection: View {
         }
         if let c = meeting.consent {
             Section { Label(c.note(), systemImage: "checkmark.shield").font(.footnote) }
+        }
+        let guests = meeting.versions.filter { $0.kind == GuestSummary.KIND }.sorted { $0.lang < $1.lang }
+        ForEach(guests) { v in
+            Section(GuestSummary.heading(v.lang)) {
+                Text(v.text.components(separatedBy: "\n").filter { !($0.hasPrefix("# ")) }
+                        .map { $0.hasPrefix("#") ? String($0.drop(while: { $0 == "#" })).trimmingCharacters(in: .whitespaces).uppercased() : $0 }
+                        .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+                    .textSelection(.enabled)
+                ShareLink(item: v.text) { Label("Teilen", systemImage: "square.and.arrow.up") }
+            }
+        }
+        if processor.guestBusy == meeting.id {
+            Section { HStack { ProgressView(); Text("Kurzfassung für Gäste wird erstellt …") } }
         }
     }
 }

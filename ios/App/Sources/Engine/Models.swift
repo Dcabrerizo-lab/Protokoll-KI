@@ -50,11 +50,27 @@ enum ModelCatalog {
                                 bytes: 1_117_320_736), context: 8192),
     ]
 
+    /// Zusatzpaket „Fachbegriffe genauer“: Whisper small für die akustische Nachprüfung (wie Android ModelCatalog.fach).
+    /// Messung: Fachbegriffe klar 88 → 97 %, Lärm 82 → 94 %. Nur ab 8-GB-iPhones (zusätzlich ~0,5 GB Arbeitsspeicher).
+    static let fachPrefix = "small"
+    static let fach: [ModelFile] = [
+        ModelFile(name: "small-encoder.int8.onnx", urls: ["\(mirror)/small-encoder.int8.onnx"], bytes: 112_442_483),
+        ModelFile(name: "small-decoder.int8.onnx", urls: ["\(mirror)/small-decoder.int8.onnx"], bytes: 262_226_114),
+        ModelFile(name: "small-tokens.txt", urls: ["\(mirror)/small-tokens.txt"], bytes: 816_730),
+    ]
+    static let fachMinRamGb = 6.5
+    static var fachSuitable: Bool { ramGb >= fachMinRamGb }
+    static var fachReady: Bool { fach.allSatisfy(installed) }
+
+    /// Sprachverbesserung bei Lärm (DPDFNet, Apache-2.0, 8,8 MB); optional: fehlt sie, wird nicht entrauscht
+    static let enhancer = ModelFile(name: "dpdfnet_baseline.onnx", urls: ["\(gh)/speech-enhancement-models/dpdfnet_baseline.onnx"], bytes: 8_791_035)
+    static var enhancerReady: Bool { installed(enhancer) }
+
     static var ramGb: Double { Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824 }
     static var recommended: ModelSet { sets.first { ramGb >= $0.minRamGb } ?? sets.last! }
     static func set(_ id: String) -> ModelSet { sets.first { $0.id == id } ?? recommended }
 
-    static var all: [ModelFile] { common + sets.map { $0.llm } }
+    static var all: [ModelFile] { common + sets.map { $0.llm } + fach + [enhancer] }
     static func path(_ name: String) -> URL { AppPaths.models.appendingPathComponent(name) }
     /// vollständig geladen: abgebrochene oder falsche Dateien (z. B. Fehlerseite statt Modell) zählen nicht
     static func installed(_ f: ModelFile) -> Bool { complete(fileSize(path(f.name)), f) }
@@ -67,6 +83,8 @@ enum ModelCatalog {
     }
     static func files(_ s: ModelSet) -> [ModelFile] { common + [s.llm] }
     static func ready(_ s: ModelSet) -> Bool { files(s).allSatisfy(installed) }
+    /// beim Laden mitgeholt, aber nicht nötig zum Start (Entrauschen)
+    static let optional: [ModelFile] = [enhancer]
     static var asrReady: Bool { common.allSatisfy(installed) }
 }
 
@@ -104,7 +122,15 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     func download(_ set: ModelSet) async {
         guard !running else { return }
-        let todo = ModelCatalog.files(set).filter { !ModelCatalog.installed($0) }
+        await download(ModelCatalog.files(set) + ModelCatalog.optional)
+    }
+
+    /// Zusatzpaket „Fachbegriffe genauer“ (rund 375 MB)
+    func downloadFach() async { await download(ModelCatalog.fach) }
+
+    func download(_ files: [ModelFile]) async {
+        guard !running else { return }
+        let todo = files.filter { !ModelCatalog.installed($0) }
         if todo.isEmpty { return }
         let need = todo.reduce(Int64(0)) { $0 + $1.bytes }
         if ModelCatalog.freeBytes < need + 500_000_000 {

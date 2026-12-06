@@ -1,0 +1,7879 @@
+[
+{
+"branche": "MEDIZIN",
+"text": "Das Praxisverwaltungssystems sitzt ab, seit die Telematikinfrastruktur umgestellt wurde.",
+"groups": [
+{
+"start": 4,
+"end": 28,
+"win": "Praxisverwaltungssystems",
+"cands": [
+[
+"Praxisverwaltungssystem",
+0.979
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Frau Neumann hat Hypertonie. Wir erhöhen Ramibrill und messen mit der Langzeit und Druck Messung nach.",
+"groups": [
+{
+"start": 41,
+"end": 50,
+"win": "Ramibrill",
+"cands": [
+[
+"Ramipril",
+0.95
+]
+]
+},
+{
+"start": 70,
+"end": 96,
+"win": "Langzeit und Druck Messung",
+"cands": [
+[
+"Langzeitblutdruckmessung",
+0.894
+],
+[
+"Langzeit-EKG",
+0.764
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Die Arbeitsunfähigkeitsbescheinigung geht auch nur noch elektronisch an die Kassen.",
+"groups": [
+{
+"start": 56,
+"end": 82,
+"win": "elektronisch an die Kassen",
+"cands": [
+[
+"elektronische Patientenakte",
+0.731
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Für Herrn Schurte bitte eine Koloskopie und eine Gastroskopie anmelden, die Überweisungsschein liegt vor.",
+"groups": [
+{
+"start": 29,
+"end": 39,
+"win": "Koloskopie",
+"cands": [
+[
+"Logopädie",
+0.633
+]
+]
+},
+{
+"start": 62,
+"end": 70,
+"win": "anmelden",
+"cands": [
+[
+"Anamnese",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Bei der Polymedikation von Frau Brandt sehe ich eine Wechselwirkung zwischen Simvastatin und den neuen Mitteln.",
+"groups": [
+{
+"start": 8,
+"end": 22,
+"win": "Polymedikation",
+"cands": [
+[
+"Medikationsplan",
+0.69
+]
+]
+},
+{
+"start": 77,
+"end": 88,
+"win": "Simvastatin",
+"cands": [
+[
+"Atorvastatin",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Bei der Bullikation bei Brauch hat die, eine Grund hinten neuen.",
+"groups": [
+{
+"start": 8,
+"end": 19,
+"win": "Bullikation",
+"cands": [
+[
+"Polymedikation",
+0.792
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Das Gesundheitsamt erinnert an die Meldepflicht nach dem Infektionsschutzgesetz.",
+"groups": [
+{
+"start": 4,
+"end": 27,
+"win": "Gesundheitsamt erinnert",
+"cands": [
+[
+"Gesundheitsuntersuchung",
+0.743
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Die Kreatinien ist erhöht. Wir kontrollieren das Bit in zwei Wochen.",
+"groups": [
+{
+"start": 4,
+"end": 14,
+"win": "Kreatinien",
+"cands": [
+[
+"Kreatinin",
+0.95
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Die Thermenserwige Stelle schickt uns viele Patienten in die Akku-Streckstunnel.",
+"groups": [
+{
+"start": 4,
+"end": 25,
+"win": "Thermenserwige Stelle",
+"cands": [
+[
+"Terminservicestelle",
+0.864
+]
+]
+},
+{
+"start": 61,
+"end": 79,
+"win": "Akku-Streckstunnel",
+"cands": [
+[
+"Akutsprechstunde",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Wir stellen Handsolen auf Bedarf um Ibufen soll er nicht mehr nehmen.",
+"groups": [
+{
+"start": 36,
+"end": 42,
+"win": "Ibufen",
+"cands": [
+[
+"Ibuprofen",
+0.8
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Die Vorsaugeruntersuchungen und die Aufrisch im F von Gegend Neumokappen stehen an.",
+"groups": [
+{
+"start": 4,
+"end": 27,
+"win": "Vorsaugeruntersuchungen",
+"cands": [
+[
+"Vorsorgeuntersuchung",
+0.837
+],
+[
+"Gesundheitsuntersuchung",
+0.658
+]
+]
+},
+{
+"start": 36,
+"end": 53,
+"win": "Aufrisch im F von",
+"cands": [
+[
+"Auffrischimpfung",
+0.831
+]
+]
+},
+{
+"start": 61,
+"end": 72,
+"win": "Neumokappen",
+"cands": [
+[
+"Pneumokokken",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Für die Physiotherapie und die Ergotherapie reicht das Bullshit in diesem Quartal nicht.",
+"groups": [
+{
+"start": 8,
+"end": 22,
+"win": "Physiotherapie",
+"cands": [
+[
+"Insulintherapie",
+0.69
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Bei Herzinsuffizienz machen wir eine Echokardiografie und prüfen die Kontraindikationen für Bituplock.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Herzinsuffizienz",
+"cands": [
+[
+"Niereninsuffizienz",
+0.824
+]
+]
+},
+{
+"start": 58,
+"end": 64,
+"win": "prüfen",
+"cands": [
+[
+"Ibuprofen",
+0.76
+]
+]
+},
+{
+"start": 69,
+"end": 87,
+"win": "Kontraindikationen",
+"cands": [
+[
+"Kontraindikation",
+0.941
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Bei Herzen machen wir eine Schokalografie und prüfen die Konferenz für Block.",
+"groups": [
+{
+"start": 4,
+"end": 10,
+"win": "Herzen",
+"cands": [
+[
+"E-Rezept",
+0.633
+]
+]
+},
+{
+"start": 27,
+"end": 41,
+"win": "Schokalografie",
+"cands": [
+[
+"Echokardiografie",
+0.8
+],
+[
+"Sonografie",
+0.75
+],
+[
+"Mammografie",
+0.64
+]
+]
+},
+{
+"start": 46,
+"end": 52,
+"win": "prüfen",
+"cands": [
+[
+"Ibuprofen",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Das Entlassmann der Klinik hat den Entlassbrief noch nicht geschickt.",
+"groups": [
+{
+"start": 4,
+"end": 15,
+"win": "Entlassmann",
+"cands": [
+[
+"Entlassmanagement",
+0.786
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Seine Hypothyreose ist gut eingestellt, er nimmt weiter Iltyroxin.",
+"groups": [
+{
+"start": 56,
+"end": 65,
+"win": "Iltyroxin",
+"cands": [
+[
+"L-Thyroxin",
+0.889
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Der Höherstufungsantrag für Herrn Lehmann ist raus, das Pflegegutachten kommt nächsten Monat.",
+"groups": [
+{
+"start": 4,
+"end": 23,
+"win": "Höherstufungsantrag",
+"cands": [
+[
+"Entlastungsbetrag",
+0.684
+]
+]
+},
+{
+"start": 56,
+"end": 71,
+"win": "Pflegegutachten",
+"cands": [
+[
+"Pflegedokumentation",
+0.76
+],
+[
+"Pflegegrad",
+0.712
+],
+[
+"Begutachtung",
+0.712
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Frau Albrecht bekommt Pflegegeld und zusätzlich Kurzhalbpflege im Sommer.",
+"groups": [
+{
+"start": 22,
+"end": 32,
+"win": "Pflegegeld",
+"cands": [
+[
+"Pflegegrad",
+0.814
+],
+[
+"Pflegebericht",
+0.76
+],
+[
+"Pflegegutachten",
+0.739
+]
+]
+},
+{
+"start": 48,
+"end": 62,
+"win": "Kurzhalbpflege",
+"cands": [
+[
+"Kurzzeitpflege",
+0.831
+],
+[
+"Häusliche Krankenpflege",
+0.652
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Auch als ich bekommt. Pflegelt und zusätzlich Kultflegelt.",
+"groups": [
+{
+"start": 22,
+"end": 30,
+"win": "Pflegelt",
+"cands": [
+[
+"Pflegegeld",
+0.877
+],
+[
+"Pflegesatz",
+0.778
+],
+[
+"Pflegeplanung",
+0.75
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Die Tourenplanung für Samstag fehlt noch. Der Dienstplan ist dafür fertig.",
+"groups": [
+{
+"start": 4,
+"end": 17,
+"win": "Tourenplanung",
+"cands": [
+[
+"Tourenplan",
+0.87
+]
+]
+},
+{
+"start": 36,
+"end": 56,
+"win": "noch. Der Dienstplan",
+"cands": [
+[
+"Medizinischer Dienst",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Herr Engel hat ein Dauerkatheter, wir achten auf die Inkontinenzversorgung und die Hände des Infektionen.",
+"groups": [
+{
+"start": 19,
+"end": 32,
+"win": "Dauerkatheter",
+"cands": [
+[
+"Suprapubischer Katheter",
+0.686
+]
+]
+},
+{
+"start": 53,
+"end": 74,
+"win": "Inkontinenzversorgung",
+"cands": [
+[
+"Palliativversorgung",
+0.65
+]
+]
+},
+{
+"start": 83,
+"end": 104,
+"win": "Hände des Infektionen",
+"cands": [
+[
+"Händedesinfektion",
+0.944
+],
+[
+"Inkontinenz",
+0.76
+],
+[
+"Investitionskosten",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Der Hilfe hat ein Dauer achten auf jeden Kontinent und die mit den Infektionen.",
+"groups": [
+{
+"start": 18,
+"end": 30,
+"win": "Dauer achten",
+"cands": [
+[
+"Dauerkatheter",
+0.75
+]
+]
+},
+{
+"start": 41,
+"end": 50,
+"win": "Kontinent",
+"cands": [
+[
+"Inkontinenz",
+0.8
+]
+]
+},
+{
+"start": 63,
+"end": 78,
+"win": "den Infektionen",
+"cands": [
+[
+"Händedesinfektion",
+0.71
+],
+[
+"Investitionskosten",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Die Heimaufsicht kündigt eine Qualitätsprüfung an, die Fachkraftquote muss stimmen.",
+"groups": [
+{
+"start": 51,
+"end": 69,
+"win": "die Fachkraftquote",
+"cands": [
+[
+"Pflegefachkraft",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Nach dem Sturz machen wir ein Sturzprotokoll und eine neue Risikoeinschätzung.",
+"groups": [
+{
+"start": 30,
+"end": 44,
+"win": "Sturzprotokoll",
+"cands": [
+[
+"Trinkprotokoll",
+0.786
+],
+[
+"Sturzrisiko",
+0.712
+],
+[
+"Sturzprophylaxe",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Frau Krüger hat Mangelernährung. Bitte ein Ernährungsprotokoll anlegen.",
+"groups": [
+{
+"start": 43,
+"end": 62,
+"win": "Ernährungsprotokoll",
+"cands": [
+[
+"Trinkprotokoll",
+0.724
+],
+[
+"Sturzprotokoll",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Die Wohnbereichsleitung bespricht die Kontrakturenprophylaxe und die Thromboseprophylaxe.",
+"groups": [
+{
+"start": 24,
+"end": 33,
+"win": "bespricht",
+"cands": [
+[
+"Pflegebericht",
+0.679
+]
+]
+},
+{
+"start": 38,
+"end": 60,
+"win": "Kontrakturenprophylaxe",
+"cands": [
+[
+"Intertrigoprophylaxe",
+0.774
+]
+]
+},
+{
+"start": 69,
+"end": 88,
+"win": "Thromboseprophylaxe",
+"cands": [
+[
+"Sturzprophylaxe",
+0.814
+],
+[
+"Dekubitusprophylaxe",
+0.777
+],
+[
+"Pneumonieprophylaxe",
+0.684
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Die Hunbereitgleitung bespricht die Kontrakturenprophylaxe und die Thromboseprophylaxe.",
+"groups": [
+{
+"start": 4,
+"end": 21,
+"win": "Hunbereitgleitung",
+"cands": [
+[
+"Wohnbereichsleitung",
+0.778
+]
+]
+},
+{
+"start": 22,
+"end": 31,
+"win": "bespricht",
+"cands": [
+[
+"Pflegebericht",
+0.679
+]
+]
+},
+{
+"start": 36,
+"end": 58,
+"win": "Kontrakturenprophylaxe",
+"cands": [
+[
+"Intertrigoprophylaxe",
+0.774
+]
+]
+},
+{
+"start": 67,
+"end": 86,
+"win": "Thromboseprophylaxe",
+"cands": [
+[
+"Sturzprophylaxe",
+0.814
+],
+[
+"Dekubitusprophylaxe",
+0.777
+],
+[
+"Pneumonieprophylaxe",
+0.684
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Für die Palliativversorgung von Herrn Vogel ist das APV-Team eingebunden.",
+"groups": [
+{
+"start": 8,
+"end": 27,
+"win": "Palliativversorgung",
+"cands": [
+[
+"Inkontinenzversorgung",
+0.65
+]
+]
+},
+{
+"start": 52,
+"end": 55,
+"win": "APV",
+"cands": [
+[
+"SAPV",
+0.757
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Bei Demenz arbeiten wir mit Validation und Biografiearbeit.",
+"groups": [
+{
+"start": 24,
+"end": 38,
+"win": "mit Validation",
+"cands": [
+[
+"Mobilisation",
+0.72
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Bei dem arbeiten wir mit Validation und Biografiearbeit.",
+"groups": [
+{
+"start": 21,
+"end": 35,
+"win": "mit Validation",
+"cands": [
+[
+"Mobilisation",
+0.72
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Der Pflegestützpunkt berät die Angehörigen zum Entlastungsbetrag und zur Tagespflege.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Pflegestützpunkt",
+"cands": [
+[
+"Pflegeberatung",
+0.665
+]
+]
+},
+{
+"start": 47,
+"end": 64,
+"win": "Entlastungsbetrag",
+"cands": [
+[
+"Höherstufungsantrag",
+0.684
+]
+]
+},
+{
+"start": 73,
+"end": 84,
+"win": "Tagespflege",
+"cands": [
+[
+"Behandlungspflege",
+0.739
+],
+[
+"Nachtpflege",
+0.679
+],
+[
+"Kurzzeitpflege",
+0.671
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Die Wunddokumentation zeigt, dass der Wundexperte diese Woche nicht da war.",
+"groups": [
+{
+"start": 4,
+"end": 21,
+"win": "Wunddokumentation",
+"cands": [
+[
+"Pflegedokumentation",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Unsere neue Pflegeheitskraft beginnt mit der Praxisanleitung am Mittel.",
+"groups": [
+{
+"start": 12,
+"end": 28,
+"win": "Pflegeheitskraft",
+"cands": [
+[
+"Pflegehilfskraft",
+0.875
+],
+[
+"Pflegefachkraft",
+0.844
+],
+[
+"Pflegevisite",
+0.712
+]
+]
+},
+{
+"start": 45,
+"end": 60,
+"win": "Praxisanleitung",
+"cands": [
+[
+"Praxisanleiterin",
+0.855
+],
+[
+"Praxisanleiter",
+0.828
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Im Lagerungsplan steht alle zwei Stunden wegen Dekubitusrisiko am Gesess.",
+"groups": [
+{
+"start": 0,
+"end": 16,
+"win": "Im Lagerungsplan",
+"cands": [
+[
+"Einarbeitungsplan",
+0.777
+]
+]
+},
+{
+"start": 47,
+"end": 62,
+"win": "Dekubitusrisiko",
+"cands": [
+[
+"Dekubitusprophylaxe",
+0.7
+],
+[
+"Sturzrisiko",
+0.633
+]
+]
+},
+{
+"start": 66,
+"end": 72,
+"win": "Gesess",
+"cands": [
+[
+"SIS",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Es Jup Kenta hat der Folgeantrag abgelehnt. Wir prüfen die Mitwirkungspflicht.",
+"groups": [
+{
+"start": 21,
+"end": 32,
+"win": "Folgeantrag",
+"cands": [
+[
+"Asylantrag",
+0.679
+],
+[
+"Kostenträger",
+0.633
+]
+]
+},
+{
+"start": 59,
+"end": 77,
+"win": "Mitwirkungspflicht",
+"cands": [
+[
+"Entwicklungsbericht",
+0.731
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Also Peter hat den Folgeantrag abgelehnt. Wir prüfen die mit Wirkungspflicht.",
+"groups": [
+{
+"start": 19,
+"end": 30,
+"win": "Folgeantrag",
+"cands": [
+[
+"Asylantrag",
+0.679
+],
+[
+"Kostenträger",
+0.633
+]
+]
+},
+{
+"start": 57,
+"end": 76,
+"win": "mit Wirkungspflicht",
+"cands": [
+[
+"Mitwirkungspflicht",
+1.0
+],
+[
+"Entwicklungsbericht",
+0.731
+],
+[
+"Ergänzungspflegschaft",
+0.731
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Grundsicherung reicht nicht, wir beantragen zusätzlich Wohngeld und Kinderzuschlag.",
+"groups": [
+{
+"start": 4,
+"end": 25,
+"win": "Grundsicherung reicht",
+"cands": [
+[
+"Grundsicherung im Alter",
+0.78
+],
+[
+"Zeugnisverweigerungsrecht",
+0.731
+]
+]
+},
+{
+"start": 37,
+"end": 47,
+"win": "beantragen",
+"cands": [
+[
+"Folgeantrag",
+0.667
+]
+]
+},
+{
+"start": 59,
+"end": 67,
+"win": "Wohngeld",
+"cands": [
+[
+"Wohngruppe",
+0.667
+]
+]
+},
+{
+"start": 72,
+"end": 86,
+"win": "Kinderzuschlag",
+"cands": [
+[
+"Kindeswohl",
+0.679
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Der Leistungserbringer muss mit dem Leistungsträger eine neue Entgeltvereinbarung schließen.",
+"groups": [
+{
+"start": 4,
+"end": 22,
+"win": "Leistungserbringer",
+"cands": [
+[
+"Leistungsvereinbarung",
+0.836
+],
+[
+"Leistungsberechtigter",
+0.769
+]
+]
+},
+{
+"start": 28,
+"end": 51,
+"win": "mit dem Leistungsträger",
+"cands": [
+[
+"Entlastungsbetrag",
+0.804
+],
+[
+"Kostenträger",
+0.739
+]
+]
+},
+{
+"start": 62,
+"end": 81,
+"win": "Entgeltvereinbarung",
+"cands": [
+[
+"Zielvereinbarung",
+0.8
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Kostenzusage gilt nur für den aktuellen Bewilligungszeitraum.",
+"groups": [
+{
+"start": 4,
+"end": 16,
+"win": "Kostenzusage",
+"cands": [
+[
+"Kostenträger",
+0.75
+],
+[
+"Kostenübernahme",
+0.667
+]
+]
+},
+{
+"start": 44,
+"end": 64,
+"win": "Bewilligungszeitraum",
+"cands": [
+[
+"Bewilligungsbescheid",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Unser Spitzenverband ist die Diakonie, die Caritas macht beim Projekt mit.",
+"groups": [
+{
+"start": 29,
+"end": 37,
+"win": "Diakonie",
+"cands": [
+[
+"Diakonisches Werk",
+0.667
+]
+]
+},
+{
+"start": 43,
+"end": 56,
+"win": "Caritas macht",
+"cands": [
+[
+"Caritasverband",
+0.712
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Unser Spitzenverband ist die Dirk und die Caritas macht beim Projekt mit.",
+"groups": [
+{
+"start": 29,
+"end": 33,
+"win": "Dirk",
+"cands": [
+[
+"DRK",
+0.757
+]
+]
+},
+{
+"start": 42,
+"end": 55,
+"win": "Caritas macht",
+"cands": [
+[
+"Caritasverband",
+0.712
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Für die Hilfeplanfortschreibung brauchen wir den Entwicklungsbericht des Ende März.",
+"groups": [
+{
+"start": 8,
+"end": 31,
+"win": "Hilfeplanfortschreibung",
+"cands": [
+[
+"Hilfeplangespräch",
+0.712
+],
+[
+"Hilfeplankonferenz",
+0.684
+]
+]
+},
+{
+"start": 32,
+"end": 40,
+"win": "brauchen",
+"cands": [
+[
+"Beratungsschein",
+0.696
+]
+]
+},
+{
+"start": 49,
+"end": 68,
+"win": "Entwicklungsbericht",
+"cands": [
+[
+"Mitwirkungspflicht",
+0.731
+],
+[
+"Entlastungsbetrag",
+0.731
+],
+[
+"Betreuungsgericht",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "In der Fallberatung geht es um Krisenintervention und Deeskalation.",
+"groups": [
+{
+"start": 7,
+"end": 19,
+"win": "Fallberatung",
+"cands": [
+[
+"Pflegeberatung",
+0.831
+],
+[
+"Familienberatung",
+0.831
+],
+[
+"Online-Beratung",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Das Präventionskonzept und der soziale Attenschutz werden im Team neu besprochen.",
+"groups": [
+{
+"start": 31,
+"end": 50,
+"win": "soziale Attenschutz",
+"cands": [
+[
+"Sozialdatenschutz",
+0.914
+],
+[
+"Sozialhilfe",
+0.778
+],
+[
+"Sozialamt",
+0.75
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "die Wohnungslosenhilfe und die Suchstilfearbeitenden soziellen Raum eng zusammen.",
+"groups": [
+{
+"start": 53,
+"end": 67,
+"win": "soziellen Raum",
+"cands": [
+[
+"Sozialraum",
+0.864
+],
+[
+"Sozialraumorientierung",
+0.8
+],
+[
+"Sozialhilfe",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Wohnung so die durch die Verarbeiten. Und so viel von echt zusammen.",
+"groups": [
+{
+"start": 4,
+"end": 18,
+"win": "Wohnung so die",
+"cands": [
+[
+"Wohngeld",
+0.691
+]
+]
+},
+{
+"start": 25,
+"end": 40,
+"win": "die Verarbeiten",
+"cands": [
+[
+"Täterarbeit",
+0.731
+],
+[
+"Budget für Arbeit",
+0.712
+],
+[
+"Verfahrensbeistand",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Der Aktenvermerk gehört in die Verlaufsdokumentation nicht in die E-Mail.",
+"groups": [
+{
+"start": 31,
+"end": 52,
+"win": "Verlaufsdokumentation",
+"cands": [
+[
+"Beratungsdokumentation",
+0.837
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Sozialpädagogin übernimmt die Fallverantwortung für die Familie Weber.",
+"groups": [
+{
+"start": 4,
+"end": 19,
+"win": "Sozialpädagogin",
+"cands": [
+[
+"Sozialpädagoge",
+0.897
+],
+[
+"Heilpädagogin",
+0.786
+],
+[
+"Sozialpädagogische Diagnose",
+0.76
+]
+]
+},
+{
+"start": 34,
+"end": 51,
+"win": "Fallverantwortung",
+"cands": [
+[
+"Fallberatung",
+0.759
+]
+]
+},
+{
+"start": 60,
+"end": 73,
+"win": "Familie Weber",
+"cands": [
+[
+"Familienberatung",
+0.714
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Wegen der Kindeswohlgefährdung wurde eine Gefährdungseinschätzung mit dem Jugendamt gemacht.",
+"groups": [
+{
+"start": 42,
+"end": 65,
+"win": "Gefährdungseinschätzung",
+"cands": [
+[
+"Gefährdungsmeldung",
+0.792
+]
+]
+},
+{
+"start": 84,
+"end": 91,
+"win": "gemacht",
+"cands": [
+[
+"Gewaltschutz",
+0.632
+],
+[
+"Jugendgerichtshilfe",
+0.629
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Der Vormund stimmt der Heimerziehung zu, die Wohngruppe hat einen Platz frei.",
+"groups": [
+{
+"start": 4,
+"end": 18,
+"win": "Vormund stimmt",
+"cands": [
+[
+"Vormundschaft",
+0.76
+],
+[
+"Amtsvormund",
+0.678
+]
+]
+},
+{
+"start": 23,
+"end": 36,
+"win": "Heimerziehung",
+"cands": [
+[
+"Heilerziehungspflege",
+0.727
+],
+[
+"Hilfen zur Erziehung",
+0.712
+],
+[
+"Heilerziehungspfleger",
+0.706
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Der Vorgrund stimmt der Heimat zu macht einen Platz frei.",
+"groups": [
+{
+"start": 4,
+"end": 12,
+"win": "Vorgrund",
+"cands": [
+[
+"Vormund",
+0.8
+],
+[
+"Amtsvormund",
+0.632
+]
+]
+},
+{
+"start": 24,
+"end": 30,
+"win": "Heimat",
+"cands": [
+[
+"Heimbeirat",
+0.75
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Schulbegleitung wird über die Eingliederungshilfe beantragt. Die Bedarfsermittlung läuft.",
+"groups": [
+{
+"start": 0,
+"end": 19,
+"win": "Die Schulbegleitung",
+"cands": [
+[
+"Alltagsbegleitung",
+0.76
+],
+[
+"Restschuldbefreiung",
+0.706
+]
+]
+},
+{
+"start": 34,
+"end": 63,
+"win": "Eingliederungshilfe beantragt",
+"cands": [
+[
+"Eingliederungshilfeträger",
+0.868
+],
+[
+"Integrationshilfe",
+0.724
+]
+]
+},
+{
+"start": 69,
+"end": 92,
+"win": "Bedarfsermittlung läuft",
+"cands": [
+[
+"Bedarfsermittlungsinstrument",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "In der Werkstatt für behinderte Menschen hat der Werkstattrat eine neue Frauenbeauftragte gewählt.",
+"groups": [
+{
+"start": 17,
+"end": 40,
+"win": "für behinderte Menschen",
+"cands": [
+[
+"Schwerbehindertenausweis",
+0.743
+],
+[
+"Beratungsschein",
+0.712
+],
+[
+"Merkzeichen",
+0.632
+]
+]
+},
+{
+"start": 72,
+"end": 89,
+"win": "Frauenbeauftragte",
+"cands": [
+[
+"Rahmenvertrag",
+0.671
+]
+]
+},
+{
+"start": 90,
+"end": 97,
+"win": "gewählt",
+"cands": [
+[
+"Gewaltschutz",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Sein Schwerbehindertenausweis hat den Grad der Behinderung fünfzig mit Mer Zeichen G.",
+"groups": [
+{
+"start": 0,
+"end": 29,
+"win": "Sein Schwerbehindertenausweis",
+"cands": [
+[
+"Seelische Behinderung",
+0.667
+]
+]
+},
+{
+"start": 47,
+"end": 58,
+"win": "Behinderung",
+"cands": [
+[
+"Einbürgerung",
+0.696
+],
+[
+"Bewohnervertretung",
+0.671
+],
+[
+"Verhinderungspflege",
+0.667
+]
+]
+},
+{
+"start": 71,
+"end": 82,
+"win": "Mer Zeichen",
+"cands": [
+[
+"Merkzeichen",
+0.952
+],
+[
+"Heimerziehung",
+0.792
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "In der Begegnungsstätte startet ein Seniorentreff. Der Hausnotruf wird dort vorgestellt.",
+"groups": [
+{
+"start": 0,
+"end": 23,
+"win": "In der Begegnungsstätte",
+"cands": [
+[
+"Kindertagesstätte",
+0.737
+]
+]
+},
+{
+"start": 36,
+"end": 49,
+"win": "Seniorentreff",
+"cands": [
+[
+"Seniorenvertretung",
+0.71
+],
+[
+"Seniorenberatung",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "In der Begegnungsstätte startet ein Video und der Hauptnot wird dort vorgestellt.",
+"groups": [
+{
+"start": 0,
+"end": 23,
+"win": "In der Begegnungsstätte",
+"cands": [
+[
+"Kindertagesstätte",
+0.737
+]
+]
+},
+{
+"start": 50,
+"end": 58,
+"win": "Hauptnot",
+"cands": [
+[
+"Hausnotruf",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Betreuungsverfügung und die Wohnraumanpassung besprechen wir beim Hausgesuch.",
+"groups": [
+{
+"start": 4,
+"end": 23,
+"win": "Betreuungsverfügung",
+"cands": [
+[
+"Patientenverfügung",
+0.743
+],
+[
+"Betreuungsgericht",
+0.712
+],
+[
+"Betreuungskraft",
+0.712
+]
+]
+},
+{
+"start": 50,
+"end": 60,
+"win": "besprechen",
+"cands": [
+[
+"Merkzeichen",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Erziehungsberatung und die Suchtberatung teilen sich die Beratungsstelle.",
+"groups": [
+{
+"start": 4,
+"end": 26,
+"win": "Erziehungsberatung und",
+"cands": [
+[
+"Erziehungsbeistand",
+0.792
+],
+[
+"Anerkennungsberatung",
+0.792
+],
+[
+"Lebensberatung",
+0.75
+]
+]
+},
+{
+"start": 31,
+"end": 44,
+"win": "Suchtberatung",
+"cands": [
+[
+"Erstberatung",
+0.8
+]
+]
+},
+{
+"start": 61,
+"end": 76,
+"win": "Beratungsstelle",
+"cands": [
+[
+"Beratungsschein",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Nach der Entgiftung folgt die Entwöhnungsbehandlung, die Selbsthilfegruppe trifft sich dienstags.",
+"groups": [
+{
+"start": 0,
+"end": 19,
+"win": "Nach der Entgiftung",
+"cands": [
+[
+"Fachleistung",
+0.621
+]
+]
+},
+{
+"start": 30,
+"end": 51,
+"win": "Entwöhnungsbehandlung",
+"cands": [
+[
+"Anerkennungsberatung",
+0.704
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Aufenthaltserlaubnis läuft aus, die Niederlassungserlaubnis ist beantragt.",
+"groups": [
+{
+"start": 4,
+"end": 24,
+"win": "Aufenthaltserlaubnis",
+"cands": [
+[
+"Aufenthaltsgestattung",
+0.732
+],
+[
+"Aufenthaltstitel",
+0.722
+],
+[
+"Aufenthaltsgesetz",
+0.703
+]
+]
+},
+{
+"start": 40,
+"end": 63,
+"win": "Niederlassungserlaubnis",
+"cands": [
+[
+"Beschäftigungserlaubnis",
+0.658
+]
+]
+},
+{
+"start": 64,
+"end": 77,
+"win": "ist beantragt",
+"cands": [
+[
+"Asylantrag",
+0.712
+],
+[
+"Folgeantrag",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Aufenthaltserlaubnis läuft auch. Die Niederlassungserlaubnis ist beantragt.",
+"groups": [
+{
+"start": 4,
+"end": 24,
+"win": "Aufenthaltserlaubnis",
+"cands": [
+[
+"Aufenthaltsgestattung",
+0.732
+],
+[
+"Aufenthaltstitel",
+0.722
+],
+[
+"Aufenthaltsgesetz",
+0.703
+]
+]
+},
+{
+"start": 41,
+"end": 64,
+"win": "Niederlassungserlaubnis",
+"cands": [
+[
+"Beschäftigungserlaubnis",
+0.658
+]
+]
+},
+{
+"start": 65,
+"end": 78,
+"win": "ist beantragt",
+"cands": [
+[
+"Asylantrag",
+0.712
+],
+[
+"Folgeantrag",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Für den Familiennachzug fehlt noch der Nachweis, die Wohnsitzauflage wurde aufgehoben.",
+"groups": [
+{
+"start": 8,
+"end": 23,
+"win": "Familiennachzug",
+"cands": [
+[
+"Familiengericht",
+0.76
+],
+[
+"Familienberatung",
+0.71
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Mandatsvereinbarung und die Prozesse vor Macht sind unterschrieben zurück.",
+"groups": [
+{
+"start": 0,
+"end": 23,
+"win": "Die Mandatsvereinbarung",
+"cands": [
+[
+"Vergütungsvereinbarung",
+0.731
+]
+]
+},
+{
+"start": 32,
+"end": 50,
+"win": "Prozesse vor Macht",
+"cands": [
+[
+"Prozessvollmacht",
+0.875
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Bitte das Aktenzeichen prüfen, die nur frist endet am Donnerstag.",
+"groups": [
+{
+"start": 10,
+"end": 22,
+"win": "Aktenzeichen",
+"cands": [
+[
+"Akteneinsicht",
+0.76
+]
+]
+},
+{
+"start": 35,
+"end": 44,
+"win": "nur frist",
+"cands": [
+[
+"Notfrist",
+0.792
+],
+[
+"Begründungsfrist",
+0.743
+],
+[
+"Fristenkalender",
+0.72
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Wir erreichen die Klageschrift ein und stellen einen Beweisantrag auf Zeugenvernehmung.",
+"groups": [
+{
+"start": 4,
+"end": 13,
+"win": "erreichen",
+"cands": [
+[
+"Aktenzeichen",
+0.667
+],
+[
+"Erbschein",
+0.667
+]
+]
+},
+{
+"start": 53,
+"end": 65,
+"win": "Beweisantrag",
+"cands": [
+[
+"Beweislast",
+0.727
+],
+[
+"Beweisaufnahme",
+0.692
+],
+[
+"Scheidungsantrag",
+0.643
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Als Sachverständigengutachten widerspricht dem Tatbestand im Urteil.",
+"groups": [
+{
+"start": 30,
+"end": 42,
+"win": "widerspricht",
+"cands": [
+[
+"Widerrufsvergleich",
+0.667
+]
+]
+},
+{
+"start": 47,
+"end": 67,
+"win": "Tatbestand im Urteil",
+"cands": [
+[
+"Versäumnisurteil",
+0.647
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Das Dachverständigen A widerspricht den Tatbestand in Gutheiten.",
+"groups": [
+{
+"start": 4,
+"end": 22,
+"win": "Dachverständigen A",
+"cands": [
+[
+"Sachverständigengutachten",
+0.762
+],
+[
+"Landgericht",
+0.667
+]
+]
+},
+{
+"start": 23,
+"end": 35,
+"win": "widerspricht",
+"cands": [
+[
+"Widerrufsvergleich",
+0.667
+]
+]
+},
+{
+"start": 54,
+"end": 63,
+"win": "Gutheiten",
+"cands": [
+[
+"Gütetermin",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Zwangsvollstreckung läuft. Der Pfändungs- und Überweisungsbeschluss ist beantragt.",
+"groups": [
+{
+"start": 0,
+"end": 23,
+"win": "Die Zwangsvollstreckung",
+"cands": [
+[
+"Testamentsvollstreckung",
+0.814
+],
+[
+"Vollstreckungsbescheid",
+0.634
+]
+]
+},
+{
+"start": 35,
+"end": 44,
+"win": "Pfändungs",
+"cands": [
+[
+"Abfindung",
+0.814
+],
+[
+"Hauptverhandlung",
+0.667
+]
+]
+},
+{
+"start": 46,
+"end": 71,
+"win": "und Überweisungsbeschluss",
+"cands": [
+[
+"Kostenfestsetzungsbeschluss",
+0.679
+]
+]
+},
+{
+"start": 76,
+"end": 85,
+"win": "beantragt",
+"cands": [
+[
+"Beweisantrag",
+0.762
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Gegen die einstweilige Verfügung legen wir Widerspruch ein.",
+"groups": [
+{
+"start": 10,
+"end": 32,
+"win": "einstweilige Verfügung",
+"cands": [
+[
+"Einstweiliger Rechtsschutz",
+0.712
+],
+[
+"Berufung",
+0.706
+],
+[
+"Verjährung",
+0.691
+]
+]
+},
+{
+"start": 43,
+"end": 54,
+"win": "Widerspruch",
+"cands": [
+[
+"Widerrufsvergleich",
+0.671
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Ihr Aufhebungsvertrag sieht eine Abfindung und ein gutes Arbeitszeugnis vor.",
+"groups": [
+{
+"start": 33,
+"end": 42,
+"win": "Abfindung",
+"cands": [
+[
+"Beurkundung",
+0.679
+]
+]
+},
+{
+"start": 57,
+"end": 71,
+"win": "Arbeitszeugnis",
+"cands": [
+[
+"Arbeitsgericht",
+0.643
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Eigenbedarfskündigung ist unwirksam. Zur Nebenkostenabrechnung machen wir eine Mietminderung gelten.",
+"groups": [
+{
+"start": 97,
+"end": 103,
+"win": "gelten",
+"cands": [
+[
+"Gütetermin",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Eigenbedarfskündigung ist unmittelbar. Zu neben Kostenabrichungen machen wir eine Mietminderung Geld.",
+"groups": [
+{
+"start": 46,
+"end": 69,
+"win": "neben Kostenabrichungen",
+"cands": [
+[
+"Nebenkostenabrechnung",
+0.884
+],
+[
+"Aktenzeichen",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Beim Pflichtteilsanspruch brauchen wir den Abschein vom Nachlassgerichten.",
+"groups": [
+{
+"start": 43,
+"end": 51,
+"win": "Abschein",
+"cands": [
+[
+"Erbschein",
+0.844
+],
+[
+"Mahnbescheid",
+0.7
+]
+]
+},
+{
+"start": 56,
+"end": 73,
+"win": "Nachlassgerichten",
+"cands": [
+[
+"Nachlassgericht",
+0.938
+],
+[
+"Finanzgericht",
+0.671
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Verjährung tritt Ende des Jahres ein. Der Schadenersatz muss vorher eingeklagt werden.",
+"groups": [
+{
+"start": 4,
+"end": 14,
+"win": "Verjährung",
+"cands": [
+[
+"Mahnverfahren",
+0.633
+]
+]
+},
+{
+"start": 15,
+"end": 20,
+"win": "tritt",
+"cands": [
+[
+"Streitwert",
+0.667
+],
+[
+"Notfrist",
+0.633
+]
+]
+},
+{
+"start": 46,
+"end": 59,
+"win": "Schadenersatz",
+"cands": [
+[
+"Schadensersatz",
+0.963
+],
+[
+"Schriftsatz",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Das Landgericht hat die Berufung zugelassen, die Revisionsfristen notieren wir trotzdem.",
+"groups": [
+{
+"start": 4,
+"end": 15,
+"win": "Landgericht",
+"cands": [
+[
+"Oberlandesgericht",
+0.786
+],
+[
+"Landessozialgericht",
+0.782
+],
+[
+"Finanzgericht",
+0.75
+]
+]
+},
+{
+"start": 24,
+"end": 32,
+"win": "Berufung",
+"cands": [
+[
+"Beurkundung",
+0.737
+]
+]
+},
+{
+"start": 49,
+"end": 65,
+"win": "Revisionsfristen",
+"cands": [
+[
+"Revisionsfrist",
+0.933
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Rechtsanwaltsfachangestellte schickt den Schriftsatz über das B.",
+"groups": [
+{
+"start": 4,
+"end": 32,
+"win": "Rechtsanwaltsfachangestellte",
+"cands": [
+[
+"Rechtsanwaltsvergütungsgesetz",
+0.712
+],
+[
+"Rechtsanwaltskammer",
+0.684
+]
+]
+},
+{
+"start": 33,
+"end": 56,
+"win": "schickt den Schriftsatz",
+"cands": [
+[
+"Schadensersatz",
+0.831
+]
+]
+},
+{
+"start": 66,
+"end": 67,
+"win": "B",
+"cands": [
+[
+"beA",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die recht an mein Veranstaltung schicke ich den Schutz an über beA.",
+"groups": [
+{
+"start": 18,
+"end": 31,
+"win": "Veranstaltung",
+"cands": [
+[
+"Güteverhandlung",
+0.739
+],
+[
+"Verwaltungsgericht",
+0.731
+],
+[
+"Hauptverhandlung",
+0.7
+]
+]
+},
+{
+"start": 63,
+"end": 66,
+"win": "beA",
+"cands": [
+[
+"BAG",
+0.65
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Für den Strafbefehl beantragen, die einen Pflichtverteidiger vor der Hauptverhandlung geben.",
+"groups": [
+{
+"start": 20,
+"end": 30,
+"win": "beantragen",
+"cands": [
+[
+"Beweisantrag",
+0.731
+]
+]
+},
+{
+"start": 69,
+"end": 85,
+"win": "Hauptverhandlung",
+"cands": [
+[
+"Güteverhandlung",
+0.839
+],
+[
+"Mündliche Verhandlung",
+0.691
+]
+]
+},
+{
+"start": 86,
+"end": 91,
+"win": "geben",
+"cands": [
+[
+"BGB",
+0.627
+],
+[
+"HGB",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Der Trennungsunterhalt und der Kindesunterhalt werden im Scheidungsantrag beziffert.",
+"groups": [
+{
+"start": 57,
+"end": 73,
+"win": "Scheidungsantrag",
+"cands": [
+[
+"Beweisantrag",
+0.643
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Forschungsrechtung richtet sich nach in die Gestalt.",
+"groups": [
+{
+"start": 4,
+"end": 22,
+"win": "Forschungsrechtung",
+"cands": [
+[
+"Vorschussrechnung",
+0.8
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Wir prüfen die Anspruchsgrundlage im bürgerliches Gesetzbuch und die Beweislast.",
+"groups": [
+{
+"start": 37,
+"end": 49,
+"win": "bürgerliches",
+"cands": [
+[
+"Bundesgerichtshof",
+0.621
+]
+]
+},
+{
+"start": 50,
+"end": 64,
+"win": "Gesetzbuch und",
+"cands": [
+[
+"Strafgesetzbuch",
+0.714
+],
+[
+"Handelsgesetzbuch",
+0.712
+]
+]
+},
+{
+"start": 69,
+"end": 79,
+"win": "Beweislast",
+"cands": [
+[
+"Beweisantrag",
+0.727
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Vor dem Bescheid ist eine Anhörung nach dem Verwaltungsverfahrensgesetz nötig.",
+"groups": [
+{
+"start": 26,
+"end": 34,
+"win": "Anhörung",
+"cands": [
+[
+"Bauordnung",
+0.667
+]
+]
+},
+{
+"start": 44,
+"end": 71,
+"win": "Verwaltungsverfahrensgesetz",
+"cands": [
+[
+"Personalvertretungsgesetz",
+0.654
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Der Gebührenbescheid braucht eine Rechtsgrundlage im Kommunalabgabengesetz.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Gebührenbescheid",
+"cands": [
+[
+"Zuwendungsbescheid",
+0.647
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Dienstanweisung zum Aktenplan geht ab Oktober für die Registratur.",
+"groups": [
+{
+"start": 4,
+"end": 19,
+"win": "Dienstanweisung",
+"cands": [
+[
+"Dienstvereinbarung",
+0.667
+]
+]
+},
+{
+"start": 20,
+"end": 33,
+"win": "zum Aktenplan",
+"cands": [
+[
+"Stellenplan",
+0.76
+]
+]
+},
+{
+"start": 42,
+"end": 69,
+"win": "Oktober für die Registratur",
+"cands": [
+[
+"Oberbürgermeister",
+0.634
+],
+[
+"Kreistag",
+0.632
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Sitzungsvorlage geht als Drucksache an den Finanzausschuss.",
+"groups": [
+{
+"start": 4,
+"end": 19,
+"win": "Sitzungsvorlage",
+"cands": [
+[
+"Beschlussvorlage",
+0.671
+]
+]
+},
+{
+"start": 47,
+"end": 62,
+"win": "Finanzausschuss",
+"cands": [
+[
+"Bauausschuss",
+0.741
+],
+[
+"Sozialausschuss",
+0.733
+],
+[
+"Hauptausschuss",
+0.69
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Vorlagen geht hoch nach an den Führer ausschuhen.",
+"groups": [
+{
+"start": 42,
+"end": 52,
+"win": "ausschuhen",
+"cands": [
+[
+"Ausschreibung",
+0.696
+],
+[
+"Bauausschuss",
+0.636
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Der Jugendhilfeausschuss tagt vor dem Gemeinderat. Die Oberbürgermeisterin ist einladen.",
+"groups": [
+{
+"start": 4,
+"end": 24,
+"win": "Jugendhilfeausschuss",
+"cands": [
+[
+"Sozialausschuss",
+0.629
+]
+]
+},
+{
+"start": 38,
+"end": 49,
+"win": "Gemeinderat",
+"cands": [
+[
+"Gemeindeordnung",
+0.76
+],
+[
+"Jugendamt",
+0.633
+]
+]
+},
+{
+"start": 55,
+"end": 74,
+"win": "Oberbürgermeisterin",
+"cands": [
+[
+"Oberbürgermeister",
+0.944
+],
+[
+"Bürgermeisterin",
+0.882
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Kommunalaufsicht hat die Haushaltssatzung noch nicht genehmigt.",
+"groups": [
+{
+"start": 29,
+"end": 45,
+"win": "Haushaltssatzung",
+"cands": [
+[
+"Haushaltsplan",
+0.759
+],
+[
+"Haushaltsstelle",
+0.71
+],
+[
+"Haushaltsmittel",
+0.679
+]
+]
+},
+{
+"start": 57,
+"end": 66,
+"win": "genehmigt",
+"cands": [
+[
+"Baugenehmigung",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Wegen der Haushaltssperre gibt es keine überplanmäßige Ausgabe mehr.",
+"groups": [
+{
+"start": 10,
+"end": 25,
+"win": "Haushaltssperre",
+"cands": [
+[
+"Haushaltsstelle",
+0.8
+],
+[
+"Haushaltsplan",
+0.731
+],
+[
+"Haushaltsmittel",
+0.667
+]
+]
+},
+{
+"start": 40,
+"end": 62,
+"win": "überplanmäßige Ausgabe",
+"cands": [
+[
+"Außerplanmäßige Ausgabe",
+0.913
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Das Rechnungsprüfungsamt prüft den Mittelabfluss bei der Förderrichtlinie.",
+"groups": [
+{
+"start": 4,
+"end": 24,
+"win": "Rechnungsprüfungsamt",
+"cands": [
+[
+"Zeichnungsbefugnis",
+0.684
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Stellenausschreibung richtet sich nach der Stellenbewertung und der Entgeltkurbe.",
+"groups": [
+{
+"start": 72,
+"end": 84,
+"win": "Entgeltkurbe",
+"cands": [
+[
+"Entgeltgruppe",
+0.95
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Gleichstellungsbeauftragte und die schwer beinneten Vertretungen sind im Verfahren beteiligt.",
+"groups": [
+{
+"start": 0,
+"end": 30,
+"win": "Die Gleichstellungsbeauftragte",
+"cands": [
+[
+"Datenschutzbeauftragte",
+0.704
+]
+]
+},
+{
+"start": 39,
+"end": 68,
+"win": "schwer beinneten Vertretungen",
+"cands": [
+[
+"Schwerbehindertenvertretung",
+0.889
+],
+[
+"Sachgebiet",
+0.64
+],
+[
+"Verwaltungsverfahrensgesetz",
+0.63
+]
+]
+},
+{
+"start": 74,
+"end": 86,
+"win": "im Verfahren",
+"cands": [
+[
+"Vergabeverfahren",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Für Mobiles Arbeiten gibt es eine neue Dienstvereinbarung mit dem Personalrat.",
+"groups": [
+{
+"start": 12,
+"end": 20,
+"win": "Arbeiten",
+"cands": [
+[
+"Telearbeit",
+0.667
+]
+]
+},
+{
+"start": 39,
+"end": 57,
+"win": "Dienstvereinbarung",
+"cands": [
+[
+"Dienstanweisung",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Das Bürgeramt und das Standesamt ziehen ins neue Gebäude.",
+"groups": [
+{
+"start": 4,
+"end": 17,
+"win": "Bürgeramt und",
+"cands": [
+[
+"Bürgermeisterin",
+0.782
+],
+[
+"Oberbürgermeister",
+0.671
+],
+[
+"Bauamt",
+0.667
+]
+]
+},
+{
+"start": 22,
+"end": 32,
+"win": "Standesamt",
+"cands": [
+[
+"Gesundheitsamt",
+0.814
+],
+[
+"Landratsamt",
+0.679
+],
+[
+"Stadtrat",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Baugenehmigung hängt am Bauern. Die Bauordnung wurde geändert.",
+"groups": [
+{
+"start": 40,
+"end": 50,
+"win": "Bauordnung",
+"cands": [
+[
+"Vergabeordnung",
+0.76
+],
+[
+"Gemeindeordnung",
+0.724
+],
+[
+"Anhörung",
+0.667
+]
+]
+},
+{
+"start": 57,
+"end": 65,
+"win": "geändert",
+"cands": [
+[
+"Gemeinderat",
+0.864
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Baugenehmigung, die Bau wurde geändert.",
+"groups": [
+{
+"start": 34,
+"end": 42,
+"win": "geändert",
+"cands": [
+[
+"Gemeinderat",
+0.864
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Fachbereichsleitung hat den Dienstweg eingehalten und die Dezernentin informiert.",
+"groups": [
+{
+"start": 4,
+"end": 23,
+"win": "Fachbereichsleitung",
+"cands": [
+[
+"Sachgebietsleitung",
+0.739
+]
+]
+},
+{
+"start": 32,
+"end": 41,
+"win": "Dienstweg",
+"cands": [
+[
+"Dienstanweisung",
+0.76
+],
+[
+"Dienstvereinbarung",
+0.634
+]
+]
+},
+{
+"start": 62,
+"end": 73,
+"win": "Dezernentin",
+"cands": [
+[
+"Dezernent",
+0.9
+],
+[
+"Dezernat",
+0.792
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Aufbewahrungsfrist für die Akten im Einwohnermeldeamt beträgt zehn Jahre.",
+"groups": [
+{
+"start": 4,
+"end": 26,
+"win": "Aufbewahrungsfrist für",
+"cands": [
+[
+"Erfahrungsstufe",
+0.661
+]
+]
+},
+{
+"start": 31,
+"end": 36,
+"win": "Akten",
+"cands": [
+[
+"E-Akte",
+0.7
+]
+]
+},
+{
+"start": 58,
+"end": 65,
+"win": "beträgt",
+"cands": [
+[
+"Bürgeramt",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Der Zuschlag in der Ausschreibung geht an den günsten Bietern nach VOB.",
+"groups": [
+{
+"start": 4,
+"end": 33,
+"win": "Zuschlag in der Ausschreibung",
+"cands": [
+[
+"Stellenausschreibung",
+0.724
+]
+]
+},
+{
+"start": 54,
+"end": 66,
+"win": "Bietern nach",
+"cands": [
+[
+"Beamtenrecht",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Betriebsratssitzung beginnt mit dem Monatsgespräch mit der Geschäftsführung.",
+"groups": [
+{
+"start": 4,
+"end": 23,
+"win": "Betriebsratssitzung",
+"cands": [
+[
+"Betriebsratsvorsitzende",
+0.81
+],
+[
+"Betriebsausschuss",
+0.782
+],
+[
+"Betriebsversammlung",
+0.777
+]
+]
+},
+{
+"start": 63,
+"end": 79,
+"win": "Geschäftsführung",
+"cands": [
+[
+"Geschäftsordnung",
+0.812
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Der Wirtschaftsausschuss hat Unterlagen zur Betriebsänderung angefordert.",
+"groups": [
+{
+"start": 4,
+"end": 24,
+"win": "Wirtschaftsausschuss",
+"cands": [
+[
+"Arbeitsschutzausschuss",
+0.714
+]
+]
+},
+{
+"start": 44,
+"end": 60,
+"win": "Betriebsänderung",
+"cands": [
+[
+"Betriebsvereinbarung",
+0.777
+],
+[
+"Betriebsratssitzung",
+0.76
+],
+[
+"Betriebsversammlung",
+0.743
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "The Wirtschaft aus Schutz hat unterladen so ein Freiheit.",
+"groups": [
+{
+"start": 4,
+"end": 25,
+"win": "Wirtschaft aus Schutz",
+"cands": [
+[
+"Wirtschaftsausschuss",
+0.872
+],
+[
+"Rufbereitschaft",
+0.792
+],
+[
+"Arbeitsschutzausschuss",
+0.636
+]
+]
+},
+{
+"start": 48,
+"end": 56,
+"win": "Freiheit",
+"cands": [
+[
+"Leiharbeit",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Zur ordentliche Kündigung von Herrn Aslan läuft das Anhörungsverfahren.",
+"groups": [
+{
+"start": 0,
+"end": 25,
+"win": "Zur ordentliche Kündigung",
+"cands": [
+[
+"Außerordentliche Kündigung",
+0.917
+],
+[
+"Änderungskündigung",
+0.731
+]
+]
+},
+{
+"start": 52,
+"end": 70,
+"win": "Anhörungsverfahren",
+"cands": [
+[
+"Einigungsstellenverfahren",
+0.76
+],
+[
+"Umlaufverfahren",
+0.7
+],
+[
+"Zustimmungsersetzungsverfahren",
+0.697
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Abmahnung kommt in die Akte eine Änderungskündigung lehnen wir ab.",
+"groups": [
+{
+"start": 37,
+"end": 55,
+"win": "Änderungskündigung",
+"cands": [
+[
+"Ordentliche Kündigung",
+0.731
+],
+[
+"Anhörung und Mitberatung",
+0.65
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Urlaubsplanung und das Arbeitszeitkonto regeln wir in einer Gesamtbetriebsvereinbarung.",
+"groups": [
+{
+"start": 27,
+"end": 43,
+"win": "Arbeitszeitkonto",
+"cands": [
+[
+"Arbeitszeitgesetz",
+0.727
+],
+[
+"Arbeitsgericht",
+0.712
+]
+]
+},
+{
+"start": 64,
+"end": 90,
+"win": "Gesamtbetriebsvereinbarung",
+"cands": [
+[
+"Betriebsvereinbarung",
+0.87
+],
+[
+"Gesamtmitarbeitervertretung",
+0.691
+],
+[
+"Dienstvereinbarung",
+0.682
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Der Wahlvorstand bereitet die Betriebsratswahl vor, ein Ersatz mit Wehtrüb nach.",
+"groups": [
+{
+"start": 30,
+"end": 46,
+"win": "Betriebsratswahl",
+"cands": [
+[
+"Betriebsrat",
+0.815
+],
+[
+"Betriebsarzt",
+0.782
+],
+[
+"Betriebsratsbeschluss",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Für die Psychische Gefährdungsbeurteilung holen wir einen Sachverständiger dazu.",
+"groups": [
+{
+"start": 58,
+"end": 74,
+"win": "Sachverständiger",
+"cands": [
+[
+"Wahlvorstand",
+0.643
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Für die Psychische Gefährdungsbeurteilung holen wir einen Sachverständiger dazu.",
+"groups": [
+{
+"start": 58,
+"end": 74,
+"win": "Sachverständiger",
+"cands": [
+[
+"Wahlvorstand",
+0.643
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Der Arbeitsschutzhaus Tat mit dem Betriebssatz und der Fachkraft für Arbeitssicherheit.",
+"groups": [
+{
+"start": 4,
+"end": 21,
+"win": "Arbeitsschutzhaus",
+"cands": [
+[
+"Arbeitsschutzausschuss",
+0.877
+],
+[
+"Arbeitsschutzgesetz",
+0.814
+]
+]
+},
+{
+"start": 34,
+"end": 46,
+"win": "Betriebssatz",
+"cands": [
+[
+"Betriebsausschuss",
+0.877
+],
+[
+"Betriebsrat",
+0.87
+],
+[
+"Betriebsarzt",
+0.833
+]
+]
+},
+{
+"start": 69,
+"end": 86,
+"win": "Arbeitssicherheit",
+"cands": [
+[
+"Arbeitsgericht",
+0.887
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Beim betriebliches Gesundheitsmanagement ist für die nicht beteiligt, das Tarifvertrag Thema schon.",
+"groups": [
+{
+"start": 0,
+"end": 4,
+"win": "Beim",
+"cands": [
+[
+"BEM",
+0.757
+]
+]
+},
+{
+"start": 5,
+"end": 40,
+"win": "betriebliches Gesundheitsmanagement",
+"cands": [
+[
+"Betriebliches Eingliederungsmanagement",
+0.789
+],
+[
+"Betriebsrat",
+0.679
+],
+[
+"Betriebsausschuss",
+0.679
+]
+]
+},
+{
+"start": 74,
+"end": 86,
+"win": "Tarifvertrag",
+"cands": [
+[
+"Mitarbeitervertretung",
+0.665
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Leiharbeit und die Befristung sind Thema der nächsten Betriebsversammlung.",
+"groups": [
+{
+"start": 4,
+"end": 14,
+"win": "Leiharbeit",
+"cands": [
+[
+"Mehrarbeit",
+0.8
+],
+[
+"Mobile Arbeit",
+0.76
+]
+]
+},
+{
+"start": 23,
+"end": 33,
+"win": "Befristung",
+"cands": [
+[
+"Freistellung",
+0.814
+]
+]
+},
+{
+"start": 58,
+"end": 77,
+"win": "Betriebsversammlung",
+"cands": [
+[
+"Betriebsvereinbarung",
+0.792
+],
+[
+"Betriebsratssitzung",
+0.777
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Mitarbeitervertretung beruft sich auf die Mitarbeitervertretungsordnung und die Grundordnung des kirchlichen Dienstes.",
+"groups": [
+{
+"start": 4,
+"end": 25,
+"win": "Mitarbeitervertretung",
+"cands": [
+[
+"Arbeitnehmervertretung",
+0.837
+],
+[
+"Mitarbeitervertretungsgesetz",
+0.836
+],
+[
+"Mitarbeiterversammlung",
+0.791
+]
+]
+},
+{
+"start": 113,
+"end": 121,
+"win": "Dienstes",
+"cands": [
+[
+"Dienststelle",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Mitarbeitervertretung beruft sich auf die Mitarbeitervertretungsordnung und die Grundordnung des kirchlichen Dienstes.",
+"groups": [
+{
+"start": 4,
+"end": 25,
+"win": "Mitarbeitervertretung",
+"cands": [
+[
+"Arbeitnehmervertretung",
+0.837
+],
+[
+"Mitarbeitervertretungsgesetz",
+0.836
+],
+[
+"Mitarbeiterversammlung",
+0.791
+]
+]
+},
+{
+"start": 113,
+"end": 121,
+"win": "Dienstes",
+"cands": [
+[
+"Dienststelle",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Der Dienstgeber will die Dienstgemeinschaft stärken, die Dienststelle lädt zur Erörterung ein.",
+"groups": [
+{
+"start": 4,
+"end": 15,
+"win": "Dienstgeber",
+"cands": [
+[
+"Dienstnehmer",
+0.783
+]
+]
+},
+{
+"start": 25,
+"end": 43,
+"win": "Dienstgemeinschaft",
+"cands": [
+[
+"Diözesane Arbeitsgemeinschaft",
+0.743
+]
+]
+},
+{
+"start": 57,
+"end": 69,
+"win": "Dienststelle",
+"cands": [
+[
+"Dienstplan",
+0.792
+],
+[
+"Dienststellenleitung",
+0.782
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die AVL-Paritas gelten. Die kirchliche Zusatzversorgungskasse zahlt die Zusatzversorgung.",
+"groups": [
+{
+"start": 4,
+"end": 15,
+"win": "AVL-Paritas",
+"cands": [
+[
+"AVR Caritas",
+0.8
+],
+[
+"AVR",
+0.733
+]
+]
+},
+{
+"start": 28,
+"end": 61,
+"win": "kirchliche Zusatzversorgungskasse",
+"cands": [
+[
+"Kirchliche Arbeitsrechtsregelung",
+0.671
+],
+[
+"Kirchengericht",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Vertrauensperson der schwerbehinderten Menschen wird zum Umlaufverfahren gehört.",
+"groups": [
+{
+"start": 25,
+"end": 51,
+"win": "schwerbehinderten Menschen",
+"cands": [
+[
+"Schwerbehindertenvertretung",
+0.769
+],
+[
+"Vertrauensperson der Jugendlichen und Auszubildenden",
+0.673
+]
+]
+},
+{
+"start": 57,
+"end": 76,
+"win": "zum Umlaufverfahren",
+"cands": [
+[
+"Beschlussverfahren",
+0.739
+],
+[
+"Anhörungsverfahren",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Ladungsfrist wurde eingehalten, die Beschlussfassung erfolgt einstimmig.",
+"groups": [
+{
+"start": 40,
+"end": 56,
+"win": "Beschlussfassung",
+"cands": [
+[
+"Beschlussfähigkeit",
+0.76
+],
+[
+"Beschlussverfahren",
+0.706
+]
+]
+},
+{
+"start": 65,
+"end": 75,
+"win": "einstimmig",
+"cands": [
+[
+"Mitbestimmung",
+0.679
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Im dritten Weg entscheidet die arbeitsrechtliche Kommission über die Arbeitsvertragsrichtlinien.",
+"groups": [
+{
+"start": 31,
+"end": 48,
+"win": "arbeitsrechtliche",
+"cands": [
+[
+"Arbeitsgericht",
+0.782
+]
+]
+},
+{
+"start": 69,
+"end": 95,
+"win": "Arbeitsvertragsrichtlinien",
+"cands": [
+[
+"Loyalitätsrichtlinie",
+0.652
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Und Hütterweg entscheidet die Arbeitsrechtliche Kommission über die Arbeitsvertragsrichtlinien.",
+"groups": [
+{
+"start": 4,
+"end": 13,
+"win": "Hütterweg",
+"cands": [
+[
+"Dritter Weg",
+0.737
+]
+]
+},
+{
+"start": 30,
+"end": 47,
+"win": "Arbeitsrechtliche",
+"cands": [
+[
+"Arbeitsgericht",
+0.782
+]
+]
+},
+{
+"start": 68,
+"end": 94,
+"win": "Arbeitsvertragsrichtlinien",
+"cands": [
+[
+"Loyalitätsrichtlinie",
+0.652
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Jahreshauptversammlung findet im März statt. Die Tagesordnungspunktliste ist verschickt.",
+"groups": [
+{
+"start": 4,
+"end": 26,
+"win": "Jahreshauptversammlung",
+"cands": [
+[
+"Hybride Mitgliederversammlung",
+0.655
+]
+]
+},
+{
+"start": 53,
+"end": 76,
+"win": "Tagesordnungspunktliste",
+"cands": [
+[
+"Tagesordnungspunkt",
+0.878
+]
+]
+},
+{
+"start": 81,
+"end": 91,
+"win": "verschickt",
+"cands": [
+[
+"Vereinsrecht",
+0.792
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Der Kassenwart liegt den Kassenprüfbericht und den Rechenschaftsbericht vor.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Kassenwart liegt",
+"cands": [
+[
+"Kassenwartin",
+0.815
+]
+]
+},
+{
+"start": 25,
+"end": 42,
+"win": "Kassenprüfbericht",
+"cands": [
+[
+"Kassenbericht",
+0.867
+],
+[
+"Kassenprüferin",
+0.839
+],
+[
+"Kassenprüfer",
+0.828
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Schriftführerin und die Beisitzerin werden per einfacher Mehrheit gewählt.",
+"groups": [
+{
+"start": 4,
+"end": 19,
+"win": "Schriftführerin",
+"cands": [
+[
+"Schriftführer",
+0.929
+],
+[
+"Protokollführerin",
+0.671
+]
+]
+},
+{
+"start": 28,
+"end": 39,
+"win": "Beisitzerin",
+"cands": [
+[
+"Beisitzer",
+0.9
+],
+[
+"Abteilungsleiterin",
+0.69
+]
+]
+},
+{
+"start": 70,
+"end": 77,
+"win": "gewählt",
+"cands": [
+[
+"Neuwahl",
+0.714
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Wir brauchen eine Spendenbescheinigung für die Firma und klären die Körperschaftssteuer.",
+"groups": [
+{
+"start": 57,
+"end": 63,
+"win": "klären",
+"cands": [
+[
+"Rücklagen",
+0.667
+]
+]
+},
+{
+"start": 68,
+"end": 87,
+"win": "Körperschaftssteuer",
+"cands": [
+[
+"Körperschaftsteuer",
+0.973
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Wir brauchen eine Beschreibung und die Firma.",
+"groups": [
+{
+"start": 4,
+"end": 34,
+"win": "brauchen eine Beschreibung und",
+"cands": [
+[
+"Spendenbescheinigung",
+0.638
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Der Mitgliedsbeitrag steigt die Aufnahmegebühr bleibt gleich.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Mitgliedsbeitrag",
+"cands": [
+[
+"Mitgliederverwaltung",
+0.667
+],
+[
+"Mitgliederversammlung",
+0.649
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Aufwandsentschädigung für den Jugendwart und den Sportwart wird erhöht.",
+"groups": [
+{
+"start": 4,
+"end": 25,
+"win": "Aufwandsentschädigung",
+"cands": [
+[
+"Zuwendungsbestätigung",
+0.633
+]
+]
+},
+{
+"start": 34,
+"end": 44,
+"win": "Jugendwart",
+"cands": [
+[
+"Kassenwart",
+0.731
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Vorstandssitzung hat einen Vorstandsbeschluss zum Vereinsheim gefasst.",
+"groups": [
+{
+"start": 31,
+"end": 49,
+"win": "Vorstandsbeschluss",
+"cands": [
+[
+"Vereinsausschluss",
+0.782
+],
+[
+"Jahresabschluss",
+0.671
+]
+]
+},
+{
+"start": 54,
+"end": 73,
+"win": "Vereinsheim gefasst",
+"cands": [
+[
+"Vereinsregister",
+0.739
+],
+[
+"Vereinsrecht",
+0.712
+],
+[
+"Vereinshaftpflicht",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Unser Ehrenvorsitzender wird zum Ehrenmitglied ernannt.",
+"groups": [
+{
+"start": 6,
+"end": 23,
+"win": "Ehrenvorsitzender",
+"cands": [
+[
+"Vorsitzender",
+0.828
+],
+[
+"Stellvertretende Vorsitzende",
+0.694
+]
+]
+},
+{
+"start": 33,
+"end": 54,
+"win": "Ehrenmitglied ernannt",
+"cands": [
+[
+"Hybride Mitgliederversammlung",
+0.679
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Vereinshaftpflicht deckt auch Schäden im Ideeller Bereich ab.",
+"groups": [
+{
+"start": 4,
+"end": 22,
+"win": "Vereinshaftpflicht",
+"cands": [
+[
+"Vereinsrecht",
+0.667
+],
+[
+"Rechenschaftsbericht",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Vereinschaft nicht weg auf jeden Fall.",
+"groups": [
+{
+"start": 4,
+"end": 16,
+"win": "Vereinschaft",
+"cands": [
+[
+"Vereinsrecht",
+0.833
+],
+[
+"Vereinshaftpflicht",
+0.789
+],
+[
+"Vereinsheim",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Ihr wirtschaftlicher Geschäftsbetrieb und die Vermögensverwaltung werden getrennt gebucht.",
+"groups": [
+{
+"start": 21,
+"end": 37,
+"win": "Geschäftsbetrieb",
+"cands": [
+[
+"Zweckbetrieb",
+0.76
+],
+[
+"Geschäftsordnung",
+0.686
+],
+[
+"Rechenschaftsbericht",
+0.667
+]
+]
+},
+{
+"start": 46,
+"end": 65,
+"win": "Vermögensverwaltung",
+"cands": [
+[
+"Vereinsordnung",
+0.691
+],
+[
+"Mitgliederverwaltung",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Über den Vereinsausschluss entscheidet der erweiterte Vorstand. Eine Austrittserklärung liegt vor.",
+"groups": [
+{
+"start": 9,
+"end": 26,
+"win": "Vereinsausschluss",
+"cands": [
+[
+"Vorstandsbeschluss",
+0.782
+],
+[
+"Jahresabschluss",
+0.688
+],
+[
+"Ehrenamtspauschale",
+0.633
+]
+]
+},
+{
+"start": 54,
+"end": 62,
+"win": "Vorstand",
+"cands": [
+[
+"Vorsitzende",
+0.792
+],
+[
+"Vorsitzender",
+0.731
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Versammlungsleiterin stellt die Beschlussfähigkeit fest, die Protokollführerin schreibt mit.",
+"groups": [
+{
+"start": 4,
+"end": 24,
+"win": "Versammlungsleiterin",
+"cands": [
+[
+"Versammlungsleiter",
+0.947
+],
+[
+"Abteilungsleiterin",
+0.737
+],
+[
+"Übungsleiterin",
+0.706
+]
+]
+},
+{
+"start": 65,
+"end": 82,
+"win": "Protokollführerin",
+"cands": [
+[
+"Protokollführer",
+0.938
+],
+[
+"Schriftführerin",
+0.671
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Delegiertenversammlung des Landessportbund ist im November.",
+"groups": [
+{
+"start": 4,
+"end": 26,
+"win": "Delegiertenversammlung",
+"cands": [
+[
+"Mitgliederversammlung",
+0.731
+],
+[
+"Online-Mitgliederversammlung",
+0.694
+],
+[
+"Hybride Mitgliederversammlung",
+0.68
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Verwandlung der Lande Sport November.",
+"groups": [
+{
+"start": 0,
+"end": 15,
+"win": "Die Verwandlung",
+"cands": [
+[
+"Mittelverwendung",
+0.8
+],
+[
+"Vereinsordnung",
+0.671
+]
+]
+},
+{
+"start": 20,
+"end": 31,
+"win": "Lande Sport",
+"cands": [
+[
+"Landessportbund",
+0.8
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Wir planen eine hybride Mitgliederversammlung. Die Satsum muss das erlauben.",
+"groups": [
+{
+"start": 24,
+"end": 45,
+"win": "Mitgliederversammlung",
+"cands": [
+[
+"Mitgliederverwaltung",
+0.878
+],
+[
+"Online-Mitgliederversammlung",
+0.836
+],
+[
+"Außerordentliche Mitgliederversammlung",
+0.779
+]
+]
+},
+{
+"start": 51,
+"end": 57,
+"win": "Satsum",
+"cands": [
+[
+"Satzung",
+0.814
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Mittelverwendung muss zum Satzungszweck passen, sonst ist die Gemeinnützigkeit in Gefahr.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Mittelverwendung",
+"cands": [
+[
+"Mitgliederverwaltung",
+0.743
+]
+]
+},
+{
+"start": 30,
+"end": 43,
+"win": "Satzungszweck",
+"cands": [
+[
+"Satzungsänderung",
+0.671
+]
+]
+},
+{
+"start": 44,
+"end": 50,
+"win": "passen",
+"cands": [
+[
+"Kassenwart",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die Abteilungsleiterin Fußball und die Übungsleiterin bekommen Ehrenamtpauschmaler.",
+"groups": [
+{
+"start": 4,
+"end": 22,
+"win": "Abteilungsleiterin",
+"cands": [
+[
+"Abteilungsleiter",
+0.941
+],
+[
+"Versammlungsleiterin",
+0.737
+],
+[
+"Wahlleiterin",
+0.667
+]
+]
+},
+{
+"start": 39,
+"end": 53,
+"win": "Übungsleiterin",
+"cands": [
+[
+"Übungsleiter",
+0.923
+],
+[
+"Übungsleiterpauschale",
+0.76
+]
+]
+},
+{
+"start": 63,
+"end": 82,
+"win": "Ehrenamtpauschmaler",
+"cands": [
+[
+"Ehrenamtspauschale",
+0.919
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Zwar können wir jetzt zwei finnische und einen portugiesischen nach wie vor aber keinen niederländischen Sender empfangen.",
+"groups": [
+{
+"start": 5,
+"end": 11,
+"win": "können",
+"cands": [
+[
+"Kostennote",
+0.625
+]
+]
+},
+{
+"start": 27,
+"end": 36,
+"win": "finnische",
+"cands": [
+[
+"Finanzgericht",
+0.636
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Oder denken Sie an Schiffe von osteuropäischen Schiffen, die hier neben anderen ankern und von denen ganz offensichtlich Gefahren ausgehen?",
+"groups": [
+{
+"start": 72,
+"end": 79,
+"win": "anderen",
+"cands": [
+[
+"Landeskirche",
+0.632
+],
+[
+"Betriebsänderung",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Erstens, der Bericht prüft die Wirkung des Instruments an sich.",
+"groups": [
+{
+"start": 0,
+"end": 7,
+"win": "Erstens",
+"cands": [
+[
+"Erbschein",
+0.691
+],
+[
+"Oberlandesgericht",
+0.647
+],
+[
+"Verwaltungsgericht",
+0.629
+]
+]
+},
+{
+"start": 9,
+"end": 20,
+"win": "der Bericht",
+"cands": [
+[
+"Arbeitsgericht",
+0.679
+],
+[
+"Amtsgericht",
+0.667
+],
+[
+"Landgericht",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Unsere Fraktion hält diesen Bericht für sehr gut und befürwortet ihn.",
+"groups": [
+{
+"start": 21,
+"end": 35,
+"win": "diesen Bericht",
+"cands": [
+[
+"Kassenbericht",
+0.814
+],
+[
+"Tätigkeitsbericht",
+0.76
+],
+[
+"Kassenprüfbericht",
+0.671
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Meine Damen und Herren, möchte ich kurz auf einige Ihre Bemerkungen eingehend, zunächst zum Verfahren.",
+"groups": [
+{
+"start": 56,
+"end": 67,
+"win": "Bemerkungen",
+"cands": [
+[
+"Beurkundung",
+0.679
+],
+[
+"Berufung",
+0.633
+]
+]
+},
+{
+"start": 88,
+"end": 101,
+"win": "zum Verfahren",
+"cands": [
+[
+"Mahnverfahren",
+0.814
+],
+[
+"Verjährung",
+0.76
+],
+[
+"Ermittlungsverfahren",
+0.661
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Wie viele andere appelliere auch ich an die Kommission zügig Reformvorschläge zu unterbreiten?",
+"groups": [
+{
+"start": 4,
+"end": 16,
+"win": "viele andere",
+"cands": [
+[
+"Vorsitzender",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Herr Präsident, meine sehr verehrten Damen und Herren, liebe Kolleginnen und Kollegen.",
+"groups": [
+{
+"start": 27,
+"end": 36,
+"win": "verehrten",
+"cands": [
+[
+"Verjährung",
+0.76
+],
+[
+"Mahnverfahren",
+0.636
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Außerdem müssen die Mitgliedstaaten der Kommission ihre Beihilfevorhaben vorher mitteilen.",
+"groups": [
+{
+"start": 40,
+"end": 50,
+"win": "Kommission",
+"cands": [
+[
+"Kortison",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die menschliche Arbeit wird hingegen als einfacher Anpassungsfaktor gesehen.",
+"groups": [
+{
+"start": 16,
+"end": 22,
+"win": "Arbeit",
+"cands": [
+[
+"Telearbeit",
+0.65
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Das Gemeinschaftswichte in Bezug auf den Wettbewerb stellt seit in Krafttreten des Vertrags ein der unliegenden Bereiche der Gemeinschaftspolitik dar.",
+"groups": [
+{
+"start": 4,
+"end": 26,
+"win": "Gemeinschaftswichte in",
+"cands": [
+[
+"Bereitschaftsdienst",
+0.65
+]
+]
+},
+{
+"start": 83,
+"end": 111,
+"win": "Vertrags ein der unliegenden",
+"cands": [
+[
+"Verhinderungspflege",
+0.636
+],
+[
+"Pflegebericht",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Das wollen wir gerade in der Europäischen Union nicht.",
+"groups": [
+{
+"start": 15,
+"end": 21,
+"win": "gerade",
+"cands": [
+[
+"Pflegegrad",
+0.625
+]
+]
+},
+{
+"start": 29,
+"end": 41,
+"win": "Europäischen",
+"cands": [
+[
+"Der Paritätische",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Erstens ist es erforderlich, dass bei der Gestaltung der neuen gesetzlichen Regelung eindeutige und vollständige Vorschriften konzipiert werden.",
+"groups": [
+{
+"start": 42,
+"end": 52,
+"win": "Gestaltung",
+"cands": [
+[
+"Stimmenthaltung",
+0.712
+],
+[
+"Satzung",
+0.706
+],
+[
+"Vermögensverwaltung",
+0.688
+]
+]
+},
+{
+"start": 100,
+"end": 112,
+"win": "vollständige",
+"cands": [
+[
+"Vorstandssitzung",
+0.643
+]
+]
+},
+{
+"start": 113,
+"end": 125,
+"win": "Vorschriften",
+"cands": [
+[
+"Vorsitzende",
+0.696
+],
+[
+"Vorsitzender",
+0.667
+],
+[
+"Schriftführerin",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Im April 1999 hat die Kommission eine neue Verfahrensordnung verabschiedet, mit der spezifische Bestimmungen für die Rückforderung eingeführt worden sind.",
+"groups": [
+{
+"start": 43,
+"end": 60,
+"win": "Verfahrensordnung",
+"cands": [
+[
+"Vergabeordnung",
+0.774
+],
+[
+"Landkreisordnung",
+0.667
+],
+[
+"Gemeindeordnung",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Ich hoffe, die Debatte überzeugt noch einige.",
+"groups": [
+{
+"start": 23,
+"end": 44,
+"win": "überzeugt noch einige",
+"cands": [
+[
+"Überweisungsschein",
+0.7
+],
+[
+"E-Rezept",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Unsere Erfahrungen mit moderner Verwaltung besagen, dass Transparenz, Dezentralisation der Verantwortlichkeiten und eine qualifizierte Auswertung oft ebenso effektiv sind wie bürokratische Detailkontrolle.",
+"groups": [
+{
+"start": 7,
+"end": 18,
+"win": "Erfahrungen",
+"cands": [
+[
+"Anhörung",
+0.633
+],
+[
+"Anhörungsverfahren",
+0.633
+]
+]
+},
+{
+"start": 32,
+"end": 42,
+"win": "Verwaltung",
+"cands": [
+[
+"Versetzung",
+0.7
+],
+[
+"Mitarbeiterversammlung",
+0.684
+],
+[
+"Befristung",
+0.679
+]
+]
+},
+{
+"start": 135,
+"end": 145,
+"win": "Auswertung",
+"cands": [
+[
+"Erörterung",
+0.679
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "In diesem Bericht wird eine drastische Kürzung der in manchen Mitgliedstaaten vergebenen illegalen staatlichen Beihilfen gefordert.",
+"groups": [
+{
+"start": 3,
+"end": 17,
+"win": "diesem Bericht",
+"cands": [
+[
+"Pflegebericht",
+0.692
+]
+]
+},
+{
+"start": 99,
+"end": 110,
+"win": "staatlichen",
+"cands": [
+[
+"Vitalzeichen",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Wir erwarten die Ergebnisse mit großem Interesse.",
+"groups": [
+{
+"start": 39,
+"end": 48,
+"win": "Interesse",
+"cands": [
+[
+"Regress",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Wie aber nutzen wir das Krisenbewusstsein, das wir aus dieser Umweltkatastrophe heraus entwickelt haben?",
+"groups": [
+{
+"start": 87,
+"end": 97,
+"win": "entwickelt",
+"cands": [
+[
+"Entwicklungsbericht",
+0.665
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Woran Sabbat ist die Anwendung der bereits existierenden Regelungen.",
+"groups": [
+{
+"start": 35,
+"end": 42,
+"win": "bereits",
+"cands": [
+[
+"Mobile Arbeit",
+0.632
+]
+]
+},
+{
+"start": 57,
+"end": 67,
+"win": "Regelungen",
+"cands": [
+[
+"Regelungsabrede",
+0.72
+],
+[
+"Freistellung",
+0.636
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Er ist zugleich in einigen Regionen ein sozioökonomischer Sektor von lebenswichtiger Bedeutung, der auf keinem Fall vernachlässigt werden darf.",
+"groups": [
+{
+"start": 85,
+"end": 94,
+"win": "Bedeutung",
+"cands": [
+[
+"Federführung",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Dann wird sich zum Beispiel jeder überlegen, ob er Öl in einen Tanker transportieren lässt, der kurz vor dem Auseinanderbrechen muss.",
+"groups": [
+{
+"start": 63,
+"end": 69,
+"win": "Tanker",
+"cands": [
+[
+"Träger",
+0.667
+]
+]
+},
+{
+"start": 109,
+"end": 127,
+"win": "Auseinanderbrechen",
+"cands": [
+[
+"Ausländerbehörde",
+0.706
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Dabei wurden die umfassenden Konsultationen der vergangenen Jahre seit der Veröffentlichung des Grundbuchs der Kommission zum Lebensmittelrecht berücksichtigt.",
+"groups": [
+{
+"start": 126,
+"end": 143,
+"win": "Lebensmittelrecht",
+"cands": [
+[
+"Vereinsrecht",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Dann werden die gleichen Anforderungen an Futtermittel und Erzeugung gestellt, wie an Erzeugung und Kontrolle der Erzeugung von Lebensmitteln.",
+"groups": [
+{
+"start": 25,
+"end": 38,
+"win": "Anforderungen",
+"cands": [
+[
+"Erörterung",
+0.712
+],
+[
+"Geschäftsordnung",
+0.649
+]
+]
+},
+{
+"start": 59,
+"end": 77,
+"win": "Erzeugung gestellt",
+"cands": [
+[
+"Einigungsstelle",
+0.739
+],
+[
+"Versetzung",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Das Lebensmittel und Veterinärm befindet sich in einer ganz anderen Situation als die Lebensmittelbehörde.",
+"groups": [
+{
+"start": 4,
+"end": 16,
+"win": "Lebensmittel",
+"cands": [
+[
+"Pflegehilfsmittel",
+0.69
+],
+[
+"Betäubungsmittelbuch",
+0.633
+]
+]
+},
+{
+"start": 60,
+"end": 77,
+"win": "anderen Situation",
+"cands": [
+[
+"Händedesinfektion",
+0.667
+],
+[
+"Wunddokumentation",
+0.633
+],
+[
+"Validation",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Wie wir aus Medienberichten wissen, wurden Bomben und Waffen in Küstennähe abgeworfen.",
+"groups": [
+{
+"start": 64,
+"end": 74,
+"win": "Küstennähe",
+"cands": [
+[
+"Kostennote",
+0.844
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Wir bemühen uns auch um die Einbeziehung dieser Themenwinnige und Ausbildung, die unsere Beamten auf dem Gebiet des Projekt Banagemann erhalten.",
+"groups": [
+{
+"start": 48,
+"end": 61,
+"win": "Themenwinnige",
+"cands": [
+[
+"Gemeinnützigkeit",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Aber wenn die Frau Kommissarin eine Meinung darlegen oder eine Absichtserklärung abgeben möchte.",
+"groups": [
+{
+"start": 36,
+"end": 43,
+"win": "Meinung",
+"cands": [
+[
+"Mietminderung",
+0.7
+],
+[
+"Abfindung",
+0.625
+]
+]
+},
+{
+"start": 81,
+"end": 88,
+"win": "abgeben",
+"cands": [
+[
+"BGB",
+0.669
+],
+[
+"HGB",
+0.669
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Das Parlament fordert einen Verhaltenskodex für Kommissionsmitglieder und deren Kabinette.",
+"groups": [
+{
+"start": 14,
+"end": 43,
+"win": "fordert einen Verhaltenskodex",
+"cands": [
+[
+"Herausforderndes Verhalten",
+0.654
+]
+]
+},
+{
+"start": 74,
+"end": 79,
+"win": "deren",
+"cands": [
+[
+"Demenz",
+0.727
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Kritisch sei angemerkt, dass die Kommission allzu oft nicht in der Lage war, etwas in Richtung der vom Rechnungshof angemalten Reformen zu unternehmen.",
+"groups": [
+{
+"start": 13,
+"end": 22,
+"win": "angemerkt",
+"cands": [
+[
+"Landgericht",
+0.679
+]
+]
+},
+{
+"start": 72,
+"end": 94,
+"win": "war, etwas in Richtung",
+"cands": [
+[
+"Arbeitsgericht",
+0.625
+],
+[
+"Gewährleistung",
+0.621
+]
+]
+},
+{
+"start": 99,
+"end": 115,
+"win": "vom Rechnungshof",
+"cands": [
+[
+"Vorschussrechnung",
+0.633
+],
+[
+"Trennungsunterhalt",
+0.633
+]
+]
+},
+{
+"start": 136,
+"end": 150,
+"win": "zu unternehmen",
+"cands": [
+[
+"Zeugenvernehmung",
+0.712
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Es habe davon nicht etwa nur ein Exemplar gegeben, sondern mehrere.",
+"groups": [
+{
+"start": 59,
+"end": 66,
+"win": "mehrere",
+"cands": [
+[
+"Kämmerer",
+0.814
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Das Parlament selbst sollte ebenfalls die Notwendigkeit von Verbesserungen seiner internen Regelungen, Verwaltungsverfahren und Managempraktiken in Erwägung ziehen.",
+"groups": [
+{
+"start": 82,
+"end": 90,
+"win": "internen",
+"cands": [
+[
+"Inkontinenz",
+0.679
+]
+]
+},
+{
+"start": 103,
+"end": 123,
+"win": "Verwaltungsverfahren",
+"cands": [
+[
+"Anerkennungsverfahren",
+0.732
+],
+[
+"Personalbemessungsverfahren",
+0.723
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Eindeutig ist in den letzten Jahren in der Landwirtschaft ein Aufwärts bei den Spruchdurfonds, aber ein Abwärtsstand auszumachen.",
+"groups": [
+{
+"start": 43,
+"end": 57,
+"win": "Landwirtschaft",
+"cands": [
+[
+"Landratsamt",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Herr Präsident, ich möchte Herrn Van Hulten für seinen Bericht danken und erklären, dass ich dafür gestimmt habe.",
+"groups": [
+{
+"start": 48,
+"end": 62,
+"win": "seinen Bericht",
+"cands": [
+[
+"Kassenbericht",
+0.814
+],
+[
+"Kassenprüfbericht",
+0.671
+],
+[
+"Registergericht",
+0.645
+]
+]
+},
+{
+"start": 74,
+"end": 82,
+"win": "erklären",
+"cands": [
+[
+"Rücklagen",
+0.706
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Wir haben bereits vor, die bestehenden Disziplinarverfahren zu überarbeiten, um Gründlichkeit, Gerechtigkeit, Einheitlichkeit und fachgerechte Handlungsweisen sicherzustellen.",
+"groups": [
+{
+"start": 27,
+"end": 38,
+"win": "bestehenden",
+"cands": [
+[
+"Abstinenz",
+0.731
+]
+]
+},
+{
+"start": 39,
+"end": 59,
+"win": "Disziplinarverfahren",
+"cands": [
+[
+"Dublin-Verfahren",
+0.855
+],
+[
+"Teilhabeplanverfahren",
+0.777
+],
+[
+"Gesamtplanverfahren",
+0.743
+]
+]
+},
+{
+"start": 63,
+"end": 75,
+"win": "überarbeiten",
+"cands": [
+[
+"Täterarbeit",
+0.696
+]
+]
+},
+{
+"start": 80,
+"end": 93,
+"win": "Gründlichkeit",
+"cands": [
+[
+"Grundsicherung",
+0.667
+]
+]
+},
+{
+"start": 130,
+"end": 142,
+"win": "fachgerechte",
+"cands": [
+[
+"Sachbericht",
+0.696
+],
+[
+"Sorgerecht",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Zießen sich noch zahlreiche weitere Initiativen hervorheben, insbesondere auf der multilateralen Ebene und zum bilateralen politischen Dialog.",
+"groups": [
+{
+"start": 28,
+"end": 35,
+"win": "weitere",
+"cands": [
+[
+"Wahlleiter",
+0.814
+],
+[
+"Wahlleiterin",
+0.712
+],
+[
+"Beisitzer",
+0.625
+]
+]
+},
+{
+"start": 107,
+"end": 122,
+"win": "zum bilateralen",
+"cands": [
+[
+"Umlaufverfahren",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Das Parlament hat einen Vorschlag unterbreitet, der nicht aus unserer Fraktion kommt, sondern vom Kollegen Rothley, den wir aber nachdrücklich unterstützen.",
+"groups": [
+{
+"start": 34,
+"end": 61,
+"win": "unterbreitet, der nicht aus",
+"cands": [
+[
+"Bundesarbeitsgericht",
+0.651
+],
+[
+"Streitwert",
+0.636
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Er ist parteiisch und unausgewogen, und er trägt nicht zur Lösung eines sich dahin schleppenden tragischen Konflikts bei.",
+"groups": [
+{
+"start": 59,
+"end": 65,
+"win": "Lösung",
+"cands": [
+[
+"Satzung",
+0.712
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Der geforderte Zeitraum entspricht der Dauer der Regierungskonferenz, bei der über den umfangreichen Vertrag von Maastricht verhandelt wurde.",
+"groups": [
+{
+"start": 24,
+"end": 34,
+"win": "entspricht",
+"cands": [
+[
+"Amtsgericht",
+0.814
+],
+[
+"Arbeitsgericht",
+0.667
+],
+[
+"Akteneinsicht",
+0.633
+]
+]
+},
+{
+"start": 87,
+"end": 108,
+"win": "umfangreichen Vertrag",
+"cands": [
+[
+"Aufhebungsvertrag",
+0.712
+],
+[
+"Aktenzeichen",
+0.64
+]
+]
+},
+{
+"start": 113,
+"end": 123,
+"win": "Maastricht",
+"cands": [
+[
+"Nachlassgericht",
+0.679
+],
+[
+"Mündliche Verhandlung",
+0.633
+]
+]
+},
+{
+"start": 124,
+"end": 134,
+"win": "verhandelt",
+"cands": [
+[
+"Güteverhandlung",
+0.64
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Arbeitslosigkeit ist immer noch zu groß.",
+"groups": [
+{
+"start": 4,
+"end": 20,
+"win": "Arbeitslosigkeit",
+"cands": [
+[
+"Beschlussfähigkeit",
+0.76
+],
+[
+"Arbeitsschutzgesetz",
+0.739
+],
+[
+"Arbeitsgericht",
+0.733
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Schließlich und hier pflichte ich Herrn Cox bei haben wir die Herausforderung des transatlantischen Dialogs.",
+"groups": [
+{
+"start": 62,
+"end": 77,
+"win": "Herausforderung",
+"cands": [
+[
+"Bauordnung",
+0.64
+],
+[
+"Vergabeordnung",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Es ist ein wichtiges soziales Thema, das uns ein besonderes Anliegen ist, weil Millionen Jugendlicher davon betroffen sind.",
+"groups": [
+{
+"start": 108,
+"end": 117,
+"win": "betroffen",
+"cands": [
+[
+"Ibuprofen",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Wir tragen eine besondere Verantwortung im Hinblick auf die Förderung der Wirtschaftsentwicklung in dieser Region.",
+"groups": [
+{
+"start": 16,
+"end": 39,
+"win": "besondere Verantwortung",
+"cands": [
+[
+"Mitarbeitervertretung",
+0.704
+],
+[
+"Schwerbehindertenvertretung",
+0.697
+],
+[
+"Arbeitnehmervertretung",
+0.697
+]
+]
+},
+{
+"start": 60,
+"end": 69,
+"win": "Förderung",
+"cands": [
+[
+"Erörterung",
+0.737
+]
+]
+},
+{
+"start": 100,
+"end": 106,
+"win": "dieser",
+"cands": [
+[
+"Diözese",
+0.769
+],
+[
+"Dienstgeber",
+0.706
+],
+[
+"Dienstnehmer",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Schließlich haben die israelischen Wähler immer noch die Möglichkeit, definitiv über die Rückgabe des Gulan zu entscheiden.",
+"groups": [
+{
+"start": 89,
+"end": 97,
+"win": "Rückgabe",
+"cands": [
+[
+"Drucksache",
+0.667
+]
+]
+},
+{
+"start": 111,
+"end": 122,
+"win": "entscheiden",
+"cands": [
+[
+"Ermessensentscheidung",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Eine weitige Dimension bei der Frage der Bekämpfung des organisierten Verbrechens steht im Zusammenhang mit den Beziehungen zu Drittländern.",
+"groups": [
+{
+"start": 13,
+"end": 22,
+"win": "Dimension",
+"cands": [
+[
+"Inklusion",
+0.667
+]
+]
+},
+{
+"start": 31,
+"end": 36,
+"win": "Frage",
+"cands": [
+[
+"Träger",
+0.727
+]
+]
+},
+{
+"start": 70,
+"end": 81,
+"win": "Verbrechens",
+"cands": [
+[
+"Verbraucherinsolvenz",
+0.7
+],
+[
+"Merkzeichen",
+0.636
+]
+]
+},
+{
+"start": 112,
+"end": 123,
+"win": "Beziehungen",
+"cands": [
+[
+"Erziehungsbeistand",
+0.69
+],
+[
+"Erziehungsberatung",
+0.69
+],
+[
+"Heimerziehung",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Das Parlament hat diesen Vorschlag sehr begrüßt.",
+"groups": [
+{
+"start": 18,
+"end": 24,
+"win": "diesen",
+"cands": [
+[
+"Demenz",
+0.667
+],
+[
+"Dienstplan",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Der Rat und das Parlament müssen sich gemeinsam dafür einsetzen, dass die Kommission die notwendigen Mittel erhält.",
+"groups": [
+{
+"start": 38,
+"end": 47,
+"win": "gemeinsam",
+"cands": [
+[
+"Gemeinderat",
+0.7
+],
+[
+"Gesundheitsamt",
+0.633
+]
+]
+},
+{
+"start": 48,
+"end": 63,
+"win": "dafür einsetzen",
+"cands": [
+[
+"Fristsetzung",
+0.731
+]
+]
+},
+{
+"start": 101,
+"end": 114,
+"win": "Mittel erhält",
+"cands": [
+[
+"Mittelabfluss",
+0.64
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Ich möchte Ihnen eines sagen. Die Transparenz funktioniert nicht nur von den Gemeinschaftsorganen nach außen, sie funktioniert auch zwischen den Gemeinschaftsorganen.",
+"groups": [
+{
+"start": 77,
+"end": 102,
+"win": "Gemeinschaftsorganen nach",
+"cands": [
+[
+"Geschäftsordnung",
+0.76
+]
+]
+},
+{
+"start": 103,
+"end": 108,
+"win": "außen",
+"cands": [
+[
+"Kassenwart",
+0.625
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Aufgrund meiner mehr als zwanzigjährigen Erfahrungen mit diesen Fragen glaube ich, dass niemand eine Lösung anbieten kann.",
+"groups": [
+{
+"start": 9,
+"end": 15,
+"win": "meiner",
+"cands": [
+[
+"Gemeinderat",
+0.706
+]
+]
+},
+{
+"start": 16,
+"end": 24,
+"win": "mehr als",
+"cands": [
+[
+"Kameralistik",
+0.691
+]
+]
+},
+{
+"start": 41,
+"end": 56,
+"win": "Erfahrungen mit",
+"cands": [
+[
+"Erfahrungsstufe",
+0.782
+],
+[
+"Federführung",
+0.696
+],
+[
+"Anhörung",
+0.633
+]
+]
+},
+{
+"start": 57,
+"end": 63,
+"win": "diesen",
+"cands": [
+[
+"Dienstweg",
+0.667
+]
+]
+},
+{
+"start": 83,
+"end": 107,
+"win": "dass niemand eine Lösung",
+"cands": [
+[
+"Dienstanweisung",
+0.665
+],
+[
+"Gemeindeordnung",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "So betrachtet Herr Bolkestein löst der Entschließungsentwurf die Frage nach der Tobinsteuer nicht aus dem Zusammenhang heraus.",
+"groups": [
+{
+"start": 39,
+"end": 60,
+"win": "Entschließungsentwurf",
+"cands": [
+[
+"Entlastungsbetrag",
+0.658
+]
+]
+},
+{
+"start": 65,
+"end": 70,
+"win": "Frage",
+"cands": [
+[
+"Träger",
+0.727
+],
+[
+"Frauenhaus",
+0.633
+]
+]
+},
+{
+"start": 80,
+"end": 91,
+"win": "Tobinsteuer",
+"cands": [
+[
+"Jobcenter",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Dass die Steuerosen sehr sehr oft nichts anderes sind als Festplattenspeicher großer europäischer Banken hierzulande, sollte man nicht ignorieren.",
+"groups": [
+{
+"start": 41,
+"end": 48,
+"win": "anderes",
+"cands": [
+[
+"Landeskirche",
+0.632
+]
+]
+},
+{
+"start": 118,
+"end": 128,
+"win": "sollte man",
+"cands": [
+[
+"Sozialplan",
+0.632
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Wir haben bereits über den Kern abgestimmt.",
+"groups": [
+{
+"start": 10,
+"end": 17,
+"win": "bereits",
+"cands": [
+[
+"Mobile Arbeit",
+0.632
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Ersten man stimmt über ihren Bericht ab und folgt der politischen Logik.",
+"groups": [
+{
+"start": 29,
+"end": 36,
+"win": "Bericht",
+"cands": [
+[
+"Beamtenrecht",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Obwohl die Richtlinie eigentlich nicht auf den Fischereisektor zutrifft, steht Fischern natürlich auch eine entsprechende Ruhezeit zu.",
+"groups": [
+{
+"start": 98,
+"end": 121,
+"win": "auch eine entsprechende",
+"cands": [
+[
+"Akutsprechstunde",
+0.76
+]
+]
+},
+{
+"start": 122,
+"end": 130,
+"win": "Ruhezeit",
+"cands": [
+[
+"E-Rezept",
+0.712
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Es ist außerdem auch gut zu wissen, dass die magnetischen Vorschaltgeräte erst ab 2009 vom Markt genommen werden müssen.",
+"groups": [
+{
+"start": 45,
+"end": 57,
+"win": "magnetischen",
+"cands": [
+[
+"Aktenzeichen",
+0.667
+],
+[
+"Mahnbescheid",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Diese Maximalforderung berücksichtigt nicht alle technis und wissenschaftlichen Argumente hinsichtlich der Energieeinsparungen sowie des technischen Fortschritts.",
+"groups": [
+{
+"start": 61,
+"end": 79,
+"win": "wissenschaftlichen",
+"cands": [
+[
+"Vereinshaftpflicht",
+0.665
+]
+]
+},
+{
+"start": 137,
+"end": 161,
+"win": "technischen Fortschritts",
+"cands": [
+[
+"Rechenschaftsbericht",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Und was ist aus all unseren Forderungen geworden?",
+"groups": [
+{
+"start": 12,
+"end": 27,
+"win": "aus all unseren",
+"cands": [
+[
+"Haushaltssperre",
+0.731
+]
+]
+},
+{
+"start": 28,
+"end": 39,
+"win": "Forderungen",
+"cands": [
+[
+"Federführung",
+0.679
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Die Befürchtungen verstärten sich, dass das benachbarte Georgien ebenfalls von Instabilität erfasst werden könnte.",
+"groups": [
+{
+"start": 4,
+"end": 17,
+"win": "Befürchtungen",
+"cands": [
+[
+"Begutachtung",
+0.72
+],
+[
+"Beratungseinsatz",
+0.671
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Diese Umstände möchte ich unterstreichen, um unser Vorgehen in einen größeren Kontext einzuordnen.",
+"groups": [
+{
+"start": 15,
+"end": 40,
+"win": "möchte ich unterstreichen",
+"cands": [
+[
+"Rechtsschutzversicherung",
+0.638
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Anfangs wurden sie von den Ereignissen in Osttimor überschattet, was aber nichts am Ernst der Lage auf dem Moluken ändert.",
+"groups": [
+{
+"start": 0,
+"end": 7,
+"win": "Anfangs",
+"cands": [
+[
+"Anamnese",
+0.76
+]
+]
+},
+{
+"start": 27,
+"end": 41,
+"win": "Ereignissen in",
+"cands": [
+[
+"Überweisungsschein",
+0.645
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Die Sitzung des Rates allgemeiner Angelegenheiten am Montag, den 24. Januar, wird jedoch dazu dienen, die Aufforderungen des Parlaments zu prüfen.",
+"groups": [
+{
+"start": 94,
+"end": 100,
+"win": "dienen",
+"cands": [
+[
+"INR",
+0.627
+]
+]
+},
+{
+"start": 139,
+"end": 145,
+"win": "prüfen",
+"cands": [
+[
+"Ibuprofen",
+0.76
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Bislang gibt uns der Ausdruck nur die Namen der ersten namentlichen Abstimmung und noch nicht der zweiten Abstimmung über die Zulässigkeit.",
+"groups": [
+{
+"start": 48,
+"end": 54,
+"win": "ersten",
+"cands": [
+[
+"Erörterung",
+0.633
+],
+[
+"Versetzung",
+0.625
+]
+]
+},
+{
+"start": 68,
+"end": 78,
+"win": "Abstimmung",
+"cands": [
+[
+"Mitbestimmung",
+0.783
+],
+[
+"Abmahnung",
+0.731
+],
+[
+"Befristung",
+0.679
+]
+]
+},
+{
+"start": 126,
+"end": 138,
+"win": "Zulässigkeit",
+"cands": [
+[
+"Beschlussfähigkeit",
+0.792
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Dank des Innenmarkts können die Hersteller und Verbraucher den grenzüberschreitenden Handel besser abwickeln.",
+"groups": [
+{
+"start": 21,
+"end": 27,
+"win": "können",
+"cands": [
+[
+"Kostennote",
+0.625
+]
+]
+},
+{
+"start": 85,
+"end": 98,
+"win": "Handel besser",
+"cands": [
+[
+"Handelsregister",
+0.741
+],
+[
+"Handelsgesetzbuch",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "So beträgt beispielsweise der Anteil der Professorinnen an der gesamten Professorenschaft in den einzelnen Mitgliedstaaten zwischen vier und maximal achtzehn Prozent.",
+"groups": [
+{
+"start": 107,
+"end": 122,
+"win": "Mitgliedstaaten",
+"cands": [
+[
+"Mitgliedsbeitrag",
+0.71
+],
+[
+"Mitgliederverwaltung",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Sie stehen selten an der Spitze, selten an verantwortlichen Positionen.",
+"groups": [
+{
+"start": 11,
+"end": 31,
+"win": "selten an der Spitze",
+"cands": [
+[
+"Elternarbeit",
+0.621
+]
+]
+},
+{
+"start": 43,
+"end": 59,
+"win": "verantwortlichen",
+"cands": [
+[
+"Fallverantwortung",
+0.724
+]
+]
+},
+{
+"start": 60,
+"end": 70,
+"win": "Positionen",
+"cands": [
+[
+"Abstinenz",
+0.792
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Herfort, wir werden die Angelegenheit prüfen und das Protokoll gegebenenfalls entsprechend berichtigen.",
+"groups": [
+{
+"start": 20,
+"end": 37,
+"win": "die Angelegenheit",
+"cands": [
+[
+"Soziale Angelegenheiten",
+0.789
+]
+]
+},
+{
+"start": 91,
+"end": 102,
+"win": "berichtigen",
+"cands": [
+[
+"Bereitschaftsdienst",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Sie haben vereinbart, dass alle Mitgliedstaaten der Union, soweit sie Fischerei da sind, darin vertreten sein müssen.",
+"groups": [
+{
+"start": 10,
+"end": 20,
+"win": "vereinbart",
+"cands": [
+[
+"Zielvereinbarung",
+0.692
+],
+[
+"Entgeltvereinbarung",
+0.647
+],
+[
+"Vereinsamung",
+0.636
+]
+]
+},
+{
+"start": 83,
+"end": 104,
+"win": "sind, darin vertreten",
+"cands": [
+[
+"Seniorenvertretung",
+0.864
+],
+[
+"Clearingverfahren",
+0.645
+],
+[
+"Verfahrensbeistand",
+0.645
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Es steht außer Frage, dass Kolumbien eines der Länder ist, deren Situation es ihnen nicht erlaubt, die Sicherheit der Entwicklungshelfer zu gewährleisten.",
+"groups": [
+{
+"start": 9,
+"end": 14,
+"win": "außer",
+"cands": [
+[
+"Kassenwart",
+0.625
+]
+]
+},
+{
+"start": 54,
+"end": 64,
+"win": "ist, deren",
+"cands": [
+[
+"Beisitzerin",
+0.632
+]
+]
+},
+{
+"start": 103,
+"end": 113,
+"win": "Sicherheit",
+"cands": [
+[
+"Einfache Mehrheit",
+0.692
+]
+]
+},
+{
+"start": 140,
+"end": 153,
+"win": "gewährleisten",
+"cands": [
+[
+"Wahlleiterin",
+0.72
+],
+[
+"Wahlleiter",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Meine Damen und Herren, damit sind wir am Ende der Tagesordnung angelangt.",
+"groups": [
+{
+"start": 6,
+"end": 11,
+"win": "Damen",
+"cands": [
+[
+"Demenz",
+0.727
+]
+]
+},
+{
+"start": 42,
+"end": 46,
+"win": "Ende",
+"cands": [
+[
+"PEG-Sonde",
+0.667
+]
+]
+},
+{
+"start": 51,
+"end": 63,
+"win": "Tagesordnung",
+"cands": [
+[
+"Folgeverordnung",
+0.667
+]
+]
+},
+{
+"start": 64,
+"end": 73,
+"win": "angelangt",
+"cands": [
+[
+"Mangelernährung",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Und Präsident Buteres hat auch Salazar verraten, und das sollte meiner Meinung nach auch seitens der PP bestätigt und verteidigt werden.",
+"groups": [
+{
+"start": 71,
+"end": 78,
+"win": "Meinung",
+"cands": [
+[
+"Mietminderung",
+0.7
+],
+[
+"Mandatsvereinbarung",
+0.633
+],
+[
+"Abfindung",
+0.625
+]
+]
+},
+{
+"start": 118,
+"end": 135,
+"win": "verteidigt werden",
+"cands": [
+[
+"Pflichtverteidiger",
+0.647
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Wir können die Ansichten und die Politik von Herrn Neider in keiner Weise unterstützen und tun dies auch nicht.",
+"groups": [
+{
+"start": 15,
+"end": 24,
+"win": "Ansichten",
+"cands": [
+[
+"Landeskirche",
+0.667
+],
+[
+"Schichtplan",
+0.633
+]
+]
+},
+{
+"start": 95,
+"end": 99,
+"win": "dies",
+"cands": [
+[
+"Diözese",
+0.727
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Nach übereinstehender Auskunft aller Beobachter würde Heider noch stärker werden.",
+"groups": [
+{
+"start": 5,
+"end": 21,
+"win": "übereinstehender",
+"cands": [
+[
+"Ehrenvorsitzender",
+0.7
+]
+]
+},
+{
+"start": 31,
+"end": 36,
+"win": "aller",
+"cands": [
+[
+"Wahlleiter",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Es können in diesem Zusammenhang auch eine Reihe anderer Maßnahmen ergriffen werden.",
+"groups": [
+{
+"start": 49,
+"end": 56,
+"win": "anderer",
+"cands": [
+[
+"Aktenvermerk",
+0.632
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Wir haben am achtzehnten November eintausendneunhundertneunundneun die Eckpunkte unserer Agenda für diese Regierungskonferenz zwei tausend genannt.",
+"groups": [
+{
+"start": 100,
+"end": 105,
+"win": "diese",
+"cands": [
+[
+"Diözese",
+0.833
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Trotzdem möchte ich hervorheben, dass es recht betrüblich ist, zu sehen, wie wenig Begeisterung diese Reform weckt.",
+"groups": [
+{
+"start": 83,
+"end": 95,
+"win": "Begeisterung",
+"cands": [
+[
+"Budgetierung",
+0.814
+],
+[
+"IGeL-Leistung",
+0.69
+],
+[
+"Belastungs-EKG",
+0.671
+]
+]
+},
+{
+"start": 102,
+"end": 108,
+"win": "Reform",
+"cands": [
+[
+"Metformin",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Die Europäische Union ist und bleibt jedoch per See eine komplexe und komplizierte vielstaatliche Institution.",
+"groups": [
+{
+"start": 4,
+"end": 15,
+"win": "Europäische",
+"cands": [
+[
+"Der Paritätische",
+0.692
+]
+]
+},
+{
+"start": 98,
+"end": 109,
+"win": "Institution",
+"cands": [
+[
+"Substitution",
+0.783
+],
+[
+"Intervision",
+0.636
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Ich möchte auch Frau De Palacio Valelasundi als Vorsitzende des Ausschusses für Recht und Benemarkt herzlich für ihren wichtigen Beitrag danken.",
+"groups": [
+{
+"start": 48,
+"end": 59,
+"win": "Vorsitzende",
+"cands": [
+[
+"Vorsitzender",
+0.857
+],
+[
+"Ehrenvorsitzender",
+0.786
+],
+[
+"Vereinsausschluss",
+0.667
+]
+]
+},
+{
+"start": 64,
+"end": 75,
+"win": "Ausschusses",
+"cands": [
+[
+"Jahresabschluss",
+0.691
+]
+]
+},
+{
+"start": 129,
+"end": 143,
+"win": "Beitrag danken",
+"cands": [
+[
+"Beitragsordnung",
+0.739
+],
+[
+"Beitragserhöhung",
+0.712
+],
+[
+"Mitgliedsbeitrag",
+0.688
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Frage ist weiterhin, ob die beiden Fälle gleich behandelt werden sollen.",
+"groups": [
+{
+"start": 10,
+"end": 23,
+"win": "ist weiterhin",
+"cands": [
+[
+"Gütetermin",
+0.636
+]
+]
+},
+{
+"start": 32,
+"end": 51,
+"win": "beiden Fälle gleich",
+"cands": [
+[
+"Widerrufsvergleich",
+0.629
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "Aber dies bedeutet nicht, dass wir die Kritik dabei vergessen.",
+"groups": [
+{
+"start": 52,
+"end": 61,
+"win": "vergessen",
+"cands": [
+[
+"Regress",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Ein derartigen Vorschlag, der die Befugnisse des Europäischen Parlaments in Frage gestellt hätte, konnten wir nicht zustimmen.",
+"groups": [
+{
+"start": 0,
+"end": 14,
+"win": "Ein derartigen",
+"cands": [
+[
+"Landrätin",
+0.679
+]
+]
+},
+{
+"start": 15,
+"end": 24,
+"win": "Vorschlag",
+"cands": [
+[
+"Zuschlag",
+0.706
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Wie stünde der Fremdenverkehr in Europa ohne den Reichtum unserer Kultur dar?",
+"groups": [
+{
+"start": 40,
+"end": 57,
+"win": "ohne den Reichtum",
+"cands": [
+[
+"Wohnbereichsleitung",
+0.647
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Eines dürfen wir nicht vergessen, die Richtlinie betrifft Autos als Ganzes, also Autos, an denen keine wesentlichen Bauteile fehlen.",
+"groups": [
+{
+"start": 23,
+"end": 32,
+"win": "vergessen",
+"cands": [
+[
+"Versetzung",
+0.691
+],
+[
+"Arbeitsvertragsrichtlinien",
+0.642
+]
+]
+},
+{
+"start": 49,
+"end": 57,
+"win": "betrifft",
+"cands": [
+[
+"Betriebsrat",
+0.633
+],
+[
+"Betriebsratswahl",
+0.625
+]
+]
+},
+{
+"start": 103,
+"end": 115,
+"win": "wesentlichen",
+"cands": [
+[
+"Anwesenheitsliste",
+0.621
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Sie kommt im Übrigen ihrer Verantwortung nach.",
+"groups": [
+{
+"start": 27,
+"end": 40,
+"win": "Verantwortung",
+"cands": [
+[
+"Verjährung",
+0.696
+]
+]
+}
+]
+},
+{
+"branche": "SOZIAL",
+"text": "Zweitens Er legt sie der europäischen Automobilindustrie riesige Kosten auf, die sich auf Wettbewerbsfähigkeit und Arbeitsmarktnachteilig auswirken würden.",
+"groups": [
+{
+"start": 25,
+"end": 37,
+"win": "europäischen",
+"cands": [
+[
+"Der Paritätische",
+0.667
+]
+]
+}
+]
+},
+{
+"branche": "VEREIN",
+"text": "Die der europäischen Fazeugindustrie dabei entstehenden Kosten sind nicht unbezahlbar hoch.",
+"groups": [
+{
+"start": 43,
+"end": 62,
+"win": "entstehenden Kosten",
+"cands": [
+[
+"Entlastung des Vorstands",
+0.633
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Sie leisten eine stille, aber sehr wertvolle kulturhistorische Arbeit.",
+"groups": [
+{
+"start": 63,
+"end": 69,
+"win": "Arbeit",
+"cands": [
+[
+"Telearbeit",
+0.65
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Herr Heile hat in den zurückliegenden Jahren in Wort und Tat bewiesen, dass er den Ausschluss vom normalen demokratischen Diskurs verdient.",
+"groups": [
+{
+"start": 38,
+"end": 44,
+"win": "Jahren",
+"cands": [
+[
+"Verjährung",
+0.625
+]
+]
+},
+{
+"start": 57,
+"end": 75,
+"win": "Tat bewiesen, dass",
+"cands": [
+[
+"Tatbestand",
+0.76
+],
+[
+"Beweisantrag",
+0.691
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Ich verurteile den rassistischen und fremdenfeindlichen Kurs von Jörg Haider.",
+"groups": [
+{
+"start": 4,
+"end": 14,
+"win": "verurteile",
+"cands": [
+[
+"Versäumnisurteil",
+0.731
+]
+]
+}
+]
+},
+{
+"branche": "MEDIZIN",
+"text": "As Praxisverwaltungssystem stürzt ab, seit die Telematikinfrastruktur umgestellt wurde.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Herr Kaya braucht eine Spirometrie. Die Lungenfunktion war zuletzt schlecht.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Herr Kaya braucht eine Spirometrie, die Lungenfunktion war zuletzt schlecht.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Der Klinik hat den Land noch nicht geschickt.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Seine Hypothyreose ist gut eingestellt, er nimmt weiter L-Thyroxin.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Bei der Schichtübergabe wurde vergessen, die Vitalzeichen und die Blutzuckermessung einzutragen.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Die Bedarfsmedikation und die Insulingabe nach Korrekturschema müssen gegengezeichnet werden.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Im Jahr muss da steht alle zwei Stunden gegen die guten Tüten die Gruppenweg.",
+"groups": []
+},
+{
+"branche": "RECHT",
+"text": "Die Vorschussrechnung richtet sich nach dem Gegenstandswert.",
+"groups": []
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Stellenausschreibung richtet sich nach der Stellenbewertung und der Entgeltgruppe.",
+"groups": []
+},
+{
+"branche": "VERWALTUNG",
+"text": "Die Stellenausschreibung richtig nach der Stellenbewertung und der Geld kommen.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Wenn das Haus damit einverstanden ist, werde ich dem Vorschlag von Herrn Nevans folgen.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Wir kommen nun zu den weiteren Änderungen der Tagesordnung.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Für einen wirklich funktionierenden gemeinsamen Verkehrsmarkt brauchen wir nicht nur Rechtsvorschriften schlechthin, sondern einheitlich Vorschriften.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Hier ist Reihenfolge auch gleich Rangfolge.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Wir führen heute eine wichtige Debatte über die Wettbewerbspolitischen Union.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Es gilt, Transparenz und Offenheit der staatlichen Beihilfen ständig weiterzuentwickeln und unsere Anstrengungen zielgerichtet auf diese Berei zu lenken.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Herr Präsident, Wettbewerb ist das Kernstück und die Stärke der europäischen Binnenmarktpolitik.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Europol Die polizeiliche Zusammenarbeit steht nicht über den nationalen Polizeidiensten, sondern dient dem Informationsaustausch zwischen den Polizeidienststellen.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Und gerade das macht einigen Sozialisten im Europäischen Parlament Angst,",
+"groups": []
+},
+{
+"branche": "VERWALTUNG",
+"text": "Und der Leidtragende ist wieder einmal die Natur.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Es ist ein Wunder, dass sie gerettet wurden.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Ich weiß, dass das Parlament am sechzehn Dezember letzten Jahres bereits eine Entschließung dazu angenommen hatte.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Denn jeder weiß, dass es hier zu noch größeren Katastrophen kommen kann, wenn das Schatholz zu lange im Wald bleibt.",
+"groups": []
+},
+{
+"branche": "VERWALTUNG",
+"text": "Und das ist das Wort, was ich meine.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Ich nehme das Mainz-Premien durchaus ernst und das gilt auch für Kommissionsmitglied Nilsum.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Herr Präsident, gewiss hat Frau Schayer einen triftigen Grund für ihre Abwesenheit, denn andernfalls wäre ihr vielen unentschuldbar.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Wir haben also noch einen langen Weg vor uns bis zur eigenen Vollkommenheit.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Sehr geehrter Herr Kollege, nach diesem Test sollten Sie sich für die Olympischen Spiele qualifizieren können.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Das fehlt uns zur Zeit noch.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Und jetzt weppen Sie sich auf die Mittelverfügbarkeit aus.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Wir wünschen Ihnen viel Erfolg dabei.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Innovationen und Wissen sind heute die wichtigsten Quellen für den Reichtum der Nationen.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Herr amtierender Ratspräsident, Sie haben in der Tat ein ehrgeiziges Tätigkeitsprogramm entwickelt.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Jeder wird sie gut verstanden haben.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Wir werden dieses Thema mit dem Parlament und dem Rat schon bald ausführlich erörtern.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Niemals war die Entschlossenheit der Verhandlungspartner größer als heute.",
+"groups": []
+},
+{
+"branche": "RECHT",
+"text": "Außerdem betrachte ich die Ausführungen von Kommissionsmitglied Patten, der heute Morgen über einen Krisenreaktionsfonds sprach, als ermutigend.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Herr amtierender Ratspräsident, ich stimme Ihnen völlig zu.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Der Kapitalmarkt braucht von uns nicht Verunsicherung, der Kapitalmarkt braucht von uns Klarheit.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Wird dem Antrag stattgegeben, beantrage ich außerdem eine namentliche Abstimmung.",
+"groups": []
+},
+{
+"branche": "RECHT",
+"text": "Dies ist wahrscheinlich infolge der politischen Schwäche der vorherigen Kommission möglich gewesen.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Daher sollen innerhalb von acht Jahren die herkömmlichen Vorschaltgeräte durch elektronische abgelöst werden.",
+"groups": []
+},
+{
+"branche": "SOZIAL",
+"text": "Ich weiß von einem Transport mit Babynargel, der jetzt gelungen ist.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Die EU muss auch andere Mittel nutzen, um ihre Bedenken zum Ausdruck zu bringen.",
+"groups": [
+{
+"start": 4,
+"end": 6,
+"win": "EU",
+"cands": [
+[
+"eAU",
+0.7
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die kürzlichen Ereignisse in Dieben scheinen einen religiösen Charakter zu haben, obwohl sie durch einen einfachen Streitfall kommerziellat ausgelöst wurden.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Sie schürt Konflikte zwischen den Bevölkerungsgruppen.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Und wo sind denn die Verbraucher, werden Sie mich fragen.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Es gibt auch noch eine Richtlinie zur Privatsphäre.",
+"groups": []
+},
+{
+"branche": "SOZIAL",
+"text": "Es geht nicht mit etwas Kosmetik.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Wir sind die Kapitalisten der Branche.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Frau Präsidentin, Herr Kommissionspräsident, Herr Ratspräsident, Kolleginnen und Kollegen.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Wir brauchen also eine politische Lösung.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Das ist selbstverständlich nicht in erster Linie. Eine Kostenfrage, denn auch die Unterlassung bestimmter Schritte kann eine Gesellschaft nur Kosten verursachen.",
+"groups": []
+},
+{
+"branche": "RECHT",
+"text": "Wegen der Situation in Österreich ist heute ein dunkler Tag für Europa.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Wir haben uns nicht auf das, was im Übrigen ohne zutreffend als die drei Überbleibsel bezeichnet wird, verschränkt.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Aber ich möchte mich auf vier Punkte konzentrieren.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "darf nicht in die gleippe wie fossile brennstoffe eingestuft werden.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Das müssen wir uns auch vor Augen halten und entsprechend berücksichtigen.",
+"groups": []
+},
+{
+"branche": "RECHT",
+"text": "Doch wenn Kultur, wenn Zivilisation, wenn Bürgerbeteiligung hinzukommen, dann lebt die Union.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Wie die Richtlinie über Verpackungen und Verpackungsabfälle, die eine solche Kostenteilung beinhaltet, zeigt, greift dieser Kompromiss nicht.",
+"groups": [
+{
+"start": 117,
+"end": 123,
+"win": "dieser",
+"cands": [
+[
+"INR",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Wenn heute dreihundertvierzehn Abgeordnete der mächtigen Lobby bestimmte Automobilhersteller nachgeben würden, wäre dies eine Schande für uns.",
+"groups": []
+},
+{
+"branche": "PFLEGE",
+"text": "Jetzt müssen wir dafür sorgen, dass dieses legislative Verfahren erfolgreich abgeschlossen wird.",
+"groups": [
+{
+"start": 36,
+"end": 42,
+"win": "dieses",
+"cands": [
+[
+"SIS",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Wäre die bevorstehende Regierungskonferenz hierfür nicht die beste Gelegenheit,",
+"groups": []
+},
+{
+"branche": "RECHT",
+"text": "Die Züzuerabgeordneten haben keinerlei Sympathie für den FPÖ-Chef Heider.",
+"groups": [
+{
+"start": 57,
+"end": 60,
+"win": "FPÖ",
+"cands": [
+[
+"ZPO",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Sie sind unverzichtbar zur Steigerung der urbanen Lebensqualität und müssen daher auch in der urbanen Römisch 2 Initiative eine zentrale Rolle spielen.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Wenn die alle weggehen, passiert dort nicht mehr viel.",
+"groups": []
+},
+{
+"branche": "VEREIN",
+"text": "Zunächst möchte ich auf das Programm urban und dessen Obergrenze von fünf Städten eingehen, die einige von ihnen als willkürlich bezeichnet haben.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Es wird kein philosophisches Buch sein, sondern eine Fülter und präzise Vorschläge beinhalten.",
+"groups": []
+},
+{
+"branche": "SOZIAL",
+"text": "Sie reden von Dezentralisierung, aber Sie zentralisieren.",
+"groups": []
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die macht möglichst wirklich eine Ausüben, wo Transparenz gebahrt ist und die selbst die Möglichkeit der Kontrolle haben.",
+"groups": []
+},
+{
+"branche": "VERWALTUNG",
+"text": "Das ungezügete Ansteigen der Preise von Finanz- und Immobilienanlagen bedeutet, dass auch die Risiken steigen.",
+"groups": []
+},
+{
+"branche": "MEDIZIN",
+"text": "Frau Hauptala, Sie haben mit dieser Behauptung insofern fast recht, als mal Papier wirklich ein politisches Manifest ist.",
+"groups": [
+{
+"start": 29,
+"end": 35,
+"win": "dieser",
+"cands": [
+[
+"INR",
+0.627
+]
+]
+}
+]
+},
+{
+"branche": "PFLEGE",
+"text": "Für die Palliativversorgung von Herrn Vogel ist das A P V Team eingebunden.",
+"groups": [
+{
+"start": 8,
+"end": 27,
+"win": "Palliativversorgung",
+"cands": [
+[
+"Inkontinenzversorgung",
+0.65
+]
+]
+},
+{
+"start": 52,
+"end": 57,
+"win": "A P V",
+"cands": [
+[
+"SAPV",
+0.757
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Die Rechtsanwaltsfachangestellte schickt den Schriftsatz über das BIA.",
+"groups": [
+{
+"start": 4,
+"end": 32,
+"win": "Rechtsanwaltsfachangestellte",
+"cands": [
+[
+"Rechtsanwaltsvergütungsgesetz",
+0.712
+],
+[
+"Rechtsanwaltskammer",
+0.684
+]
+]
+},
+{
+"start": 33,
+"end": 56,
+"win": "schickt den Schriftsatz",
+"cands": [
+[
+"Schadensersatz",
+0.831
+]
+]
+},
+{
+"start": 66,
+"end": 69,
+"win": "BIA",
+"cands": [
+[
+"beA",
+0.757
+]
+]
+}
+]
+},
+{
+"branche": "VERWALTUNG",
+"text": "Der Zuschlag in der Ausschreibung geht an den günstigsten Bieter nach V.O.B.",
+"groups": [
+{
+"start": 4,
+"end": 33,
+"win": "Zuschlag in der Ausschreibung",
+"cands": [
+[
+"Stellenausschreibung",
+0.724
+]
+]
+},
+{
+"start": 58,
+"end": 69,
+"win": "Bieter nach",
+"cands": [
+[
+"Beamtenrecht",
+0.636
+]
+]
+},
+{
+"start": 70,
+"end": 75,
+"win": "V.O.B",
+"cands": [
+[
+"VOB",
+0.9
+]
+]
+}
+]
+},
+{
+"branche": "RECHT",
+"text": "Bitte das Aktenzeichen prüfen, die noch frisst endet am Donnerstag.",
+"groups": [
+{
+"start": 10,
+"end": 22,
+"win": "Aktenzeichen",
+"cands": [
+[
+"Akteneinsicht",
+0.76
+]
+]
+},
+{
+"start": 35,
+"end": 46,
+"win": "noch frisst",
+"cands": [
+[
+"Notfrist",
+0.792
+],
+[
+"Fristenkalender",
+0.692
+]
+]
+}
+]
+},
+{
+"branche": "MITBESTIMMUNG",
+"text": "Die Vertrauensperson der schwer behinderten Menschen wird zum Umlaufverfahren gehört.",
+"groups": [
+{
+"start": 4,
+"end": 52,
+"win": "Vertrauensperson der schwer behinderten Menschen",
+"cands": [
+[
+"Vertrauensperson der schwerbehinderten Menschen",
+1.0
+],
+[
+"Schwerbehindertenvertretung",
+0.773
+],
+[
+"Vertrauensperson der Jugendlichen und Auszubildenden",
+0.673
+]
+]
+},
+{
+"start": 58,
+"end": 77,
+"win": "zum Umlaufverfahren",
+"cands": [
+[
+"Beschlussverfahren",
+0.739
+],
+[
+"Anhörungsverfahren",
+0.7
+]
+]
+}
+]
+}
+]

@@ -86,12 +86,46 @@ public enum ProtocolText {
             out.append(.heading("Erledigt aus früheren Besprechungen"))
             out.append(.bullets(done.map { $0.owner.isEmpty || $0.owner == "offen" ? $0.text : "\($0.text) (\($0.owner))" }))
         }
+        if m.mode == "ERGEBNIS" { out += guestBlocks(m) }
         if m.mode == "WORT" || o.transcript, !m.segments.isEmpty {
             out.append(.heading(m.mode == "WORT" ? "Wortprotokoll" : "Transkript"))
             for seg in m.segments { out.append(.speech(clock(seg.start), speakerName(m, seg.speakerId), seg.text)) }
         }
         if let c = m.consent { out.append(.paragraph(c.note())) }
         if o.signatures && !tpl.signatures.isEmpty && !m.isNote { out.append(.signatures(tpl.signatures)) }
+        return out
+    }
+
+    static let mdNum = Re(#"^(\d{1,3})[.)]\s+(.*)$"#)
+
+    /// Kurzfassungen für Gäste als eigene Abschnitte („Özet · Türkçe“, darunter der Text), wie pkpc/export.py guest_blocks
+    static func guestBlocks(_ m: Meeting) -> [Block] {
+        var out: [Block] = []
+        let vs = m.versions.filter { $0.kind == GuestSummary.KIND && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        for v in vs.sorted(by: { $0.lang < $1.lang }) {
+            out.append(.heading(GuestSummary.heading(v.lang)))
+            var bullets: [String] = [], nums: [String] = []
+            func flush() {
+                if !bullets.isEmpty { out.append(.bullets(bullets)); bullets = [] }
+                if !nums.isEmpty { out.append(.numbered(nums)); nums = [] }
+            }
+            for raw in v.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\n") {
+                let line = raw.trimmingCharacters(in: .whitespaces)
+                if line.isEmpty || (line.hasPrefix("# ") && !line.hasPrefix("## ")) { continue }
+                if line.hasPrefix("#") {
+                    flush(); out.append(.heading(String(line.drop(while: { $0 == "#" })).trimmingCharacters(in: .whitespaces)))
+                } else if ["- ", "* ", "• "].contains(String(line.prefix(2))) {
+                    if !nums.isEmpty { flush() }
+                    bullets.append(String(line.dropFirst(2)).trimmingCharacters(in: .whitespaces))
+                } else if let g = mdNum.search(line) {
+                    if !bullets.isEmpty { flush() }
+                    nums.append((g.group(2) ?? "").trimmingCharacters(in: .whitespaces))
+                } else {
+                    flush(); out.append(.paragraph(line))
+                }
+            }
+            flush()
+        }
         return out
     }
 

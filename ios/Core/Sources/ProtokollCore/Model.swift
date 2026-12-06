@@ -199,6 +199,10 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     public var folderId: String = ""
     /// Einwilligung der Anwesenden (gleiches JSON wie Android/PC), nil = keine erfasst
     public var consent: MeetingConsent?
+    /// Sprache des Protokolls ("" = wie Besprechung), erkannte gesprochene Sprachen, weitere Fassungen (wie Android/PC)
+    public var protocolLanguage: String = ""
+    public var spokenLanguages: [String] = []
+    public var versions: [MeetingVersion] = []
 
     public var isNote: Bool { kind == "note" }
 
@@ -213,7 +217,8 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, title, createdAt, durationSec, audioFile, status, mode, expectedSpeakers, segments, speakers, summary,
              tasks, error, agenda, followUps, sensitiveTerms, audioDeleted, template, location, chair, minuteTaker,
-             highlights, notes, participants, tags, language, progress, progressText, kind, folderId, consent
+             highlights, notes, participants, tags, language, progress, progressText, kind, folderId, consent,
+             protocolLanguage, spokenLanguages, versions
     }
 
     public init(from d: Decoder) throws {
@@ -249,6 +254,37 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
         kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "meeting"
         folderId = try c.decodeIfPresent(String.self, forKey: .folderId) ?? ""
         consent = try? c.decodeIfPresent(MeetingConsent.self, forKey: .consent)
+        protocolLanguage = try c.decodeIfPresent(String.self, forKey: .protocolLanguage) ?? ""
+        spokenLanguages = (try? c.decodeIfPresent([String].self, forKey: .spokenLanguages)) ?? []
+        versions = (try? c.decodeIfPresent([MeetingVersion].self, forKey: .versions)) ?? []
+    }
+}
+
+/// Weitere Fassung einer Besprechung (z. B. Kurzfassung für Gäste), gleiches JSON wie Android/PC (MeetingVersion)
+public struct MeetingVersion: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var kind: String
+    public var role: String = ""
+    public var lang: String = "de"
+    public var text: String = ""
+    public var createdAt: Int64 = 0
+    public var model: String = ""
+
+    public init(id: String = UUID().uuidString.lowercased(), kind: String, role: String = "", lang: String, text: String, createdAt: Int64, model: String) {
+        self.id = id; self.kind = kind; self.role = role; self.lang = lang; self.text = text; self.createdAt = createdAt; self.model = model
+    }
+
+    enum CodingKeys: String, CodingKey { case id, kind, role, lang, text, createdAt, model }
+
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString.lowercased()
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        role = try c.decodeIfPresent(String.self, forKey: .role) ?? ""
+        lang = try c.decodeIfPresent(String.self, forKey: .lang) ?? "de"
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        createdAt = try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
+        model = try c.decodeIfPresent(String.self, forKey: .model) ?? ""
     }
 }
 

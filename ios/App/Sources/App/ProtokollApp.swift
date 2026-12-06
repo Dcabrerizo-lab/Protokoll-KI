@@ -39,6 +39,12 @@ struct ProtokollApp: App {
                     AppDelegate.inboxEnabled = { store.settings.teamInbox }
                 }
                 .onChange(of: downloader.running) { _, running in if !running { processor.modelsReady() } }
+                .task {
+                    // Entrauschen (8,8 MB) für bestehende Installationen nachladen
+                    if ModelCatalog.ready(ModelCatalog.set(store.settings.modelSet)) && !ModelCatalog.enhancerReady && !DemoMode.active {
+                        await downloader.download(ModelCatalog.optional)
+                    }
+                }
                 .onChange(of: store.settings.appLock) { _, on in if on { lock.enabledNow() } }
                 .onOpenURL { url in nav.open(url) }
                 .tint(Theme.accent)

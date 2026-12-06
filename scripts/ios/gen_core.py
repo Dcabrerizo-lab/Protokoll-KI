@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pc"))
 
-from pkpc import branchen, generator as g  # noqa: E402
+from pkpc import branchen, gaeste, generator as g, versions  # noqa: E402
 
 PROMPTS = ROOT / "ios/Core/Sources/ProtokollCore/Generated/Prompts.swift"
 BRANCHEN = ROOT / "ios/Core/Sources/ProtokollCore/Resources/branchen.json"
@@ -51,6 +51,24 @@ def prompts_swift() -> str:
     lines.append("    public static let TEMPLATE_RULES: [String: String] = [")
     for k, v in g.TEMPLATE_RULES.items():
         lines.append(f"        {swift_str(k)}: {swift_str(v)},")
+    lines.append("    ]")
+    # Übersetzung und Kurzfassung für Gäste (pkpc/versions.py, pkpc/gaeste.py)
+    lines.append(f"    public static let CROSS_LANGUAGE_RULE = {swift_str(g.CROSS_LANGUAGE_RULE)}")
+    lines.append(f"    public static let CROSS_LANGUAGES_RULE = {swift_str(g.CROSS_LANGUAGES_RULE)}")
+    lines.append(f"    public static let TRANSLATE_SYSTEM = {swift_str(versions.TRANSLATE_SYSTEM)}")
+    lines.append(f"    public static let TRANSLATE_PROMPT = {swift_str(versions.TRANSLATE_PROMPT)}")
+    lines.append("    public static let LANGUAGE_NAMES: [String: String] = [")
+    for k, v in versions.LANGUAGE_NAMES.items():
+        lines.append(f"        {swift_str(k)}: {swift_str(v)},")
+    lines.append("    ]")
+    lines.append(f"    public static let GUEST_RELIABLE: [String] = [{', '.join(swift_str(x) for x in gaeste.RELIABLE)}]")
+    lines.append(f"    public static let GUEST_LESS_ACCURATE: [String] = [{', '.join(swift_str(x) for x in gaeste.LESS_ACCURATE)}]")
+    lines.append(f"    public static let GUEST_NOTICE_DE = {swift_str(gaeste.NOTICE_DE)}")
+    lines.append("    /// Titel, Kernpunkte, Beschlüsse, Aufgaben, verantwortlich, Frist, offen, Sprachname, Hinweis")
+    lines.append("    public static let GUEST_WORDS: [String: [String]] = [")
+    for k, w in gaeste.WORDS.items():
+        vals = [w.title, w.key_points, w.decisions, w.tasks, w.owner, w.due, w.open, w.native, w.notice]
+        lines.append(f"        {swift_str(k)}: [{', '.join(swift_str(x) for x in vals)}],")
     lines.append("    ]")
     lines.append("}")
     return "\n".join(lines) + "\n"
