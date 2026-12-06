@@ -214,7 +214,10 @@ struct SummarySection: View {
         let guests = meeting.versions.filter { $0.kind == GuestSummary.KIND }.sorted { $0.lang < $1.lang }
         ForEach(guests) { v in
             Section(GuestSummary.heading(v.lang)) {
-                Text(v.text).textSelection(.enabled)
+                Text(v.text.components(separatedBy: "\n").filter { !($0.hasPrefix("# ")) }
+                        .map { $0.hasPrefix("#") ? String($0.drop(while: { $0 == "#" })).trimmingCharacters(in: .whitespaces).uppercased() : $0 }
+                        .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+                    .textSelection(.enabled)
                 ShareLink(item: v.text) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
         }

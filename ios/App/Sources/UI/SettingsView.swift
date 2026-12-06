@@ -126,7 +126,7 @@ struct ModelSection: View {
                     }
                 }
             } footer: {
-                Text("Ein zweites Spracherkennungsmodell hört unsichere Fachbegriffe Ihrer Branche noch einmal an. In Tests stieg die Trefferquote bei Fachbegriffen von 88 auf 97 %, bei Lärm von 82 auf 94 %. Die Auswertung dauert etwas länger.")
+                Text("Ein zweites Spracherkennungsmodell hört unsichere Fachbegriffe Ihrer Branche noch einmal an. In Tests stieg die Trefferquote bei Fachbegriffen von 88 auf 97 %, bei Lärm von 82 auf 94 %. Dasselbe Paket erkennt außerdem, welche Sprache jede Person spricht, versteht auch Türkisch, Arabisch, Persisch, Kurdisch und weitere Sprachen und erstellt dann zum deutschen Protokoll eine Kurzfassung in der Sprache der Gäste. Die Auswertung dauert etwas länger.")
             }
         }
     }
