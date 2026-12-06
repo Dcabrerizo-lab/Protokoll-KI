@@ -74,6 +74,9 @@ def _vocative(text: str, start: int, end: int) -> bool:
     return not after or after[0] in ",?!" or (after.startswith(".") and len(after) <= 1)
 
 
+# „… Zimmer zwei. Kraus, wie ist der Stand?“: bekannter Name ohne Titel mitten im Beitrag vor einer Frage/Bitte
+_OHNE_TITEL = r"(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\. )"
+_FRAGE = rf"(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![{_L}])"
 _ICH = re.compile(rf"{_B}(?:ich|wir)(?![{_L}])")
 _AN_JEMAND = re.compile(rf"{_B}(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![{_L}])")
 
@@ -214,7 +217,8 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             if prv is not None and ok:
                 vote(prv.speaker_id, key, 1)
         for key in known:
-            if re.search(rf"(^[^{_L}]*{re.escape(key)},|,\s*{re.escape(key)}\s*[?!.]?\s*$)", text):
+            k = re.escape(key)
+            if re.search(rf"(^[^{_L}]*{k},|,\s*{k}\s*[?!.]?\s*$|{_OHNE_TITEL}{_B}{k},\s*{_FRAGE})", text):
                 say(key, spk)
                 nxt = next_other(i, spk)
                 if nxt is not None:
@@ -268,6 +272,13 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             continue
         out[s] = display(key)
         used.add(key)
+    # Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
+    # anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen
+    rest_names = [k for k in known if k not in used]
+    rest_spk = sorted({g.speaker_id for g in segments} - set(out))
+    if len(known) >= 2 and out and len(rest_names) == 1 and len(rest_spk) == 1 \
+            and rest_spk[0] not in sayers.get(rest_names[0], set()):
+        out[rest_spk[0]] = known[rest_names[0]]
     return out
 
 

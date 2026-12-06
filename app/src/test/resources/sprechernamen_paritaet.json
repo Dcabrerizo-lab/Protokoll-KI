@@ -561,6 +561,7 @@
    "Frau Albers"
   ],
   "out": {
+   "0": "Frau Albers",
    "1": "Herr Thiel",
    "2": "Frau Celik"
   }
@@ -626,6 +627,63 @@
   ],
   "participants": [],
   "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Wir besprechen Frau Möller aus Zimmer zwei. Kraus, wie ist der Stand?"
+   ],
+   [
+    1,
+    "Der Dekubitus heilt."
+   ],
+   [
+    2,
+    "Ich habe die Wunde dokumentiert."
+   ],
+   [
+    0,
+    "Frau Lorenz, bestellen Sie bitte die Matratze."
+   ],
+   [
+    2,
+    "Ja, mache ich."
+   ]
+  ],
+  "participants": [
+   "Frau Jansen",
+   "Herr Kraus",
+   "Frau Lorenz"
+  ],
+  "out": {
+   "0": "Frau Jansen",
+   "1": "Herr Kraus",
+   "2": "Frau Lorenz"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Lorenz, bestellen Sie bitte die Matratze."
+   ],
+   [
+    1,
+    "Ja, mache ich."
+   ],
+   [
+    2,
+    "Frau Jansen kommt später."
+   ]
+  ],
+  "participants": [
+   "Frau Jansen",
+   "Frau Lorenz"
+  ],
+  "out": {
+   "1": "Frau Lorenz"
+  }
  },
  {
   "segments": [],

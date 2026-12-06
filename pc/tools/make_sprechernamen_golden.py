@@ -73,6 +73,13 @@ CASES = [
     ([(0, "Wir besprechen heute Herrn Krüger aus der Lindenstraße."), (1, "Frau Schmidt beantragt die Höherstufung."),
       (0, "Danke. Frau Lange, holen Sie bitte Angebote ein."), (2, "Ja, das übernehme ich.")], []),
     ([(0, "Frau Kaiser, übernehmen Sie das?"), (1, "Ja."), (0, "Frau Becker, können Sie das prüfen?"), (1, "Ja.")], []),
+    # Teilnehmerliste: Name ohne Titel vor einer Frage; die übrige Person ist die Moderation
+    ([(0, "Wir besprechen Frau Möller aus Zimmer zwei. Kraus, wie ist der Stand?"), (1, "Der Dekubitus heilt."),
+      (2, "Ich habe die Wunde dokumentiert."), (0, "Frau Lorenz, bestellen Sie bitte die Matratze."),
+      (2, "Ja, mache ich.")], ["Frau Jansen", "Herr Kraus", "Frau Lorenz"]),
+    # übrige Stimme hat den übrigen Namen selbst gesagt: keine Zuordnung
+    ([(0, "Frau Lorenz, bestellen Sie bitte die Matratze."), (1, "Ja, mache ich."), (2, "Frau Jansen kommt später.")],
+     ["Frau Jansen", "Frau Lorenz"]),
     ([], []),
 ]
 

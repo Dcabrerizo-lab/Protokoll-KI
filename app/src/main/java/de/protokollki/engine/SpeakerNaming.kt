@@ -152,7 +152,7 @@ object SpeakerNaming {
             // Namen von der Teilnehmerliste ohne Titel als Anrede am Satzanfang/-ende
             for (key in known.keys) {
                 val k = Regex.escape(key)
-                if (Regex("(^[^$L]*$k,|,\\s*$k\\s*[?!.]?\\s*$)").containsMatchIn(text)) {
+                if (Regex("(^[^$L]*$k,|,\\s*$k\\s*[?!.]?\\s*$|$OHNE_TITEL$B$k,\\s*$FRAGE)").containsMatchIn(text)) {
                     say(key, spk)
                     nextOther(i, spk)?.let { vote(it.speakerId, key, 1) }
                 }
@@ -194,9 +194,18 @@ object SpeakerNaming {
             out[spk] = display(key)
             used += key
         }
+        // Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
+        // anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen
+        val restNames = known.keys.filter { it !in used }
+        val restSpk = segments.map { it.speakerId }.toSet().minus(out.keys).sorted()
+        if (known.size >= 2 && out.isNotEmpty() && restNames.size == 1 && restSpk.size == 1 &&
+            restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) out[restSpk[0]] = known.getValue(restNames[0])
         return out
     }
 
+    /** „… Zimmer zwei. Kraus, wie ist der Stand?“: bekannter Name ohne Titel mitten im Beitrag vor einer Frage/Bitte. */
+    private const val OHNE_TITEL = "(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\\. )"
+    private const val FRAGE = "(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![$L])"
     private val ICH = Regex("$B(?:ich|wir)(?![$L])")
     private val AN_JEMAND = Regex("$B(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![$L])")
 
