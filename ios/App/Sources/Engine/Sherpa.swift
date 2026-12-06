@@ -147,3 +147,28 @@ final class Diarizer {
         return (0..<n).map { Align.Turn(Double(segs[$0].start), Double(segs[$0].end), Int(segs[$0].speaker)) }
     }
 }
+
+/// Entrauschen mit DPDFNet über sherpa-onnx (wie Android SpeechEnhancer.enhanceToFile)
+final class Denoiser {
+    private let den: OpaquePointer
+
+    init(model: URL) throws {
+        let s = CStrings()
+        var c = SherpaOnnxOfflineSpeechDenoiserConfig()
+        c.model.dpdfnet.model = s(model.path)
+        c.model.dpdfnet.attenuation_limit_db = SpeechEnhancer.ATTENUATION_LIMIT_DB
+        c.model.num_threads = 1   // rechnet Rahmen für Rahmen; mehr Threads machten es langsamer (Messung Android)
+        c.model.provider = s("cpu")
+        guard let d = SherpaOnnxCreateOfflineSpeechDenoiser(&c) else { throw SherpaError.load("Entrauschen konnte nicht geladen werden") }
+        den = d
+    }
+
+    deinit { SherpaOnnxDestroyOfflineSpeechDenoiser(den) }
+
+    func run(_ x: [Float]) -> [Float] {
+        guard let r = x.withUnsafeBufferPointer({ SherpaOnnxOfflineSpeechDenoiserRun(den, $0.baseAddress, Int32($0.count), 16000) }) else { return x }
+        defer { SherpaOnnxDestroyDenoisedAudio(r) }
+        if r.pointee.sample_rate != 16000 { return x }
+        return Array(UnsafeBufferPointer(start: r.pointee.samples, count: Int(r.pointee.n)))
+    }
+}

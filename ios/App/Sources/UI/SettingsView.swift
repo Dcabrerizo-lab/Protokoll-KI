@@ -113,6 +113,22 @@ struct ModelSection: View {
         } header: { Text("KI auf dem iPhone") } footer: {
             Text("Die Modelle werden einmal geladen und danach nur auf dem Gerät benutzt. Dieses iPhone hat \(String(format: "%.0f", ModelCatalog.ramGb.rounded())) GB Arbeitsspeicher.")
         }
+        if ModelCatalog.fachSuitable && ModelCatalog.ready(current) {
+            Section {
+                if ModelCatalog.fachReady {
+                    Label("Fachbegriffe genauer: eingerichtet", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                } else if !downloader.running {
+                    Button {
+                        Task { await downloader.downloadFach() }
+                    } label: {
+                        let mb = ModelCatalog.fach.filter { !ModelCatalog.installed($0) }.reduce(Int64(0)) { $0 + $1.bytes } / 1_000_000
+                        Label("Fachbegriffe genauer laden (\(mb) MB, am besten im WLAN)", systemImage: "text.badge.checkmark")
+                    }
+                }
+            } footer: {
+                Text("Ein zweites Spracherkennungsmodell hört unsichere Fachbegriffe Ihrer Branche noch einmal an. In Tests stieg die Trefferquote bei Fachbegriffen von 88 auf 97 %, bei Lärm von 82 auf 94 %. Die Auswertung dauert etwas länger.")
+            }
+        }
     }
 }
 

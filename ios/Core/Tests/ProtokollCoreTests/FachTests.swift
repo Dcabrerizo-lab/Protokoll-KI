@@ -128,3 +128,53 @@ final class FachNachpruefungTests: XCTestCase {
         XCTAssertEqual(fake.calls, 2)   // mit Prompt und Gegenprobe ohne Prompt
     }
 }
+
+final class SpeechEnhancerTests: XCTestCase {
+    func signal() -> [Float] {
+        var x = (0..<48000).map { Float(0.003 * sin(2 * Double.pi * Double($0) * 1234 / 16000)) }
+        for i in 0..<16000 { x[i] += Float(0.3 * sin(2 * Double.pi * Double(i) * 440 / 16000)) }
+        for i in 32000..<40000 { x[i] += Float(0.1 * sin(2 * Double.pi * Double(i) * 300 / 16000)) }
+        return x
+    }
+    func fluctuating() -> [Float] {
+        var x = [Float](repeating: 0, count: 64000)
+        for i in 0..<64000 {
+            let level: Double = 0.001 * (1 + Double(i % 8000) / 800.0)
+            let s: Double = sin(2 * Double.pi * Double(i) * 1234 / 16000)
+            x[i] = Float(level * s)
+        }
+        for i in 16000..<20000 { x[i] += Float(0.05 * sin(2 * Double.pi * Double(i) * 440 / 16000)) }
+        return x
+    }
+
+    func testMessungWieAndroidUndPC() {
+        let a = SpeechEnhancer.measure(signal())
+        XCTAssertEqual(a.snrDb, 40.0175, accuracy: 0.01)
+        XCTAssertEqual(a.spreadDb, 0.0213, accuracy: 0.01)
+        XCTAssertFalse(SpeechEnhancer.needed(a))
+        let b = SpeechEnhancer.measure(fluctuating())
+        XCTAssertEqual(b.snrDb, 13.5798, accuracy: 0.01)
+        XCTAssertEqual(b.spreadDb, 7.7228, accuracy: 0.01)
+        XCTAssertTrue(SpeechEnhancer.needed(b))
+        XCTAssertEqual(SpeechEnhancer.measure([Float](repeating: 0, count: 1000)).snrDb, 99)
+        XCTAssertFalse(SpeechEnhancer.needed(.init(15, 1)))
+        XCTAssertTrue(SpeechEnhancer.needed(.init(16, 6)))
+    }
+
+    func testBloecke() {
+        let n = 16000 * 75
+        let x = (0..<n).map { Float(0.05 * sin(2 * Double.pi * Double($0) * 200 / 16000)) }
+        let g = Align.gain(x)
+        let expected = Align.amplify(x[...], g >= 0.9 && g <= 1.1 ? 1 : g)
+        var calls = 0
+        let out = SpeechEnhancer.enhance(x, denoise: { calls += 1; return $0 })!
+        XCTAssertEqual(calls, 3)
+        XCTAssertEqual(out.count, n)
+        var worst: Float = 0
+        for i in 0..<n { worst = max(worst, abs(out[i] - expected[i])) }
+        XCTAssertLessThan(worst, 1e-5)
+        var blocks = 0
+        XCTAssertNil(SpeechEnhancer.enhance(Array(x.prefix(16000 * 70)), denoise: { blocks += 1; return $0 }, progress: { _ in false }))
+        XCTAssertEqual(blocks, 1)
+    }
+}

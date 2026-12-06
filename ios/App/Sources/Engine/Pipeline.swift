@@ -12,6 +12,8 @@ final class Pipeline: @unchecked Sendable {
         var openTasks: [OpenTask]
         var set: ModelSet
         var summaryOnly: Bool
+        /// Zusatzpaket „Fachbegriffe genauer“ geladen und das iPhone hat genug Arbeitsspeicher
+        var fach: Bool = false
     }
 
     struct Output {
@@ -71,16 +73,29 @@ final class Pipeline: @unchecked Sendable {
         let count = (chunks.map { $0.speaker }.max() ?? 0) + 1
         let speakers = (0..<count).map { Speaker(id: $0, name: "Person \($0 + 1)") }
 
-        let rec = try ParakeetRecognizer(dir: AppPaths.models)
-        let wins = Align.parakeetWindows(samples, chunks, "de")
         var g = Align.gain(samples)
         if g >= 0.9 && g <= 1.1 { g = 1.0 }
+        // Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf; Sprechererkennung bleibt beim Original)
+        var asr = samples
+        var ga = g
+        if ModelCatalog.enhancerReady && SpeechEnhancer.needed(SpeechEnhancer.measure(samples)) {
+            progress(0.25, "Verbessere Sprache bei Lärm …", nil)
+            if let den = try? Denoiser(model: ModelCatalog.path(ModelCatalog.enhancer.name)),
+               let y = SpeechEnhancer.enhance(samples, denoise: { den.run($0) }, progress: { f in
+                   progress(0.25, "Verbessere Sprache bei Lärm … \(Int(100 * f)) %", nil); return !self.isCancelled }) {
+                asr = y
+                ga = 1.0   // schon pegelangeglichen
+            }
+            if isCancelled { throw LlmError.cancelled }
+        }
+        let rec = try ParakeetRecognizer(dir: AppPaths.models)
+        let wins = Align.parakeetWindows(asr, chunks, "de")
         let rate = 16000
-        func piece(_ a: Int, _ b: Int) -> [Float] { g == 1.0 ? Array(samples[a..<b]) : Align.amplify(samples[a..<b], g) }
+        func piece(_ a: Int, _ b: Int) -> [Float] { ga == 1.0 ? Array(asr[a..<b]) : Align.amplify(asr[a..<b], ga) }
         func decode(_ x: [Float], _ off: Double) -> [Align.Word] { rec.decode(x, offset: off) }
         func again(_ fa: Double, _ fb: Double) -> [Align.Word] {
-            let a = min(max(Int(fa * Double(rate)), 0), samples.count)
-            let b = min(max(Int(fb * Double(rate)), a), samples.count)
+            let a = min(max(Int(fa * Double(rate)), 0), asr.count)
+            let b = min(max(Int(fb * Double(rate)), a), asr.count)
             return b - a >= rate / 4 ? Align.recognizeWindow(piece(a, b), Double(a) / Double(rate), decode: decode) : []
         }
         var words: [Align.Word] = []
@@ -122,6 +137,18 @@ final class Pipeline: @unchecked Sendable {
                 s.text = Vocabulary.correct(s.text, own: inp.vocabulary, domain: inp.domain)
                 return s
             }
+        }
+        // Akustische Nachprüfung unsicherer Fachbegriffe (Zusatzpaket, nur deutsche Besprechungen)
+        if inp.fach && !inp.domain.isEmpty && !words.isEmpty {
+            progress(0.98, "Prüfe Fachbegriffe genauer …", nil)
+            let f = FachNachpruefung(own: inp.vocabulary, domain: inp.domain, samples: samples.count,
+                                     clip: { a, b in g == 1.0 ? Array(samples[a..<b]) : Align.amplify(samples[a..<b], g) },
+                                     modell: { try OrtWhisper(dir: AppPaths.models) })
+            if let r = try? f.anwenden(words, segments, progress: { done, total in
+                progress(0.98, "Prüfe Fachbegriffe genauer … \(done) von \(total)", nil); return !self.isCancelled }) {
+                segments = r.segments
+            }
+            if isCancelled { throw LlmError.cancelled }
         }
         let used = Set(segments.map { $0.speakerId })
         if segments.isEmpty { throw LlmError.failed("In der Aufnahme wurde keine Sprache erkannt.") }
@@ -197,7 +224,8 @@ final class Processor: ObservableObject {
                 OpenTask(key: "A\(i + 1)", taskId: x.1.id, meetingId: x.0.id, text: x.1.text, owner: x.1.owner) }
             : []
         let inp = Pipeline.Input(meeting: m, audio: store.audioURL(m), vocabulary: Vocabulary.cleanTerms(s.vocabulary + m.participants),
-                                 domain: s.domain, openTasks: open, set: set, summaryOnly: summaryOnly)
+                                 domain: s.domain, openTasks: open, set: set, summaryOnly: summaryOnly,
+                                 fach: ModelCatalog.fachReady && ModelCatalog.fachSuitable)
         let p = Pipeline()
         pipeline = p
         let bg = UIApplicationShim.beginBackground("Auswertung")
