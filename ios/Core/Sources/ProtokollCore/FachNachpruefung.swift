@@ -8,6 +8,11 @@ public protocol AkustikModell: AnyObject {
 /// Akustische Nachprüfung unsicherer Fachbegriffe (Modellpaket „Fachbegriffe genauer“), wie die Android-App
 /// (engine/FachNachpruefung.kt, ohne Vorlauf): je Satz offene Stellen suchen, Whisper bewertet Original und
 /// Varianten, ein Vorschlag ersetzt die Stelle nur nach FachStellen.entscheide. Nichts wird frei geschrieben.
+/// Whisper ohne Vorgabe, Sprache fest Deutsch: Text eines Ausschnitts (schon angeglichen).
+public protocol FreiErkenner: AnyObject {
+    func erkenne(_ clip: [Float]) -> String
+}
+
 public final class FachNachpruefung {
     public struct Satz: Equatable { public let start: Double; public let end: Double; public let text: String }
 
@@ -25,11 +30,23 @@ public final class FachNachpruefung {
     let clip: (Int, Int) -> [Float]
     let modell: () throws -> AkustikModell
     var model: AkustikModell?
+    let frei: (() throws -> FreiErkenner)?
+    var freiModel: FreiErkenner?
 
     /// `clip(a, b)`: Samples [a, b) mit derselben Verstärkung wie die Spracherkennung; `modell` wird erst bei Bedarf geladen
+    /// `frei`: freie Neuerkennung auf Deutsch für Sätze mit englischen Ausrutschern (nil = aus)
     public init(own: [String], domain: [String], samples: Int, clip: @escaping (Int, Int) -> [Float],
-                modell: @escaping () throws -> AkustikModell) {
-        self.own = own; self.domain = domain; self.samples = samples; self.clip = clip; self.modell = modell
+                frei: (() throws -> FreiErkenner)? = nil, modell: @escaping () throws -> AkustikModell) {
+        self.own = own; self.domain = domain; self.samples = samples; self.clip = clip; self.frei = frei; self.modell = modell
+    }
+
+    /// Englisch-Ausrutscher: deutsche Neuerkennung, wenn sie gewinnt (FachStellen.waehleDrift), sonst nil
+    func drift(_ korr: String, _ a: Int, _ b: Int) -> String? {
+        guard let f = frei, FachStellen.englisch(korr) > 0 else { return nil }
+        let m: FreiErkenner
+        if let x = freiModel { m = x } else { guard let x = try? f() else { return nil }; freiModel = x; m = x }
+        let wk = Vocabulary.correct(m.erkenne(clip(a, b)), own: own, domain: domain)
+        return FachStellen.waehleDrift(korr, wk, domain: domain) ? wk : nil
     }
 
     func pruefe(_ korr: String, _ a: Int, _ b: Int) throws -> String? {
@@ -72,6 +89,11 @@ public final class FachNachpruefung {
             if !progress(n, todo.count) { break }
             guard let r = bounds(sl, i) else { continue }
             let korr = Vocabulary.correct(sl[i].text, own: own, domain: domain)
+            if let d = drift(korr, r.0, r.1) {
+                geprueft += 1
+                neu.append((i, korr, d))
+                continue
+            }
             guard let res = try pruefe(korr, r.0, r.1) else { continue }
             geprueft += 1
             if res != korr { neu.append((i, korr, res)) }

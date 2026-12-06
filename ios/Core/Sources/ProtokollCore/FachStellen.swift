@@ -204,6 +204,26 @@ public enum FachStellen {
     /// Wie Pythons round(x, 3): printf rundet den exakten Binärwert
     static func round3(_ x: Double) -> Double { Double(String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), x))! }
 
+    /// Parakeet rutscht bei Hall/leisen Stellen manchmal ins Englische („How 1000 Euro“). Eindeutig englische Wörter,
+    /// wortgleich mit FachStellen.ENGLISCH (Android) und fach_zweitdurchgang.ENGLISCH (PC).
+    public static let ENGLISCH: Set<String> = Set(("the to of and for you your i i'm i'll it's got get how what is are were with this " +
+        "that these those there they them we our my me be been being have has had does did would could should please " +
+        "thanks thank exactly yes yeah well right because about which who where when why from into just very really " +
+        "documentation").split(separator: " ").map(String.init))
+    static let enWort = Re("[A-Za-z']+")
+
+    /// Anzahl eindeutig englischer Wörter (für deutsche Besprechungen)
+    public static func englisch(_ text: String) -> Int { enWort.findall(text).filter { ENGLISCH.contains($0.lowercased()) }.count }
+
+    /// Englisch-Ausrutscher: die deutsche Neuerkennung `frei` ersetzt den Satz, wenn sie weniger englische Wörter hat,
+    /// etwa gleich lang ist und kein Branchenbegriff des Satzes verloren geht.
+    public static func waehleDrift(_ korr: String, _ frei: String, domain: [String]) -> Bool {
+        if frei.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || englisch(frei) >= englisch(korr) { return false }
+        let nw = wordRe.finditer(frei).count, np = wordRe.finditer(korr).count
+        if nw == 0 || nw < np / 2 - 1 || nw > 2 * np + 3 { return false }
+        return domain.filter { gefunden($0, korr) }.allSatisfy { gefunden($0, frei) }
+    }
+
     public static func zuPruefen(_ stellen: [Stelle]) -> Bool { stellen.contains { s in s.vorschlaege.contains { $0.score >= SCHWELLE } } }
 
     public static func varianten(_ text: String, _ stellen: [Stelle], min: Double = SCHWELLE, domain: [String]? = nil) -> [Variante] {
