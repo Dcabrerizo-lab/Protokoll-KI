@@ -1,0 +1,19 @@
+name: Store-Werkzeug (apksigner)
+# Einmalig: stellt apksigner aus den Android build-tools bereit (zum Signieren mit dem Upload-Schlüssel außerhalb von GitHub).
+on:
+  push:
+    branches: [claude/project-thread-0oamd4]
+    paths: [".github/workflows/store-werkzeug.yml"]
+permissions:
+  contents: write
+jobs:
+  tool:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0" > /dev/null
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" .
+          gh release delete store-werkzeug -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create store-werkzeug apksigner.jar -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "Store-Werkzeug (intern)" --notes "apksigner aus build-tools 36.0.0"
