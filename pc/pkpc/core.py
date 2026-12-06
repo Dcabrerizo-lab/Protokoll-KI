@@ -801,6 +801,9 @@ class Processor:
                 segs = [type(g)(g.speaker_id, g.start, g.end, t) for g, t in zip(segs, texts)]
         self._timing(mid, **timing)
         used = {g.speaker_id for g in segs}
+        # unbenannte Sprecher mit Namen aus dem Gespräch („Mein Name ist …“, „Frau Schmidt, …?“), wie die App
+        from . import sprechernamen
+        speakers = sprechernamen.name_speakers(segs, speakers, list(m.participants), lang, m.is_note)
         self.lib.update(mid, lambda x: x.copy(segments=segs, speakers=[p for p in speakers if p.id in used]))
         if not segs:
             raise RuntimeError("In der Aufnahme wurde keine Sprache erkannt.")

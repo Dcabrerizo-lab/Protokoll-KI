@@ -38,7 +38,7 @@ Abkürzungen: *Unit* = `app/src/test` (JVM, in build.yml) · *Gerät* = `app/src
 | Live-Mitschrift, Live-Sprecher, Untertitel | A | T | E2E edge.sh „Live“, live_long.sh (30 min); Gerät LiveTranscriptUiTest, `liveTranscript_duringRecording_reusedWindows…`; Unit LiveWordsTest, LiveSpeakersTest | |
 | Live-Fenster nach Abschuss weiterverwenden | A | – | E2E edge.sh „Live/Abschuss“ | stabilisiert (s. 4.2) |
 | Transkript (Deutsch, Parakeet) | A | A | E2E scenarios.sh (Stichwörter, Reihenfolge, keine Dopplungen); Gerät ModelPipelineTest; PC test_parakeet | |
-| Sprecher erkennen, zuordnen, Stimmprofile | A | A | E2E check.py (Sprecherzahl); Unit SpeakerNamingTest, SpeakerLinkerTest, VoiceMathTest; Gerät `voiceProfiles_*` | |
+| Sprecher erkennen, zuordnen, Stimmprofile | A | A | E2E check.py (Sprecherzahl); Unit SpeakerNamingTest, SpeakerNamingParityTest (PC: test_sprechernamen.py), SpeakerLinkerTest, VoiceMathTest; Gerät `voiceProfiles_*` | |
 | Protokollarten (Wort-/Ergebnisprotokoll, Vorlagen Verein/Fall/Übergabe …) | A | A | E2E scenarios A/B (je Vorlage); Unit ProtocolGeneratorTest, TemplatePacksTest, CustomTemplatesTest; Gerät UiFlowTest `meeting_templateChip…`, `settings_customTemplate…`; PC test_templates, test_org_templates | |
 | Aufgaben (Verantwortliche, Fristen, Folgesitzung erledigt) | A | A | E2E check.py („Aufgabe für X zugeordnet“, erledigte Aufgaben aus Vorsitzung); Unit DateResolverTest, KomfortLogicTest; Gerät UiFlowTest `tasks_*`; PC test_context | |
 | Fachbegriffe, „Fachbegriffe genauer“ | A | A | E2E „Fachbegriffe · Lange Besprechung“; Gerät `processingService_fachbegriffeGenauer…`; Unit Fach*Test, VocabularyTest; PC test_fach*, `pc.yml` E2E mit Zusatzpaket | |
