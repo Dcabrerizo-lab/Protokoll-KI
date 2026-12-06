@@ -127,6 +127,39 @@ final class FachNachpruefungTests: XCTestCase {
         XCTAssertEqual(r.geaendert, 1)
         XCTAssertEqual(fake.calls, 2)   // mit Prompt und Gegenprobe ohne Prompt
     }
+
+    final class Frei: FreiErkenner {
+        var calls = 0
+        func erkenne(_ clip: [Float]) -> String { calls += 1; return "1000 Euro finde ich zu hoch." }
+    }
+
+    func testEnglischeAusrutscher() {
+        XCTAssertEqual(FachStellen.englisch("I got for Dienst to Wohnbereich."), 4)
+        XCTAssertEqual(FachStellen.englisch("Das Team nutzt die Software im Meeting, okay? Was hat er gesagt, so in etwa."), 0)
+        XCTAssertEqual(FachStellen.englisch("Am Do. treffen wir uns."), 0)
+        let d = ["Probezeit"]
+        XCTAssertTrue(FachStellen.waehleDrift("How 1000 Euro finde ich zu.", "1000 Euro finde ich zu hoch.", domain: d))
+        XCTAssertFalse(FachStellen.waehleDrift("How the Probezeit.", "Wie die Zeit.", domain: d))
+        XCTAssertFalse(FachStellen.waehleDrift("How 1000 Euro finde ich zu.", "", domain: d))
+        XCTAssertFalse(FachStellen.waehleDrift("Exactly.", "Genau, das haben wir gestern lange besprochen und beschlossen.", domain: d))
+    }
+
+    func testAblaufEnglischerAusrutscher() throws {
+        let words = [Align.Word("How", 0, 0.4), Align.Word("1000", 0.5, 0.9), Align.Word("Euro", 1, 1.4), Align.Word("finde", 1.5, 1.9),
+                     Align.Word("ich", 2, 2.4), Align.Word("zu.", 2.5, 2.9), Align.Word("Wir", 4, 4.4), Align.Word("treffen", 4.5, 4.9),
+                     Align.Word("uns", 5, 5.4), Align.Word("morgen.", 5.5, 5.9)]
+        let segs = [Segment(speakerId: 0, start: 0, end: 2.9, text: "How 1000 Euro finde ich zu."),
+                    Segment(speakerId: 1, start: 4, end: 5.9, text: "Wir treffen uns morgen.")]
+        let frei = Frei()
+        var geladen = 0
+        let f = FachNachpruefung(own: [], domain: ["Probezeit"], samples: 16000 * 7, clip: { a, b in [Float](repeating: 0.01, count: b - a) },
+                                 frei: { geladen += 1; return frei }, modell: { Fake() })
+        let r = try f.anwenden(words, segs)
+        XCTAssertEqual(r.segments[0].text, "1000 Euro finde ich zu hoch.")
+        XCTAssertEqual(r.segments[1].text, "Wir treffen uns morgen.")
+        XCTAssertEqual(geladen, 1)
+        XCTAssertEqual(frei.calls, 1)
+    }
 }
 
 final class SpeechEnhancerTests: XCTestCase {

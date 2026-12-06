@@ -1,0 +1,693 @@
+[
+ {
+  "segments": [
+   [
+    0,
+    "Guten Morgen, mein Name ist Anna Becker, ich leite heute die Runde."
+   ],
+   [
+    0,
+    "Frau Schmidt, wie war das Wochenende auf Station?"
+   ],
+   [
+    1,
+    "Ruhig, bis auf den Sturz am Sonntag."
+   ],
+   [
+    0,
+    "Danke. Herr Yilmaz, haben Sie den Arzt erreicht?"
+   ],
+   [
+    2,
+    "Ja, der kommt morgen."
+   ],
+   [
+    1,
+    "Danke, Herr Yilmaz."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Anna Becker",
+   "1": "Frau Schmidt",
+   "2": "Herr Yilmaz"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Schmidt, wie sehen Sie das?"
+   ],
+   [
+    1,
+    "Ich bin dafür."
+   ],
+   [
+    0,
+    "Gut. Und Sie, Frau Schmidt? Noch Einwände?"
+   ],
+   [
+    1,
+    "Nein."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Frau Schmidt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Schmidt, wie sehen Sie das?"
+   ],
+   [
+    1,
+    "Ich bin dafür."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Frau Schmidt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Schmidt, wie sehen Sie das?"
+   ],
+   [
+    1,
+    "Ich bin dafür."
+   ],
+   [
+    0,
+    "Danke, Schmidt."
+   ]
+  ],
+  "participants": [
+   "Petra Schmidt"
+  ],
+  "out": {
+   "1": "Petra Schmidt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ich bin Herr Kaiser."
+   ],
+   [
+    1,
+    "Herr Kaiser, schön, dass Sie da sind."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Herr Kaiser"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ich bin Meinung, dass wir warten."
+   ],
+   [
+    0,
+    "Ich bin Pflegekraft hier."
+   ],
+   [
+    0,
+    "Ich bin der Meinung, dass wir warten."
+   ],
+   [
+    0,
+    "Ich bin die Teamleitung."
+   ],
+   [
+    0,
+    "Ich bin die Neue."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Hat Frau Krüger ihre Tabletten genommen?"
+   ],
+   [
+    1,
+    "Ja, heute früh."
+   ],
+   [
+    0,
+    "Hat Frau Krüger auch gegessen?"
+   ],
+   [
+    1,
+    "Ja."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Hallo zusammen, ich bin die Sabine und moderiere heute."
+   ],
+   [
+    0,
+    "Tobias, wie war die Woche in der Wohngruppe?"
+   ],
+   [
+    1,
+    "Ruhig, also gut."
+   ],
+   [
+    0,
+    "Und Merve, wie sieht es bei dir aus?"
+   ],
+   [
+    2,
+    "Wir hatten einen Ausraster."
+   ],
+   [
+    0,
+    "Danke, Merve. Was meinst du, Tobias?"
+   ],
+   [
+    1,
+    "Ich würde das Jugendamt informieren."
+   ],
+   [
+    2,
+    "Also, ich finde das gut, Tobias."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Sabine",
+   "1": "Tobias",
+   "2": "Merve"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ich bin Anna Becker von der Station."
+   ],
+   [
+    1,
+    "Anna, kannst du den Plan machen?"
+   ],
+   [
+    0,
+    "Ja."
+   ],
+   [
+    1,
+    "Und Anna, wer macht die Liste?"
+   ],
+   [
+    0,
+    "Ich."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Anna Becker"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Also, wir fangen an."
+   ],
+   [
+    1,
+    "Genau, also los."
+   ],
+   [
+    0,
+    "Gut, dann weiter."
+   ],
+   [
+    1,
+    "Okay, mach."
+   ],
+   [
+    0,
+    "Prima, danke."
+   ],
+   [
+    1,
+    "Prima, gerne."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Moin, wie geht's?"
+   ],
+   [
+    1,
+    "Gut."
+   ],
+   [
+    0,
+    "Moin, alles klar?"
+   ],
+   [
+    1,
+    "Ja."
+   ],
+   [
+    0,
+    "Ach so, moin."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Jonas, wie siehst du das?"
+   ],
+   [
+    1,
+    "Passt."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Lena, machst du das?"
+   ],
+   [
+    1,
+    "Ja."
+   ],
+   [
+    2,
+    "Lena, und die Liste?"
+   ],
+   [
+    1,
+    "Auch."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Lena"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Hier spricht Frau Dr. Nowak aus der Klinik."
+   ],
+   [
+    1,
+    "Herrn Dr. Brandt, haben Sie Fragen?"
+   ],
+   [
+    2,
+    "Nein."
+   ],
+   [
+    1,
+    "Danke, Herr Brandt."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Nowak",
+   "2": "Herr Brandt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ich bin Herr Öztürk."
+   ],
+   [
+    1,
+    "Vielen Dank, Herr Öztürk."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Herr Öztürk"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ich bin Montag Urlaub, ich bin Dienstag Vormittag da."
+   ],
+   [
+    1,
+    "Ich bin Frau Dr. Lorenz."
+   ],
+   [
+    2,
+    "Danke, Frau Lorenz."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Frau Lorenz"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ich bin Pia Kunz."
+   ],
+   [
+    1,
+    "Ich bin Pia Kunz."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Pia Kunz"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Ergebnis, wir machen weiter?"
+   ],
+   [
+    1,
+    "Ja."
+   ],
+   [
+    0,
+    "Ergebnis, so bleibt das?"
+   ],
+   [
+    1,
+    "Ja."
+   ],
+   [
+    0,
+    "Das ist ein Ergebnis."
+   ],
+   [
+    0,
+    "Kinder, wer räumt auf?"
+   ],
+   [
+    1,
+    "Ich."
+   ],
+   [
+    0,
+    "Kinder, und wer spült?"
+   ],
+   [
+    1,
+    "Auch ich."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Quast, zuerst Herr Schuster in Zimmer vier."
+   ],
+   [
+    1,
+    "Soll ich messen?"
+   ],
+   [
+    0,
+    "Ja, bitte um sechzehn Uhr."
+   ],
+   [
+    1,
+    "Alles klar. Danke für die Übergabe, Frau Peters."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Antrag von Herrn Engel, dass alle eine Schulung besuchen."
+   ],
+   [
+    1,
+    "Finde ich gut."
+   ],
+   [
+    0,
+    "Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie den Stand machen?"
+   ],
+   [
+    2,
+    "Ja, mache ich."
+   ],
+   [
+    0,
+    "Herr Vogt, und das Material?"
+   ],
+   [
+    2,
+    "Auch."
+   ],
+   [
+    0,
+    "Danke, Frau Zelig. Herr Brandt, klären Sie das?"
+   ],
+   [
+    3,
+    "Ja."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "3": "Herr Brandt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Der alte Bus ist kaputt."
+   ],
+   [
+    1,
+    "Frau Albers, ich habe zwei Angebote eingeholt."
+   ],
+   [
+    0,
+    "Herr Brandt, schicken Sie mir bitte beide."
+   ],
+   [
+    1,
+    "Mache ich."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Albers",
+   "1": "Herr Brandt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Tini, bitte."
+   ],
+   [
+    1,
+    "Der Plan ist fertig."
+   ],
+   [
+    0,
+    "Danke. Frau Zelig, und bei Ihnen?"
+   ],
+   [
+    2,
+    "Alles gut."
+   ]
+  ],
+  "participants": [
+   "Herr Thiel",
+   "Frau Celik",
+   "Frau Albers"
+  ],
+  "out": {
+   "0": "Frau Albers",
+   "1": "Herr Thiel",
+   "2": "Frau Celik"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Tini, bitte."
+   ],
+   [
+    1,
+    "Der Plan ist fertig."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Herr Tini"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Wir besprechen heute Herrn Krüger aus der Lindenstraße."
+   ],
+   [
+    1,
+    "Frau Schmidt beantragt die Höherstufung."
+   ],
+   [
+    0,
+    "Danke. Frau Lange, holen Sie bitte Angebote ein."
+   ],
+   [
+    2,
+    "Ja, das übernehme ich."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "2": "Frau Lange"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Kaiser, übernehmen Sie das?"
+   ],
+   [
+    1,
+    "Ja."
+   ],
+   [
+    0,
+    "Frau Becker, können Sie das prüfen?"
+   ],
+   [
+    1,
+    "Ja."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Wir besprechen Frau Möller aus Zimmer zwei. Kraus, wie ist der Stand?"
+   ],
+   [
+    1,
+    "Der Dekubitus heilt."
+   ],
+   [
+    2,
+    "Ich habe die Wunde dokumentiert."
+   ],
+   [
+    0,
+    "Frau Lorenz, bestellen Sie bitte die Matratze."
+   ],
+   [
+    2,
+    "Ja, mache ich."
+   ]
+  ],
+  "participants": [
+   "Frau Jansen",
+   "Herr Kraus",
+   "Frau Lorenz"
+  ],
+  "out": {
+   "0": "Frau Jansen",
+   "1": "Herr Kraus",
+   "2": "Frau Lorenz"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Lorenz, bestellen Sie bitte die Matratze."
+   ],
+   [
+    1,
+    "Ja, mache ich."
+   ],
+   [
+    2,
+    "Frau Jansen kommt später."
+   ]
+  ],
+  "participants": [
+   "Frau Jansen",
+   "Frau Lorenz"
+  ],
+  "out": {
+   "1": "Frau Lorenz"
+  }
+ },
+ {
+  "segments": [],
+  "participants": [],
+  "out": {}
+ }
+]

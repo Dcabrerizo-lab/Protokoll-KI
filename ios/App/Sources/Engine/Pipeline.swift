@@ -209,6 +209,7 @@ final class Pipeline: @unchecked Sendable {
             progress(0.98, "Prüfe Fachbegriffe genauer …", nil)
             let f = FachNachpruefung(own: inp.vocabulary, domain: inp.domain, samples: samples.count,
                                      clip: { a, b in g == 1.0 ? Array(samples[a..<b]) : Align.amplify(samples[a..<b], g) },
+                                     frei: { try WhisperRecognizer(dir: AppPaths.models, language: "de") },
                                      modell: { try OrtWhisper(dir: AppPaths.models) })
             if let r = try? f.anwenden(words, segments, progress: { done, total in
                 progress(0.98, "Prüfe Fachbegriffe genauer … \(done) von \(total)", nil); return !self.isCancelled }) {
@@ -218,7 +219,10 @@ final class Pipeline: @unchecked Sendable {
         }
         let used = Set(segments.map { $0.speakerId })
         if segments.isEmpty { throw LlmError.failed("In der Aufnahme wurde keine Sprache erkannt.") }
-        return (segments, speakers.filter { used.contains($0.id) }, duration)
+        // Sprecher aus dem Gespräch benennen (Vorstellung, Anrede, Teilnehmerliste), wie Android/PC; nur Deutsch
+        var named = speakers
+        if german { named = SpeakerNaming.nameSpeakers(segments, speakers, participants: inp.meeting.participants, note: inp.meeting.isNote) }
+        return (segments, named.filter { used.contains($0.id) }, duration)
     }
 
     // MARK: Protokoll

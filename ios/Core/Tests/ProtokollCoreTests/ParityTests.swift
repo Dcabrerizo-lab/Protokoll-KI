@@ -319,4 +319,21 @@ final class ParityTests: XCTestCase {
         XCTAssertThrowsError(try TeamInvite.parse("https://example.com/foo#t=x"))
         XCTAssertThrowsError(try TeamInvite.parse("protokollki://team?t=0123456789abcdef&c=X"))
     }
+
+    // MARK: Sprecher automatisch benennen (pc/tools/make_sprechernamen_golden.py)
+
+    func testSpeakerNaming() throws {
+        let cases = arr(try fixture("sprechernamen_paritaet"))
+        XCTAssertGreaterThan(cases.count, 10)
+        for c in cases {
+            let segs = arr(c["segments"]).map { p -> Segment in
+                let a = p.arrayValue ?? []
+                return Segment(speakerId: int(a[0]), start: 0, end: 0, text: str(a[1]))
+            }
+            let got = SpeakerNaming.guess(segs, participants: strs(c["participants"]))
+            var want: [Int: String] = [:]
+            for (k, v) in c["out"]?.objectValue ?? [:] { want[Int(k) ?? -1] = str(v) }
+            XCTAssertEqual(got, want, segs.map { "\($0.speakerId): \($0.text)" }.joined(separator: " | "))
+        }
+    }
 }

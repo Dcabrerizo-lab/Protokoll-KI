@@ -203,7 +203,7 @@ final class LanguageIdentifier {
 }
 
 /// Whisper small für Sprachen, die Parakeet nicht kennt (z. B. Türkisch, Arabisch), wie Android das Sprachpaket
-final class WhisperRecognizer {
+final class WhisperRecognizer: FreiErkenner {
     private let rec: OpaquePointer
 
     init(dir: URL, language: String, prefix: String = ModelCatalog.fachPrefix) throws {
@@ -227,6 +227,12 @@ final class WhisperRecognizer {
     deinit { SherpaOnnxDestroyOfflineRecognizer(rec) }
 
     /// Text eines Ausschnitts (höchstens 30 s je Aufruf)
+    /// Freie Neuerkennung (FachNachpruefung): bereinigt, typische Whisper-Erfindungen verworfen
+    func erkenne(_ samples: [Float]) -> String {
+        let t = Align.clean(text(samples))
+        return t.isEmpty || Align.isHallucination(t, samples.count) ? "" : t
+    }
+
     func text(_ samples: [Float]) -> String {
         guard !samples.isEmpty, let st = SherpaOnnxCreateOfflineStream(rec) else { return "" }
         defer { SherpaOnnxDestroyOfflineStream(st) }

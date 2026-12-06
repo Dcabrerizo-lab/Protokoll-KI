@@ -94,5 +94,8 @@ def golden() -> list:
 
 
 if __name__ == "__main__":
-    OUT.write_text(json.dumps(golden(), ensure_ascii=False, indent=1) + "\n", "utf-8")
-    print(OUT)
+    text = json.dumps(golden(), ensure_ascii=False, indent=1) + "\n"
+    # dieselben Fälle auch für die iPhone-Fassung (ios/Core, ParityTests.testSpeakerNaming)
+    for out in (OUT, OUT.parents[4] / "ios/Core/Tests/ProtokollCoreTests/Fixtures/sprechernamen_paritaet.json"):
+        out.write_text(text, "utf-8")
+        print(out)
