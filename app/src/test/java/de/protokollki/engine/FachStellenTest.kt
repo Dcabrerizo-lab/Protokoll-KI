@@ -253,4 +253,36 @@ class FachStellenTest {
         assertEquals(0, r.geprueft)
         f.close()
     }
+
+    @Test fun `englische ausrutscher - erkennen und deutsche neuerkennung waehlen`() {
+        assertEquals(4, FachStellen.englisch("I got for Dienst to Wohnbereich."))
+        assertEquals(0, FachStellen.englisch("Das Team nutzt die Software im Meeting, okay? Was hat er gesagt, so in etwa."))
+        assertEquals(0, FachStellen.englisch("Am Do. treffen wir uns."))
+        val d = listOf("Probezeit")
+        assertTrue(FachStellen.waehleDrift("How 1000 Euro finde ich zu.", "1000 Euro finde ich zu hoch.", d))
+        assertFalse(FachStellen.waehleDrift("How the Probezeit.", "Wie die Zeit.", d))          // Begriff ginge verloren
+        assertFalse(FachStellen.waehleDrift("How 1000 Euro finde ich zu.", "", d))
+        assertFalse(FachStellen.waehleDrift("Exactly.", "Genau, das haben wir gestern lange besprochen und beschlossen.", d))
+    }
+
+    @Test fun `ablauf - satz mit englischem ausrutscher wird frei auf deutsch neu erkannt`() {
+        val d = dom(Branche.SOZIAL)
+        val ws = words("How" to 0f, "1000" to 0.5f, "Euro" to 1f, "finde" to 1.5f, "ich" to 2f, "zu." to 2.5f,
+            "Wir" to 4f, "treffen" to 4.5f, "uns" to 5f, "morgen." to 5.5f)
+        val segs = listOf(Segment(0, 0f, 2.9f, "How 1000 Euro finde ich zu."), Segment(1, 4f, 5.9f, "Wir treffen uns morgen."))
+        var geladen = 0
+        var geschlossen = false
+        val frei = object : FachNachpruefung.FreiErkenner {
+            override fun text(clip: FloatArray) = "1000 Euro finde ich zu hoch."
+            override fun close() { geschlossen = true }
+        }
+        val f = FachNachpruefung(d, emptyList(), FloatAudio(FloatArray(16000 * 7) { 0.01f }), 1f,
+            frei = { geladen++; frei }) { Fake("x") }
+        val r = f.anwenden(ws, segs)
+        assertEquals("1000 Euro finde ich zu hoch.", r.segments[0].text)
+        assertEquals("Wir treffen uns morgen.", r.segments[1].text)
+        assertEquals(1, geladen)
+        f.close()
+        assertTrue(geschlossen)
+    }
 }

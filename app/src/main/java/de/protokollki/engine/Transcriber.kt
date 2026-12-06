@@ -642,3 +642,40 @@ class DiarizationCallback(private val onProgress: (Float) -> Boolean) : (Int, In
     override fun invoke(done: Int, total: Int, arg: Long): Int =
         if (onProgress(if (total > 0) done.toFloat() / total else 0f)) 0 else 1
 }
+
+/**
+ * Freie Whisper-Erkennung eines Ausschnitts mit fest eingestellter Sprache (sherpa-onnx, Modelldateien
+ * „<prefix>-encoder.int8.onnx“ usw.), für die Neuerkennung von Sätzen mit englischen Ausrutschern
+ * ([FachNachpruefung.FreiErkenner]). Wird erst beim ersten Satz geladen.
+ */
+class FreiWhisper(prefix: String, threads: Int, language: String = "de") : FachNachpruefung.FreiErkenner {
+    private val recognizer = OfflineRecognizer(config = OfflineRecognizerConfig(
+        modelConfig = OfflineModelConfig(
+            whisper = OfflineWhisperModelConfig(
+                encoder = ModelManager.file("$prefix-encoder.int8.onnx").absolutePath,
+                decoder = ModelManager.file("$prefix-decoder.int8.onnx").absolutePath,
+                language = language,
+                task = "transcribe",
+                tailPaddings = 1000,
+            ),
+            tokens = ModelManager.file("$prefix-tokens.txt").absolutePath,
+            numThreads = threads,
+            modelType = "whisper",
+        ),
+        decodingMethod = "greedy_search",
+    ))
+
+    override fun text(clip: FloatArray): String {
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(clip, 16000)
+            recognizer.decode(stream)
+            val t = TextCleanup.clean(recognizer.getResult(stream).text)
+            return if (t.isEmpty() || TextCleanup.isHallucination(t, clip.size)) "" else t
+        } finally {
+            stream.release()
+        }
+    }
+
+    override fun close() = recognizer.release()
+}

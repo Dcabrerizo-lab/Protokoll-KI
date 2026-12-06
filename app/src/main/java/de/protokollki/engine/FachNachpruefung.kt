@@ -24,8 +24,29 @@ class FachNachpruefung(
     private val own: List<String>,
     private val audio: Audio16k,
     private val gain: Float,
+    /** Freie Neuerkennung auf Deutsch (Whisper) für Sätze mit englischen Ausrutschern; null = aus. */
+    private val frei: (() -> FreiErkenner)? = null,
     private val modell: () -> AkustikModell,
 ) : Closeable {
+
+    /** Whisper ohne Vorgabe, Sprache fest Deutsch: Text eines Ausschnitts (schon angeglichen). */
+    interface FreiErkenner : Closeable {
+        fun text(clip: FloatArray): String
+    }
+
+    private var freiModel: FreiErkenner? = null
+
+    /** Englisch-Ausrutscher: deutsche Neuerkennung, wenn sie gewinnt ([FachStellen.waehleDrift]), sonst null. */
+    private fun drift(korr: String, a: Int, b: Int): String? {
+        val f = frei ?: return null
+        if (FachStellen.englisch(korr) == 0) return null
+        val clip = AudioLevel.applyGain(audio.floats(a, b), gain)
+        val w = runCatching {
+            synchronized(lock) { (freiModel ?: f().also { freiModel = it }).text(clip) }
+        }.getOrElse { return null }
+        val wk = Vocabulary.correct(w, own, domain)
+        return if (FachStellen.waehleDrift(korr, wk, domain)) wk else null
+    }
 
     /** Ein Satz: Zeitspanne seiner Wörter, Rohtext und Index des ersten/letzten Worts. */
     data class Satz(val start: Float, val end: Float, val text: String, val first: Int, val last: Int)
@@ -143,6 +164,12 @@ class FachNachpruefung(
             if (!onProgress(n, todo.size)) break
             val r = bounds(sl, i) ?: continue
             val korr = Vocabulary.correct(sl[i].text, own, domain)
+            val d = drift(korr, r.first, r.last + 1)
+            if (d != null) {
+                geprueft++
+                neu[i] = korr to d
+                continue
+            }
             val hit = cache.containsKey("${r.first}:${r.last + 1}:$korr")
             val res = pruefe(korr, r.first, r.last + 1) ?: continue
             geprueft++
@@ -172,6 +199,8 @@ class FachNachpruefung(
         synchronized(lock) {
             model?.close()
             model = null
+            runCatching { freiModel?.close() }
+            freiModel = null
         }
     }
 
