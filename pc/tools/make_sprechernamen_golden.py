@@ -1,0 +1,72 @@
+"""Erzeugt app/src/test/resources/sprechernamen_paritaet.json: Sprecher automatisch benennen
+(sprechernamen.py / SpeakerNaming.kt). App-Unit-Test SpeakerNamingParityTest und pc/tests/test_sprechernamen.py
+vergleichen ihre Ausgabe mit dieser Datei. Nur nach einer gewollten Änderung neu erzeugen:
+    cd pc && python3 tools/make_sprechernamen_golden.py
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pkpc import sprechernamen as SN  # noqa: E402
+from pkpc.model import Segment  # noqa: E402
+
+OUT = Path(__file__).resolve().parents[2] / "app/src/test/resources/sprechernamen_paritaet.json"
+
+CASES = [
+    ([(0, "Guten Morgen, mein Name ist Anna Becker, ich leite heute die Runde."),
+      (0, "Frau Schmidt, wie war das Wochenende auf Station?"), (1, "Ruhig, bis auf den Sturz am Sonntag."),
+      (0, "Danke. Herr Yilmaz, haben Sie den Arzt erreicht?"), (2, "Ja, der kommt morgen."),
+      (1, "Danke, Herr Yilmaz.")], []),
+    ([(0, "Frau Schmidt, wie sehen Sie das?"), (1, "Ich bin dafür."),
+      (0, "Gut. Und Sie, Frau Schmidt? Noch Einwände?"), (1, "Nein.")], []),
+    ([(0, "Frau Schmidt, wie sehen Sie das?"), (1, "Ich bin dafür.")], []),
+    ([(0, "Schmidt, wie sehen Sie das?"), (1, "Ich bin dafür."), (0, "Danke, Schmidt.")], ["Petra Schmidt"]),
+    ([(0, "Ich bin Herr Kaiser."), (1, "Herr Kaiser, schön, dass Sie da sind."), (0, "Danke.")], []),
+    ([(0, "Ich bin Meinung, dass wir warten."), (0, "Ich bin Pflegekraft hier."),
+      (0, "Ich bin der Meinung, dass wir warten."), (0, "Ich bin die Teamleitung."), (0, "Ich bin die Neue.")], []),
+    ([(0, "Hat Frau Krüger ihre Tabletten genommen?"), (1, "Ja, heute früh."),
+      (0, "Hat Frau Krüger auch gegessen?"), (1, "Ja.")], []),
+    # Duzen im Team, ohne Teilnehmerliste
+    ([(0, "Hallo zusammen, ich bin die Sabine und moderiere heute."),
+      (0, "Tobias, wie war die Woche in der Wohngruppe?"), (1, "Ruhig, also gut."),
+      (0, "Und Merve, wie sieht es bei dir aus?"), (2, "Wir hatten einen Ausraster."),
+      (0, "Danke, Merve. Was meinst du, Tobias?"), (1, "Ich würde das Jugendamt informieren."),
+      (2, "Also, ich finde das gut, Tobias.")], []),
+    ([(0, "Ich bin Anna Becker von der Station."), (1, "Anna, kannst du den Plan machen?"), (0, "Ja."),
+      (1, "Und Anna, wer macht die Liste?"), (0, "Ich.")], []),
+    # Satzanfänge mit Komma sind keine Namen, auch wenn sie oft fallen
+    ([(0, "Also, wir fangen an."), (1, "Genau, also los."), (0, "Gut, dann weiter."), (1, "Okay, mach."),
+      (0, "Prima, danke."), (1, "Prima, gerne.")], []),
+    ([(0, "Moin, wie geht's?"), (1, "Gut."), (0, "Moin, alles klar?"), (1, "Ja."), (0, "Ach so, moin.")], []),
+    # ein Vorname nur einmal als Anrede: zu wenig Hinweise
+    ([(0, "Jonas, wie siehst du das?"), (1, "Passt.")], []),
+    # wer den Vornamen anspricht, ist es nicht
+    ([(0, "Lena, machst du das?"), (1, "Ja."), (2, "Lena, und die Liste?"), (1, "Auch.")], []),
+    ([(0, "Hier spricht Frau Dr. Nowak aus der Klinik."), (1, "Herrn Dr. Brandt, haben Sie Fragen?"),
+      (2, "Nein."), (1, "Danke, Herr Brandt.")], []),
+    ([(0, "Ich bin Herr Öztürk."), (1, "Vielen Dank, Herr Öztürk.")], []),
+    ([(0, "Ich bin Montag Urlaub, ich bin Dienstag Vormittag da."), (1, "Ich bin Frau Dr. Lorenz."),
+      (2, "Danke, Frau Lorenz.")], []),
+    ([(0, "Ich bin Pia Kunz."), (1, "Ich bin Pia Kunz.")], []),
+    # Nomen mit Artikel und typische Sammelanreden sind keine Namen
+    ([(0, "Ergebnis, wir machen weiter?"), (1, "Ja."), (0, "Ergebnis, so bleibt das?"), (1, "Ja."),
+      (0, "Das ist ein Ergebnis."), (0, "Kinder, wer räumt auf?"), (1, "Ich."), (0, "Kinder, und wer spült?"),
+      (1, "Auch ich.")], []),
+    ([], []),
+]
+
+
+def golden() -> list:
+    out = []
+    for segs, parts in CASES:
+        res = SN.guess([Segment(s, 0.0, 1.0, t) for s, t in segs], parts)
+        out.append({"segments": [[s, t] for s, t in segs], "participants": parts,
+                    "out": {str(k): v for k, v in sorted(res.items())}})
+    return out
+
+
+if __name__ == "__main__":
+    OUT.write_text(json.dumps(golden(), ensure_ascii=False, indent=1) + "\n", "utf-8")
+    print(OUT)

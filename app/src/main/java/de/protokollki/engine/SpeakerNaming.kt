@@ -3,58 +3,113 @@ package de.protokollki.engine
 import de.protokollki.data.Segment
 
 /**
- * Benennt Sprecher automatisch aus dem Gespräch, ohne dass jemand „Person 1“ von Hand umbenennen muss:
- *  - Selbstvorstellung: „Mein Name ist Anna Becker“, „Ich heiße …“, „Hier spricht Frau Schmidt“,
- *    „Ich bin Herr Yilmaz“ (stark),
- *  - Anrede: „Frau Schmidt, wie sehen Sie das?“ → die nächste andere Stimme ist vermutlich Frau Schmidt;
- *    „Danke, Herr Kaiser.“ → die vorige andere Stimme war vermutlich Herr Kaiser (schwach).
+ * Benennt Sprecher automatisch aus dem Gespräch, ohne dass jemand „Person 1“ von Hand umbenennen muss
+ * (wortgleich mit pc/pkpc/sprechernamen.py, Prüfung über sprechernamen_paritaet.json):
+ *  - Selbstvorstellung (stark): „Mein Name ist Anna Becker“, „Ich heiße …“, „Hier spricht Frau Schmidt“,
+ *    „Ich bin Herr Yilmaz“, „Ich bin Anna Becker“ (Vor- und Nachname), „Ich bin die Anna“ (Duzen im Team),
+ *  - Anrede (schwach): „Frau Schmidt, wie sehen Sie das?“ → die nächste andere Stimme ist vermutlich Frau Schmidt;
+ *    „Danke, Herr Kaiser.“ → die vorige andere Stimme war vermutlich Herr Kaiser. Ohne Teilnehmerliste auch mit
+ *    Vornamen („Anna, was meinst du?“), wenn derselbe Vorname mindestens zweimal so fällt und das Wort im
+ *    Gespräch nie kleingeschrieben vorkommt („Also, …“ ist kein Name) und nie mit Artikel („das Ergebnis“).
  * Wer einen Namen ausspricht, ist selbst nicht diese Person. Ein Name wird nur vergeben, wenn die
  * Hinweise eindeutig sind (lieber „Person 2“ als ein falscher Name). Reine Logik, ohne android.*.
  */
 object SpeakerNaming {
+    private const val L = "A-Za-zÄÖÜäöüß"
+    private const val B = "(?<![$L])"
     private const val NAME = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
-    private val TITLED = Regex("\\b(Frau|Herr|Herrn|Dr\\.|Doktor)\\s+(?:Dr\\.\\s+)?($NAME)")
+    private val TITLED = Regex("$B(Frau|Herrn|Herr|Dr\\.|Doktor)\\s+(?:Dr\\.\\s+)?($NAME)")
     private val INTRO_STRONG = Regex(
-        "\\b(?:[Mm]ein Name ist|[Ii]ch heiße|[Hh]ier spricht)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)?($NAME(?:\\s+$NAME)?)")
-    private val INTRO_BIN = Regex("\\b[Ii]ch bin (?:(Frau|Herr|Dr\\.)\\s+)?($NAME(?:\\s+$NAME)?)")
-    private val THANKS = Regex("^\\W*(?:[Dd]anke(?: schön)?|[Vv]ielen Dank|[Gg]enau|[Rr]ichtig|[Ss]uper),?\\s+(?:(Frau|Herr|Herrn)\\s+)?($NAME)\\b")
+        "$B(?:[Mm]ein Name ist|[Ii]ch heiße|[Hh]ier spricht)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*($NAME(?:\\s+$NAME)?)")
+    private val INTRO_BIN = Regex("$B[Ii]ch bin (?:(Frau|Herr|Dr\\.)\\s+)?(?:Dr\\.\\s+)?($NAME(?:\\s+$NAME)?)")
+    private val INTRO_ARTIKEL = Regex("$B[Ii]ch bin (?:die|der) ($NAME)(?![$L])")
+    private val THANKS = Regex("^[^$L]*(?:[Dd]anke(?: schön)?|[Vv]ielen Dank|[Gg]enau|[Rr]ichtig|[Ss]uper),?\\s+" +
+        "(?:(Frau|Herrn|Herr)\\s+)?($NAME)(?![$L])")
+    private val VOC_START = Regex("^[^$L]*(?:(?:[Uu]nd|[Jj]a|[Aa]lso|[Gg]ut|[Oo]kay)\\s+)?($NAME),")
+    private val VOC_END = Regex(",\\s*(?:oder\\s+|und\\s+)?($NAME)\\s*\\?\\s*$")
+    private val WORD = Regex("[$L]+")
+    /** Nomen erkennt man am Artikel („das Ergebnis“, „ein Fakt“); „die Anna“ bleibt erlaubt (Umgangssprache). */
+    private val ARTIKEL = Regex("$B(?:das|des|ein|eine|einen|einem|eines|einer|kein|keine|keinen|unser|unsere|unseren)\\s+" +
+        "([A-ZÄÖÜ][a-zäöüß]+)")
 
-    /** Wörter nach „ich bin“, die kein Name sind (großgeschriebene Nomen am Satzanfang usw.). */
+    /** Wörter, die kein Name sind (großgeschriebene Nomen nach „ich bin …“, Satzanfänge vor einem Komma usw.). */
     private val NOT_NAMES = setOf(
-        "Meinung", "Ansicht", "Auffassung", "Pflegekraft", "Leitung", "Teamleitung", "Leiterin", "Leiter",
+        "Meinung", "Ansicht", "Auffassung", "Überzeugung", "Pflegekraft", "Leitung", "Teamleitung", "Leiterin", "Leiter",
         "Mitglied", "Kassenwart", "Vorsitzende", "Vorsitzender", "Sozialarbeiterin", "Sozialarbeiter",
         "Ärztin", "Arzt", "Praktikantin", "Praktikant", "Ich", "Wir", "Sie", "Die", "Der", "Das", "Und",
         "Also", "Ja", "Nein", "Gut", "Danke", "Okay", "Hallo", "Morgen", "Tag", "Abend",
+        "Neue", "Neuer", "Erste", "Erster", "Letzte", "Letzter", "Einzige", "Vertretung", "Ansprechpartnerin",
+        "Ansprechpartner", "Kollegin", "Kollege", "Kollegen", "Chef", "Chefin", "Protokollantin", "Protokollant",
+        "Genau", "Richtig", "Super", "Prima", "Klar", "Stimmt", "Moment", "Ach", "Achso", "Na", "Naja", "Tja", "Leute",
+        "Alle", "Frage", "Schön", "Toll", "Sorry", "Entschuldigung", "Bitte", "Übrigens", "Dann", "Aber", "Oder",
+        "Sonst", "Doch", "Eben", "Wobei", "Vielleicht", "Natürlich", "Sicher", "Perfekt", "Wunderbar", "Gerne",
+        "Herzlich", "Willkommen", "Liebe", "Lieber", "Punkt", "Thema", "Erstens", "Zweitens", "Drittens", "Kurz",
+        "Ehrlich", "Wirklich", "Insgesamt", "Zusammengefasst", "Jedenfalls", "Trotzdem", "Allerdings", "Außerdem",
+        "Hm", "Äh", "Ähm", "Ok", "Oh", "Mensch", "Gott", "Hey", "Tschüss", "Station", "Team", "Gruppe",
+        "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag", "Wochenende", "Urlaub",
+        "Vormittag", "Nachmittag", "Mittag", "Heute", "Morgens", "Abends", "Hier", "Dort", "Da", "Noch", "Jetzt",
+        "Kinder", "Freunde", "Mädels", "Jungs", "Zusammen", "Damen", "Herren", "Ihr", "Du", "Mama", "Papa", "Schatz",
     )
+    private val NOUN_END = listOf("ung", "heit", "keit", "schaft", "ion", "tät", "nis", "ismus", "kraft", "leitung", "dienst")
+
+    /** Wort kann ein Name sein (kein bekanntes Nomen/Füllwort, keine typische Nomen-Endung). */
+    private fun plausible(w: String) = w !in NOT_NAMES && NOUN_END.none { w.lowercase().endsWith(it) }
 
     fun guess(segments: List<Segment>, participants: List<String> = emptyList()): Map<Int, String> {
-        val known = participants.associateBy { surname(it) }
-        val score = HashMap<Int, HashMap<String, Int>>()
-        val sayers = HashMap<String, MutableSet<Int>>()   // wer welchen Namen ausspricht
+        val known = participants.filter { surname(it).isNotEmpty() }.associateBy { surname(it) }
+        val score = LinkedHashMap<Int, LinkedHashMap<String, Int>>()
+        val sayers = LinkedHashMap<String, MutableSet<Int>>()   // wer welchen Namen ausspricht
+        val titles = HashMap<String, String>()
+        val fullNames = HashMap<String, String>()   // „Anna Becker“ aus einer Selbstvorstellung
         fun vote(spk: Int, raw: String, w: Int) {
             val key = surname(raw)
             if (key.isEmpty() || key in NOT_NAMES) return
-            score.getOrPut(spk) { HashMap() }.merge(key, w, Int::plus)
+            score.getOrPut(spk) { LinkedHashMap() }.merge(key, w, Int::plus)
         }
+        fun say(key: String, spk: Int) { sayers.getOrPut(key) { mutableSetOf() } += spk }
+        fun nextOther(i: Int, spk: Int) = segments.drop(i + 1).firstOrNull { it.speakerId != spk }
+        fun prevOther(i: Int, spk: Int) = segments.take(i).lastOrNull { it.speakerId != spk }
 
-        val titles = HashMap<String, String>()
-        val fullNames = HashMap<String, String>()   // „Anna Becker“ aus einer Selbstvorstellung
-        fun display(key: String, title: String?): String = known[key] ?: fullNames[key]
-            ?: if (title != null) "${title.removeSuffix("n").let { if (it == "Doktor") "Dr." else it }} $key" else key
+        // Vornamen als Anrede nur, wenn das Wort nie kleingeschrieben vorkommt und mind. zweimal als Anrede fällt
+        val lowerWords = segments.flatMap { s -> WORD.findAll(s.text).map { it.value }.filter { it[0].isLowerCase() }.toList() }.toSet() +
+            segments.flatMap { s -> ARTIKEL.findAll(s.text).map { it.groupValues[1].lowercase() }.toList() }
+        fun firstOk(w: String) = plausible(w) && w.lowercase() !in lowerWords
+        val firstToFull = HashMap<String, String>()   // „Anna“ → „Becker“ aus „Ich bin Anna Becker“
+        for (s in segments) {
+            val names = INTRO_STRONG.findAll(s.text).map { it.groupValues[1] } + INTRO_BIN.findAll(s.text).map { it.groupValues[2] }
+            for (name in names) {
+                val parts = name.split(Regex("\\s+"))
+                if (parts.size == 2 && parts.all { plausible(it) }) firstToFull.putIfAbsent(parts[0], parts[1])
+            }
+        }
+        val vocCount = HashMap<String, Int>()
+        for (s in segments) {
+            val t = THANKS.find(s.text)
+            val names = listOfNotNull(VOC_START.find(s.text)?.groupValues?.get(1), VOC_END.find(s.text)?.groupValues?.get(1)) +
+                listOfNotNull(t?.takeIf { it.groupValues[1].isEmpty() }?.groupValues?.get(2))
+            for (w in names) if (firstOk(w) && w !in known) vocCount.merge(w, 1, Int::plus)
+        }
+        /** Vorname → Schlüssel: Nachname aus einer Vorstellung mit vollem Namen, sonst der Vorname selbst. */
+        fun firstKey(w: String) = firstToFull[w] ?: w
+
         for ((i, s) in segments.withIndex()) {
-            val text = s.text
+            val text = s.text; val spk = s.speakerId
             INTRO_STRONG.findAll(text).forEach { m ->
-                vote(s.speakerId, m.groupValues[1], 3)
+                vote(spk, m.groupValues[1], 3)
                 if (' ' in m.groupValues[1]) fullNames[surname(m.groupValues[1])] = m.groupValues[1]
             }
             INTRO_BIN.findAll(text).forEach { m ->
                 val name = m.groupValues[2]; val title = m.groupValues[1].ifEmpty { null }
-                // „Ich bin Becker“ nur mit Titel oder wenn der Name auf der Teilnehmerliste steht
-                if (title != null || surname(name) in known) {
-                    vote(s.speakerId, name, 3)
+                val parts = name.split(Regex("\\s+"))
+                // „Ich bin Becker“ nur mit Titel, mit Vor- und Nachnamen oder wenn der Name auf der Teilnehmerliste steht
+                if (title != null || surname(name) in known || (parts.size == 2 && parts.all { firstOk(it) })) {
+                    vote(spk, name, 3)
                     if (title != null) titles[surname(name)] = title
                     if (' ' in name) fullNames[surname(name)] = name
                 }
+            }
+            INTRO_ARTIKEL.findAll(text).forEach { m ->   // „Ich bin die Anna“
+                if (firstOk(m.groupValues[1])) vote(spk, firstKey(m.groupValues[1]), 3)
             }
             for (m in TITLED.findAll(text)) {
                 val key = surname(m.groupValues[2])
@@ -62,45 +117,62 @@ object SpeakerNaming {
                 // Selbstvorstellung mit Titel nicht als Anrede werten
                 val before = text.substring(0, m.range.first).lowercase()
                 if (before.endsWith("ich bin ") || before.endsWith("hier spricht ") || before.endsWith("name ist ")) continue
-                sayers.getOrPut(key) { mutableSetOf() } += s.speakerId
+                say(key, spk)
                 // Anrede: die nächste andere Stimme antwortet
-                val next = segments.drop(i + 1).firstOrNull { it.speakerId != s.speakerId }
-                if (next != null && (m.range.first < 3 || isVocative(text, m.range))) {
-                    vote(next.speakerId, key, 1)
-                }
+                val next = nextOther(i, spk)
+                if (next != null && (m.range.first < 3 || isVocative(text, m.range))) vote(next.speakerId, key, 1)
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
             THANKS.find(text)?.let { m ->
-                val key = surname(m.groupValues[2])
-                sayers.getOrPut(key) { mutableSetOf() } += s.speakerId
-                val prev = segments.take(i).lastOrNull { it.speakerId != s.speakerId }
-                if (prev != null && (m.groupValues[1].isNotEmpty() || key in known)) vote(prev.speakerId, key, 1)
+                var key = surname(m.groupValues[2])
+                val ok: Boolean
+                if (m.groupValues[1].isEmpty() && key !in known && (vocCount[key] ?: 0) >= 2) {
+                    key = firstKey(key)   // „Danke, Anna.“
+                    ok = true
+                } else ok = m.groupValues[1].isNotEmpty() || key in known
+                say(key, spk)
+                val prev = prevOther(i, spk)
+                if (prev != null && ok) vote(prev.speakerId, key, 1)
             }
             // Namen von der Teilnehmerliste ohne Titel als Anrede am Satzanfang/-ende
             for (key in known.keys) {
-                val vocative = Regex("(^\\W*$key,|,\\s*$key\\s*[?!.]?\\s*$)").containsMatchIn(text)
-                if (vocative) {
-                    sayers.getOrPut(key) { mutableSetOf() } += s.speakerId
-                    val next = segments.drop(i + 1).firstOrNull { it.speakerId != s.speakerId }
-                    if (next != null) vote(next.speakerId, key, 1)
+                val k = Regex.escape(key)
+                if (Regex("(^[^$L]*$k,|,\\s*$k\\s*[?!.]?\\s*$)").containsMatchIn(text)) {
+                    say(key, spk)
+                    nextOther(i, spk)?.let { vote(it.speakerId, key, 1) }
+                }
+            }
+            // Vorname als Anrede (ohne Teilnehmerliste)
+            for (rx in listOf(VOC_START, VOC_END)) {
+                val m = rx.find(text) ?: continue
+                if ((vocCount[m.groupValues[1]] ?: 0) >= 2) {
+                    val key = firstKey(m.groupValues[1])
+                    say(key, spk)
+                    nextOther(i, spk)?.let { vote(it.speakerId, key, 1) }
                 }
             }
         }
         // Wer einen Namen anspricht, ist nicht diese Person
         for ((key, spks) in sayers) for (spk in spks) score[spk]?.remove(key)
 
+        fun display(key: String): String {
+            known[key]?.let { return it }
+            fullNames[key]?.let { return it }
+            val t = titles[key]?.removeSuffix("n") ?: return key
+            return "${if (t == "Doktor") "Dr." else t} $key"
+        }
         // Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte, klarer Abstand zum Zweitbesten
         val candidates = score.flatMap { (spk, m) ->
             val sorted = m.entries.sortedByDescending { it.value }
             val best = sorted.firstOrNull() ?: return@flatMap emptyList()
             val second = sorted.getOrNull(1)?.value ?: 0
             if (best.value >= 2 && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
-        }.sortedByDescending { it.third }
+        }.sortedWith(compareBy({ -it.third }, { it.first }))
         val out = LinkedHashMap<Int, String>()
         val used = mutableSetOf<String>()
         for ((spk, key, _) in candidates) {
             if (spk in out || key in used) continue
-            out[spk] = display(key, titles[key])
+            out[spk] = display(key)
             used += key
         }
         return out
@@ -114,7 +186,7 @@ object SpeakerNaming {
 
     /** „Frau Dr. Anna Becker“ → „Becker“ (Schlüssel zum Vergleichen). */
     internal fun surname(name: String): String =
-        name.split(' ', ' ').map { it.trim().trimEnd('.', ',') }
+        name.split(' ', ' ').map { it.trim().trimEnd('.', ',') }
             .filterNot { it.isEmpty() || it.lowercase() in setOf("frau", "herr", "herrn", "dr", "prof", "doktor") }
             .lastOrNull().orEmpty()
 }
