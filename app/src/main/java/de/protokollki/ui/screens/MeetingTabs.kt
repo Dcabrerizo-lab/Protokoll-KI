@@ -75,6 +75,8 @@ import de.protokollki.data.MeetingRepository
 import de.protokollki.ui.components.DueState
 import de.protokollki.ui.components.EmptyState
 import de.protokollki.ui.components.SourceChip
+import de.protokollki.ui.components.EvidenceMarks
+import de.protokollki.ui.components.numberedSentences
 import de.protokollki.ui.components.dueState
 import de.protokollki.ui.components.formatDateShort
 import de.protokollki.ui.components.isOpenValue
@@ -97,6 +99,7 @@ fun LazyListScope.summaryItems(
     onEditAgenda: (() -> Unit)? = null,
     onOpenMindmap: (() -> Unit)? = null,
     onEdit: ((EditRequest) -> Unit)? = null,
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
 ) {
     val s = m.summary
     if (m.agenda.isNotEmpty()) {
@@ -106,7 +109,7 @@ fun LazyListScope.summaryItems(
         item(key = "sumEmpty") {
             EmptyState(
                 icon = Icons.Filled.AutoAwesome,
-                title = if (m.isBusy) tr("Protokoll wird erstellt …") else tr("Noch keine Zusammenfassung"),
+                title = if (m.isBusy) tr("Protokoll wird erstellt …") else tr("Noch kein Protokoll"),
                 message = when {
                     m.isBusy -> tr("Die KI arbeitet gerade offline auf Ihrem Gerät. Das Ergebnis erscheint hier automatisch.")
                     m.segments.isEmpty() -> tr("Sobald das Transkript fertig ist, entsteht hier das Ergebnisprotokoll mit Themen, Beschlüssen und offenen Punkten.")
@@ -118,7 +121,7 @@ fun LazyListScope.summaryItems(
                             FilledTonalButton(onClick = onGenerate) {
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text(tr("Zusammenfassung erstellen"))
+                                Text(tr("Protokoll erstellen"))
                             }
                             if (onEdit != null) {
                                 TextButton(onClick = { onEdit(EditRequest.Overview) }) { Text(tr("Selbst schreiben")) }
@@ -135,7 +138,9 @@ fun LazyListScope.summaryItems(
 
     if (s.overview.isNotBlank()) {
         item(key = "overview") {
-            OverviewCard(s.overview, s.overviewEdited, onEdit?.let { e -> { e(EditRequest.Overview) } })
+            OverviewCard(s.overview, s.overviewEdited, onEdit?.let { e -> { e(EditRequest.Overview) } }, evidence["o"]) {
+                EvidenceMarks(m, "o", evidence["o"], -1, onCite, numbered = true, modifier = Modifier.padding(top = 10.dp))
+            }
         }
     }
     if (onOpenMindmap != null && !de.protokollki.export.MindmapModel.from(m).isEmpty) {
@@ -154,7 +159,7 @@ fun LazyListScope.summaryItems(
             SectionHeader(tr("Themen"), icon = Icons.Filled.Topic, modifier = ItemPadding.padding(top = 12.dp))
         }
         itemsIndexed(s.topics, key = { i, _ -> "topic_$i" }) { i, t ->
-            TopicCard(i + 1, t, m, onCite, onEdit?.let { e -> { e(EditRequest.TopicEdit(i)) } })
+            TopicCard(i + 1, t, m, onCite, onEdit?.let { e -> { e(EditRequest.TopicEdit(i)) } }, evidence, "t$i.")
         }
     }
     if (s.decisions.isNotEmpty()) {
@@ -165,7 +170,7 @@ fun LazyListScope.summaryItems(
             )
         }
         item(key = "decisions") {
-            NumberedCard(s.decisions, MaterialTheme.colorScheme.primary, s.decisionRefs, m, onCite)
+            NumberedCard(s.decisions, MaterialTheme.colorScheme.primary, s.decisionRefs, m, onCite, evidence, "d")
         }
     }
     if (s.openPoints.isNotEmpty()) {
@@ -176,7 +181,7 @@ fun LazyListScope.summaryItems(
             )
         }
         item(key = "openPoints") {
-            BulletCard(s.openPoints, MaterialTheme.colorScheme.tertiary, s.openPointRefs, m, onCite)
+            BulletCard(s.openPoints, MaterialTheme.colorScheme.tertiary, s.openPointRefs, m, onCite, evidence, "p")
         }
     }
     if (onEdit != null) {
@@ -185,7 +190,13 @@ fun LazyListScope.summaryItems(
 }
 
 @Composable
-private fun OverviewCard(text: String, edited: Boolean = false, onEdit: (() -> Unit)? = null) {
+private fun OverviewCard(
+    text: String,
+    edited: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    sentences: List<List<Int>?>? = null,
+    marks: @Composable () -> Unit = {},
+) {
     val cs = MaterialTheme.colorScheme
     Box(
         modifier = ItemPadding
@@ -215,13 +226,24 @@ private fun OverviewCard(text: String, edited: Boolean = false, onEdit: (() -> U
                 if (onEdit != null) EditIcon(tr("Überblick bearbeiten"), onEdit)
             }
             Spacer(Modifier.height(10.dp))
-            Text(text, style = MaterialTheme.typography.bodyLarge, color = cs.onPrimaryContainer)
+            // hochgestellte Satznummern passen zu den Belegmarken darunter
+            Text(numberedSentences(text, sentences),
+                style = MaterialTheme.typography.bodyLarge, color = cs.onPrimaryContainer)
+            marks()
         }
     }
 }
 
 @Composable
-private fun TopicCard(number: Int, topic: TopicData, m: Meeting, onCite: (Int) -> Unit, onEdit: (() -> Unit)? = null) {
+private fun TopicCard(
+    number: Int,
+    topic: TopicData,
+    m: Meeting,
+    onCite: (Int) -> Unit,
+    onEdit: (() -> Unit)? = null,
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
+    keyPrefix: String = "",
+) {
     val cs = MaterialTheme.colorScheme
     Card(
         modifier = ItemPadding.fillMaxWidth(),
@@ -252,7 +274,7 @@ private fun TopicCard(number: Int, topic: TopicData, m: Meeting, onCite: (Int) -
             if (topic.points.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 topic.points.forEachIndexed { i, p ->
-                    BulletLine(p, cs.secondary) { SourceChip(m, topic.refAt(i), onCite) }
+                    BulletLine(p, cs.secondary) { EvidenceMarks(m, "$keyPrefix$i", evidence["$keyPrefix$i"], topic.refAt(i), onCite) }
                 }
             }
         }
@@ -282,6 +304,8 @@ private fun NumberedCard(
     refs: List<Int> = emptyList(),
     m: Meeting? = null,
     onCite: (Int) -> Unit = {},
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
+    keyPrefix: String = "",
 ) {
     Card(
         modifier = ItemPadding.fillMaxWidth(),
@@ -314,7 +338,7 @@ private fun NumberedCard(
                     )
                     if (m != null) {
                         Box(Modifier.padding(start = 6.dp, top = 3.dp)) {
-                            SourceChip(m, refs.getOrElse(i) { -1 }, onCite)
+                            EvidenceMarks(m, "$keyPrefix$i", evidence["$keyPrefix$i"], refs.getOrElse(i) { -1 }, onCite)
                         }
                     }
                 }
@@ -330,6 +354,8 @@ private fun BulletCard(
     refs: List<Int> = emptyList(),
     m: Meeting? = null,
     onCite: (Int) -> Unit = {},
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
+    keyPrefix: String = "",
 ) {
     Card(
         modifier = ItemPadding.fillMaxWidth(),
@@ -340,7 +366,7 @@ private fun BulletCard(
         Column(Modifier.padding(18.dp)) {
             lines.forEachIndexed { i, line ->
                 BulletLine(line, accent) {
-                    if (m != null) SourceChip(m, refs.getOrElse(i) { -1 }, onCite)
+                    if (m != null) EvidenceMarks(m, "$keyPrefix$i", evidence["$keyPrefix$i"], refs.getOrElse(i) { -1 }, onCite)
                 }
             }
         }
@@ -518,7 +544,7 @@ private fun SegmentRow(
             Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Filled.Bookmark,
-                contentDescription = "Während der Aufnahme markiert",
+                contentDescription = tr("Während der Aufnahme markiert"),
                 tint = WarningAmber,
                 modifier = Modifier.padding(top = 2.dp).size(18.dp),
             )
@@ -534,6 +560,7 @@ fun LazyListScope.taskItems(
     onCite: (Int) -> Unit = {},
     onOpenMeeting: (String) -> Unit = {},
     onEdit: ((EditRequest) -> Unit)? = null,
+    evidence: Map<String, List<List<Int>?>> = emptyMap(),
 ) {
     if (m.followUps.isNotEmpty()) {
         item(key = "followUps") { FollowUpCard(m, onCite, onOpenMeeting) }
@@ -591,7 +618,7 @@ fun LazyListScope.taskItems(
     }
     itemsIndexed(m.tasks, key = { i, _ -> "task_$i" }) { i, t ->
         TaskCard(task = t, onToggle = { onToggle(i) }, onEdit = onEdit?.let { e -> { e(EditRequest.TaskEdit(t.id)) } }) {
-            SourceChip(m, t.ref, onCite)
+            EvidenceMarks(m, "a$i", evidence["a$i"], t.ref, onCite)
         }
     }
     if (onEdit != null) item(key = "taskAdd") { AddTaskButton(onEdit) }

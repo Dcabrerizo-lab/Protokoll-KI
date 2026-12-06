@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -151,7 +152,7 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                     Button(
                         onClick = { step++ },
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.height(52.dp),
+                        modifier = Modifier.heightIn(min = 52.dp),
                     ) {
                         Text(if (step == 0) tr("Los geht's") else tr("Weiter"))
                         Spacer(Modifier.width(8.dp))
@@ -184,7 +185,7 @@ private fun PageDots(current: Int, count: Int) {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun WelcomeStep() {
     Column(
@@ -211,7 +212,7 @@ private fun WelcomeStep() {
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Smartphone."),
+            tr("Transkript mit Sprechern, Ergebnis- oder Wortprotokoll und Aufgabenliste – automatisch erstellt, direkt auf Ihrem Handy."),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -256,15 +257,16 @@ private fun WelcomeStep() {
         Spacer(Modifier.height(24.dp))
         // Sprache gleich auf der ersten Seite; gilt für App und neue Besprechungen
         val settings by AppSettings.state.collectAsStateWithLifecycle()
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val langs = de.protokollki.engine.Lang.entries
-            langs.forEachIndexed { i, l ->
-                SegmentedButton(
-                    selected = de.protokollki.engine.Lang.of(settings.uiLanguage) == l,
+        // Türkisch/Arabisch als Besprechungssprache brauchen das Sprachpaket (Hinweis unter Einstellungen > Sprache)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            de.protokollki.engine.Lang.uiLanguages.forEach { l ->
+                androidx.compose.material3.FilterChip(
+                    selected = AppSettings.uiLang(settings.uiLanguage) == l,
                     onClick = { AppSettings.update { it.copy(uiLanguage = l.code, language = l.code) } },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
+                    label = { Text(l.label, maxLines = 1) },
                     modifier = Modifier.testTag("onboardingLang_${l.code}"),
-                ) { Text(l.label, maxLines = 1) }
+                )
             }
         }
         Spacer(Modifier.height(32.dp))
@@ -498,7 +500,7 @@ private fun ModelStep(onFinished: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = finish,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(18.dp),
             ) {
                 Text(tr("Fertig – zur App"))

@@ -64,6 +64,13 @@ object Retention {
         return count
     }
 
+    /** Aufnahme sofort löschen (z. B. nach „Beim Speichern schwärzen“), mit Eintrag im Löschprotokoll. */
+    fun deleteAudioNow(context: Context, id: String, reason: String): Boolean {
+        val ok = deleteAudio(id)
+        if (ok) log(context).add(id, DeletionLog.WHAT_AUDIO, reason)
+        return ok
+    }
+
     private fun deleteAudio(id: String): Boolean {
         val m = MeetingRepository.get(id) ?: return false
         val f = File(m.audioFile)
@@ -73,6 +80,7 @@ object Retention {
             File(f.parentFile, f.name + ".tmp").delete()
             // Zwischenstand der Live-Mitschrift (Text aus dieser Aufnahme) gleich mit
             runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
+            runCatching { de.protokollki.engine.LlmVorlauf.discard(m.id) }
             MeetingRepository.update(m.id) { it.copy(audioDeleted = true) }
         }
         return gone
@@ -80,6 +88,7 @@ object Retention {
 
     private fun deleteMeetingFiles(m: de.protokollki.data.Meeting) {
         runCatching { de.protokollki.engine.LiveWords.delete(m.audioFile) }
+        runCatching { de.protokollki.engine.LlmVorlauf.discard(m.id) }
     }
 
     /** Besprechung von Hand löschen (mit Eintrag im Löschprotokoll). */
@@ -102,6 +111,9 @@ object Retention {
         val active = all.filter { it.status == MeetingStatus.RECORDING || it.isBusy }.map { it.id }.toSet()
         val toDelete = all.filterNot { it.id in active }
         val log = log(context)
+        // Papierkorb gehört zu „Alles löschen“ (Inhalte gelöschter Ordner)
+        runCatching { MeetingRepository.purgeTrash(System.currentTimeMillis(), all = true).forEach { log.add(it, DeletionLog.WHAT_MEETING, DeletionLog.REASON_DELETE_ALL) } }
+        runCatching { de.protokollki.data.FolderStore.clear() }   // Ordnernamen sind oft Klientennamen
         toDelete.forEach {
             MeetingRepository.delete(it.id)
             log.add(it.id, DeletionLog.WHAT_MEETING, DeletionLog.REASON_DELETE_ALL)
@@ -112,6 +124,7 @@ object Retention {
             ?.forEach { it.deleteRecursively() }
         File(context.cacheDir, "exports").deleteRecursively()
         runCatching { de.protokollki.engine.VoiceProfiles.deleteAll() }
+        runCatching { de.protokollki.service.AfterProcessing.resetTable(context) }   // Zuordnungstabelle der Platzhalter
         return toDelete.size
     }
 }

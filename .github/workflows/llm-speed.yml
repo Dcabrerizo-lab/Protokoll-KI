@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       settings:
-        description: "Einstellungen (PK_TUNE), Leerzeichen-getrennt; - = Standard"
+        description: "Einstellungen (PK_TUNE), Leerzeichen-getrennt; - = Standard; vorlauf[=Anteil] = Vorlauf wie während der Aufnahme (PK_VORLAUF, Standard 0.8)"
         default: "- kv=f16 - kv=f16"
       scenarios:
         description: "Szenarien (PK_ONLY), leer = alle"
@@ -79,7 +79,9 @@ jobs:
             name=$(printf "%02d_%s" "$i" "$s" | tr ',=' '_-')
             echo "=== PK_TUNE=$s"
             t="$s"; [ "$s" = "-" ] && t=""
-            PK_TUNE="$t" ./gradlew --no-daemon -q -p scripts/quality/eval run \
+            v=""
+            case "$s" in vorlauf*) v="${s#vorlauf}"; v="${v#=}"; v="${v:-0.8}"; t="" ;; esac
+            PK_VORLAUF="$v" PK_TUNE="$t" ./gradlew --no-daemon -q -p scripts/quality/eval run \
               --args="$RUNNER_TEMP/scenarios.json $GITHUB_WORKSPACE/r-$name.jsonl" 2>&1 | grep -o "PKREPORT .*" | tee "speed-$name.txt"
           done
       - name: Auswertung
@@ -99,14 +101,15 @@ jobs:
               print(f"| {f[6:-4]} | {pt:.0f} | {ps:.0f} | {pt/max(ps,1e-9):.1f} | {tok:.0f} | {sec:.0f} | {tok/max(sec,1e-9):.2f} | {ps+sec:.0f} |")
           print()
           import json
-          print("| Einstellung | Themen | Punkte | Zeichen in Punkten | Aufgaben | Beschlüsse |")
-          print("|---|---|---|---|---|---|")
+          print("| Einstellung | Themen | Punkte | Zeichen in Punkten | Aufgaben | Beschlüsse | Vorlauf s (vorab) | Vorlauf-Tok |")
+          print("|---|---|---|---|---|---|---|---|")
           for f in sorted(glob.glob("r-*.jsonl")):
               rs = [json.loads(l) for l in open(f) if l.strip()]
               tp = [t for r in rs for t in r.get("topics", [])]
               print(f"| {f[2:-6]} | {len(tp)} | {sum(len(t['points']) for t in tp)} | "
                     f"{sum(len(p) for t in tp for p in t['points'])} | {sum(len(r.get('tasks', [])) for r in rs)} | "
-                    f"{sum(len(r.get('decisions', [])) for r in rs)} |")
+                    f"{sum(len(r.get('decisions', [])) for r in rs)} | {sum(r.get('vorlauf_ms', 0) for r in rs) / 1000:.0f} | "
+                    f"{sum(r.get('vorlauf_tokens', 0) for r in rs)} |")
           print()
           for f in sorted(glob.glob("r-*.jsonl")):
               print(f"#### {f[2:-6]}")

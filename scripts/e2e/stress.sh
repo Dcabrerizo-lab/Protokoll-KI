@@ -205,15 +205,31 @@ if [ -n "$did" ] && [ "$did" != "$before" ] && [ "$(status_of "$did")" = ERROR ]
 else fail "[Speicher voll] Aufnahme bei vollem Speicher: Status $(status_of "$did") ($(error_of "$did"))"; fi
 rec_stop; sleep 2
 screen_on
-# Import einer 57-MB-Datei bei ~30 MB frei: sauberer Abbruch mit Meldung, App läuft
-before=$(newest_meeting)
-adb shell am start -n $PKG/.MainActivity -a de.protokollki.DEBUG_IMPORT \
-  --es path "/data/data/$PKG/files/in/gross.wav" --es model_set "$SET" --ez auto_process false > /dev/null
-sleep 40; shot stress-speicher-import
-info "[Speicher voll] Besprechung vorher ${before:-keine}, jetzt $(newest_meeting), App läuft: $(app_alive && echo ja || echo nein), Oberfläche: $(ui_texts | head -c 300)"
+# Import einer 57-MB-Datei bei ~30 MB frei: sauberer Abbruch mit Meldung, App läuft.
+# Gibt Android unterwegs doch Platz frei (Zwischenspeicher anderer Apps), wird die Datei vollständig
+# importiert – das ist kein Fehler der App (geprüft: volle Länge, kein halber Import). Dann wird die
+# Besprechung entfernt, der Speicher erneut gefüllt und der Abbruch noch einmal geprüft.
+speicher_import() {
+  before=$(newest_meeting)
+  adb shell am start -n $PKG/.MainActivity -a de.protokollki.DEBUG_IMPORT \
+    --es path "/data/data/$PKG/files/in/gross.wav" --es model_set "$SET" --ez auto_process false > /dev/null
+  sleep 40; shot stress-speicher-import
+  now=$(newest_meeting)
+  info "[Speicher voll] Besprechung vorher ${before:-keine}, jetzt $now, frei $(( $(data_free_kb) / 1024 )) MB, App läuft: $(app_alive && echo ja || echo nein), Oberfläche: $(ui_texts | head -c 300)"
+}
+speicher_import
+if app_alive && [ -n "$now" ] && [ "$now" != "$before" ]; then
+  d=$(field_of "$now" durationSec); st=$(status_of "$now")
+  if [ "$st" = RECORDED ] && python3 -c "import sys; sys.exit(0 if float('${d:-0}') >= 1795 else 1)"; then
+    info "[Speicher voll] System hat unterwegs Platz freigegeben: vollständig importiert (${d} s) – Wiederholung bei vollem Speicher"
+    adb shell "run-as $PKG rm -rf files/meetings/$now"; adb shell am force-stop $PKG; sleep 2; start_app; sleep 5
+    free_disk; fill_disk fill1 30; speicher_import
+  else fail "[Speicher voll] Import: halbe Besprechung angelegt (Status $st, ${d:-?} s statt 1800 s)"; fi
+fi
 if app_alive && [ "$(newest_meeting)" = "$before" ] && ui_has "Speicherplatz"; then pass "[Speicher voll] Import abgebrochen mit Meldung „Speicherplatz“"
 elif app_alive && [ "$(newest_meeting)" = "$before" ]; then fail "[Speicher voll] Import abgebrochen, aber ohne verständliche Meldung: $(ui_texts)"
-else fail "[Speicher voll] Import: App weg oder Besprechung trotzdem angelegt"; fi
+elif app_alive; then fail "[Speicher voll] Import trotz vollem Speicher angelegt (auch nach Wiederholung, frei $(( $(data_free_kb) / 1024 )) MB)"
+else fail "[Speicher voll] Import: App nicht mehr aktiv"; fi
 ui_has "OK" && tap_text "OK"
 free_disk
 # Laufende Aufnahme, dann wird der Speicher knapp: Aufnahme endet sauber, Bisheriges bleibt

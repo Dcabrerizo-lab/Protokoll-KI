@@ -21,10 +21,13 @@ import kotlin.math.min
  * Sprechererkennung (pyannote-Segmentierung + Sprecher-Embeddings) und
  * Transkription (Whisper) über sherpa-onnx. Läuft vollständig auf dem Gerät.
  */
-class Transcriber(private val set: ModelSet, private val language: String = "de") {
+class Transcriber(
+    private val set: ModelSet,
+    private val language: String = "de",
+    private val threads: Int = min(4, max(1, Runtime.getRuntime().availableProcessors() - 2)),
+) {
 
     private val sampleRate = 16000
-    private val threads = min(4, max(1, Runtime.getRuntime().availableProcessors() - 2))
 
     /** Längste Aufnahme, die in einem Durchgang nach Sprechern getrennt wird (Sekunden). */
     var singlePassMaxSec: Float = 45f * 60f
@@ -45,6 +48,12 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
 
     /** Ergebnisse der Live-Mitschrift (nur Parakeet): passende Fenster werden übernommen statt neu erkannt. */
     var live: LiveWords.Lookup? = null
+
+    /**
+     * Nur Live-Fenster verwenden, nichts selbst erkennen (Vorlauf während der Aufnahme, [LlmVorlauf]): Fenster
+     * gelten auch bei anderer Verstärkung, fehlende Fenster bleiben leer, Namen werden nicht nachgehört.
+     */
+    var liveOnly: Boolean = false
 
     /** Nach [transcribe]: übernommene Live-Fenster und Fenster insgesamt (für Bericht und Tests). */
     var liveReused: Int = 0
@@ -231,6 +240,35 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         }
     }
 
+    /**
+     * Nach [planChunks]: Nachhall schätzen und Sprecher mit nahen Stimm-Mittelwerten oder Kleinstsprecher
+     * zusammenlegen ([SpeakerMerge], wie pc/pkpc/transcribe.consolidate). Nie unter [minSpeakers]; bei einem
+     * Fehler bleiben die Abschnitte, wie sie sind. [lastMerge] beschreibt das Ergebnis (für den Bericht).
+     */
+    fun consolidate(samples: Audio16k, chunks: List<Turn>, minSpeakers: Int = 0): List<Turn> {
+        if (chunks.map { it.speaker }.distinct().size < 2) return chunks
+        return runCatching {
+            val (rt, flanks) = SpeakerMerge.hall(samples)
+            val h = SpeakerMerge.strength(rt, flanks)
+            val gain = AudioLevel.gain(samples)
+            val turns = chunks.map { SpeakerMerge.Turn(it.start.toDouble(), it.end.toDouble(), it.speaker) }
+            val (out, plan) = SpeakerEmbedder(threads, ModelCatalog.EMBEDDING).use { emb ->
+                SpeakerMerge.consolidate(turns, { a, b ->
+                    val ia = (a * sampleRate).toInt().coerceIn(0, samples.size)
+                    val ib = (b * sampleRate).toInt().coerceIn(ia, samples.size)
+                    if (ib - ia < sampleRate) null else emb.embed(AudioLevel.applyGain(samples.floats(ia, ib), gain))
+                }, h, minSpeakers)
+            }
+            lastMerge = "Nachhall %.2f s (%d Flanken), Hall %.2f, %d → %d Sprecher".format(java.util.Locale.ROOT,
+                rt, flanks, h, chunks.map { it.speaker }.distinct().size, out.map { it.speaker }.distinct().size)
+            if (plan.isEmpty()) chunks else out.mapIndexed { i, t -> chunks[i].copy(speaker = t.speaker) }
+        }.onFailure { android.util.Log.w("ProtokollKI", "Sprecher zusammenlegen übersprungen: $it") }.getOrDefault(chunks)
+    }
+
+    /** Ergebnis von [consolidate] (Nachhall, Sprecher vorher/nachher), leer wenn nicht gelaufen. */
+    var lastMerge: String = ""
+        private set
+
     private fun splitLong(t: Turn, samples: Audio16k): List<Turn> {
         val out = mutableListOf<Turn>()
         var start = t.start
@@ -286,6 +324,9 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 if (b - a >= sampleRate / 4) {
                     val stream = recognizer.createStream()
                     try {
+                        // Standard sind 6 Token je Sekunde: arabischer und kyrillischer Text braucht mehr, sonst
+                        // bricht der Satz mitten ab (Messung scripts/bench/sprachen_bench.py)
+                        runCatching { stream.setOption("max_tokens_per_second", WHISPER_TOKENS_PER_SECOND) }
                         stream.acceptWaveform(AudioLevel.applyGain(samples.floats(a, b), gain), sampleRate)
                         recognizer.decode(stream)
                         val text = TextCleanup.clean(recognizer.getResult(stream).text)
@@ -358,14 +399,17 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                 val b = (w.second * sampleRate).toInt().coerceIn(a, samples.size)
                 val raw = samples.floats(a, b)
                 val fromLive = live?.find(w.first, w.second, asrGain, LiveWords.hash(raw))
+                    ?: if (liveOnly) live?.findBounds(w.first, w.second) else null
                 val rec = { recognizer ?: parakeetRecognizer(threads).also { recognizer = it } }
                 val found = if (fromLive != null) {
                     reused++
                     fromLive.words
+                } else if (liveOnly) {
+                    emptyList()
                 } else {
                     recognizeWindow(rec(), raw, asrGain, w.first)
                 }
-                words += hearNamesAgain(found, samples, asrGain, rec)
+                words += if (liveOnly) found else hearNamesAgain(found, samples, asrGain, rec)
                 segments = TokenAlign.segments(words, chunks, renumber = false)
                     .map { it.copy(text = TextCleanup.clean(it.text)) }
                     .filter { it.text.isNotEmpty() }
@@ -376,9 +420,9 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
         }
         liveReused = reused
         lastWords = words.toList()
-        if (live != null) Timing.report("live_fenster", "Verstärkung $asrGain, " +
+        if (live != null && !liveOnly) Timing.report("live_fenster", "Verstärkung $asrGain, " +
             windows.joinToString(" ") { "%.2f-%.2f".format(java.util.Locale.ROOT, it.first, it.second) })
-        if (live != null) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
+        if (live != null && !liveOnly) Timing.report("live", "wiederverwendet $reused von ${windows.size} Fenstern")
         // Nachclustering: jeder Satz zum ähnlichsten Sprecher (behebt Verwechslung ähnlicher Stimmen)
         if (!stopped && words.isNotEmpty() && chunks.map { it.speaker }.distinct().size >= 2) {
             runCatching {
@@ -424,8 +468,24 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     }
 
     companion object {
-        /** Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen). */
-        fun parakeetRecognizer(threads: Int): OfflineRecognizer = OfflineRecognizer(
+        /** Höchstzahl Whisper-Token je Sekunde Audio (sherpa-onnx-Standard 6 schneidet Arabisch/Russisch ab). */
+        const val WHISPER_TOKENS_PER_SECOND = "20"
+
+        /**
+         * Gesprochene Sprache mit dem Sprachpaket ([prefix]) bestimmen: bis 30 s Sprache aus den ersten
+         * Sprecherabschnitten. Sprachcode ("de", "tr" …) oder null, wenn nichts zu hören ist.
+         * Messung: alle Testsprachen richtig erkannt (scripts/bench/sprachen_bench.py, small-auto).
+         */
+        fun identifyLanguage(prefix: String, samples: Audio16k, chunks: List<Turn>, threads: Int): String? =
+            LanguageIdSession(prefix, threads).use { lid ->
+                lid.identify(samples, AudioLevel.gain(samples), LanguageId.speechPieces(chunks.map { it.start to it.end }, 30f))
+            }
+
+        /**
+         * Parakeet-Erkenner (gemeinsam für die Verarbeitung und die Live-Mitschrift: gleiche Einstellungen).
+         * [provider]: Ausführung in ONNX Runtime, "cpu" (Standard) oder z. B. "nnapi" (nur Messung, RealDeviceTest).
+         */
+        fun parakeetRecognizer(threads: Int, provider: String = "cpu"): OfflineRecognizer = OfflineRecognizer(
             config = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
@@ -435,6 +495,7 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
                     ),
                     tokens = ModelManager.file("parakeet-tokens.txt").absolutePath,
                     numThreads = threads,
+                    provider = provider,
                     modelType = "nemo_transducer",
                 ),
                 decodingMethod = "greedy_search",
@@ -482,12 +543,73 @@ class Transcriber(private val set: ModelSet, private val language: String = "de"
     }
 }
 
+/** Spracherkennung des Sprachpakets für mehrere Prüfstellen (ein geladenes Modell). */
+class LanguageIdSession(prefix: String, threads: Int) : AutoCloseable {
+    private val lid = com.k2fsa.sherpa.onnx.SpokenLanguageIdentification(
+        config = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationConfig(
+            whisper = com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationWhisperConfig(
+                encoder = ModelManager.file("$prefix-encoder.int8.onnx").absolutePath,
+                decoder = ModelManager.file("$prefix-decoder.int8.onnx").absolutePath,
+            ),
+            numThreads = threads,
+        ),
+    )
+
+    /** Sprache der aneinandergehängten Ausschnitte [pieces] (Sekunden); null unter 1 s Sprache. */
+    fun identify(samples: Audio16k, gain: Float, pieces: List<Pair<Float, Float>>): String? {
+        val buf = ArrayList<FloatArray>()
+        for ((from, to) in pieces) {
+            val a = (from * 16000).toInt().coerceIn(0, samples.size)
+            val b = (to * 16000).toInt().coerceIn(a, samples.size)
+            if (b > a) buf += AudioLevel.applyGain(samples.floats(a, b), gain)
+        }
+        val all = FloatArray(buf.sumOf { it.size }.coerceAtMost(30 * 16000))
+        var o = 0
+        for (p in buf) {
+            if (o >= all.size) break
+            val n = minOf(p.size, all.size - o)
+            p.copyInto(all, o, 0, n); o += n
+        }
+        if (all.size < 16000) return null
+        val stream = lid.createStream()
+        try {
+            stream.acceptWaveform(all, 16000)
+            return lid.compute(stream).trim().lowercase().ifEmpty { null }
+        } finally {
+            stream.release()
+        }
+    }
+
+    override fun close() = lid.release()
+}
+
+/** Auswahl der Audiostellen für die Spracherkennung (rein, testbar). */
+object LanguageId {
+    /** Sprecherabschnitte von vorn, bis zusammen [maxSec] Sekunden erreicht sind (der letzte gekürzt). */
+    fun speechPieces(turns: List<Pair<Float, Float>>, maxSec: Float): List<Pair<Float, Float>> {
+        val out = mutableListOf<Pair<Float, Float>>()
+        var left = maxSec
+        for ((a, b) in turns.sortedBy { it.first }) {
+            if (left <= 0f) break
+            val len = (b - a).coerceAtLeast(0f)
+            if (len < 0.3f) continue
+            val take = minOf(len, left)
+            out += a to a + take
+            left -= take
+        }
+        return out
+    }
+}
+
 object TextCleanup {
-    // Typische Whisper-Halluzinationen bei Stille/Rauschen (deutsch)
+    // Typische Whisper-Halluzinationen bei Stille/Rauschen (deutsch; dazu türkische, russische, ukrainische,
+    // polnische und arabische Untertitel-Floskeln, die Whisper aus Videos gelernt hat)
     private val hallucinations = listOf(
         "untertitel", "vielen dank fürs zuschauen", "vielen dank für's zuschauen",
         "bis zum nächsten mal", "copyright", "swr ", "zdf", "ard ", "wdr",
         "abonniert", "amara.org", "musik", "♪",
+        "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд", "napisy",
+        "اشتركوا في القناة", "ترجمة نانسي",
     )
 
     // Einmal übersetzt: clean() läuft bei langen Aufnahmen hunderttausendfach

@@ -39,7 +39,7 @@ object LeichteSprache {
                 val file = withContext(Dispatchers.IO) { Exporter.exportVersion(context, m, v, ExportFormat.PDF) }
                 Exporter.shareFile(context, file, ExportFormat.PDF.mime, file.nameWithoutExtension, tr("Teilen"))
             } catch (e: Exception) {
-                Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
             }
         }
     }

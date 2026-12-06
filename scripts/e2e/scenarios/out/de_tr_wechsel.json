@@ -1,0 +1,75 @@
+{
+ "scenario": "de_tr_wechsel",
+ "template": "ALLGEMEIN",
+ "language": "auto",
+ "agenda": [],
+ "after": null,
+ "ref": [
+  {
+   "spk": "A",
+   "start": 0.0,
+   "end": 3.42,
+   "text": "Guten Morgen, wir besprechen heute kurz den Dienstplan für Dezember.",
+   "lang": "de"
+  },
+  {
+   "spk": "B",
+   "start": 3.78,
+   "end": 7.1,
+   "text": "Günaydın, aralık ayının nöbet planına kısaca bakalım.",
+   "lang": "tr"
+  },
+  {
+   "spk": "C",
+   "start": 7.57,
+   "end": 9.78,
+   "text": "İkinci haftada hâlâ iki gece nöbeti boş.",
+   "lang": "tr"
+  },
+  {
+   "spk": "A",
+   "start": 10.37,
+   "end": 13.25,
+   "text": "In der zweiten Woche fehlen also noch zwei Nachtdienste.",
+   "lang": "de"
+  },
+  {
+   "spk": "C",
+   "start": 13.82,
+   "end": 16.26,
+   "text": "O nöbetleri ben alırım, planı çarşambaya kadar asarım.",
+   "lang": "tr"
+  },
+  {
+   "spk": "A",
+   "start": 16.83,
+   "end": 19.77,
+   "text": "Danke, dann hängt Herr Yılmaz den Plan bis Mittwoch aus.",
+   "lang": "de"
+  }
+ ],
+ "expect": {
+  "speakers": [
+   2,
+   3
+  ],
+  "keywords": [
+   "Dienstplan"
+  ],
+  "task_owners": [
+   "Yılmaz"
+  ],
+  "min_tasks": 1,
+  "decisions_any": [],
+  "guest": "tr",
+  "soft": [
+   "keywords",
+   "min_tasks",
+   "task_owners",
+   "guest_optional"
+  ]
+ },
+ "vocabulary": [
+  "Yılmaz"
+ ]
+}

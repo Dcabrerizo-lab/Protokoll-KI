@@ -59,6 +59,8 @@ object TestEnv {
         runCatching { AskEngine.clear() }
         MeetingRepository.meetings.value.forEach { MeetingRepository.delete(it.id) }
         File(context.filesDir, "meetings").listFiles()?.forEach { it.deleteRecursively() }
+        runCatching { MeetingRepository.purgeTrash(System.currentTimeMillis(), all = true) }   // Papierkorb (Ordner)
+        runCatching { de.protokollki.data.FolderStore.clear() }
         File(context.cacheDir, "exports").deleteRecursively()
         runCatching { VoiceProfiles.deleteAll() }
         de.protokollki.data.TemplateStore.templates.value.forEach { de.protokollki.data.TemplateStore.delete(it.id) }
@@ -68,6 +70,9 @@ object TestEnv {
             SettingsState(onboardingDone = true, autoProcess = false, modelSetId = modelSetId, autoTemplate = false)
         }
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().clear().commit()
+        de.protokollki.data.SaveOptions.reset()
+        runCatching { de.protokollki.service.AfterProcessing.resetTable(context) }
+        runCatching { de.protokollki.assistent.AssistantSettings.reset() }
     }
 
     /** Wartet, bis keine Besprechung mehr verarbeitet wird (z. B. nach einem abgebrochenen Test). */

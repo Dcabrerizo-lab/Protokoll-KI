@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
+from . import branchenarbeit, gaeste
 from .generator import Cancelled
 from .model import Meeting, MeetingVersion, Summary, TaskItem, Topic
 
@@ -36,8 +37,17 @@ log = logging.getLogger("pkpc.versions")
 # Dokumentationsentwürfe für Fachsysteme (intern; role = optionale Person oder Bereich)
 FACH_KINDS = ("pflegebericht", "hilfeplan", "arztbrief", "uebergabe_bericht")
 # besonders strenge Prüfung: keine Medikamente, Diagnosen oder Mengen mit Einheit, die nicht im Material stehen
-STRICT_KINDS = ("pflegebericht", "arztbrief")
-KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung") + FACH_KINDS
+STRICT_KINDS = ("pflegebericht", "arztbrief", "sis", "patientenbrief")
+# Branchen-Fassungen (branchenarbeit.py): mit Sprachmodell bzw. regelbasiert ohne Sprachmodell
+BRANCH_LLM_KINDS = ("sis", "teilhabeplan", "verlaufsbericht", "stellungnahme", "patientenbrief", "mandantenmemo",
+                    "anhoerung", "bescheid_bausteine", "mitgliederinfo", "fortbildungsnachweis")
+RULE_KINDS = ("fristen", "risikohinweise", "icd_vorschlaege", "beschlusspruefung")
+# intern, auf eine Person eingrenzbar (role = optionale Person oder Bereich), wie die Fachsystem-Entwürfe
+PERSON_KINDS = FACH_KINDS + ("sis", "teilhabeplan", "verlaufsbericht", "patientenbrief")
+# für Leser außerhalb des Gremiums: sensible Begriffe werden anonymisiert
+EXTERNAL_KINDS = ("mitgliederinfo",)
+KINDS = ("rolle", "kurzfassung", "email", "aktenvermerk", "leichte_sprache", "meine_aufgaben", "uebersetzung", "gaeste") + FACH_KINDS \
+    + BRANCH_LLM_KINDS + RULE_KINDS
 
 # ISO-Code -> deutscher Name (Whisper kennt alle, Parakeet v3 die 25 europäischen, siehe ASR_PARAKEET)
 LANGUAGE_NAMES = {
@@ -49,10 +59,18 @@ LANGUAGE_NAMES = {
     "mt": "Maltesisch", "ru": "Russisch", "uk": "Ukrainisch", "tr": "Türkisch", "ar": "Arabisch",
     "fa": "Persisch", "ku": "Kurdisch", "sq": "Albanisch", "zh": "Chinesisch", "ja": "Japanisch",
     "ko": "Koreanisch", "vi": "Vietnamesisch", "hi": "Hindi", "ur": "Urdu", "he": "Hebräisch",
+    "id": "Indonesisch", "ka": "Georgisch", "kk": "Kasachisch", "sw": "Suaheli", "ne": "Nepalesisch",
 }
 # Parakeet TDT 0.6B v3 (PC-Modelle): 25 europäische Sprachen, Sprache wird automatisch erkannt
 ASR_PARAKEET = ("bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv",
                 "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk")
+# Sprachen der Grundausstattung, die mit installiertem Sprachpaket deutlich besser erkannt werden (Messung
+# scripts/bench/sprachen_bench.py): dann übernimmt das Sprachpaket
+ASR_TURBO_BETTER = ("da", "el", "lv", "sk", "sv")
+# Besprechungssprachen (Auswahl, automatische Erkennung): nur Sprachen mit ausreichender Erkennungsqualität
+# (Messung scripts/bench/sprachen_bench.py); die übrigen Einträge oben dienen nur Übersetzungs-Fassungen.
+MEETING_LANGUAGES = ("de", "en", "fr", "es", "it", "nl", "pt", "pl", "cs", "sk", "ro", "hu", "sv", "da", "fi", "lv", "el",
+                     "ru", "uk", "tr", "ar", "id", "hi", "vi", "zh")
 
 SYSTEM = ("Du bist eine sorgfältige Redakteurin für Besprechungsprotokolle. Du schreibst ausschließlich auf "
           "Grundlage des gegebenen Protokolls und Transkripts. Du erfindest keine Namen, Zahlen, Termine oder "
@@ -123,6 +141,77 @@ PROMPTS = {
 - Knapp und stichwortartig. Höchstens 250 Wörter.""",
 }
 
+BRANCH_PROMPTS = {
+    "sis": """Strukturiere die Informationen für die Strukturierte Informationssammlung (SIS) und einen Maßnahmenplan.
+- Betrifft die Besprechung mehrere Personen, schreibe für jede Person einen eigenen Teil mit "# <Name>" als Überschrift.
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge, jeweils nur, wenn das Material dazu etwas enthält: "Sicht der pflegebedürftigen Person", "1. Kognitive und kommunikative Fähigkeiten", "2. Mobilität und Beweglichkeit", "3. Krankheitsbezogene Anforderungen und Belastungen", "4. Selbstversorgung", "5. Leben in sozialen Beziehungen", "6. Haushaltsführung bzw. Wohnen und Häuslichkeit".
+- Unter jeder Überschrift Stichpunkte mit "- ": Beobachtungen, Ressourcen und Unterstützungsbedarf, wie besprochen.
+- Danach "## Hinweise für die Risikomatrix": Stichpunkte zu Dekubitus, Sturz, Inkontinenz, Schmerz, Ernährung nur, wenn das Material dazu etwas sagt. Keine eigene Risikoeinschätzung.
+- Zum Schluss "## Maßnahmenplan": Stichpunkte "- <Maßnahme> – <wann bzw. wie oft> – <wer>" nur so, wie es besprochen wurde.
+- Keine Diagnosen, Medikamente oder Werte, die nicht im Material stehen. Höchstens 350 Wörter.""",
+    "teilhabeplan": """Schreibe einen Entwurf für den Teilhabe- bzw. Gesamtplan nach ICF (bio-psycho-soziales Modell).
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Wünsche und Ziele der leistungsberechtigten Person", "Gesundheitsproblem und Körperfunktionen", "Aktivitäten und Teilhabe", "Umweltfaktoren", "Personbezogene Faktoren", "Ziele", "Maßnahmen und Leistungen", "Zuständigkeiten und Überprüfung".
+- Unter "Aktivitäten und Teilhabe" Stichpunkte nach den ICF-Lebensbereichen, nur wenn besprochen: Lernen und Wissensanwendung; Allgemeine Aufgaben und Anforderungen; Kommunikation; Mobilität; Selbstversorgung; Häusliches Leben; Interpersonelle Interaktionen und Beziehungen; Bedeutende Lebensbereiche (Bildung, Arbeit); Gemeinschafts-, soziales und staatsbürgerliches Leben. Format: "- <Lebensbereich>: <Inhalt>".
+- Unter "Umweltfaktoren" Förderfaktoren und Barrieren getrennt benennen, wie besprochen.
+- Ziele nur so konkret, messbar und terminiert, wie sie im Material stehen. Nichts ergänzen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Keine ICF-Kodes erfinden. Höchstens 350 Wörter.""",
+    "verlaufsbericht": """Schreibe einen Entwurf für einen Entwicklungs- bzw. Verlaufsbericht an den Kostenträger.
+- Erste Zeile: "Berichtszeitraum: bis <Datum der Besprechung>".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Anlass und Auftrag", "Entwicklung seit dem letzten Bericht", "Stand der Ziele", "Erbrachte Hilfen", "Einschätzung und weiterer Bedarf", "Vorschlag zum weiteren Vorgehen".
+- Unter "Stand der Ziele" je Ziel ein Stichpunkt: "- <Ziel>: erreicht, teilweise erreicht oder nicht erreicht – <Begründung>", nur wie besprochen.
+- Sachlich, beschreibend und nachprüfbar. Keine Wertungen und keine Angaben über andere Personen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Höchstens 350 Wörter.""",
+    "stellungnahme": """Schreibe den Entwurf einer Stellungnahme der Mitarbeitervertretung bzw. des Betriebsrats an den Arbeitgeber bzw. die Dienststellenleitung.
+- Erste Zeile: "Betreff: Stellungnahme zu <Maßnahme>".
+- Dann: Bezug auf die Unterrichtung oder den Antrag, das Ergebnis der Beratung (Zustimmung, Zustimmungsverweigerung, Bedenken oder Einwendungen), wie im Gremium beschlossen, mit Abstimmungsergebnis, falls genannt.
+- Gründe als Stichpunkte mit "- ", nur die im Gremium genannten. Keine Paragrafen nennen, die nicht im Material stehen.
+- Bitten oder Forderungen an den Arbeitgeber, wenn besprochen.
+- Wurde nichts beschlossen, schreibe nach dem Betreff den Satz "Ein Beschluss des Gremiums liegt laut Protokoll noch nicht vor." und fasse nur die Beratungspunkte zusammen.
+- Sachlich und förmlich, ohne Gruß und ohne Unterschrift. Höchstens 250 Wörter.""",
+    "patientenbrief": """Schreibe einen Patientenbrief in einfacher Sprache für die Patientin bzw. den Patienten.
+- Anrede mit "Sie".
+- Abschnitte mit "## " als Überschrift: "Warum waren Sie bei uns?", "Was wurde festgestellt?", "Was wurde besprochen?", "Was sollen Sie jetzt tun?", "Wann kommen Sie wieder?".
+- Kurze Sätze, jeder Satz mit einer Aussage. Fachwörter direkt in einfachen Worten erklären.
+- Medikamente, Dosierungen, Diagnosen und Werte nur, wenn sie wörtlich im Material stehen.
+- Steht zu einem Abschnitt nichts im Material, lass ihn weg.
+- Höchstens 300 Wörter.""",
+    "mandantenmemo": """Schreibe eine Gesprächsnotiz mit Mandantenmemo zur internen Akte.
+- Erste Zeilen: "Gesprächsnotiz", "Datum: <Datum der Besprechung>", "Teilnehmende: <Teilnehmende>".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Sachverhalt", "Anliegen und Ziel der Mandantschaft", "Rechtliche Fragen", "Besprochenes Vorgehen", "Fristen und Termine", "Fehlende Unterlagen und Aufgaben".
+- Unter "Rechtliche Fragen" nur die im Gespräch genannten Fragen und Einschätzungen, keine eigene rechtliche Bewertung und keine Paragrafen, die nicht im Material stehen.
+- Unter "Fristen und Termine" jede genannte Frist mit Datum bzw. Auslöser, wie besprochen.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Sachlich, Stichpunkte mit "- ". Höchstens 350 Wörter.""",
+    "anhoerung": """Schreibe ein Anhörungsprotokoll (Niederschrift über die Anhörung eines Beteiligten).
+- Erste Zeilen: "Niederschrift über die Anhörung", "Datum: <Datum der Besprechung>", "Anwesend: <Teilnehmende>", "Gegenstand: <Titel>".
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Belehrung und Hinweise", "Erklärungen des Beteiligten", "Vorgelegte Unterlagen", "Weiteres Vorgehen".
+- Unter "Erklärungen des Beteiligten" die Aussagen sachlich in indirekter Rede, ohne Wertung, in der Reihenfolge des Gesprächs.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Am Ende die Zeile "Die Niederschrift wurde nicht vorgelesen und nicht genehmigt." Höchstens 350 Wörter.""",
+    "bescheid_bausteine": """Schreibe Textbausteine als Vorlage für einen Bescheid.
+- Abschnitte mit "## " als Überschrift in dieser Reihenfolge: "Sachverhalt", "Vorbringen des Beteiligten", "Entscheidungserhebliche Punkte", "Offene Prüfungen".
+- "Sachverhalt" in ganzen Sätzen im Präteritum, nur mit Tatsachen aus dem Material.
+- "Entscheidungserhebliche Punkte" als Stichpunkte mit "- ", nur wie besprochen. Keine Rechtsgrundlagen, Beträge oder Fristen, die nicht im Material stehen.
+- Keine Entscheidung und keine Rechtsbehelfsbelehrung formulieren.
+- Steht zu einem Abschnitt nichts im Material, schreibe darunter "- keine Angaben".
+- Höchstens 350 Wörter.""",
+    "mitgliederinfo": """Schreibe eine kurze Information an die Vereinsmitglieder über die Ergebnisse der Sitzung.
+- Erste Zeile: "Betreff: " und der Titel der Sitzung.
+- Freundliche Anrede an die Mitglieder und ein Satz zum Anlass.
+- Abschnitt "Beschlüsse:" mit Stichpunkten "- ", mit Abstimmungsergebnis, falls genannt.
+- Abschnitt "Termine:" nur, wenn Termine genannt wurden.
+- Keine internen Personalangelegenheiten und keine Angaben über einzelne Mitglieder.
+- Kurzer Gruß am Ende "Der Vorstand". Höchstens 200 Wörter.""",
+    "fortbildungsnachweis": """Schreibe einen Nachweis über die Teilnahme an einer internen Fortbildung bzw. Teamsitzung mit Fortbildungsanteil.
+- Erste Zeilen: "Teilnahmenachweis", "Datum: <Datum der Besprechung>", "Thema: <Titel>", "Teilnehmende: <Teilnehmende>", "Leitung: <Leitung, wenn genannt, sonst keine Angaben>".
+- Abschnitt "## Inhalte" mit Stichpunkten "- ": die fachlichen Inhalte, die vermittelt oder besprochen wurden.
+- Abschnitt "## Ergebnisse für die Praxis" nur, wenn besprochen.
+- Keine Bewertung der Teilnehmenden. Höchstens 200 Wörter.""",
+}
+PROMPTS.update(BRANCH_PROMPTS)
+
 # Fachsystem-Entwürfe, auf eine Person oder einen Bereich eingegrenzt (%s = role)
 FILTER_RULE = ("Eingrenzung: Schreibe nur über %s. Lass alles weg, was andere Klienten, Bewohner oder Patienten "
                "betrifft, und nenne deren Namen nicht. Mitarbeitende nur, soweit sie dafür zuständig sind.")
@@ -133,6 +222,10 @@ MEDICAL_RULE = ("Besonders streng: Nenne kein Medikament, keine Dosierung, keine
 FACH_RULE = "Interner Dokumentationsentwurf für das Fachsystem: wird vor der Übernahme fachlich geprüft."
 
 ARZTBRIEF_MARK = "Entwurf – ärztlich zu prüfen"
+# Prüfvermerk am Anfang je Art (finish)
+DRAFT_MARKS = {"arztbrief": ARZTBRIEF_MARK, "patientenbrief": ARZTBRIEF_MARK,
+               "bescheid_bausteine": "Entwurf – vor Erlass rechtlich zu prüfen",
+               "stellungnahme": "Entwurf – vom Gremium zu beschließen"}
 
 ROLE_HINTS = {
     "leitung": "Schwerpunkt: Entscheidungen, Risiken, Ressourcen und Fristen sowie alles, was die Leitung entscheiden oder freigeben muss.",
@@ -151,7 +244,10 @@ EXTERNAL = {"angehörige", "angehoerige", "familie", "eltern", "kostenträger", 
             "klient", "klientin", "klienten", "betreuer", "betreuerin", "jugendamt", "gericht", "krankenkasse"}
 
 MAX_TOKENS = {"rolle": 700, "kurzfassung": 350, "email": 700, "aktenvermerk": 900, "leichte_sprache": 900,
-              "pflegebericht": 800, "hilfeplan": 900, "arztbrief": 900, "uebergabe_bericht": 800}
+              "pflegebericht": 800, "hilfeplan": 900, "arztbrief": 900, "uebergabe_bericht": 800,
+              "sis": 1000, "teilhabeplan": 1000, "verlaufsbericht": 1000, "stellungnahme": 700, "patientenbrief": 900,
+              "mandantenmemo": 1000, "anhoerung": 1000, "bescheid_bausteine": 1000, "mitgliederinfo": 600,
+              "fortbildungsnachweis": 600}
 
 TRANSLATE_SYSTEM = ("Du bist ein professioneller Übersetzer für Besprechungsprotokolle. Du übersetzt genau und "
                     "vollständig und fügst nichts hinzu.")
@@ -197,6 +293,9 @@ def requests_from_json(items, meeting_lang: str = "de") -> list[VersionRequest]:
             continue
         if r.kind == "uebersetzung" and (r.lang not in LANGUAGE_NAMES or r.lang == _base_lang(meeting_lang)):
             continue
+        # Kurzfassung für Gäste: Sprache der Gäste, die das Modell schreibt (auch die Besprechungssprache)
+        if r.kind == "gaeste" and not gaeste.offered(r.lang):
+            continue
         if r.lang and r.lang not in LANGUAGE_NAMES:
             r.lang = ""
         key = version_key(r.kind, r.role, r.lang or _base_lang(meeting_lang))
@@ -232,6 +331,14 @@ def label(v: MeetingVersion) -> str:
     """Bezeichnung für Oberfläche und Export."""
     if v.kind in FACH_LABELS:
         return FACH_LABELS[v.kind] + (f" für {v.role.strip()}" if v.role.strip() else "")
+    if v.kind in BRANCH_LABELS:
+        r = v.role.strip()
+        if v.kind == "fristen":
+            law = branchenarbeit.normalize_law(r)
+            return BRANCH_LABELS[v.kind] + (f" ({law})" if law else "")
+        if v.kind == "beschlusspruefung" or not r:
+            return BRANCH_LABELS[v.kind]
+        return f"{BRANCH_LABELS[v.kind]} für {r}"
     return {
         "rolle": f"Fassung für {v.role}",
         "kurzfassung": "Kurzfassung",
@@ -240,11 +347,19 @@ def label(v: MeetingVersion) -> str:
         "leichte_sprache": "Leichte Sprache",
         "meine_aufgaben": f"Aufgaben von {v.role}",
         "uebersetzung": language_name(v.lang),
+        "gaeste": f"Kurzfassung auf {language_name(v.lang)}",
     }.get(v.kind, v.kind)
 
 
 FACH_LABELS = {"pflegebericht": "Pflegebericht", "hilfeplan": "Hilfeplan-Fortschreibung", "arztbrief": "Arztbrief-Entwurf",
                "uebergabe_bericht": "Dienstübergabe"}
+
+BRANCH_LABELS = {"sis": "SIS und Maßnahmenplan", "teilhabeplan": "Teilhabeplan (ICF)", "verlaufsbericht": "Verlaufsbericht",
+                 "stellungnahme": "Stellungnahme an den Arbeitgeber", "patientenbrief": "Patientenbrief",
+                 "mandantenmemo": "Mandantenmemo", "anhoerung": "Anhörungsprotokoll", "bescheid_bausteine": "Bescheid-Bausteine",
+                 "mitgliederinfo": "Mitgliederinfo", "fortbildungsnachweis": "Fortbildungsnachweis", "fristen": "Fristen",
+                 "risikohinweise": "Risikohinweise", "icd_vorschlaege": "ICD-10-Vorschläge",
+                 "beschlusspruefung": "Beschlussprüfung"}
 
 
 # ------------------------------------------------------------------ Material
@@ -356,7 +471,7 @@ def prompt_parts(m: Meeting, kind: str, role: str, lang: str, date: str, context
         rules.append(hint)
     if external:
         rules.append(EXTERNAL_RULE)
-    if kind in FACH_KINDS:
+    if kind in PERSON_KINDS:
         if role.strip():
             rules.append(FILTER_RULE.replace("%s", role.strip()))
         if kind in STRICT_KINDS:
@@ -369,7 +484,7 @@ def prompt_parts(m: Meeting, kind: str, role: str, lang: str, date: str, context
 
 def is_external_for(kind: str, role: str) -> bool:
     """Externe Zielgruppe? Fachsystem-Entwürfe sind intern (role ist dort eine Person oder ein Bereich)."""
-    return kind not in FACH_KINDS and is_external(role)
+    return kind in EXTERNAL_KINDS or (kind not in PERSON_KINDS and is_external(role))
 
 
 def build_prompt(m: Meeting, kind: str, role: str, lang: str, date: str, context_size: int) -> tuple[str, str]:
@@ -614,8 +729,9 @@ def ground(text: str, source: str, forbidden: list[str] | None = None, medical: 
 
 def finish(kind: str, text: str) -> str:
     """Nachbearbeitung je Art: Arztbrief-Entwurf beginnt immer mit dem Prüfvermerk."""
-    if kind == "arztbrief" and not text.startswith(ARZTBRIEF_MARK):
-        return ARZTBRIEF_MARK + "\n\n" + text
+    mark = DRAFT_MARKS.get(kind)
+    if mark and not text.startswith(mark):
+        return mark + "\n\n" + text
     return text
 
 
@@ -764,11 +880,16 @@ def generate(m: Meeting, r: VersionRequest, llm, model_name: str = "", date: str
         return _new(m, r, lang, my_tasks_text(m, r.role, date), "")
     if r.kind == "uebersetzung":
         return translate(m, r, llm, model_name, progress)
+    if r.kind == "gaeste":
+        return gaeste.generate(m, r.lang, llm, model_name, date, progress)
+    if r.kind in RULE_KINDS:
+        text, tasks = branchenarbeit.generate_text(m, r.kind, r.role)
+        return _new(m, r, lang, text, "", tasks=tasks)
     head, rules = prompt_parts(m, r.kind, r.role, lang, date, llm.context_size)
     system, user = SYSTEM, head + "\n\n" + rules
     source = head + "\n" + r.role
     forbidden = redact_terms(m, r.role) if is_external_for(r.kind, r.role) else []
-    persons = person_filter(m, r.role, head) if r.kind in FACH_KINDS else None
+    persons = person_filter(m, r.role, head) if r.kind in PERSON_KINDS else None
     for temp in (0.2, 0.0):
         raw = llm.complete(system, user, MAX_TOKENS[r.kind], temp, None, progress)
         text, dropped = ground(clean_output(raw), source, forbidden, r.kind in STRICT_KINDS, persons)

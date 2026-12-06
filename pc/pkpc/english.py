@@ -470,7 +470,7 @@ def clients(segments: list[Segment], staff: set[str], all_titled: bool) -> list[
 def generate(gen, title: str, date_millis: int, segments: list[Segment], speakers: list[Speaker],
              want_summary: bool, agenda: list[str], open_tasks: list, template: str, vocabulary: list[str],
              custom: CustomTemplate | None, progress, highlights: list[float] | None = None,
-             notes: list | None = None) -> "g.Result":
+             notes: list | None = None, note_rule: str | None = None) -> "g.Result":
     names = {s.id: s.name for s in speakers}
     segments = [Segment(s.speaker_id, s.start, s.end, snap_names(normalize_titles(s.text), vocabulary)) for s in segments]
 
@@ -502,11 +502,13 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
     if block:
         header += "\n" + block
     header = header.rstrip()
-    head = g.template_head(custom_rule(custom) if custom is not None else None, header)
+    rules = [r for r in (custom_rule(custom) if custom is not None else None, note_rule) if r]
+    head = g.template_head("\n\n".join(rules) or None, header)
 
     model = gen.model
     ctx = model.context_size
-    summary_max, notes_max, tasks_max = min(2600, ctx // 3), min(1000, ctx // 5), min(1400, ctx // 4)
+    from .notiz import MAX_TOKENS as NOTE_MAX
+    summary_max, notes_max, tasks_max = min(NOTE_MAX if note_rule else 2600, ctx // 3), min(1000, ctx // 5), min(1400, ctx // 4)
     budget = max(1500, ctx - (summary_max + 900 + model.count_tokens(head)))
     chunks = gen.chunk(lines, budget)
     steps = (len(chunks) if len(chunks) > 1 and want_summary else 0) + (1 if want_summary else len(chunks))
@@ -522,7 +524,11 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         extras = extra_rules(bool(agenda), bool(open_tasks), tpl.name)
     else:
         extras = extra_rules(bool(agenda) and not sections, bool(open_tasks), "ALLGEMEIN")
-    s_grammar = english_keys(g.sections_grammar(sections)) if sections else SUMMARY_GRAMMAR
+    if sections and note_rule:
+        from .notiz import limit_grammar
+        s_grammar = english_keys(limit_grammar(g.sections_grammar(sections)))
+    else:
+        s_grammar = english_keys(g.sections_grammar(sections)) if sections else SUMMARY_GRAMMAR
     t_grammar = TASKS_GRAMMAR
     if gen.compact_json:
         s_grammar, t_grammar = g.compact(s_grammar), g.compact(t_grammar)

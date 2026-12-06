@@ -17,9 +17,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dataclasses import replace
 
-from . import __version__, approval, branchen, catalog, core, edits, fachserver, fachsystem, hardware, online, package, recorder
+from . import __version__, approval, assistentserver, branchen, catalog, core, edits, fachserver, fachsystem, gaeste, hardware, online, package, recorder
+from . import pcanbindung                 # Anbindungen am PC (standardmäßig aus)
+from . import notiz, notizserver        # Ordner und Sprachnotizen
 from .model import PROTOCOL_MODES, TEMPLATES, Meeting, clean_tags, meeting_from_json, meeting_to_json, people_of, safe_note_image
 from .paths import app_data, clean_env, documents_dir, downloads_dir, resource
+from .versions import LANGUAGE_NAMES, MEETING_LANGUAGES
 
 log = logging.getLogger("pkpc")
 
@@ -129,7 +132,7 @@ class App:
                 "speakerCount": len(m.speakers),
                 "source": self.lib.extra.get(m.id, {}).get("source", ""),
                 "keep": self.retention.kept(m.id), "audioDeleted": m.audio_deleted,
-                "tags": list(m.tags), "people": people_of(m)}
+                "tags": list(m.tags), "people": people_of(m), "kind": m.kind, "folderId": m.folder_id}
 
     def state(self) -> dict:
         s = self.settings.value
@@ -138,6 +141,7 @@ class App:
         return {
             "version": __version__,
             "meetings": [self.meeting_brief(m) for m in self.lib.all()],
+            "folders": [notiz.folder_to_json(f) for f in notiz.sorted_folders(self.lib.folders.all())],
             "recorder": self.recorder_state(),
             "meetingApp": self.meeting_app,
             "pending": self.pending,
@@ -154,7 +158,9 @@ class App:
                             "bytes": x.download_bytes, "installed": catalog.is_installed(x)}
                            for x in catalog.EXTRAS],
             },
-            "settings": {"language": s.language, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
+            # Besprechungssprachen zur Auswahl (Code, deutscher Name), Reihenfolge wie in versions.MEETING_LANGUAGES
+            "meetingLanguages": [[c, LANGUAGE_NAMES.get(c, c)] for c in MEETING_LANGUAGES],
+            "settings": {"language": s.language, "protocolOriginal": s.protocol_original, "guestSummary": s.guest_summary, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
                          "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
@@ -162,7 +168,9 @@ class App:
                          "meetingRetentionDays": s.meeting_retention_days,
                          "fachZiel": s.fach_ziel, "gdtFolder": s.gdt_folder, "gdtReceiver": s.gdt_receiver,
                          "gdtSender": s.gdt_sender, "gdtVersion": s.gdt_version, "gdtCharset": s.gdt_charset,
-                         "gdtPdf": s.gdt_pdf, "consentSentence": s.consent_sentence},
+                         "gdtPdf": s.gdt_pdf, "consentSentence": s.consent_sentence,
+                         "redactOnSave": s.redact_on_save, "redactDeleteAudio": s.redact_delete_audio,
+                         "alwaysRedact": s.always_redact, "exportEvidence": s.export_evidence},
             "fachZiele": [{"key": z.key, "label": z.label, "hint": z.hint} for z in fachsystem.ZIELE],
             "fachZielAuto": fachsystem.default_ziel(s.branche).key,
             "branchen": [{"id": b.name, "label": b.label, "description": b.description, "template": b.template,
@@ -193,6 +201,14 @@ class App:
         d["approvalValid"] = approval.approval_valid(m)
         d["keep"] = self.retention.kept(mid)
         d["markedSegments"] = sorted(m.highlighted_segment_indices())
+        # Kurzfassung für Gäste: noch fehlende Sprachen (Knopf), angefordert bzw. in Arbeit, weniger genaue Sprachen
+        d["guestMissing"] = gaeste.missing_languages(m) if m.mode == "ERGEBNIS" and not m.summary.is_empty else []
+        d["guestPending"] = list(self.proc.guest_requests.get(mid, []))
+        ms = self.proc.model_set()
+        compact = ms is not None and ms.id == gaeste.COMPACT_SET
+        d["guestLessAccurate"] = [c for c in gaeste.languages(m) if not gaeste.accurate(c, compact)]
+        d["guestVersionLessAccurate"] = [v.lang for v in m.versions
+                                         if v.kind == gaeste.KIND and not gaeste.accurate(v.lang, gaeste.compact_model(v.model))]
         return d
 
     def editor_name(self) -> str:
@@ -299,7 +315,7 @@ class App:
             for k, attr in (("location", "location"), ("chair", "chair"), ("minuteTaker", "minute_taker")):
                 if k in body:
                     kw[attr] = str(body[k]).strip()
-            if body.get("language") in ("de", "en", "auto"):     # Besprechungssprache
+            if body.get("language") == "auto" or body.get("language") in MEETING_LANGUAGES:  # Besprechungssprache
                 kw["language"] = body["language"]
             return m.copy(**kw)
         self.lib.update(mid, ch)
@@ -415,8 +431,11 @@ class App:
             self.lib.update(mid, lambda m: m.copy(status="ERROR", error="Die Aufnahme ist leer."))
             return {"id": mid}
         consent = self.settings.value.consent_sentence
-        self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec, consent_noted=m.consent_noted or consent))
-        return {"id": mid, "seconds": sec}
+        m = self.lib.update(mid, lambda m: m.copy(status="RECORDED", duration_sec=sec,
+                                                  consent_noted=m.consent_noted or ("" if m.is_note else consent)))
+        if m is not None and m.is_note:         # Sprachnotiz: sofort dokumentieren (notiz.py)
+            self.proc.enqueue(mid)
+        return {"id": mid, "seconds": sec, "note": bool(m and m.is_note)}
 
     def _stop_online(self) -> dict:
         import shutil
@@ -589,6 +608,10 @@ def make_handler(app: App):
                 return self._json({"ok": True, "app": "protokoll-ki"})
             if not self._authorized():
                 return self._json({"error": "forbidden"}, 403)
+            if pcanbindung.handle(self, app, "GET", p):     # Anbindungen (Outlook, Planner …), standardmäßig aus
+                return
+            if notizserver.handle(self, app, "GET", p):     # Ordner und Sprachnotizen
+                return
             if p == "/api/state":
                 app.last_seen = time.time()
                 return self._json(app.state())
@@ -605,6 +628,12 @@ def make_handler(app: App):
             q = urllib.parse.parse_qs(url.query)
             if p == "/api/decisions":
                 return self._json(fachserver.decisions(app, q))
+            if p == "/api/briefing":
+                return self._json(assistentserver.briefing(app, q))
+            if p == "/api/weekly":
+                return self._json(assistentserver.weekly(app, q))
+            if p == "/api/template-packs":
+                return self._json(assistentserver.packs(app))
             if p == "/api/decisions/open":
                 return self._json(fachserver.open_decisions(app, (q.get("id") or [""])[0], (q.get("template") or [""])[0]))
             m = re.fullmatch(r"/api/meeting/([\w-]+)/fachsystem", p)
@@ -673,6 +702,10 @@ def make_handler(app: App):
             if not self._authorized():
                 return self._json({"error": "forbidden"}, 403)
             p = urllib.parse.urlparse(self.path).path
+            if pcanbindung.handle(self, app, "POST", p):
+                return
+            if notizserver.handle(self, app, "POST", p):
+                return
             try:
                 if p == "/api/upload":
                     return self._upload()
@@ -748,6 +781,10 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/approve", p)
                 if m:
                     return self._json(app.approve(m.group(1), b))
+                m = re.fullmatch(r"/api/meeting/([\w-]+)/guest-summary", p)
+                if m:
+                    app.proc.request_guest_summary(m.group(1), str(b.get("lang") or ""))
+                    return self._json({})
                 m = re.fullmatch(r"/api/meeting/([\w-]+)/(keep|redact-preview|export-redacted)", p)
                 if m:
                     if m.group(2) == "keep":
@@ -773,6 +810,17 @@ def make_handler(app: App):
                 if p == "/api/open":
                     app.open(b.get("id"), b.get("kind", "folder"))
                     return self._json({})
+                if p in ("/api/briefing/export", "/api/weekly/export", "/api/templates/export"):
+                    fn = {"/api/briefing/export": assistentserver.export_briefing,
+                          "/api/weekly/export": assistentserver.export_weekly,
+                          "/api/templates/export": assistentserver.export_templates}[p]
+                    r = fn(app, b)
+                    _reveal(Path(r["path"]), select=True)
+                    return self._json(r)
+                if p == "/api/template-packs/add":
+                    return self._json(assistentserver.add_pack(app, b))
+                if p == "/api/templates/import":
+                    return self._json(assistentserver.import_templates(app, b))
                 if p == "/api/decisions/state":
                     return self._json(fachserver.set_decision(app, b))
                 if p == "/api/decisions/export":
@@ -822,6 +870,7 @@ def make_handler(app: App):
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
                                     ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
+                                    ("protocolOriginal", "protocol_original"), ("guestSummary", "guest_summary"),
                                     ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),
                                     ("consentNote", "consent_note"), ("fachZiel", "fach_ziel"),
                                     ("gdtFolder", "gdt_folder"), ("gdtReceiver", "gdt_receiver"),
@@ -830,6 +879,12 @@ def make_handler(app: App):
                                     ("consentSentence", "consent_sentence")):
                         if k in b:
                             kw[attr] = b[k]
+                    for k, attr in (("redactOnSave", "redact_on_save"), ("redactDeleteAudio", "redact_delete_audio"),
+                                    ("exportEvidence", "export_evidence")):
+                        if k in b:
+                            kw[attr] = bool(b[k])
+                    if isinstance(b.get("alwaysRedact"), list):
+                        kw["always_redact"] = [str(t).strip() for t in b["alwaysRedact"] if str(t).strip()][:200]
                     retention = False
                     for k, attr, allowed in (("audioRetentionDays", "audio_retention_days", core.AUDIO_RETENTION_CHOICES),
                                              ("meetingRetentionDays", "meeting_retention_days",

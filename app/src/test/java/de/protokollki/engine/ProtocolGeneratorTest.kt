@@ -37,6 +37,132 @@ class ProtocolGeneratorTest {
         "beschluesse": [], "offene_punkte": [], "aufgaben": [{"aufgabe": "Drei Angebote einholen [0]", "verantwortlich": "Frau Becker", "frist": "Freitag"}],
         "erledigte_aufgaben": ["A1 [1]"], "sensible_daten": ["Frau Schulz", "Lindenstraße 4", "Frau Becker"]}"""
 
+    /** Stimmen, Schreibweisen und Notizen stehen hinter dem Transkript, Feststehendes davor. */
+    @Test
+    fun lateHeaderFollowsTranscript() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            agenda = listOf("Umzug"), vocabulary = listOf("Lindenstraße"), participants = listOf("Anna Becker")) { _, _ -> true }
+        val p = model.prompts[0]
+        val transcript = p.indexOf("Transkript:\n[0] Herr Wagner:")
+        assertTrue(p.indexOf("Besprechung: Team\nDatum: ") in 0 until transcript)
+        assertTrue(p.indexOf("Teilnehmende laut Einladung: Anna Becker") in 0 until transcript)
+        assertTrue(p.indexOf("TOP 1: Umzug") in 0 until transcript)
+        assertTrue(p.endsWith("[2] Herr Wagner: ${segments[2].text}\n\nTeilnehmende: Herr Wagner, Frau Becker\n" +
+            "Richtige Schreibweise von Namen und Fachbegriffen: Lindenstraße"))
+    }
+
+    /**
+     * Vorlauf während der Aufnahme: Der Prompt aus dem Anfang der Besprechung stimmt mit dem endgültigen bis ins
+     * Transkript überein, auch wenn später neue Stimmen und Begriffe dazukommen ([LlmVorlauf], [PromptCapture]).
+     */
+    @Test
+    fun earlyPromptSharesTranscriptPrefix() {
+        val later = segments + Segment(2, 12f, 15f, "Ich bin neu dabei und übernehme die Tour Nord.")
+        val sp = speakers + Speaker(2, "Person 3")
+        fun capture(segs: List<Segment>, vocab: List<String>) = PromptCapture({ it.length / 3 + 1 }, 8192).run { m ->
+            ProtocolGenerator(m).generate("Team", monday, segs, sp.filter { s -> segs.any { it.speakerId == s.id } },
+                wantSummary = true, vocabulary = vocab) { _, _ -> true }
+        }!!
+        val early = capture(segments, emptyList())
+        val full = capture(later, listOf("Tour Nord"))
+        assertEquals(early.system, full.system)
+        assertEquals(early.cacheLevels, full.cacheLevels)
+        val common = early.user.commonPrefixWith(full.user)
+        assertTrue(common.endsWith("[2] Herr Wagner: ${segments[2].text}\n"))
+        assertTrue(full.user.contains("Teilnehmende: Herr Wagner, Frau Becker, Person 3"))
+    }
+
+    /**
+     * Sprachnotiz: die Notiz-Regel steht vor den Kopfdaten (fester Anfang, schon während der Aufnahme eingelesen);
+     * der frühe Prompt teilt den Anfang bis ins Transkript.
+     */
+    @Test
+    fun notePromptKeepsRuleBeforeTranscript() {
+        val note = listOf(Segment(0, 0f, 4f, "Hausbesuch bei Frau Meier, Blutdruck gemessen."),
+            Segment(0, 4f, 8f, "Ich rufe morgen den Hausarzt an."))
+        val sp = listOf(Speaker(0, "Anna Becker"))
+        fun capture(segs: List<Segment>) = PromptCapture({ it.length / 3 + 1 }, 8192).run { m ->
+            ProtocolGenerator(m).generate("Notiz", monday, segs, sp, wantSummary = true,
+                noteRule = NoteDoc.RULE) { _, _ -> true }
+        }!!
+        val early = capture(note.take(1))
+        val full = capture(note)
+        val transcript = full.user.indexOf("Transkript:\n[0] Anna Becker:")
+        assertTrue(full.user.indexOf(NoteDoc.RULE) in 0 until transcript)
+        assertTrue(early.user.commonPrefixWith(full.user).endsWith("[0] Anna Becker: ${note[0].text}\n"))
+    }
+
+    /** Sprachwechsel: Hinweis zu den Sprachen hängt vom Transkript ab und steht dahinter (Vorlauf bleibt nutzbar). */
+    @Test
+    fun crossLingualRuleFollowsTranscript() {
+        val model = FakeModel { _, _ -> summaryJson }
+        ProtocolGenerator(model, language = Lang.DE, spoken = Lang.DE, alsoSpoken = listOf(Lang.TR))
+            .generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        val p = model.prompts[0]
+        val rule = p.indexOf(ProtocolGenerator.crossLingualRule(Lang.DE, listOf(Lang.TR)))
+        assertTrue(rule > p.indexOf("[2] Herr Wagner: ${segments[2].text}"))
+    }
+
+    /** Zwischenstand während des Schreibens: nur fertige Teile, nichts Halbes; stabile Aufgaben-Kennungen. */
+    @Test
+    fun previewShowsOnlyFinishedParts() {
+        assertEquals(null, ProtocolGenerator.previewOf("""{"zusammenfassung": "Das Team pla"""))
+        val p1 = ProtocolGenerator.previewOf("""{"zusammenfassung": "Kurz [1].", "themen": [{"titel": "Umzug", "punkte": ["Termin im M""", 5)!!
+        assertEquals("Kurz.", p1.summary.overview)
+        assertEquals(listOf("Umzug"), p1.summary.topics.map { it.title })
+        assertTrue(p1.summary.topics[0].points.isEmpty())
+        val p2 = ProtocolGenerator.previewOf(summaryJson.substringBefore("\"erledigte_aufgaben\""), 5)!!
+        assertEquals(listOf("Angebote werden eingeholt."), p2.summary.topics[0].points)
+        assertEquals(listOf("Drei Angebote einholen"), p2.tasks.map { it.text })
+        assertEquals(p2, ProtocolGenerator.previewOf(summaryJson.substringBefore("\"erledigte_aufgaben\""), 5))
+    }
+
+    /**
+     * Gefühlte Wartezeit: Der Generator meldet Zwischenstände, sobald das Modell Text liefert; das Ergebnis ist
+     * dasselbe wie ohne Anzeige.
+     */
+    @Test
+    fun generatorReportsPreviewsAndSameResult() {
+        val streaming = FakeModel { _, _ -> summaryJson }
+        val parts = listOf(summaryJson.take(40), summaryJson.take(160), summaryJson.take(300))
+        val model = object : TextModel {
+            override val contextSize = streaming.contextSize
+            override fun countTokens(text: String) = streaming.countTokens(text)
+            override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                                  grammar: String?, progress: LlmProgress?): String {
+                parts.forEach { (progress as? LlmTextProgress)?.onText(it) }
+                return streaming.complete(system, user, maxTokens, temperature, grammar, progress)
+            }
+        }
+        val seen = mutableListOf<ProtocolPreview>()
+        val withPreview = ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            progress = object : ProtocolGenerator.Progress {
+                override fun update(fraction: Float, text: String) = true
+                override fun preview(p: ProtocolPreview) { seen += p }
+            })
+        val plain = ProtocolGenerator(FakeModel { _, _ -> summaryJson }).generate("Team", monday, segments, speakers,
+            wantSummary = true) { _, _ -> true }
+        assertTrue(seen.isNotEmpty())
+        assertEquals(seen, seen.distinct())
+        assertEquals("Kurz.", seen.last().summary.overview)
+        assertEquals(plain.summary, withPreview.summary)
+        assertEquals(plain.tasks.map { it.copy(id = "") }, withPreview.tasks.map { it.copy(id = "") })
+    }
+
+    @Test
+    fun promptCaptureStopsAtFirstCall() {
+        var after = false
+        val call = PromptCapture({ 1 }, 4096).run { m ->
+            m.complete("S", "U", 10, 0f, null, null)
+            after = true
+        }
+        assertEquals("U", call!!.user)
+        assertEquals(null, call.cacheLevels)
+        assertTrue(!after)
+        assertEquals(null, PromptCapture({ 1 }, 4096).run { })
+    }
+
     @Test
     fun singlePassProducesEverything() {
         val model = FakeModel { _, grammar ->

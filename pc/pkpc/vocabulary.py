@@ -86,6 +86,17 @@ class _Span:
         return self._code
 
 
+def participant_terms(names: list[str]) -> list[str]:
+    """Teilnehmende als Begriffe (wie participantTerms in ProcessingService.kt): ohne Anrede/Titel, dazu
+    der Nachname einzeln („Frau Anna Becker“ → „Anna Becker“, „Becker“)."""
+    out: list[str] = []
+    for n in names:
+        core = " ".join(w for w in n.split(" ") if w.rstrip(".").lower() not in ("frau", "herr", "dr", "prof")).strip()
+        if core:
+            out += [core] + [w for w in core.split(" ")[1:] if len(w) >= 4]
+    return list(dict.fromkeys(out))
+
+
 def clean_terms(terms: list[str]) -> list[str]:
     seen, out = set(), []
     for t in terms:
@@ -461,7 +472,45 @@ def _correct(text: str, own: list[str], domain: list[str]) -> str:
         else:
             i += 1
     out.append(src[pos:])
-    return _addressed_names("".join(out), own_entries, known)
+    return _addressed_names(_garbled_address("".join(out), own_entries), own_entries, known)
+
+
+_GARBLED = re.compile(r"(?<![^\W\d_])(Rau|Fau|Frao|Hehr|Her)([^\W\d_A-ZÄÖÜ]*)(?:\s+([^\W\d_](?:[^\W\d_]|-)*))?(?![^\W\d_])")
+
+
+def _garbled_address(text: str, own: list[_Entry]) -> str:
+    """Verstümmelte Anrede vor einem eigenen Namen („Rau Wolf“, „Rausch mit“ für Frau Schmidt) wird zu
+    „Frau/Herr <Name>“ (gleich geschrieben oder gleich klingend). Wie Vocabulary.garbledAddress."""
+    names = [e for e in own if e.words == 1 and e.term[:1].isupper() and len(e.norm) >= 4]
+    if not names:
+        return text
+
+    def name_of(rest: str) -> str | None:
+        n = norm(rest)
+        if len(n) < 4:
+            return None
+        hit = next((e.term for e in names if e.norm == n), None)
+        if hit:
+            return hit
+        s = sound(rest)
+        same = [e.term for e in names if sound(e.term) == s]
+        return same[0] if len(same) == 1 else None
+
+    def repl(m: re.Match) -> str:
+        head, tail, nxt = m.group(1), m.group(2), m.group(3) or ""
+        title = "Herr" if head.startswith("H") else "Frau"
+        if not tail and nxt and nxt[0].isupper():
+            n = name_of(nxt)
+            return f"{title} {n}" if n else m.group(0)
+        if tail and head == "Rau":
+            n = name_of(tail + nxt)
+            if n:
+                return f"Frau {n}"
+            n = name_of(tail)
+            if n:
+                return f"Frau {n}" + (f" {nxt}" if nxt else "")
+        return m.group(0)
+    return _GARBLED.sub(repl, text)
 
 
 _ADDRESSED = re.compile(r"(?<![^\W\d_])(Frau|Herrn?)\s+([A-ZÄÖÜ][^\W\d_-]*(?:-[^\W\d_]+)*)(?![^\W\d_])")

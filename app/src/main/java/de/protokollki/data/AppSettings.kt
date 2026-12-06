@@ -6,11 +6,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Live-Sprecher standardmäßig an? Nur wenn die Messung (scripts/bench/live_speaker_bench.py) zuverlässig ist,
+ * sonst als „experimentell“ in den Einstellungen.
+ */
+const val LIVE_SPEAKERS_DEFAULT = false
+
 data class SettingsState(
     val defaultMode: ProtocolMode = ProtocolMode.ERGEBNIS,
     val autoProcess: Boolean = true,        // nach Aufnahme automatisch verarbeiten
-    val language: String = "de",            // Standard-Besprechungssprache: "de", "en" oder "auto"
-    val uiLanguage: String = "de",          // Sprache der Oberfläche ("de", "en")
+    val language: String = "de",            // Standard-Besprechungssprache: Sprachcode (engine/Language.kt) oder "auto"
+    val uiLanguage: String = "de",          // Sprache der Oberfläche ("de", "en", "tr", "ar", "ru", "uk", "pl")
+    val protocolOriginal: Boolean = false,  // fremdsprachige Besprechungen: Protokoll in der Originalsprache statt Deutsch
+    val guestSummary: Boolean = true,       // mehrsprachige Besprechungen: Kurzfassung für Gäste in ihrer Sprache
     val modelSetId: String? = null,          // null = automatisch nach Gerät
     val onboardingDone: Boolean = false,
     val phoneConsentShown: Boolean = false,     // Hinweis zur Einwilligung (§ 201 StGB) beim ersten Telefonat gezeigt
@@ -28,6 +36,7 @@ data class SettingsState(
     val branche: Branche = Branche.ALLGEMEIN, // Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
     val subareas: Set<Unterbereich> = emptySet(), // angekreuzte Unterbereiche der Branche
     val liveTranscript: Boolean = true,      // Live-Mitschrift während der Aufnahme (wo das Gerät es kann)
+    val liveSpeakers: Boolean = LIVE_SPEAKERS_DEFAULT, // Sprecher schon in der Live-Mitschrift anzeigen
     val defaultCustomTemplateId: String? = null, // eigene Standardvorlage (statt [defaultTemplate])
     val autoTemplate: Boolean = true,        // Vorlage nach der Texterkennung automatisch wählen
     val fachGenauer: Boolean = true,         // Fachbegriffe akustisch nachprüfen (nur mit Zusatzpaket, Branche, Deutsch)
@@ -53,6 +62,10 @@ data class SettingsState(
 }
 
 object AppSettings {
+    /** Oberflächensprache aus der Einstellung (nur Sprachen mit eigener Übersetzung, sonst Deutsch). */
+    fun uiLang(code: String): de.protokollki.engine.Lang =
+        de.protokollki.engine.Lang.of(code).takeIf { it.ui } ?: de.protokollki.engine.Lang.DE
+
     private lateinit var prefs: SharedPreferences
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -66,6 +79,8 @@ object AppSettings {
             autoProcess = prefs.getBoolean("autoProcess", true),
             language = prefs.getString("language", "de") ?: "de",
             uiLanguage = prefs.getString("uiLanguage", "de") ?: "de",
+            protocolOriginal = prefs.getBoolean("protocolOriginal", false),
+            guestSummary = prefs.getBoolean("guestSummary", true),
             modelSetId = prefs.getString("modelSetId", null),
             onboardingDone = prefs.getBoolean("onboardingDone", false),
             phoneConsentShown = prefs.getBoolean("phoneConsentShown", false),
@@ -85,22 +100,25 @@ object AppSettings {
             subareas = (prefs.getString("subareas", "") ?: "").split("\n")
                 .mapNotNull { Unterbereich.of(it.trim()) }.toSet(),
             liveTranscript = prefs.getBoolean("liveTranscript", true),
+            liveSpeakers = prefs.getBoolean("liveSpeakers", LIVE_SPEAKERS_DEFAULT),
             defaultCustomTemplateId = prefs.getString("defaultCustomTemplateId", null)?.ifBlank { null },
             autoTemplate = prefs.getBoolean("autoTemplate", true),
             fachGenauer = prefs.getBoolean("fachGenauer", true),
         )
-        de.protokollki.i18n.Tr.ui = de.protokollki.engine.Lang.of(_state.value.uiLanguage)
+        de.protokollki.i18n.Tr.ui = uiLang(_state.value.uiLanguage)
     }
 
     fun update(change: (SettingsState) -> SettingsState) {
         val s = change(_state.value)
         _state.value = s
-        de.protokollki.i18n.Tr.ui = de.protokollki.engine.Lang.of(s.uiLanguage)
+        de.protokollki.i18n.Tr.ui = uiLang(s.uiLanguage)
         prefs.edit()
             .putString("defaultMode", s.defaultMode.name)
             .putBoolean("autoProcess", s.autoProcess)
             .putString("language", s.language)
             .putString("uiLanguage", s.uiLanguage)
+            .putBoolean("protocolOriginal", s.protocolOriginal)
+            .putBoolean("guestSummary", s.guestSummary)
             .putString("modelSetId", s.modelSetId)
             .putBoolean("onboardingDone", s.onboardingDone)
             .putBoolean("phoneConsentShown", s.phoneConsentShown)
@@ -117,6 +135,7 @@ object AppSettings {
             .putString("branche", s.branche.name)
             .putString("subareas", s.subareas.joinToString("\n") { it.name })
             .putBoolean("liveTranscript", s.liveTranscript)
+            .putBoolean("liveSpeakers", s.liveSpeakers)
             .putString("defaultCustomTemplateId", s.defaultCustomTemplateId)
             .putBoolean("autoTemplate", s.autoTemplate)
             .putBoolean("fachGenauer", s.fachGenauer)

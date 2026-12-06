@@ -1,5 +1,9 @@
 package de.protokollki.ui.screens
 
+import androidx.compose.ui.semantics.selected
+
+import androidx.compose.ui.semantics.semantics
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -168,6 +172,34 @@ fun MeetingPrivacyRow(m: Meeting, onConsent: () -> Unit, modifier: Modifier = Mo
                 modifier = Modifier.testTag("keepChip"),
             )
         }
+    }
+}
+
+/**
+ * Einwilligung und „Nicht automatisch löschen“ als Etiketten in der Etikettenzeile des Besprechungskopfs
+ * (gleiche Funktionen wie [MeetingPrivacyRow], im einheitlichen Etikett-Stil). Direkt in einer FlowRow aufrufen.
+ */
+@Composable
+fun MeetingPrivacyPills(m: Meeting, onConsent: () -> Unit) {
+    val settings by AppSettings.state.collectAsStateWithLifecycle()
+    val retention = settings.audioRetentionDays > 0 || settings.meetingRetentionDays > 0
+    de.protokollki.ui.components.HeaderPill(
+        icon = if (m.consent == null) Icons.Filled.Add else Icons.Filled.HowToReg,
+        label = consentChipLabel(m.consent),
+        onClick = onConsent,
+        selected = m.consent != null,
+        modifier = Modifier.testTag("consentChip"),
+    )
+    if (retention || m.keep) {
+        de.protokollki.ui.components.HeaderPill(
+            icon = Icons.Filled.Lock,
+            label = tr("Nicht automatisch löschen"),
+            onClick = { MeetingRepository.update(m.id) { it.copy(keep = !it.keep) } },
+            selected = m.keep,
+            modifier = Modifier
+                .testTag("keepChip")
+                .semantics { this.selected = m.keep },
+        )
     }
 }
 
@@ -514,7 +546,7 @@ fun shareRedactedAsync(context: Context, m: Meeting, f: ExportFormat, choice: Re
             val title = file.nameWithoutExtension
             Exporter.shareFile(launch, file, f.mime, title, tr("Protokoll teilen"))
         } catch (e: Exception) {
-            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -565,7 +597,7 @@ fun DeletionLogDialog(onDismiss: () -> Unit) {
                             }
                             startShare(launchContext(context), uri, "text/csv", tr("Löschprotokoll"))
                         } catch (e: Exception) {
-                            Toast.makeText(context, trf("Export fehlgeschlagen: {0}", e.message ?: tr("unbekannter Fehler")), Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
                         }
                     }
                 },

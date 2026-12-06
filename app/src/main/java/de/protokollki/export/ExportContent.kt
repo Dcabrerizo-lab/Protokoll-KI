@@ -113,9 +113,17 @@ internal fun participants(m: Meeting): List<String> {
     return names.filter { it.isNotBlank() }.distinct()
 }
 
+/** Gebietsschema für Datumsangaben im Export (Englisch britisch, Arabisch mit lateinischen Ziffern). */
+internal fun exportLocale(lang: Lang): Locale = when (lang) {
+    Lang.DE -> Locale.GERMANY
+    Lang.EN -> Locale.UK
+    Lang.AR -> Locale.forLanguageTag("ar-u-nu-latn")
+    else -> lang.locale
+}
+
 internal fun formatDate(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
-    if (lang == Lang.EN) {
-        val f = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.UK)
+    if (lang != Lang.DE) {
+        val f = SimpleDateFormat("d MMM yyyy, HH:mm", exportLocale(lang))
         f.timeZone = tz
         return f.format(Date(epochMs))
     }
@@ -127,7 +135,7 @@ internal fun formatDate(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lan
 /** Dauer lesbar: „45 Sek.“, „12 Min.“, „1 Std. 5 Min.“ (englisch „45 sec“, „12 min“, „1 h 5 min“). */
 internal fun formatDuration(sec: Float, lang: Lang = Lang.DE): String {
     val total = if (sec.isNaN() || sec < 0f) 0 else Math.round(sec)
-    val en = lang == Lang.EN
+    val en = lang != Lang.DE   // andere Sprachen: internationale Kurzformen wie im Englischen
     if (total < 60) return if (en) "$total sec" else "$total Sek."
     val h = total / 3600
     val min = (total % 3600) / 60
@@ -152,9 +160,16 @@ internal fun sanitizeFileName(title: String): String {
         .replace(Regex("\\s+"), " ")
         .trim()
         .trim('.', ' ', '_')
-    val cut = if (cleaned.length > 80) cleaned.substring(0, 80).trim() else cleaned
-    return cut.ifBlank { "Protokoll" }
+    // nicht mitten in einem Emoji (Ersatzzeichenpaar) abschneiden
+    val end = if (cleaned.length > 80 && Character.isHighSurrogate(cleaned[79])) 79 else 80
+    val cut = (if (cleaned.length > 80) cleaned.substring(0, end).trim() else cleaned).trimEnd('.', ' ')
+    // Unter Windows reservierte Namen (CON, NUL, COM1 …) lassen sich dort nicht speichern
+    val safe = if (cut.substringBefore('.').uppercase() in WINDOWS_RESERVED) cut + "_" else cut
+    return safe.ifBlank { "Protokoll" }
 }
+
+private val WINDOWS_RESERVED = setOf("CON", "PRN", "AUX", "NUL") +
+    (1..9).flatMap { listOf("COM$it", "LPT$it") }
 
 internal fun taskRows(m: Meeting, lang: Lang = Lang.DE): List<List<String>> = m.tasks.mapIndexed { i, t ->
     listOf(
@@ -177,7 +192,7 @@ internal fun followUpRows(m: Meeting, lang: Lang = Lang.DE): List<List<String>> 
 
 /** „01.01.1970“ (englisch „1 Jan 1970“) */
 internal fun formatDay(epochMs: Long, tz: TimeZone = TimeZone.getDefault(), lang: Lang = Lang.DE): String {
-    val f = if (lang == Lang.EN) SimpleDateFormat("d MMM yyyy", Locale.UK) else SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
+    val f = if (lang != Lang.DE) SimpleDateFormat("d MMM yyyy", exportLocale(lang)) else SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
     f.timeZone = tz
     return f.format(Date(epochMs))
 }
@@ -187,7 +202,7 @@ internal fun formatTimeRange(epochMs: Long, durationSec: Float, tz: TimeZone = T
     val f = SimpleDateFormat("HH:mm", Locale.GERMANY)
     f.timeZone = tz
     val start = f.format(Date(epochMs))
-    val unit = if (lang == Lang.EN) "" else " Uhr"
+    val unit = if (lang != Lang.DE) "" else " Uhr"
     val dur = if (durationSec.isNaN() || durationSec < 60f) 0L else Math.round(durationSec.toDouble()) * 1000L
     return if (dur <= 0L) "$start$unit" else "$start – ${f.format(Date(epochMs + dur))}$unit"
 }
@@ -281,14 +296,78 @@ internal fun approvalBlock(m: Meeting, tz: TimeZone = TimeZone.getDefault()): Bl
 
 /**
  * Baut die Abschnitte des Protokolls. [organization] (Einrichtung aus den Einstellungen)
- * erscheint nur im Kopf formaler Vorlagen.
+ * erscheint nur im Kopf formaler Vorlagen. [evidence]: Belege je Satz als Fußnoten („[1]“ hinter dem Satz,
+ * „[?]“ = nicht im Transkript gefunden) und Abschnitt „Belege“ mit Zeitmarke, Sprecher und Zitat
+ * (Einstellung „Belege im Export“, wie export_evidence am PC).
  */
 internal fun buildBlocks(
     m: Meeting,
     tz: TimeZone = TimeZone.getDefault(),
     organization: String = "",
+    /** Belege je Satz als Fußnoten (Einstellung „Belege im Export“); vor [photoFile], damit es letzter Parameter bleibt. */
+    evidence: Boolean = false,
     /** Bilddatei einer Foto-Notiz (null: kein Bild, z. B. anonymisierter Export). */
     photoFile: (MeetingNote) -> String? = { null },
+): List<Block> {
+    if (!evidence || m.segments.isEmpty()) return buildPlainBlocks(m, tz, organization, photoFile)
+    val (marked, notes) = evidenceNotes(m)
+    val b = buildPlainBlocks(marked, tz, organization, photoFile).toMutableList()
+    // Freigabevermerk aus dem unveränderten Inhalt (die Marken gehören nicht zur Prüfsumme)
+    val approval = approvalBlock(m, tz)
+    if (approval != null) for (i in b.indices) if (b[i] is Block.Approval) b[i] = approval
+    if (notes.isNotEmpty()) {
+        val at = b.indexOfLast { it is Block.Note }.let { if (it < 0) b.size else it }
+        b.addAll(at, listOf<Block>(Block.Heading(Texts.t(m.lang, EVIDENCE_HEADING))) + notes.map { Block.Paragraph(it) })
+    }
+    return b
+}
+
+internal const val EVIDENCE_HEADING = "Belege"
+internal const val EVIDENCE_MISSING = "[?] = nicht im Transkript gefunden"
+
+/**
+ * Kopie der Besprechung mit Fußnotenmarken hinter jedem Satz und die Fußnoten („[1] 00:12 Anna: „…““). Gleiche
+ * Belegstelle = gleiche Nummer. Wie evidence_notes in pc/pkpc/export.py.
+ */
+internal fun evidenceNotes(m: Meeting): Pair<Meeting, List<String>> {
+    val ev = de.protokollki.engine.Belege.resolve(m)
+    val numbers = LinkedHashMap<Int, Int>()
+    var missing = false
+    fun mark(key: String, text: String): String {
+        val refs = ev[key] ?: return text
+        return de.protokollki.engine.Belege.footnoted(text, refs) { r ->
+            when {
+                r == null -> ""
+                r.isEmpty() -> { missing = true; "[?]" }
+                else -> "[" + numbers.getOrPut(r.first()) { numbers.size + 1 } + "]"
+            }
+        }
+    }
+    val s = m.summary
+    val marked = m.copy(
+        summary = s.copy(
+            overview = mark("o", s.overview),
+            topics = s.topics.mapIndexed { i, t -> t.copy(points = t.points.mapIndexed { j, p -> mark("t$i.$j", p) }) },
+            decisions = s.decisions.mapIndexed { i, d -> mark("d$i", d) },
+            openPoints = s.openPoints.mapIndexed { i, d -> mark("p$i", d) },
+        ),
+        tasks = m.tasks.mapIndexed { i, t -> t.copy(text = mark("a$i", t.text)) },
+    )
+    val en = m.lang == Lang.EN
+    val notes = numbers.map { (ref, n) ->
+        val seg = m.segments[ref]
+        val quote = seg.text.trim().let { if (it.length > 140) it.take(139).trimEnd() + "…" else it }
+        val q = if (en) "“$quote”" else "„$quote“"
+        "[$n] ${formatTimestamp(seg.start)} ${m.speakerName(seg.speakerId)}: $q"
+    } + if (missing) listOf(Texts.t(m.lang, EVIDENCE_MISSING)) else emptyList()
+    return marked to notes
+}
+
+private fun buildPlainBlocks(
+    m: Meeting,
+    tz: TimeZone,
+    organization: String,
+    photoFile: (MeetingNote) -> String?,
 ): List<Block> {
     val b = mutableListOf<Block>()
     val template = m.templateChoice
@@ -357,6 +436,7 @@ internal fun buildBlocks(
             open.forEach { b += Block.Bullet(it.trim()) }
 
             tasks()
+            b += guestBlocks(m)
         }
         ProtocolMode.WORT -> {
             tasks()
@@ -584,6 +664,26 @@ internal fun renderMarkdown(blocks: List<Block>, mindMap: String? = null): Strin
 }
 
 // ------------------------------------------------------------------ weitere Fassungen
+
+/** Kurzfassungen für Gäste ([de.protokollki.engine.GuestSummary]) als eigene Abschnitte: „Özet · Türkçe“, darunter der Text. */
+internal fun guestBlocks(m: Meeting): List<Block> {
+    val out = mutableListOf<Block>()
+    for (v in m.versions.filter { it.kind == de.protokollki.engine.GuestSummary.KIND && it.text.isNotBlank() }.sortedBy { it.lang }) {
+        out += Block.Heading(de.protokollki.engine.GuestSummary.heading(v.lang))
+        for (raw in v.text.trim().split("\n")) {
+            val line = raw.trim()
+            if (line.isEmpty() || (line.startsWith("# ") && !line.startsWith("## "))) continue   // Titelzeile steht in der Überschrift
+            val num = MD_NUM.find(line)
+            out += when {
+                line.startsWith("#") -> Block.SubHeading(line.trimStart('#').trim())
+                line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ") -> Block.Bullet(line.substring(2).trim())
+                num != null -> Block.Numbered(num.groupValues[1].toInt(), num.groupValues[2].trim())
+                else -> Block.Paragraph(line)
+            }
+        }
+    }
+    return out
+}
 
 /** Dateiname einer Fassung ohne Endung, z. B. „Teamsitzung (Englisch)“ (wie pc/pkpc/export.py). */
 internal fun versionFileBase(m: Meeting, v: MeetingVersion): String =

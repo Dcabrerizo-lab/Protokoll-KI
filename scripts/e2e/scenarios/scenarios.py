@@ -105,6 +105,31 @@ SCENARIOS = {
     ),
 }
 
+# ============================================================================ Sprachnotizen
+# Eine Fachkraft spricht allein (Diktat), Ablauf wie „Notiz einsprechen“ (scripts/e2e/notiz.sh): Aufnahme aus der
+# Datei, danach sofort Dokumentation je Branche. Erzeugen: make_audio.py <voices> <out> --notiz
+NOTIZEN = {
+    "notiz_pflege": dict(
+        branche="PFLEGE", folder="Frau Meier",
+        lines=[
+            ("B", "Pflegebericht für Frau Meier, heute Vormittag."),
+            ("B", "Frau Meier war beim Frühstück unruhig und hat über Schmerzen im rechten Knie geklagt."),
+            ("B", "Der Blutdruck lag bei hundertfünfunddreißig zu fünfundachtzig, der Puls war normal."),
+            ("B", "Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen. Danach war sie deutlich ruhiger."),
+            ("B", "Die Medikamente habe ich um neun Uhr gegeben, sie hat alles genommen."),
+            ("B", "Sie hat gut gegessen und bis zum Mittag etwa einen Liter getrunken."),
+            ("B", "Am Nachmittag möchte sie in den Garten, wenn das Wetter hält."),
+            ("B", "Die Haut am Steiß ist gerötet, aber intakt. Ich habe sie umgelagert und die Haut eingecremt."),
+            ("B", "Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet."),
+            ("B", "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen."),
+            ("B", "Außerdem muss der Rollator bis Mittwoch repariert werden."),
+            ("B", "Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen."),
+        ],
+        expect=dict(sections=["Beobachtung", "Maßnahme", "Absprachen"], keywords=["Knie", "Hausarzt"],
+                    min_tasks=3, template="notiz-pflege", title="Pflegebericht Frau Meier"),
+    ),
+}
+
 # Lange Besprechung: Basisszenarien hintereinander (ca. 6 bis 7 Minuten)
 # Eigene Begriffe (Einstellungen > Fachbegriffe), wie ein Pflegedienst sie pflegen würde
 VOCABULARY = {"zwei_personen": ["Kaiser"], "drei_personen": ["Becker", "Wagner", "Tour Nord"], "folgesitzung": ["Becker", "Wagner", "Holzmann"], "vereinssitzung": ["Schröder", "Ordnungsamt", "Förderverein"], "fallbesprechung": ["Schmidt", "Yilmaz", "Krüger", "Pflegekasse"], "uebergabe": ["Lehmann", "Becker"], "drei_personen_laerm": ["Becker", "Wagner", "Tour Nord"], "drei_personen_leise": ["Becker", "Wagner", "Tour Nord"], "lang": ["Becker", "Förderverein", "Krüger", "Lehmann", "Ordnungsamt", "Pflegekasse", "Schmidt", "Schröder", "Tour Nord", "Wagner", "Yilmaz"]}

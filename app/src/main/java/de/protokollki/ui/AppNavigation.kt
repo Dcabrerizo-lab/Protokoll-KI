@@ -1,6 +1,7 @@
 package de.protokollki.ui
 
 import de.protokollki.i18n.tr
+import de.protokollki.i18n.trf
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,7 +77,14 @@ object Routes {
     const val VOICES = "voices"
     const val TEMPLATES = "templates"
     const val ASK = "ask"
+    const val TEAM = "team"
     const val LEGAL = "legal/{doc}"
+    const val FOLDERS = "folders"
+    const val FOLDER = "folder/{id}"
+    fun folder(id: String) = "folder/$id"
+    /** Sprachnotiz; [folder] = Ordner-Id ("" = ohne Ordner). */
+    const val NOTE = "note?folder={folder}"
+    fun note(folder: String) = "note?folder=$folder"
     fun legal(doc: String) = "legal/$doc"
     const val MEETING = "meeting/{id}?tab={tab}&seg={seg}"
     /**
@@ -138,8 +147,10 @@ fun AppNavigation(
 
     var importing by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
+    // Doppelter Import: dieselbe Datei wurde schon einmal importiert → nachfragen
+    var duplicateAsk by remember { mutableStateOf<Triple<Uri, Boolean, de.protokollki.data.Meeting>?>(null) }
 
-    val importFileAs: (Uri, Boolean) -> Unit = importFile@{ uri, asCall ->
+    val importFileFull: (Uri, Boolean, Boolean) -> Unit = importFile@{ uri, asCall, force ->
         if (importing) return@importFile
         importing = true
         scope.launch {
@@ -157,10 +168,19 @@ fun AppNavigation(
                     val meeting = ProtocolImporter.import(context, uri, startProcessing = false)
                     runCatching { applyTemplate(context, meeting.id, defaultTemplate, chosen = false) }
                     if (ModelManager.state.value.installed) ProcessingService.regenerate(context, meeting.id)
+                    // Löschfrist aktiv: sagen, dass sie ab heute zählt (nicht ab dem alten Sitzungsdatum)
+                    val days = AppSettings.state.value.meetingRetentionDays
+                    if (days > 0) android.widget.Toast.makeText(context, trf("Löschfrist aktiv: Dieses importierte Protokoll wird {0} Tage nach dem Import automatisch gelöscht. Behalten: in der Besprechung „Nicht automatisch löschen“ wählen.", days), android.widget.Toast.LENGTH_LONG).show()
                     nav.navigate(Routes.meeting(meeting.id)) { launchSingleTop = true }
                     return@launch
                 }
-                val meeting = withContext(Dispatchers.Default) { importAudio(context, uri) }
+                val key = de.protokollki.audio.sourceFingerprint(context, uri)
+                val dup = de.protokollki.audio.duplicateToAsk(key, force || de.protokollki.DebugHooks.consumeAllowDuplicate())
+                if (dup != null) {
+                    duplicateAsk = Triple(uri, asCall, dup)
+                    return@launch
+                }
+                val meeting = withContext(Dispatchers.Default) { importAudio(context, uri, key) }
                 // Anrufaufnahme (ausdrücklich gewählt oder am Dateinamen erkannt): zwei Sprecher, Vorlage Telefonat
                 val call = asCall || de.protokollki.audio.CallRecording.looksLikeCall(meeting.title)
                 if (call) {
@@ -188,6 +208,7 @@ fun AppNavigation(
         }
     }
 
+    val importFileAs: (Uri, Boolean) -> Unit = { u, c -> importFileFull(u, c, false) }
     val importFile: (Uri) -> Unit = { importFileAs(it, false) }
 
     LaunchedEffect(sharedUri) {
@@ -198,6 +219,14 @@ fun AppNavigation(
 
     // Schnellstart: App-Shortcut, Schnelleinstellungs-Kachel, Widget, Erinnerung
     QuickStartEffect(nav, currentRoute, importFile)
+
+    // Team-Einladung oder Mitteilung des Team-Postfachs geöffnet
+    val teamOpen by de.protokollki.team.TeamRepository.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(teamOpen) {
+        if (teamOpen != null && currentRoute != Routes.ONBOARDING) {
+            nav.navigate(Routes.TEAM) { launchSingleTop = true }
+        }
+    }
 
     NavHost(
         navController = nav,
@@ -226,6 +255,39 @@ fun AppNavigation(
                 onImport = importFile,
                 onImportCall = { importFileAs(it, true) },
                 onOpenAsk = { nav.navigate(Routes.ASK) { launchSingleTop = true } },
+                onStartNote = { folder -> nav.navigate(Routes.note(folder)) { launchSingleTop = true } },
+                onOpenFolders = { nav.navigate(Routes.FOLDERS) { launchSingleTop = true } },
+                onOpenTeam = { nav.navigate(Routes.TEAM) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.FOLDERS) {
+            de.protokollki.ui.screens.FoldersScreen(
+                onBack = { nav.popBackStack() },
+                onOpenFolder = { id -> nav.navigate(Routes.folder(id)) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.FOLDER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            de.protokollki.ui.screens.FolderDetailScreen(
+                folderId = entry.arguments?.getString("id").orEmpty(),
+                onBack = { nav.popBackStack() },
+                onOpenMeeting = { id -> nav.navigate(Routes.meeting(id)) { launchSingleTop = true } },
+                onStartNote = { folder -> nav.navigate(Routes.note(folder)) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.NOTE, arguments = listOf(navArgument("folder") {
+            type = NavType.StringType
+            defaultValue = ""
+        })) { entry ->
+            de.protokollki.ui.screens.NoteScreen(
+                folderId = entry.arguments?.getString("folder").orEmpty(),
+                onOpenMeeting = { id -> nav.navigate(Routes.meeting(id)) { popUpTo(Routes.NOTE) { inclusive = true } } },
+                onOpenFolder = { id ->
+                    nav.navigate(Routes.folder(id)) {
+                        popUpTo(Routes.NOTE) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onClose = { nav.popBackStack() },
             )
         }
         composable(Routes.ASK) {
@@ -283,7 +345,12 @@ fun AppNavigation(
                 onOpenVoices = { nav.navigate(Routes.VOICES) { launchSingleTop = true } },
                 onOpenTemplates = { nav.navigate(Routes.TEMPLATES) { launchSingleTop = true } },
                 onOpenLegal = { doc -> nav.navigate(Routes.legal(doc.id)) { launchSingleTop = true } },
+                onOpenTeam = { nav.navigate(Routes.TEAM) { launchSingleTop = true } },
             )
+        }
+        composable(Routes.TEAM) {
+            val req = de.protokollki.team.TeamRepository.openRequest.value
+            de.protokollki.ui.screens.TeamScreen(onBack = { nav.popBackStack() }, initialTeam = req?.first, initialInbox = req?.second == true)
         }
         composable(
             route = Routes.LEGAL,
@@ -328,6 +395,28 @@ fun AppNavigation(
                 }
             }
         }
+    }
+
+    duplicateAsk?.let { (uri, asCall, dup) ->
+        AlertDialog(
+            onDismissRequest = { duplicateAsk = null },
+            title = { Text(tr("Schon vorhanden – trotzdem importieren?")) },
+            text = { Text(trf("Diese Datei wurde bereits als „{0}“ importiert.", dup.title)) },
+            confirmButton = {
+                TextButton(onClick = { duplicateAsk = null; importFileFull(uri, asCall, true) }) {
+                    Text(tr("Trotzdem importieren"))
+                }
+            },
+            dismissButton = {
+                androidx.compose.foundation.layout.FlowRow {
+                    TextButton(onClick = { duplicateAsk = null }) { Text(tr("Abbrechen")) }
+                    TextButton(onClick = {
+                        duplicateAsk = null
+                        nav.navigate(Routes.meeting(dup.id)) { launchSingleTop = true }
+                    }) { Text(tr("Vorhandene öffnen")) }
+                }
+            },
+        )
     }
 
     importError?.let { msg ->

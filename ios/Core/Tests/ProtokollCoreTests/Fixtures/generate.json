@@ -1,0 +1,2124 @@
+[
+ {
+  "agenda": [],
+  "answers": {
+   "*": "- Notiz zu Technik [0]\n- Budget [2]",
+   "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [0]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Beim Amt anrufen [1]\",\"verantwortlich\":\"Frau Meier\",\"frist\":\"morgen\"},{\"aufgabe\":\"Abrechnung übernehmen [6]\",\"verantwortlich\":\"Herr Schulz\",\"frist\":\"bis Freitag\"},{\"aufgabe\":\"Einladung verschicken\",\"verantwortlich\":\"ich\",\"frist\":\"offen\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen schicken\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Widerspruch\"]}",
+   "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"zusammenfassung\":\"Die Runde klärt Telefonanlage und Budget.\",\"themen\":[{\"titel\":\"Technik\",\"punkte\":[\"Telefonanlage bis Ende Januar klären. [0]\",\"Einladung verschicken [3]\"]},{\"titel\":\"Finanzen\",\"punkte\":[\"Budget beschlossen [2]\"]}],\"beschluesse\":[\"Budget für Renovierung beschlossen [2]\"],\"offene_punkte\":[\"Termin mit dem Träger [7]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Frau Meier\"]}"
+  },
+  "calls": [
+   {
+    "grammar": "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 2600,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.2,
+    "user": "Erstelle aus dem Material am Ende ein professionelles Ergebnisprotokoll als JSON:\n- \"zusammenfassung\": 3 bis 5 Sätze, worum es ging und was herauskam (ohne Quellenangabe).\n- \"themen\": die besprochenen Themen in zeitlicher Reihenfolge. Je Thema ein kurzer \"titel\" und 2 bis 6 \"punkte\" mit Ergebnissen, Argumenten und Zahlen (vollständige, knappe Sätze).\n- \"beschluesse\": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu \"aufgaben\". Leere Liste, wenn keine.\n- \"offene_punkte\": ungeklärte Fragen und vertagte Themen. Leere Liste, wenn keine.\n- \"aufgaben\", \"erledigte_aufgaben\", \"sensible_daten\": siehe Regeln.\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Anna, Ben, Person 3\n\nTranskript:\n[0] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[1] Ben: Offen ist noch der Termin mit dem Träger.\n[2] Anna: Frau Meier ruft morgen beim Amt an.\n[3] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[4] Anna: Offen ist noch der Termin mit dem Träger.\n[5] Anna: Gut, dann machen wir das so.\n[6] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[7] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[8] Ben: Kannst du bitte die Einladung verschicken?\n[9] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[10] Ben: Offen ist noch der Termin mit dem Träger.\n[11] Ben: Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "grammar": "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1400,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.0,
+    "user": "Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: \"aufgaben\": []\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Anna, Ben, Person 3\n\nTranskript:\n[0] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[1] Ben: Offen ist noch der Termin mit dem Träger.\n[2] Anna: Frau Meier ruft morgen beim Amt an.\n[3] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[4] Anna: Offen ist noch der Termin mit dem Träger.\n[5] Anna: Gut, dann machen wir das so.\n[6] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[7] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[8] Ben: Kannst du bitte die Einladung verschicken?\n[9] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[10] Ben: Offen ist noch der Termin mit dem Träger.\n[11] Ben: Kannst du bitte die Einladung verschicken?"
+   }
+  ],
+  "compact": false,
+  "ctx": 16384,
+  "dateMillis": 1796299200000,
+  "error": null,
+  "highlights": [],
+  "name": "kurz",
+  "notes": [],
+  "openTasks": [],
+  "result": {
+   "completed": [],
+   "completedRefs": {},
+   "sensitive": [
+    "Frau Meier",
+    "Widerspruch"
+   ],
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 31.01.2027",
+     "owner": "Person 1",
+     "ref": 0,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Frau Meier",
+     "ref": 1,
+     "text": "Beim Amt anrufen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Herr Schulz",
+     "ref": 6,
+     "text": "Abrechnung übernehmen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "ich",
+     "ref": 8,
+     "text": "Einladung verschicken"
+    }
+   ]
+  },
+  "segments": [
+   {
+    "a": 0.0,
+    "b": 2.81,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 3.11,
+    "b": 5.81,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 6.11,
+    "b": 12.02,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 12.32,
+    "b": 17.25,
+    "s": 1,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 17.55,
+    "b": 23.2,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 23.5,
+    "b": 27.09,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 27.39,
+    "b": 35.06,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 35.36,
+    "b": 37.5,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 37.8,
+    "b": 39.85,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 40.15,
+    "b": 47.97,
+    "s": 2,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 48.27,
+    "b": 53.43,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 53.73,
+    "b": 59.05,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna"
+   },
+   {
+    "id": 1,
+    "name": "Ben"
+   },
+   {
+    "id": 2,
+    "name": "Person 3"
+   }
+  ],
+  "steps": [
+   [
+    0.0,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.5,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.97,
+    "Prüfe Aufgaben …"
+   ],
+   [
+    1.0,
+    "Fertig"
+   ]
+  ],
+  "template": "ALLGEMEIN",
+  "vocabulary": [],
+  "want": true
+ },
+ {
+  "agenda": [],
+  "answers": {
+   "*": "- Notiz zu Technik [0]\n- Budget [2]",
+   "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [0]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Beim Amt anrufen [1]\",\"verantwortlich\":\"Frau Meier\",\"frist\":\"morgen\"},{\"aufgabe\":\"Abrechnung übernehmen [6]\",\"verantwortlich\":\"Herr Schulz\",\"frist\":\"bis Freitag\"},{\"aufgabe\":\"Einladung verschicken\",\"verantwortlich\":\"ich\",\"frist\":\"offen\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen schicken\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Widerspruch\"]}",
+   "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"zusammenfassung\":\"Die Runde klärt Telefonanlage und Budget.\",\"themen\":[{\"titel\":\"Technik\",\"punkte\":[\"Telefonanlage bis Ende Januar klären. [0]\",\"Einladung verschicken [3]\"]},{\"titel\":\"Finanzen\",\"punkte\":[\"Budget beschlossen [2]\"]}],\"beschluesse\":[\"Budget für Renovierung beschlossen [2]\"],\"offene_punkte\":[\"Termin mit dem Träger [7]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Frau Meier\"]}"
+  },
+  "calls": [
+   {
+    "grammar": "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1400,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.0,
+    "user": "Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: \"aufgaben\": []\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Anna, Person 3, Ben\n\nTranskript:\n[0] Anna: Frau Meier ruft morgen beim Amt an.\n[1] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[2] Anna: Gut, dann machen wir das so.\n[3] Person 3: Das Budget für die Renovierung ist beschlossen.\n[4] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[5] Person 3: Ja, das mache ich.\n[6] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[7] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[8] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[9] Person 3: Das Budget für die Renovierung ist beschlossen.\n[10] Anna: Kannst du bitte die Einladung verschicken?\n[11] Ben: Das Budget für die Renovierung ist beschlossen."
+   }
+  ],
+  "compact": false,
+  "ctx": 16384,
+  "dateMillis": 1796299200000,
+  "error": null,
+  "highlights": [],
+  "name": "nur_aufgaben",
+  "notes": [],
+  "openTasks": [],
+  "result": {
+   "completed": [],
+   "completedRefs": {},
+   "sensitive": [
+    "Widerspruch"
+   ],
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 31.01.2027",
+     "owner": "Frau Meier",
+     "ref": 0,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Frau Meier",
+     "ref": 1,
+     "text": "Beim Amt anrufen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Herr Schulz",
+     "ref": 6,
+     "text": "Abrechnung übernehmen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "ich",
+     "ref": 10,
+     "text": "Einladung verschicken"
+    }
+   ]
+  },
+  "segments": [
+   {
+    "a": 0.0,
+    "b": 7.74,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 8.04,
+    "b": 10.55,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 10.85,
+    "b": 14.35,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 14.65,
+    "b": 16.87,
+    "s": 2,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 17.17,
+    "b": 25.17,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 25.47,
+    "b": 32.29,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 32.59,
+    "b": 37.85,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 38.15,
+    "b": 41.76,
+    "s": 0,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 42.06,
+    "b": 46.25,
+    "s": 1,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 46.55,
+    "b": 51.09,
+    "s": 2,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 51.39,
+    "b": 56.75,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 57.05,
+    "b": 59.2,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna"
+   },
+   {
+    "id": 1,
+    "name": "Ben"
+   },
+   {
+    "id": 2,
+    "name": "Person 3"
+   }
+  ],
+  "steps": [
+   [
+    0.0,
+    "Ermittle Aufgaben …"
+   ],
+   [
+    0.5,
+    "Ermittle Aufgaben …"
+   ],
+   [
+    1.0,
+    "Fertig"
+   ]
+  ],
+  "template": "ALLGEMEIN",
+  "vocabulary": [],
+  "want": false
+ },
+ {
+  "agenda": [],
+  "answers": {
+   "*": "- Notiz zu Technik [0]\n- Budget [2]",
+   "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [0]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Beim Amt anrufen [1]\",\"verantwortlich\":\"Frau Meier\",\"frist\":\"morgen\"},{\"aufgabe\":\"Abrechnung übernehmen [6]\",\"verantwortlich\":\"Herr Schulz\",\"frist\":\"bis Freitag\"},{\"aufgabe\":\"Einladung verschicken\",\"verantwortlich\":\"ich\",\"frist\":\"offen\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen schicken\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Widerspruch\"]}",
+   "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"zusammenfassung\":\"Die Runde klärt Telefonanlage und Budget.\",\"themen\":[{\"titel\":\"Technik\",\"punkte\":[\"Telefonanlage bis Ende Januar klären. [0]\",\"Einladung verschicken [3]\"]},{\"titel\":\"Finanzen\",\"punkte\":[\"Budget beschlossen [2]\"]}],\"beschluesse\":[\"Budget für Renovierung beschlossen [2]\"],\"offene_punkte\":[\"Termin mit dem Träger [7]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Frau Meier\"]}"
+  },
+  "calls": [
+   {
+    "grammar": null,
+    "maxTokens": 819,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.2,
+    "user": "Besprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Anna, Ben\n\nHier ist Teil 1 von 2 des Transkripts. Notiere knapp in Stichpunkten:\n- besprochene Themen mit den wesentlichen Aussagen (wer vertritt welche Position),\n- Entscheidungen und Beschlüsse,\n- offene Fragen,\n- vereinbarte Aufgaben (wer, was, bis wann),\n- Aussagen, dass frühere Aufgaben erledigt sind,\n- Namen von Klienten, Patienten oder Bewohnern sowie Adressen und Diagnosen.\nBehalte hinter jedem Stichpunkt die Zeilennummer aus dem Transkript in eckigen Klammern bei, z. B. [12]. Keine Einleitung.\n\nTranskript:\n[0] Person 3: Das Budget für die Renovierung ist beschlossen.\n[1] Person 3: Offen ist noch der Termin mit dem Träger.\n[2] Anna: Gut, dann machen wir das so.\n[3] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[4] Anna: Offen ist noch der Termin mit dem Träger.\n[5] Person 3: Offen ist noch der Termin mit dem Träger.\n[6] Anna: Kannst du bitte die Einladung verschicken?\n[7] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[8] Person 3: Frau Meier ruft morgen beim Amt an.\n[9] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[10] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[11] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[12] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[13] Person 3: Offen ist noch der Termin mit dem Träger.\n[14] Anna: Ja, das mache ich.\n[15] Anna: Offen ist noch der Termin mit dem Träger.\n[16] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[17] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[18] Ben: Gut, dann machen wir das so.\n[19] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[20] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[21] Person 3: Das Budget für die Renovierung ist beschlossen.\n[22] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[23] Person 3: Frau Meier ruft morgen beim Amt an.\n[24] Anna: Gut, dann machen wir das so.\n[25] Anna: Frau Meier ruft morgen beim Amt an.\n[26] Person 3: Offen ist noch der Termin mit dem Träger.\n[27] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[28] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[29] Ben: Frau Meier ruft morgen beim Amt an.\n[30] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[31] Person 3: Ja, das mache ich.\n[32] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[33] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[34] Anna: Gut, dann machen wir das so.\n[35] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[36] Ben: Das Budget für die Renovierung ist beschlossen.\n[37] Ben: Ja, das mache ich.\n[38] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[39] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[40] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[41] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[42] Person 3: Kannst du bitte die Einladung verschicken?\n[43] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[44] Person 3: Ja, das mache ich.\n[45] Ben: Gut, dann machen wir das so.\n[46] Ben: Gut, dann machen wir das so.\n[47] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[48] Ben: Offen ist noch der Termin mit dem Träger.\n[49] Ben: Gut, dann machen wir das so.\n[50] Person 3: Offen ist noch der Termin mit dem Träger.\n[51] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[52] Ben: Offen ist noch der Termin mit dem Träger.\n[53] Person 3: Ja, das mache ich.\n[54] Anna: Ja, das mache ich.\n[55] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[56] Ben: Frau Meier ruft morgen beim Amt an.\n[57] Anna: Gut, dann machen wir das so.\n[58] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[59] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[60] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[61] Anna: Frau Meier ruft morgen beim Amt an.\n[62] Ben: Kannst du bitte die Einladung verschicken?\n[63] Anna: Frau Meier ruft morgen beim Amt an.\n[64] Person 3: Kannst du bitte die Einladung verschicken?\n[65] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[66] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[67] Anna: Ja, das mache ich.\n[68] Person 3: Das Budget für die Renovierung ist beschlossen.\n[69] Ben: Frau Meier ruft morgen beim Amt an.\n[70] Ben: Gut, dann machen wir das so.\n[71] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[72] Ben: Offen ist noch der Termin mit dem Träger.\n[73] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[74] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[75] Anna: Kannst du bitte die Einladung verschicken?\n[76] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[77] Person 3: Kannst du bitte die Einladung verschicken?\n[78] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[79] Person 3: Ja, das mache ich.\n[80] Anna: Gut, dann machen wir das so.\n[81] Anna: Kannst du bitte die Einladung verschicken?\n[82] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[83] Ben: Gut, dann machen wir das so.\n[84] Ben: Frau Meier ruft morgen beim Amt an.\n[85] Ben: Kannst du bitte die Einladung verschicken?\n[86] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[87] Person 3: Frau Meier ruft morgen beim Amt an.\n[88] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[89] Anna: Ja, das mache ich.\n[90] Anna: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[91] Anna: Das Budget für die Renovierung ist beschlossen.\n[92] Ben: Das Budget für die Renovierung ist beschlossen.\n[93] Anna: Offen ist noch der Termin mit dem Träger.\n[94] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[95] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[96] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[97] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[98] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[99] Anna: Offen ist noch der Termin mit dem Träger.\n[100] Person 3: Frau Meier ruft morgen beim Amt an.\n[101] Ben: Ja, das mache ich.\n[102] Anna: Ja, das mache ich.\n[103] Ben: Gut, dann machen wir das so.\n[104] Ben: Kannst du bitte die Einladung verschicken?\n[105] Ben: Frau Meier ruft morgen beim Amt an.\n[106] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[107] Person 3: Das Budget für die Renovierung ist beschlossen.\n[108] Ben: Gut, dann machen wir das so.\n[109] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[110] Anna: Gut, dann machen wir das so.\n[111] Anna: Ja, das mache ich.\n[112] Person 3: Ja, das mache ich.\n[113] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[114] Anna: Kannst du bitte die Einladung verschicken?\n[115] Person 3: Gut, dann machen wir das so.\n[116] Ben: Kannst du bitte die Einladung verschicken?\n[117] Anna: Ja, das mache ich."
+   },
+   {
+    "grammar": null,
+    "maxTokens": 819,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.2,
+    "user": "Besprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Anna, Ben\n\nHier ist Teil 2 von 2 des Transkripts. Notiere knapp in Stichpunkten:\n- besprochene Themen mit den wesentlichen Aussagen (wer vertritt welche Position),\n- Entscheidungen und Beschlüsse,\n- offene Fragen,\n- vereinbarte Aufgaben (wer, was, bis wann),\n- Aussagen, dass frühere Aufgaben erledigt sind,\n- Namen von Klienten, Patienten oder Bewohnern sowie Adressen und Diagnosen.\nBehalte hinter jedem Stichpunkt die Zeilennummer aus dem Transkript in eckigen Klammern bei, z. B. [12]. Keine Einleitung.\n\nTranskript:\n[118] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[119] Person 3: Frau Meier ruft morgen beim Amt an.\n[120] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[121] Person 3: Frau Meier ruft morgen beim Amt an.\n[122] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[123] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[124] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[125] Anna: Gut, dann machen wir das so.\n[126] Ben: Das Budget für die Renovierung ist beschlossen.\n[127] Ben: Frau Meier ruft morgen beim Amt an.\n[128] Anna: Offen ist noch der Termin mit dem Träger.\n[129] Ben: Gut, dann machen wir das so.\n[130] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[131] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[132] Anna: Frau Meier ruft morgen beim Amt an.\n[133] Anna: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[134] Ben: Gut, dann machen wir das so.\n[135] Anna: Kannst du bitte die Einladung verschicken?\n[136] Person 3: Kannst du bitte die Einladung verschicken?\n[137] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[138] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[139] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[140] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[141] Ben: Das Budget für die Renovierung ist beschlossen.\n[142] Person 3: Gut, dann machen wir das so.\n[143] Person 3: Offen ist noch der Termin mit dem Träger.\n[144] Ben: Das Budget für die Renovierung ist beschlossen.\n[145] Ben: Offen ist noch der Termin mit dem Träger.\n[146] Person 3: Offen ist noch der Termin mit dem Träger.\n[147] Anna: Das Budget für die Renovierung ist beschlossen.\n[148] Anna: Das Budget für die Renovierung ist beschlossen.\n[149] Ben: Kannst du bitte die Einladung verschicken?\n[150] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[151] Ben: Gut, dann machen wir das so.\n[152] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[153] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[154] Ben: Kannst du bitte die Einladung verschicken?\n[155] Ben: Kannst du bitte die Einladung verschicken?\n[156] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[157] Ben: Gut, dann machen wir das so.\n[158] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[159] Person 3: Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "grammar": "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1365,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.2,
+    "user": "Erstelle aus dem Material am Ende ein professionelles Ergebnisprotokoll als JSON:\n- \"zusammenfassung\": 3 bis 5 Sätze, worum es ging und was herauskam (ohne Quellenangabe).\n- \"themen\": die besprochenen Themen in zeitlicher Reihenfolge. Je Thema ein kurzer \"titel\" und 2 bis 6 \"punkte\" mit Ergebnissen, Argumenten und Zahlen (vollständige, knappe Sätze).\n- \"beschluesse\": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu \"aufgaben\". Leere Liste, wenn keine.\n- \"offene_punkte\": ungeklärte Fragen und vertagte Themen. Leere Liste, wenn keine.\n- \"aufgaben\", \"erledigte_aufgaben\", \"sensible_daten\": siehe Regeln.\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Anna, Ben\n\nNotizen zu Teil 1:\n- Notiz zu Technik [0]\n- Budget [2]\n\nNotizen zu Teil 2:\n- Notiz zu Technik [0]\n- Budget [2]"
+   },
+   {
+    "grammar": "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1024,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.0,
+    "user": "Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: \"aufgaben\": []\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Anna, Ben\n\nTranskript:\n[0] Person 3: Das Budget für die Renovierung ist beschlossen.\n[1] Person 3: Offen ist noch der Termin mit dem Träger.\n[2] Anna: Gut, dann machen wir das so.\n[3] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[4] Anna: Offen ist noch der Termin mit dem Träger.\n[5] Person 3: Offen ist noch der Termin mit dem Träger.\n[6] Anna: Kannst du bitte die Einladung verschicken?\n[7] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[8] Person 3: Frau Meier ruft morgen beim Amt an.\n[9] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[10] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[11] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[12] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[13] Person 3: Offen ist noch der Termin mit dem Träger.\n[14] Anna: Ja, das mache ich.\n[15] Anna: Offen ist noch der Termin mit dem Träger.\n[16] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[17] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[18] Ben: Gut, dann machen wir das so.\n[19] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[20] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[21] Person 3: Das Budget für die Renovierung ist beschlossen.\n[22] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[23] Person 3: Frau Meier ruft morgen beim Amt an.\n[24] Anna: Gut, dann machen wir das so.\n[25] Anna: Frau Meier ruft morgen beim Amt an.\n[26] Person 3: Offen ist noch der Termin mit dem Träger.\n[27] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[28] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[29] Ben: Frau Meier ruft morgen beim Amt an.\n[30] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[31] Person 3: Ja, das mache ich.\n[32] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[33] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[34] Anna: Gut, dann machen wir das so.\n[35] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[36] Ben: Das Budget für die Renovierung ist beschlossen.\n[37] Ben: Ja, das mache ich.\n[38] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[39] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[40] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[41] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[42] Person 3: Kannst du bitte die Einladung verschicken?\n[43] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[44] Person 3: Ja, das mache ich.\n[45] Ben: Gut, dann machen wir das so.\n[46] Ben: Gut, dann machen wir das so.\n[47] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[48] Ben: Offen ist noch der Termin mit dem Träger.\n[49] Ben: Gut, dann machen wir das so.\n[50] Person 3: Offen ist noch der Termin mit dem Träger.\n[51] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[52] Ben: Offen ist noch der Termin mit dem Träger.\n[53] Person 3: Ja, das mache ich.\n[54] Anna: Ja, das mache ich.\n[55] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[56] Ben: Frau Meier ruft morgen beim Amt an.\n[57] Anna: Gut, dann machen wir das so.\n[58] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[59] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[60] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[61] Anna: Frau Meier ruft morgen beim Amt an.\n[62] Ben: Kannst du bitte die Einladung verschicken?\n[63] Anna: Frau Meier ruft morgen beim Amt an.\n[64] Person 3: Kannst du bitte die Einladung verschicken?\n[65] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[66] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[67] Anna: Ja, das mache ich.\n[68] Person 3: Das Budget für die Renovierung ist beschlossen.\n[69] Ben: Frau Meier ruft morgen beim Amt an.\n[70] Ben: Gut, dann machen wir das so.\n[71] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[72] Ben: Offen ist noch der Termin mit dem Träger.\n[73] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[74] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[75] Anna: Kannst du bitte die Einladung verschicken?\n[76] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[77] Person 3: Kannst du bitte die Einladung verschicken?\n[78] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[79] Person 3: Ja, das mache ich.\n[80] Anna: Gut, dann machen wir das so.\n[81] Anna: Kannst du bitte die Einladung verschicken?\n[82] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[83] Ben: Gut, dann machen wir das so.\n[84] Ben: Frau Meier ruft morgen beim Amt an.\n[85] Ben: Kannst du bitte die Einladung verschicken?\n[86] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[87] Person 3: Frau Meier ruft morgen beim Amt an.\n[88] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[89] Anna: Ja, das mache ich.\n[90] Anna: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[91] Anna: Das Budget für die Renovierung ist beschlossen.\n[92] Ben: Das Budget für die Renovierung ist beschlossen.\n[93] Anna: Offen ist noch der Termin mit dem Träger.\n[94] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[95] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[96] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[97] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[98] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[99] Anna: Offen ist noch der Termin mit dem Träger.\n[100] Person 3: Frau Meier ruft morgen beim Amt an.\n[101] Ben: Ja, das mache ich.\n[102] Anna: Ja, das mache ich.\n[103] Ben: Gut, dann machen wir das so.\n[104] Ben: Kannst du bitte die Einladung verschicken?\n[105] Ben: Frau Meier ruft morgen beim Amt an.\n[106] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[107] Person 3: Das Budget für die Renovierung ist beschlossen.\n[108] Ben: Gut, dann machen wir das so.\n[109] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[110] Anna: Gut, dann machen wir das so.\n[111] Anna: Ja, das mache ich.\n[112] Person 3: Ja, das mache ich.\n[113] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[114] Anna: Kannst du bitte die Einladung verschicken?\n[115] Person 3: Gut, dann machen wir das so.\n[116] Ben: Kannst du bitte die Einladung verschicken?\n[117] Anna: Ja, das mache ich."
+   },
+   {
+    "grammar": "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1024,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.0,
+    "user": "Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: \"aufgaben\": []\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Anna, Ben\n\nTranskript:\n[118] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[119] Person 3: Frau Meier ruft morgen beim Amt an.\n[120] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[121] Person 3: Frau Meier ruft morgen beim Amt an.\n[122] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[123] Person 3: Wir müssen die Telefonanlage bis Ende Januar klären.\n[124] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[125] Anna: Gut, dann machen wir das so.\n[126] Ben: Das Budget für die Renovierung ist beschlossen.\n[127] Ben: Frau Meier ruft morgen beim Amt an.\n[128] Anna: Offen ist noch der Termin mit dem Träger.\n[129] Ben: Gut, dann machen wir das so.\n[130] Anna: Wir müssen die Telefonanlage bis Ende Januar klären.\n[131] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[132] Anna: Frau Meier ruft morgen beim Amt an.\n[133] Anna: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[134] Ben: Gut, dann machen wir das so.\n[135] Anna: Kannst du bitte die Einladung verschicken?\n[136] Person 3: Kannst du bitte die Einladung verschicken?\n[137] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[138] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[139] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[140] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[141] Ben: Das Budget für die Renovierung ist beschlossen.\n[142] Person 3: Gut, dann machen wir das so.\n[143] Person 3: Offen ist noch der Termin mit dem Träger.\n[144] Ben: Das Budget für die Renovierung ist beschlossen.\n[145] Ben: Offen ist noch der Termin mit dem Träger.\n[146] Person 3: Offen ist noch der Termin mit dem Träger.\n[147] Anna: Das Budget für die Renovierung ist beschlossen.\n[148] Anna: Das Budget für die Renovierung ist beschlossen.\n[149] Ben: Kannst du bitte die Einladung verschicken?\n[150] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[151] Ben: Gut, dann machen wir das so.\n[152] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[153] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[154] Ben: Kannst du bitte die Einladung verschicken?\n[155] Ben: Kannst du bitte die Einladung verschicken?\n[156] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[157] Ben: Gut, dann machen wir das so.\n[158] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[159] Person 3: Frau Meier ruft morgen beim Amt an."
+   }
+  ],
+  "compact": false,
+  "ctx": 4096,
+  "dateMillis": 1796299200000,
+  "error": null,
+  "highlights": [],
+  "name": "lang_map_reduce",
+  "notes": [],
+  "openTasks": [],
+  "result": {
+   "completed": [],
+   "completedRefs": {},
+   "sensitive": [
+    "Frau Meier",
+    "Widerspruch"
+   ],
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 31.01.2027",
+     "owner": "Person 1",
+     "ref": 0,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Frau Meier",
+     "ref": 1,
+     "text": "Beim Amt anrufen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Herr Schulz",
+     "ref": 6,
+     "text": "Abrechnung übernehmen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "ich",
+     "ref": 6,
+     "text": "Einladung verschicken"
+    }
+   ]
+  },
+  "segments": [
+   {
+    "a": 0.0,
+    "b": 3.43,
+    "s": 2,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 3.73,
+    "b": 7.95,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 8.25,
+    "b": 14.0,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 14.3,
+    "b": 16.38,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 16.68,
+    "b": 21.99,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 22.29,
+    "b": 27.53,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 27.83,
+    "b": 32.21,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 32.51,
+    "b": 38.32,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 38.62,
+    "b": 45.07,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 45.37,
+    "b": 48.33,
+    "s": 2,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 48.63,
+    "b": 52.43,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 52.73,
+    "b": 57.57,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 57.87,
+    "b": 64.16,
+    "s": 1,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 64.46,
+    "b": 70.82,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 71.12,
+    "b": 78.91,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 79.21,
+    "b": 81.79,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 82.09,
+    "b": 85.4,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 85.7,
+    "b": 92.37,
+    "s": 1,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 92.67,
+    "b": 97.71,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 98.01,
+    "b": 102.12,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 102.42,
+    "b": 107.92,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 108.22,
+    "b": 115.36,
+    "s": 2,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 115.66,
+    "b": 121.85,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 122.15,
+    "b": 129.58,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 129.88,
+    "b": 136.17,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 136.47,
+    "b": 140.07,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 140.37,
+    "b": 145.26,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 145.56,
+    "b": 148.09,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 148.39,
+    "b": 155.77,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 156.07,
+    "b": 160.64,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 160.94,
+    "b": 163.2,
+    "s": 2,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 163.5,
+    "b": 167.77,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 168.07,
+    "b": 173.37,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 173.67,
+    "b": 177.09,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 177.39,
+    "b": 179.43,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 179.73,
+    "b": 184.95,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 185.25,
+    "b": 189.0,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 189.3,
+    "b": 195.43,
+    "s": 1,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 195.73,
+    "b": 199.9,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 200.2,
+    "b": 204.46,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 204.76,
+    "b": 210.62,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 210.92,
+    "b": 213.53,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 213.83,
+    "b": 218.42,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 218.72,
+    "b": 226.34,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 226.64,
+    "b": 231.77,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 232.07,
+    "b": 234.14,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 234.44,
+    "b": 238.33,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 238.63,
+    "b": 244.16,
+    "s": 0,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 244.46,
+    "b": 250.26,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 250.56,
+    "b": 254.68,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 254.98,
+    "b": 261.22,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 261.52,
+    "b": 263.65,
+    "s": 0,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 263.95,
+    "b": 271.73,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 272.03,
+    "b": 275.83,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 276.13,
+    "b": 279.19,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 279.49,
+    "b": 286.04,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 286.34,
+    "b": 290.14,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 290.44,
+    "b": 297.07,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 297.37,
+    "b": 303.48,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 303.78,
+    "b": 308.78,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 309.08,
+    "b": 312.51,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 312.81,
+    "b": 318.71,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 319.01,
+    "b": 324.61,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 324.91,
+    "b": 329.54,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 329.84,
+    "b": 333.86,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 334.16,
+    "b": 341.47,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 341.77,
+    "b": 345.12,
+    "s": 0,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 345.42,
+    "b": 350.6,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 350.9,
+    "b": 357.74,
+    "s": 2,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 358.04,
+    "b": 365.22,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 365.52,
+    "b": 372.36,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 372.66,
+    "b": 375.44,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 375.74,
+    "b": 382.5,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 382.8,
+    "b": 386.88,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 387.18,
+    "b": 391.7,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 392.0,
+    "b": 399.52,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 399.82,
+    "b": 401.85,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 402.15,
+    "b": 406.76,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 407.06,
+    "b": 409.25,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 409.55,
+    "b": 417.33,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 417.63,
+    "b": 424.97,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 425.27,
+    "b": 433.09,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 433.39,
+    "b": 435.66,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 435.96,
+    "b": 443.51,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 443.81,
+    "b": 446.1,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 446.4,
+    "b": 449.43,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 449.73,
+    "b": 455.71,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 456.01,
+    "b": 460.49,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 460.79,
+    "b": 464.84,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 465.14,
+    "b": 470.01,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 470.31,
+    "b": 473.63,
+    "s": 0,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 473.93,
+    "b": 481.26,
+    "s": 0,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 481.56,
+    "b": 484.99,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 485.29,
+    "b": 492.23,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 492.53,
+    "b": 498.31,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 498.61,
+    "b": 505.14,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 505.44,
+    "b": 511.15,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 511.45,
+    "b": 513.76,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 514.06,
+    "b": 521.2,
+    "s": 0,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 521.5,
+    "b": 524.25,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 524.55,
+    "b": 532.4,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 532.7,
+    "b": 537.79,
+    "s": 1,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 538.09,
+    "b": 541.03,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 541.33,
+    "b": 545.65,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 545.95,
+    "b": 549.77,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 550.07,
+    "b": 558.0,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 558.3,
+    "b": 561.06,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 561.36,
+    "b": 568.14,
+    "s": 2,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 568.44,
+    "b": 570.69,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 570.99,
+    "b": 576.9,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 577.2,
+    "b": 583.02,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 583.32,
+    "b": 590.64,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 590.94,
+    "b": 596.7,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 597.0,
+    "b": 601.52,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 601.82,
+    "b": 606.59,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 606.89,
+    "b": 612.1,
+    "s": 2,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 612.4,
+    "b": 614.83,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 615.13,
+    "b": 619.69,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 619.99,
+    "b": 624.23,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 624.53,
+    "b": 627.26,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 627.56,
+    "b": 635.2,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 635.5,
+    "b": 642.25,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 642.55,
+    "b": 648.95,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 649.25,
+    "b": 651.87,
+    "s": 2,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 652.17,
+    "b": 657.01,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 657.31,
+    "b": 659.58,
+    "s": 0,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 659.88,
+    "b": 662.48,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 662.78,
+    "b": 669.69,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 669.99,
+    "b": 672.14,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 672.44,
+    "b": 679.46,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 679.76,
+    "b": 683.56,
+    "s": 0,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 683.86,
+    "b": 691.84,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 692.14,
+    "b": 697.31,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 697.61,
+    "b": 702.94,
+    "s": 0,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 703.24,
+    "b": 705.6,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 705.9,
+    "b": 708.99,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 709.29,
+    "b": 717.28,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 717.58,
+    "b": 722.3,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 722.6,
+    "b": 726.12,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 726.42,
+    "b": 734.05,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 734.35,
+    "b": 742.15,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 742.45,
+    "b": 745.86,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 746.16,
+    "b": 750.65,
+    "s": 2,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 750.95,
+    "b": 757.0,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 757.3,
+    "b": 760.23,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 760.53,
+    "b": 763.51,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 763.81,
+    "b": 771.31,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 771.61,
+    "b": 777.13,
+    "s": 0,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 777.43,
+    "b": 781.03,
+    "s": 0,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 781.33,
+    "b": 786.84,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 787.14,
+    "b": 794.25,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 794.55,
+    "b": 800.58,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 800.88,
+    "b": 808.0,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 808.3,
+    "b": 815.64,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 815.94,
+    "b": 819.55,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 819.85,
+    "b": 822.88,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 823.18,
+    "b": 827.11,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 827.41,
+    "b": 835.36,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 835.66,
+    "b": 838.9,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 839.2,
+    "b": 841.36,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna"
+   },
+   {
+    "id": 1,
+    "name": "Ben"
+   },
+   {
+    "id": 2,
+    "name": "Person 3"
+   }
+  ],
+  "steps": [
+   [
+    0.0,
+    "Fasse Abschnitt 1 von 2 zusammen …"
+   ],
+   [
+    0.1667,
+    "Fasse Abschnitt 1 von 2 zusammen …"
+   ],
+   [
+    0.3333,
+    "Fasse Abschnitt 2 von 2 zusammen …"
+   ],
+   [
+    0.5,
+    "Fasse Abschnitt 2 von 2 zusammen …"
+   ],
+   [
+    0.6667,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.8333,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.97,
+    "Prüfe Aufgaben …"
+   ],
+   [
+    0.97,
+    "Prüfe Aufgaben …"
+   ],
+   [
+    1.0,
+    "Fertig"
+   ]
+  ],
+  "template": "ALLGEMEIN",
+  "vocabulary": [],
+  "want": true
+ },
+ {
+  "agenda": [
+   "Technik",
+   "Finanzen",
+   "Verschiedenes"
+  ],
+  "answers": {
+   "*": "- Notiz zu Technik [0]\n- Budget [2]",
+   "root ::= \"{\\\"aufgaben\\\": \" tasks tail \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist": "{\"aufgaben\":[{\"aufgabe\":\"Telefonanlage klären [0]\",\"verantwortlich\":\"Person 1\",\"frist\":\"Ende Januar\"},{\"aufgabe\":\"Beim Amt anrufen [1]\",\"verantwortlich\":\"Frau Meier\",\"frist\":\"morgen\"},{\"aufgabe\":\"Abrechnung übernehmen [6]\",\"verantwortlich\":\"Herr Schulz\",\"frist\":\"bis Freitag\"},{\"aufgabe\":\"Einladung verschicken\",\"verantwortlich\":\"ich\",\"frist\":\"offen\"}],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen schicken\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Widerspruch\"]}",
+   "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" thema (\", \" thema)* \"]\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist": "{\"zusammenfassung\":\"Die Runde klärt Telefonanlage und Budget.\",\"themen\":[{\"titel\":\"Technik\",\"punkte\":[\"Telefonanlage bis Ende Januar klären. [0]\",\"Einladung verschicken [3]\"]},{\"titel\":\"Finanzen\",\"punkte\":[\"Budget beschlossen [2]\"]}],\"beschluesse\":[\"Budget für Renovierung beschlossen [2]\"],\"offene_punkte\":[\"Termin mit dem Träger [7]\"],\"aufgaben\":[],\"erledigte_aufgaben\":[{\"aufgabe\":\"Unterlagen\",\"beleg\":\"[8]\"}],\"sensible_daten\":[\"Frau Meier\"]}"
+  },
+  "calls": [
+   {
+    "grammar": "root ::= \"{\\\"zusammenfassung\\\": \" string \", \\\"themen\\\": \" themen \", \\\"beschluesse\\\": \" strlist \", \\\"offene_punkte\\\": \" strlist \", \\\"aufgaben\\\": \" tasks tail \"}\"\nthemen ::= \"[\" thema (\", \" thema)* \"]\"\nthema ::= \"{\\\"titel\\\": \" string \", \\\"punkte\\\": \" punktliste \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 2600,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.2,
+    "user": "Erstelle aus dem Material am Ende ein professionelles Ergebnisprotokoll als JSON:\n- \"zusammenfassung\": 3 bis 5 Sätze, worum es ging und was herauskam (ohne Quellenangabe).\n- \"themen\": die besprochenen Themen in zeitlicher Reihenfolge. Je Thema ein kurzer \"titel\" und 2 bis 6 \"punkte\" mit Ergebnissen, Argumenten und Zahlen (vollständige, knappe Sätze).\n- \"beschluesse\": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu \"aufgaben\". Leere Liste, wenn keine.\n- \"offene_punkte\": ungeklärte Fragen und vertagte Themen. Leere Liste, wenn keine.\n- \"aufgaben\", \"erledigte_aufgaben\", \"sensible_daten\": siehe Regeln.\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\nTagesordnung: Gliedere \"themen\" nach der Tagesordnung, Titel jeweils \"TOP 1: …\", \"TOP 2: …\". Nicht besprochene TOPs trotzdem aufführen mit dem einzigen Punkt \"Nicht besprochen.\". Zusätzliche Themen danach unter \"Sonstiges\".\nRegeln für \"erledigte_aufgaben\": Kennungen (z. B. \"A2 [14]\") der offenen Aufgaben aus früheren Besprechungen, von denen im Gespräch gesagt wird, dass sie erledigt sind, jeweils mit der belegenden Zeilennummer. Nur bei klarer Aussage. Leere Liste, wenn keine.\nMarkierte Stellen: Mit \"[MARKIERT]\" gekennzeichnete Stellen hat die Nutzerin oder der Nutzer während der Aufnahme als besonders wichtig markiert. Ihr Inhalt muss im Protokoll berücksichtigt werden, ohne etwas hinzuzuerfinden.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Anna, Person 3, Ben\nRichtige Schreibweise von Namen und Fachbegriffen: Telefonanlage, Pflegekasse\nTagesordnung:\nTOP 1: Technik\nTOP 2: Finanzen\nTOP 3: Verschiedenes\n\nOffene Aufgaben aus früheren Besprechungen:\nk1: Unterlagen schicken (Ben)\n\nNotizen und Fotos der Protokollführung (ergänzende Hinweise, nicht Teil des Gesprächs; nur übernehmen, was zum Gespräch passt):\n- Zu Zeile [0]: Notiz: Budget 12.000 €\n- Zu Zeile [4]: Foto, darauf erkannter Text: Tafel: Termin 15.1.\n\nTranskript:\n[0] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[1] [MARKIERT] Anna: Frau Meier ruft morgen beim Amt an.\n[2] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[3] Anna: Kannst du bitte die Einladung verschicken?\n[4] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[5] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[6] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[7] [MARKIERT] Anna: Das Budget für die Renovierung ist beschlossen.\n[8] Person 3: Ja, das mache ich.\n[9] Person 3: Ja, das mache ich.\n[10] Person 3: Kannst du bitte die Einladung verschicken?\n[11] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[12] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[13] Ben: Gut, dann machen wir das so.\n[14] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[15] Ben: Gut, dann machen wir das so.\n[16] Ben: Das Budget für die Renovierung ist beschlossen.\n[17] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[18] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[19] Person 3: Offen ist noch der Termin mit dem Träger.\n[20] Anna: Kannst du bitte die Einladung verschicken?\n[21] Anna: Offen ist noch der Termin mit dem Träger.\n[22] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[23] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[24] Ben: Frau Meier ruft morgen beim Amt an.\n[25] Person 3: Kannst du bitte die Einladung verschicken?\n[26] Person 3: Gut, dann machen wir das so.\n[27] Anna: Ja, das mache ich.\n[28] Ben: Offen ist noch der Termin mit dem Träger.\n[29] Ben: Frau Meier ruft morgen beim Amt an.\n[30] Ben: Ja, das mache ich.\n[31] Ben: Ja, das mache ich.\n[32] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[33] Person 3: Frau Meier ruft morgen beim Amt an.\n[34] Anna: Offen ist noch der Termin mit dem Träger.\n[35] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[36] Anna: Ja, das mache ich.\n[37] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[38] Ben: Ja, das mache ich.\n[39] Person 3: Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "grammar": "root ::= \"{\\\"aufgaben\\\": \" tasks tail \"}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\npunktliste ::= \"[]\" | \"[\" string (\", \" string)* \"]\"\ntasks ::= \"[]\" | \"[\" task (\", \" task)* \"]\"\ntask ::= \"{\\\"aufgabe\\\": \" string \", \\\"verantwortlich\\\": \" string \", \\\"frist\\\": \" string \"}\"\ntail ::= \", \\\"erledigte_aufgaben\\\": \" strlist \", \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1400,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.0,
+    "user": "Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: \"aufgaben\": []\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\nTagesordnung: Gliedere \"themen\" nach der Tagesordnung, Titel jeweils \"TOP 1: …\", \"TOP 2: …\". Nicht besprochene TOPs trotzdem aufführen mit dem einzigen Punkt \"Nicht besprochen.\". Zusätzliche Themen danach unter \"Sonstiges\".\nRegeln für \"erledigte_aufgaben\": Kennungen (z. B. \"A2 [14]\") der offenen Aufgaben aus früheren Besprechungen, von denen im Gespräch gesagt wird, dass sie erledigt sind, jeweils mit der belegenden Zeilennummer. Nur bei klarer Aussage. Leere Liste, wenn keine.\nMarkierte Stellen: Mit \"[MARKIERT]\" gekennzeichnete Stellen hat die Nutzerin oder der Nutzer während der Aufnahme als besonders wichtig markiert. Ihr Inhalt muss im Protokoll berücksichtigt werden, ohne etwas hinzuzuerfinden.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Anna, Person 3, Ben\nRichtige Schreibweise von Namen und Fachbegriffen: Telefonanlage, Pflegekasse\nTagesordnung:\nTOP 1: Technik\nTOP 2: Finanzen\nTOP 3: Verschiedenes\n\nOffene Aufgaben aus früheren Besprechungen:\nk1: Unterlagen schicken (Ben)\n\nNotizen und Fotos der Protokollführung (ergänzende Hinweise, nicht Teil des Gesprächs; nur übernehmen, was zum Gespräch passt):\n- Zu Zeile [0]: Notiz: Budget 12.000 €\n- Zu Zeile [4]: Foto, darauf erkannter Text: Tafel: Termin 15.1.\n\nTranskript:\n[0] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[1] [MARKIERT] Anna: Frau Meier ruft morgen beim Amt an.\n[2] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[3] Anna: Kannst du bitte die Einladung verschicken?\n[4] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[5] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[6] Anna: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[7] [MARKIERT] Anna: Das Budget für die Renovierung ist beschlossen.\n[8] Person 3: Ja, das mache ich.\n[9] Person 3: Ja, das mache ich.\n[10] Person 3: Kannst du bitte die Einladung verschicken?\n[11] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[12] Person 3: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[13] Ben: Gut, dann machen wir das so.\n[14] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[15] Ben: Gut, dann machen wir das so.\n[16] Ben: Das Budget für die Renovierung ist beschlossen.\n[17] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[18] Ben: Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein.\n[19] Person 3: Offen ist noch der Termin mit dem Träger.\n[20] Anna: Kannst du bitte die Einladung verschicken?\n[21] Anna: Offen ist noch der Termin mit dem Träger.\n[22] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[23] Ben: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[24] Ben: Frau Meier ruft morgen beim Amt an.\n[25] Person 3: Kannst du bitte die Einladung verschicken?\n[26] Person 3: Gut, dann machen wir das so.\n[27] Anna: Ja, das mache ich.\n[28] Ben: Offen ist noch der Termin mit dem Träger.\n[29] Ben: Frau Meier ruft morgen beim Amt an.\n[30] Ben: Ja, das mache ich.\n[31] Ben: Ja, das mache ich.\n[32] Person 3: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[33] Person 3: Frau Meier ruft morgen beim Amt an.\n[34] Anna: Offen ist noch der Termin mit dem Träger.\n[35] Ben: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[36] Anna: Ja, das mache ich.\n[37] Ben: Wir müssen die Telefonanlage bis Ende Januar klären.\n[38] Ben: Ja, das mache ich.\n[39] Person 3: Frau Meier ruft morgen beim Amt an."
+   }
+  ],
+  "compact": true,
+  "ctx": 8192,
+  "dateMillis": 1796299200000,
+  "error": null,
+  "highlights": [
+   5.0,
+   40.0
+  ],
+  "name": "mit_allem",
+  "notes": [
+   {
+    "at": 3.0,
+    "createdAt": 0,
+    "id": "n1",
+    "image": null,
+    "ocr": "",
+    "text": "Budget 12.000 €"
+   },
+   {
+    "at": 20.0,
+    "createdAt": 0,
+    "id": "n2",
+    "image": "notes/a.jpg",
+    "ocr": "Tafel: Termin 15.1.",
+    "text": ""
+   },
+   {
+    "at": 30.0,
+    "createdAt": 0,
+    "id": "n3",
+    "image": "notes/b.jpg",
+    "ocr": "",
+    "text": ""
+   }
+  ],
+  "openTasks": [
+   {
+    "key": "k1",
+    "meetingId": "m0",
+    "owner": "Ben",
+    "taskId": "t1",
+    "text": "Unterlagen schicken"
+   }
+  ],
+  "result": {
+   "completed": [],
+   "completedRefs": {},
+   "sensitive": [
+    "Frau Meier",
+    "Widerspruch"
+   ],
+   "summary": {
+    "decisionRefs": [
+     2
+    ],
+    "decisions": [
+     "Budget für Renovierung beschlossen"
+    ],
+    "openPointRefs": [
+     7
+    ],
+    "openPoints": [
+     "Termin mit dem Träger"
+    ],
+    "overview": "Die Runde klärt Telefonanlage und Budget.",
+    "topics": [
+     {
+      "points": [
+       "Telefonanlage bis Ende Januar klären.",
+       "Einladung verschicken"
+      ],
+      "refs": [
+       0,
+       3
+      ],
+      "title": "Technik"
+     },
+     {
+      "points": [
+       "Budget beschlossen"
+      ],
+      "refs": [
+       2
+      ],
+      "title": "Finanzen"
+     }
+    ]
+   },
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 31.01.2027",
+     "owner": "Herr Schulz",
+     "ref": 0,
+     "text": "Telefonanlage klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Frau Meier",
+     "ref": 1,
+     "text": "Beim Amt anrufen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 04.12.2026",
+     "owner": "Herr Schulz",
+     "ref": 6,
+     "text": "Abrechnung übernehmen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "ich",
+     "ref": 3,
+     "text": "Einladung verschicken"
+    }
+   ]
+  },
+  "segments": [
+   {
+    "a": 0.0,
+    "b": 3.42,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 3.72,
+    "b": 8.59,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 8.89,
+    "b": 11.01,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 11.31,
+    "b": 18.11,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 18.41,
+    "b": 23.53,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 23.83,
+    "b": 30.51,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 30.81,
+    "b": 34.1,
+    "s": 0,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 34.4,
+    "b": 41.2,
+    "s": 0,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 41.5,
+    "b": 45.36,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 45.66,
+    "b": 48.18,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 48.48,
+    "b": 54.51,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 54.81,
+    "b": 57.88,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 58.18,
+    "b": 60.71,
+    "s": 2,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 61.01,
+    "b": 63.06,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 63.36,
+    "b": 69.59,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 69.89,
+    "b": 73.06,
+    "s": 1,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 73.36,
+    "b": 77.09,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 77.39,
+    "b": 80.79,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 81.09,
+    "b": 83.57,
+    "s": 1,
+    "t": "Die Pflegekasse hat den Antrag abgelehnt, wir legen Widerspruch ein."
+   },
+   {
+    "a": 83.87,
+    "b": 88.98,
+    "s": 2,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 89.28,
+    "b": 95.49,
+    "s": 0,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 95.79,
+    "b": 98.19,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 98.49,
+    "b": 102.15,
+    "s": 1,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 102.45,
+    "b": 108.93,
+    "s": 1,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 109.23,
+    "b": 112.42,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 112.72,
+    "b": 119.76,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 120.06,
+    "b": 123.72,
+    "s": 2,
+    "t": "Gut, dann machen wir das so."
+   },
+   {
+    "a": 124.02,
+    "b": 131.19,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 131.49,
+    "b": 139.1,
+    "s": 1,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 139.4,
+    "b": 141.56,
+    "s": 1,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 141.86,
+    "b": 149.23,
+    "s": 1,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 149.53,
+    "b": 151.64,
+    "s": 1,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 151.94,
+    "b": 159.74,
+    "s": 2,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 160.04,
+    "b": 167.21,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 167.51,
+    "b": 171.27,
+    "s": 0,
+    "t": "Offen ist noch der Termin mit dem Träger."
+   },
+   {
+    "a": 171.57,
+    "b": 175.32,
+    "s": 1,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 175.62,
+    "b": 181.21,
+    "s": 0,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 181.51,
+    "b": 186.95,
+    "s": 1,
+    "t": "Wir müssen die Telefonanlage bis Ende Januar klären."
+   },
+   {
+    "a": 187.25,
+    "b": 191.98,
+    "s": 1,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 192.28,
+    "b": 200.26,
+    "s": 2,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna"
+   },
+   {
+    "id": 1,
+    "name": "Ben"
+   },
+   {
+    "id": 2,
+    "name": "Person 3"
+   }
+  ],
+  "steps": [
+   [
+    0.0,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.5,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.97,
+    "Prüfe Aufgaben …"
+   ],
+   [
+    1.0,
+    "Fertig"
+   ]
+  ],
+  "template": "TEAM",
+  "vocabulary": [
+   "Telefonanlage",
+   "Pflegekasse"
+  ],
+  "want": true
+ },
+ {
+  "agenda": [],
+  "answers": {
+   "*": "- Notiz zu Technik [0]\n- Budget [2]",
+   "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "kein json",
+   "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist": "{\"zusammenfassung\":\"Halb"
+  },
+  "calls": [
+   {
+    "grammar": "root ::= \"{\\n  \\\"zusammenfassung\\\": \" string \",\\n  \\\"themen\\\": \" themen \",\\n  \\\"beschluesse\\\": \" strlist \",\\n  \\\"offene_punkte\\\": \" strlist \",\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nthemen ::= \"[\\n    \" thema (\",\\n    \" thema)* \"\\n  ]\"\nthema ::= \"{\\n      \\\"titel\\\": \" string \",\\n      \\\"punkte\\\": \" punktliste \"\\n    }\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 2600,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.2,
+    "user": "Erstelle aus dem Material am Ende ein professionelles Ergebnisprotokoll als JSON:\n- \"zusammenfassung\": 3 bis 5 Sätze, worum es ging und was herauskam (ohne Quellenangabe).\n- \"themen\": die besprochenen Themen in zeitlicher Reihenfolge. Je Thema ein kurzer \"titel\" und 2 bis 6 \"punkte\" mit Ergebnissen, Argumenten und Zahlen (vollständige, knappe Sätze).\n- \"beschluesse\": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu \"aufgaben\". Leere Liste, wenn keine.\n- \"offene_punkte\": ungeklärte Fragen und vertagte Themen. Leere Liste, wenn keine.\n- \"aufgaben\", \"erledigte_aufgaben\", \"sensible_daten\": siehe Regeln.\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Ben, Anna\n\nTranskript:\n[0] Person 3: Ja, das mache ich.\n[1] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[2] Ben: Kannst du bitte die Einladung verschicken?\n[3] Anna: Frau Meier ruft morgen beim Amt an.\n[4] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[5] Person 3: Kannst du bitte die Einladung verschicken?\n[6] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[7] Ben: Das Budget für die Renovierung ist beschlossen.\n[8] Anna: Das Budget für die Renovierung ist beschlossen.\n[9] Ben: Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "grammar": "root ::= \"{\\n  \\\"aufgaben\\\": \" tasks tail \"\\n}\"\nstring ::= \"\\\"\" ( [^\"\\\\\\x7F\\x00-\\x1F] | \"\\\\\" ([\"\\\\/bfnrt] | \"u\" [0-9a-fA-F]{4}) )* \"\\\"\"\nstrlist ::= \"[]\" | \"[\\n    \" string (\",\\n    \" string)* \"\\n  ]\"\npunktliste ::= \"[]\" | \"[\\n        \" string (\",\\n        \" string)* \"\\n      ]\"\ntasks ::= \"[]\" | \"[\\n    \" task (\",\\n    \" task)* \"\\n  ]\"\ntask ::= \"{\\n      \\\"aufgabe\\\": \" string \",\\n      \\\"verantwortlich\\\": \" string \",\\n      \\\"frist\\\": \" string \"\\n    }\"\ntail ::= \",\\n  \\\"erledigte_aufgaben\\\": \" strlist \",\\n  \\\"sensible_daten\\\": \" strlist",
+    "maxTokens": 1400,
+    "system": "Du bist ein erfahrener, sorgfältiger Protokollführer in deutschen Unternehmen und Einrichtungen. Du schreibst sachlich, präzise und in korrektem Deutsch. Du hältst dich strikt an das Transkript und erfindest nichts. Erkennbare Fehler der automatischen Spracherkennung korrigierst du stillschweigend sinngemäß.",
+    "temperature": 0.0,
+    "user": "Extrahiere alle Aufgaben, die im Gespräch am Ende vereinbart, zugesagt oder jemandem zugewiesen wurden, als JSON. Keine Aufgaben: \"aufgaben\": []\n\nRegeln für \"aufgaben\" (alles, was jemand erledigen soll oder zugesagt hat):\n- \"aufgabe\": kurz und konkret, mit dem Verb am Ende, Muster: \"<Gegenstand> <Verb> [Zeilennummer]\".\n- \"verantwortlich\": Name der Person, die die Aufgabe übernimmt, wie er im Gespräch fällt. Wird jemand mit \"Frau …\" oder \"Herr …\" angesprochen oder genannt, diesen Namen verwenden. Sagt jemand \"mache ich\" oder \"ich kümmere mich\", ist es die sprechende Person (Name vor dem Doppelpunkt). Unklar: \"offen\".\n- \"frist\": die Zeitangabe GENAU so, wie sie im Gespräch genannt wurde (z. B. \"Freitag\", \"Ende Januar\", \"15. Januar\", \"nächste Sitzung\"). NICHT selbst in ein Datum umrechnen. Keine Angabe: \"offen\".\n- Nur echte Aufgaben, nichts erfinden.\nRegeln für \"sensible_daten\": Namen von Klienten, Patienten, Bewohnern oder anderen Personen, über die gesprochen wird (NICHT die Teilnehmenden), sowie Adressen, Telefonnummern, Geburtsdaten und Diagnosen, jeweils genau so geschrieben wie im Transkript. Leere Liste, wenn keine.\n\"erledigte_aufgaben\": immer leere Liste.\nQuellenangabe: Setze an das Ende JEDES Punkts, Beschlusses, offenen Punkts und jeder Aufgabe die Nummer der Transkriptzeile, die ihn belegt, in eckigen Klammern, Muster: \"<Aussage>. [8]\".\n\nBesprechung: Teamrunde Dezember\nDatum: Donnerstag, 03.12.2026\nTeilnehmende: Person 3, Ben, Anna\n\nTranskript:\n[0] Person 3: Ja, das mache ich.\n[1] Person 3: Ich habe die Unterlagen gestern geschickt, das ist erledigt.\n[2] Ben: Kannst du bitte die Einladung verschicken?\n[3] Anna: Frau Meier ruft morgen beim Amt an.\n[4] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[5] Person 3: Kannst du bitte die Einladung verschicken?\n[6] Anna: Herr Schulz übernimmt die Abrechnung bis Freitag.\n[7] Ben: Das Budget für die Renovierung ist beschlossen.\n[8] Anna: Das Budget für die Renovierung ist beschlossen.\n[9] Ben: Das Budget für die Renovierung ist beschlossen."
+   }
+  ],
+  "compact": false,
+  "ctx": 16384,
+  "dateMillis": 1796299200000,
+  "error": null,
+  "highlights": [],
+  "name": "kaputte_antwort",
+  "notes": [],
+  "openTasks": [],
+  "result": {
+   "completed": [],
+   "completedRefs": {},
+   "sensitive": [],
+   "summary": {
+    "decisionRefs": [],
+    "decisions": [],
+    "openPointRefs": [],
+    "openPoints": [],
+    "overview": "",
+    "topics": []
+   },
+   "tasks": []
+  },
+  "segments": [
+   {
+    "a": 0.0,
+    "b": 5.74,
+    "s": 2,
+    "t": "Ja, das mache ich."
+   },
+   {
+    "a": 6.04,
+    "b": 12.81,
+    "s": 2,
+    "t": "Ich habe die Unterlagen gestern geschickt, das ist erledigt."
+   },
+   {
+    "a": 13.11,
+    "b": 15.28,
+    "s": 1,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 15.58,
+    "b": 21.48,
+    "s": 0,
+    "t": "Frau Meier ruft morgen beim Amt an."
+   },
+   {
+    "a": 21.78,
+    "b": 26.01,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 26.31,
+    "b": 31.57,
+    "s": 2,
+    "t": "Kannst du bitte die Einladung verschicken?"
+   },
+   {
+    "a": 31.87,
+    "b": 33.95,
+    "s": 0,
+    "t": "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   },
+   {
+    "a": 34.25,
+    "b": 37.93,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 38.23,
+    "b": 44.8,
+    "s": 0,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   },
+   {
+    "a": 45.1,
+    "b": 50.8,
+    "s": 1,
+    "t": "Das Budget für die Renovierung ist beschlossen."
+   }
+  ],
+  "speakers": [
+   {
+    "id": 0,
+    "name": "Anna"
+   },
+   {
+    "id": 1,
+    "name": "Ben"
+   },
+   {
+    "id": 2,
+    "name": "Person 3"
+   }
+  ],
+  "steps": [
+   [
+    0.0,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.5,
+    "Schreibe Protokoll und Aufgaben …"
+   ],
+   [
+    0.97,
+    "Prüfe Aufgaben …"
+   ],
+   [
+    1.0,
+    "Fertig"
+   ]
+  ],
+  "template": "ALLGEMEIN",
+  "vocabulary": [],
+  "want": true
+ }
+]

@@ -244,6 +244,16 @@ class LiveWordsTest {
         assertNull(lookup.find(0f, 39.9f, 1.2589254f, 42L))
     }
 
+    /** Vorlauf: gleiche Grenzen genügen (Verstärkung und Prüfsumme egal), andere Grenzen nicht. */
+    @Test
+    fun findBounds_ignoresGainAndHash() {
+        val lookup = LiveWords.Lookup(LiveWords.Data("m", listOf(w)))
+        assertNull(lookup.find(15.25f, 39.9f, 1f, 7L))
+        assertEquals(w, lookup.findBounds(15.2504f, 39.9f))
+        assertNull(lookup.findBounds(15.25f, 40.1f))
+        assertNull(lookup.findBounds(0f, 39.9f))
+    }
+
     @Test
     fun rasterGain_stepsOf2dB_andZeroStaysUnamplified() {
         assertEquals(1f, AudioLevel.rasterGain(1f), 0f)

@@ -28,15 +28,49 @@ interface TextModel {
         complete(system, user, maxTokens, temperature, grammar, progress)
 }
 
-class LocalLlmModel(private val llm: LocalLlm) : TextModel {
+/**
+ * Zwischenstand des Protokolls, während das Sprachmodell noch schreibt: fertige Abschnitte (Zusammenfassung,
+ * Themen, Beschlüsse, Aufgaben). Nur zur Anzeige – Namen, Fristen und Belege werden erst im fertigen Protokoll
+ * geprüft, und gespeichert wird allein das fertige Ergebnis.
+ */
+data class ProtocolPreview(val summary: Summary, val tasks: List<TaskItem>)
+
+/** [draft]: während der Aufnahme eingelesener Prompt ([LlmVorlauf]); genutzt, soweit er mit dem Prompt übereinstimmt. */
+class LocalLlmModel(private val llm: LocalLlm, private val draft: String? = null) : TextModel {
     override val contextSize get() = llm.contextSize
     override fun countTokens(text: String) = llm.countTokens(text)
     override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
                           grammar: String?, progress: LlmProgress?) =
-        llm.complete(system, user, maxTokens, temperature, grammar, progress = progress)
+        llm.complete(system, user, maxTokens, temperature, grammar, progress = progress, draft = draft)
     override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
                                 grammar: String?, progress: LlmProgress?, cachePrefix: String) =
-        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), progress)
+        llm.complete(system, user, maxTokens, temperature, grammar, ProtocolGenerator.cacheLevels(cachePrefix), draft, progress)
+}
+
+/**
+ * Nimmt den ersten Modellaufruf eines Ablaufs auf, ohne zu rechnen: [run] liefert Systemtext, Nutzertext und
+ * Cache-Stufen genau so, wie der Ablauf sie dem Modell geben würde (für den Vorlauf während der Aufnahme).
+ * [contextSize] = Kontext, mit dem später wirklich gerechnet wird (bestimmt die Aufteilung langer Besprechungen).
+ */
+class PromptCapture(private val tokens: (String) -> Int, override val contextSize: Int) : TextModel {
+    data class Call(val system: String, val user: String, val cacheLevels: String?, val maxTokens: Int)
+
+    private class Captured(val call: Call) : RuntimeException(null, null, false, false)
+
+    override fun countTokens(text: String) = tokens(text)
+    override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                          grammar: String?, progress: LlmProgress?): String =
+        throw Captured(Call(system, user, null, maxTokens))
+    override fun completeCached(system: String, user: String, maxTokens: Int, temperature: Float,
+                                grammar: String?, progress: LlmProgress?, cachePrefix: String): String =
+        throw Captured(Call(system, user, ProtocolGenerator.cacheLevels(cachePrefix), maxTokens))
+
+    /** Erster Modellaufruf in [block] (null, wenn [block] keinen macht). */
+    fun run(block: (TextModel) -> Unit): Call? = try {
+        block(this); null
+    } catch (c: Captured) {
+        c.call
+    }
 }
 
 /**
@@ -54,13 +88,27 @@ class LocalLlmModel(private val llm: LocalLlm) : TextModel {
  * deutsche Ablauf und seine Prompts bleiben unverändert (Paritätstests, vorberechneter Prompt-Anfang).
  */
 class ProtocolGenerator(private val model: TextModel, private val compactJson: Boolean = false,
-                        private val language: Lang = Lang.DE) {
+                        private val language: Lang = Lang.DE, private val spoken: Lang = language,
+                        private val alsoSpoken: List<Lang> = emptyList()) {
+    /**
+     * Deutsches Protokoll aus einem (ganz oder teilweise, [alsoSpoken]: Sprachwechsel) fremdsprachigen Transkript:
+     * deutsche Regeln greifen nicht am Wortlaut.
+     */
+    private val crossLingual get() = language == Lang.DE && (spoken != Lang.DE || alsoSpoken.any { it != Lang.DE })
     private val summaryGrammar get() = if (compactJson) compact(SUMMARY_GRAMMAR) else SUMMARY_GRAMMAR
     private val tasksGrammar get() = if (compactJson) compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
 
 
     /** progress(fraction 0..1, text) -> false = abbrechen */
-    fun interface Progress { fun update(fraction: Float, text: String): Boolean }
+    fun interface Progress {
+        fun update(fraction: Float, text: String): Boolean
+
+        /**
+         * Zwischenstand des Protokolls während des Schreibens (fertige Abschnitte, nur zur Anzeige; das
+         * Ergebnis von [generate] ist dasselbe wie ohne). Wird nur gerufen, wenn sich etwas geändert hat.
+         */
+        fun preview(p: ProtocolPreview) {}
+    }
 
     /** Offene Aufgabe aus einer früheren Besprechung, die abgeglichen werden soll. */
     data class OpenTask(val key: String, val taskId: String, val meetingId: String,
@@ -88,10 +136,14 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         custom: CustomTemplate? = null,
         highlights: List<Float> = emptyList(),
         notes: List<MeetingNote> = emptyList(),
+        /** Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: [NoteDoc.RULE]), null = keine. */
+        noteRule: String? = null,
         progress: Progress,
     ): Result {
-        if (language == Lang.EN) return EnglishProtocol(model, compactJson).generate(title, dateMillis, segments, speakers,
-            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes)
+        // Englisch und Protokolle in der Originalsprache (Türkisch, Polnisch …): englische Prompts und Regeln
+        if (language != Lang.DE) return EnglishProtocol(model, compactJson, language).generate(title, dateMillis, segments, speakers,
+            wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes,
+            noteRule?.let { NoteDoc.RULE_EN })
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
         // „Allgemein“) und werden per Grammatik als feste Themen erzwungen. Eingebaute Vorlagen: wie bisher.
         val sections = custom?.usedSections.orEmpty()
@@ -99,7 +151,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val names = speakers.associate { it.id to it.name }
         // Sprecherbezeichnungen ("Person 2"), deren Name aus direkter Anrede eindeutig folgt, mit Namen zeigen:
         // das Modell ordnet Aufgaben dann richtig zu ("[4] Frau Becker: Ja, das mache ich.")
-        val known = TranscriptRules.speakerNames(segments)
+        // Fremdsprachiges Transkript: zusätzlich Anrede in anderen Sprachen ("Pani Nowak", "Yılmaz Bey")
+        val known = (if (crossLingual) ForeignNames.speakerNames(segments) + TranscriptRules.speakerNames(segments)
+        else TranscriptRules.speakerNames(segments))
             .filterKeys { id -> names[id]?.let { DEFAULT_LABEL.matches(it) } ?: true }
         fun nameOf(id: Int) = known[id] ?: names[id] ?: "Person ${id + 1}"
         // Während der Aufnahme markierte Stellen kennzeichnen (ohne Markierungen bleibt der Prompt unverändert)
@@ -108,6 +162,16 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val invited = participants.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val voices = segments.map { nameOf(it.speakerId) }.distinct()
         val date = SimpleDateFormat("EEEE, dd.MM.yyyy", Locale.GERMAN).format(Date(dateMillis))
+        val notesBlock = MeetingContext.promptBlock(notes, segments, Lang.DE)
+        val lateBlock = buildString {
+            append(notesBlock)
+            if (crossLingual) {
+                append("\n").append(crossLingualRule(spoken, alsoSpoken))
+                // Angeredete Personen ohne eigene Sprecherbezeichnung (z. B. Sprecher zusammengelegt): als mögliche Verantwortliche
+                ForeignNames.addressedAll(segments).filter { n -> known.values.none { it.equals(n, true) } }
+                    .takeIf { it.isNotEmpty() }?.let { append("\nIm Gespräch angeredet: ").append(it.joinToString(", ")) }
+            }
+        }.trim()
         val header = buildString {
             append("Besprechung: $title\nDatum: $date\nTeilnehmende: ${voices.joinToString(", ")}")
             if (invited.isNotEmpty()) append("\nTeilnehmende laut Einladung: ${invited.joinToString(", ")}")
@@ -126,14 +190,22 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
             }
             // Notizen und Fotos (erkannter Text): begrenzt, hinter dem vorberechneten Anfang
-            MeetingContext.promptBlock(notes, segments, Lang.DE).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
+            // Notizen, Fotos und Sprachwechsel-Hinweise: hängen vom Transkript ab, stehen hinter dem vorberechneten Anfang
+            lateBlock.takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
         }.trimEnd()
-        val head = templateHead(custom?.let { customRule(it) }, header)
+        val rules = listOfNotNull(custom?.let { customRule(it) }, noteRule).joinToString("\n\n").ifEmpty { null }
+        val head = templateHead(rules, header)
+        // Protokoll in einem Durchgang: was sich bis zum Ende der Aufnahme noch ändern kann (Stimmen, Schreibweisen
+        // aus dem Transkript, Notizen, Sprachwechsel), steht HINTER dem Transkript. So bleibt der Prompt-Anfang bis
+        // tief ins Transkript gleich und kann schon während der Aufnahme eingelesen werden ([LlmVorlauf]).
+        val split = splitHeader(title, date, voices, invited, custom, template, vocabulary, agenda, openTasks, lateBlock)
+        val stableHead = templateHead(rules, split.first)
 
         // Platz für Systemprompt, Anweisungen und Antwort freihalten
         // Antwortlängen passend zum Kontext (bei 4k-Kontext sonst "Text zu lang")
         val ctx = model.contextSize
-        val summaryMax = minOf(2600, ctx / 3)
+        // Sprachnotiz: kurzer Vermerk, Antwortlänge begrenzt (bestimmt am Handy fast die ganze Rechenzeit)
+        val summaryMax = minOf(if (noteRule != null) NoteDoc.MAX_TOKENS else 2600, ctx / 3)
         val notesMax = minOf(1000, ctx / 5)
         val tasksMax = minOf(1400, ctx / 4)
         val reserve = summaryMax + 900 + model.countTokens(head)
@@ -149,11 +221,13 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template, marked.isNotEmpty())
         else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN, marked.isNotEmpty())
         val sGrammar = if (sections.isEmpty()) summaryGrammar
-        else sectionsGrammar(sections).let { if (compactJson) compact(it) else it }
+        else sectionsGrammar(sections).let { if (noteRule != null) NoteDoc.limitGrammar(it) else it }
+            .let { if (compactJson) compact(it) else it }
         val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
         if (wantSummary) {
-            val material = if (chunks.size == 1) "Transkript:\n" + chunks[0] else {
+            val single = chunks.size == 1
+            val material = if (single) "Transkript:\n" + chunks[0] + split.second.let { if (it.isEmpty()) "" else "\n\n$it" } else {
                 chunks.mapIndexed { i, c ->
                     val label = "Fasse Abschnitt ${i + 1} von ${chunks.size} zusammen …"
                     if (!prog(label)) throw LlmException("Abgebrochen")
@@ -168,13 +242,29 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             if (!prog(label)) throw LlmException("Abgebrochen")
             // Notizen vieler Abschnitte können zusammen zu lang werden: dann gleichmäßig kürzen
             var fitted = material
+            val sHead = if (single) stableHead else head
             for (attempt in 0 until 12) {
-                val tokens = model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, head, fitted))
+                val tokens = model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, sHead, fitted))
                 if (tokens + summaryMax + 64 <= ctx) break
                 fitted = shortenEvenly(fitted, 0.8)
             }
-            raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, head, fitted),
-                summaryMax, 0.2f, sGrammar, llmProgress { prog(label, it) }, fixedPart(SUMMARY_PROMPT, extras))
+            // Messwerte für Sprachnotizen: Lesen (Prompt) und Schreiben (Antwort) getrennt, nur Zahlen
+            val t0 = System.currentTimeMillis()
+            var tWrite = 0L
+            val inner = llmProgress { prog(label, it) }
+            // Zwischenstand fürs Anzeigen während des Schreibens umschließt alles (sonst ginge onText verloren)
+            raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, sHead, fitted),
+                summaryMax, 0.2f, sGrammar, previewProgress(LlmProgress { phase, done, total ->
+                    if (phase != 0 && tWrite == 0L) tWrite = System.currentTimeMillis()
+                    inner.onProgress(phase, done, total)
+                }, segments.size, progress),
+                fixedPart(SUMMARY_PROMPT, extras).let { if (noteRule != null && rules != null) noteCachePrefix(it, rules) else it })
+            if (noteRule != null) runCatching {
+                val end = System.currentTimeMillis()
+                val w = if (tWrite == 0L) end else tWrite
+                Timing.report("notiz_llm", "Prompt ${model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, sHead, fitted))} " +
+                    "Tokens, lesen ${(w - t0) / 1000.0} s, Antwort ${model.countTokens(raws.last())} Tokens, schreiben ${(end - w) / 1000.0} s")
+            }
             step++
         } else {
             for ((i, c) in chunks.withIndex()) {
@@ -195,20 +285,23 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         val commitments = TranscriptRules.commitments(segments)
         fun refine(list: List<TaskItem>) = list
             .map { it.copy(ref = checkRef(it.text, it.ref, segments, commitments)) }
-            .map { t -> t.copy(due = checkDue(t, segments, meetingDate)) }
+            // Fremdsprachiges Transkript: die deutsche Frist steht so nicht darin, die Angabe des Modells gilt
+            .map { t -> t.copy(due = if (crossLingual) crossLingualDue(t.due) else checkDue(t, segments, meetingDate)) }
             .map { it.copy(due = DateResolver.resolve(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
+            .map { if (crossLingual) it.copy(owner = ForeignNames.owner(it.owner, it.text, segments, known, it.ref)) else it }
+        // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
+        // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
+        // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht. Gilt auch
+        // für das gezielte Nachfassen unten (dort wurden Abschriften früher nicht verworfen).
+        fun copied(t: TaskItem) = isCopiedOpenTask(t, openTasks, segments)
         // Einzelne Wörter ("Verschiedenes") sind keine Aufgaben
         var tasks = refine(raws.flatMap { r -> runCatching { parseTasks(r, n) }.getOrDefault(emptyList()) }
             .filter { it.text.trim().contains(' ') && !TranscriptRules.procedural(it.text) && !TOPIC_LIKE(it.text) })
             // Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
             .filterNot { t -> t.ref in segments.indices && commitments.none { it.ref == t.ref } &&
                 TranscriptRules.reportedDone(t.text, segments[t.ref].text) }
-            // Abschrift einer bekannten offenen Aufgabe ohne Beleg im Gespräch: wird schon als offen geführt. Kleine
-            // Modelle schreiben offene Aufgaben früherer Besprechungen auch mit fremdem Beleg ab ("Alle bis Ende der
-            // Woche einladen [4]" in einer Fallbesprechung): Beleg ohne zwei gemeinsame Wörter zählt nicht.
-            .filterNot { t -> openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
-                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2) }
+            .filterNot(::copied)
 
         // Aufgaben-Nachfassen ohne zusätzliche Modellrunde: Zusagen und Aufträge im Transkript, die keine
         // Aufgabe abdeckt (kleine Modelle übersehen sie oft), werden regelbasiert als Aufgabe formuliert.
@@ -229,7 +322,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                 val r = model.completeCached(SYSTEM, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tasksGrammar, null,
                     fixedPart(TASKS_PROMPT, extras))
                 raws += r
-                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList()))
+                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList())).filterNot(::copied)
             }
         }
         val doneKeys = mutableMapOf<String, Int>()
@@ -395,6 +488,66 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
             }
         }
 
+        /**
+         * Kopfdaten getrennt nach Beständigkeit: (vor dem Transkript, steht schon zu Beginn der Aufnahme fest;
+         * hinter dem Transkript, kann sich bis zum Ende noch ändern: Stimmen, Schreibweisen, Notizen).
+         */
+        internal fun splitHeader(title: String, date: String, voices: List<String>, invited: List<String>,
+                                 custom: CustomTemplate?, template: ProtocolTemplate, vocabulary: List<String>,
+                                 agenda: List<String>, openTasks: List<OpenTask>, notesBlock: String): Pair<String, String> {
+            val stable = buildString {
+                append("Besprechung: $title\nDatum: $date")
+                if (invited.isNotEmpty()) append("\nTeilnehmende laut Einladung: ${invited.joinToString(", ")}")
+                if (custom != null) append("\nArt: ${CustomTemplate.cleanTitle(custom.name)}")
+                else if (template != ProtocolTemplate.ALLGEMEIN) append("\nArt: ${template.label}")
+                if (agenda.isNotEmpty()) {
+                    append("\nTagesordnung:\n")
+                    agenda.forEachIndexed { i, t -> append("TOP ${i + 1}: $t\n") }
+                }
+                if (openTasks.isNotEmpty()) {
+                    append("\nOffene Aufgaben aus früheren Besprechungen:\n")
+                    openTasks.forEach { append("${it.key}: ${it.text} (${it.owner})\n") }
+                }
+            }.trimEnd()
+            val late = buildString {
+                append("Teilnehmende: ${voices.joinToString(", ")}")
+                if (vocabulary.isNotEmpty()) {
+                    append("\nRichtige Schreibweise von Namen und Fachbegriffen: ")
+                    append(vocabulary.take(60).joinToString(", "))
+                }
+                if (notesBlock.isNotEmpty()) append("\n").append(notesBlock)
+            }.trimEnd()
+            return stable to late
+        }
+
+        /**
+         * Zwischenstand aus einer noch unvollständigen Antwort: nur fertig geschriebene Teile (abgeschnitten hinter
+         * dem letzten vollständigen Element, [repairJson]). Aufgaben mit festen Kennungen (stabile Anzeige).
+         * null, wenn noch nichts Fertiges da ist. [english]: englische Schlüssel ([EnglishProtocol]).
+         */
+        fun previewOf(raw: String, segmentCount: Int = Int.MAX_VALUE, english: Boolean = false): ProtocolPreview? {
+            val summary = runCatching {
+                if (english) EnglishProtocol.parseSummary(raw, segmentCount) else parseSummary(raw, segmentCount)
+            }.getOrDefault(Summary())
+            val tasks = runCatching {
+                if (english) EnglishProtocol.parseTasks(raw, segmentCount) else parseTasks(raw, segmentCount)
+            }.getOrDefault(emptyList()).mapIndexed { i, t -> t.copy(id = "vorschau-$i") }
+            if (summary.isEmpty && summary.decisions.isEmpty() && tasks.isEmpty()) return null
+            return ProtocolPreview(summary, tasks)
+        }
+
+        /** Rückruf fürs Schreiben, der zusätzlich den Zwischenstand an [sink] meldet (nur bei Änderungen). */
+        internal fun previewProgress(inner: LlmProgress, segmentCount: Int, sink: Progress, english: Boolean = false): LlmProgress {
+            var last: ProtocolPreview? = null
+            return LlmTextProgress(inner) { raw ->
+                val p = previewOf(raw, segmentCount, english)
+                if (p != null && p != last) {
+                    last = p
+                    sink.preview(p)
+                }
+            }
+        }
+
         /** Vorlagen-Regel vor den Kopfdaten (ohne Regel: nur die Kopfdaten, wie bei eingebauten Vorlagen). */
         internal fun templateHead(rule: String?, header: String): String = if (rule == null) header else "$rule\n\n$header"
 
@@ -446,12 +599,22 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
          * dahinter die volle Variante. Das Modell lädt die längste vorhandene Stufe.
          */
         fun cacheLevels(fixed: String): String {
+            // Bereits gestuft (Sprachnotiz, [noteCachePrefix]): gemeinsamen Anfang davorsetzen, Rest behalten
+            if ('\u001f' in fixed) return cacheLevels(fixed.substringBefore('\u001f')).substringBefore('\u001f')
+                .let { if (it.length < fixed.substringBefore('\u001f').length) it + "\u001f" + fixed else fixed }
             for (rules in listOf(TASK_RULES, EnglishProtocol.TASK_RULES)) {
                 val i = fixed.indexOf(rules)
                 if (i >= 0 && i + rules.length < fixed.length) return fixed.substring(0, i + rules.length) + "\u001f" + fixed
             }
             return fixed
         }
+
+        /**
+         * Cache-Stufen einer Sprachnotiz: der Anfang wie bei jedem Protokoll, dazu eine Stufe mit Vorlagen- und
+         * Notiz-Regel (je Arbeitsfeld gleich, ca. 300 Tokens). Sie steht im Prompt direkt hinter dem Anfang
+         * ([templateHead]) und wird nach der ersten Notiz bzw. der Vorberechnung nur noch geladen.
+         */
+        fun noteCachePrefix(fixed: String, rules: String): String = "$fixed\u001f$fixed\n\n$rules"
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
                                 template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
@@ -600,6 +763,16 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * Beleg einer Aufgabe prüfen: fehlt er oder teilt er kein Wort mit der Aufgabe, den passendsten Beitrag
          * nehmen. Passt eine Zusage/ein Auftrag deutlich (zwei Wörter) und der Beleg enthält keinen, die Zusage.
          */
+        /**
+         * Aufgabe ist (fast) wortgleich mit einer offenen Aufgabe früherer Besprechungen (zwei gemeinsame Wörter) und
+         * hat im aktuellen Transkript keine Grundlage: kein Beleg, oder der Beleg teilt keine zwei Wörter (auch Namen,
+         * Zahlen) mit ihr. Sprachunabhängig: eine abgeschriebene deutsche Aufgabe passt nicht zu einem fremdsprachigen
+         * Beleg.
+         */
+        internal fun isCopiedOpenTask(t: TaskItem, openTasks: List<OpenTask>, segments: List<Segment>): Boolean =
+            openTasks.any { (words(it.text) intersect words(t.text)).size >= 2 } &&
+                (t.ref !in segments.indices || (contentWords(t.text) intersect contentWords(segments[t.ref].text)).size < 2)
+
         internal fun checkRef(taskText: String, ref: Int, segments: List<Segment>,
                               commitments: List<TranscriptRules.Commitment> = emptyList()): Int {
             val own = if (ref in segments.indices) (words(taskText) intersect words(segments[ref].text)).size else 0
@@ -627,6 +800,20 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * sonst eine eindeutige "bis …"-Angabe aus dem Beleg, sonst "offen". Zahlwörter werden zu Ziffern.
          */
         private val PAST_DUE = Regex("\\b(?:vorgestern|gestern|letzte[nrs]?\\s+(?:woche|monat)|vergangene[nrs]?)\\b", RegexOption.IGNORE_CASE)
+
+        /** Kopfdaten-Zeile: Transkript in [spoken] (bei Sprachwechsel auch in [also]), Protokoll auf Deutsch. */
+        fun crossLingualRule(spoken: Lang, also: List<Lang> = emptyList()): String {
+            val all = (listOf(spoken) + also).distinct()
+            val names = if (all.size == 1) "Sprache des Transkripts: ${spoken.german}"
+            else "Sprachen des Transkripts: " + all.dropLast(1).joinToString(", ") { it.german } + " und " + all.last().german
+            return "$names. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden."
+        }
+
+        /** Frist eines deutschen Protokolls aus fremdsprachigem Transkript: Vergangenes und Leeres werden „offen“. */
+        internal fun crossLingualDue(due: String): String {
+            val d = due.trim()
+            return if (d.isEmpty() || PAST_DUE.containsMatchIn(d)) "offen" else TranscriptRules.normalizeDue(d)
+        }
 
         internal fun checkDue(t: TaskItem, segments: List<Segment>, meeting: java.time.LocalDate): String {
             // Vergangenes ist keine Frist

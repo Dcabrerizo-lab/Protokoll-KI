@@ -1,6 +1,7 @@
 package de.protokollki.ui.screens
 
 import de.protokollki.i18n.tr
+import de.protokollki.i18n.trf
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,7 +90,11 @@ fun StatusSection(
         m.status == MeetingStatus.RECORDING -> RecordingCard(recordingThis, onOpenRecording, modifier)
         m.status == MeetingStatus.RECORDED ->
             ReadyCard(m, modelsInstalled, onProcess, onOpenModels, modifier, onSendToPc, rememberPowerWarning())
-        m.isBusy -> ProcessingCard(m, onCancel, modifier, rememberPowerWarning())
+        m.isBusy -> Column(modifier) {
+            ProcessingCard(m, onCancel, Modifier, rememberPowerWarning())
+            // Fertige Abschnitte schon während des Schreibens
+            if (m.status == MeetingStatus.SUMMARIZING) ProtocolPreviewSection(m.id, Modifier.padding(top = 12.dp))
+        }
         m.status == MeetingStatus.ERROR -> ErrorCard(m, modelsInstalled, onRetry, modifier)
         else -> Unit
     }
@@ -205,7 +211,7 @@ private fun ReadyCard(
             if (modelsInstalled) {
                 Button(
                     onClick = start,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null)
@@ -215,7 +221,7 @@ private fun ReadyCard(
             } else {
                 OutlinedButton(
                     onClick = onOpenModels,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(Icons.Filled.CloudDownload, contentDescription = null)
@@ -388,7 +394,7 @@ private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit,
                     Text(tr("Verarbeitung fehlgeschlagen"), style = MaterialTheme.typography.titleMedium, color = cs.onErrorContainer)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        m.error ?: tr("Unbekannter Fehler."),
+                        friendlyProcessingError(m.error),
                         style = MaterialTheme.typography.bodyMedium,
                         color = cs.onErrorContainer,
                     )
@@ -406,6 +412,21 @@ private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit,
             }
         }
     }
+}
+
+/**
+ * Fehlertext der Verarbeitung für Laien: ohne doppeltes „Verarbeitung fehlgeschlagen:“ (steht schon als Überschrift)
+ * und bei technischen Meldungen (Java-Ausnahmen) mit Handlungsanweisung; die technische Angabe bleibt für den Support.
+ */
+internal fun friendlyProcessingError(raw: String?): String {
+    val prefixes = listOf(trf("Verarbeitung fehlgeschlagen: {0}", "").trim(), "Verarbeitung fehlgeschlagen:")
+    var msg = (raw ?: "").trim()
+    prefixes.forEach { p -> if (msg.startsWith(p)) msg = msg.removePrefix(p).trim() }
+    if (msg.isEmpty()) return tr("Unbekannter Fehler.")
+    val technical = Regex("""\b(?:[a-z]\w*\.)+[A-Z]\w*(?:Exception|Error)\b|^[A-Z]\w*(?:Exception|Error)\b|\bE[A-Z]{3,}\b \(""").containsMatchIn(msg)
+    return if (!technical) tr(msg)
+    else tr("Ein technischer Fehler ist aufgetreten. Bitte erneut versuchen. Passiert es wieder: Einstellungen → Über die App → Absturzbericht senden.") +
+        "\n\n" + trf("Technische Angabe: {0}", msg.take(160))
 }
 
 /** Akku-/Energiespar-Hinweis; wird alle 30 s neu gelesen. */

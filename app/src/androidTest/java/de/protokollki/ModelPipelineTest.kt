@@ -116,8 +116,14 @@ class ModelPipelineTest {
     }
 
     private fun assertDiskEqualsMemory(id: String) {
-        val current = MeetingRepository.get(id)!!
-        val disk = meetingFromJson(JSONObject(File(context.filesDir, "meetings/$id/meeting.json").readText()))
+        // MeetingRepository.save() zeigt den neuen Stand zuerst im Speicher und schreibt ihn danach (unter
+        // derselben Sperre) auf die Platte. Ohne die Sperre las der Test mitten in diesem Schreiben noch die
+        // alte meeting.json (Lauf 47255191516: Speicher RECORDED, Platte noch TRANSCRIBING) – ein Wettlauf
+        // im Test, kein Datenverlust: ein Abschuss genau dazwischen wird beim Start als „unterbrochen“ gemeldet.
+        val (current, disk) = synchronized(MeetingRepository) {
+            MeetingRepository.get(id)!! to
+                meetingFromJson(JSONObject(File(context.filesDir, "meetings/$id/meeting.json").readText()))
+        }
         // Fortschritt wird bewusst nicht gespeichert
         assertEquals("meeting.json weicht vom Speicherstand ab", current.copy(progress = 0f, progressText = ""), disk)
     }

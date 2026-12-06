@@ -12,24 +12,28 @@ class ProtokollApp : Application() {
         super.onCreate()
         CrashReporter.install(this)
         AppSettings.init(this)
+        de.protokollki.data.SaveOptions.init(this)
         de.protokollki.data.TemplateStore.init(filesDir)
         MeetingRepository.init(this)
         de.protokollki.reminder.Comfort.init(this)
+        de.protokollki.assistent.AssistantReminders.init(this)
         ModelManager.init(this)
         de.protokollki.transfer.HouseServer.init(this)
+        de.protokollki.transfer.HouseConnect.init(this)
         de.protokollki.engine.VoiceProfiles.init(this)
+        de.protokollki.team.TeamRepository.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_RECORDING, "Aufnahme", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "Laufende Aufnahmen"; setShowBadge(false) }
+            NotificationChannel(CHANNEL_RECORDING, de.protokollki.i18n.tr("Aufnahme"), NotificationManager.IMPORTANCE_LOW)
+                .apply { description = de.protokollki.i18n.tr("Laufende Aufnahmen"); setShowBadge(false) }
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_WORK, "Verarbeitung", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "Transkription, Protokoll und Modell-Download" }
+            NotificationChannel(CHANNEL_WORK, de.protokollki.i18n.tr("Verarbeitung"), NotificationManager.IMPORTANCE_LOW)
+                .apply { description = de.protokollki.i18n.tr("Transkription, Protokoll und Modell-Download") }
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_DONE, "Fertige Protokolle", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Hinweis, wenn ein Protokoll fertig ist" }
+            NotificationChannel(CHANNEL_DONE, de.protokollki.i18n.tr("Fertige Protokolle"), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = de.protokollki.i18n.tr("Hinweis, wenn ein Protokoll fertig ist") }
         )
     }
 

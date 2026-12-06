@@ -63,6 +63,41 @@ def normalize(x):
     return x if 0.9 <= g <= 1.1 else np.clip(x * g, -1, 1).astype(np.float32)
 
 
+def noise_db(x):
+    """SpeechEnhancer.measure: Störabstand (Rahmenenergie 90. zu 10. Perzentil) und Schwankung (30. zu 5.), dB."""
+    n = len(x) // 400
+    if n < 20:
+        return 99.0, 0.0
+    e = np.sort((x[: n * 400].astype(np.float64).reshape(n, 400) ** 2).mean(axis=1))
+    q = lambda p: e[int(p * (n - 1))] + 1e-12  # noqa: E731
+    return float(10 * np.log10(q(0.9) / q(0.1))), float(10 * np.log10(q(0.3) / q(0.05)))
+
+
+def enhance_like_app(x, model, limit=18.0, spread_min=4.0, att=12.0, block=30.0, overlap=0.5):
+    """SpeechEnhancer: Störabstand unter [limit] dB und schwankendes Störgeräusch -> pegelangeglichen
+    blockweise mit DPDFNet entrauschen."""
+    snr, spread = noise_db(x)
+    if snr >= limit or spread < spread_min:
+        return x, False
+    den = sherpa_onnx.OfflineSpeechDenoiser(sherpa_onnx.OfflineSpeechDenoiserConfig(
+        model=sherpa_onnx.OfflineSpeechDenoiserModelConfig(
+            dpdfnet=sherpa_onnx.OfflineSpeechDenoiserDpdfNetModelConfig(model=model, attenuation_limit_db=att),
+            num_threads=1)))
+    xn = normalize(x)
+    out = np.zeros(len(xn), dtype=np.float32)
+    b_, ov, pos = int(block * SR), int(overlap * SR), 0
+    while pos < len(xn):
+        a, b = max(0, pos - ov), min(len(xn), pos + b_)
+        y = np.asarray(den(xn[a:b], SR).samples, dtype=np.float32)[: b - a]
+        y = np.pad(y, (0, b - a - len(y)))
+        if a < pos:
+            w = (np.arange(pos - a, dtype=np.float32) + 0.5) / (pos - a)
+            out[a:pos] = out[a:pos] * (1 - w) + y[: pos - a] * w
+        out[pos:b] = y[pos - a:]
+        pos = b
+    return np.clip(out, -1, 1), True
+
+
 def quietest_point(x, a, b):
     win = SR // 10
     best, best_e = b, np.inf
@@ -409,6 +444,29 @@ def refine_sentences(x, words, spk, emb_path, threads, iters=3):
     return out
 
 
+def consolidate_like_app(x, turns, emb_path, threads):
+    """Wie die App (SpeakerMerge.kt) und der PC (pc/pkpc/sprecher.py): Nachhall schätzen, Sprecher mit nahen
+    Stimm-Mittelwerten (Schwelle sinkt mit dem Hall) und Kleinstsprecher zusammenlegen. Auf den Abschnitten nach
+    planChunks; die Zuordnung gilt für die ursprünglichen Sprecher-IDs."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc"))
+    from pkpc import sprecher
+    rt, flanks = sprecher.hall(x)
+    h = sprecher.strength(rt, flanks)
+    ext = sherpa_onnx.SpeakerEmbeddingExtractor(
+        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=emb_path, num_threads=threads))
+    xn = normalize(x)
+
+    def embed(a_, b_):
+        st = ext.create_stream()
+        st.accept_waveform(SR, xn[int(a_ * SR):int(b_ * SR)])
+        st.input_finished()
+        return list(ext.compute(st)) if ext.is_ready(st) else None
+    chunks = plan_chunks(turns)
+    _, mapping = sprecher.consolidate(chunks, embed, h)
+    out = [(s_, e_, mapping.get(k, k)) for s_, e_, k in turns]
+    return out, f"Nachhall {rt:.2f} s ({flanks} Flanken), h {h:.2f}, {mapping or 'nichts'}"
+
+
 # ----------------------------------------------------------------------------- Ablauf
 def fmt(v, p=1, pct=False):
     if v is None or (isinstance(v, float) and np.isnan(v)):
@@ -428,6 +486,8 @@ def main():
                     help="echte Sprecherzahl vorgeben (wie „Anzahl Personen“ in der App) – obere Schranke")
     ap.add_argument("--refine", action="store_true",
                     help="Versuch: Nachclustering auf Satzebene (Embedding je Satz, k-Means-artige Neuzuordnung)")
+    ap.add_argument("--consolidate", action="store_true",
+                    help="zusätzlich je Modell: Sprecher nach Nachhall zusammenlegen (SpeakerMerge/sprecher.py)")
     ap.add_argument("--fallback-thr", type=float, default=0,
                     help="Versuch: findet die Diarisierung nur 1 Sprecher (Aufnahme > 20 s), mit dieser Schwelle wiederholen")
     ap.add_argument("--only", default="", help="nur diese Szenarien (Komma-Liste, Präfix erlaubt)")
@@ -436,6 +496,8 @@ def main():
     ap.add_argument("--no-asr", action="store_true", help="nur Diarisierung (Wort-Spk entfällt)")
     ap.add_argument("--no-asr-raw", action="store_true", help="ASR nicht zusätzlich auf dem Rohsignal")
     ap.add_argument("--asr-cache", default="", help="JSON-Datei: ASR-Ergebnisse wiederverwenden/speichern")
+    ap.add_argument("--enhance", default="", help="dpdfnet_baseline.onnx: ASR wie die App mit Sprachverbesserung bei Lärm "
+                    "(SpeechEnhancer, Störabstand unter 18 dB); Cache-Schlüssel bekommt „+enh“")
     ap.add_argument("--out", default="", help="Markdown zusätzlich in diese Datei schreiben")
     ap.add_argument("--json", default="", help="Rohdaten als JSON")
     ap.add_argument("--detail", action="store_true", help="Tabelle je Szenario und Modell (sonst nur Basis)")
@@ -450,6 +512,9 @@ def main():
                 path = f"{a.models}/emb/{path}"
             for t in (thr or "0.6").split(","):
                 embs.append((os.path.basename(path).removesuffix(".onnx") + tag, path, float(t), seg))
+                if a.consolidate:
+                    embs.append((os.path.basename(path).removesuffix(".onnx") + tag + " +Zusammenlegen", path,
+                                 float(t), seg))
 
     names = sorted(os.path.basename(p)[:-5] for p in glob.glob(f"{a.scenarios}/*.json"))
     skip = set(filter(None, a.skip.split(",")))
@@ -473,17 +538,23 @@ def main():
         lo, hi = meta["expect"].get("speakers", [n_true, n_true])
         info = {"scenario": name, "dur": dur, "n_true": n_true, "range": [lo, hi], "stress": meta.get("stress", False)}
         if not a.no_asr:
-            if name not in cache:
+            key = name + ("+enh" if a.enhance else "")
+            if key not in cache:
                 asr = asr or Asr(a.models, a.threads)
-                w, txt, t = asr.run(normalize(x))
+                xa = x
+                if a.enhance:
+                    t0 = time.perf_counter()
+                    xa, on = enhance_like_app(x, a.enhance if os.path.exists(a.enhance) else f"{a.models}/{a.enhance}")
+                    info["enhanced"], info["t_enh"] = on, time.perf_counter() - t0
+                w, txt, t = asr.run(normalize(xa))
                 c = {"words": w, "text": txt, "t_asr": t}
                 if not a.no_asr_raw:
                     _, txt_r, tr = asr.run(x)
                     c.update(text_raw=txt_r, t_asr_raw=tr)
-                cache[name] = c
+                cache[key] = c
                 if a.asr_cache:
                     json.dump(cache, open(a.asr_cache, "w"))
-            c = cache[name]
+            c = cache[key]
             words = [tuple(w) for w in c["words"]]
             hyp = norm_text(" ".join(w[0] for w in words))
             info.update(wer=edit_ops(ref_words, hyp) / max(1, len(ref_words)), t_asr=c["t_asr"],
@@ -495,11 +566,22 @@ def main():
             info["kw"] = (sum(1 for k in kws if k.lower()[: max(4, len(k) - 2)] in text), len(kws))
         else:
             words = []
+        diar_cache = {}
         for emb_name, emb_path, thr, seg in embs:
-            turns, t_d = diarize(a.models, emb_path, thr, x, a.threads, seg, n_true if a.oracle_spk else -1)
-            if a.fallback_thr and dur > 20 and len({k for *_, k in turns}) <= 1:
-                turns, t2 = diarize(a.models, emb_path, a.fallback_thr, x, a.threads, seg)
-                t_d += t2
+            key = (emb_path, thr, seg)
+            if key in diar_cache:
+                turns, t_d = diar_cache[key]
+            else:
+                turns, t_d = diarize(a.models, emb_path, thr, x, a.threads, seg, n_true if a.oracle_spk else -1)
+                if a.fallback_thr and dur > 20 and len({k for *_, k in turns}) <= 1:
+                    turns, t2 = diarize(a.models, emb_path, a.fallback_thr, x, a.threads, seg)
+                    t_d += t2
+                diar_cache[key] = (turns, t_d)
+            if emb_name.endswith(" +Zusammenlegen") and not a.oracle_spk:
+                t0 = time.perf_counter()
+                turns, info_c = consolidate_like_app(x, turns, emb_path, a.threads)
+                t_d += time.perf_counter() - t0
+                print(f"[{name}] Zusammenlegen: {info_c}", file=sys.stderr, flush=True)
             chunks = plan_chunks(turns)
             row = dict(info, emb=emb_name, thr=thr, t_diar=t_d, rtf_diar=t_d / dur,
                        n_raw=len({k for *_, k in turns}), der=der(turns, ref, dur))

@@ -49,8 +49,8 @@ object TaskReminders {
     fun createChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Fällige Aufgaben aus Besprechungen" }
+            NotificationChannel(CHANNEL, de.protokollki.i18n.tr("Erinnerungen"), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = de.protokollki.i18n.tr("Fällige Aufgaben aus Besprechungen") }
         )
     }
 
@@ -192,6 +192,8 @@ class ReminderReceiver : BroadcastReceiver() {
             else -> {   // BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED
                 TaskReminders.schedule(app)
                 RecordWidget.updateAll(app)
+                // Vorbereitung und Wochenübersicht (AssistantReminders) ebenfalls neu planen
+                runCatching { de.protokollki.assistent.AssistantReminders.schedule(app) }
             }
         }
     }

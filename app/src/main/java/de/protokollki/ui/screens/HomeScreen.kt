@@ -1,5 +1,15 @@
 package de.protokollki.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.ui.semantics.role
+
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.ui.semantics.semantics
+
 import de.protokollki.i18n.trf
 import de.protokollki.i18n.tr
 import android.Manifest
@@ -103,6 +113,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isUnspecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.Meeting
@@ -145,7 +156,14 @@ fun HomeScreen(
     onOpenAsk: () -> Unit = {},
     /** Anrufaufnahme der Telefon-App importieren (zwei Sprecher, Vorlage Telefonat). */
     onImportCall: (Uri) -> Unit = onImport,
+    /** Sprachnotiz starten (Ordner-Id, "" = ohne) und Ordnerübersicht (NoteFlow.kt, FolderScreen.kt). */
+    onStartNote: (String) -> Unit = {},
+    onOpenFolders: () -> Unit = {},
+    /** Teambereich (gemeinsame Aufgaben, Protokolle, Team-Postfach) */
+    onOpenTeam: (() -> Unit)? = null,
 ) {
+    var pickNoteFolder by remember { mutableStateOf(false) }
+    if (pickNoteFolder) NoteFolderPicker(onStart = { pickNoteFolder = false; onStartNote(it) }, onDismiss = { pickNoteFolder = false })
     val context = LocalContext.current
     val meetings by MeetingRepository.meetings.collectAsStateWithLifecycle()
     val rec by Recorder.state.collectAsStateWithLifecycle()
@@ -163,6 +181,20 @@ fun HomeScreen(
         wantedTab?.let { tab = it; de.protokollki.quick.QuickStart.homeTab.value = null }
     }
     val scope = rememberCoroutineScope()
+
+    // Assistent: Vorbereitung „Für die nächste Sitzung“ und Wochenübersicht (AssistantUi.kt), auch aus Benachrichtigungen
+    var showBriefing by remember { mutableStateOf(false) }
+    var briefingEvent by remember { mutableStateOf<de.protokollki.calendar.CalEvent?>(null) }
+    var showWeekly by remember { mutableStateOf(false) }
+    val assistantRequest by AssistantUi.request.collectAsStateWithLifecycle()
+    LaunchedEffect(assistantRequest) {
+        when (assistantRequest) {
+            AssistantUi.BRIEFING -> { briefingEvent = null; showBriefing = true }
+            AssistantUi.WEEKLY -> showWeekly = true
+        }
+        if (assistantRequest != null) AssistantUi.request.value = null
+    }
+    val calendarOn = de.protokollki.data.ComfortSettings.state.collectAsStateWithLifecycle().value.calendar
 
     val openTasks = remember(meetings) {
         runCatching { TaskTracker.openTasks() }.getOrDefault(emptyList())
@@ -248,6 +280,7 @@ fun HomeScreen(
                 onTab = { tab = it },
                 showTabs = meetings.isNotEmpty(),
                 onOpenSettings = onOpenSettings,
+                onOpenTeam = onOpenTeam,
             )
         },
         bottomBar = {
@@ -282,16 +315,27 @@ fun HomeScreen(
             }
         },
     ) { padding ->
+        val side = de.protokollki.ui.components.extraSidePadding()
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 4.dp,
                 bottom = padding.calculateBottomPadding() + 24.dp,
-                start = 16.dp,
-                end = 16.dp,
+                start = 16.dp + side,
+                end = 16.dp + side,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (calendarOn && tab == 0 && !rec.active) {
+                item(key = "nextMeeting") {
+                    NextMeetingCard(onOpen = { e -> briefingEvent = e; showBriefing = true })
+                }
+            }
+            if (tab == 0 && !rec.active) {
+                item(key = "noteEntry") {
+                    NoteHomeEntry(onNote = { pickNoteFolder = true }, onFolders = onOpenFolders)
+                }
+            }
             if (meetings.isNotEmpty() && tab == 0) {
                 item(key = "search") {
                     AskEntry(onClick = onOpenAsk)
@@ -305,7 +349,8 @@ fun HomeScreen(
                     RecordingBanner(
                         elapsedMs = rec.elapsedMs,
                         paused = rec.paused,
-                        onClick = onStartRecording,
+                        // laufende Sprachnotiz: zurück zum Notiz-Bildschirm
+                        onClick = { if (MeetingRepository.get(rec.meetingId.orEmpty())?.isNote == true) onStartNote("") else onStartRecording() },
                     )
                 }
             }
@@ -330,6 +375,11 @@ fun HomeScreen(
                     onToggle = toggleTask,
                     onOpen = { m -> onOpenTask(m.id) },
                 )
+                // unter der Liste: verschiebt die Aufgaben nicht (kleine Bildschirme)
+                item(key = "assistant") {
+                    AssistantEntries(onBriefing = { briefingEvent = null; showBriefing = true }, onWeekly = { showWeekly = true },
+                        modifier = Modifier.padding(top = 8.dp))
+                }
             } else if (meetings.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
@@ -377,6 +427,18 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showBriefing) {
+        BriefingDialog(
+            onDismiss = { showBriefing = false },
+            event = briefingEvent,
+            onStartRecording = if (rec.active) null else ({ showBriefing = false; startRecording() }),
+            onOpenMeeting = { id -> showBriefing = false; onOpenMeeting(id) },
+        )
+    }
+    if (showWeekly) {
+        WeeklyDialog(onDismiss = { showWeekly = false }, onOpenMeeting = { id -> showWeekly = false; onOpenMeeting(id) })
     }
 
     actionsFor?.let { m ->
@@ -455,7 +517,9 @@ private fun HomeTopBar(
     onTab: (Int) -> Unit,
     showTabs: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenTeam: (() -> Unit)? = null,
 ) {
+  val side = de.protokollki.ui.components.extraSidePadding()
   Column(
       modifier = Modifier
           .fillMaxWidth()
@@ -465,15 +529,18 @@ private fun HomeTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+            .padding(start = 20.dp + side, end = 20.dp + side, top = 16.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(tr("Protokoll KI"), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // FlowRow: bei großer Schrift brach „Keine Besprechungen“ sonst silbenweise neben dem Etikett um
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 OfflineBadge(label = tr("Offline · privat"))
-                Spacer(Modifier.width(8.dp))
                 Text(
                     when (count) {
                         0 -> tr("Keine Besprechungen")
@@ -485,15 +552,14 @@ private fun HomeTopBar(
                 )
             }
         }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Filled.Settings, contentDescription = tr("Einstellungen"))
-        }
+        if (onOpenTeam != null) TeamHomeButton(onOpenTeam)
+        // Einstellungen nur noch unten in der Leiste (vorher doppelt: Zahnrad oben und „Einstellungen“ unten)
     }
     if (showTabs) {
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                .padding(start = 16.dp + side, end = 16.dp + side, bottom = 8.dp),
         ) {
             SegmentedButton(
                 selected = tab == 0,
@@ -793,8 +859,11 @@ private fun MeetingCard(meeting: Meeting, onClick: () -> Unit, onLongClick: () -
             if (meeting.tags.isNotEmpty()) TagMarks(meeting.tags, Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusChip(meeting)
-                Spacer(Modifier.width(8.dp))
+                // Während der Verarbeitung zeigt der Fortschrittsbalken den Stand (Chip wäre doppelt)
+                if (!meeting.isBusy) {
+                    StatusChip(meeting)
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (meeting.tasks.isNotEmpty()) {
                     MetaItem(
                         Icons.Filled.TaskAlt,
@@ -826,11 +895,12 @@ private fun BottomDock(
     onImport: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    val side = de.protokollki.ui.components.extraSidePadding(560.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+            .padding(start = 20.dp + side, end = 20.dp + side, bottom = 12.dp)
             .height(104.dp),
     ) {
         Surface(
@@ -866,16 +936,42 @@ private fun DockAction(icon: ImageVector, label: String, onClick: () -> Unit, mo
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
+            // Bedienungshilfe: als eine Schaltfläche mit Namen vorlesen (auch für Tests über die Beschreibung auffindbar)
+            .semantics(mergeDescendants = true) { contentDescription = label; role = Role.Button }
+            .heightIn(min = 48.dp)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(2.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Beschriftung wächst höchstens bis 130 % mit; passt sie trotzdem nicht in die Breite, nur das Symbol
+        // (der Name bleibt für Bedienungshilfen erhalten). Vorher bei 200 %: „Importi“, „Einstell“.
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+        val cap = fs.coerceAtMost(1.3f) / fs
+        val base = MaterialTheme.typography.labelSmall
+        val style = base.copy(
+            fontSize = if (base.fontSize.isUnspecified) base.fontSize else base.fontSize * cap,
+            lineHeight = if (base.lineHeight.isUnspecified) base.lineHeight else base.lineHeight * cap,
         )
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val maxPx = constraints.maxWidth
+            val fits = remember(label, style, maxPx) {
+                measurer.measure(label, style, maxLines = 1, softWrap = false).size.width <= maxPx
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(if (fits) 24.dp else 30.dp))
+                if (fits) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        label,
+                        style = style,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
     }
 }
 

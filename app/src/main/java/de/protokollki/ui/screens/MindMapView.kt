@@ -1,5 +1,9 @@
 package de.protokollki.ui.screens
 
+import de.protokollki.i18n.tr
+
+import androidx.compose.foundation.layout.widthIn
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -176,7 +180,7 @@ fun MindMapView(
                     Modifier
                         .fillMaxSize()
                         .clipToBounds()
-                        .semantics { contentDescription = "Mindmap des Protokolls" }
+                        .semantics { contentDescription = tr("Mindmap des Protokolls") }
                         .onSizeChanged {
                             viewport = it
                             if (!fitted) { fit(); fitted = true }
@@ -272,19 +276,18 @@ fun MindMapView(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     IconButton(onClick = {
                         zoomBy(1.3f, Offset(viewport.width / 2f, viewport.height / 2f))
-                    }) { Icon(Icons.Filled.Add, contentDescription = "Vergrößern") }
+                    }) { Icon(Icons.Filled.Add, contentDescription = tr("Vergrößern")) }
                     IconButton(onClick = {
                         zoomBy(1 / 1.3f, Offset(viewport.width / 2f, viewport.height / 2f))
-                    }) { Icon(Icons.Filled.Remove, contentDescription = "Verkleinern") }
+                    }) { Icon(Icons.Filled.Remove, contentDescription = tr("Verkleinern")) }
                     IconButton(onClick = { fit() }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Ansicht zurücksetzen")
+                        Icon(Icons.Filled.Refresh, contentDescription = tr("Ansicht zurücksetzen"))
                     }
                 }
             }
         }
         Text(
-            "Verschieben mit einem Finger, zoomen mit zwei Fingern oder Doppeltippen. " +
-                "Punkte mit ▶ springen zur Stelle in der Aufnahme.",
+            tr("Verschieben mit einem Finger, zoomen mit zwei Fingern oder Doppeltippen. Punkte mit ▶ springen zur Stelle in der Aufnahme."),
             style = typo.bodySmall,
             color = cs.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -296,19 +299,22 @@ fun MindMapView(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SummaryViewToggle(mindMap: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val options = listOf(false to "Liste", true to "Mindmap")
-    SingleChoiceSegmentedButtonRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+    // kompakt rechtsbündig statt über die volle Breite: die Zusammenfassung beginnt weiter oben
+    val options = listOf(false to tr("Liste"), true to "Mindmap")
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        contentAlignment = androidx.compose.ui.Alignment.CenterEnd,
     ) {
-        options.forEachIndexed { i, (value, label) ->
-            SegmentedButton(
-                selected = mindMap == value,
-                onClick = { onChange(value) },
-                shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
-            ) {
-                Text(label, maxLines = 1)
+        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 240.dp).height(36.dp)) {
+            options.forEachIndexed { i, (value, label) ->
+                SegmentedButton(
+                    selected = mindMap == value,
+                    onClick = { onChange(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                    icon = {},
+                ) {
+                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

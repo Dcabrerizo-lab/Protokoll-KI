@@ -109,6 +109,7 @@ private val EXAMPLES = listOf(
  * Fragen an alle Besprechungen: sofortige Fundstellen (Volltextsuche) und eine kurze KI-Antwort
  * mit antippbaren Quellen. Fundstelle antippen = Besprechung an dieser Stelle öffnen und abspielen.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AskScreen(
     onBack: () -> Unit,
@@ -162,7 +163,11 @@ fun AskScreen(
         AskEngine.ask(context, text)
     }
 
-    val hits = if (submitted) state.hits else instantHits
+    // Suche auf einen Ordner eingrenzen (Klient, Patient …; null = alle, "" = ohne Ordner)
+    val folders by de.protokollki.data.FolderStore.folders.collectAsStateWithLifecycle()
+    var folderFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val hits = (if (submitted) state.hits else instantHits)
+        .filter { h -> folderFilter == null || byId[h.meetingId]?.folderId == folderFilter }
     val highlightTerms = remember(trimmed) { highlightTermsOf(trimmed) }
 
     Scaffold(
@@ -196,6 +201,18 @@ fun AskScreen(
                 return@LazyColumn
             }
 
+            if (folders.isNotEmpty()) {
+                item(key = "folderFilter") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.FilterChip(selected = folderFilter == null, onClick = { folderFilter = null },
+                            label = { Text(tr("Alle Ordner")) })
+                        de.protokollki.data.Folders.sorted(folders.filter { !it.archived }).take(12).forEach { f ->
+                            androidx.compose.material3.FilterChip(selected = folderFilter == f.id,
+                                onClick = { folderFilter = if (folderFilter == f.id) null else f.id }, label = { Text(f.name) })
+                        }
+                    }
+                }
+            }
             if (!submitted) {
                 item(key = "askButton") {
                     FilledTonalButton(onClick = { submit() }, modifier = Modifier.fillMaxWidth()) {
@@ -390,7 +407,7 @@ private fun AnswerCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("KI-Antwort", style = MaterialTheme.typography.titleSmall, color = cs.primary)
+                Text(tr("KI-Antwort"), style = MaterialTheme.typography.titleSmall, color = cs.primary)
             }
             Spacer(Modifier.height(10.dp))
             if (answer.isNotBlank()) {

@@ -12,7 +12,7 @@ if [ "$MODE" = models ]; then
   push_models
   ARGS="-e annotation de.protokollki.testutil.RequiresModels -e requireModels true"; CLASSES=de.protokollki.ModelPipelineTest; LIMIT=5400
 else
-  ARGS="-e notAnnotation de.protokollki.testutil.RequiresModels"; CLASSES=de.protokollki.PlatformTest,de.protokollki.UiFlowTest,de.protokollki.LiveTranscriptUiTest,de.protokollki.KomfortUiTest; LIMIT=2400
+  ARGS="-e notAnnotation de.protokollki.testutil.RequiresModels"; CLASSES=de.protokollki.PlatformTest,de.protokollki.UiFlowTest,de.protokollki.LiveTranscriptUiTest,de.protokollki.KomfortUiTest,de.protokollki.NotizUiTest,de.protokollki.ProtokollVorschauUiTest; LIMIT=2400
 fi
 adb shell svc power stayon true; adb shell wm dismiss-keyguard 2>/dev/null || true
 adb logcat -c

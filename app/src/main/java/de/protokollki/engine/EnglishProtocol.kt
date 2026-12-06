@@ -24,7 +24,13 @@ import java.util.Locale
  * Intern gelten dieselben Platzhalter wie im Deutschen ("offen" für fehlende Verantwortliche und Fristen); die
  * Oberfläche und der Export zeigen sie in der Besprechungssprache an.
  */
-class EnglishProtocol(private val model: TextModel, private val compactJson: Boolean = false) {
+class EnglishProtocol(private val model: TextModel, private val compactJson: Boolean = false,
+                      private val outLang: Lang = Lang.EN) {
+    /**
+     * Protokoll in einer Sprache ohne eigene Prompts ([outLang], z. B. Türkisch): englische Anweisungen und
+     * JSON-Schlüssel, Texte in der Originalsprache ([languageRule]); Fristen bleiben wie vom Modell geschrieben.
+     */
+    private val system = systemFor(outLang)
 
     fun generate(
         title: String,
@@ -41,6 +47,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         progress: ProtocolGenerator.Progress,
         highlights: List<Float> = emptyList(),
         notes: List<de.protokollki.data.MeetingNote> = emptyList(),
+        noteRule: String? = null,
     ): ProtocolGenerator.Result {
         val sections = custom?.usedSections.orEmpty()
         val base = custom?.base ?: template
@@ -73,11 +80,13 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
             // Während der Aufnahme markierte Stellen und Notizen/Fotos (hinter dem vorberechneten Anfang)
             if (marked.isNotEmpty()) append("\n").append(MARKED_RULE.format(marked.sorted().joinToString(", ") { "[$it]" }))
             MeetingContext.promptBlock(notes, segments, Lang.EN).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
+            languageRule(outLang)?.let { append("\n").append(it) }
         }.trimEnd()
-        val head = ProtocolGenerator.templateHead(custom?.let { customRule(it) }, header)
+        val head = ProtocolGenerator.templateHead(listOfNotNull(custom?.let { customRule(it) }, noteRule)
+            .joinToString("\n\n").ifEmpty { null }, header)
 
         val ctx = model.contextSize
-        val summaryMax = minOf(2600, ctx / 3)
+        val summaryMax = minOf(if (noteRule != null) NoteDoc.MAX_TOKENS else 2600, ctx / 3)
         val notesMax = minOf(1000, ctx / 5)
         val tasksMax = minOf(1400, ctx / 4)
         val reserve = summaryMax + 900 + model.countTokens(head)
@@ -96,7 +105,9 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
 
         val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template)
         else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN)
-        val sGrammar = (if (sections.isEmpty()) SUMMARY_GRAMMAR else sectionsGrammar(sections)).let { if (compactJson) ProtocolGenerator.compact(it) else it }
+        val sGrammar = (if (sections.isEmpty()) SUMMARY_GRAMMAR
+            else if (noteRule != null) englishKeys(NoteDoc.limitGrammar(ProtocolGenerator.sectionsGrammar(sections)))
+            else sectionsGrammar(sections)).let { if (compactJson) ProtocolGenerator.compact(it) else it }
         val tGrammar = if (compactJson) ProtocolGenerator.compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
         val raws = mutableListOf<String>()
         if (wantSummary) {
@@ -104,7 +115,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
                 chunks.mapIndexed { i, c ->
                     val label = "Fasse Abschnitt ${i + 1} von ${chunks.size} zusammen …"
                     if (!prog(label)) throw LlmException("Abgebrochen")
-                    val n = model.complete(SYSTEM, NOTES_PROMPT.format(header, i + 1, chunks.size, c),
+                    val n = model.complete(system, NOTES_PROMPT.format(header, i + 1, chunks.size, c),
                         notesMax, 0.2f, null, llm { prog(label, it) })
                     step++
                     "Notes on part ${i + 1}:\n$n"
@@ -114,18 +125,19 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
             if (!prog(label)) throw LlmException("Abgebrochen")
             var fitted = material
             for (attempt in 0 until 12) {
-                val tokens = model.countTokens(SYSTEM) + model.countTokens(SUMMARY_PROMPT.format(extras, head, fitted))
+                val tokens = model.countTokens(system) + model.countTokens(SUMMARY_PROMPT.format(extras, head, fitted))
                 if (tokens + summaryMax + 64 <= ctx) break
                 fitted = ProtocolGenerator.shortenEvenly(fitted, 0.8)
             }
-            raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, head, fitted),
-                summaryMax, 0.2f, sGrammar, llm { prog(label, it) }, ProtocolGenerator.fixedPart(SUMMARY_PROMPT, extras))
+            raws += model.completeCached(system, SUMMARY_PROMPT.format(extras, head, fitted),
+                summaryMax, 0.2f, sGrammar, ProtocolGenerator.previewProgress(llm { prog(label, it) }, segments.size, progress, english = true),
+                ProtocolGenerator.fixedPart(SUMMARY_PROMPT, extras))
             step++
         } else {
             for ((i, c) in chunks.withIndex()) {
                 val label = if (chunks.size > 1) "Ermittle Aufgaben (${i + 1}/${chunks.size}) …" else "Ermittle Aufgaben …"
                 if (!prog(label)) throw LlmException("Abgebrochen")
-                raws += model.completeCached(SYSTEM, TASKS_PROMPT.format(extras, header, c),
+                raws += model.completeCached(system, TASKS_PROMPT.format(extras, header, c),
                     tasksMax, 0.0f, tGrammar, llm { prog(label, it) }, ProtocolGenerator.fixedPart(TASKS_PROMPT, extras))
                 step++
             }
@@ -137,13 +149,15 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         val commitments = EnglishRules.commitments(segments)
         fun refine(list: List<TaskItem>) = list
             .map { it.copy(ref = ProtocolGenerator.checkRef(it.text, it.ref, segments, commitments)) }
-            .map { t -> t.copy(due = checkDue(t, segments)) }
+            .map { t -> t.copy(due = if (outLang == Lang.EN) checkDue(t, segments) else t.due.trim().ifEmpty { "offen" }) }
             .map { it.copy(due = EnglishRules.resolveDate(it.due, meetingDate)) }
             .map { it.copy(owner = resolveOwner(it.owner, it.ref, segments, ::nameOf, it.text, known, mentioned)) }
+        // Abschrift einer offenen Aufgabe ohne Grundlage im Transkript (auch beim gezielten Nachfassen unten)
+        fun copied(t: TaskItem) = openTasks.any { (EnglishRules.contentWords(it.text) intersect EnglishRules.contentWords(t.text)).size >= 2 } &&
+            (t.ref !in segments.indices || (EnglishRules.contentWords(t.text) intersect EnglishRules.contentWords(segments[t.ref].text)).size < 2)
         var tasks = refine(raws.flatMap { r -> runCatching { parseTasks(r, n) }.getOrDefault(emptyList()) }
             .filter { it.text.trim().contains(' ') && !PROCEDURAL.containsMatchIn(it.text) })
-            .filterNot { t -> openTasks.any { (EnglishRules.contentWords(it.text) intersect EnglishRules.contentWords(t.text)).size >= 2 } &&
-                (t.ref !in segments.indices || (EnglishRules.contentWords(t.text) intersect EnglishRules.contentWords(segments[t.ref].text)).size < 2) }
+            .filterNot(::copied)
 
         // Zusagen und Aufträge, die keine Aufgabe abdeckt, regelbasiert ergänzen (wie im Deutschen)
         val pending = commitments.filter { c -> tasks.none { covers(it, c) } }
@@ -162,10 +176,10 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         } else if (wantSummary && tasks.isEmpty()) {
             for (c in chunks) {
                 if (!progress.update(0.97f, "Prüfe Aufgaben …")) throw LlmException("Abgebrochen")
-                val r = model.completeCached(SYSTEM, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tGrammar, null,
+                val r = model.completeCached(system, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tGrammar, null,
                     ProtocolGenerator.fixedPart(TASKS_PROMPT, extras))
                 raws += r
-                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList()))
+                tasks = tasks + refine(runCatching { parseTasks(r, n) }.getOrDefault(emptyList())).filterNot(::copied)
             }
         }
         val doneKeys = mutableMapOf<String, Int>()
@@ -266,6 +280,16 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         const val SYSTEM = "You are an experienced, meticulous minute-taker for companies and organisations. " +
             "You write in clear, precise and correct English. You stick strictly to the transcript and invent " +
             "nothing. You silently correct obvious errors of the automatic speech recognition."
+
+        /** Systemprompt für die Protokollsprache [lang] (Englisch unverändert). */
+        fun systemFor(lang: Lang): String =
+            if (lang == Lang.EN) SYSTEM else SYSTEM.replace("correct English", "correct ${lang.promptName}")
+
+        /** Kopfdaten-Zeile für ein Protokoll in der Originalsprache (null bei Englisch). */
+        fun languageRule(lang: Lang): String? = if (lang == Lang.EN) null else
+            "Language: the transcript is in ${lang.promptName}. Write all texts of the minutes (summary, titles, " +
+                "points, decisions, open points, tasks) in ${lang.promptName}. Keep the JSON keys in English and " +
+                "write \"open\" for a missing owner or deadline."
 
         val NOTES_PROMPT = """
 %s

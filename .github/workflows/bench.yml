@@ -55,6 +55,7 @@ jobs:
           mkdir -p bench-models/emb bench-models/voices && cd bench-models
           [ -d sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 ] || $C $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
           [ -d sherpa-onnx-pyannote-segmentation-3-0 ] || $C $GH/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2 | tar xj
+          [ -s dpdfnet_baseline.onnx ] || $C -o dpdfnet_baseline.onnx $GH/speech-enhancement-models/dpdfnet_baseline.onnx
           for m in wespeaker_en_voxceleb_resnet34_LM 3dspeaker_speech_campplus_sv_en_voxceleb_16k wespeaker_en_voxceleb_CAM++ \
                    wespeaker_en_voxceleb_CAM++_LM 3dspeaker_speech_eres2net_sv_en_voxceleb_16k \
                    3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k nemo_en_titanet_small \
@@ -80,9 +81,14 @@ jobs:
         run: |
           EMB="${{ inputs.emb }}"; [ -n "$EMB" ] || EMB="$EMB_DEFAULT"
           ARGS=""; for e in $EMB; do ARGS="$ARGS --emb $e"; done
-          python scripts/bench/asr_diar_bench.py --scenarios sc --models bench-models $ARGS --detail \
+          python scripts/bench/asr_diar_bench.py --scenarios sc --models bench-models $ARGS --detail --consolidate \
             --refine --asr-cache asr.json --out bench.md --json bench.json
           { echo "## Benchmark Sprecher- und Spracherkennung"; echo; echo "Runner: $(nproc) Kerne, 4 Threads wie die App"; echo; cat bench.md; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Mit Sprachverbesserung bei Lärm (wie die App, SpeechEnhancer)
+        run: |
+          python scripts/bench/asr_diar_bench.py --scenarios sc --models bench-models --asr-cache asr.json --no-asr-raw \
+            --enhance dpdfnet_baseline.onnx --out enh.md
+          { echo "## Mit Sprachverbesserung (Störabstand unter 18 dB)"; echo; cat enh.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Vergleich alte App-Konfiguration (int8-Segmentierung + resnet34_LM)
         run: |
           python scripts/bench/asr_diar_bench.py --scenarios sc --models bench-models --asr-cache asr.json \

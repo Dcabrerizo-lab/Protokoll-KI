@@ -152,7 +152,7 @@ data class TemplateChoice(
     val customId: String? = null,
 ) {
     /** Eigene Vorlage, falls gewählt und vorhanden. */
-    val custom: CustomTemplate? get() = customId?.let { TemplateStore.find(it) }
+    val custom: CustomTemplate? get() = customId?.let { TemplateStore.find(it) ?: de.protokollki.engine.NoteDoc.builtin(it) }
 
     val label: String get() = custom?.name ?: builtin.label
     val description: String get() = custom?.summaryLine ?: builtin.description
@@ -267,7 +267,8 @@ object TemplateStore {
     @Synchronized
     fun addMissing(list: List<CustomTemplate>) {
         val known = _templates.value.map { it.id }.toSet()
-        val add = list.filter { it.id !in known }
+        // eingebaute Notiz-Vorlagen („notiz-…“) nie als eigene Vorlage übernehmen
+        val add = list.filter { it.id !in known && !de.protokollki.engine.NoteDoc.isBuiltin(it.id) }
         if (add.isNotEmpty()) write(_templates.value + add)
     }
 

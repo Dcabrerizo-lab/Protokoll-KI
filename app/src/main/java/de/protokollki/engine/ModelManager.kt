@@ -17,8 +17,6 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class ModelState(
     val set: ModelSet,
@@ -67,7 +65,7 @@ object ModelManager {
         if (f.extract.isEmpty()) File(dir, f.target).let { it.exists() && it.length() > 0 }
         else f.extract.values.all { File(dir, it).exists() }
 
-    fun isInstalled(set: ModelSet) = filesOf(set).all(::isComplete)
+    fun isInstalled(set: ModelSet) = filesOf(set).filterNot { it.optional }.all(::isComplete)
 
     /** Nur die Spracherkennung des Pakets liegt vollständig vor (für die Live-Mitschrift). */
     fun isAsrInstalled(set: ModelSet) = ::dir.isInitialized && isComplete(set.whisper)
@@ -93,7 +91,10 @@ object ModelManager {
      * „Fachbegriffe genauer“ bleibt, solange es in den Einstellungen eingeschaltet ist.
      */
     fun deleteUnused() {
-        val files = filesOf(_state.value.set) + if (AppSettings.state.value.fachGenauer) listOf(ModelCatalog.fach) else emptyList()
+        // Sprachpaket (Türkisch, Arabisch) = dieselben Dateien wie „Fachbegriffe genauer“
+        val st = AppSettings.state.value
+        val files = filesOf(_state.value.set) + if (st.fachGenauer || Lang.needsPack(st.language) || st.language == Lang.AUTO)
+            listOf(ModelCatalog.fach) else emptyList()
         val keep = files.flatMap {
             if (it.extract.isEmpty()) listOf(it.target) else it.extract.values.toList()
         }.toSet()
@@ -130,15 +131,15 @@ object ModelManager {
         _state.value = _state.value.copy(fachDownloading = true, fachError = null, fachProgress = 0f)
         try {
             if (freeBytes() < f.bytes * 1.3) {
-                throw IllegalStateException("Zu wenig Speicher frei. Benötigt werden etwa ${"%.1f".format(f.bytes * 1.3 / 1e9)} GB.")
+                throw DownloadPolicy.UserMessageException(de.protokollki.i18n.trf("Zu wenig Speicher frei. Benötigt werden etwa {0} GB.", "%.1f".format(f.bytes * 1.3 / 1e9)))
             }
             fun report(fraction: Float, text: String) {
                 _state.value = _state.value.copy(fachProgress = fraction.coerceIn(0f, 1f), status = text)
             }
-            if (!downloadDirect(f) { frac, _ -> report(frac, "Lade Fachbegriff-Paket …") }) {
+            if (!downloadDirect(f) { frac, _ -> report(frac, de.protokollki.i18n.tr("Lade Fachbegriff-Paket …")) }) {
                 val tmp = File(dir, f.target + ".part")
-                download(f.url, tmp) { got, size -> report(0.7f * got / (if (size > 0) size else f.bytes), "Lade Fachbegriff-Paket …") }
-                extractTarBz2(tmp, f.extract) { frac -> report(0.7f + 0.3f * frac, "Entpacke Fachbegriff-Paket … ${(frac * 100).toInt()} %") }
+                download(f.url, tmp) { got, size -> report(0.7f * got / (if (size > 0) size else f.bytes), de.protokollki.i18n.tr("Lade Fachbegriff-Paket …")) }
+                extractTarBz2(tmp, f.extract) { frac -> report(0.7f + 0.3f * frac, de.protokollki.i18n.trf("Entpacke Fachbegriff-Paket … {0} %", (frac * 100).toInt())) }
                 tmp.delete()
             }
             _state.value = _state.value.copy(fachDownloading = false, fachInstalled = isComplete(f), fachProgress = 1f, status = "")
@@ -148,7 +149,7 @@ object ModelManager {
         } catch (e: Exception) {
             _state.value = _state.value.copy(
                 fachDownloading = false, status = "",
-                fachError = if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE else e.message ?: "Download fehlgeschlagen",
+                fachError = de.protokollki.i18n.tr(DownloadPolicy.userMessage(e)),
             )
         }
     }
@@ -168,13 +169,12 @@ object ModelManager {
         _state.value = _state.value.copy(downloading = true, error = null, progress = 0f)
         try {
             if (freeBytes() < missingBytes(set) * 1.3) {
-                throw IllegalStateException(
-                    "Zu wenig Speicher frei. Benötigt werden etwa " +
-                        "${"%.1f".format(missingBytes(set) * 1.3 / 1e9)} GB."
+                throw DownloadPolicy.UserMessageException(
+                    de.protokollki.i18n.trf("Zu wenig Speicher frei. Benötigt werden etwa {0} GB.", "%.1f".format(missingBytes(set) * 1.3 / 1e9))
                 )
             }
             for ((index, f) in todo.withIndex()) {
-                val label = "Lade Modell ${index + 1} von ${todo.size} …"
+                val label = de.protokollki.i18n.trf("Lade Modell {0} von {1} …", index + 1, todo.size)
                 // Fortschritt dieser Datei (0..1) auf ihren Anteil am Gesamtpaket abbilden
                 fun report(fraction: Float, text: String = label) {
                     _state.value = _state.value.copy(
@@ -182,7 +182,18 @@ object ModelManager {
                         status = text,
                     )
                 }
-                if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
+                if (f.optional) {
+                    // Optionale Datei (z. B. Sprachverbesserung): ein Fehler hält das Paket nicht auf
+                    try {
+                        val tmp = File(dir, f.target + ".part")
+                        download(f.url, tmp) { got, size -> report(got.toFloat() / (if (size > 0) size else f.bytes)) }
+                        tmp.renameTo(File(dir, f.target))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("ProtokollKI", "Optionale Datei ${f.target} nicht geladen: $e")
+                    }
+                } else if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
                     // fertig, ohne Entpacken
                 } else {
                     val tmp = File(dir, f.target + ".part")
@@ -195,7 +206,7 @@ object ModelManager {
                         tmp.renameTo(File(dir, f.target))
                     } else {
                         extractTarBz2(tmp, f.extract) { frac ->
-                            report(0.7f + 0.3f * frac, "Entpacke Modell ${index + 1} … ${(frac * 100).toInt()} %")
+                            report(0.7f + 0.3f * frac, de.protokollki.i18n.trf("Entpacke Modell {0} … {1} %", index + 1, (frac * 100).toInt()))
                         }
                         tmp.delete()
                     }
@@ -204,15 +215,15 @@ object ModelManager {
             }
             _state.value = _state.value.copy(
                 downloading = false, installed = isInstalled(set), progress = 1f,
-                status = "Fertig. Die App arbeitet ab jetzt komplett offline.",
+                status = de.protokollki.i18n.tr("Fertig. Die App arbeitet ab jetzt komplett offline."),
             )
         } catch (e: CancellationException) {
-            _state.value = _state.value.copy(downloading = false, status = "Abgebrochen")
+            _state.value = _state.value.copy(downloading = false, status = de.protokollki.i18n.tr("Abgebrochen"))
             throw e
         } catch (e: Exception) {
             _state.value = _state.value.copy(
                 downloading = false,
-                error = if (DiskSpace.isDiskFull(e)) DiskSpace.FULL_MESSAGE else e.message ?: "Download fehlgeschlagen",
+                error = de.protokollki.i18n.tr(DownloadPolicy.userMessage(e)),
                 status = "",
             )
         }
@@ -235,7 +246,7 @@ object ModelManager {
                     // unbekannte Größen grob schätzen, damit der Balken nicht springt
                     val known = sizes.sum().coerceAtLeast(1)
                     report((got.sum().toFloat() / known) * (sizes.count { it > 0 }.toFloat() / sizes.size),
-                        "Lade Spracherkennung … ${name.substringAfter('-').substringBefore('.')}")
+                        de.protokollki.i18n.trf("Lade Spracherkennung … {0}", name.substringAfter('-').substringBefore('.')))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -249,71 +260,9 @@ object ModelManager {
         return f.direct.all { File(dir, it).let { d -> d.exists() && d.length() > 0 } }
     }
 
-    /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt. onProgress(geladen, Gesamtgröße oder -1). */
-    private suspend fun download(url: String, target: File, attempts: Int = 5, onProgress: (Long, Long) -> Unit) {
-        var attempt = 0
-        while (true) {
-            try {
-                var existing = if (target.exists()) target.length() else 0L
-                var current = URL(url)
-                var conn: HttpURLConnection
-                var redirects = 0
-                while (true) {
-                    conn = (current.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 20_000
-                        readTimeout = 60_000
-                        instanceFollowRedirects = false
-                        setRequestProperty("User-Agent", "ProtokollKI")
-                        if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
-                    }
-                    val code = conn.responseCode
-                    if (code in 300..399 && redirects < 10) {
-                        current = URL(current, conn.getHeaderField("Location"))
-                        conn.disconnect(); redirects++; continue
-                    }
-                    break
-                }
-                val code = conn.responseCode
-                if (code == 416) { onProgress(existing, existing); return }  // schon vollständig
-                if (code == 404) throw java.io.FileNotFoundException("nicht gefunden: $url")
-                if (code !in 200..299) throw IllegalStateException("Server antwortet mit $code")
-                if (code == 200) existing = 0L                       // kein Range-Support
-                val size = conn.contentLengthLong.let { if (it > 0) it + existing else -1L }
-                conn.inputStream.use { input ->
-                    FileOutputStream(target, existing > 0).use { out ->
-                        val buf = ByteArray(1 shl 16)
-                        var got = existing
-                        var lastReport = 0L
-                        var nextSpaceCheck = got
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            // Handy nicht randvoll schreiben (Android wird dann instabil): sauber abbrechen
-                            if (got >= nextSpaceCheck) {
-                                nextSpaceCheck = got + 8_000_000L
-                                if (DiskSpace.freeBytes(target.parentFile ?: dir) < MIN_FREE_DURING_DOWNLOAD) throw DiskFullException()
-                            }
-                            out.write(buf, 0, n)
-                            got += n
-                            if (got - lastReport > 1_000_000) { onProgress(got, size); lastReport = got }
-                        }
-                        onProgress(got, size)
-                    }
-                }
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: java.io.FileNotFoundException) {
-                throw e                                           // erneut versuchen hilft nicht
-            } catch (e: Exception) {
-                if (DiskSpace.isDiskFull(e)) throw DiskFullException()   // erneut versuchen hilft nicht
-                if (++attempt >= attempts) throw IllegalStateException(
-                    "Download fehlgeschlagen (${e.message}). Bitte WLAN prüfen und erneut versuchen.")
-                kotlinx.coroutines.delay(3000L * attempt)
-            }
-        }
-    }
+    /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt ([HttpDownload]). */
+    private suspend fun download(url: String, target: File, attempts: Int = 5, onProgress: (Long, Long) -> Unit) =
+        HttpDownload.download(url, target, attempts, MIN_FREE_DURING_DOWNLOAD, target.parentFile ?: dir, onProgress = onProgress)
 
     private suspend fun extractTarBz2(archive: File, wanted: Map<String, String>, onProgress: (Float) -> Unit = {}) {
         val total = archive.length().coerceAtLeast(1)

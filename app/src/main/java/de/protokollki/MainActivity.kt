@@ -165,18 +165,31 @@ class MainActivity : ComponentActivity() {
             de.protokollki.data.AppSettings.update {
                 it.copy(onboardingDone = true, autoProcess = intent.getBooleanExtra("auto_process", false),
                     liveTranscript = intent.getBooleanExtra("live", it.liveTranscript),
-                    autoTemplate = intent.getBooleanExtra("auto_template", false))
+                    liveSpeakers = intent.getBooleanExtra("live_speakers", it.liveSpeakers),
+                    autoTemplate = intent.getBooleanExtra("auto_template", false),
+                    branche = intent.getStringExtra("branche")?.let { b -> de.protokollki.data.Branche.of(b) } ?: it.branche)
             }
             when (intent.getStringExtra("cmd")) {
                 "start" -> {
                     // Optional: Datei statt Mikrofon einspielen (Live-Mitschrift im Emulator testen)
                     de.protokollki.audio.Recorder.testSource = intent.getStringExtra("source")?.let { java.io.File(it) }
                     de.protokollki.audio.Recorder.testSpeed = intent.getFloatExtra("speed", 1f)
+                    // Optional: als Sprachnotiz in den Ordner „note“ (scripts/e2e/notiz.sh; "" = ohne Ordner)
+                    intent.getStringExtra("note")?.let { name ->
+                        de.protokollki.audio.Recorder.requestNote = if (name.isBlank()) "" else
+                            (de.protokollki.data.FolderStore.folders.value.firstOrNull { f -> f.name == name }
+                                ?: de.protokollki.data.FolderStore.create(name, intent.getStringExtra("folder_type") ?: "klient")).id
+                    }
                     de.protokollki.audio.Recorder.start(this)
                 }
                 "stop" -> de.protokollki.audio.Recorder.stop(this)
                 // Vorhandene Besprechung verarbeiten (z. B. nach Abschuss während der Aufnahme)
                 "process" -> intent.getStringExtra("id")?.let { de.protokollki.service.ProcessingService.process(this, it) }
+                // Knopf „Kurzfassung in <Sprache> erstellen“ (mit dem kompakten Paket entsteht sie nicht automatisch)
+                "guest" -> intent.getStringExtra("id")?.let { id ->
+                    de.protokollki.service.VersionJobs.start(this, id, listOf(de.protokollki.engine.Versions.Request(
+                        de.protokollki.engine.GuestSummary.KIND, "", intent.getStringExtra("lang") ?: "")))
+                }
             }
             return
         }
@@ -205,6 +218,7 @@ class MainActivity : ComponentActivity() {
                 de.protokollki.engine.ModelManager.ignoreFachRamForTests = on
                 de.protokollki.data.AppSettings.update { it.copy(fachGenauer = on) }
             }
+            DebugHooks.allowDuplicateImport = !intent.getBooleanExtra("check_duplicate", false)
             DebugHooks.pendingAgenda = intent.getStringExtra("agenda")
                 ?.split("|")?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
             intent.getStringExtra("path")?.let { sharedUri.value = Uri.fromFile(java.io.File(it)) }
@@ -213,10 +227,16 @@ class MainActivity : ComponentActivity() {
         val type = intent.type.orEmpty()
         // .protokoll-Datei vom PC geöffnet (Dateimanager) oder geteilt
         val isPcFile = type == "application/octet-stream" || type == "application/zip"
+        // Team-Einladung oder Mitteilung des Team-Postfachs
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "protokollki" &&
+            intent.data?.host in setOf("team", "teaminbox")) {
+            de.protokollki.team.TeamRepository.openLink(intent.data.toString())
+            return
+        }
         // Kopplungslink des Hausservers (QR-Code auf dessen Verwaltungsseite)
         if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "protokollki") {
             de.protokollki.transfer.HouseServer.pendingLink.value = intent.data.toString()
-            android.widget.Toast.makeText(this, "Hausserver erkannt: Einstellungen → Hausserver öffnen", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, de.protokollki.i18n.tr("Hausserver erkannt: Einstellungen → Hausserver öffnen"), android.widget.Toast.LENGTH_LONG).show()
             return
         }
         if (intent.action == Intent.ACTION_VIEW) {

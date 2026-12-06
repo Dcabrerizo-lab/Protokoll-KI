@@ -9,8 +9,16 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** Gebietsschema der Oberfläche (Zahlen, Datumsangaben): Deutsch bzw. Englisch (britisch, Tag vor Monat). */
-val GermanLocale: Locale get() = if (Tr.ui == Lang.EN) Locale.UK else Locale.GERMANY
+/**
+ * Gebietsschema der Oberfläche (Zahlen, Datumsangaben): Deutsch, Englisch (britisch, Tag vor Monat) bzw. die
+ * Oberflächensprache; Arabisch mit lateinischen Ziffern (wie Uhrzeiten und Zahlen im Transkript).
+ */
+val GermanLocale: Locale get() = when (Tr.ui) {
+    Lang.DE -> Locale.GERMANY
+    Lang.EN -> Locale.UK
+    Lang.AR -> Locale.forLanguageTag("ar-u-nu-latn")
+    else -> Tr.ui.locale
+}
 
 /** 1:02:03 bzw. 12:34 */
 fun formatDuration(sec: Float): String {
@@ -101,3 +109,8 @@ fun initialsOf(name: String): String {
         }
     }
 }
+
+/** Meldung bei fehlgeschlagenem Export; „Speicher voll“ mit Handlungsanweisung statt „ENOSPC …“. */
+fun exportFailedText(e: Throwable): String =
+    if (de.protokollki.engine.DiskSpace.isDiskFull(e)) tr(de.protokollki.engine.DiskSpace.FULL_MESSAGE)
+    else trf("Export fehlgeschlagen: {0}", e.message?.takeIf { it.isNotBlank() } ?: tr("unbekannter Fehler"))

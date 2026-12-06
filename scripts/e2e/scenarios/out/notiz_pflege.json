@@ -1,0 +1,97 @@
+{
+ "scenario": "notiz_pflege",
+ "kind": "note",
+ "branche": "PFLEGE",
+ "folder": "Frau Meier",
+ "template": "ALLGEMEIN",
+ "agenda": [],
+ "ref": [
+  {
+   "spk": "B",
+   "start": 0.0,
+   "end": 2.67,
+   "text": "Pflegebericht für Frau Meier, heute Vormittag."
+  },
+  {
+   "spk": "B",
+   "start": 3.45,
+   "end": 8.28,
+   "text": "Frau Meier war beim Frühstück unruhig und hat über Schmerzen im rechten Knie geklagt."
+  },
+  {
+   "spk": "B",
+   "start": 8.87,
+   "end": 13.66,
+   "text": "Der Blutdruck lag bei hundertfünfunddreißig zu fünfundachtzig, der Puls war normal."
+  },
+  {
+   "spk": "B",
+   "start": 14.48,
+   "end": 19.21,
+   "text": "Ich habe das Knie gekühlt und die Schmerzsalbe aufgetragen. Danach war sie deutlich ruhiger."
+  },
+  {
+   "spk": "B",
+   "start": 19.95,
+   "end": 23.49,
+   "text": "Die Medikamente habe ich um neun Uhr gegeben, sie hat alles genommen."
+  },
+  {
+   "spk": "B",
+   "start": 23.89,
+   "end": 27.56,
+   "text": "Sie hat gut gegessen und bis zum Mittag etwa einen Liter getrunken."
+  },
+  {
+   "spk": "B",
+   "start": 28.44,
+   "end": 31.76,
+   "text": "Am Nachmittag möchte sie in den Garten, wenn das Wetter hält."
+  },
+  {
+   "spk": "B",
+   "start": 32.52,
+   "end": 37.64,
+   "text": "Die Haut am Steiß ist gerötet, aber intakt. Ich habe sie umgelagert und die Haut eingecremt."
+  },
+  {
+   "spk": "B",
+   "start": 38.42,
+   "end": 43.03,
+   "text": "Mit der Tochter ist abgesprochen, dass sie Frau Meier am Freitag zum Hausarzt begleitet."
+  },
+  {
+   "spk": "B",
+   "start": 43.45,
+   "end": 47.73,
+   "text": "Bitte bis Montag beim Hausarzt Doktor Roth wegen der Knieschmerzen anrufen."
+  },
+  {
+   "spk": "B",
+   "start": 48.33,
+   "end": 51.11,
+   "text": "Außerdem muss der Rollator bis Mittwoch repariert werden."
+  },
+  {
+   "spk": "B",
+   "start": 51.66,
+   "end": 57.13,
+   "text": "Die Inkontinenzmaterialien sind fast aufgebraucht, bitte bis Donnerstag nachbestellen."
+  }
+ ],
+ "expect": {
+  "sections": [
+   "Beobachtung",
+   "Maßnahme",
+   "Absprachen"
+  ],
+  "keywords": [
+   "Knie",
+   "Hausarzt"
+  ],
+  "min_tasks": 3,
+  "template": "notiz-pflege",
+  "title": "Pflegebericht Frau Meier"
+ },
+ "vocabulary": []
+}
