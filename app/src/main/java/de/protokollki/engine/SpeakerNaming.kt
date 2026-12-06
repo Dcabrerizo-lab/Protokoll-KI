@@ -111,20 +111,23 @@ object SpeakerNaming {
             INTRO_ARTIKEL.findAll(text).forEach { m ->   // „Ich bin die Anna“
                 if (firstOk(m.groupValues[1])) vote(spk, firstKey(m.groupValues[1]), 3)
             }
-            for (m in TITLED.findAll(text)) {
+            val titled = TITLED.findAll(text).toList()
+            for ((j, m) in titled.withIndex()) {
                 val key = surname(m.groupValues[2])
                 titles.putIfAbsent(key, m.groupValues[1])
                 // Selbstvorstellung mit Titel nicht als Anrede werten
                 val before = text.substring(0, m.range.first).lowercase()
                 if (before.endsWith("ich bin ") || before.endsWith("hier spricht ") || before.endsWith("name ist ")) continue
                 say(key, spk)
-                if (m.range.first >= 3 && "dank" in before && isVocative(text, m.range)) {
+                if (m.groupValues[1] == "Herrn") continue   // „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
+                val sentence = before.split(Regex("[.?!]")).last()   // nur der eigene Satz („Danke, Frau X. Herr Y, …“)
+                if (m.range.first >= 3 && "dank" in sentence && isVocative(text, m.range)) {
                     // „Danke für die Übergabe, Frau Peters.“ → bezieht sich auf die vorige andere Stimme
                     prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
                     continue
                 }
-                // Anrede: die nächste andere Stimme antwortet
-                val next = nextOther(i, spk)
+                // Anrede: die nächste andere Stimme antwortet, nur der zuletzt genannten Person („Frau Sommer, … Herr Vogt …“)
+                val next = if (j == titled.size - 1) nextOther(i, spk) else null
                 if (next != null && (m.range.first < 3 || isVocative(text, m.range))) vote(next.speakerId, key, 1)
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
@@ -166,14 +169,16 @@ object SpeakerNaming {
             val t = titles[key]?.removeSuffix("n") ?: return key
             return "${if (t == "Doktor") "Dr." else t} $key"
         }
-        // Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte (bei nur zwei Stimmen reicht eine Anrede,
-        // denn angesprochen ist dann die andere Person), klarer Abstand zum Zweitbesten
-        val minScore = if (segments.map { it.speakerId }.toSet().size == 2) 1 else 2
+        // Eindeutig vergeben: höchste Punktzahl zuerst, klarer Abstand zum Zweitbesten. Ein einzelner Hinweis reicht,
+        // wenn kein anderer Sprecher denselben Namen als Hinweis hat (Vergleichsaufnahmen: 4 Namen richtig, keiner falsch;
+        // mit „mind. 2 Hinweise“ nur einer). Umstrittene Namen brauchen mind. 2 Punkte.
+        val holders = HashMap<String, Int>()
+        for (m in score.values) for (k in m.keys) holders.merge(k, 1, Int::plus)
         val candidates = score.flatMap { (spk, m) ->
             val sorted = m.entries.sortedByDescending { it.value }
             val best = sorted.firstOrNull() ?: return@flatMap emptyList()
             val second = sorted.getOrNull(1)?.value ?: 0
-            if (best.value >= minScore && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
+            if (best.value >= (if (holders[best.key] == 1) 1 else 2) && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
         }.sortedWith(compareBy({ -it.third }, { it.first }))
         val out = LinkedHashMap<Int, String>()
         val used = mutableSetOf<String>()

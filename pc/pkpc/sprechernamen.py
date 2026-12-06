@@ -144,20 +144,25 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         for m in INTRO_ARTIKEL.finditer(text):   # „Ich bin die Anna“
             if first_ok(m.group(1)):
                 vote(spk, first_key(m.group(1)), 3)
-        for m in TITLED.finditer(text):
+        titled = list(TITLED.finditer(text))
+        for j, m in enumerate(titled):
             key = surname(m.group(2))
             titles.setdefault(key, m.group(1))
             before = text[:m.start()].lower()
             if before.endswith(("ich bin ", "hier spricht ", "name ist ")):
                 continue
             say(key, spk)
-            if m.start() >= 3 and "dank" in before and _vocative(text, m.start(), m.end()):
+            if m.group(1) == "Herrn":   # „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
+                continue
+            sentence = re.split(r"[.?!]", before)[-1]   # nur der eigene Satz („Danke, Frau X. Herr Y, …“)
+            if m.start() >= 3 and "dank" in sentence and _vocative(text, m.start(), m.end()):
                 # „Danke für die Übergabe, Frau Peters.“ → bezieht sich auf die vorige andere Stimme
                 prv = prev_other(i, spk)
                 if prv is not None:
                     vote(prv.speaker_id, key, 1)
                 continue
-            nxt = next_other(i, spk)
+            # die nächste Stimme antwortet nur der zuletzt genannten Person („Frau Sommer, Sie schreiben … Herr Vogt …“)
+            nxt = next_other(i, spk) if j == len(titled) - 1 else None
             if nxt is not None and (m.start() < 3 or _vocative(text, m.start(), m.end())):
                 vote(nxt.speaker_id, key, 1)
         m = THANKS.search(text)
@@ -204,16 +209,20 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         t = t[:-1] if t.endswith("n") else t
         return f"{'Dr.' if t == 'Doktor' else t} {key}"
 
-    # Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte (bei nur zwei Stimmen reicht eine Anrede,
-    # denn angesprochen ist dann die andere Person), klarer Abstand zum Zweitbesten
-    min_score = 1 if len({g.speaker_id for g in segments}) == 2 else 2
+    # Eindeutig vergeben: höchste Punktzahl zuerst, klarer Abstand zum Zweitbesten. Ein einzelner Hinweis reicht,
+    # wenn kein anderer Sprecher denselben Namen als Hinweis hat (Vergleichsaufnahmen: 4 Namen richtig, keiner falsch;
+    # mit „mind. 2 Hinweise“ nur einer). Umstrittene Namen brauchen mind. 2 Punkte.
+    holders: dict[str, int] = {}
+    for d in score.values():
+        for k in d:
+            holders[k] = holders.get(k, 0) + 1
     cands = []
     for s, d in score.items():
         ranked = sorted(d.items(), key=lambda kv: -kv[1])   # stabil: bei Gleichstand erste Nennung zuerst
         if not ranked:
             continue
         best, second = ranked[0], (ranked[1][1] if len(ranked) > 1 else 0)
-        if best[1] >= min_score and best[1] >= 2 * second:
+        if best[1] >= (1 if holders[best[0]] == 1 else 2) and best[1] >= 2 * second:
             cands.append((s, best[0], best[1]))
     cands.sort(key=lambda c: (-c[2], c[0]))
     out: dict[int, str] = {}
