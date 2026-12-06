@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.protokollki.data.AppSettings
 import de.protokollki.data.Branche
+import de.protokollki.data.Folder
+import de.protokollki.data.FolderStore
 import de.protokollki.data.MeetingRepository
 import de.protokollki.data.meetingFromJson
 import de.protokollki.engine.ModelManager
@@ -49,20 +51,20 @@ class StoreShotsTest {
             TestEnv.forceModelsInstalledFlag(true)
             AppSettings.update { it.withBranche(Branche.of("SOZIAL")).copy(organization = "Wohngruppe Sonnenhof") }
             val data = JSONObject(TestEnv.testContext.assets.open("store-demo.json").bufferedReader().readText())
-            val ms = data.getJSONArray("meetings")
-            for (i in 0 until ms.length()) {
-                val o = ms.getJSONObject(i)
-                // Ordner der Sprachnotizen als Schlagwort (Liste der Android-App)
-                val folder = o.optString("folderId")
-                val name = data.getJSONArray("folders").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == folder }?.optString("name") }
-                val m = meetingFromJson(o).let { if (name != null) it.copy(tags = listOf(name)) else it }
-                MeetingRepository.save(m)
+            // Ordner der Sprachnotizen (Frau Meier, MAV …) wie in der App angelegt
+            val fs = data.getJSONArray("folders")
+            for (i in 0 until fs.length()) fs.getJSONObject(i).let {
+                FolderStore.ensure(Folder(id = it.getString("id"), name = it.getString("name"), type = it.getString("type"),
+                    createdAt = it.optLong("createdAt")))
             }
+            val ms = data.getJSONArray("meetings")
+            for (i in 0 until ms.length()) MeetingRepository.save(meetingFromJson(ms.getJSONObject(i)))
             seedTeam(data.getJSONObject("team"))
         }
 
         override fun after() {
             TestEnv.resetAppState()
+            runCatching { FolderStore.clear() }
             TeamRepository.teams.forEach { TeamRepository.leave(it.teamId) }
             TeamRepository.setInboxEnabled(TestEnv.context, false)
         }
@@ -158,20 +160,35 @@ class StoreShotsTest {
         scrollTo(hasText("Wir haben heute drei Punkte", substring = true))
         shot("04-transkript")
         back()
-        // 5 Aufgaben aller Besprechungen
+        // 5 Sprachnotiz (Vermerk mit Aufgabe)
+        scrollTo(hasText("Hausbesuch Frau Meier"))
+        click(hasText("Hausbesuch Frau Meier") and hasClickAction())
+        waitFor(hasContentDescription("Mehr"), 30_000)
+        Thread.sleep(600)
+        shot("05-notiz")
+        back()
+        // 6 Ordner je Klient/in: Verlauf von Frau Meier
+        scrollTo(hasTestTag("homeFolders"))
+        click(hasTestTag("homeFolders"))
+        click(hasTestTag("folder_Frau Meier"))
+        waitFor(hasText("Rückruf Pflegekasse", substring = true))
+        Thread.sleep(600)
+        shot("06-ordner")
+        back(); back()
+        // Aufgaben aller Besprechungen
         click(hasText("Aufgaben ·", substring = true) and hasClickAction())
         Thread.sleep(600)
-        shot("05-alle-aufgaben")
+        shot("09-alle-aufgaben")
         click(hasText("Besprechungen", substring = true) and hasClickAction())
         // 6 Teambereich: gemeinsame Aufgaben
         click(hasContentDescription("Team", substring = true))
         click(hasText("Wohngruppe Sonnenhof") and hasClickAction())
         waitFor(hasText("Getränke für die Weihnachtsfeier bestellen"))
-        shot("06-team")
+        shot("07-team")
         // 7 Team-Postfach
         click(tab("Postfach"))
         waitFor(hasText("Dienstplan ist in Arbeit", substring = true))
-        shot("07-postfach")
+        shot("10-postfach")
         back(); back()
         // 8 Datenschutz (Einstellungen → Datenschutz)
         click(hasContentDescription("Einstellungen") or (hasText("Einstellungen") and hasClickAction()))

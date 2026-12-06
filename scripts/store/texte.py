@@ -30,6 +30,10 @@ Funktionen
 • Einstellbar für Ihre Branche: Medizin und Praxis, Pflege, Wohlfahrtspflege und Soziale Arbeit, Recht, Behörde, Betriebsrat und MAV, Verein
 • Formale Vorlagen: Dienst- und Fallbesprechung, Teamsitzung, Übergabe, Hilfeplangespräch, Supervision, Vereinssitzung mit Abstimmungen
 • Tagesordnung vorab eingeben, das Protokoll folgt den TOPs
+• Klare Erkennung auch bei Lärm: Störgeräusche werden auf dem Handy herausgefiltert
+• Fachbegriffe genauer: Zusatzpaket für Handys ab 8 GB Arbeitsspeicher
+• Über 20 Sprachen, auch gemischt in einer Besprechung; Protokoll auf Deutsch, auf Wunsch mit Kurzfassung für Gäste in ihrer Sprache
+• Protokoll-Vorschau schon während des Schreibens
 • Jeder Protokollpunkt springt zur passenden Stelle in der Aufnahme
 • Fragen an alle Besprechungen stellen, mit Quellen
 • Stimmprofile: bekannte Stimmen automatisch mit Namen
@@ -61,9 +65,9 @@ Hinweis: Bitte holen Sie vor jeder Aufnahme das Einverständnis aller Anwesenden
 PLAY_BESCHREIBUNG = GEMEINSAM_ANFANG.format(geraet="Handy") + PLAY_FUNKTIONEN
 APPLE_BESCHREIBUNG = GEMEINSAM_ANFANG.format(geraet="iPhone") + APPLE_FUNKTIONEN
 
-PLAY_NEU = ("Neu: Sprachnotizen mit eigener Ordnerstruktur je Klient/in, Patient/in oder Gremium. Teamarbeit über den Hausserver "
-            "Ihrer Einrichtung: gemeinsame Aufgaben, geteilte Protokolle und ein Team-Postfach, das sich ein- und ausschalten lässt. "
-            "Alles Ende-zu-Ende verschlüsselt, ohne fremde Cloud. Branchenwahl beim ersten Start.")
+PLAY_NEU = ("Erste Version im Play Store: Besprechungen und Sprachnotizen offline protokollieren, mit Sprechern, Aufgaben "
+            "und Ordnern je Klient/in. Genaue Fachbegriffe, klare Erkennung bei Lärm, über 20 Sprachen mit Kurzfassung für "
+            "Gäste und eine Vorschau des Protokolls schon während des Schreibens.")
 APPLE_NAME = "Protokoll KI"
 APPLE_UNTERTITEL = "Besprechung & Diktat offline"
 APPLE_KEYWORDS = "Transkription,Sitzung,Teamsitzung,Sprachnotiz,Aufnahme,Pflege,Praxis,MAV,Betriebsrat,Verein,Meeting"

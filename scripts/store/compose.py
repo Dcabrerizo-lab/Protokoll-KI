@@ -1,6 +1,6 @@
 """Store-Bilder zusammensetzen: Bildschirmfoto der echten App + Bildtext oben, auf Indigo.
 Aufruf: python3 scripts/store/compose.py <android-shots> <ios-shots> <Ausgabe>
-  android-shots: Ordner mit 01-start.png … 08-datenschutz.png (e2e, Store-Bilder)
+  android-shots: Ordner mit 01-start.png … 08-datenschutz.png (Store-Bilder, StoreShotsTest)
   ios-shots:     Ordner mit 01-meetings.png … 10-settings.png (ios.yml, Artefakt ios-simulator)
 Ergebnis: play/ (8 × 1080×1920), ios-6.9/ (10 × 1320×2868), ios-6.5/ (10 × 1242×2688),
 play-symbol-512.png, play-werbegrafik-1024x500.png, ios-symbol-1024.png"""
@@ -19,9 +19,9 @@ PLAY = [  # Datei, Überschrift, Unterzeile
     ("02-protokoll", "Fertiges Ergebnisprotokoll", "Themen, Beschlüsse, offene Punkte"),
     ("03-aufgaben", "Wer macht was bis wann", "Aufgaben automatisch erkannt"),
     ("04-transkript", "Erkennt, wer spricht", "Wortprotokoll mit Zeitmarken"),
-    ("05-alle-aufgaben", "Alle Aufgaben im Blick", "Aus allen Besprechungen"),
-    ("06-team", "Teamarbeit über den eigenen Server", "Ende-zu-Ende verschlüsselt"),
-    ("07-postfach", "Team-Postfach, ein- und ausschaltbar", "Protokolle, Aufgaben, kurze Nachrichten"),
+    ("05-notiz", "Sprachnotiz statt Tipparbeit", "Nach Gespräch, Hausbesuch oder Visite"),
+    ("06-ordner", "Direkt in die richtige Akte", "Ordner je Klient/in, Patient/in, Gremium"),
+    ("07-team", "Teamarbeit über den eigenen Server", "Ende-zu-Ende verschlüsselt"),
     ("08-datenschutz", "Alles bleibt auf dem Handy", "Auch im Flugmodus"),
 ]
 IOS = [
