@@ -198,7 +198,8 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             end_at = m.end() + end.start() if end else len(text)
             later = any(o.start() > end_at for o in titled[j + 1:])
             nxt = None if later else next_other(i, spk)
-            if nxt is not None and (m.start() < 3 or _vocative(text, m.start(), m.end())):
+            # nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
+            if nxt is not None and _vocative(text, m.start(), m.end()):
                 vote(nxt.speaker_id, key, 1)
         m = THANKS.search(text)
         if m:
@@ -274,9 +275,13 @@ def name_speakers(segments: Sequence, speakers: Sequence, participants: Sequence
                   lang: str = "de", note: bool = False) -> list:
     """Unbenannte Sprecher („Person 2“, ohne Stimmprofil) mit Namen aus dem Gespräch (wie nameSpeakers in der App)."""
     guessed: dict[int, str] = {}
-    if not note and lang == "de":
+    if not note and lang in ("de", "en"):
         try:
-            guessed = guess(segments, participants)
+            if lang == "en":
+                from .english import speaker_names
+                guessed = speaker_names(list(segments))
+            else:
+                guessed = guess(segments, participants)
         except Exception:   # Namen raten darf nie die Verarbeitung abbrechen
             guessed = {}
     out = []

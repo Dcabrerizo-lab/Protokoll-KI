@@ -582,6 +582,52 @@
   }
  },
  {
+  "segments": [
+   [
+    0,
+    "Wir besprechen heute Herrn Krüger aus der Lindenstraße."
+   ],
+   [
+    1,
+    "Frau Schmidt beantragt die Höherstufung."
+   ],
+   [
+    0,
+    "Danke. Frau Lange, holen Sie bitte Angebote ein."
+   ],
+   [
+    2,
+    "Ja, das übernehme ich."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "2": "Frau Lange"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Kaiser, übernehmen Sie das?"
+   ],
+   [
+    1,
+    "Ja."
+   ],
+   [
+    0,
+    "Frau Becker, können Sie das prüfen?"
+   ],
+   [
+    1,
+    "Ja."
+   ]
+  ],
+  "participants": [],
+  "out": {}
+ },
+ {
   "segments": [],
   "participants": [],
   "out": {}

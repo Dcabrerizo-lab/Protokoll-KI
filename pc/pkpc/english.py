@@ -304,8 +304,8 @@ _ADDRESS = re.compile(rf"\b({_TITLE})\s+(?:Dr\.?\s+)?({_NAME})")
 _SECOND = re.compile(r"^\s*,?\s*(?:could|can|would|will|please|do|are|have|what|how)\b", re.I)
 _FIRST_VOC = re.compile(rf"^\W*(?:(?:okay|ok|so|right|then|and|good|great|thanks|well),?\s+)*({_NAME}),\s+(?:could|can|would|will|please|you)\b", re.I)
 _NOT_NAME = {"Okay", "Ok", "Yes", "No", "Thanks", "Thank", "Right", "Good", "Great", "So", "Well", "Then", "And", "But",
-             "Also", "Now", "Please", "Hello", "Hi", "Sure", "Fine", "Perfect", "Agreed", "Everyone", "All", "Team",
-             "Next", "First", "Finally", "Item", "Point", "Sorry", "Alright", "I", "We"}
+             "Also", "Now", "Please", "Hello", "Hi", "Morning", "Sure", "Fine", "Perfect", "Agreed", "Everyone", "All", "Team",
+             "Next", "First", "Finally", "Item", "Point", "Sorry", "Excellent", "Alright", "I", "We"}
 _SELF = re.compile(r"\b(?:i'll|i will|i'm going to|i am going to|i can do|i'll take|leave it with me|i'll handle)\b", re.I)
 _REQUEST = re.compile(r"\b(?:can|could|would|will) you\b|(?:^|,\s*)please\b", re.I)
 GENERIC = re.compile(r"^(Person \d+|Speaker \d+|offen|open|unclear|unknown|nobody|no one|everyone|all|the team|team|i|you|we|he|she|they|-|n/?a|)$", re.I)
@@ -325,6 +325,45 @@ def vocative(sentence: str) -> str | None:
     if m and m.group(1) not in _NOT_NAME:
         return m.group(1)
     return None
+
+
+_THANKS = re.compile(rf"^\W*(?i:thanks|thank you|cheers|great|perfect)\s*,?\s+((?:{_TITLE}\s+)?{_NAME})\s*[.!,]")
+
+
+def speaker_names(segments: list[Segment]) -> dict[int, str]:
+    """Sprecher aus der Anrede benennen (wie EnglishRules.speakerNames): „Mr Wagner, could you …?“ → die nächste
+    andere Stimme, „Thank you, Mr Shaw.“ am Anfang → die vorige. Wer den Namen selbst ausspricht, ist es nicht;
+    doppelt vergebene Namen fallen weg."""
+    votes: dict[int, dict[str, int]] = {}
+
+    def vote(spk: int, name: str) -> None:
+        d = votes.setdefault(spk, {})
+        d[name] = d.get(name, 0) + 1
+
+    for i, s in enumerate(segments):
+        m = _THANKS.search(s.text)
+        if m:
+            a = _ADDRESS.search(m.group(1))
+            name = formal(a.group(1), a.group(2)) if a else m.group(1)
+            prev = next((g for g in reversed(segments[:i]) if g.speaker_id != s.speaker_id), None)
+            if prev is not None and name.split(" ")[-1] not in _NOT_NAME:
+                vote(prev.speaker_id, name)
+        for sen in sentences(s.text):
+            name = vocative(sen)
+            if name is None:
+                continue
+            nxt = next((g for g in segments[i + 1:] if g.speaker_id != s.speaker_id), None)
+            if nxt is not None:
+                vote(nxt.speaker_id, name)
+    best = {spk: max(d.items(), key=lambda kv: kv[1])[0] for spk, d in votes.items()}
+    out = {}
+    for spk, name in best.items():
+        if list(best.values()).count(name) != 1:
+            continue
+        if any(g.speaker_id == spk and (vocative(g.text) or "").lower() == name.lower() for g in segments):
+            continue
+        out[spk] = name
+    return out
 
 
 def resolve_owner(owner: str, ref: int, segments: list[Segment], name_of) -> str:
