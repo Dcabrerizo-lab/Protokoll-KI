@@ -74,6 +74,15 @@ def _vocative(text: str, start: int, end: int) -> bool:
     return not after or after[0] in ",?!" or (after.startswith(".") and len(after) <= 1)
 
 
+_AN_JEMAND = re.compile(rf"{_B}(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![{_L}])")
+
+
+def _reply(text: str) -> bool:
+    """Beitrag ist eine Antwort/Feststellung (keine Frage, keine Bitte, niemand direkt angesprochen):
+    „Frau Albers, ich habe zwei Angebote eingeholt.“ richtet sich an die vorige Stimme."""
+    return "?" not in text and not _AN_JEMAND.search(text)
+
+
 def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str]:
     """Sprecher-Nr. → Name, nur wo die Hinweise eindeutig sind. segments: Objekte mit speaker_id und text."""
     known = {surname(p): p for p in participants if surname(p)}
@@ -155,8 +164,9 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             if m.group(1) == "Herrn":   # „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
                 continue
             sentence = re.split(r"[.?!]", before)[-1]   # nur der eigene Satz („Danke, Frau X. Herr Y, …“)
-            if m.start() >= 3 and "dank" in sentence and _vocative(text, m.start(), m.end()):
-                # „Danke für die Übergabe, Frau Peters.“ → bezieht sich auf die vorige andere Stimme
+            if (m.start() >= 3 and "dank" in sentence or m.start() < 3 and _reply(text)) \
+                    and _vocative(text, m.start(), m.end()):
+                # „Danke für die Übergabe, Frau Peters.“ / „Frau Albers, ich habe …“ → die vorige andere Stimme
                 prv = prev_other(i, spk)
                 if prv is not None:
                     vote(prv.speaker_id, key, 1)

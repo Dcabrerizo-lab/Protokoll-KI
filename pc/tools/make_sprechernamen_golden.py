@@ -62,6 +62,9 @@ CASES = [
       (0, "Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie den Stand machen?"), (2, "Ja, mache ich."),
       (0, "Herr Vogt, und das Material?"), (2, "Auch."), (0, "Danke, Frau Zelig. Herr Brandt, klären Sie das?"),
       (3, "Ja.")], []),
+    # Anrede am Anfang einer Antwort gilt der vorigen Stimme, Bitte/Frage der nächsten
+    ([(0, "Der alte Bus ist kaputt."), (1, "Frau Albers, ich habe zwei Angebote eingeholt."),
+      (0, "Herr Brandt, schicken Sie mir bitte beide."), (1, "Mache ich.")], []),
     ([], []),
 ]
 

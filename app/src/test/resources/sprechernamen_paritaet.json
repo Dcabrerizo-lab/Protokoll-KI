@@ -511,6 +511,31 @@
   }
  },
  {
+  "segments": [
+   [
+    0,
+    "Der alte Bus ist kaputt."
+   ],
+   [
+    1,
+    "Frau Albers, ich habe zwei Angebote eingeholt."
+   ],
+   [
+    0,
+    "Herr Brandt, schicken Sie mir bitte beide."
+   ],
+   [
+    1,
+    "Mache ich."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Albers",
+   "1": "Herr Brandt"
+  }
+ },
+ {
   "segments": [],
   "participants": [],
   "out": {}

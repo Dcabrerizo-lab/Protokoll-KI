@@ -121,8 +121,8 @@ object SpeakerNaming {
                 say(key, spk)
                 if (m.groupValues[1] == "Herrn") continue   // „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
                 val sentence = before.split(Regex("[.?!]")).last()   // nur der eigene Satz („Danke, Frau X. Herr Y, …“)
-                if (m.range.first >= 3 && "dank" in sentence && isVocative(text, m.range)) {
-                    // „Danke für die Übergabe, Frau Peters.“ → bezieht sich auf die vorige andere Stimme
+                if ((m.range.first >= 3 && "dank" in sentence || m.range.first < 3 && isReply(text)) && isVocative(text, m.range)) {
+                    // „Danke für die Übergabe, Frau Peters.“ / „Frau Albers, ich habe …“ → die vorige andere Stimme
                     prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
                     continue
                 }
@@ -189,6 +189,12 @@ object SpeakerNaming {
         }
         return out
     }
+
+    private val AN_JEMAND = Regex("$B(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![$L])")
+
+    /** Beitrag ist eine Antwort/Feststellung (keine Frage, keine Bitte, niemand direkt angesprochen):
+     *  „Frau Albers, ich habe zwei Angebote eingeholt.“ richtet sich an die vorige Stimme. */
+    private fun isReply(text: String) = '?' !in text && !AN_JEMAND.containsMatchIn(text)
 
     /** Name steht als Anrede: direkt gefolgt von Komma/Fragezeichen oder am Ende des Beitrags. */
     private fun isVocative(text: String, range: IntRange): Boolean {
