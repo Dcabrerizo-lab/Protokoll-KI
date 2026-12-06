@@ -62,11 +62,12 @@ object SpeakerNaming {
         val titles = HashMap<String, String>()
         val fullNames = HashMap<String, String>()   // „Anna Becker“ aus einer Selbstvorstellung
         fun vote(spk: Int, raw: String, w: Int) {
-            val key = surname(raw)
-            if (key.isEmpty() || key in NOT_NAMES) return
+            val key0 = surname(raw)
+            if (key0.isEmpty() || key0 in NOT_NAMES) return
+            val key = snap(key0, known)
             score.getOrPut(spk) { LinkedHashMap() }.merge(key, w, Int::plus)
         }
-        fun say(key: String, spk: Int) { sayers.getOrPut(key) { mutableSetOf() } += spk }
+        fun say(key: String, spk: Int) { sayers.getOrPut(snap(key, known)) { mutableSetOf() } += spk }
         fun nextOther(i: Int, spk: Int) = segments.drop(i + 1).firstOrNull { it.speakerId != spk }
         fun prevOther(i: Int, spk: Int) = segments.take(i).lastOrNull { it.speakerId != spk }
 
@@ -111,15 +112,28 @@ object SpeakerNaming {
             INTRO_ARTIKEL.findAll(text).forEach { m ->   // „Ich bin die Anna“
                 if (firstOk(m.groupValues[1])) vote(spk, firstKey(m.groupValues[1]), 3)
             }
-            for (m in TITLED.findAll(text)) {
+            val titled = TITLED.findAll(text).toList()
+            for ((j, m) in titled.withIndex()) {
                 val key = surname(m.groupValues[2])
                 titles.putIfAbsent(key, m.groupValues[1])
                 // Selbstvorstellung mit Titel nicht als Anrede werten
                 val before = text.substring(0, m.range.first).lowercase()
                 if (before.endsWith("ich bin ") || before.endsWith("hier spricht ") || before.endsWith("name ist ")) continue
                 say(key, spk)
-                // Anrede: die nächste andere Stimme antwortet
-                val next = nextOther(i, spk)
+                if (m.groupValues[1] == "Herrn") continue   // „Antrag von Herrn Engel, dass …“: Herrn ist nie eine Anrede
+                val sentence = before.split(Regex("[.?!]")).last()   // nur der eigene Satz („Danke, Frau X. Herr Y, …“)
+                if ((m.range.first >= 3 && "dank" in sentence || m.range.first < 3 && isReply(text) && i > 0) && isVocative(text, m.range)) {
+                    // „Danke, Frau X“ zählt schon unten (nicht doppelt)
+                    if (THANKS.find(text)?.groups?.get(2)?.range?.first == m.groups[2]!!.range.first) continue
+                    // „Danke für die Übergabe, Frau Peters.“ / „Frau Albers, ich habe …“ → die vorige andere Stimme
+                    prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
+                    continue
+                }
+                // Anrede: die nächste andere Stimme antwortet, außer in einem späteren Satz wird noch jemand genannt
+                // („Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie …“)
+                val endAt = Regex("[.?!]").find(text, m.range.last + 1)?.range?.first ?: text.length
+                val later = titled.drop(j + 1).any { it.range.first > endAt }
+                val next = if (later) null else nextOther(i, spk)
                 if (next != null && (m.range.first < 3 || isVocative(text, m.range))) vote(next.speakerId, key, 1)
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
@@ -161,12 +175,16 @@ object SpeakerNaming {
             val t = titles[key]?.removeSuffix("n") ?: return key
             return "${if (t == "Doktor") "Dr." else t} $key"
         }
-        // Eindeutig vergeben: höchste Punktzahl zuerst, mind. 2 Punkte, klarer Abstand zum Zweitbesten
+        // Eindeutig vergeben: höchste Punktzahl zuerst, klarer Abstand zum Zweitbesten. Ein einzelner Hinweis reicht,
+        // wenn kein anderer Sprecher denselben Namen als Hinweis hat (Vergleichsaufnahmen: 4 Namen richtig, keiner falsch;
+        // mit „mind. 2 Hinweise“ nur einer). Umstrittene Namen brauchen mind. 2 Punkte.
+        val holders = HashMap<String, Int>()
+        for (m in score.values) for (k in m.keys) holders.merge(k, 1, Int::plus)
         val candidates = score.flatMap { (spk, m) ->
             val sorted = m.entries.sortedByDescending { it.value }
             val best = sorted.firstOrNull() ?: return@flatMap emptyList()
             val second = sorted.getOrNull(1)?.value ?: 0
-            if (best.value >= 2 && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
+            if (best.value >= (if (holders[best.key] == 1) 1 else 2) && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
         }.sortedWith(compareBy({ -it.third }, { it.first }))
         val out = LinkedHashMap<Int, String>()
         val used = mutableSetOf<String>()
@@ -176,6 +194,26 @@ object SpeakerNaming {
             used += key
         }
         return out
+    }
+
+    private val ICH = Regex("$B(?:ich|wir)(?![$L])")
+    private val AN_JEMAND = Regex("$B(?:[Bb]itte|Sie|du|dir|dich|euch|ihr|Ihr)(?![$L])")
+
+    /** Beitrag ist eine Antwort/Feststellung in der Ich-Form (keine Frage, keine Bitte, niemand mit Sie/du angesprochen):
+     *  „Frau Albers, ich habe zwei Angebote eingeholt.“ richtet sich an die vorige Stimme. */
+    private fun isReply(text: String) = '?' !in text && !AN_JEMAND.containsMatchIn(text) && ICH.containsMatchIn(text)
+
+    /** Verhörter Name auf die Teilnehmerliste bringen („Zelig“ → „Celik“, „Tini“/„Team“ → „Thiel“): klanglich
+     *  nächster Name oder eindeutig gleicher bzw. um einen Laut abweichender Kölner Code. */
+    private fun snap(key: String, known: Map<String, String>): String {
+        if (known.isEmpty() || key in known) return key
+        NameCanon.closest(key, known.keys.toList())?.let { return it }
+        val code = Vocabulary.colognePhonetic(key)
+        val cands = known.keys.filter { k ->
+            val ck = Vocabulary.colognePhonetic(k)
+            code.isNotEmpty() && (ck == code || (code.length >= 2 && ck.take(1) == code.take(1) && Vocabulary.levenshtein(ck, code) <= 1))
+        }
+        return if (cands.size == 1) cands[0] else key
     }
 
     /** Name steht als Anrede: direkt gefolgt von Komma/Fragezeichen oder am Ende des Beitrags. */

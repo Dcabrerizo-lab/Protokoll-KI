@@ -29,6 +29,7 @@
   "participants": [],
   "out": {
    "0": "Anna Becker",
+   "1": "Frau Schmidt",
    "2": "Herr Yilmaz"
   }
  },
@@ -68,7 +69,9 @@
    ]
   ],
   "participants": [],
-  "out": {}
+  "out": {
+   "1": "Frau Schmidt"
+  }
  },
  {
   "segments": [
@@ -442,6 +445,141 @@
   ],
   "participants": [],
   "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Quast, zuerst Herr Schuster in Zimmer vier."
+   ],
+   [
+    1,
+    "Soll ich messen?"
+   ],
+   [
+    0,
+    "Ja, bitte um sechzehn Uhr."
+   ],
+   [
+    1,
+    "Alles klar. Danke für die Übergabe, Frau Peters."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Antrag von Herrn Engel, dass alle eine Schulung besuchen."
+   ],
+   [
+    1,
+    "Finde ich gut."
+   ],
+   [
+    0,
+    "Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie den Stand machen?"
+   ],
+   [
+    2,
+    "Ja, mache ich."
+   ],
+   [
+    0,
+    "Herr Vogt, und das Material?"
+   ],
+   [
+    2,
+    "Auch."
+   ],
+   [
+    0,
+    "Danke, Frau Zelig. Herr Brandt, klären Sie das?"
+   ],
+   [
+    3,
+    "Ja."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "3": "Herr Brandt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Der alte Bus ist kaputt."
+   ],
+   [
+    1,
+    "Frau Albers, ich habe zwei Angebote eingeholt."
+   ],
+   [
+    0,
+    "Herr Brandt, schicken Sie mir bitte beide."
+   ],
+   [
+    1,
+    "Mache ich."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Albers",
+   "1": "Herr Brandt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Tini, bitte."
+   ],
+   [
+    1,
+    "Der Plan ist fertig."
+   ],
+   [
+    0,
+    "Danke. Frau Zelig, und bei Ihnen?"
+   ],
+   [
+    2,
+    "Alles gut."
+   ]
+  ],
+  "participants": [
+   "Herr Thiel",
+   "Frau Celik",
+   "Frau Albers"
+  ],
+  "out": {
+   "1": "Herr Thiel",
+   "2": "Frau Celik"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Tini, bitte."
+   ],
+   [
+    1,
+    "Der Plan ist fertig."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Herr Tini"
+  }
  },
  {
   "segments": [],

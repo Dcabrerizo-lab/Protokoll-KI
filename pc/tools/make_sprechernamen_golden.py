@@ -54,6 +54,21 @@ CASES = [
     ([(0, "Ergebnis, wir machen weiter?"), (1, "Ja."), (0, "Ergebnis, so bleibt das?"), (1, "Ja."),
       (0, "Das ist ein Ergebnis."), (0, "Kinder, wer räumt auf?"), (1, "Ich."), (0, "Kinder, und wer spült?"),
       (1, "Auch ich.")], []),
+    # Dank am Satzende gilt der vorigen Stimme
+    ([(0, "Herr Quast, zuerst Herr Schuster in Zimmer vier."), (1, "Soll ich messen?"),
+      (0, "Ja, bitte um sechzehn Uhr."), (1, "Alles klar. Danke für die Übergabe, Frau Peters.")], []),
+    # „Herrn“ ist keine Anrede; nur die zuletzt genannte Person antwortet
+    ([(0, "Antrag von Herrn Engel, dass alle eine Schulung besuchen."), (1, "Finde ich gut."),
+      (0, "Frau Sommer, Sie schreiben die Mail. Herr Vogt können Sie den Stand machen?"), (2, "Ja, mache ich."),
+      (0, "Herr Vogt, und das Material?"), (2, "Auch."), (0, "Danke, Frau Zelig. Herr Brandt, klären Sie das?"),
+      (3, "Ja.")], []),
+    # Anrede am Anfang einer Antwort gilt der vorigen Stimme, Bitte/Frage der nächsten
+    ([(0, "Der alte Bus ist kaputt."), (1, "Frau Albers, ich habe zwei Angebote eingeholt."),
+      (0, "Herr Brandt, schicken Sie mir bitte beide."), (1, "Mache ich.")], []),
+    # verhörte Namen werden auf die Teilnehmerliste gebracht
+    ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig."), (0, "Danke. Frau Zelig, und bei Ihnen?"), (2, "Alles gut.")],
+     ["Herr Thiel", "Frau Celik", "Frau Albers"]),
+    ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig.")], []),
     ([], []),
 ]
 

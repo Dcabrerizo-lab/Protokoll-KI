@@ -34,7 +34,12 @@ class SpeakerNamingTest {
             seg(1, "Nein."),
         )
         assertEquals("Frau Schmidt", SpeakerNaming.guess(segs)[1])
-        assertEquals(emptyMap<Int, String>(), SpeakerNaming.guess(segs.take(2)))
+        // eine eindeutige Anrede reicht
+        assertEquals(mapOf(1 to "Frau Schmidt"), SpeakerNaming.guess(segs.take(2)))
+        // umstritten (Anrede gilt mal der einen, mal der anderen Stimme): kein Name
+        val mixed = listOf(seg(0, "Frau Schmidt, wie sehen Sie das?"), seg(1, "Ich bin dafür."),
+            seg(0, "Frau Schmidt, und Sie?"), seg(2, "Auch."))
+        assertEquals(emptyMap<Int, String>(), SpeakerNaming.guess(mixed))
     }
 
     @Test
