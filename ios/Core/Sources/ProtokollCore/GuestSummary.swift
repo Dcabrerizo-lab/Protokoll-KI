@@ -21,7 +21,7 @@ public enum GuestSummary {
     /// alle angebotenen Sprachen (für die Auswahl von Hand)
     public static var all: [String] { Prompts.GUEST_RELIABLE + Prompts.GUEST_LESS_ACCURATE }
 
-    static func code(_ c: String) -> String {
+    public static func code(_ c: String) -> String {
         String(c.lowercased().replacingOccurrences(of: "_", with: "-").split(separator: "-", omittingEmptySubsequences: false).first ?? "")
     }
 

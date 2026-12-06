@@ -82,3 +82,20 @@ final class LanguageMixTests: XCTestCase {
         XCTAssertEqual(ProtocolGenerator.crossLanguageRule(["de", "tr"]), "Sprachen des Transkripts: Deutsch und Türkisch. Schreibe das gesamte Protokoll auf Deutsch; Namen bleiben, wie sie im Gespräch genannt werden.")
     }
 }
+
+final class GuestExportTests: XCTestCase {
+    func testGuestSectionsInMarkdown() throws {
+        var m = Meeting(id: "x", title: "Elterngespräch", createdAt: 0)
+        m.mode = "ERGEBNIS"
+        m.summary.overview = "Kurzer Überblick."
+        m.versions = [MeetingVersion(kind: GuestSummary.KIND, lang: "tr",
+                                     text: "# Özet\n## Önemli noktalar\n- Birinci\n- İkinci\n1. Görev", createdAt: 0, model: "q")]
+        let md = ProtocolText.markdown(m)
+        XCTAssertTrue(md.contains(GuestSummary.heading("tr")), md)
+        XCTAssertTrue(md.contains("Birinci"))
+        XCTAssertTrue(md.contains("Görev"))
+        XCTAssertFalse(md.contains("# Özet\n"))
+        m.mode = "WORT"
+        XCTAssertFalse(ProtocolText.markdown(m).contains("Birinci"))
+    }
+}
