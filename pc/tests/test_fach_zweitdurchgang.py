@@ -400,3 +400,24 @@ def test_ohne_paket_kein_zweiter_durchgang(tmp_path, monkeypatch):
     assert not proc.fach_aktiv(s)
     st.update(fach_genauer=True, branche="ALLGEMEIN")
     assert not proc.fach_aktiv(s)                      # ohne Arbeitsfeld kein Fachwortschatz
+
+
+def test_vad_hoert_angeglichene_fassung():
+    """Leise Aufnahme: Pegel zählt roh, die VAD bekommt die angeglichene Fassung (wie Whisper)."""
+    leise = (_speech_like() * 0.05).astype(np.float32)
+    gesehen = []
+    vad = lambda x: (gesehen.append(float(np.abs(x).max())), 0.9 if np.abs(x).max() > 0.1 else 0.0)[1]  # noqa: E731
+    assert not fz.ist_sprache(leise, vad)
+    assert fz.ist_sprache(leise, vad, gain=40.0)
+    assert gesehen[1] > gesehen[0] * 5
+
+
+def test_englische_ausrutscher_gehen_an_whisper():
+    assert fz.englisch("I got for Dienst to Wohnbereich.") == 4
+    assert fz.englisch("Das Team nutzt die Software im Meeting, okay? Was hat er gesagt, so in etwa.") == 0
+    assert fz.englisch("Am Do. treffen wir uns.") == 0
+    # weniger Englisch und kein Begriff verloren: Whisper gewinnt
+    assert fz.waehle_drift("How 1000 Euro finde ich zu.", "1000 Euro finde ich zu hoch.", ["Probezeit"]) == \
+        ("1000 Euro finde ich zu hoch.", True)
+    # Begriff ginge verloren: Parakeet bleibt
+    assert fz.waehle_drift("How the Probezeit.", "Wie die Zeit.", ["Probezeit"])[1] is False
