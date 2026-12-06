@@ -12,6 +12,7 @@ Ablauf wie gemessen (scripts/bench/fach_kandidaten.py, fach_whisper.py, fach_aus
      alles wie bisher.
 Messung (CI, 4 Kerne, Prüfsatz 2970 Begriffe, scripts/bench/fach_pc_mess.py): klar 88,9 → 97,1 %,
 Lärm 83,2 → 95,6 %, 0 von 240 normalen Sätzen geändert, Stille nie an Whisper.
+Zusätzlich gehen Sätze mit englischen Ausrutschern von Parakeet an Whisper ([englisch], [waehle_drift]).
 Vor Whisper prüfen Pegel und Sprachaktivität (VAD) den Ausschnitt, damit Whisper bei Stille oder
 Rauschen nichts erfindet. Die Handy-App hat diesen Schritt nicht (zu langsam auf dem Handy); die
 Paritätstests (test_parity.py) betreffen ihn deshalb nicht.
@@ -416,6 +417,35 @@ def aufteilen(whisper: str, saetze_text: list[str]) -> list[str]:
     return out
 
 
+# Parakeet (mehrsprachig, Sprache nicht festlegbar) rutscht bei Hall/leisen Stellen manchmal ins Englische
+# („I got for Dienst“, „How 1000 Euro“, „Documentation Software“, „Exactly.“). Solche Sätze gehen ebenfalls an
+# Whisper (dort ist Deutsch fest eingestellt). Nur eindeutig englische Wörter, keine Lehnwörter (Team, Software,
+# Meeting, okay …) und keine Wörter, die es auch im Deutschen gibt (so, in, an, was, will, man, also, hat …).
+ENGLISCH = frozenset("""the to of and for you your i i'm i'll it's got get how what is are were with this
+that these those there they them we our my me be been being have has had does did would could should please
+thanks thank exactly yes yeah well right because about which who where when why from into just very really
+documentation""".split())
+_EN_WORT = re.compile(r"[A-Za-z']+")
+
+
+def englisch(text: str) -> int:
+    """Anzahl eindeutig englischer Wörter (für deutsche Besprechungen)."""
+    return sum(1 for w in _EN_WORT.findall(text) if w.lower() in ENGLISCH)
+
+
+def waehle_drift(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
+    """Englisch-Ausrutscher: Whisper gewinnt, wenn es weniger englische Wörter hat und kein Branchenbegriff
+    verloren geht (sonst die Regel [waehle])."""
+    if not whisper.strip() or englisch(whisper) >= englisch(parakeet):
+        return waehle(parakeet, whisper, domain)
+    tw = {t for t in domain if gefunden(t, whisper)}
+    kw = [key(t) for t in tw]
+    tp = {t for t in domain if gefunden(t, parakeet)}
+    if all(t in tw or any(key(t) in k and key(t) != k for k in kw) for t in tp):
+        return whisper, True
+    return parakeet, False
+
+
 def waehle(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
     """Auswahlregel: Whisper gewinnt nur mit mehr exakt geschriebenen Branchenbegriffen. Bei Gleichstand
     nur, wenn Whisper jeden Parakeet-Begriff enthält oder zu einem längeren Begriff erweitert
@@ -476,12 +506,17 @@ class Vad:
         return speech / max(1, len(x))
 
 
-def ist_sprache(x: np.ndarray, vad: "Vad | Callable[[np.ndarray], float] | None") -> bool:
-    """Energie- und VAD-Prüfung vor Whisper (Halluzinationen bei Stille/Rauschen vermeiden)."""
+def ist_sprache(x: np.ndarray, vad: "Vad | Callable[[np.ndarray], float] | None", gain: float = 1.0) -> bool:
+    """Energie- und VAD-Prüfung vor Whisper (Halluzinationen bei Stille/Rauschen vermeiden). Der Pegel zählt
+    roh, die VAD hört die angeglichene Fassung ([gain] wie für Whisper): leise Aufnahmen (Handy weit weg) galten
+    sonst als Stille und bekamen nie einen zweiten Durchgang (Vergleichsaufnahme „Übergabe leise“: VAD 0–25 %
+    roh, 83–98 % angeglichen)."""
     if len(x) < RATE // 4 or pegel_db(x) < MIN_PEGEL_DB:
         return False
     if vad is None:
         return True
+    if gain != 1.0:
+        x = np.clip(x * gain, -1, 1).astype(np.float32)
     try:
         share = vad.anteil(x) if hasattr(vad, "anteil") else vad(x)
     except Exception as e:  # noqa: BLE001  VAD defekt: nur Energieprüfung
@@ -576,7 +611,8 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
     sl = saetze(words, segments)
     res.saetze = len(sl)
     fixed = [v.correct(s.text, own, domain) for s in sl]
-    offen = [bool(offene_stellen(f, domain)) for f in fixed]
+    drift = [englisch(f) > 0 for f in fixed]
+    offen = [bool(offene_stellen(f, domain)) or d for f, d in zip(fixed, drift)]
     todo = abschnitte(sl, offen)
     if on_progress and not on_progress(0, len(todo)):
         return res
@@ -593,7 +629,7 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
         b = min(len(samples), int((last.end + min(RAND_NACH, max(0.08, (next_start - last.end) / 2))) * RATE))
         clip = samples[a:b]
         n_open = sum(offen[i] for i in grp)
-        if last.end - first.start > MAX_SATZ or not ist_sprache(clip, vad):
+        if last.end - first.start > MAX_SATZ or not ist_sprache(clip, vad, gain):
             res.uebersprungen += n_open
         else:
             res.geprueft += n_open
@@ -612,7 +648,7 @@ def pruefe(samples: np.ndarray, words, segments: list[Segment], domain: list[str
             for i, wpart in zip(grp, parts):   # Regel je Satz des Abschnitts (wie im Messaufbau je Ausschnitt)
                 if not _laenge_ok(wpart, sl[i].text) or prompt_kopie(wpart, sl[i].text, pr.rstrip(".").split(", ")):
                     continue
-                pick, won = waehle(fixed[i], v.correct(wpart, own, domain), domain)
+                pick, won = (waehle_drift if drift[i] else waehle)(fixed[i], v.correct(wpart, own, domain), domain)
                 if won:
                     final[i] = pick
                     changed.add(sl[i].seg)
