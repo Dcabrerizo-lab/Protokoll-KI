@@ -203,7 +203,7 @@ private fun ReadyCard(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(tr("Namen der Teilnehmenden (optional)")) },
                 placeholder = { Text(tr("z. B. Frau Schmidt, Herr Yilmaz")) },
-                supportingText = { Text(tr("Mit Komma trennen. Verbessert Schreibweise und Zuordnung der Aufgaben.")) },
+                supportingText = { Text(tr("Mit Komma trennen. Dann werden Namen richtig geschrieben und Sprecher und Aufgaben deutlich zuverlässiger zugeordnet.")) },
                 singleLine = false,
                 maxLines = 3,
             )

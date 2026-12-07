@@ -427,7 +427,8 @@ fun RecordingScreen(
                         CaptionsEntry()   // Vollbild-Untertitel (CaptionsScreen.kt)
                     } else {
                         Text(
-                            tr("Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden."),
+                            tr("Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden.") + "\n" +
+                                tr("Sprechen Sie sich mit Namen an („Frau Meier, …“). So erkennt die App, wer spricht."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center,

@@ -7,7 +7,7 @@
 **Kurzbeschreibung (max. 80):** Besprechungen offline protokollieren: Sprecher, Beschlüsse, Aufgaben. Ohne Cloud.
 
 **Vollständige Beschreibung:**
-Protokoll KI schreibt Ihre Besprechungen mit – vollständig auf Ihrem Handy. Keine Cloud, kein Konto, keine Daten verlassen das Gerät. Ideal für Teams, soziale Einrichtungen, Pflege, Vereine und alle, die vertrauliche Gespräche dokumentieren.
+Protokoll KI schreibt Ihre Besprechungen mit – vollständig auf Ihrem Handy. Keine Cloud, kein Konto: Ihre Daten bleiben auf dem Gerät, mit dem optionalen Hausserver innerhalb Ihrer Einrichtung. Ideal für Teams, soziale Einrichtungen, Pflege, Vereine und alle, die vertrauliche Gespräche dokumentieren.
 
 So funktioniert's
 • Aufnehmen oder Audiodatei importieren
