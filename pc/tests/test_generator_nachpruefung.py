@@ -82,3 +82,14 @@ def test_ich_in_aufzaehlung_ist_sprechende_person():
     segs = [Segment(0, 0, 1, "Frau Fuchs und ich arbeiten das ein.")]
     assert g.resolve_owner("Frau Fuchs, ich", 0, segs, lambda i: "Herr Engel") == "Frau Fuchs, Herr Engel"
     assert g.ich_ersetzen("Frau Fuchs und mir", -1, segs, lambda i: "x") == "Frau Fuchs"
+
+
+def test_dedupe_gleicher_beleg():
+    a = g.TaskItem("Temperatur messen um 16 Uhr", owner="Person 2", due="um 16 Uhr", ref=3)
+    b = g.TaskItem("Temperatur messen bei Erhöhung über 38,5 Grad", owner="Person 2", due="offen", ref=3)
+    assert g.dedupe([b, a]) == [a] and g.dedupe([a, b]) == [a]
+    # andere Person im Text oder anderer Beleg: bleiben getrennt
+    c = g.TaskItem("Bericht für Herrn Hoffmann schreiben", owner="Frau Lenz", ref=4)
+    d = g.TaskItem("Bericht für Herrn Schneider schreiben", owner="Frau Lenz", ref=4)
+    assert len(g.dedupe([c, d])) == 2
+    assert len(g.dedupe([a, g.TaskItem(b.text, owner="Person 2", ref=5)])) == 2

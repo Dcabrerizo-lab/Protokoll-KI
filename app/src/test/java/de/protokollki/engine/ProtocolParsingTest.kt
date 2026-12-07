@@ -51,6 +51,17 @@ class ProtocolParsingTest {
     }
 
     @Test
+    fun dedupesSameEvidenceButKeepsDifferentPersons() {
+        val t = ProtocolGenerator.dedupe(listOf(
+            TaskItem("Temperatur messen bei Erhöhung über 38,5 Grad", "Person 2", ref = 3, id = "1"),
+            TaskItem("Temperatur messen um 16 Uhr", "Person 2", "um 16 Uhr", ref = 3, id = "2"),
+            TaskItem("Bericht für Herrn Hoffmann schreiben", "Frau Lenz", ref = 4, id = "3"),
+            TaskItem("Bericht für Herrn Schneider schreiben", "Frau Lenz", ref = 4, id = "4"),
+        ))
+        assertEquals(listOf("2", "3", "4"), t.map { it.id })
+    }
+
+    @Test
     fun dedupesSimilarTasksKeepingOwner() {
         val t = ProtocolGenerator.dedupe(listOf(
             TaskItem("Drei Angebote für Möbel einholen", "offen", id = "1"),

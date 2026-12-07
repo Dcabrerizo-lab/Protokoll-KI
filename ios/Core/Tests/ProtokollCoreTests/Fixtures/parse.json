@@ -152,6 +152,68 @@
      "text": "Unterlagen schicken"
     }
    ]
+  },
+  {
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "um 16 Uhr",
+     "owner": "Person 2",
+     "ref": 3,
+     "text": "Temperatur messen um 16 Uhr"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Hoffmann schreiben"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Schneider schreiben"
+    }
+   ],
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Person 2",
+     "ref": 3,
+     "text": "Temperatur messen bei Erhöhung über 38,5 Grad"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "um 16 Uhr",
+     "owner": "Person 2",
+     "ref": 3,
+     "text": "Temperatur messen um 16 Uhr"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Hoffmann schreiben"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Schneider schreiben"
+    }
+   ]
   }
  ],
  "locateRef": [

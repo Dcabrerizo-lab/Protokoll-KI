@@ -815,14 +815,38 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
             # … übermitteln“ / „die beiden Angebote … übermitteln“)
             same = (t.owner.lower() == o.owner.lower() and t.due == o.due and t.due != "offen"
                     and not GENERIC.match(t.owner.strip()))
-            if j >= 0.6 or (same and j >= 0.4 and len(k | ok) >= 5):
+            if _andere_person(t, o):
+                continue
+            if j >= 0.6 or (same and j >= 0.4 and len(k | ok) >= 5) or _gleicher_beleg(t, o, k, ok):
                 dup = i
                 break
         if dup < 0:
             out.append(t)
         elif out[dup].owner == "offen" and t.owner != "offen":
             out[dup] = t
+        elif out[dup].due == "offen" and t.due != "offen" and out[dup].owner.lower() == t.owner.lower():
+            out[dup] = t
     return out
+
+
+_ANREDE_NAME = re.compile(r"\b(?:Frau|Herrn?)\s+([A-ZÄÖÜ][^\W\d_]+)")
+
+
+def _andere_person(t: TaskItem, o: TaskItem) -> bool:
+    """„Bericht für Herrn Alt schreiben“ / „Bericht für Herrn Berg schreiben“: verschiedene Personen, zwei Aufgaben."""
+    a, b = ({m.lower() for m in _ANREDE_NAME.findall(x.text)} for x in (t, o))
+    return bool(a and b and a != b)
+
+
+def _gleicher_beleg(t: TaskItem, o: TaskItem, k: set[str], ok: set[str]) -> bool:
+    """Zwei Aufgaben aus demselben Satz für dieselbe Person mit demselben Kern („Temperatur messen um 16 Uhr“ /
+    „Temperatur messen bei über 38,5 Grad“) sind eine. Nicht bei verschiedenen Personen im Text („Bericht für
+    Herrn A schreiben“ / „Bericht für Herrn B schreiben“)."""
+    if t.ref < 0 or t.ref != o.ref or t.owner.strip().lower() != o.owner.strip().lower():
+        return False
+    if t.owner.strip().lower() in ("offen", "alle", "team", "unklar", "unbekannt", ""):
+        return False
+    return len((k & ok) - {"frau", "herr", "herrn"}) >= 2
 
 
 # ------------------------------------------------------------------ Nachprüfung (Hausserver)

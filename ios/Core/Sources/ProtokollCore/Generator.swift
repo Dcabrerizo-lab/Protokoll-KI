@@ -602,16 +602,37 @@ public final class ProtocolGenerator {
             let k = key(t)
             var dup = -1
             for (i, o) in out.enumerated() {
+                if andere(t, o) { continue }
                 let ok = key(o)
                 let j = Double(k.intersection(ok).count) / Double(max(1, k.union(ok).count))
                 // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                 let same = t.owner.lowercased() == o.owner.lowercased() && t.due == o.due && t.due != "offen" &&
                     !generic.matches(t.owner.pstrip)
-                if j >= 0.6 || (same && j >= 0.4 && k.union(ok).count >= 5) { dup = i; break }
+                if j >= 0.6 || (same && j >= 0.4 && k.union(ok).count >= 5) || gleicherBeleg(t, o, k, ok) { dup = i; break }
             }
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
+            else if out[dup].due == "offen" && t.due != "offen" && out[dup].owner.lowercased() == t.owner.lowercased() { out[dup] = t }
         }
         return out
+    }
+
+    /// „Bericht für Herrn Alt schreiben“ / „… für Herrn Berg …“: verschiedene Personen, zwei Aufgaben (wie generator.py).
+    static func andere(_ t: TaskItem, _ o: TaskItem) -> Bool {
+        let rx = try! NSRegularExpression(pattern: "\\b(?:Frau|Herrn?)\\s+([A-ZÄÖÜ][\\p{L}]+)")
+        func names(_ s: String) -> Set<String> {
+            let ns = s as NSString
+            return Set(rx.matches(in: s, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)).lowercased() })
+        }
+        let a = names(t.text), b = names(o.text)
+        return !a.isEmpty && !b.isEmpty && a != b
+    }
+
+    /// Zwei Aufgaben aus demselben Satz für dieselbe Person mit demselben Kern sind eine.
+    static func gleicherBeleg(_ t: TaskItem, _ o: TaskItem, _ k: Set<String>, _ ok: Set<String>) -> Bool {
+        let a = t.owner.trimmingCharacters(in: .whitespaces).lowercased()
+        if t.ref < 0 || t.ref != o.ref || a != o.owner.trimmingCharacters(in: .whitespaces).lowercased() { return false }
+        if ["offen", "alle", "team", "unklar", "unbekannt", ""].contains(a) { return false }
+        return k.intersection(ok).subtracting(["frau", "herr", "herrn"]).count >= 2
     }
 }
 

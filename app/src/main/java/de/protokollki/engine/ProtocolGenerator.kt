@@ -1097,6 +1097,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             for (t in tasks) {
                 val k = key(t)
                 val dup = out.indexOfFirst {
+                    if (andere(t, it)) return@indexOfFirst false
                     val o = key(it)
                     val inter = (k intersect o).size
                     val union = (k union o).size.coerceAtLeast(1)
@@ -1104,12 +1105,29 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                     // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                     val same = t.owner.equals(it.owner, true) && t.due == it.due && t.due != "offen" &&
                         !GENERIC.matches(t.owner.trim())
-                    j >= 0.6f || (same && j >= 0.4f && union >= 5)
+                    j >= 0.6f || (same && j >= 0.4f && union >= 5) || gleicherBeleg(t, it, k, o)
                 }
                 if (dup < 0) out += t
                 else if (out[dup].owner == "offen" && t.owner != "offen") out[dup] = t
+                else if (out[dup].due == "offen" && t.due != "offen" && out[dup].owner.equals(t.owner, true)) out[dup] = t
             }
             return out
+        }
+
+        private val ANREDE_NAME = Regex("\\b(?:Frau|Herrn?)\\s+([A-ZÄÖÜ][\\p{L}]+)")
+
+        /** „Bericht für Herrn Alt schreiben“ / „… für Herrn Berg …“: verschiedene Personen, zwei Aufgaben (wie generator.py). */
+        private fun andere(t: TaskItem, o: TaskItem): Boolean {
+            val a = ANREDE_NAME.findAll(t.text).map { it.groupValues[1].lowercase() }.toSet()
+            val b = ANREDE_NAME.findAll(o.text).map { it.groupValues[1].lowercase() }.toSet()
+            return a.isNotEmpty() && b.isNotEmpty() && a != b
+        }
+
+        /** Zwei Aufgaben aus demselben Satz für dieselbe Person mit demselben Kern sind eine. */
+        private fun gleicherBeleg(t: TaskItem, o: TaskItem, k: Set<String>, ok: Set<String>): Boolean {
+            if (t.ref < 0 || t.ref != o.ref || !t.owner.trim().equals(o.owner.trim(), true)) return false
+            if (t.owner.trim().lowercase() in setOf("offen", "alle", "team", "unklar", "unbekannt", "")) return false
+            return ((k intersect ok) - setOf("frau", "herr", "herrn")).size >= 2
         }
     }
 }

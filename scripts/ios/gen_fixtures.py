@@ -191,7 +191,11 @@ def fx_parse() -> dict:
               ("Frau Meier", 2), ("Ben", -1), ("", 1), ("Person 9", 2), ("Herr Schulz", 3)]
     dd = [[TaskItem("Telefonanlage klären", "Anna", ref=0), TaskItem("Die Telefonanlage klären", "Ben", ref=1),
            TaskItem("Einladung verschicken", ref=4), TaskItem("einladung verschicken bis Freitag", ref=4),
-           TaskItem("Antrag für Frau Meier stellen", ref=2), TaskItem("Unterlagen schicken", "Herr Schulz", ref=3)]]
+           TaskItem("Antrag für Frau Meier stellen", ref=2), TaskItem("Unterlagen schicken", "Herr Schulz", ref=3)],
+          [TaskItem("Temperatur messen bei Erhöhung über 38,5 Grad", "Person 2", ref=3),
+           TaskItem("Temperatur messen um 16 Uhr", "Person 2", "um 16 Uhr", ref=3),
+           TaskItem("Bericht für Herrn Hoffmann schreiben", "Frau Lenz", ref=4),
+           TaskItem("Bericht für Herrn Schneider schreiben", "Frau Lenz", ref=4)]]
     return {
         "summary": [{"raw": r, "n": 10, "ok": True, "out": summary_j(g.parse_summary(r, 10))} if _ok(g.parse_summary, r)
                     else {"raw": r, "n": 10, "ok": False} for r in sums],
