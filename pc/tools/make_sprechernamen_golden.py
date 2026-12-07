@@ -77,6 +77,10 @@ CASES = [
       (1, "Alles klar, danke für die Übergabe von Peters.")], ["Frau Peters", "Herr Quast"]),
     ([(0, "Peters hier, kurz zur Übergabe."), (1, "Gut."), (0, "Danke.")], ["Frau Peters", "Herr Quast"]),
     ([(0, "Herr Quast hat heute frei."), (1, "Und Frau Peters?")], ["Frau Peters", "Herr Quast"]),
+    # Anrede, danach spricht erst dieselbe Stimme weiter: keine Stimme für die übernächste; zwei offene Plätze und
+    # zwei Stimmen per Ausschluss (wer „Herr Thiel“ sagt, ist nicht Herr Thiel)
+    ([(0, "Herr Thiel, Sie legen mir den Plan vor."), (0, "Das schaffe ich. Frau Sommer, bitte."), (1, "Gerne."),
+      (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Sommer", "Herr Thiel"]),
     # verhörter Name außerhalb der Liste belegt den offenen Platz mit gleichem Titel, die Moderation bleibt übrig
     ([(0, "Drittes Thema. Frau Rührig, bitte."), (1, "Das Audit ist im Januar."), (0, "Danke. Herr Vogt?"),
       (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Ulrich", "Herr Vogt"]),

@@ -163,7 +163,9 @@ public enum SpeakerNaming {
                 }()
                 let later = titled.dropFirst(j + 1).contains { loc($0) > endAt }
                 let next = later ? nil : nextOther(i, spk)
-                if let n = next, isVocative(ns, endLoc(m)) { vote(n.speakerId, key, 1) }
+                // spricht danach erst dieselbe Stimme weiter, ist die Antwort unsicher: keine Stimme
+                let ownNext = i + 1 < segments.count && segments[i + 1].speakerId == spk
+                if let n = next, isVocative(ns, endLoc(m)) { if !ownNext { vote(n.speakerId, key, 1) } }
                 // Anrede am Ende, danach spricht niemand mehr („…, (D)anke für die Übergabe, Frau Peters.“): vorige Stimme
                 else if next == nil && !later && start >= 3 && isVocative(ns, endLoc(m)),
                         let p = prevOther(i, spk) { vote(p.speakerId, key, 1) }
@@ -254,7 +256,7 @@ public enum SpeakerNaming {
         if known.count >= 2 && !out.isEmpty && restNames.count == 1 && restSpk.count == 1 &&
             !(sayers[restNames[0]] ?? []).contains(restSpk[0]) {
             out[restSpk[0]] = known[restNames[0]]
-        } else if known.count == 2 && out.isEmpty && restSpk.count == 2 && restNames.count == 2 {
+        } else if known.count >= 2 && restSpk.count == 2 && restNames.count == 2 {
             // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
             // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
             let a = restNames[0], b = restNames[1]

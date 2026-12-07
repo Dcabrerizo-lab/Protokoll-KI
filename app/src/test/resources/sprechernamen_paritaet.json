@@ -683,6 +683,40 @@
   "segments": [
    [
     0,
+    "Herr Thiel, Sie legen mir den Plan vor."
+   ],
+   [
+    0,
+    "Das schaffe ich. Frau Sommer, bitte."
+   ],
+   [
+    1,
+    "Gerne."
+   ],
+   [
+    2,
+    "Der Plan steht."
+   ],
+   [
+    0,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Sommer",
+   "Herr Thiel"
+  ],
+  "out": {
+   "0": "Herr Richter",
+   "1": "Frau Sommer",
+   "2": "Herr Thiel"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Drittes Thema. Frau Rührig, bitte."
    ],
    [

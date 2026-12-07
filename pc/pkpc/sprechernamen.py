@@ -216,8 +216,12 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             later = any(o.start() > end_at for o in titled[j + 1:])
             nxt = None if later else next_other(i, spk)
             # nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
+            # spricht danach erst dieselbe Stimme weiter, ist die Antwort unsicher (oft falsch zugeordneter Beitrag
+            # der angesprochenen Person: „Herr Thiel, Sie legen mir … vor.“ / „Das schaffe ich.“ bei der Moderation)
+            own_next = i + 1 < len(segments) and segments[i + 1].speaker_id == spk
             if nxt is not None and _vocative(text, m.start(), m.end()):
-                vote(nxt.speaker_id, key, 1)
+                if not own_next:
+                    vote(nxt.speaker_id, key, 1)
             elif nxt is None and not later and m.start() >= 3 and _vocative(text, m.start(), m.end()):
                 # Anrede am Ende, danach spricht niemand mehr („Alles klar, (D)anke für die Übergabe, Frau Peters.“):
                 # gemeint ist die vorige andere Stimme
@@ -325,7 +329,7 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         out[rest_spk[0]] = known[rest_names[0]]
     # genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt („Danke für die
     # Übergabe, (Frau) Peters“), ist die andere Person
-    elif len(known) == 2 and not out and len(rest_spk) == 2 and len(rest_names) == 2:
+    elif len(known) >= 2 and len(rest_spk) == 2 and len(rest_names) == 2:
         a, b = rest_names
         for x, y in ((a, b), (b, a)):
             sx = sayers.get(x, set()) & set(rest_spk)

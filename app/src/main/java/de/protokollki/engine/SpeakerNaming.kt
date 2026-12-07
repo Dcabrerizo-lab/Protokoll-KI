@@ -144,7 +144,10 @@ object SpeakerNaming {
                 val later = titled.drop(j + 1).any { it.range.first > endAt }
                 val next = if (later) null else nextOther(i, spk)
                 // nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
-                if (next != null && isVocative(text, m.range)) vote(next.speakerId, key, 1)
+                // spricht danach erst dieselbe Stimme weiter, ist die Antwort unsicher (oft falsch zugeordneter Beitrag
+                // der angesprochenen Person bei der Moderation): keine Stimme
+                val ownNext = i + 1 < segments.size && segments[i + 1].speakerId == spk
+                if (next != null && isVocative(text, m.range)) { if (!ownNext) vote(next.speakerId, key, 1) }
                 // Anrede am Ende, danach spricht niemand mehr („…, (D)anke für die Übergabe, Frau Peters.“): vorige Stimme
                 else if (next == null && !later && m.range.first >= 3 && isVocative(text, m.range))
                     prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
@@ -238,7 +241,7 @@ object SpeakerNaming {
         if (known.size >= 2 && out.isNotEmpty() && restNames.size == 1 && restSpk.size == 1 &&
             restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) {
             out[restSpk[0]] = known.getValue(restNames[0])
-        } else if (known.size == 2 && out.isEmpty() && restSpk.size == 2 && restNames.size == 2) {
+        } else if (known.size >= 2 && restSpk.size == 2 && restNames.size == 2) {
             val (a, b) = restNames
             // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
             // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
