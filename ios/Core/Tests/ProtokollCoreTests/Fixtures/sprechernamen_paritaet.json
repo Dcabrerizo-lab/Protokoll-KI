@@ -683,6 +683,43 @@
   "segments": [
    [
     0,
+    "Frau Sommer, Sie schreiben die Rundmail."
+   ],
+   [
+    2,
+    "Ich melde uns an."
+   ],
+   [
+    1,
+    "Noch ein Punkt."
+   ],
+   [
+    0,
+    "Herr Vogt, erstellen Sie den Plan."
+   ],
+   [
+    2,
+    "Mache ich."
+   ],
+   [
+    0,
+    "Frau Sommer, wie ist der Stand?"
+   ],
+   [
+    1,
+    "Die Feier ist am Freitag."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Frau Sommer",
+   "2": "Herr Vogt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Herr Thiel, Sie legen mir den Plan vor."
    ],
    [

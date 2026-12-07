@@ -77,6 +77,10 @@ CASES = [
       (1, "Alles klar, danke für die Übergabe von Peters.")], ["Frau Peters", "Herr Quast"]),
     ([(0, "Peters hier, kurz zur Übergabe."), (1, "Gut."), (0, "Danke.")], ["Frau Peters", "Herr Quast"]),
     ([(0, "Herr Quast hat heute frei."), (1, "Und Frau Peters?")], ["Frau Peters", "Herr Quast"]),
+    # Gleichstand: verhörte Anrede trifft Herrn Vogt („Frau Sommer, Sie schreiben …“), Frau Sommer hat nur ihren Namen
+    ([(0, "Frau Sommer, Sie schreiben die Rundmail."), (2, "Ich melde uns an."), (1, "Noch ein Punkt."),
+      (0, "Herr Vogt, erstellen Sie den Plan."), (2, "Mache ich."), (0, "Frau Sommer, wie ist der Stand?"),
+      (1, "Die Feier ist am Freitag.")], []),
     # Anrede, danach spricht erst dieselbe Stimme weiter: keine Stimme für die übernächste; zwei offene Plätze und
     # zwei Stimmen per Ausschluss (wer „Herr Thiel“ sagt, ist nicht Herr Thiel)
     ([(0, "Herr Thiel, Sie legen mir den Plan vor."), (0, "Das schaffe ich. Frau Sommer, bitte."), (1, "Gerne."),

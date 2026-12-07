@@ -308,6 +308,21 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             used.add(key)
             added = True
         if not added:
+            # Gleichstand auflösen: hat genau eine Stimme einen umstrittenen Namen als einzigen Hinweis und haben alle
+            # anderen Stimmen mit diesem Namen einen ebenso starken anderen, bekommt sie ihn („Frau Sommer, wie ist
+            # der Stand?“ traf sie; die verhörte Anrede bei Herrn Vogt zählt dann nicht mehr)
+            for k in sorted(holders):
+                if holders[k] < 2:
+                    continue
+                own = [s for s, d in rest.items() if list(d) == [k]]
+                others = [d for s, d in rest.items() if k in d and list(d) != [k]]
+                if len(own) == 1 and len(others) == holders[k] - 1 \
+                        and all(any(v >= d[k] for x, v in d.items() if x != k) for d in others):
+                    out[own[0]] = display(k)
+                    used.add(k)
+                    added = True
+                    break
+        if not added:
             break
     # Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
     # anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen

@@ -236,6 +236,24 @@ public enum SpeakerNaming {
                 used.insert(key)
                 added = true
             }
+            if !added {
+                // Gleichstand auflösen: genau eine Stimme hat den umstrittenen Namen als einzigen Hinweis, alle anderen
+                // mit diesem Namen haben einen ebenso starken anderen (wie sprechernamen.py)
+                for k in holders.keys.sorted() where (holders[k] ?? 0) >= 2 {
+                    let own = restOrder.filter { spk in let m = rest[spk] ?? []; return m.count == 1 && m[0].0 == k }
+                    let others = restOrder.compactMap { rest[$0] }.filter { m in m.contains { $0.0 == k } && !(m.count == 1) }
+                    let ok = others.allSatisfy { m in
+                        let vk = m.first { $0.0 == k }!.1
+                        return m.contains { $0.0 != k && $0.1 >= vk }
+                    }
+                    if own.count == 1 && others.count == (holders[k] ?? 0) - 1 && ok {
+                        out[own[0]] = display(k)
+                        used.insert(k)
+                        added = true
+                        break
+                    }
+                }
+            }
             if !added { break }
         }
         var restNames = knownKeys.filter { !used.contains($0) }

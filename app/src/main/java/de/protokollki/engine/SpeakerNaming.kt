@@ -220,6 +220,22 @@ object SpeakerNaming {
                 used += key
                 added = true
             }
+            if (!added) {
+                // Gleichstand auflösen: genau eine Stimme hat den umstrittenen Namen als einzigen Hinweis, alle anderen
+                // mit diesem Namen haben einen ebenso starken anderen (wie sprechernamen.py)
+                for (k in holders.keys.sorted()) {
+                    if ((holders[k] ?: 0) < 2) continue
+                    val own = rest.filter { (_, m) -> m.keys == setOf(k) }.keys.toList()
+                    val others = rest.values.filter { k in it && it.keys != setOf(k) }
+                    if (own.size == 1 && others.size == (holders[k] ?: 0) - 1 &&
+                        others.all { m -> m.any { (x, v) -> x != k && v >= m.getValue(k) } }) {
+                        out[own[0]] = display(k)
+                        used += k
+                        added = true
+                        break
+                    }
+                }
+            }
             if (!added) break
         }
         // Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
