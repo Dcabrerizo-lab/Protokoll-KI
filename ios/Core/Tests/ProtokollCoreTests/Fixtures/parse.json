@@ -152,6 +152,130 @@
      "text": "Unterlagen schicken"
     }
    ]
+  },
+  {
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "um 16 Uhr",
+     "owner": "Person 2",
+     "ref": 3,
+     "text": "Temperatur messen um 16 Uhr"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Hoffmann schreiben"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Schneider schreiben"
+    }
+   ],
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Person 2",
+     "ref": 3,
+     "text": "Temperatur messen bei Erhöhung über 38,5 Grad"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "um 16 Uhr",
+     "owner": "Person 2",
+     "ref": 3,
+     "text": "Temperatur messen um 16 Uhr"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Hoffmann schreiben"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "Frau Lenz",
+     "ref": 4,
+     "text": "Bericht für Herrn Schneider schreiben"
+    }
+   ]
+  },
+  {
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Mi., 09.12.2026",
+     "owner": "Herr Barand",
+     "ref": 5,
+     "text": "Herr Barand klärt mit dem Springerpool die verbleibenden zwei Nachtbereitschaften ab und informiert Frau Albers bis Mittwoch."
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Do., 07.01.2027",
+     "owner": "Frau Zelig",
+     "ref": 2,
+     "text": "Hilfeplan für Lukas schreiben"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Do., 07.01.2027",
+     "owner": "Frau Zelig",
+     "ref": 3,
+     "text": "Bericht für Lukas schreiben"
+    }
+   ],
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Mi., 09.12.2026",
+     "owner": "Herr Barand",
+     "ref": 5,
+     "text": "Herr Barand klärt mit dem Springerpool die verbleibenden zwei Nachtbereitschaften ab und informiert Frau Albers bis Mittwoch."
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Mi., 09.12.2026",
+     "owner": "Herr Barand",
+     "ref": 9,
+     "text": "Zwei Nachtbereitschaften im Januar mit dem Springerpool klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Do., 07.01.2027",
+     "owner": "Frau Zelig",
+     "ref": 2,
+     "text": "Hilfeplan für Lukas schreiben"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Do., 07.01.2027",
+     "owner": "Frau Zelig",
+     "ref": 3,
+     "text": "Bericht für Lukas schreiben"
+    }
+   ]
   }
  ],
  "locateRef": [
@@ -581,6 +705,38 @@
     -1
    ],
    "raw": "Neg [-1]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Prämie eingeführt.",
+    3
+   ],
+   "raw": "Prämie eingeführt. [3]. [4]. [5]."
+  },
+  {
+   "n": 10,
+   "out": [
+    "Audit.",
+    3
+   ],
+   "raw": "Audit. [3] [7]."
+  },
+  {
+   "n": 10,
+   "out": [
+    "Prüfen...",
+    3
+   ],
+   "raw": "Prüfen... [3]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Ende.",
+    2
+   ],
+   "raw": "Ende..... [2]"
   }
  ],
  "summary": [

@@ -33,6 +33,8 @@ class ProtocolParsingTest {
     fun splitRefVariants() {
         assertEquals("Text." to 5, ProtocolGenerator.splitRef("Text. [5]", 10))
         assertEquals("Text." to 5, ProtocolGenerator.splitRef("Text [5].", 10))
+        assertEquals("Prämie eingeführt." to 3, ProtocolGenerator.splitRef("Prämie eingeführt. [3]. [4]. [5].", 10))
+        assertEquals("Prüfen..." to 3, ProtocolGenerator.splitRef("Prüfen... [3]", 10))
         // vom Muster abgeschriebener Platzhalter fällt weg, anderer Klammerinhalt bleibt
         assertEquals("Angebote bis Freitag einholen" to -1,
             ProtocolGenerator.splitRef("Angebote bis Freitag einholen [Zeilennummer]", 10))
@@ -48,6 +50,17 @@ class ProtocolParsingTest {
         val raw = """{"aufgaben": [], "erledigte_aufgaben": ["A2 [14]", "A10", "Quatsch"], "sensible_daten": ["Frau Schulz [3]", "Person 2", "Herr Wagner", "ab"]}"""
         assertEquals(listOf("A2" to 14, "A10" to -1), ProtocolGenerator.parseCompleted(raw, 20))
         assertEquals(listOf("Frau Schulz"), ProtocolGenerator.parseSensitive(raw, listOf("Herr Wagner")))
+    }
+
+    @Test
+    fun dedupesSameEvidenceButKeepsDifferentPersons() {
+        val t = ProtocolGenerator.dedupe(listOf(
+            TaskItem("Temperatur messen bei Erhöhung über 38,5 Grad", "Person 2", ref = 3, id = "1"),
+            TaskItem("Temperatur messen um 16 Uhr", "Person 2", "um 16 Uhr", ref = 3, id = "2"),
+            TaskItem("Bericht für Herrn Hoffmann schreiben", "Frau Lenz", ref = 4, id = "3"),
+            TaskItem("Bericht für Herrn Schneider schreiben", "Frau Lenz", ref = 4, id = "4"),
+        ))
+        assertEquals(listOf("2", "3", "4"), t.map { it.id })
     }
 
     @Test

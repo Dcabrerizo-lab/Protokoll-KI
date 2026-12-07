@@ -418,14 +418,16 @@ public final class ProtocolGenerator {
     static let placeholder = Re(#"\s*\[(?:zeilennummer|zeilen-nr\.?|zeile|nr\.?|nummer|quelle)]"#, ignoreCase: true)
     static let spaceBeforePunct = Re(#"\s+([.,;:!?])"#)
 
-    static let doppelpunkt = Re(#"(?<!\.)\.\.(?!\.)"#)
+    static let doppelpunkt = Re(#"(?<!\.)\.\.(?!\.)|\.{4,}"#)
+    /// „eingeführt. [3]. [4].“ → „eingeführt.“ (wie generator.py)
+    static let refNachPunkt = Re(#"(?<=\.)(?:\s*\[\d{1,5}(?:\s*[,;–-]\s*\d{1,5})*]\s*\.)+"#)
 
     public static func splitRef(_ raw: String, _ segmentCount: Int) -> (String, Int) {
         var ref = -1
         for m in refRe.finditer(raw) {
             if let idx = Int(m.group(1)!), ref < 0, idx >= 0, idx < segmentCount { ref = idx }
         }
-        let text = spaceBeforePunct.sub(placeholder.sub(refRe.sub(markTag.sub(raw, ""), ""), ""), #"\1"#).pstrip
+        let text = spaceBeforePunct.sub(placeholder.sub(refRe.sub(markTag.sub(refNachPunkt.sub(raw, ""), ""), ""), ""), #"\1"#).pstrip
         // „… beschlossen. [3].“ → kein doppelter Punkt („..“, aber „…“ bleibt)
         return (doppelpunkt.sub(text, "."), ref)
     }
@@ -602,16 +604,39 @@ public final class ProtocolGenerator {
             let k = key(t)
             var dup = -1
             for (i, o) in out.enumerated() {
+                if andere(t, o) { continue }
                 let ok = key(o)
                 let j = Double(k.intersection(ok).count) / Double(max(1, k.union(ok).count))
                 // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                 let same = t.owner.lowercased() == o.owner.lowercased() && t.due == o.due && t.due != "offen" &&
                     !generic.matches(t.owner.pstrip)
-                if j >= 0.6 || (same && j >= 0.4 && k.union(ok).count >= 5) { dup = i; break }
+                // … oder drei gleiche Kernwörter außer dem Namen (wie generator.py)
+                let kern = k.intersection(ok).subtracting(t.owner.lowercased().split(separator: " ").map(String.init))
+                if j >= 0.6 || (same && (j >= 0.4 && k.union(ok).count >= 5 || kern.count >= 3)) || gleicherBeleg(t, o, k, ok) { dup = i; break }
             }
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
+            else if out[dup].due == "offen" && t.due != "offen" && out[dup].owner.lowercased() == t.owner.lowercased() { out[dup] = t }
         }
         return out
+    }
+
+    /// „Bericht für Herrn Alt schreiben“ / „… für Herrn Berg …“: verschiedene Personen, zwei Aufgaben (wie generator.py).
+    static func andere(_ t: TaskItem, _ o: TaskItem) -> Bool {
+        let rx = try! NSRegularExpression(pattern: "\\b(?:Frau|Herrn?)\\s+([A-ZÄÖÜ][\\p{L}]+)")
+        func names(_ s: String) -> Set<String> {
+            let ns = s as NSString
+            return Set(rx.matches(in: s, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)).lowercased() })
+        }
+        let a = names(t.text), b = names(o.text)
+        return !a.isEmpty && !b.isEmpty && a != b
+    }
+
+    /// Zwei Aufgaben aus demselben Satz für dieselbe Person mit demselben Kern sind eine.
+    static func gleicherBeleg(_ t: TaskItem, _ o: TaskItem, _ k: Set<String>, _ ok: Set<String>) -> Bool {
+        let a = t.owner.trimmingCharacters(in: .whitespaces).lowercased()
+        if t.ref < 0 || t.ref != o.ref || a != o.owner.trimmingCharacters(in: .whitespaces).lowercased() { return false }
+        if ["offen", "alle", "team", "unklar", "unbekannt", ""].contains(a) { return false }
+        return k.intersection(ok).subtracting(["frau", "herr", "herrn"]).count >= 2
     }
 }
 

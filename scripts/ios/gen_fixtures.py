@@ -180,7 +180,8 @@ def fx_parse() -> dict:
         '{"aufgaben": "kein array"}',
     ]
     refs = ["Text [3]", "Text [3, 5]", "[2] vorn", "Text [99]", "Text", "Text [x]", "Satz. [4]", "Mitte [1] hier",
-            "Doppelt [1] [2]", "Klammer (3)", "Leer []", "Neg [-1]"]
+            "Doppelt [1] [2]", "Klammer (3)", "Leer []", "Neg [-1]",
+            "Prämie eingeführt. [3]. [4]. [5].", "Audit. [3] [7].", "Prüfen... [3]", "Ende..... [2]"]
     segs = [Segment(0, 0, 3, "Anna, kannst du bitte die Telefonanlage klären?"),
             Segment(1, 3, 6, "Ja, mache ich bis Ende Januar."),
             Segment(0, 6, 9, "Frau Meier braucht noch den Antrag."),
@@ -191,7 +192,17 @@ def fx_parse() -> dict:
               ("Frau Meier", 2), ("Ben", -1), ("", 1), ("Person 9", 2), ("Herr Schulz", 3)]
     dd = [[TaskItem("Telefonanlage klären", "Anna", ref=0), TaskItem("Die Telefonanlage klären", "Ben", ref=1),
            TaskItem("Einladung verschicken", ref=4), TaskItem("einladung verschicken bis Freitag", ref=4),
-           TaskItem("Antrag für Frau Meier stellen", ref=2), TaskItem("Unterlagen schicken", "Herr Schulz", ref=3)]]
+           TaskItem("Antrag für Frau Meier stellen", ref=2), TaskItem("Unterlagen schicken", "Herr Schulz", ref=3)],
+          [TaskItem("Temperatur messen bei Erhöhung über 38,5 Grad", "Person 2", ref=3),
+           TaskItem("Temperatur messen um 16 Uhr", "Person 2", "um 16 Uhr", ref=3),
+           TaskItem("Bericht für Herrn Hoffmann schreiben", "Frau Lenz", ref=4),
+           TaskItem("Bericht für Herrn Schneider schreiben", "Frau Lenz", ref=4)],
+          [TaskItem("Herr Barand klärt mit dem Springerpool die verbleibenden zwei Nachtbereitschaften ab und informiert "
+                    "Frau Albers bis Mittwoch.", "Herr Barand", "Mi., 09.12.2026", ref=5),
+           TaskItem("Zwei Nachtbereitschaften im Januar mit dem Springerpool klären", "Herr Barand", "Mi., 09.12.2026",
+                    ref=9),
+           TaskItem("Hilfeplan für Lukas schreiben", "Frau Zelig", "Do., 07.01.2027", ref=2),
+           TaskItem("Bericht für Lukas schreiben", "Frau Zelig", "Do., 07.01.2027", ref=3)]]
     return {
         "summary": [{"raw": r, "n": 10, "ok": True, "out": summary_j(g.parse_summary(r, 10))} if _ok(g.parse_summary, r)
                     else {"raw": r, "n": 10, "ok": False} for r in sums],
