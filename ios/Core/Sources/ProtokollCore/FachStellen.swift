@@ -217,8 +217,16 @@ public enum FachStellen {
 
     /// Englisch-Ausrutscher: die deutsche Neuerkennung `frei` ersetzt den Satz, wenn sie weniger englische Wörter hat,
     /// etwa gleich lang ist und kein Branchenbegriff des Satzes verloren geht.
+    static let kuerzelRe = Re("(?<![\\p{L}\\p{N}_])[A-ZÄÖÜ]{2,}(?![\\p{L}\\p{N}_])")
+
+    /// Abkürzungen, die nur die freie Erkennung schreibt und die kein Branchenbegriff sind („Them Sitzung“ → „TM-Sitzung“).
+    public static func neueKuerzel(_ korr: String, _ frei: String, domain: [String]) -> Set<String> {
+        Set(kuerzelRe.findall(frei)).subtracting(kuerzelRe.findall(korr)).subtracting(domain)
+    }
+
     public static func waehleDrift(_ korr: String, _ frei: String, domain: [String]) -> Bool {
-        if frei.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || englisch(frei) >= englisch(korr) { return false }
+        if frei.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || englisch(frei) >= englisch(korr)
+            || !neueKuerzel(korr, frei, domain: domain).isEmpty { return false }
         let nw = wordRe.finditer(frei).count, np = wordRe.finditer(korr).count
         if nw == 0 || nw < np / 2 - 1 || nw > 2 * np + 3 { return false }
         return domain.filter { gefunden($0, korr) }.allSatisfy { gefunden($0, frei) }

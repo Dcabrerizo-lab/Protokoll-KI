@@ -69,8 +69,10 @@ object Vocabulary {
 
     private val AFTER_TITLE = Regex("(?<![\\p{L}\\p{N}_])(?:Frau|Herrn?)\\s+(?:Dr\\.\\s+)?$")
 
-    /** Kann [term] ein Name sein (Großbuchstabe vorn, sonst auch Kleinbuchstaben; nicht „GMAV“)? */
-    private fun nameLike(term: String): Boolean = term.firstOrNull()?.isUpperCase() == true && term.any { it.isLowerCase() }
+    private val NAME_PART = Regex("[A-ZÄÖÜ][a-zäöüß]")
+
+    /** Kann [term] ein Name sein (ein Wortteil groß-klein wie „Graf“, „de Vries“, „McDonald“; nicht „GMAV“)? */
+    private fun nameLike(term: String): Boolean = NAME_PART.containsMatchIn(term)
 
     private fun firstPass(text: String, own: List<String>, domain: List<String>): String {
         if (text.isBlank() || (own.isEmpty() && domain.isEmpty())) return text

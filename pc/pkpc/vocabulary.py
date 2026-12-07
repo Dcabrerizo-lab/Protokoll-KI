@@ -398,9 +398,12 @@ def correct(text: str, own: list[str], domain: list[str] | None = None, second: 
 _AFTER_TITLE = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?$")
 
 
+_NAME_PART = re.compile(r"[A-ZÄÖÜ][a-zäöüß]")
+
+
 def _name_like(term: str) -> bool:
-    """Kann [term] ein Name sein (Großbuchstabe vorn, sonst auch Kleinbuchstaben; nicht „GMAV“)?"""
-    return term[:1].isupper() and any(c.islower() for c in term)
+    """Kann [term] ein Name sein (ein Wortteil groß-klein wie „Graf“, „de Vries“, „McDonald“; nicht „GMAV“)?"""
+    return bool(_NAME_PART.search(term))
 
 
 def _correct(text: str, own: list[str], domain: list[str]) -> str:

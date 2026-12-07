@@ -1474,9 +1474,24 @@ def serve(haus: Haus, host: str, port: int, tls: bool = True) -> ThreadingHTTPSe
     return srv
 
 
+def _lade_fach(d: "catalog.Downloader", s: catalog.ModelSet) -> None:
+    """Zusatzpaket „Fachbegriffe genauer“ (zweite Spracherkennung, ~1 GB) nach dem KI-Paket laden: auf dem Server
+    immer an (genug Leistung), die Auswertung prüft verhörte Fachbegriffe dann ein zweites Mal."""
+    def run() -> None:
+        while d.running:
+            time.sleep(2)
+        if catalog.is_installed(s) and not catalog.is_installed(catalog.FACH):
+            log.info("Lade Zusatzpaket %s …", catalog.FACH.label)
+            d.start(catalog.FACH)
+    threading.Thread(target=run, daemon=True).start()
+
+
 def download_only(s: catalog.ModelSet) -> int:
-    """Lädt das Paket in PK_MODELS_DIR (fortsetzbar). 0 = vollständig, 1 = Fehler."""
+    """Lädt das Paket (und „Fachbegriffe genauer“) in PK_MODELS_DIR (fortsetzbar). 0 = vollständig, 1 = Fehler."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    fach = getattr(s, "whisper", "") == "parakeet"
+    if catalog.is_installed(s) and fach and not catalog.is_installed(catalog.FACH):
+        return download_only(catalog.FACH)   # type: ignore[arg-type]
     if catalog.is_installed(s):
         log.info("Modelle %s sind vollständig.", s.id)
         return 0
@@ -1494,7 +1509,7 @@ def download_only(s: catalog.ModelSet) -> int:
         log.error("%s", d.error or "Modelle unvollständig")
         return 1
     log.info("Modelle %s vollständig geladen.", s.id)
-    return 0
+    return download_only(catalog.FACH) if fach else 0   # type: ignore[arg-type]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1522,6 +1537,8 @@ def main(argv: list[str] | None = None) -> int:
     if not catalog.is_installed(s) and not a.no_download and not a.nur_team:
         log.info("Lade KI-Modelle %s (einmalig, %.1f GB) …", s.id, s.download_bytes / 1e9)
         haus.downloader.start(s)
+    if not a.no_download and not a.nur_team and s.whisper == "parakeet":
+        _lade_fach(haus.downloader, s)
     serve(haus, a.host, a.port)
     print(f"\nProtokoll KI Hausserver läuft ({'nur Teambereich' if a.nur_team else s.label}).", flush=True)
     for u in haus.urls:

@@ -236,8 +236,14 @@ object FachStellen {
      * Englisch-Ausrutscher: die deutsche Neuerkennung [frei] ersetzt den Satz, wenn sie weniger englische Wörter
      * hat, etwa gleich lang ist und kein Branchenbegriff des Satzes verloren geht.
      */
+    private val KUERZEL = Regex("(?<![\\p{L}\\p{N}_])[A-ZÄÖÜ]{2,}(?![\\p{L}\\p{N}_])")
+
+    /** Abkürzungen, die nur die freie Erkennung schreibt und die kein Branchenbegriff sind („Them Sitzung“ → „TM-Sitzung“). */
+    fun neueKuerzel(korr: String, frei: String, domain: List<String>): Set<String> =
+        KUERZEL.findAll(frei).map { it.value }.toSet() - KUERZEL.findAll(korr).map { it.value }.toSet() - domain.toSet()
+
     fun waehleDrift(korr: String, frei: String, domain: List<String>): Boolean {
-        if (frei.isBlank() || englisch(frei) >= englisch(korr)) return false
+        if (frei.isBlank() || englisch(frei) >= englisch(korr) || neueKuerzel(korr, frei, domain).isNotEmpty()) return false
         val nw = WORD.findAll(frei).count(); val np = WORD.findAll(korr).count()
         if (nw == 0 || nw < np / 2 - 1 || nw > 2 * np + 3) return false
         return domain.filter { gefunden(it, korr) }.all { gefunden(it, frei) }

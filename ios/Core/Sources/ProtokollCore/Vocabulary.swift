@@ -374,11 +374,10 @@ public enum Vocabulary {
         return out
     }
 
-    /// Kann `term` ein Name sein (Großbuchstabe vorn, sonst auch Kleinbuchstaben; nicht „GMAV“)?
-    static func nameLike(_ term: String) -> Bool {
-        guard let f = term.first, f.isUppercase else { return false }
-        return term.contains { $0.isLowercase }
-    }
+    static let namePart = Re("[A-ZÄÖÜ][a-zäöüß]")
+
+    /// Kann `term` ein Name sein (ein Wortteil groß-klein wie „Graf“, „de Vries“, „McDonald“; nicht „GMAV“)?
+    static func nameLike(_ term: String) -> Bool { namePart.matches(term) }
 
     static func correctFirst(_ text: String, _ own: [String], _ domain: [String]) -> String {
         if text.pstrip.isEmpty || (own.isEmpty && domain.isEmpty) { return text }
