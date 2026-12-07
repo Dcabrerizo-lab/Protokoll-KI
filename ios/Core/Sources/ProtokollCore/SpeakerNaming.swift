@@ -187,24 +187,33 @@ public enum SpeakerNaming {
             if t.hasSuffix("n") { t.removeLast() }
             return "\(t == "Doktor" ? "Dr." : t) \(key)"
         }
-        var holders: [String: Int] = [:]
-        for spk in scoreOrder { for (k, _) in score[spk] ?? [] { holders[k, default: 0] += 1 } }
-        var candidates: [(Int, String, Int)] = []
-        for spk in scoreOrder {
-            let sorted = (score[spk] ?? []).enumerated().sorted { a, b in
-                a.element.1 != b.element.1 ? a.element.1 > b.element.1 : a.offset < b.offset
-            }.map { $0.element }
-            guard let best = sorted.first else { continue }
-            let second = sorted.count > 1 ? sorted[1].1 : 0
-            if best.1 >= (holders[best.0] == 1 ? 1 : 2) && best.1 >= 2 * second { candidates.append((spk, best.0, best.1)) }
-        }
-        candidates.sort { a, b in a.2 != b.2 ? a.2 > b.2 : a.0 < b.0 }
+        // Mehrere Runden: ist ein Name vergeben, zählen seine Hinweise bei den übrigen Stimmen nicht mehr
         var out: [Int: String] = [:]
         var used = Set<String>()
-        for (spk, key, _) in candidates {
-            if out[spk] != nil || used.contains(key) { continue }
-            out[spk] = display(key)
-            used.insert(key)
+        while true {
+            let restOrder = scoreOrder.filter { out[$0] == nil }
+            var rest: [Int: [(String, Int)]] = [:]
+            for spk in restOrder { rest[spk] = (score[spk] ?? []).filter { !used.contains($0.0) } }
+            var holders: [String: Int] = [:]
+            for spk in restOrder { for (k, _) in rest[spk] ?? [] { holders[k, default: 0] += 1 } }
+            var candidates: [(Int, String, Int)] = []
+            for spk in restOrder {
+                let sorted = (rest[spk] ?? []).enumerated().sorted { a, b in
+                    a.element.1 != b.element.1 ? a.element.1 > b.element.1 : a.offset < b.offset
+                }.map { $0.element }
+                guard let best = sorted.first else { continue }
+                let second = sorted.count > 1 ? sorted[1].1 : 0
+                if best.1 >= (holders[best.0] == 1 ? 1 : 2) && best.1 >= 2 * second { candidates.append((spk, best.0, best.1)) }
+            }
+            candidates.sort { a, b in a.2 != b.2 ? a.2 > b.2 : a.0 < b.0 }
+            var added = false
+            for (spk, key, _) in candidates {
+                if out[spk] != nil || used.contains(key) { continue }
+                out[spk] = display(key)
+                used.insert(key)
+                added = true
+            }
+            if !added { break }
         }
         let restNames = knownKeys.filter { !used.contains($0) }
         let restSpk = Set(segments.map { $0.speakerId }).subtracting(out.keys).sorted()
