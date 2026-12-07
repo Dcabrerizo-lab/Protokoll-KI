@@ -105,7 +105,7 @@ TEMPLATE_RULES = {
 SUMMARY_PROMPT = """Erstelle aus dem Material am Ende ein professionelles Ergebnisprotokoll als JSON:
 - "zusammenfassung": 3 bis 5 Sätze, worum es ging und was herauskam (ohne Quellenangabe).
 - "themen": die besprochenen Themen in zeitlicher Reihenfolge. Je Thema ein kurzer "titel" und 2 bis 6 "punkte" mit Ergebnissen, Argumenten und Zahlen (vollständige, knappe Sätze).
-- "beschluesse": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu "aufgaben". Leere Liste, wenn keine.
+- "beschluesse": Entscheidungen, die die Runde getroffen hat, und jede Abstimmung mit ihrem Ergebnis (angenommen/abgelehnt). Auch Entscheidungen gegen etwas ("führen wir derzeit nicht ein", "keine neuen Laptops") sind Beschlüsse. Reine Aufgabenverteilungen gehören NICHT hierher, sondern zu "aufgaben". Leere Liste, wenn keine.
 - "offene_punkte": ungeklärte Fragen und vertagte Themen. Leere Liste, wenn keine.
 - "aufgaben", "erledigte_aufgaben", "sensible_daten": siehe Regeln.
 
