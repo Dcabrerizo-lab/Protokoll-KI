@@ -385,7 +385,7 @@ def test_server_job_with_versions(tmp_path, monkeypatch):
     # Reihenfolge: Protokoll, Nachprüfung der Aufgaben (Hausserver), Gegenprüfung, dann Fassungen
     assert "Ergebnisprotokoll als JSON" in prompts[0] and "in der Liste aber FEHLEN" in prompts[1]
     assert "Prüfe jeden Punkt" in prompts[2]
-    assert order == [("fassungen", 2)]
+    assert order == [("fassungen", 3)]
 
 
 # ------------------------------------------------------------------ Fachsystem-Entwürfe (Pflege, Hilfeplan, Arztbrief, Übergabe)
