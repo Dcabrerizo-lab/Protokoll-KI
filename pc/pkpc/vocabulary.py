@@ -398,6 +398,11 @@ def correct(text: str, own: list[str], domain: list[str] | None = None, second: 
 _AFTER_TITLE = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?$")
 
 
+def _name_like(term: str) -> bool:
+    """Kann [term] ein Name sein (Großbuchstabe vorn, sonst auch Kleinbuchstaben; nicht „GMAV“)?"""
+    return term[:1].isupper() and any(c.islower() for c in term)
+
+
 def _correct(text: str, own: list[str], domain: list[str]) -> str:
     if not text.strip() or (not own and not domain):
         return text
@@ -405,6 +410,9 @@ def _correct(text: str, own: list[str], domain: list[str]) -> str:
     own_entries = _entries(own, False)
     own_norms = {e.norm for e in own_entries}
     entries = own_entries + [e for e in _entries(domain, True) if e.norm not in own_norms]
+    # nach „Frau/Herr“ nur Namen einsetzen: kein Fachbegriff, auch nicht aus dem eigenen Wörterbuch („GMAV“)
+    domain_norms = {norm(t) for t in domain}
+    no_name = {id(e) for e in entries if e.domain or e.norm in domain_norms or not _name_like(e.term)}
     entries.sort(key=lambda e: -e.words)   # stabil: eigene Begriffe vor Branchenbegriffen
     if not entries:
         return src
@@ -457,7 +465,7 @@ def _correct(text: str, own: list[str], domain: list[str]) -> str:
         titled = bool(_AFTER_TITLE.search(src, max(0, tokens[i].start() - 16), tokens[i].start()))
         for p in sorted(pairs):
             e = entries[p // 4]
-            if titled and e.domain:   # nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau Gmav“ ≠ GMAV)
+            if titled and id(e) in no_name:   # nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau Gmav“ ≠ GMAV)
                 continue
             w = e.words + p % 4
             s = span(i, w)
@@ -478,7 +486,8 @@ def _correct(text: str, own: list[str], domain: list[str]) -> str:
         else:
             i += 1
     out.append(src[pos:])
-    return _addressed_names(_garbled_address("".join(out), own_entries), own_entries, known)
+    names = [e for e in own_entries if id(e) not in no_name]
+    return _addressed_names(_garbled_address("".join(out), names), names, known)
 
 
 _GARBLED = re.compile(r"(?<![^\W\d_])(Rau|Fau|Frao|Hehr|Her)([^\W\d_A-ZÄÖÜ]*)(?:\s+([^\W\d_](?:[^\W\d_]|-)*))?(?![^\W\d_])")
@@ -559,7 +568,7 @@ def name_for(heard: str, names: list[str]) -> str | None:
     n = norm(heard)
     if len(n) < 2:
         return None
-    single = [x.strip() for x in names if " " not in x.strip() and x.strip()[:1].isupper()]
+    single = [x.strip() for x in names if " " not in x.strip() and _name_like(x.strip())]
     for x in single:
         if norm(x) == n:
             return x
