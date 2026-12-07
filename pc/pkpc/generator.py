@@ -455,6 +455,7 @@ class ProtocolGenerator:
         sens = [s for r in raws for s in parse_sensitive(r, participants)]
         if template_of(base).concerns_clients:
             sens += addressed_clients(segments, final_tasks)
+        final_tasks = client_owners(final_tasks, sens, segments, name_of, invited)
         progress(1.0, "Fertig")
         return Result(summary, final_tasks, completed,
                       {t.task_id: done_keys.get(t.key, -1) for t in completed},
@@ -491,6 +492,40 @@ def _distinct_ci(items: list[str]) -> list[str]:
 ADDRESS = re.compile(r"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})")
 GENERIC = re.compile(r"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$",
                      re.IGNORECASE)
+
+
+_ANGESPROCHEN = re.compile(r"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$")
+_ZUSAGE = re.compile(r"\b(mache? ich|übernehme ich|erledige ich|kümmere mich|wird gemacht|verstanden)\b", re.I)
+
+
+def client_owners(tasks: list[TaskItem], sensitive: list[str], segments: list[Segment], name_of,
+                  invited: list[str]) -> list[TaskItem]:
+    """Klientin/Bewohner als Verantwortliche (Modelle verwechseln Fall und Zuständige, „Vitalzeichen von Frau Wagner
+    kontrollieren – Frau Wagner“): zusagende andere Stimme direkt danach, sonst „offen“ (wie ProtocolGenerator.kt)."""
+    staff = {w for n in list(invited) + [name_of(g.speaker_id) for g in segments]
+             for w in n.lower().split() if len(w) >= 3 and w not in ("frau", "herr", "person")}
+    # direkt Angesprochene („Frau Sommer, …“, „…, Herr Vogt?“) gehören zur Runde
+    staff |= {(m.group(1) or m.group(2)).lower() for g in segments for m in _ANGESPROCHEN.finditer(g.text)}
+    clients = {w for t in sensitive for w in t.lower().split() if len(w) >= 3 and w not in staff
+               and w not in ("frau", "herr", "herrn")}
+    out = []
+    for t in tasks:
+        sur = t.owner.strip().split()[-1].lower() if t.owner.strip() else ""
+        # nur wenn die Aufgabe selbst von dieser Person handelt („Vitalzeichen von Frau Wagner kontrollieren“);
+        # „Frau Meier ruft beim Amt an“ → „Beim Amt anrufen – Frau Meier“ bleibt
+        if GENERIC.match(t.owner.strip()) or sur not in clients or sur not in t.text.lower():
+            out.append(t)
+            continue
+        owner = "offen"
+        if 0 <= t.ref < len(segments):
+            spk = segments[t.ref].speaker_id
+            for g in segments[t.ref + 1:t.ref + 3]:
+                if g.speaker_id != spk:
+                    if _ZUSAGE.search(g.text):
+                        owner = name_of(g.speaker_id)
+                    break
+        out.append(replace(t, owner=owner))
+    return out
 
 
 def addressed_clients(segments: list[Segment], tasks: list[TaskItem]) -> list[str]:
