@@ -783,6 +783,10 @@ class Processor:
             self.lib.update(mid, lambda x: x.copy(language=lang))
         # Fachwortschatz und Fachkorrektur nur für deutsche Besprechungen
         vocab, domain = (self.vocab(mid), self.domain(mid)) if lang == "de" and not mixed else ([], [])
+        # gemerkte Hörfehler aus dem eigenen Wörterbuch zuerst („Digitalzeichen → Vitalzeichen“)
+        fx = self.fixes(mid)
+        if fx:
+            raw = [type(g)(g.speaker_id, g.start, g.end, vocabulary.apply_fixes(g.text, fx)) for g in raw]
         segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
             if vocab or domain else raw
         if lang == "en":   # buchstabierte Anrede, verhörte Namen nach Anrede (Teilnehmer/Wörterbuch)
@@ -804,6 +808,8 @@ class Processor:
             timing["fach"] = info
             if self.cancelled.is_set():
                 return
+            if fx:   # die Fach-Prüfung arbeitet mit den Wörtern der Erkennung: gemerkte Hörfehler danach erneut
+                segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.apply_fixes(g.text, fx)) for g in segs]
         if lang == "de" and not mixed and segs:
             # Namen einheitlich schreiben, auch ohne Teilnehmerliste (namen.py)
             from . import namen
@@ -996,6 +1002,10 @@ class Processor:
         for a, b in res.beispiele:
             log.info("Fachbegriffe: „%s“ → „%s“", a, b)
         return res.segments, res.info()
+
+    def fixes(self, mid: str) -> list[tuple[str, str]]:
+        ex = self.lib.extra.get(mid, {})
+        return vocabulary.fixes(list(ex.get("vocabulary") or []) + self.settings.value.vocabulary)
 
     def vocab(self, mid: str) -> list[str]:
         ex = self.lib.extra.get(mid, {})

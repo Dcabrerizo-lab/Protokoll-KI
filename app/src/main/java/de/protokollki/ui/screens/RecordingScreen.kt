@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
@@ -439,6 +440,7 @@ fun RecordingScreen(
                 }
 
                 if (rec.phoneCall) PhoneModeBanner(rec.callOnDevice)
+                else if (rec.tooQuiet && !rec.paused) QuietBanner()
                 // Markieren (lang drücken: mit Notiz), Notiz und Foto zur aktuellen Stelle
                 // FlowRow: bei großer Schrift auf schmalen Handys lag „Foto“ sonst außerhalb des Bildes
                 androidx.compose.foundation.layout.FlowRow(
@@ -766,6 +768,28 @@ private fun PhoneModeBanner(callOnDevice: Boolean) {
         Text(
             if (callOnDevice) tr("Auf diesem Handy läuft ein Anruf: Android lässt dabei keine Aufnahme zu. Bitte das Gespräch auf einem anderen Gerät über Lautsprecher führen oder die Anrufaufnahme der Telefon-App importieren.")
             else tr("Telefonat (Lautsprecher): Gespräch auf einem anderen Gerät laut stellen und dieses Handy daneben legen."),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White,
+        )
+    }
+}
+
+/** Sprache dauerhaft sehr leise (QuietDetector): Handy näher legen. Verschwindet von selbst, sobald es lauter ist. */
+@Composable
+private fun QuietBanner() {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFB45309).copy(alpha = 0.85f))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("quietBanner"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.AutoMirrored.Filled.VolumeDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            tr("Die Aufnahme ist sehr leise. Bitte das Handy näher an die Sprechenden legen."),
             style = MaterialTheme.typography.bodySmall,
             color = Color.White,
         )

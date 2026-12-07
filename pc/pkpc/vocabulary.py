@@ -97,10 +97,32 @@ def participant_terms(names: list[str]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+# Gemerkter Hörfehler im eigenen Wörterbuch: „Digitalzeichen → Vitalzeichen“ (aus „Ersetzen“ in der App)
+_FIX = re.compile(r"^\s*(\S.*?)\s*(?:→|->)\s*(\S.*?)\s*$")
+
+
+def fixes(terms: list[str]) -> list[tuple[str, str]]:
+    """Gemerkte Hörfehler (falsch, richtig) aus dem eigenen Wörterbuch (wie Vocabulary.fixes in der App)."""
+    out = []
+    for t in terms:
+        m = _FIX.match(t)
+        if m and m.group(1).lower() != m.group(2).lower() and len(m.group(1)) >= 3:
+            out.append((m.group(1), m.group(2)))
+    return out
+
+
+def apply_fixes(text: str, pairs: list[tuple[str, str]]) -> str:
+    """Gemerkte Hörfehler als ganze Wörter ersetzen (Groß-/Kleinschreibung egal)."""
+    for wrong, right in pairs:
+        text = re.sub(rf"(?<![\w]){re.escape(wrong)}(?![\w])", lambda _m, r=right: r, text, flags=re.IGNORECASE)
+    return text
+
+
 def clean_terms(terms: list[str]) -> list[str]:
     seen, out = set(), []
     for t in terms:
-        t = t.strip()
+        m = _FIX.match(t)
+        t = (m.group(2) if m else t).strip()   # gemerkter Hörfehler: nur die richtige Schreibweise ist ein Begriff
         if len(t) >= 2 and t.lower() not in seen:
             seen.add(t.lower())
             out.append(t)

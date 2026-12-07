@@ -521,7 +521,8 @@ class ProcessingService : LifecycleService() {
         val protocolLang = de.protokollki.engine.ProtocolLanguage.decide(lang, AppSettings.state.value.protocolOriginal)
         MeetingRepository.update(id) { it.copy(protocolLanguage = protocolLang) }
         val domain = if (lang == de.protokollki.engine.Lang.DE) domainDe else emptyList()
-        val snapped = correctTranscript(raw, lang, vocab, domain)
+        val fixes = de.protokollki.engine.Vocabulary.fixes()
+        val snapped = correctTranscript(de.protokollki.engine.Vocabulary.applyFixes(raw, fixes), lang, vocab, domain)
         // Fachbegriffe genauer: unsichere Stellen akustisch nachprüfen (Fehler: Text bleibt wie korrigiert)
         val checkedSegs = if (fach == null || lang != de.protokollki.engine.Lang.DE || mixed != null || transcriber.lastWords.isEmpty()) snapped else runCatching {
             progress(id, MeetingStatus.TRANSCRIBING, 0.99f, "Prüfe Fachbegriffe …")
@@ -542,7 +543,9 @@ class ProcessingService : LifecycleService() {
             de.protokollki.engine.Timing.report("fach_nachpruefung", "übersprungen: keine Wortzeiten")
         if (cancelled.get()) return
         // Namen einheitlich schreiben, auch ohne Teilnehmerliste (NameCanon)
-        val segments = unifyNames(checkedSegs, lang, mixed != null, participants, vocab, learnedNames)
+        // die Fach-Prüfung arbeitet mit den Wörtern der Erkennung: gemerkte Hörfehler danach erneut
+        val segments = unifyNames(de.protokollki.engine.Vocabulary.applyFixes(checkedSegs, fixes), lang, mixed != null,
+            participants, vocab, learnedNames)
         val named = nameSpeakers(segments, speakers, participants, lang, note)
         MeetingRepository.update(id) {
             it.copy(segments = segments, speakers = named)

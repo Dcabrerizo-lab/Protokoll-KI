@@ -224,7 +224,12 @@ fun EditHost(
                 edits.apply(if (n == 1) tr("1 Stelle ersetzt.") else trf("{0} Stellen ersetzt.", n)) {
                     ManualEdit.replaceAll(it, find, repl, whole)
                 }
-                if (vocab) addToVocabulary(repl)
+                if (vocab) {
+                    // ganze Wörter: den Hörfehler selbst merken, dann wird er künftig automatisch korrigiert
+                    if (whole && find.trim().length >= 3 && !find.trim().equals(repl.trim(), ignoreCase = true) && repl.isNotBlank())
+                        addToVocabulary(de.protokollki.engine.Vocabulary.fixEntry(find, repl))
+                    else addToVocabulary(repl)
+                }
             },
         )
         EditRequest.Overview -> TextEditDialog(
@@ -509,7 +514,7 @@ private fun ReplaceDialog(
                 CheckRow(tr("Nur ganze Wörter"), whole) { whole = it }
                 CheckRow(tr("Ins Wörterbuch übernehmen"), vocab) { vocab = it }
                 Text(
-                    tr("Die neue Schreibweise wird künftig bei der Erkennung bevorzugt."),
+                    tr("Künftig wird automatisch so korrigiert."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 48.dp),
