@@ -278,10 +278,11 @@ public final class ProtocolGenerator {
             }
         }
         let completed = openTasks.filter { doneKeys[$0.key] != nil }
-        let finalTasks = ProtocolGenerator.dedupe(tasks)
+        var finalTasks = ProtocolGenerator.dedupe(tasks)
         if wantSummary { summary = MeetingContext.ensureHighlights(summary, segments, marked, finalTasks) }
         var sens = raws.flatMap { ProtocolGenerator.parseSensitive($0, participants) }
         if Templates.of(base).concernsClients { sens += ProtocolGenerator.addressedClients(segments, finalTasks) }
+        finalTasks = ProtocolGenerator.clientOwners(finalTasks, sens, segments, nameOf, [])
         _ = progress(1, "Fertig")
         var refs: [String: Int] = [:]
         for t in completed { refs[t.taskId] = doneKeys[t.key] ?? -1 }
@@ -311,6 +312,43 @@ public final class ProtocolGenerator {
 
     static let address = Re(#"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})"#)
     static let generic = Re(#"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$"#, ignoreCase: true)
+
+    static let angesprochen = Re(#"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$"#)
+    static let zusage = Re(#"\b(mache? ich|übernehme ich|erledige ich|kümmere mich|wird gemacht|verstanden)\b"#, ignoreCase: true)
+
+    /// Klientin/Bewohner als Verantwortliche („Vitalzeichen von Frau Wagner kontrollieren – Frau Wagner“): zusagende
+    /// andere Stimme direkt danach, sonst „offen“ (wie client_owners in pkpc.generator).
+    public static func clientOwners(_ tasks: [TaskItem], _ sensitive: [String], _ segments: [Segment],
+                                    _ nameOf: (Int) -> String, _ invited: [String]) -> [TaskItem] {
+        var staff = Set<String>()
+        for n in invited + segments.map({ nameOf($0.speakerId) }) {
+            for w in n.lowercased().psplitSpace() where w.count >= 3 && !["frau", "herr", "person"].contains(w) { staff.insert(w) }
+        }
+        for g in segments {
+            for m in angesprochen.finditer(g.text) { staff.insert((m.group(1) ?? m.group(2) ?? "").lowercased()) }
+        }
+        var clients = Set<String>()
+        for t in sensitive {
+            for w in t.lowercased().psplitSpace() where w.count >= 3 && !staff.contains(w) && !["frau", "herr", "herrn"].contains(w) {
+                clients.insert(w)
+            }
+        }
+        return tasks.map { t in
+            let sur = t.owner.pstrip.isEmpty ? "" : (t.owner.pstrip.psplitSpace().last ?? "").lowercased()
+            if generic.matches(t.owner.pstrip) || !clients.contains(sur) || !t.text.lowercased().contains(sur) { return t }
+            var owner = "offen"
+            if (0..<segments.count).contains(t.ref) {
+                let spk = segments[t.ref].speakerId
+                for g in segments[(t.ref + 1)..<min(t.ref + 3, segments.count)] where g.speakerId != spk {
+                    if zusage.matches(g.text) { owner = nameOf(g.speakerId) }
+                    break
+                }
+            }
+            var u = t
+            u.owner = owner
+            return u
+        }
+    }
 
     public static func addressedClients(_ segments: [Segment], _ tasks: [TaskItem]) -> [String] {
         var staff = Set<String>()
