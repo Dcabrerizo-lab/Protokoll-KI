@@ -614,6 +614,75 @@
   "segments": [
    [
     0,
+    "Er hat heute Fieber."
+   ],
+   [
+    1,
+    "Soll ich messen?"
+   ],
+   [
+    0,
+    "Ja, um sechzehn Uhr."
+   ],
+   [
+    1,
+    "Alles klar, danke für die Übergabe von Peters."
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Peters hier, kurz zur Übergabe."
+   ],
+   [
+    1,
+    "Gut."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Quast hat heute frei."
+   ],
+   [
+    1,
+    "Und Frau Peters?"
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Drittes Thema. Frau Rührig, bitte."
    ],
    [

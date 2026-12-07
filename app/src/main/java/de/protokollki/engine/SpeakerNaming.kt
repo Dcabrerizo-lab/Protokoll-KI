@@ -164,6 +164,11 @@ object SpeakerNaming {
             // Namen von der Teilnehmerliste ohne Titel als Anrede am Satzanfang/-ende
             for (key in known.keys) {
                 val k = Regex.escape(key)
+                // wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
+                val nAll = Regex("$B$k(?![$L])").findAll(text).count()
+                val nSelf = Regex("(?:$SELBST)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)?(?:[A-ZÄÖÜ][a-zäöüß]+\\s+)?$k(?![$L])|$B$k\\s+hier(?![$L])")
+                    .findAll(text).count()
+                if (nAll > nSelf) say(key, spk)
                 if (Regex("(^[^$L]*$k,|,\\s*$k\\s*[?!.]?\\s*$|$OHNE_TITEL$B$k,\\s*$FRAGE)").containsMatchIn(text)) {
                     say(key, spk)
                     nextOther(i, spk)?.let { vote(it.speakerId, key, 1) }
@@ -231,11 +236,28 @@ object SpeakerNaming {
         }
         val restSpk = segments.map { it.speakerId }.toSet().minus(out.keys).sorted()
         if (known.size >= 2 && out.isNotEmpty() && restNames.size == 1 && restSpk.size == 1 &&
-            restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) out[restSpk[0]] = known.getValue(restNames[0])
+            restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) {
+            out[restSpk[0]] = known.getValue(restNames[0])
+        } else if (known.size == 2 && out.isEmpty() && restSpk.size == 2 && restNames.size == 2) {
+            val (a, b) = restNames
+            // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
+            // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
+            for ((x, y) in listOf(a to b, b to a)) {
+                val sx = (sayers[x] ?: emptySet<Int>()).intersect(restSpk.toSet())
+                val sy = (sayers[y] ?: emptySet<Int>()).intersect(restSpk.toSet())
+                if (sx.size == 1 && sy.intersect(sx).isEmpty() && (sy - sx).isEmpty()) {
+                    val s1 = sx.first()
+                    val s2 = restSpk.first { it != s1 }
+                    out[s1] = known.getValue(y); out[s2] = known.getValue(x)
+                    break
+                }
+            }
+        }
         return out
     }
 
     /** „… Zimmer zwei. Kraus, wie ist der Stand?“: bekannter Name ohne Titel mitten im Beitrag vor einer Frage/Bitte. */
+    private const val SELBST = "[Ii]ch bin|[Hh]ier spricht|[Nn]ame ist|[Ii]ch heiße"
     private const val OHNE_TITEL = "(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\\. )"
     private const val FRAGE = "(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![$L])"
     private val ICH = Regex("$B(?:ich|wir)(?![$L])")

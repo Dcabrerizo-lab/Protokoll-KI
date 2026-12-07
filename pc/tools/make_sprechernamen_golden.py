@@ -72,6 +72,11 @@ CASES = [
     ([(0, "Ja, bitte um sechzehn Uhr messen."), (1, "Soll ich?"), (0, "Ja."), (1, "Alles klar, Anke für die Übergabe, Frau Peters.")],
      ["Frau Peters", "Herr Quast"]),
     ([(0, "Wir sind fertig."), (1, "Gut, dann bis morgen, Frau Peters.")], []),
+    # zwei Stimmen, zwei Personen auf der Liste: wer einen Namen nennt, ist die andere Person
+    ([(0, "Er hat heute Fieber."), (1, "Soll ich messen?"), (0, "Ja, um sechzehn Uhr."),
+      (1, "Alles klar, danke für die Übergabe von Peters.")], ["Frau Peters", "Herr Quast"]),
+    ([(0, "Peters hier, kurz zur Übergabe."), (1, "Gut."), (0, "Danke.")], ["Frau Peters", "Herr Quast"]),
+    ([(0, "Herr Quast hat heute frei."), (1, "Und Frau Peters?")], ["Frau Peters", "Herr Quast"]),
     # verhörter Name außerhalb der Liste belegt den offenen Platz mit gleichem Titel, die Moderation bleibt übrig
     ([(0, "Drittes Thema. Frau Rührig, bitte."), (1, "Das Audit ist im Januar."), (0, "Danke. Herr Vogt?"),
       (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Ulrich", "Herr Vogt"]),

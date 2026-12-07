@@ -75,6 +75,7 @@ def _vocative(text: str, start: int, end: int) -> bool:
 
 
 # „… Zimmer zwei. Kraus, wie ist der Stand?“: bekannter Name ohne Titel mitten im Beitrag vor einer Frage/Bitte
+_SELBST = r"[Ii]ch bin|[Hh]ier spricht|[Nn]ame ist|[Ii]ch heiße"
 _OHNE_TITEL = r"(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\. )"
 _FRAGE = rf"(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![{_L}])"
 _ICH = re.compile(rf"{_B}(?:ich|wir)(?![{_L}])")
@@ -237,6 +238,11 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
                 vote(prv.speaker_id, key, 1)
         for key in known:
             k = re.escape(key)
+            # wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
+            n_all = len(re.findall(rf"{_B}{k}(?![{_L}])", text))
+            n_self = len(re.findall(rf"(?:{_SELBST})\s+(?:(?:Frau|Herr|Dr\.)\s+)?(?:[A-ZÄÖÜ][a-zäöüß]+\s+)?{k}(?![{_L}])|{_B}{k}\s+hier(?![{_L}])", text))
+            if n_all > n_self:
+                say(key, spk)
             if re.search(rf"(^[^{_L}]*{k},|,\s*{k}\s*[?!.]?\s*$|{_OHNE_TITEL}{_B}{k},\s*{_FRAGE})", text):
                 say(key, spk)
                 nxt = next_other(i, spk)
@@ -317,6 +323,18 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
     if len(known) >= 2 and out and len(rest_names) == 1 and len(rest_spk) == 1 \
             and rest_spk[0] not in sayers.get(rest_names[0], set()):
         out[rest_spk[0]] = known[rest_names[0]]
+    # genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt („Danke für die
+    # Übergabe, (Frau) Peters“), ist die andere Person
+    elif len(known) == 2 and not out and len(rest_spk) == 2 and len(rest_names) == 2:
+        a, b = rest_names
+        for x, y in ((a, b), (b, a)):
+            sx = sayers.get(x, set()) & set(rest_spk)
+            sy = sayers.get(y, set()) & set(rest_spk)
+            if len(sx) == 1 and not (sy & sx) and not (sy - sx):
+                s1 = next(iter(sx))
+                s2 = next(s for s in rest_spk if s != s1)
+                out[s1], out[s2] = known[y], known[x]
+                break
     return out
 
 
