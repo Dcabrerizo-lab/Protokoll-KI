@@ -643,7 +643,11 @@ class ProcessingService : LifecycleService() {
                     rawResult.sensitiveTerms)
                 if (f.changed > 0) de.protokollki.engine.Timing.report("namen_protokoll", "${f.changed} korrigiert")
                 rawResult.copy(summary = f.summary, tasks = f.tasks, sensitiveTerms = f.sensitive)
-            }.getOrDefault(rawResult)
+            }.getOrDefault(rawResult).let { r ->
+                // nächster Termin aus dem Gespräch, falls im Protokoll vergessen (NextMeeting)
+                if (lang != de.protokollki.engine.Lang.DE || meeting.isNote) r
+                else r.copy(summary = de.protokollki.engine.NextMeeting.complete(r.summary, meeting.segments.map { it.text }))
+            }
             // Erledigte Aufgaben in den Ursprungs-Besprechungen abhaken
             val dateText = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
                 .format(java.util.Date(meeting.createdAt))

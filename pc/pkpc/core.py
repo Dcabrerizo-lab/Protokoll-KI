@@ -1088,6 +1088,9 @@ class Processor:
             if n_fix:
                 log.info("Namen im Protokoll korrigiert %s: %d", mid, n_fix)
                 res = dataclasses.replace(res, summary=summ, tasks=tks, sensitive_terms=sens)
+        if lang == "de" and not m.is_note:   # nächster Termin aus dem Gespräch, falls im Protokoll vergessen
+            from . import termin
+            res = dataclasses.replace(res, summary=termin.ergaenze(res.summary, [g.text for g in m.segments]))
         date_text = datetime.fromtimestamp(m.created_at / 1000).strftime("%d.%m.%Y")
         done_ids = {t.task_id for t in res.completed}
         for t in res.completed:
