@@ -433,9 +433,21 @@ def englisch(text: str) -> int:
     return sum(1 for w in _EN_WORT.findall(text) if w.lower() in ENGLISCH)
 
 
+_NACH_TITEL = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?([^\W\d_][\w-]*)")
+
+
+def titel_begriffe(text: str, domain: list[str]) -> set[str]:
+    """Branchenbegriffe direkt nach „Frau/Herr“: dort steht ein Name. Whisper schreibt mit der Begriffsliste im
+    Prompt sonst z. B. „Frau GMAV“ statt „Frau Graf“."""
+    keys = {key(t) for t in domain}
+    return {key(m.group(1)) for m in _NACH_TITEL.finditer(text)} & keys
+
+
 def waehle_drift(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
     """Englisch-Ausrutscher: Whisper gewinnt, wenn es weniger englische Wörter hat und kein Branchenbegriff
     verloren geht (sonst die Regel [waehle])."""
+    if whisper.strip() and titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain):
+        return parakeet, False
     if not whisper.strip() or englisch(whisper) >= englisch(parakeet):
         return waehle(parakeet, whisper, domain)
     tw = {t for t in domain if gefunden(t, whisper)}
@@ -451,7 +463,7 @@ def waehle(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
     nur, wenn Whisper jeden Parakeet-Begriff enthält oder zu einem längeren Begriff erweitert
     („Dekubitus Risiko“ → „Dekubitusrisiko“) und dazu einen neuen hat. Beide Texte sind schon korrigiert.
     Ergebnis: (Text, Whisper gewählt)."""
-    if not whisper.strip():
+    if not whisper.strip() or titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain):
         return parakeet, False
     tp = {t for t in domain if gefunden(t, parakeet)}
     tw = {t for t in domain if gefunden(t, whisper)}
