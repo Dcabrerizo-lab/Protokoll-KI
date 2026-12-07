@@ -82,6 +82,12 @@ final class Pipeline: @unchecked Sendable {
         do {
             let d = try Diarizer(segmentation: seg, embedding: emb, speakers: inp.meeting.expectedSpeakers)
             turns = d.process(Align.normalize(samples)) { f in progress(0.25 * f, "Erkenne Sprecher …", nil); return !self.isCancelled }
+            // Teilnehmerliste als Obergrenze: mehr Stimmen als Teilnehmende sind meist im Lärm/Hall getrennte Stimmen
+            let nList = inp.meeting.participants.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
+            if inp.meeting.expectedSpeakers <= 0 && nList >= 2 && Set(turns.map { $0.speaker }).count > nList && !isCancelled {
+                let d2 = try Diarizer(segmentation: seg, embedding: emb, speakers: nList)
+                turns = d2.process(Align.normalize(samples)) { f in progress(0.25 * f, "Erkenne Sprecher …", nil); return !self.isCancelled }
+            }
         }
         if isCancelled { throw LlmError.cancelled }
         let chunks = Align.planChunks(turns, samples)

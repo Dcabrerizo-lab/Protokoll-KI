@@ -718,9 +718,17 @@ class Processor:
                 # Sprachnotiz: ein Sprecher, keine Sprechererkennung (wie ProcessingService.kt)
                 turns = []
             else:
-                turns = tr.diarize(samples, m.expected_speakers,
-                                   lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
-                                              not self.cancelled.is_set())[1])
+                def dprog(f: float) -> bool:
+                    self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …")
+                    return not self.cancelled.is_set()
+                turns = tr.diarize(samples, m.expected_speakers, dprog)
+                # Teilnehmerliste als Obergrenze: mehr Stimmen als Teilnehmende sind meist im Lärm/Hall getrennte
+                # Stimmen (wie ProcessingService.kt / Pipeline.swift)
+                n_list = len([p for p in m.participants if p.strip()])
+                if m.expected_speakers <= 0 and n_list >= 2 and len({t.speaker for t in turns}) > n_list \
+                        and not self.cancelled.is_set():
+                    log.info("Mehr Stimmen als Teilnehmende %s: neu mit %d", mid, n_list)
+                    turns = tr.diarize(samples, n_list, dprog)
             if self.cancelled.is_set():
                 return
             chunks = tr.plan_chunks(turns, samples)
