@@ -1111,6 +1111,10 @@
 [
 "Zeugnisverweigerungsrecht",
 0.731
+],
+[
+"Brandschutzbegehung",
+0.671
 ]
 ]
 },
@@ -1121,17 +1125,6 @@
 "cands": [
 [
 "Folgeantrag",
-0.667
-]
-]
-},
-{
-"start": 59,
-"end": 67,
-"win": "Wohngeld",
-"cands": [
-[
-"Wohngruppe",
 0.667
 ]
 ]
@@ -1699,10 +1692,6 @@
 [
 "Beratungsschein",
 0.712
-],
-[
-"Merkzeichen",
-0.632
 ]
 ]
 },
@@ -1712,19 +1701,16 @@
 "win": "Frauenbeauftragte",
 "cands": [
 [
+"Brandschutzbeauftragte",
+0.76
+],
+[
+"Hygienebeauftragte",
+0.743
+],
+[
 "Rahmenvertrag",
 0.671
-]
-]
-},
-{
-"start": 90,
-"end": 97,
-"win": "gewählt",
-"cands": [
-[
-"Gewaltschutz",
-0.633
 ]
 ]
 }
@@ -1935,6 +1921,10 @@
 "cands": [
 [
 "Nachtbereitschaften",
+0.665
+],
+[
+"Einrichtungsleitung",
 0.665
 ],
 [
