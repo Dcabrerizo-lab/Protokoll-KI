@@ -283,6 +283,7 @@ public final class ProtocolGenerator {
         var sens = raws.flatMap { ProtocolGenerator.parseSensitive($0, participants) }
         if Templates.of(base).concernsClients { sens += ProtocolGenerator.addressedClients(segments, finalTasks) }
         finalTasks = ProtocolGenerator.clientOwners(finalTasks, sens, segments, nameOf, [])
+        summary = ProtocolGenerator.ohneAufgabenBeschluesse(summary, finalTasks)
         _ = progress(1, "Fertig")
         var refs: [String: Int] = [:]
         for t in completed { refs[t.taskId] = doneKeys[t.key] ?? -1 }
@@ -547,6 +548,33 @@ public final class ProtocolGenerator {
     }
 
     static let nonWordKey = Re("[^a-zäöüß0-9 ]")
+
+    static let langesNomen = Re(#"(?<![^\W\d_])[A-ZÄÖÜ][a-zäöüß]{7,}"#)
+
+    /// Beschluss, der nur eine erfasste Aufgabe wiederholt: steht schon bei den Aufgaben (wie pkpc.generator).
+    public static func ohneAufgabenBeschluesse(_ summary: Summary, _ tasks: [TaskItem]) -> Summary {
+        if summary.decisions.isEmpty || tasks.isEmpty { return summary }
+        var keep: [String] = [], refs: [Int] = []
+        for (i, d) in summary.decisions.enumerated() {
+            let low = d.lowercased()
+            let nouns = Set(langesNomen.findall(d).map { String($0.lowercased().prefix(8)) })
+            let dup = !low.contains("abstimmung") && tasks.contains { t in
+                let parts = t.owner.pstrip.split(whereSeparator: { $0.isWhitespace })
+                guard let lastSub = parts.last else { return false }
+                let last = String(lastSub).lowercased()
+                if generic.matches(t.owner.pstrip) || last.count < 3 { return false }
+                let esc = NSRegularExpression.escapedPattern(for: last)
+                guard Re("(?<![^\\W\\d_])\(esc)(?![^\\W\\d_])").matches(low) else { return false }
+                return !nouns.isDisjoint(with: Set(langesNomen.findall(t.text).map { String($0.lowercased().prefix(8)) }))
+            }
+            if !dup { keep.append(d); refs.append(i < summary.decisionRefs.count ? summary.decisionRefs[i] : -1) }
+        }
+        if keep.count == summary.decisions.count { return summary }
+        var out = summary
+        out.decisions = keep
+        out.decisionRefs = refs
+        return out
+    }
 
     public static func dedupe(_ tasks: [TaskItem]) -> [TaskItem] {
         func key(_ t: TaskItem) -> Set<String> {

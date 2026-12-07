@@ -66,3 +66,13 @@ def test_dedupe_gleiche_person_und_frist():
     c = TaskItem("die beiden Angebote für einen gebrauchten Sitzer übermitteln", "Frau Albers", "Di., 08.12.2026")
     assert len(g.dedupe([a, b])) == 1 and len(g.dedupe([a, c])) == 2
     assert g.split_ref("Wird beschlossen. [3].", 10) == ("Wird beschlossen.", 3)
+
+
+def test_beschluss_der_nur_aufgabe_wiederholt():
+    s = Summary("x", [], ["Der Bus wird nicht repariert.",
+                         "Herr Brandt sendet die beiden Angebote bis morgen an Frau Albers.",
+                         "Herr Brandt wird Kassenwart – Abstimmung: 5 Ja, angenommen."], [], [1, 2, 3], [])
+    t = [TaskItem("Zwei Angebote übermitteln", "Herr Brandt", "x"), TaskItem("Kassenwart-Übergabe", "Herr Brandt", "y")]
+    r = g.ohne_aufgaben_beschluesse(s, t)
+    assert r.decisions == ["Der Bus wird nicht repariert.", "Herr Brandt wird Kassenwart – Abstimmung: 5 Ja, angenommen."]
+    assert r.decision_refs == [1, 3]

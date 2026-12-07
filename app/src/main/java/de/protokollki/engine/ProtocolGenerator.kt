@@ -375,6 +375,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             else t
         }
         progress.update(1f, "Fertig")
+        summary = ohneAufgabenBeschluesse(summary, ownedTasks)
         return Result(summary, ownedTasks, completed,
             completed.associate { it.taskId to (doneKeys[it.key] ?: -1) }, sensitive)
     }
@@ -1054,6 +1055,27 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
         }
 
         /** Entfernt doppelte Aufgaben (gleicher Kern-Text). */
+        private val LANGES_NOMEN = Regex("(?<![\\p{L}])[A-ZÄÖÜ][a-zäöüß]{7,}")
+
+        /** Beschluss, der nur eine erfasste Aufgabe wiederholt („Herr Brandt sendet die Angebote bis morgen“ neben der
+         *  Aufgabe „Angebote übermitteln – Herr Brandt“): steht schon bei den Aufgaben (Abstimmungen bleiben). */
+        internal fun ohneAufgabenBeschluesse(summary: Summary, tasks: List<TaskItem>): Summary {
+            if (summary.decisions.isEmpty() || tasks.isEmpty()) return summary
+            val keep = mutableListOf<String>(); val refs = mutableListOf<Int>()
+            summary.decisions.forEachIndexed { i, d ->
+                val low = d.lowercase()
+                val nouns = LANGES_NOMEN.findAll(d).map { it.value.lowercase().take(8) }.toSet()
+                val dup = "abstimmung" !in low && tasks.any { t ->
+                    val last = t.owner.trim().split(Regex("\\s+")).last().lowercase()
+                    !GENERIC.matches(t.owner.trim()) && last.length >= 3 &&
+                        Regex("(?<![\\p{L}])${Regex.escape(last)}(?![\\p{L}])").containsMatchIn(low) &&
+                        (nouns intersect LANGES_NOMEN.findAll(t.text).map { it.value.lowercase().take(8) }.toSet()).isNotEmpty()
+                }
+                if (!dup) { keep += d; refs += summary.decisionRefs.getOrElse(i) { -1 } }
+            }
+            return if (keep.size == summary.decisions.size) summary else summary.copy(decisions = keep, decisionRefs = refs)
+        }
+
         fun dedupe(tasks: List<TaskItem>): List<TaskItem> {
             fun key(t: TaskItem) = t.text.lowercase().replace(Regex("[^a-zäöüß0-9 ]"), "")
                 .split(" ").filter { it.length > 3 }.toSet()

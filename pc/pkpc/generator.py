@@ -456,6 +456,7 @@ class ProtocolGenerator:
         if template_of(base).concerns_clients:
             sens += addressed_clients(segments, final_tasks)
         final_tasks = client_owners(final_tasks, sens, segments, name_of, invited)
+        summary = ohne_aufgaben_beschluesse(summary, final_tasks)
         progress(1.0, "Fertig")
         return Result(summary, final_tasks, completed,
                       {t.task_id: done_keys.get(t.key, -1) for t in completed},
@@ -492,6 +493,31 @@ def _distinct_ci(items: list[str]) -> list[str]:
 ADDRESS = re.compile(r"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})")
 GENERIC = re.compile(r"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$",
                      re.IGNORECASE)
+
+
+_LANGES_NOMEN = re.compile(r"(?<![^\W\d_])[A-ZÄÖÜ][a-zäöüß]{7,}")
+
+
+def ohne_aufgaben_beschluesse(summary: Summary, tasks: list[TaskItem]) -> Summary:
+    """Beschluss, der nur eine erfasste Aufgabe wiederholt („Herr Brandt sendet die Angebote bis morgen“ neben der
+    Aufgabe „Angebote übermitteln – Herr Brandt“): steht schon bei den Aufgaben, nicht doppelt (Abstimmungen bleiben)."""
+    if not summary.decisions or not tasks:
+        return summary
+    keep, refs = [], []
+    for i, d in enumerate(summary.decisions):
+        low = d.lower()
+        nouns = {w.lower()[:8] for w in _LANGES_NOMEN.findall(d)}
+        dup = "abstimmung" not in low and any(
+            not GENERIC.match(t.owner.strip()) and len(t.owner.split()[-1]) >= 3
+            and re.search(rf"(?<![^\W\d_]){re.escape(t.owner.split()[-1].lower())}(?![^\W\d_])", low)
+            and nouns & {w.lower()[:8] for w in _LANGES_NOMEN.findall(t.text)}
+            for t in tasks)
+        if not dup:
+            keep.append(d)
+            refs.append(summary.decision_refs[i] if i < len(summary.decision_refs) else -1)
+    if len(keep) == len(summary.decisions):
+        return summary
+    return replace(summary, decisions=keep, decision_refs=refs)
 
 
 _ANGESPROCHEN = re.compile(r"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$")

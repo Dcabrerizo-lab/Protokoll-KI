@@ -16,3 +16,15 @@ final class ClientOwnerTests: XCTestCase {
         XCTAssertEqual(out.map { $0.owner }, ["Herr Quast", "offen", "Frau Meier"])
     }
 }
+
+final class TaskDecisionTests: XCTestCase {
+    func testBeschlussDerNurAufgabeWiederholt() {
+        let s = Summary(overview: "x", decisions: ["Der Bus wird nicht repariert.",
+                                                   "Herr Brandt sendet die beiden Angebote bis morgen an Frau Albers."],
+                        decisionRefs: [1, 2])
+        let r = ProtocolGenerator.ohneAufgabenBeschluesse(s, [TaskItem(text: "Zwei Angebote übermitteln", owner: "Herr Brandt")])
+        XCTAssertEqual(r.decisions, ["Der Bus wird nicht repariert."])
+        XCTAssertEqual(r.decisionRefs, [1])
+        XCTAssertEqual(ProtocolGenerator.splitRef("Wird beschlossen. [3].", 10).0, "Wird beschlossen.")
+    }
+}
