@@ -3,6 +3,40 @@
   "segments": [
    [
     0,
+    "Guten Morgen. Herr Thiel, bitte."
+   ],
+   [
+    2,
+    "Der Plan ist fertig."
+   ],
+   [
+    0,
+    "Danke. Frau übrig, wie ist der Stand?"
+   ],
+   [
+    1,
+    "Die Prüfung ist im Februar."
+   ],
+   [
+    0,
+    "Gut, dann machen wir das so."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Ulrich",
+   "Herr Thiel"
+  ],
+  "out": {
+   "0": "Herr Richter",
+   "1": "Frau Ulrich",
+   "2": "Herr Thiel"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Guten Morgen, mein Name ist Anna Becker, ich leite heute die Runde."
    ],
    [

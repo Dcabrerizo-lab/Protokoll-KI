@@ -15,6 +15,10 @@ from pkpc.model import Segment  # noqa: E402
 OUT = Path(__file__).resolve().parents[2] / "app/src/test/resources/sprechernamen_paritaet.json"
 
 CASES = [
+    # verhörte Anrede in Kleinschrift („Frau übrig“ = Frau Ulrich): wer sie ausspricht, ist die andere Person
+    ([(0, "Guten Morgen. Herr Thiel, bitte."), (2, "Der Plan ist fertig."), (0, "Danke. Frau übrig, wie ist der Stand?"),
+      (1, "Die Prüfung ist im Februar."), (0, "Gut, dann machen wir das so.")],
+     ["Herr Richter", "Frau Ulrich", "Herr Thiel"]),
     ([(0, "Guten Morgen, mein Name ist Anna Becker, ich leite heute die Runde."),
       (0, "Frau Schmidt, wie war das Wochenende auf Station?"), (1, "Ruhig, bis auf den Sturz am Sonntag."),
       (0, "Danke. Herr Yilmaz, haben Sie den Arzt erreicht?"), (2, "Ja, der kommt morgen."),

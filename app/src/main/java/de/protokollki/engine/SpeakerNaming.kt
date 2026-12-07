@@ -18,6 +18,9 @@ object SpeakerNaming {
     private const val L = "A-Za-zÄÖÜäöüß"
     private const val B = "(?<![$L])"
     private const val NAME = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
+    private val VERHOERT = Regex("(?<![\\p{L}\\d_])(Frau|Herr)\\s+([a-zäöüß]{3,})\\s*[.,?!]")
+    private val KEIN_NAME = setOf("und", "oder", "aber", "auch", "doch", "noch", "schon", "nicht", "ist", "sind", "war",
+        "hat", "wird", "kann", "soll", "muss", "bitte", "danke", "selbst", "dabei", "dazu", "dort", "hier", "da", "so")
     private val TITLED = Regex("$B(Frau|Herrn|Herr|Dr\\.|Doktor)\\s+(?:Dr\\.\\s+)?($NAME)")
     // „Herr T, bitte.“: Name bis auf den Anfangsbuchstaben verschluckt
     private val INITIAL = Regex("$B(Frau|Herr)\\s+([A-ZÄÖÜ])(?=\\s*[,?!.]|\\s*$)")
@@ -261,9 +264,16 @@ object SpeakerNaming {
             val (a, b) = restNames
             // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
             // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
+            // verhörte Anrede in Kleinschrift („Frau übrig.“ für Frau Ulrich) zählt für den einzigen offenen Platz mit
+            // diesem Titel: wer sie ausspricht, ist nicht diese Person (wie sprechernamen.py)
+            val ext = restNames.associateWith { (sayers[it] ?: emptySet<Int>()).toMutableSet() }
+            for (g in segments) for (m in VERHOERT.findAll(g.text)) {
+                val same = restNames.filter { known.getValue(it).split(" ")[0].removeSuffix("n") == m.groupValues[1] }
+                if (same.size == 1 && m.groupValues[2] !in KEIN_NAME) ext.getValue(same[0]).add(g.speakerId)
+            }
             for ((x, y) in listOf(a to b, b to a)) {
-                val sx = (sayers[x] ?: emptySet<Int>()).intersect(restSpk.toSet())
-                val sy = (sayers[y] ?: emptySet<Int>()).intersect(restSpk.toSet())
+                val sx = ext.getValue(x).intersect(restSpk.toSet())
+                val sy = ext.getValue(y).intersect(restSpk.toSet())
                 if (sx.size == 1 && sy.intersect(sx).isEmpty() && (sy - sx).isEmpty()) {
                     val s1 = sx.first()
                     val s2 = restSpk.first { it != s1 }

@@ -9,6 +9,9 @@ public enum SpeakerNaming {
     static let L = "A-Za-zÄÖÜäöüß"
     static let B = "(?<![\(L)])"
     static let NAME = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
+    static let VERHOERT = Re(#"(?<![\p{L}\d_])(Frau|Herr)\s+([a-zäöüß]{3,})\s*[.,?!]"#)
+    static let KEIN_NAME: Set<String> = ["und", "oder", "aber", "auch", "doch", "noch", "schon", "nicht", "ist", "sind", "war",
+        "hat", "wird", "kann", "soll", "muss", "bitte", "danke", "selbst", "dabei", "dazu", "dort", "hier", "da", "so"]
     static let TITLED = Re("\(B)(Frau|Herrn|Herr|Dr\\.|Doktor)\\s+(?:Dr\\.\\s+)?(\(NAME))")
     // „Herr T, bitte.“: Name bis auf den Anfangsbuchstaben verschluckt
     static let INITIAL = Re("\(B)(Frau|Herr)\\s+([A-ZÄÖÜ])(?=\\s*[,?!.]|\\s*$)")
@@ -278,9 +281,23 @@ public enum SpeakerNaming {
             // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
             // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
             let a = restNames[0], b = restNames[1]
+            // verhörte Anrede in Kleinschrift („Frau übrig.“ für Frau Ulrich) zählt für den einzigen offenen Platz mit
+            // diesem Titel: wer sie ausspricht, ist nicht diese Person (wie sprechernamen.py)
+            var ext: [String: Set<Int>] = [:]
+            for r in restNames { ext[r] = sayers[r] ?? [] }
+            for g in segments {
+                for m in VERHOERT.finditer(g.text) {
+                    let t = m.group(1)!, w = m.group(2)!
+                    let same = restNames.filter { r in
+                        var f = String(known[r]!.split(separator: " ")[0]); if f.hasSuffix("n") { f.removeLast() }
+                        return f == t
+                    }
+                    if same.count == 1 && !KEIN_NAME.contains(w) { ext[same[0]]!.insert(g.speakerId) }
+                }
+            }
             for (x, y) in [(a, b), (b, a)] {
-                let sx = (sayers[x] ?? []).intersection(restSpk)
-                let sy = (sayers[y] ?? []).intersection(restSpk)
+                let sx = ext[x]!.intersection(restSpk)
+                let sy = ext[y]!.intersection(restSpk)
                 if sx.count == 1 && sy.intersection(sx).isEmpty && sy.subtracting(sx).isEmpty {
                     let s1 = sx.first!
                     let s2 = restSpk.first { $0 != s1 }!
