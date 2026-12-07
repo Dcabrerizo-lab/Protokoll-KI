@@ -830,6 +830,30 @@ def nachpruefen(gen: ProtocolGenerator, title: str, segments: list[Segment], spe
         return result
     tasks = list(result.tasks)
     for t in accepted:   # nur wirklich neue Aufgaben (wie dedupe: 60 % gleiche Wörter = dieselbe Aufgabe)
+        # gleiches Hauptwort wie eine erfasste Aufgabe („Schulungsplan … erstellen“ zweimal): keine neue Aufgabe
+        if _nomen(t.text) & set().union(*(_nomen(o.text) for o in tasks)) if tasks else False:
+            continue
+        if not _FRIST_OK.search(t.due):   # „knapp vier Jahre“ ist keine Frist
+            t.due = "offen"
         if len(dedupe(tasks + [t])) > len(tasks):
             tasks.append(t)
     return replace(result, tasks=tasks)
+
+
+_NOMEN = re.compile(r"(?<![^\W\d_])[A-ZÄÖÜ][a-zäöüß]{4,}(?:-[A-ZÄÖÜ]?[a-zäöüß]+)*")
+_FRIST_OK = re.compile(r"\d|offen|heute|morgen|übermorgen|woche|monat|ende|anfang|mitte|sofort|nächste|montag|dienstag|"
+                       r"mittwoch|donnerstag|freitag|samstag|sonntag|januar|februar|märz|april|mai|juni|juli|august|"
+                       r"september|oktober|november|dezember|uhr|abend|mittag|früh|vormittag|nachmittag|sitzung|"
+                       r"besprechung|runde|quartal|jahresende", re.I)
+
+
+def _nomen(text: str) -> set[str]:
+    """Hauptwörter (großgeschrieben, ab 5 Buchstaben, nicht am Satzanfang üblich) als 6-Zeichen-Stämme."""
+    return {w.lower()[:6] for w in _NOMEN.findall(text)
+            if len(w) >= 8 and not w.lower().startswith(_ALLERWELT)}
+
+
+# Allerweltswörter, die in vielen Aufgaben stehen (kein Hinweis auf dieselbe Aufgabe)
+_ALLERWELT = ("erstell", "ergebn", "durchf", "mitarbeit", "unterst", "vorbereit", "termin", "informat", "abstimm",
+              "januar", "februar", "septemb", "oktober", "novemb", "dezemb", "besprech", "sitzung", "leitungsr",
+              "rückmeld", "klärung", "einladung", "teilnehm", "dokument", "organis", "überprüf", "kontrolle")

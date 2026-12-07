@@ -46,3 +46,15 @@ def test_zu_lang_oder_fehler_unveraendert():
     fake = Fake([])
     fake.context_size = 50
     assert g.nachpruefen(g.ProtocolGenerator(fake), "T", SEGS, SPK, res, 0) is res
+
+
+def test_gleiches_hauptwort_und_unsinnige_frist():
+    segs = [Segment(0, 0, 5, "Herr Vogt, erstellen Sie bitte bis Ende Januar einen Schulungsplan mit allen Terminen."),
+            Segment(1, 5, 9, "Den Schulungsplan mache ich. Die Weihnachtsfeier organisiere ich auch, das rechnet sich.")]
+    res = g.Result(Summary(overview="x"), [TaskItem("Schulungsplan mit Datenschutzschulung erstellen", "Herr Vogt", "Ende Januar", ref=0)])
+    fake = Fake([{"aufgabe": "Schulungsplan mit Terminen erstellen [0]", "verantwortlich": "Herr Vogt", "frist": "Ende Januar"},
+                 {"aufgabe": "Weihnachtsfeier organisieren [1]", "verantwortlich": "Herr Vogt", "frist": "knapp vier Jahre"}])
+    out = g.nachpruefen(g.ProtocolGenerator(fake), "Runde", segs, [Speaker(0, "Herr Richter"), Speaker(1, "Herr Vogt")],
+                        res, 1765100000000)
+    assert [t.text for t in out.tasks] == ["Schulungsplan mit Datenschutzschulung erstellen", "Weihnachtsfeier organisieren"]
+    assert out.tasks[1].due == "offen"
