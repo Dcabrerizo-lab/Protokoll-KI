@@ -145,6 +145,9 @@ object SpeakerNaming {
                 val next = if (later) null else nextOther(i, spk)
                 // nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
                 if (next != null && isVocative(text, m.range)) vote(next.speakerId, key, 1)
+                // Anrede am Ende, danach spricht niemand mehr („…, (D)anke für die Übergabe, Frau Peters.“): vorige Stimme
+                else if (next == null && !later && m.range.first >= 3 && isVocative(text, m.range))
+                    prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
             THANKS.find(text)?.let { m ->
@@ -213,7 +216,14 @@ object SpeakerNaming {
         }
         // Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
         // anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen
-        val restNames = known.keys.filter { it !in used }
+        val restNames = known.keys.filter { it !in used }.toMutableList()
+        // eine Stimme mit verhörtem Namen außerhalb der Liste („Frau Rührig“) belegt den einzigen offenen Platz mit
+        // gleichem Titel („Frau Ulrich“): übrig bleibt die Moderation („Herr Richter“)
+        for (k in used.sorted()) {
+            val t = (titles[k] ?: "").removeSuffix("n")
+            val same = restNames.filter { known.getValue(it).trim().split(Regex("\\s+"))[0].removeSuffix("n") == t }
+            if (k !in known && (t == "Frau" || t == "Herr") && same.size == 1) restNames.remove(same[0])
+        }
         val restSpk = segments.map { it.speakerId }.toSet().minus(out.keys).sorted()
         if (known.size >= 2 && out.isNotEmpty() && restNames.size == 1 && restSpk.size == 1 &&
             restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) out[restSpk[0]] = known.getValue(restNames[0])

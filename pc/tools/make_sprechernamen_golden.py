@@ -68,6 +68,15 @@ CASES = [
     # verhörte Namen werden auf die Teilnehmerliste gebracht
     ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig."), (0, "Danke. Frau Zelig, und bei Ihnen?"), (2, "Alles gut.")],
      ["Herr Thiel", "Frau Celik", "Frau Albers"]),
+    # Anrede im letzten Beitrag (danach spricht niemand mehr) gilt der vorigen Stimme, auch ohne erkanntes „Danke“
+    ([(0, "Ja, bitte um sechzehn Uhr messen."), (1, "Soll ich?"), (0, "Ja."), (1, "Alles klar, Anke für die Übergabe, Frau Peters.")],
+     ["Frau Peters", "Herr Quast"]),
+    ([(0, "Wir sind fertig."), (1, "Gut, dann bis morgen, Frau Peters.")], []),
+    # verhörter Name außerhalb der Liste belegt den offenen Platz mit gleichem Titel, die Moderation bleibt übrig
+    ([(0, "Drittes Thema. Frau Rührig, bitte."), (1, "Das Audit ist im Januar."), (0, "Danke. Herr Vogt?"),
+      (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Ulrich", "Herr Vogt"]),
+    ([(0, "Drittes Thema. Frau Rührig, bitte."), (1, "Das Audit ist im Januar."), (0, "Danke. Herr Vogt?"),
+      (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Ulrich", "Frau Lang", "Herr Vogt"]),
     # Name bis auf den Anfangsbuchstaben verschluckt („Herr T, bitte.“): eindeutig auf der Liste → Thiel;
     # zwei mögliche Personen oder Liste ohne Titel → kein Name
     ([(0, "Zum Wirtschaftsplan. Herr T, bitte."), (1, "Der Entwurf ist fertig."), (0, "Danke.")],

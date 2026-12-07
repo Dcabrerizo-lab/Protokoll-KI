@@ -570,6 +570,118 @@
   "segments": [
    [
     0,
+    "Ja, bitte um sechzehn Uhr messen."
+   ],
+   [
+    1,
+    "Soll ich?"
+   ],
+   [
+    0,
+    "Ja."
+   ],
+   [
+    1,
+    "Alles klar, Anke für die Übergabe, Frau Peters."
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Wir sind fertig."
+   ],
+   [
+    1,
+    "Gut, dann bis morgen, Frau Peters."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Peters"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Drittes Thema. Frau Rührig, bitte."
+   ],
+   [
+    1,
+    "Das Audit ist im Januar."
+   ],
+   [
+    0,
+    "Danke. Herr Vogt?"
+   ],
+   [
+    2,
+    "Der Plan steht."
+   ],
+   [
+    0,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Ulrich",
+   "Herr Vogt"
+  ],
+  "out": {
+   "0": "Herr Richter",
+   "1": "Frau Rührig",
+   "2": "Herr Vogt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Drittes Thema. Frau Rührig, bitte."
+   ],
+   [
+    1,
+    "Das Audit ist im Januar."
+   ],
+   [
+    0,
+    "Danke. Herr Vogt?"
+   ],
+   [
+    2,
+    "Der Plan steht."
+   ],
+   [
+    0,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Ulrich",
+   "Frau Lang",
+   "Herr Vogt"
+  ],
+  "out": {
+   "1": "Frau Rührig",
+   "2": "Herr Vogt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Zum Wirtschaftsplan. Herr T, bitte."
    ],
    [

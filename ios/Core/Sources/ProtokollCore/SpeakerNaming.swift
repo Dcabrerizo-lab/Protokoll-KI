@@ -163,6 +163,9 @@ public enum SpeakerNaming {
                 let later = titled.dropFirst(j + 1).contains { loc($0) > endAt }
                 let next = later ? nil : nextOther(i, spk)
                 if let n = next, isVocative(ns, endLoc(m)) { vote(n.speakerId, key, 1) }
+                // Anrede am Ende, danach spricht niemand mehr („…, (D)anke für die Übergabe, Frau Peters.“): vorige Stimme
+                else if next == nil && !later && start >= 3 && isVocative(ns, endLoc(m)),
+                        let p = prevOther(i, spk) { vote(p.speakerId, key, 1) }
             }
             if let m = thanks {
                 var key = surname(g(m, 2))
@@ -227,7 +230,15 @@ public enum SpeakerNaming {
             }
             if !added { break }
         }
-        let restNames = knownKeys.filter { !used.contains($0) }
+        var restNames = knownKeys.filter { !used.contains($0) }
+        // eine Stimme mit verhörtem Namen außerhalb der Liste („Frau Rührig“) belegt den einzigen offenen Platz mit
+        // gleichem Titel („Frau Ulrich“): übrig bleibt die Moderation („Herr Richter“)
+        func ohneN(_ s: String) -> String { s.hasSuffix("n") ? String(s.dropLast()) : s }
+        for k in used.sorted() {
+            let t = ohneN(titles[k] ?? "")
+            let same = restNames.filter { ohneN(known[$0]?.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "") == t }
+            if known[k] == nil && (t == "Frau" || t == "Herr") && same.count == 1 { restNames.removeAll { $0 == same[0] } }
+        }
         let restSpk = Set(segments.map { $0.speakerId }).subtracting(out.keys).sorted()
         if known.count >= 2 && !out.isEmpty && restNames.count == 1 && restSpk.count == 1 &&
             !(sayers[restNames[0]] ?? []).contains(restSpk[0]) { out[restSpk[0]] = known[restNames[0]] }
