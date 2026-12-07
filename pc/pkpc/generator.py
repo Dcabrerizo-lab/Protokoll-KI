@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Callable, Protocol
 
@@ -455,6 +455,8 @@ class ProtocolGenerator:
         sens = [s for r in raws for s in parse_sensitive(r, participants)]
         if template_of(base).concerns_clients:
             sens += addressed_clients(segments, final_tasks)
+        final_tasks = client_owners(final_tasks, sens, segments, name_of, invited)
+        summary = ohne_aufgaben_beschluesse(summary, final_tasks)
         progress(1.0, "Fertig")
         return Result(summary, final_tasks, completed,
                       {t.task_id: done_keys.get(t.key, -1) for t in completed},
@@ -493,6 +495,65 @@ GENERIC = re.compile(r"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|kei
                      re.IGNORECASE)
 
 
+_LANGES_NOMEN = re.compile(r"(?<![^\W\d_])[A-ZÄÖÜ][a-zäöüß]{7,}")
+
+
+def ohne_aufgaben_beschluesse(summary: Summary, tasks: list[TaskItem]) -> Summary:
+    """Beschluss, der nur eine erfasste Aufgabe wiederholt („Herr Brandt sendet die Angebote bis morgen“ neben der
+    Aufgabe „Angebote übermitteln – Herr Brandt“): steht schon bei den Aufgaben, nicht doppelt (Abstimmungen bleiben)."""
+    if not summary.decisions or not tasks:
+        return summary
+    keep, refs = [], []
+    for i, d in enumerate(summary.decisions):
+        low = d.lower()
+        nouns = {w.lower() for w in _LANGES_NOMEN.findall(d)}
+        dup = "abstimmung" not in low and any(
+            not GENERIC.match(t.owner.strip()) and len(t.owner.split()[-1]) >= 3
+            and re.search(rf"(?<![^\W\d_]){re.escape(t.owner.split()[-1].lower())}(?![^\W\d_])", low)
+            and nouns & {w.lower() for w in _LANGES_NOMEN.findall(t.text)}
+            for t in tasks)
+        if not dup:
+            keep.append(d)
+            refs.append(summary.decision_refs[i] if i < len(summary.decision_refs) else -1)
+    if len(keep) == len(summary.decisions):
+        return summary
+    return replace(summary, decisions=keep, decision_refs=refs)
+
+
+_ANGESPROCHEN = re.compile(r"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$")
+_ZUSAGE = re.compile(r"\b(mache? ich|übernehme ich|erledige ich|kümmere mich|wird gemacht|verstanden)\b", re.I)
+
+
+def client_owners(tasks: list[TaskItem], sensitive: list[str], segments: list[Segment], name_of,
+                  invited: list[str]) -> list[TaskItem]:
+    """Klientin/Bewohner als Verantwortliche (Modelle verwechseln Fall und Zuständige, „Vitalzeichen von Frau Wagner
+    kontrollieren – Frau Wagner“): zusagende andere Stimme direkt danach, sonst „offen“ (wie ProtocolGenerator.kt)."""
+    staff = {w for n in list(invited) + [name_of(g.speaker_id) for g in segments]
+             for w in n.lower().split() if len(w) >= 3 and w not in ("frau", "herr", "person")}
+    # direkt Angesprochene („Frau Sommer, …“, „…, Herr Vogt?“) gehören zur Runde
+    staff |= {(m.group(1) or m.group(2)).lower() for g in segments for m in _ANGESPROCHEN.finditer(g.text)}
+    clients = {w for t in sensitive for w in t.lower().split() if len(w) >= 3 and w not in staff
+               and w not in ("frau", "herr", "herrn")}
+    out = []
+    for t in tasks:
+        sur = t.owner.strip().split()[-1].lower() if t.owner.strip() else ""
+        # nur wenn die Aufgabe selbst von dieser Person handelt („Vitalzeichen von Frau Wagner kontrollieren“);
+        # „Frau Meier ruft beim Amt an“ → „Beim Amt anrufen – Frau Meier“ bleibt
+        if GENERIC.match(t.owner.strip()) or sur not in clients or sur not in t.text.lower():
+            out.append(t)
+            continue
+        owner = "offen"
+        if 0 <= t.ref < len(segments):
+            spk = segments[t.ref].speaker_id
+            for g in segments[t.ref + 1:t.ref + 3]:
+                if g.speaker_id != spk:
+                    if _ZUSAGE.search(g.text):
+                        owner = name_of(g.speaker_id)
+                    break
+        out.append(replace(t, owner=owner))
+    return out
+
+
 def addressed_clients(segments: list[Segment], tasks: list[TaskItem]) -> list[str]:
     staff = set()
     for t in tasks:
@@ -502,7 +563,22 @@ def addressed_clients(segments: list[Segment], tasks: list[TaskItem]) -> list[st
     return _distinct_ci([f for f in found if f.lower() not in staff])
 
 
+def ich_ersetzen(owner: str, ref: int, segments: list[Segment], name_of) -> str:
+    """„Frau Fuchs, ich“: „ich“ in einer Aufzählung ist die sprechende Person des Belegs (sonst weglassen)."""
+    parts = [p.strip() for p in re.split(r",|\bund\b", owner) if p.strip()]
+    if len(parts) < 2 or not any(p.lower() in ("ich", "mir", "mich") for p in parts):
+        return owner
+    me = name_of(segments[ref].speaker_id) if 0 <= ref < len(segments) else ""
+    out = []
+    for p in parts:
+        q = me if p.lower() in ("ich", "mir", "mich") else p
+        if q and q.lower() not in (x.lower() for x in out):
+            out.append(q)
+    return ", ".join(out) or owner
+
+
 def resolve_owner(owner: str, ref: int, segments: list[Segment], name_of, task_text: str = "") -> str:
+    owner = ich_ersetzen(owner, ref, segments, name_of)
     if not GENERIC.match(owner.strip()):
         return owner
     m = ADDRESS.search(task_text)
@@ -571,7 +647,11 @@ def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
             ref = idx
     # Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
     text = re.sub(r"\s+([.,;:!?])", r"\1", _PLACEHOLDER.sub("", _REF.sub("", _MARK_TAG.sub("", raw)))).strip()
-    return text, ref
+    # „… beschlossen. [3].“ → nach dem Entfernen der Zeilennummer kein doppelter Punkt („..“, aber „…“ bleibt)
+    return _DOPPELPUNKT.sub(".", text), ref
+
+
+_DOPPELPUNKT = re.compile(r"(?<!\.)\.\.(?!\.)")
 
 
 def shorten_evenly(text: str, factor: float) -> str:
@@ -730,7 +810,12 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
         dup = -1
         for i, o in enumerate(out):
             ok = key(o)
-            if len(k & ok) / max(1, len(k | ok)) >= 0.6:
+            j = len(k & ok) / max(1, len(k | ok))
+            # gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe („Zwei Angebote
+            # … übermitteln“ / „die beiden Angebote … übermitteln“)
+            same = (t.owner.lower() == o.owner.lower() and t.due == o.due and t.due != "offen"
+                    and not GENERIC.match(t.owner.strip()))
+            if j >= 0.6 or (same and j >= 0.4 and len(k | ok) >= 5):
                 dup = i
                 break
         if dup < 0:
@@ -738,3 +823,93 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
         elif out[dup].owner == "offen" and t.owner != "offen":
             out[dup] = t
     return out
+
+
+# ------------------------------------------------------------------ Nachprüfung (Hausserver)
+
+NACHPRUEF_PROMPT = """Unten stehen das Transkript einer Besprechung und die daraus bereits erfassten Aufgaben. Lies das Transkript Zeile für Zeile und gib als JSON NUR die Aufgaben aus, die im Gespräch klar vereinbart, zugesagt oder jemandem zugewiesen wurden, in der Liste aber FEHLEN (auch Zusagen in der Ich-Form wie "Die Rede übernehme ich"). Nichts erfinden und nichts wiederholen, was schon in der Liste steht, auch nicht anders formuliert. Fehlt keine Aufgabe: "aufgaben": []
+
+%s
+
+%s
+
+Bereits erfasste Aufgaben:
+%s
+
+Transkript:
+%s"""
+
+
+def nachpruefen(gen: ProtocolGenerator, title: str, segments: list[Segment], speakers: list[Speaker],
+                result: Result, date_millis: int) -> Result:
+    """Zweiter Durchgang mit dem großen Sprachmodell (Hausserver): fehlende Aufgaben gegen das Transkript ergänzen.
+    Neue Aufgaben brauchen einen Beleg (Zeilennummer, deren Beitrag ein Inhaltswort der Aufgabe enthält) und dürfen
+    keine vorhandene doppeln; bestehende Aufgaben bleiben unverändert. Zu langes Transkript: unverändert."""
+    if gen.language != "de" or not segments:
+        return result
+    names = {s.id: s.name for s in speakers}
+
+    def name_of(i: int) -> str:
+        return names.get(i, f"Person {i + 1}")
+
+    lines = [f"[{i}] {name_of(s.speaker_id)}: {s.text}" for i, s in enumerate(segments)]
+    liste = "\n".join([f"- {t.text} ({t.owner}, {t.due})" for t in result.tasks]
+                      + [f"- {t.text} ({t.owner}, erledigt)" for t in result.completed]) or "(keine)"
+    header = f"Besprechung: {title}\nTeilnehmende: {', '.join(dict.fromkeys(name_of(s.speaker_id) for s in segments))}"
+    prompt = NACHPRUEF_PROMPT % (TASK_RULES + "\n" + CITE_RULE, header, liste, "\n".join(lines))
+    ctx = gen.model.context_size
+    tasks_max = min(1400, ctx // 4)
+    if gen.model.count_tokens(SYSTEM + prompt) + tasks_max > ctx:
+        return result
+    try:
+        raw = gen.model.complete(SYSTEM, prompt, tasks_max, 0.0, gen.tasks_grammar, None)
+        neu = parse_tasks(raw, len(segments))
+    except Exception:  # noqa: BLE001  Nachprüfung ist ein Zusatz: Protokoll wie bisher
+        return result
+    meeting_date = datetime.fromtimestamp(date_millis / 1000).date()
+    accepted = []
+    for t in neu:
+        if not 0 <= t.ref < len(segments):
+            continue
+        beleg = " ".join(segments[i].text for i in (t.ref - 1, t.ref) if 0 <= i < len(segments))
+        if not _content_words(t.text) & _content_words(beleg):
+            continue
+        t.due = dates.resolve(t.due, meeting_date)
+        t.owner = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
+        accepted.append(t)
+    if not accepted:
+        return result
+    # Bewohner/Klienten nie als Zuständige (wie im ersten Durchgang); schon erledigte frühere Aufgaben nicht neu
+    accepted = client_owners(accepted, result.sensitive_terms, segments, name_of, [])
+    erledigt = [o.text for o in result.completed]
+    accepted = [t for t in accepted if not any(
+        len(dedupe([TaskItem(e), TaskItem(t.text)])) == 1 for e in erledigt)]
+    tasks = list(result.tasks)
+    for t in accepted:   # nur wirklich neue Aufgaben (wie dedupe: 60 % gleiche Wörter = dieselbe Aufgabe)
+        # gleiches Hauptwort wie eine erfasste Aufgabe („Schulungsplan … erstellen“ zweimal): keine neue Aufgabe
+        if _nomen(t.text) & set().union(*(_nomen(o.text) for o in tasks)) if tasks else False:
+            continue
+        if not _FRIST_OK.search(t.due):   # „knapp vier Jahre“ ist keine Frist
+            t.due = "offen"
+        if len(dedupe(tasks + [t])) > len(tasks):
+            tasks.append(t)
+    return replace(result, tasks=tasks)
+
+
+_NOMEN = re.compile(r"(?<![^\W\d_])[A-ZÄÖÜ][a-zäöüß]{4,}(?:-[A-ZÄÖÜ]?[a-zäöüß]+)*")
+_FRIST_OK = re.compile(r"\d|offen|heute|morgen|übermorgen|woche|monat|ende|anfang|mitte|sofort|nächste|montag|dienstag|"
+                       r"mittwoch|donnerstag|freitag|samstag|sonntag|januar|februar|märz|april|mai|juni|juli|august|"
+                       r"september|oktober|november|dezember|uhr|abend|mittag|früh|vormittag|nachmittag|sitzung|"
+                       r"besprechung|runde|quartal|jahresende", re.I)
+
+
+def _nomen(text: str) -> set[str]:
+    """Hauptwörter (großgeschrieben, ab 5 Buchstaben, nicht am Satzanfang üblich) als 6-Zeichen-Stämme."""
+    return {w.lower()[:6] for w in _NOMEN.findall(text)
+            if len(w) >= 8 and not w.lower().startswith(_ALLERWELT)}
+
+
+# Allerweltswörter, die in vielen Aufgaben stehen (kein Hinweis auf dieselbe Aufgabe)
+_ALLERWELT = ("erstell", "ergebn", "durchf", "mitarbeit", "unterst", "vorbereit", "termin", "informat", "abstimm",
+              "januar", "februar", "septemb", "oktober", "novemb", "dezemb", "besprech", "sitzung", "leitungsr",
+              "rückmeld", "klärung", "einladung", "teilnehm", "dokument", "organis", "überprüf", "kontrolle")

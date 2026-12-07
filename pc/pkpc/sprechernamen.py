@@ -75,6 +75,7 @@ def _vocative(text: str, start: int, end: int) -> bool:
 
 
 # „… Zimmer zwei. Kraus, wie ist der Stand?“: bekannter Name ohne Titel mitten im Beitrag vor einer Frage/Bitte
+_SELBST = r"[Ii]ch bin|[Hh]ier spricht|[Nn]ame ist|[Ii]ch heiße"
 _OHNE_TITEL = r"(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\. )"
 _FRAGE = rf"(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![{_L}])"
 _ICH = re.compile(rf"{_B}(?:ich|wir)(?![{_L}])")
@@ -215,8 +216,18 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             later = any(o.start() > end_at for o in titled[j + 1:])
             nxt = None if later else next_other(i, spk)
             # nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
+            # spricht danach erst dieselbe Stimme weiter, ist die Antwort unsicher (oft falsch zugeordneter Beitrag
+            # der angesprochenen Person: „Herr Thiel, Sie legen mir … vor.“ / „Das schaffe ich.“ bei der Moderation)
+            own_next = i + 1 < len(segments) and segments[i + 1].speaker_id == spk
             if nxt is not None and _vocative(text, m.start(), m.end()):
-                vote(nxt.speaker_id, key, 1)
+                if not own_next:
+                    vote(nxt.speaker_id, key, 1)
+            elif nxt is None and not later and m.start() >= 3 and _vocative(text, m.start(), m.end()):
+                # Anrede am Ende, danach spricht niemand mehr („Alles klar, (D)anke für die Übergabe, Frau Peters.“):
+                # gemeint ist die vorige andere Stimme
+                prv = prev_other(i, spk)
+                if prv is not None:
+                    vote(prv.speaker_id, key, 1)
         m = THANKS.search(text)
         if m:
             key = surname(m.group(2))
@@ -231,6 +242,11 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
                 vote(prv.speaker_id, key, 1)
         for key in known:
             k = re.escape(key)
+            # wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
+            n_all = len(re.findall(rf"{_B}{k}(?![{_L}])", text))
+            n_self = len(re.findall(rf"(?:{_SELBST})\s+(?:(?:Frau|Herr|Dr\.)\s+)*(?:[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?\s+)?{k}(?![{_L}])|{_B}{k}\s+hier(?![{_L}])", text))
+            if n_all > n_self:
+                say(key, spk)
             if re.search(rf"(^[^{_L}]*{k},|,\s*{k}\s*[?!.]?\s*$|{_OHNE_TITEL}{_B}{k},\s*{_FRAGE})", text):
                 say(key, spk)
                 nxt = next_other(i, spk)
@@ -292,14 +308,52 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             used.add(key)
             added = True
         if not added:
+            # Gleichstand auflösen: hat genau eine Stimme einen umstrittenen Namen als einzigen Hinweis und haben alle
+            # anderen Stimmen mit diesem Namen einen ebenso starken anderen, bekommt sie ihn („Frau Sommer, wie ist
+            # der Stand?“ traf sie; die verhörte Anrede bei Herrn Vogt zählt dann nicht mehr)
+            for k in sorted(holders):
+                if holders[k] < 2:
+                    continue
+                own = [s for s, d in rest.items() if list(d) == [k]]
+                others = [d for s, d in rest.items() if k in d and list(d) != [k]]
+                if len(own) == 1 and len(others) == holders[k] - 1 \
+                        and all(any(v >= d[k] for x, v in d.items() if x != k) for d in others):
+                    out[own[0]] = display(k)
+                    used.add(k)
+                    added = True
+                    break
+        if not added:
             break
     # Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
     # anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen
     rest_names = [k for k in known if k not in used]
+    # eine Stimme mit verhörtem Namen außerhalb der Liste („Frau Rührig“) belegt den einzigen offenen Platz mit
+    # gleichem Titel („Frau Ulrich“): übrig bleibt die Moderation („Herr Richter“)
+    for k in sorted(used):
+        t = (titles.get(k) or "").removesuffix("n")
+        same = [r for r in rest_names if known[r].split()[0].removesuffix("n") == t]
+        if k not in known and t in ("Frau", "Herr") and len(same) == 1:
+            rest_names.remove(same[0])
+            # die Liste sagt, wer da ist: die Stimme heißt dann so wie dieser Platz
+            for s, n in out.items():
+                if n == display(k):
+                    out[s] = known[same[0]]
     rest_spk = sorted({g.speaker_id for g in segments} - set(out))
     if len(known) >= 2 and out and len(rest_names) == 1 and len(rest_spk) == 1 \
             and rest_spk[0] not in sayers.get(rest_names[0], set()):
         out[rest_spk[0]] = known[rest_names[0]]
+    # genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt („Danke für die
+    # Übergabe, (Frau) Peters“), ist die andere Person
+    elif len(known) >= 2 and len(rest_spk) == 2 and len(rest_names) == 2:
+        a, b = rest_names
+        for x, y in ((a, b), (b, a)):
+            sx = sayers.get(x, set()) & set(rest_spk)
+            sy = sayers.get(y, set()) & set(rest_spk)
+            if len(sx) == 1 and not (sy & sx) and not (sy - sx):
+                s1 = next(iter(sx))
+                s2 = next(s for s in rest_spk if s != s1)
+                out[s1], out[s2] = known[y], known[x]
+                break
     return out
 
 

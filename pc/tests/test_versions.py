@@ -382,9 +382,10 @@ def test_server_job_with_versions(tmp_path, monkeypatch):
     assert "Kaiser" not in vs[0]["text"] and vs[1]["lang"] == "en" and vs[1]["summary"]["topics"]
     assert "Dienstplan erstellen" in vs[2]["text"]
     prompts = [c[1] for c in _FakeReal.last.calls]
-    # Reihenfolge: Protokoll, Gegenprüfung, dann Fassungen
-    assert "Ergebnisprotokoll als JSON" in prompts[0] and "Prüfe jeden Punkt" in prompts[1]
-    assert order == [("fassungen", 2)]
+    # Reihenfolge: Protokoll, Nachprüfung der Aufgaben (Hausserver), Gegenprüfung, dann Fassungen
+    assert "Ergebnisprotokoll als JSON" in prompts[0] and "in der Liste aber FEHLEN" in prompts[1]
+    assert "Prüfe jeden Punkt" in prompts[2]
+    assert order == [("fassungen", 3)]
 
 
 # ------------------------------------------------------------------ Fachsystem-Entwürfe (Pflege, Hilfeplan, Arztbrief, Übergabe)

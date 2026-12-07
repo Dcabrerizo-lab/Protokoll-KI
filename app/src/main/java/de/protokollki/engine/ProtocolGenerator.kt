@@ -375,6 +375,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             else t
         }
         progress.update(1f, "Fertig")
+        summary = ohneAufgabenBeschluesse(summary, ownedTasks)
         return Result(summary, ownedTasks, completed,
             completed.associate { it.taskId to (doneKeys[it.key] ?: -1) }, sensitive)
     }
@@ -720,10 +721,24 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * im passenden Satz ([TranscriptRules.ownerFromRef]), Anrede im Beleg oder im Beitrag davor, zuletzt
          * die per Anrede erkannte Sprecherbezeichnung ([known]). Findet sich nichts, bleibt die Angabe.
          */
+        /** „Frau Fuchs, ich“: „ich“ in einer Aufzählung ist die sprechende Person des Belegs (wie ich_ersetzen). */
+        internal fun ichErsetzen(owner: String, ref: Int, segments: List<Segment>, nameOf: (Int) -> String): String {
+            val ich = setOf("ich", "mir", "mich")
+            val parts = owner.split(Regex(",|\\bund\\b")).map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.size < 2 || parts.none { it.lowercase() in ich }) return owner
+            val me = segments.getOrNull(ref)?.let { nameOf(it.speakerId) } ?: ""
+            val out = mutableListOf<String>()
+            for (p in parts) {
+                val q = if (p.lowercase() in ich) me else p
+                if (q.isNotEmpty() && out.none { it.equals(q, true) }) out += q
+            }
+            return out.joinToString(", ").ifEmpty { owner }
+        }
+
         internal fun resolveOwner(owner: String, ref: Int, segments: List<Segment>,
                                   nameOf: (Int) -> String, taskText: String = "",
                                   known: Map<Int, String> = emptyMap(), mentioned: String? = null): String {
-            val o = owner.trim()
+            val o = ichErsetzen(owner.trim(), ref, segments, nameOf)
             val invented = !GENERIC.matches(o) && mentioned != null &&
                 o.split(' ').filter { it.length >= 3 && it.lowercase() !in setOf("frau", "herr", "herrn", "dr.") }
                     .let { w -> w.isNotEmpty() && w.none { mentioned.contains(it.lowercase()) } }
@@ -731,7 +746,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                 // Belegsatz weist ausdrücklich jemand anderem zu: der Beleg gewinnt
                 val explicit = TranscriptRules.explicitOwner(ref, segments, known, taskText)
                 return if (explicit != null && !explicit.equals(o, true) &&
-                    explicit.substringAfterLast(' ').lowercase() !in o.lowercase()) explicit else owner
+                    explicit.substringAfterLast(' ').lowercase() !in o.lowercase()) explicit else o
             }
             // Name steht in der Aufgabe selbst ("Herr Wagner klärt die Telefonanlage"), nicht als Empfänger ("für Herrn X")
             TASK_NAME.find(taskText.substringBefore("("))?.takeIf { m ->
@@ -743,7 +758,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                 TranscriptRules.ownerFromRef(ref, segments, known, nameOf, taskText)?.let { return it }
                 // Genannte Sprecherbezeichnung hat selbst zugesagt: beibehalten
                 if (labelId != null && TranscriptRules.selfCommittedNear(labelId, ref, segments))
-                    return known[labelId] ?: owner
+                    return known[labelId] ?: o
                 for (i in listOf(ref, ref - 1)) {
                     val seg = segments.getOrNull(i) ?: continue
                     val m = ADDRESS.find(seg.text) ?: continue
@@ -756,7 +771,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             }
             // Sprecherbezeichnung, deren Name aus der Anrede bekannt ist
             labelId?.let { id -> known[id]?.let { return it } }
-            return owner
+            return o
         }
 
         /**
@@ -949,6 +964,8 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             }
             // Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
             val text = raw.replace(MARK_TAG, "").replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
+                // „… beschlossen. [3].“ → nach dem Entfernen der Zeilennummer kein doppelter Punkt („..“, aber „…“ bleibt)
+                .replace(Regex("(?<!\\.)\\.\\.(?!\\.)"), ".")
             return text to ref
         }
 
@@ -1052,6 +1069,27 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
         }
 
         /** Entfernt doppelte Aufgaben (gleicher Kern-Text). */
+        private val LANGES_NOMEN = Regex("(?<![\\p{L}])[A-ZÄÖÜ][a-zäöüß]{7,}")
+
+        /** Beschluss, der nur eine erfasste Aufgabe wiederholt („Herr Brandt sendet die Angebote bis morgen“ neben der
+         *  Aufgabe „Angebote übermitteln – Herr Brandt“): steht schon bei den Aufgaben (Abstimmungen bleiben). */
+        internal fun ohneAufgabenBeschluesse(summary: Summary, tasks: List<TaskItem>): Summary {
+            if (summary.decisions.isEmpty() || tasks.isEmpty()) return summary
+            val keep = mutableListOf<String>(); val refs = mutableListOf<Int>()
+            summary.decisions.forEachIndexed { i, d ->
+                val low = d.lowercase()
+                val nouns = LANGES_NOMEN.findAll(d).map { it.value.lowercase() }.toSet()
+                val dup = "abstimmung" !in low && tasks.any { t ->
+                    val last = t.owner.trim().split(Regex("\\s+")).last().lowercase()
+                    !GENERIC.matches(t.owner.trim()) && last.length >= 3 &&
+                        Regex("(?<![\\p{L}])${Regex.escape(last)}(?![\\p{L}])").containsMatchIn(low) &&
+                        (nouns intersect LANGES_NOMEN.findAll(t.text).map { it.value.lowercase() }.toSet()).isNotEmpty()
+                }
+                if (!dup) { keep += d; refs += summary.decisionRefs.getOrElse(i) { -1 } }
+            }
+            return if (keep.size == summary.decisions.size) summary else summary.copy(decisions = keep, decisionRefs = refs)
+        }
+
         fun dedupe(tasks: List<TaskItem>): List<TaskItem> {
             fun key(t: TaskItem) = t.text.lowercase().replace(Regex("[^a-zäöüß0-9 ]"), "")
                 .split(" ").filter { it.length > 3 }.toSet()
@@ -1062,7 +1100,11 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                     val o = key(it)
                     val inter = (k intersect o).size
                     val union = (k union o).size.coerceAtLeast(1)
-                    inter.toFloat() / union >= 0.6f
+                    val j = inter.toFloat() / union
+                    // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
+                    val same = t.owner.equals(it.owner, true) && t.due == it.due && t.due != "offen" &&
+                        !GENERIC.matches(t.owner.trim())
+                    j >= 0.6f || (same && j >= 0.4f && union >= 5)
                 }
                 if (dup < 0) out += t
                 else if (out[dup].owner == "offen" && t.owner != "offen") out[dup] = t

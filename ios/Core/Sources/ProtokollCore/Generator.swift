@@ -278,10 +278,12 @@ public final class ProtocolGenerator {
             }
         }
         let completed = openTasks.filter { doneKeys[$0.key] != nil }
-        let finalTasks = ProtocolGenerator.dedupe(tasks)
+        var finalTasks = ProtocolGenerator.dedupe(tasks)
         if wantSummary { summary = MeetingContext.ensureHighlights(summary, segments, marked, finalTasks) }
         var sens = raws.flatMap { ProtocolGenerator.parseSensitive($0, participants) }
         if Templates.of(base).concernsClients { sens += ProtocolGenerator.addressedClients(segments, finalTasks) }
+        finalTasks = ProtocolGenerator.clientOwners(finalTasks, sens, segments, nameOf, [])
+        summary = ProtocolGenerator.ohneAufgabenBeschluesse(summary, finalTasks)
         _ = progress(1, "Fertig")
         var refs: [String: Int] = [:]
         for t in completed { refs[t.taskId] = doneKeys[t.key] ?? -1 }
@@ -312,6 +314,43 @@ public final class ProtocolGenerator {
     static let address = Re(#"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})"#)
     static let generic = Re(#"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$"#, ignoreCase: true)
 
+    static let angesprochen = Re(#"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$"#)
+    static let zusage = Re(#"\b(mache? ich|übernehme ich|erledige ich|kümmere mich|wird gemacht|verstanden)\b"#, ignoreCase: true)
+
+    /// Klientin/Bewohner als Verantwortliche („Vitalzeichen von Frau Wagner kontrollieren – Frau Wagner“): zusagende
+    /// andere Stimme direkt danach, sonst „offen“ (wie client_owners in pkpc.generator).
+    public static func clientOwners(_ tasks: [TaskItem], _ sensitive: [String], _ segments: [Segment],
+                                    _ nameOf: (Int) -> String, _ invited: [String]) -> [TaskItem] {
+        var staff = Set<String>()
+        for n in invited + segments.map({ nameOf($0.speakerId) }) {
+            for w in n.lowercased().psplitSpace() where w.count >= 3 && !["frau", "herr", "person"].contains(w) { staff.insert(w) }
+        }
+        for g in segments {
+            for m in angesprochen.finditer(g.text) { staff.insert((m.group(1) ?? m.group(2) ?? "").lowercased()) }
+        }
+        var clients = Set<String>()
+        for t in sensitive {
+            for w in t.lowercased().psplitSpace() where w.count >= 3 && !staff.contains(w) && !["frau", "herr", "herrn"].contains(w) {
+                clients.insert(w)
+            }
+        }
+        return tasks.map { t in
+            let sur = t.owner.pstrip.isEmpty ? "" : (t.owner.pstrip.psplitSpace().last ?? "").lowercased()
+            if generic.matches(t.owner.pstrip) || !clients.contains(sur) || !t.text.lowercased().contains(sur) { return t }
+            var owner = "offen"
+            if (0..<segments.count).contains(t.ref) {
+                let spk = segments[t.ref].speakerId
+                for g in segments[(t.ref + 1)..<min(t.ref + 3, segments.count)] where g.speakerId != spk {
+                    if zusage.matches(g.text) { owner = nameOf(g.speakerId) }
+                    break
+                }
+            }
+            var u = t
+            u.owner = owner
+            return u
+        }
+    }
+
     public static func addressedClients(_ segments: [Segment], _ tasks: [TaskItem]) -> [String] {
         var staff = Set<String>()
         for t in tasks {
@@ -322,7 +361,24 @@ public final class ProtocolGenerator {
         return distinctCI(found.filter { !staff.contains($0.lowercased()) })
     }
 
-    public static func resolveOwner(_ owner: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String, _ taskText: String = "") -> String {
+    static let ichTrenner = Re(#",|\bund\b"#)
+
+    /// „Frau Fuchs, ich“: „ich“ in einer Aufzählung ist die sprechende Person des Belegs (wie ich_ersetzen).
+    public static func ichErsetzen(_ owner: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String) -> String {
+        let ich: Set<String> = ["ich", "mir", "mich"]
+        let parts = ichTrenner.sub(owner, "\u{1}").components(separatedBy: "\u{1}").map { $0.pstrip }.filter { !$0.isEmpty }
+        if parts.count < 2 || !parts.contains(where: { ich.contains($0.lowercased()) }) { return owner }
+        let me = (0..<segments.count).contains(ref) ? nameOf(segments[ref].speakerId) : ""
+        var out: [String] = []
+        for p in parts {
+            let q = ich.contains(p.lowercased()) ? me : p
+            if !q.isEmpty && !out.contains(where: { $0.lowercased() == q.lowercased() }) { out.append(q) }
+        }
+        return out.isEmpty ? owner : out.joined(separator: ", ")
+    }
+
+    public static func resolveOwner(_ owner0: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String, _ taskText: String = "") -> String {
+        let owner = ichErsetzen(owner0, ref, segments, nameOf)
         if !generic.matches(owner.pstrip) { return owner }
         if let m = address.search(taskText) {
             return (m.group(1) == "Herrn" ? "Herr" : m.group(1)!) + " " + m.group(2)!
@@ -362,13 +418,16 @@ public final class ProtocolGenerator {
     static let placeholder = Re(#"\s*\[(?:zeilennummer|zeilen-nr\.?|zeile|nr\.?|nummer|quelle)]"#, ignoreCase: true)
     static let spaceBeforePunct = Re(#"\s+([.,;:!?])"#)
 
+    static let doppelpunkt = Re(#"(?<!\.)\.\.(?!\.)"#)
+
     public static func splitRef(_ raw: String, _ segmentCount: Int) -> (String, Int) {
         var ref = -1
         for m in refRe.finditer(raw) {
             if let idx = Int(m.group(1)!), ref < 0, idx >= 0, idx < segmentCount { ref = idx }
         }
         let text = spaceBeforePunct.sub(placeholder.sub(refRe.sub(markTag.sub(raw, ""), ""), ""), #"\1"#).pstrip
-        return (text, ref)
+        // „… beschlossen. [3].“ → kein doppelter Punkt („..“, aber „…“ bleibt)
+        return (doppelpunkt.sub(text, "."), ref)
     }
 
     public static func shortenEvenly(_ text: String, _ factor: Double) -> String {
@@ -507,6 +566,33 @@ public final class ProtocolGenerator {
 
     static let nonWordKey = Re("[^a-zäöüß0-9 ]")
 
+    static let langesNomen = Re(#"(?<![^\W\d_])[A-ZÄÖÜ][a-zäöüß]{7,}"#)
+
+    /// Beschluss, der nur eine erfasste Aufgabe wiederholt: steht schon bei den Aufgaben (wie pkpc.generator).
+    public static func ohneAufgabenBeschluesse(_ summary: Summary, _ tasks: [TaskItem]) -> Summary {
+        if summary.decisions.isEmpty || tasks.isEmpty { return summary }
+        var keep: [String] = [], refs: [Int] = []
+        for (i, d) in summary.decisions.enumerated() {
+            let low = d.lowercased()
+            let nouns = Set(langesNomen.findall(d).map { $0.lowercased() })
+            let dup = !low.contains("abstimmung") && tasks.contains { t in
+                let parts = t.owner.pstrip.split(whereSeparator: { $0.isWhitespace })
+                guard let lastSub = parts.last else { return false }
+                let last = String(lastSub).lowercased()
+                if generic.matches(t.owner.pstrip) || last.count < 3 { return false }
+                let esc = NSRegularExpression.escapedPattern(for: last)
+                guard Re("(?<![^\\W\\d_])\(esc)(?![^\\W\\d_])").matches(low) else { return false }
+                return !nouns.isDisjoint(with: Set(langesNomen.findall(t.text).map { $0.lowercased() }))
+            }
+            if !dup { keep.append(d); refs.append(i < summary.decisionRefs.count ? summary.decisionRefs[i] : -1) }
+        }
+        if keep.count == summary.decisions.count { return summary }
+        var out = summary
+        out.decisions = keep
+        out.decisionRefs = refs
+        return out
+    }
+
     public static func dedupe(_ tasks: [TaskItem]) -> [TaskItem] {
         func key(_ t: TaskItem) -> Set<String> {
             Set(nonWordKey.sub(t.text.lowercased(), "").psplitSpace().filter { $0.plen > 3 })
@@ -517,7 +603,11 @@ public final class ProtocolGenerator {
             var dup = -1
             for (i, o) in out.enumerated() {
                 let ok = key(o)
-                if Double(k.intersection(ok).count) / Double(max(1, k.union(ok).count)) >= 0.6 { dup = i; break }
+                let j = Double(k.intersection(ok).count) / Double(max(1, k.union(ok).count))
+                // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
+                let same = t.owner.lowercased() == o.owner.lowercased() && t.due == o.due && t.due != "offen" &&
+                    !generic.matches(t.owner.pstrip)
+                if j >= 0.6 || (same && j >= 0.4 && k.union(ok).count >= 5) { dup = i; break }
             }
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
         }

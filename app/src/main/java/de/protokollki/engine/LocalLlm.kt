@@ -134,9 +134,8 @@ class LocalLlm(
             LlamaNative.setCacheDir(h, dir.absolutePath)
         }
         if (!fastOk) fastNow = false
-        if (handle == 0L) throw LlmException(
-            "Das Sprachmodell konnte nicht geladen werden. Eventuell ist zu wenig Arbeitsspeicher frei. " +
-                "Bitte andere Apps schließen oder in den Einstellungen ein kleineres Modellpaket wählen.")
+        if (handle == 0L) throw LlmException(de.protokollki.i18n.tr(
+            "Das Sprachmodell konnte nicht geladen werden. Eventuell ist zu wenig Arbeitsspeicher frei. Bitte andere Apps schließen oder in den Einstellungen ein kleineres Modellpaket wählen."))
     }
 
     val contextSize: Int get() = LlamaNative.contextSize(handle)
@@ -290,7 +289,7 @@ class LocalLlm(
         fastNow = false
         Timing.report("schnell_haengt", "Schnellmodus nach ${STALL_MS / 1000} s ohne Fortschritt abgebrochen, " +
             "neu geladen ohne Schnellmodus in ${(System.currentTimeMillis() - t0) / 1000.0} s")
-        if (nh == 0L) throw LlmException("Das Sprachmodell konnte nicht neu geladen werden. Bitte erneut versuchen.")
+        if (nh == 0L) throw LlmException(de.protokollki.i18n.tr("Das Sprachmodell konnte nicht neu geladen werden. Bitte erneut versuchen."))
         runCatching {
             LlamaNative.setCacheDir(nh, prefixDir(appContext).absolutePath)
         }
@@ -313,8 +312,8 @@ class LocalLlm(
             ?: throw LlmException("Abgebrochen")
         if (out.startsWith("\u0001")) {
             throw LlmException(
-                if (out.contains("PROMPT_TOO_LONG")) "Text zu lang für das Sprachmodell"
-                else "Fehler im Sprachmodell")
+                if (out.contains("PROMPT_TOO_LONG")) de.protokollki.i18n.tr("Text zu lang für das Sprachmodell")
+                else de.protokollki.i18n.tr("Fehler im Sprachmodell"))
         }
         return out.replace(Regex("(?s)<think>.*?</think>"), "").trim()
     }

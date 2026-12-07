@@ -410,9 +410,17 @@ class ProcessingService : LifecycleService() {
             speakers = listOf(Speaker(0, de.protokollki.data.Signer.ownName.value.trim().ifEmpty { "Person 1" }))
         } else {
             progress(id, MeetingStatus.TRANSCRIBING, 0.01f, tr("Erkenne Sprecher …"))
-            val turns = diarizer.diarize(samples, expectedSpeakers) { f ->
+            var turns = diarizer.diarize(samples, expectedSpeakers) { f ->
                 progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
                 !cancelled.get()
+            }
+            // Teilnehmerliste als Obergrenze: mehr Stimmen als Teilnehmende sind meist im Lärm/Hall getrennte Stimmen
+            val nList = participants.count { it.isNotBlank() }
+            if (expectedSpeakers <= 0 && nList >= 2 && turns.map { it.speaker }.toSet().size > nList && !cancelled.get()) {
+                turns = diarizer.diarize(samples, nList) { f ->
+                    progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
+                    !cancelled.get()
+                }
             }
             if (cancelled.get()) return
             de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
@@ -635,7 +643,11 @@ class ProcessingService : LifecycleService() {
                     rawResult.sensitiveTerms)
                 if (f.changed > 0) de.protokollki.engine.Timing.report("namen_protokoll", "${f.changed} korrigiert")
                 rawResult.copy(summary = f.summary, tasks = f.tasks, sensitiveTerms = f.sensitive)
-            }.getOrDefault(rawResult)
+            }.getOrDefault(rawResult).let { r ->
+                // nächster Termin aus dem Gespräch, falls im Protokoll vergessen (NextMeeting)
+                if (lang != de.protokollki.engine.Lang.DE || meeting.isNote) r
+                else r.copy(summary = de.protokollki.engine.NextMeeting.complete(r.summary, meeting.segments.map { it.text }))
+            }
             // Erledigte Aufgaben in den Ursprungs-Besprechungen abhaken
             val dateText = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN)
                 .format(java.util.Date(meeting.createdAt))

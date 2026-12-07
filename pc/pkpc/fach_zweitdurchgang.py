@@ -436,6 +436,14 @@ def englisch(text: str) -> int:
 _NACH_TITEL = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?([^\W\d_][\w-]*)")
 
 
+_ANREDE = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?[A-ZÄÖÜ]")
+
+
+def anrede_fehlt(parakeet: str, whisper: str) -> bool:
+    """Whisper lässt eine Anrede weg („…, Frau Lorenz?“ vom Satzanfang): der Name ginge im Transkript verloren."""
+    return len(_ANREDE.findall(whisper)) < len(_ANREDE.findall(parakeet))
+
+
 def titel_begriffe(text: str, domain: list[str]) -> set[str]:
     """Branchenbegriffe direkt nach „Frau/Herr“: dort steht ein Name. Whisper schreibt mit der Begriffsliste im
     Prompt sonst z. B. „Frau GMAV“ statt „Frau Graf“."""
@@ -454,7 +462,8 @@ def neue_kuerzel(parakeet: str, whisper: str, domain: list[str]) -> set[str]:
 def waehle_drift(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
     """Englisch-Ausrutscher: Whisper gewinnt, wenn es weniger englische Wörter hat und kein Branchenbegriff
     verloren geht (sonst die Regel [waehle])."""
-    if whisper.strip() and titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain):
+    if whisper.strip() and (titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain)
+                            or anrede_fehlt(parakeet, whisper)):
         return parakeet, False
     if not whisper.strip() or englisch(whisper) >= englisch(parakeet) or neue_kuerzel(parakeet, whisper, domain):
         return waehle(parakeet, whisper, domain)
@@ -471,7 +480,8 @@ def waehle(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
     nur, wenn Whisper jeden Parakeet-Begriff enthält oder zu einem längeren Begriff erweitert
     („Dekubitus Risiko“ → „Dekubitusrisiko“) und dazu einen neuen hat. Beide Texte sind schon korrigiert.
     Ergebnis: (Text, Whisper gewählt)."""
-    if not whisper.strip() or titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain):
+    if not whisper.strip() or titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain) \
+            or anrede_fehlt(parakeet, whisper):
         return parakeet, False
     tp = {t for t in domain if gefunden(t, parakeet)}
     tw = {t for t in domain if gefunden(t, whisper)}
@@ -576,6 +586,23 @@ class Ergebnis:
         return {"saetze": self.saetze, "geprueft": self.geprueft, "uebersprungen": self.uebersprungen,
                 "verbessert": self.verbessert, "nachgeprueft": self.nachgeprueft,
                 "nach_geaendert": self.nach_geaendert, "sekunden": round(self.sekunden, 1)}
+
+
+def satz_woerter(segments: list[Segment]) -> list:
+    """Ohne Wortzeiten (Whisper als Spracherkennung): je Satz eines Beitrags ein „Wort“ mit nach der Textlänge
+    geschätzten Zeiten, damit [saetze]/[pruefe] satzweise entscheiden (ein weggelassener Satz verwirft nur sich)."""
+    from .transcribe import Word
+    out = []
+    for g in segments:
+        teile = [t for t in re.split(r"(?<=[.?!])\s+", g.text.strip()) if t]
+        total = sum(len(t) + 1 for t in teile) or 1
+        pos = 0
+        for t in teile:
+            a = g.start + (g.end - g.start) * pos / total
+            pos += len(t) + 1
+            b = g.start + (g.end - g.start) * pos / total
+            out.append(Word(t if t[-1:] in ".?!" else t + ".", a, b))
+    return out
 
 
 def saetze(words, segments: list[Segment]) -> list[Satz]:

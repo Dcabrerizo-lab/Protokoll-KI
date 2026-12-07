@@ -582,6 +582,8 @@ VERSIONS_ONLY = "versions"
 class Processor:
     """Arbeitet Besprechungen nacheinander ab. Alles lokal."""
 
+    nachpruefung = False   # zweiter Aufgaben-Durchgang mit dem Sprachmodell (Hausserver: an)
+
     def __init__(self, lib: Library, settings: SettingsStore, docs: Path):
         self.lib = lib
         self.settings = settings
@@ -675,9 +677,9 @@ class Processor:
             self._fail(mid, f"Verarbeitung fehlgeschlagen: {e}")
 
     def fach_aktiv(self, s: catalog.ModelSet, mid: str | None = None) -> bool:
-        """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen, Parakeet und ein Arbeitsfeld gewählt."""
-        return (self.settings.value.fach_genauer and s.whisper == "parakeet"
-                and catalog.is_installed(catalog.FACH) and bool(self.domain(mid)))
+        """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen und ein Arbeitsfeld gewählt. Bei Whisper als
+        Spracherkennung (große Server-Pakete) prüft Whisper mit Fachbegriff-Hinweis die Beiträge ein zweites Mal."""
+        return (self.settings.value.fach_genauer and catalog.is_installed(catalog.FACH) and bool(self.domain(mid)))
 
     def _timing(self, mid: str, **kw) -> None:
         """Laufzeiten je Schritt in den Zusatzdaten der Besprechung (Anzeige im Transkript, Protokolldatei)."""
@@ -718,9 +720,17 @@ class Processor:
                 # Sprachnotiz: ein Sprecher, keine Sprechererkennung (wie ProcessingService.kt)
                 turns = []
             else:
-                turns = tr.diarize(samples, m.expected_speakers,
-                                   lambda f: (self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …"),
-                                              not self.cancelled.is_set())[1])
+                def dprog(f: float) -> bool:
+                    self._prog(mid, "TRANSCRIBING", 0.2 * f, "Erkenne Sprecher …")
+                    return not self.cancelled.is_set()
+                turns = tr.diarize(samples, m.expected_speakers, dprog)
+                # Teilnehmerliste als Obergrenze: mehr Stimmen als Teilnehmende sind meist im Lärm/Hall getrennte
+                # Stimmen (wie ProcessingService.kt / Pipeline.swift)
+                n_list = len([p for p in m.participants if p.strip()])
+                if m.expected_speakers <= 0 and n_list >= 2 and len({t.speaker for t in turns}) > n_list \
+                        and not self.cancelled.is_set():
+                    log.info("Mehr Stimmen als Teilnehmende %s: neu mit %d", mid, n_list)
+                    turns = tr.diarize(samples, n_list, dprog)
             if self.cancelled.is_set():
                 return
             chunks = tr.plan_chunks(turns, samples)
@@ -786,6 +796,9 @@ class Processor:
             self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
             # gelernte Namen als zusätzliche Kandidaten mit akustischer Gegenprobe (namen.py)
             extra = [n for n in self.learned_names(mid) if len(n) >= 5 and n not in domain]
+            if not words:   # Whisper liefert keine Wortzeiten: Satzzeiten nach Textlänge geschätzt
+                from .fach_zweitdurchgang import satz_woerter
+                words = satz_woerter(raw)
             segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain + extra, 0.2 + share)
             timing["fachbegriffe"] = info.get("sekunden", 0.0)
             timing["fach"] = info
@@ -1065,6 +1078,14 @@ class Processor:
                 note_rule=notiz.RULE if m.is_note else None,
                 participants=list(m.participants),
             )
+            if self.nachpruefung and lang == "de" and not m.is_note and not self.cancelled.is_set():
+                # Hausserver: das große Modell liest das Transkript ein zweites Mal und ergänzt fehlende Aufgaben
+                from .generator import nachpruefen
+                self._prog(mid, "SUMMARIZING", 0.98, "Prüfe Aufgaben ein zweites Mal …")
+                n0 = len(res.tasks)
+                res = nachpruefen(gen, m.title, m.segments, m.speakers, res, m.created_at)
+                if len(res.tasks) > n0:
+                    log.info("Nachprüfung %s: %d Aufgabe(n) ergänzt", mid, len(res.tasks) - n0)
         finally:
             self._llm = None
             llm.close()
@@ -1077,6 +1098,9 @@ class Processor:
             if n_fix:
                 log.info("Namen im Protokoll korrigiert %s: %d", mid, n_fix)
                 res = dataclasses.replace(res, summary=summ, tasks=tks, sensitive_terms=sens)
+        if lang == "de" and not m.is_note:   # nächster Termin aus dem Gespräch, falls im Protokoll vergessen
+            from . import termin
+            res = dataclasses.replace(res, summary=termin.ergaenze(res.summary, [g.text for g in m.segments]))
         date_text = datetime.fromtimestamp(m.created_at / 1000).strftime("%d.%m.%Y")
         done_ids = {t.task_id for t in res.completed}
         for t in res.completed:

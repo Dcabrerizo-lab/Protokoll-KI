@@ -294,6 +294,8 @@ Wundexperte
 MRSA
 Händedesinfektion
 Hygienebeauftragte
+Brandschutzbeauftragte
+Brandschutzbegehung
 Demenz
 Validation
 Herausforderndes Verhalten
@@ -622,6 +624,21 @@ Vereinsamung
 Wohnraumanpassung
 Biografiearbeit
 Seniorenvertretung
+# Stationäre Altenhilfe: Leitung und Qualität
+Wohnbereich
+Wohnbereichsleitung
+Pflegedienstleitung
+Einrichtungsleitung
+Pflegefachkraft
+Pflegeplanung
+Strukturierte Informationssammlung
+Medizinischer Dienst
+Qualitätsprüfung
+Schmerzerfassung
+Medikamentengabe
+Hygienebeauftragte
+Brandschutzbeauftragte
+Brandschutzbegehung
 """
 
     private const val BERATUNG = """

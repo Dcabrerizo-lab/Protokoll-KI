@@ -55,6 +55,7 @@ public enum SpeakerNaming {
     ]
     static let NOUN_END = ["ung", "heit", "keit", "schaft", "ion", "tät", "nis", "ismus", "kraft", "leitung", "dienst"]
 
+    static let SELBST = "[Ii]ch bin|[Hh]ier spricht|[Nn]ame ist|[Ii]ch heiße"
     static let OHNE_TITEL = "(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\\. )"
     static let FRAGE = "(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![\(L)])"
     static let ICH = Re("\(B)(?:ich|wir)(?![\(L)])")
@@ -162,7 +163,12 @@ public enum SpeakerNaming {
                 }()
                 let later = titled.dropFirst(j + 1).contains { loc($0) > endAt }
                 let next = later ? nil : nextOther(i, spk)
-                if let n = next, isVocative(ns, endLoc(m)) { vote(n.speakerId, key, 1) }
+                // spricht danach erst dieselbe Stimme weiter, ist die Antwort unsicher: keine Stimme
+                let ownNext = i + 1 < segments.count && segments[i + 1].speakerId == spk
+                if let n = next, isVocative(ns, endLoc(m)) { if !ownNext { vote(n.speakerId, key, 1) } }
+                // Anrede am Ende, danach spricht niemand mehr („…, (D)anke für die Übergabe, Frau Peters.“): vorige Stimme
+                else if next == nil && !later && start >= 3 && isVocative(ns, endLoc(m)),
+                        let p = prevOther(i, spk) { vote(p.speakerId, key, 1) }
             }
             if let m = thanks {
                 var key = surname(g(m, 2))
@@ -176,6 +182,11 @@ public enum SpeakerNaming {
             }
             for key in knownKeys {
                 let k = NSRegularExpression.escapedPattern(for: key)
+                // wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
+                let nAll = Re("\(B)\(k)(?![\(L)])").finditer(text).count
+                let nSelf = Re("(?:\(SELBST))\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*(?:[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?\\s+)?\(k)(?![\(L)])|\(B)\(k)\\s+hier(?![\(L)])")
+                    .finditer(text).count
+                if nAll > nSelf { say(key, spk) }
                 if Re("(^[^\(L)]*\(k),|,\\s*\(k)\\s*[?!.]?\\s*$|\(OHNE_TITEL)\(B)\(k),\\s*\(FRAGE))").matches(text) {
                     say(key, spk)
                     if let n = nextOther(i, spk) { vote(n.speakerId, key, 1) }
@@ -225,12 +236,59 @@ public enum SpeakerNaming {
                 used.insert(key)
                 added = true
             }
+            if !added {
+                // Gleichstand auflösen: genau eine Stimme hat den umstrittenen Namen als einzigen Hinweis, alle anderen
+                // mit diesem Namen haben einen ebenso starken anderen (wie sprechernamen.py)
+                for k in holders.keys.sorted() where (holders[k] ?? 0) >= 2 {
+                    let own = restOrder.filter { spk in let m = rest[spk] ?? []; return m.count == 1 && m[0].0 == k }
+                    let others = restOrder.compactMap { rest[$0] }.filter { m in m.contains { $0.0 == k } && !(m.count == 1) }
+                    let ok = others.allSatisfy { m in
+                        let vk = m.first { $0.0 == k }!.1
+                        return m.contains { $0.0 != k && $0.1 >= vk }
+                    }
+                    if own.count == 1 && others.count == (holders[k] ?? 0) - 1 && ok {
+                        out[own[0]] = display(k)
+                        used.insert(k)
+                        added = true
+                        break
+                    }
+                }
+            }
             if !added { break }
         }
-        let restNames = knownKeys.filter { !used.contains($0) }
+        var restNames = knownKeys.filter { !used.contains($0) }
+        // eine Stimme mit verhörtem Namen außerhalb der Liste („Frau Rührig“) belegt den einzigen offenen Platz mit
+        // gleichem Titel („Frau Ulrich“): übrig bleibt die Moderation („Herr Richter“)
+        func ohneN(_ s: String) -> String { s.hasSuffix("n") ? String(s.dropLast()) : s }
+        for k in used.sorted() {
+            let t = ohneN(titles[k] ?? "")
+            let same = restNames.filter { ohneN(known[$0]?.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "") == t }
+            if known[k] == nil && (t == "Frau" || t == "Herr") && same.count == 1 {
+                restNames.removeAll { $0 == same[0] }
+                // die Liste sagt, wer da ist: die Stimme heißt dann so wie dieser Platz
+                let shown = display(k)
+                for (s, n) in out where n == shown { out[s] = known[same[0]] }
+            }
+        }
         let restSpk = Set(segments.map { $0.speakerId }).subtracting(out.keys).sorted()
         if known.count >= 2 && !out.isEmpty && restNames.count == 1 && restSpk.count == 1 &&
-            !(sayers[restNames[0]] ?? []).contains(restSpk[0]) { out[restSpk[0]] = known[restNames[0]] }
+            !(sayers[restNames[0]] ?? []).contains(restSpk[0]) {
+            out[restSpk[0]] = known[restNames[0]]
+        } else if known.count >= 2 && restSpk.count == 2 && restNames.count == 2 {
+            // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
+            // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
+            let a = restNames[0], b = restNames[1]
+            for (x, y) in [(a, b), (b, a)] {
+                let sx = (sayers[x] ?? []).intersection(restSpk)
+                let sy = (sayers[y] ?? []).intersection(restSpk)
+                if sx.count == 1 && sy.intersection(sx).isEmpty && sy.subtracting(sx).isEmpty {
+                    let s1 = sx.first!
+                    let s2 = restSpk.first { $0 != s1 }!
+                    out[s1] = known[y]; out[s2] = known[x]
+                    break
+                }
+            }
+        }
         return out
     }
 

@@ -144,7 +144,13 @@ object SpeakerNaming {
                 val later = titled.drop(j + 1).any { it.range.first > endAt }
                 val next = if (later) null else nextOther(i, spk)
                 // nur echte Anrede (Komma/Fragezeichen danach): „Frau Schmidt beantragt …“ spricht über sie, nicht mit ihr
-                if (next != null && isVocative(text, m.range)) vote(next.speakerId, key, 1)
+                // spricht danach erst dieselbe Stimme weiter, ist die Antwort unsicher (oft falsch zugeordneter Beitrag
+                // der angesprochenen Person bei der Moderation): keine Stimme
+                val ownNext = i + 1 < segments.size && segments[i + 1].speakerId == spk
+                if (next != null && isVocative(text, m.range)) { if (!ownNext) vote(next.speakerId, key, 1) }
+                // Anrede am Ende, danach spricht niemand mehr („…, (D)anke für die Übergabe, Frau Peters.“): vorige Stimme
+                else if (next == null && !later && m.range.first >= 3 && isVocative(text, m.range))
+                    prevOther(i, spk)?.let { vote(it.speakerId, key, 1) }
             }
             // „Danke, Frau Schmidt“ am Anfang → bezieht sich auf die vorige andere Stimme
             THANKS.find(text)?.let { m ->
@@ -161,6 +167,11 @@ object SpeakerNaming {
             // Namen von der Teilnehmerliste ohne Titel als Anrede am Satzanfang/-ende
             for (key in known.keys) {
                 val k = Regex.escape(key)
+                // wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
+                val nAll = Regex("$B$k(?![$L])").findAll(text).count()
+                val nSelf = Regex("(?:$SELBST)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*(?:[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?\\s+)?$k(?![$L])|$B$k\\s+hier(?![$L])")
+                    .findAll(text).count()
+                if (nAll > nSelf) say(key, spk)
                 if (Regex("(^[^$L]*$k,|,\\s*$k\\s*[?!.]?\\s*$|$OHNE_TITEL$B$k,\\s*$FRAGE)").containsMatchIn(text)) {
                     say(key, spk)
                     nextOther(i, spk)?.let { vote(it.speakerId, key, 1) }
@@ -209,18 +220,63 @@ object SpeakerNaming {
                 used += key
                 added = true
             }
+            if (!added) {
+                // Gleichstand auflösen: genau eine Stimme hat den umstrittenen Namen als einzigen Hinweis, alle anderen
+                // mit diesem Namen haben einen ebenso starken anderen (wie sprechernamen.py)
+                for (k in holders.keys.sorted()) {
+                    if ((holders[k] ?: 0) < 2) continue
+                    val own = rest.filter { (_, m) -> m.keys == setOf(k) }.keys.toList()
+                    val others = rest.values.filter { k in it && it.keys != setOf(k) }
+                    if (own.size == 1 && others.size == (holders[k] ?: 0) - 1 &&
+                        others.all { m -> m.any { (x, v) -> x != k && v >= m.getValue(k) } }) {
+                        out[own[0]] = display(k)
+                        used += k
+                        added = true
+                        break
+                    }
+                }
+            }
             if (!added) break
         }
         // Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
         // anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen
-        val restNames = known.keys.filter { it !in used }
+        val restNames = known.keys.filter { it !in used }.toMutableList()
+        // eine Stimme mit verhörtem Namen außerhalb der Liste („Frau Rührig“) belegt den einzigen offenen Platz mit
+        // gleichem Titel („Frau Ulrich“): übrig bleibt die Moderation („Herr Richter“)
+        for (k in used.sorted()) {
+            val t = (titles[k] ?: "").removeSuffix("n")
+            val same = restNames.filter { known.getValue(it).trim().split(Regex("\\s+"))[0].removeSuffix("n") == t }
+            if (k !in known && (t == "Frau" || t == "Herr") && same.size == 1) {
+                restNames.remove(same[0])
+                // die Liste sagt, wer da ist: die Stimme heißt dann so wie dieser Platz
+                val shown = display(k)
+                for (s in out.keys.toList()) if (out[s] == shown) out[s] = known.getValue(same[0])
+            }
+        }
         val restSpk = segments.map { it.speakerId }.toSet().minus(out.keys).sorted()
         if (known.size >= 2 && out.isNotEmpty() && restNames.size == 1 && restSpk.size == 1 &&
-            restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) out[restSpk[0]] = known.getValue(restNames[0])
+            restSpk[0] !in (sayers[restNames[0]] ?: emptySet<Int>())) {
+            out[restSpk[0]] = known.getValue(restNames[0])
+        } else if (known.size >= 2 && restSpk.size == 2 && restNames.size == 2) {
+            val (a, b) = restNames
+            // genau zwei Stimmen und zwei Personen auf der Liste, keine benannt: wer den einen Namen nennt
+            // („Danke für die Übergabe, (Frau) Peters“), ist die andere Person
+            for ((x, y) in listOf(a to b, b to a)) {
+                val sx = (sayers[x] ?: emptySet<Int>()).intersect(restSpk.toSet())
+                val sy = (sayers[y] ?: emptySet<Int>()).intersect(restSpk.toSet())
+                if (sx.size == 1 && sy.intersect(sx).isEmpty() && (sy - sx).isEmpty()) {
+                    val s1 = sx.first()
+                    val s2 = restSpk.first { it != s1 }
+                    out[s1] = known.getValue(y); out[s2] = known.getValue(x)
+                    break
+                }
+            }
+        }
         return out
     }
 
     /** „… Zimmer zwei. Kraus, wie ist der Stand?“: bekannter Name ohne Titel mitten im Beitrag vor einer Frage/Bitte. */
+    private const val SELBST = "[Ii]ch bin|[Hh]ier spricht|[Nn]ame ist|[Ii]ch heiße"
     private const val OHNE_TITEL = "(?<!Frau )(?<!Herr )(?<!Herrn )(?<!Dr\\. )"
     private const val FRAGE = "(?:wie|was|wann|wer|wo|können|könnten|würden|haben|hast|sind|bist|bitte|machen|übernehmen)(?![$L])"
     private val ICH = Regex("$B(?:ich|wir)(?![$L])")

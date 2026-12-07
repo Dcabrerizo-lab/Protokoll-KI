@@ -68,6 +68,33 @@ CASES = [
     # verhörte Namen werden auf die Teilnehmerliste gebracht
     ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig."), (0, "Danke. Frau Zelig, und bei Ihnen?"), (2, "Alles gut.")],
      ["Herr Thiel", "Frau Celik", "Frau Albers"]),
+    # Anrede im letzten Beitrag (danach spricht niemand mehr) gilt der vorigen Stimme, auch ohne erkanntes „Danke“
+    ([(0, "Ja, bitte um sechzehn Uhr messen."), (1, "Soll ich?"), (0, "Ja."), (1, "Alles klar, Anke für die Übergabe, Frau Peters.")],
+     ["Frau Peters", "Herr Quast"]),
+    ([(0, "Wir sind fertig."), (1, "Gut, dann bis morgen, Frau Peters.")], []),
+    # zwei Stimmen, zwei Personen auf der Liste: wer einen Namen nennt, ist die andere Person
+    ([(0, "Er hat heute Fieber."), (1, "Soll ich messen?"), (0, "Ja, um sechzehn Uhr."),
+      (1, "Alles klar, danke für die Übergabe von Peters.")], ["Frau Peters", "Herr Quast"]),
+    ([(0, "Peters hier, kurz zur Übergabe."), (1, "Gut."), (0, "Danke.")], ["Frau Peters", "Herr Quast"]),
+    ([(0, "Herr Quast hat heute frei."), (1, "Und Frau Peters?")], ["Frau Peters", "Herr Quast"]),
+    # Vorstellung mit Doktortitel oder Doppelvornamen: der eigene Name zählt nicht als „genannt“
+    ([(0, "Guten Tag, ich bin Frau Dr. Müller."), (1, "Ich bin Herr Schmidt."), (2, "Gut.")],
+     ["Frau Müller", "Herr Schmidt", "Herr Wolf"]),
+    ([(0, "Hallo, ich bin Anna-Lena Müller."), (1, "Ich bin Herr Schmidt."), (2, "Gut.")],
+     ["Frau Müller", "Herr Schmidt", "Herr Wolf"]),
+    # Gleichstand: verhörte Anrede trifft Herrn Vogt („Frau Sommer, Sie schreiben …“), Frau Sommer hat nur ihren Namen
+    ([(0, "Frau Sommer, Sie schreiben die Rundmail."), (2, "Ich melde uns an."), (1, "Noch ein Punkt."),
+      (0, "Herr Vogt, erstellen Sie den Plan."), (2, "Mache ich."), (0, "Frau Sommer, wie ist der Stand?"),
+      (1, "Die Feier ist am Freitag.")], []),
+    # Anrede, danach spricht erst dieselbe Stimme weiter: keine Stimme für die übernächste; zwei offene Plätze und
+    # zwei Stimmen per Ausschluss (wer „Herr Thiel“ sagt, ist nicht Herr Thiel)
+    ([(0, "Herr Thiel, Sie legen mir den Plan vor."), (0, "Das schaffe ich. Frau Sommer, bitte."), (1, "Gerne."),
+      (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Sommer", "Herr Thiel"]),
+    # verhörter Name außerhalb der Liste belegt den offenen Platz mit gleichem Titel, die Moderation bleibt übrig
+    ([(0, "Drittes Thema. Frau Rührig, bitte."), (1, "Das Audit ist im Januar."), (0, "Danke. Herr Vogt?"),
+      (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Ulrich", "Herr Vogt"]),
+    ([(0, "Drittes Thema. Frau Rührig, bitte."), (1, "Das Audit ist im Januar."), (0, "Danke. Herr Vogt?"),
+      (2, "Der Plan steht."), (0, "Gut.")], ["Herr Richter", "Frau Ulrich", "Frau Lang", "Herr Vogt"]),
     # Name bis auf den Anfangsbuchstaben verschluckt („Herr T, bitte.“): eindeutig auf der Liste → Thiel;
     # zwei mögliche Personen oder Liste ohne Titel → kein Name
     ([(0, "Zum Wirtschaftsplan. Herr T, bitte."), (1, "Der Entwurf ist fertig."), (0, "Danke.")],

@@ -570,6 +570,310 @@
   "segments": [
    [
     0,
+    "Ja, bitte um sechzehn Uhr messen."
+   ],
+   [
+    1,
+    "Soll ich?"
+   ],
+   [
+    0,
+    "Ja."
+   ],
+   [
+    1,
+    "Alles klar, Anke für die Übergabe, Frau Peters."
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Wir sind fertig."
+   ],
+   [
+    1,
+    "Gut, dann bis morgen, Frau Peters."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "0": "Frau Peters"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Er hat heute Fieber."
+   ],
+   [
+    1,
+    "Soll ich messen?"
+   ],
+   [
+    0,
+    "Ja, um sechzehn Uhr."
+   ],
+   [
+    1,
+    "Alles klar, danke für die Übergabe von Peters."
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Peters hier, kurz zur Übergabe."
+   ],
+   [
+    1,
+    "Gut."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Quast hat heute frei."
+   ],
+   [
+    1,
+    "Und Frau Peters?"
+   ]
+  ],
+  "participants": [
+   "Frau Peters",
+   "Herr Quast"
+  ],
+  "out": {
+   "0": "Frau Peters",
+   "1": "Herr Quast"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Guten Tag, ich bin Frau Dr. Müller."
+   ],
+   [
+    1,
+    "Ich bin Herr Schmidt."
+   ],
+   [
+    2,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Frau Müller",
+   "Herr Schmidt",
+   "Herr Wolf"
+  ],
+  "out": {
+   "0": "Frau Müller",
+   "1": "Herr Schmidt",
+   "2": "Herr Wolf"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Hallo, ich bin Anna-Lena Müller."
+   ],
+   [
+    1,
+    "Ich bin Herr Schmidt."
+   ],
+   [
+    2,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Frau Müller",
+   "Herr Schmidt",
+   "Herr Wolf"
+  ],
+  "out": {
+   "0": "Frau Müller",
+   "1": "Herr Schmidt",
+   "2": "Herr Wolf"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Frau Sommer, Sie schreiben die Rundmail."
+   ],
+   [
+    2,
+    "Ich melde uns an."
+   ],
+   [
+    1,
+    "Noch ein Punkt."
+   ],
+   [
+    0,
+    "Herr Vogt, erstellen Sie den Plan."
+   ],
+   [
+    2,
+    "Mache ich."
+   ],
+   [
+    0,
+    "Frau Sommer, wie ist der Stand?"
+   ],
+   [
+    1,
+    "Die Feier ist am Freitag."
+   ]
+  ],
+  "participants": [],
+  "out": {
+   "1": "Frau Sommer",
+   "2": "Herr Vogt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Herr Thiel, Sie legen mir den Plan vor."
+   ],
+   [
+    0,
+    "Das schaffe ich. Frau Sommer, bitte."
+   ],
+   [
+    1,
+    "Gerne."
+   ],
+   [
+    2,
+    "Der Plan steht."
+   ],
+   [
+    0,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Sommer",
+   "Herr Thiel"
+  ],
+  "out": {
+   "0": "Herr Richter",
+   "1": "Frau Sommer",
+   "2": "Herr Thiel"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Drittes Thema. Frau Rührig, bitte."
+   ],
+   [
+    1,
+    "Das Audit ist im Januar."
+   ],
+   [
+    0,
+    "Danke. Herr Vogt?"
+   ],
+   [
+    2,
+    "Der Plan steht."
+   ],
+   [
+    0,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Ulrich",
+   "Herr Vogt"
+  ],
+  "out": {
+   "0": "Herr Richter",
+   "1": "Frau Ulrich",
+   "2": "Herr Vogt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Drittes Thema. Frau Rührig, bitte."
+   ],
+   [
+    1,
+    "Das Audit ist im Januar."
+   ],
+   [
+    0,
+    "Danke. Herr Vogt?"
+   ],
+   [
+    2,
+    "Der Plan steht."
+   ],
+   [
+    0,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Frau Ulrich",
+   "Frau Lang",
+   "Herr Vogt"
+  ],
+  "out": {
+   "1": "Frau Rührig",
+   "2": "Herr Vogt"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Zum Wirtschaftsplan. Herr T, bitte."
    ],
    [
