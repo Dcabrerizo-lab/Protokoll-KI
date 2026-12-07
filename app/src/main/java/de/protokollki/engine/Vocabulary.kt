@@ -13,10 +13,28 @@ import de.protokollki.data.AppSettings
  */
 object Vocabulary {
 
-    /** Eigenes Wörterbuch aus den Einstellungen plus Namen der Stimmprofile. */
+    /** Eigenes Wörterbuch aus den Einstellungen plus Namen der Stimmprofile (gemerkte Hörfehler: richtige Schreibweise). */
     fun terms(): List<String> =
-        (AppSettings.state.value.vocabulary + VoiceProfiles.profiles.value.map { it.name })
+        (AppSettings.state.value.vocabulary.map { e -> FIX.matchEntire(e)?.groupValues?.get(2) ?: e } +
+            VoiceProfiles.profiles.value.map { it.name })
             .map { it.trim() }.filter { it.length >= 2 }.distinctBy { it.lowercase() }
+
+    /** Gemerkter Hörfehler im eigenen Wörterbuch: „Digitalzeichen → Vitalzeichen“ (aus „Ersetzen“, wie vocabulary.py). */
+    private val FIX = Regex("^\\s*(\\S.*?)\\s*(?:→|->)\\s*(\\S.*?)\\s*$")
+
+    fun fixEntry(wrong: String, right: String) = "${wrong.trim()} → ${right.trim()}"
+
+    fun fixes(entries: List<String> = AppSettings.state.value.vocabulary): List<Pair<String, String>> =
+        entries.mapNotNull { FIX.matchEntire(it) }.map { it.groupValues[1] to it.groupValues[2] }
+            .filter { (w, r) -> !w.equals(r, ignoreCase = true) && w.length >= 3 }
+
+    /** Gemerkte Hörfehler als ganze Wörter ersetzen (Groß-/Kleinschreibung egal). */
+    fun applyFixes(text: String, pairs: List<Pair<String, String>>): String = pairs.fold(text) { t, (w, r) ->
+        t.replace(Regex("(?<![\\p{L}\\p{N}_])${Regex.escape(w)}(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE), Regex.escapeReplacement(r))
+    }
+
+    fun applyFixes(segs: List<de.protokollki.data.Segment>, pairs: List<Pair<String, String>>): List<de.protokollki.data.Segment> =
+        if (pairs.isEmpty()) segs else segs.map { it.copy(text = applyFixes(it.text, pairs)) }
 
     /** Fachwortschatz der gewählten Branche samt Unterbereichen (Einstellungen). */
     fun domainTerms(): List<String> =

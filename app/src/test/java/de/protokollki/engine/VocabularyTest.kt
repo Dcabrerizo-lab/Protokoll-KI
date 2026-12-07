@@ -183,4 +183,14 @@ class VocabularyTest {
         assertEquals(1, Vocabulary.levenshtein("schmidt", "schmitt"))
         assertEquals(3, Vocabulary.levenshtein("", "abc"))
     }
+
+    @Test
+    fun rememberedMishearingsAreFixedAsWholeWords() {
+        val fx = Vocabulary.fixes(listOf("Vitalzeichen", "Digitalzeichen → Vitalzeichen", "Deutsch Abend -> heute Abend", "ab → xy"))
+        assertEquals(listOf("Digitalzeichen" to "Vitalzeichen", "Deutsch Abend" to "heute Abend"), fx)
+        assertEquals("Bitte Vitalzeichen und Digitalzeichenkontrolle prüfen.",
+            Vocabulary.applyFixes("Bitte digitalzeichen und Digitalzeichenkontrolle prüfen.", fx))
+        assertEquals("heute Abend kontrollieren", Vocabulary.applyFixes("Deutsch Abend kontrollieren", fx))
+        assertEquals("Digitalzeichen → Vitalzeichen", Vocabulary.fixEntry(" Digitalzeichen", "Vitalzeichen "))
+    }
 }
