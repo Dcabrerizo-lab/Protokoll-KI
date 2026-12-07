@@ -1,7 +1,7 @@
 # Protokoll KI
 
 Eine Android-App, die Besprechungen **komplett offline auf dem Handy** protokolliert.
-Keine Cloud, kein Konto, keine Daten verlassen das Gerät.
+Keine Cloud, kein Konto: Ihre Daten bleiben auf dem Gerät, mit dem optionalen Hausserver innerhalb Ihrer Einrichtung.
 
 ## Funktionen
 - **Aufnahme** direkt in der App (läuft auch bei ausgeschaltetem Bildschirm) oder **Import** von Audio-/Videodateien

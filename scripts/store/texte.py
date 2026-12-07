@@ -6,7 +6,7 @@ import json, pathlib, re, sys
 PLAY_NAME = "Protokoll KI – Besprechungen"
 PLAY_KURZ = "Besprechungen und Diktate offline protokollieren: Sprecher, Aufgaben, Ordner."
 
-GEMEINSAM_ANFANG = """Protokoll KI schreibt Ihre Besprechungen und Diktate mit, vollständig auf Ihrem {geraet}. Keine Cloud, kein Konto, keine Daten verlassen das Gerät. Gemacht für soziale Einrichtungen, Pflege, Praxen, Kanzleien, Behörden, Betriebsräte, Mitarbeitervertretungen und Vereine.
+GEMEINSAM_ANFANG = """Protokoll KI schreibt Ihre Besprechungen und Diktate mit, direkt auf Ihrem {geraet}. Keine Cloud, kein Konto: Ihre Daten bleiben auf dem Gerät, mit dem optionalen Hausserver innerhalb Ihrer Einrichtung. Gemacht für soziale Einrichtungen, Pflege, Praxen, Kanzleien, Behörden, Betriebsräte, Mitarbeitervertretungen und Vereine.
 
 ✓ Spracherkennung, Sprechererkennung und Protokoll-KI auf dem Gerät
 ✓ Ergebnis- oder Wortprotokoll mit Aufgaben: wer macht was bis wann
@@ -30,7 +30,7 @@ Funktionen
 • Einstellbar für Ihre Branche: Medizin und Praxis, Pflege, Wohlfahrtspflege und Soziale Arbeit, Recht, Behörde, Betriebsrat und MAV, Verein
 • Formale Vorlagen: Dienst- und Fallbesprechung, Teamsitzung, Übergabe, Hilfeplangespräch, Supervision, Vereinssitzung mit Abstimmungen
 • Tagesordnung vorab eingeben, das Protokoll folgt den TOPs
-• Jeder Protokollpunkt springt zur passenden Stelle in der Aufnahme
+• Protokollpunkte springen zur passenden Stelle in der Aufnahme
 • Fragen an alle Besprechungen stellen, mit Quellen
 • Stimmprofile: bekannte Stimmen automatisch mit Namen
 • Eigenes Wörterbuch für Namen und Fachbegriffe
