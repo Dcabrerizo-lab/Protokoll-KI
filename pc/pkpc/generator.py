@@ -819,7 +819,11 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
                     and not GENERIC.match(t.owner.strip()))
             if _andere_person(t, o):
                 continue
-            if j >= 0.6 or (same and j >= 0.4 and len(k | ok) >= 5) or _gleicher_beleg(t, o, k, ok):
+            # … oder drei gleiche Kernwörter außer dem Namen („Herr Barand klärt mit dem Springerpool die zwei
+            # Nachtbereitschaften …“ / „Zwei Nachtbereitschaften mit dem Springerpool klären“)
+            kern = (k & ok) - set(t.owner.lower().split())
+            if (j >= 0.6 or (same and (j >= 0.4 and len(k | ok) >= 5 or len(kern) >= 3))
+                    or _gleicher_beleg(t, o, k, ok)):
                 dup = i
                 break
         if dup < 0:

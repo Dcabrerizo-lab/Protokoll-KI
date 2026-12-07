@@ -610,7 +610,9 @@ public final class ProtocolGenerator {
                 // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                 let same = t.owner.lowercased() == o.owner.lowercased() && t.due == o.due && t.due != "offen" &&
                     !generic.matches(t.owner.pstrip)
-                if j >= 0.6 || (same && j >= 0.4 && k.union(ok).count >= 5) || gleicherBeleg(t, o, k, ok) { dup = i; break }
+                // … oder drei gleiche Kernwörter außer dem Namen (wie generator.py)
+                let kern = k.intersection(ok).subtracting(t.owner.lowercased().split(separator: " ").map(String.init))
+                if j >= 0.6 || (same && (j >= 0.4 && k.union(ok).count >= 5 || kern.count >= 3)) || gleicherBeleg(t, o, k, ok) { dup = i; break }
             }
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
             else if out[dup].due == "offen" && t.due != "offen" && out[dup].owner.lowercased() == t.owner.lowercased() { out[dup] = t }

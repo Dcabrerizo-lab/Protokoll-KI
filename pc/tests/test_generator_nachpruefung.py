@@ -93,3 +93,14 @@ def test_dedupe_gleicher_beleg():
     d = g.TaskItem("Bericht für Herrn Schneider schreiben", owner="Frau Lenz", ref=4)
     assert len(g.dedupe([c, d])) == 2
     assert len(g.dedupe([a, g.TaskItem(b.text, owner="Person 2", ref=5)])) == 2
+
+
+def test_dedupe_drei_kernwoerter():
+    a = g.TaskItem("Herr Barand klärt mit dem Springerpool die verbleibenden zwei Nachtbereitschaften ab.",
+                   owner="Herr Barand", due="Mi., 09.12.2026", ref=5)
+    b = g.TaskItem("Zwei Nachtbereitschaften im Januar mit dem Springerpool klären", owner="Herr Barand",
+                   due="Mi., 09.12.2026", ref=9)
+    assert g.dedupe([a, b]) == [a]
+    c = g.TaskItem("Hilfeplan für Lukas schreiben", owner="Frau Zelig", due="Do., 07.01.2027", ref=2)
+    d = g.TaskItem("Bericht für Lukas schreiben", owner="Frau Zelig", due="Do., 07.01.2027", ref=3)
+    assert len(g.dedupe([c, d])) == 2

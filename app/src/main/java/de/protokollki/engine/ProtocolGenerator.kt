@@ -1108,7 +1108,9 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                     // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                     val same = t.owner.equals(it.owner, true) && t.due == it.due && t.due != "offen" &&
                         !GENERIC.matches(t.owner.trim())
-                    j >= 0.6f || (same && j >= 0.4f && union >= 5) || gleicherBeleg(t, it, k, o)
+                    // … oder drei gleiche Kernwörter außer dem Namen (wie generator.py)
+                    val kern = (k intersect o) - t.owner.lowercase().split(" ").toSet()
+                    j >= 0.6f || (same && (j >= 0.4f && union >= 5 || kern.size >= 3)) || gleicherBeleg(t, it, k, o)
                 }
                 if (dup < 0) out += t
                 else if (out[dup].owner == "offen" && t.owner != "offen") out[dup] = t
