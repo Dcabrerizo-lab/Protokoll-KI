@@ -103,6 +103,19 @@ def _snap(key: str, known: dict) -> str:
     return cands[0] if len(cands) == 1 else key
 
 
+# „Herr T, bitte.“: Name bis auf den Anfangsbuchstaben verschluckt
+_INITIAL = re.compile(rf"{_B}(Frau|Herr)\s+([A-ZÄÖÜ])(?=\s*[,?!.]|\s*$)")
+
+
+def _initials(text: str, known: dict) -> str:
+    """„Herr T, bitte.“ → „Herr Thiel, bitte.“, wenn genau eine Person der Teilnehmerliste mit diesem Titel so
+    anfängt (nur mit Titel in der Liste)."""
+    def repl(m: re.Match) -> str:
+        cands = [k for k, p in known.items() if k[:1] == m.group(2) and p.split()[0] == m.group(1)]
+        return f"{m.group(1)} {cands[0]}" if len(cands) == 1 else m.group(0)
+    return _INITIAL.sub(repl, text) if known else text
+
+
 def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str]:
     """Sprecher-Nr. → Name, nur wo die Hinweise eindeutig sind. segments: Objekte mit speaker_id und text."""
     known = {surname(p): p for p in participants if surname(p)}
@@ -156,7 +169,7 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         return first_to_full.get(w, w)
 
     for i, g in enumerate(segments):
-        text, spk = g.text, g.speaker_id
+        text, spk = _initials(g.text, known), g.speaker_id
         for m in INTRO_STRONG.finditer(text):
             vote(spk, m.group(1), 3)
             if " " in m.group(1):

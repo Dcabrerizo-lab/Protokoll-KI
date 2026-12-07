@@ -78,6 +78,8 @@ jobs:
         run: |
           export PK_MODELS_DIR="$RUNNER_TEMP/models" PK_DATA_DIR="$RUNNER_TEMP/pkdata"
           echo "PK_DATA_DIR=$PK_DATA_DIR" >> "$GITHUB_ENV"
+          # wie beim Kunden: KI-Paket und Zusatzpaket „Fachbegriffe genauer“ vollständig, bevor geprüft wird
+          python -m pkpc.hausserver --download-only
           PK_LLAMA_SERVER="$PWD/build/llama/llama-server" nohup python -m pkpc.hausserver --host 127.0.0.1 --port 8443 \
             > "$RUNNER_TEMP/server.log" 2>&1 &
           sleep 20; tail -5 "$RUNNER_TEMP/server.log"

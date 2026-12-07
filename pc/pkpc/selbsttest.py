@@ -27,7 +27,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import audio, branchen, export, hausclient, package, vergleich
+from . import audio, export, hausclient, package, vergleich
 from .model import Meeting, meeting_from_json
 from .paths import app_data
 
@@ -100,8 +100,9 @@ def run_one(c, sc: dict, wav_samples, title: str, out: Path, created: int, names
         m = Meeting(id=f"selbsttest-{sc['id']}-{int(time.time())}", title=title, created_at=created,
                     audio_file="", status="RECORDED", template=sc["vorlage"], template_chosen=True,
                     participants=list(sc.get("teilnehmende") or []) if names else [])
-        pkg = package.Package(m, created_by="android",
-                              vocabulary=branchen.terms(sc["branche"], sc.get("unterbereiche")))
+        # wie das Handy: Arbeitsfeld mitschicken (der Server nimmt dessen Fachwortschatz), eigenes Wörterbuch leer
+        pkg = package.Package(m, created_by="android", branche=sc["branche"],
+                              subareas=list(sc.get("unterbereiche") or []))
         pf = package.write(d / "senden.protokoll", pkg, d / "audio.wav")
         t0 = time.time()
         marks: dict[str, float] = {}

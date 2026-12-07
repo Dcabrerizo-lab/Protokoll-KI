@@ -68,6 +68,14 @@ CASES = [
     # verhörte Namen werden auf die Teilnehmerliste gebracht
     ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig."), (0, "Danke. Frau Zelig, und bei Ihnen?"), (2, "Alles gut.")],
      ["Herr Thiel", "Frau Celik", "Frau Albers"]),
+    # Name bis auf den Anfangsbuchstaben verschluckt („Herr T, bitte.“): eindeutig auf der Liste → Thiel;
+    # zwei mögliche Personen oder Liste ohne Titel → kein Name
+    ([(0, "Zum Wirtschaftsplan. Herr T, bitte."), (1, "Der Entwurf ist fertig."), (0, "Danke.")],
+     ["Herr Richter", "Herr Thiel", "Frau Tauber"]),
+    ([(0, "Zum Wirtschaftsplan. Herr T, bitte."), (1, "Der Entwurf ist fertig."), (0, "Danke.")],
+     ["Herr Richter", "Herr Thiel", "Herr Treu"]),
+    ([(0, "Zum Wirtschaftsplan. Herr T, bitte."), (1, "Der Entwurf ist fertig."), (0, "Danke.")],
+     ["Richter", "Thiel"]),
     ([(0, "Herr Tini, bitte."), (1, "Der Plan ist fertig.")], []),
     # Fälle aus TranscriptRulesTest: Erwähnung am Satzanfang ist keine Anrede
     ([(0, "Wir besprechen heute Herrn Krüger aus der Lindenstraße."), (1, "Frau Schmidt beantragt die Höherstufung."),

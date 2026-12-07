@@ -16,6 +16,11 @@ class VocabularyTest {
         assertEquals("Einstellung von Frau Gmav als Fachkraft.", Vocabulary.correct("Einstellung von Frau Gmav als Fachkraft.", emptyList(), d))
         assertEquals("Einstellung von Frau G-Maf als Fachkraft.", Vocabulary.correct("Einstellung von Frau G-Maf als Fachkraft.", emptyList(), d))
         assertEquals("Die GMAV hat getagt.", Vocabulary.correct("Die G-Maf hat getagt.", emptyList(), d))
+        // auch wenn der Fachbegriff im eigenen Wörterbuch steht; ein eigener Name wird weiter eingesetzt
+        val t = "Einstellung von Frau Graf als Fachkraft."
+        assertEquals(t, Vocabulary.correct(t, d, d))
+        assertEquals(t, Vocabulary.correct(t, listOf("GMAV"), emptyList()))
+        assertEquals(t, Vocabulary.correct("Einstellung von Frau Graaf als Fachkraft.", listOf("Graf"), d))
     }
 
     @Test fun `koelner phonetik referenzwerte`() {

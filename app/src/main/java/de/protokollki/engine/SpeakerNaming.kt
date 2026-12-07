@@ -19,6 +19,15 @@ object SpeakerNaming {
     private const val B = "(?<![$L])"
     private const val NAME = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
     private val TITLED = Regex("$B(Frau|Herrn|Herr|Dr\\.|Doktor)\\s+(?:Dr\\.\\s+)?($NAME)")
+    // „Herr T, bitte.“: Name bis auf den Anfangsbuchstaben verschluckt
+    private val INITIAL = Regex("$B(Frau|Herr)\\s+([A-ZÄÖÜ])(?=\\s*[,?!.]|\\s*$)")
+
+    /** „Herr T, bitte.“ → „Herr Thiel, bitte.“, wenn genau eine Person der Teilnehmerliste mit diesem Titel so anfängt. */
+    internal fun initials(text: String, known: Map<String, String>): String = if (known.isEmpty()) text else
+        INITIAL.replace(text) { m ->
+            val c = known.filter { (k, p) -> k.take(1) == m.groupValues[2] && p.trim().split(Regex("\\s+"))[0] == m.groupValues[1] }.keys
+            if (c.size == 1) "${m.groupValues[1]} ${c.first()}" else m.value
+        }
     private val INTRO_STRONG = Regex(
         "$B(?:[Mm]ein Name ist|[Ii]ch heiße|[Hh]ier spricht)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*($NAME(?:\\s+$NAME)?)")
     private val INTRO_BIN = Regex("$B[Ii]ch bin (?:(Frau|Herr|Dr\\.)\\s+)?(?:Dr\\.\\s+)?($NAME(?:\\s+$NAME)?)")
@@ -94,7 +103,7 @@ object SpeakerNaming {
         fun firstKey(w: String) = firstToFull[w] ?: w
 
         for ((i, s) in segments.withIndex()) {
-            val text = s.text; val spk = s.speakerId
+            val text = initials(s.text, known); val spk = s.speakerId
             INTRO_STRONG.findAll(text).forEach { m ->
                 vote(spk, m.groupValues[1], 3)
                 if (' ' in m.groupValues[1]) fullNames[surname(m.groupValues[1])] = m.groupValues[1]

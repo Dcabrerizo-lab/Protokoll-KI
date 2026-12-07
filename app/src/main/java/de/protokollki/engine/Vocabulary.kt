@@ -69,6 +69,11 @@ object Vocabulary {
 
     private val AFTER_TITLE = Regex("(?<![\\p{L}\\p{N}_])(?:Frau|Herrn?)\\s+(?:Dr\\.\\s+)?$")
 
+    private val NAME_PART = Regex("[A-ZÄÖÜ][a-zäöüß]")
+
+    /** Kann [term] ein Name sein (ein Wortteil groß-klein wie „Graf“, „de Vries“, „McDonald“; nicht „GMAV“)? */
+    private fun nameLike(term: String): Boolean = NAME_PART.containsMatchIn(term)
+
     private fun firstPass(text: String, own: List<String>, domain: List<String>): String {
         if (text.isBlank() || (own.isEmpty() && domain.isEmpty())) return text
         val src = if (domain.isEmpty()) text else sgbNumerals(text)
@@ -78,6 +83,9 @@ object Vocabulary {
         val entries = (ownEntries + entries(domain, domain = true).filter { it.norm !in ownNorms })
             .sortedByDescending { it.words }
         if (entries.isEmpty()) return src
+        // nach „Frau/Herr“ nur Namen einsetzen: kein Fachbegriff, auch nicht aus dem eigenen Wörterbuch („GMAV“)
+        val domainNorms = domain.mapTo(HashSet()) { norm(it) }
+        val noName = entries.filterTo(HashSet()) { it.domain || it.norm in domainNorms || !nameLike(it.term) }
         val known = entries.mapTo(HashSet()) { it.norm }
         // Formen bekannter Begriffe ("Mandanten" zu "Mandant"): nie durch einen anderen Branchenbegriff ersetzen
         val forms = if (domain.isEmpty()) emptySet<String>() else entries.flatMapTo(HashSet()) { stems(flat(it.norm)) }
@@ -125,7 +133,7 @@ object Vocabulary {
             val titled = tokens[i].range.first.let { st -> AFTER_TITLE.containsMatchIn(src.subSequence(maxOf(0, st - 16), st)) }
             for (p in pairs) {
                 val e = entries[p / 4]
-                if (titled && e.domain) continue   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau Gmav“ ≠ GMAV)
+                if (titled && e in noName) continue   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau Gmav“ ≠ GMAV)
                 val w = e.words + p % 4
                 val s = span(i, w)!!
                 val r = if (w == e.words) {
@@ -149,7 +157,8 @@ object Vocabulary {
             } else i++
         }
         out.append(src, pos, src.length)
-        return addressedNames(garbledAddress(out.toString(), ownEntries), ownEntries, known)
+        val names = ownEntries.filter { it !in noName }
+        return addressedNames(garbledAddress(out.toString(), names), names, known)
     }
 
     /** Verstümmelte Anrede: „Rau“/„Fau“/„Frao“ (Frau), „Her“/„Hehr“ (Herr), auch mit angehängtem Namensanfang. */
@@ -221,7 +230,7 @@ object Vocabulary {
     fun nameFor(heard: String, names: List<String>): String? {
         val n = norm(heard)
         if (n.length < 2) return null
-        val single = names.filter { ' ' !in it.trim() && it.trim().firstOrNull()?.isUpperCase() == true }.map { it.trim() }
+        val single = names.filter { ' ' !in it.trim() && nameLike(it.trim()) }.map { it.trim() }
         single.firstOrNull { norm(it) == n }?.let { return it }
         if (heard.length !in 3..31 || n in PROTECTED) return null
         return soundMatch(heard, entries(single.filter { norm(it).length >= 4 }, false))?.term

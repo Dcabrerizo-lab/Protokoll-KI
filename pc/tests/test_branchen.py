@@ -128,3 +128,8 @@ def test_name_nach_anrede_wird_kein_fachbegriff():
     assert vocabulary.correct("Einstellung von Frau Gmav als Fachkraft.", [], d) == "Einstellung von Frau Gmav als Fachkraft."
     assert vocabulary.correct("Einstellung von Frau G-Maf als Fachkraft.", [], d) == "Einstellung von Frau G-Maf als Fachkraft."
     assert vocabulary.correct("Die G-Maf hat getagt.", [], d) == "Die GMAV hat getagt."
+    # auch wenn der Fachbegriff im eigenen Wörterbuch steht; ein eigener Name wird weiter eingesetzt
+    t = "Einstellung von Frau Graf als Fachkraft."
+    assert vocabulary.correct(t, d, d) == t
+    assert vocabulary.correct(t, ["GMAV"], []) == t
+    assert vocabulary.correct("Einstellung von Frau Graaf als Fachkraft.", ["Graf"], d) == t

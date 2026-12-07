@@ -374,6 +374,11 @@ public enum Vocabulary {
         return out
     }
 
+    static let namePart = Re("[A-ZÄÖÜ][a-zäöüß]")
+
+    /// Kann `term` ein Name sein (ein Wortteil groß-klein wie „Graf“, „de Vries“, „McDonald“; nicht „GMAV“)?
+    static func nameLike(_ term: String) -> Bool { namePart.matches(term) }
+
     static func correctFirst(_ text: String, _ own: [String], _ domain: [String]) -> String {
         if text.pstrip.isEmpty || (own.isEmpty && domain.isEmpty) { return text }
         let src = domain.isEmpty ? text : sgbNumerals(text)
@@ -383,6 +388,9 @@ public enum Vocabulary {
         // stabil sortiert: eigene Begriffe vor Branchenbegriffen
         let entries = unsorted.enumerated().sorted { ($0.element.words, $1.offset) > ($1.element.words, $0.offset) }.map { $0.element }
         if entries.isEmpty { return src }
+        // nach „Frau/Herr“ nur Namen einsetzen: kein Fachbegriff, auch nicht aus dem eigenen Wörterbuch („GMAV“)
+        let domainNorms = Set(domain.map { norm($0) })
+        let noName = Set(entries.filter { $0.domain || domainNorms.contains($0.norm) || !nameLike($0.term) }.map { ObjectIdentifier($0) })
         let known = Set(entries.map { $0.norm })
         var forms = Set<String>()
         if !domain.isEmpty { for e in entries { forms.formUnion(stems(flat(e.norm))) } }
@@ -439,7 +447,7 @@ public enum Vocabulary {
             let titled = afterTitle.rx.firstMatch(in: src, range: NSRange(location: max(0, tokens[i].location - 16), length: tokens[i].location - max(0, tokens[i].location - 16))) != nil
             for p in pairs.sorted() {
                 let e = entries[p / 4]
-                if titled && e.domain { continue }   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff
+                if titled && noName.contains(ObjectIdentifier(e)) { continue }   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff
                 let w = e.words + p % 4
                 guard let s = span(i, w) else { continue }
                 let r: String?
@@ -464,7 +472,7 @@ public enum Vocabulary {
             }
         }
         out += ns.substring(from: pos)
-        return addressedNames(out, ownEntries, known)
+        return addressedNames(out, ownEntries.filter { !noName.contains(ObjectIdentifier($0)) }, known)
     }
 
     static let reAddressed = Re(#"(?<![^\W\d_])(Frau|Herrn?)\s+([A-ZÄÖÜ][^\W\d_-]*(?:-[^\W\d_]+)*)(?![^\W\d_])"#)
@@ -499,7 +507,7 @@ public enum Vocabulary {
     public static func nameFor(_ heard: String, _ names: [String]) -> String? {
         let n = norm(heard)
         if n.plen < 2 { return nil }
-        let single = names.map { $0.pstrip }.filter { !$0.contains(" ") && ($0.unicodeScalars.first?.isUpperP ?? false) }
+        let single = names.map { $0.pstrip }.filter { !$0.contains(" ") && nameLike($0) }
         if let x = single.first(where: { norm($0) == n }) { return x }
         if !(3...31).contains(heard.plen) || protected.contains(n) { return nil }
         return soundMatch(heard, entries(single.filter { norm($0).plen >= 4 }, false))?.term

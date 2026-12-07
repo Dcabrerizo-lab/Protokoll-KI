@@ -570,6 +570,73 @@
   "segments": [
    [
     0,
+    "Zum Wirtschaftsplan. Herr T, bitte."
+   ],
+   [
+    1,
+    "Der Entwurf ist fertig."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Herr Thiel",
+   "Frau Tauber"
+  ],
+  "out": {
+   "1": "Herr Thiel"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Zum Wirtschaftsplan. Herr T, bitte."
+   ],
+   [
+    1,
+    "Der Entwurf ist fertig."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "participants": [
+   "Herr Richter",
+   "Herr Thiel",
+   "Herr Treu"
+  ],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Zum Wirtschaftsplan. Herr T, bitte."
+   ],
+   [
+    1,
+    "Der Entwurf ist fertig."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "participants": [
+   "Richter",
+   "Thiel"
+  ],
+  "out": {}
+ },
+ {
+  "segments": [
+   [
+    0,
     "Herr Tini, bitte."
    ],
    [

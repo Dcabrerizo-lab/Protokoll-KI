@@ -429,3 +429,11 @@ def test_whisper_macht_aus_namen_keinen_fachbegriff():
     assert fz.waehle(p, "Zustimmung zur Einstellung von Frau GMAV als Pflegefachkraft.", d) == (p, False)
     assert fz.waehle_drift(p, "Zustimmung zur Einstellung von Frau GMAV als Pflegefachkraft.", d) == (p, False)
     assert fz.waehle("Die Freistellung der G-Maf.", "Die Freistellung der GMAV.", d) == ("Die Freistellung der GMAV.", True)
+
+
+def test_englisch_ausrutscher_ohne_erfundene_abkuerzung():
+    from pkpc import branchen, fach_zweitdurchgang as fz
+    d = branchen.terms("SOZIAL", ["JUGENDHILFE"])
+    p = "Die nächste Them Sitzung ist am vierzehnten Dezember."
+    assert fz.waehle_drift(p, "Die nächste TM-Sitzung ist am 14. Dezember.", d) == (p, False)
+    assert fz.waehle_drift(p, "Die nächste Teamsitzung ist am 14. Dezember.", d)[1]

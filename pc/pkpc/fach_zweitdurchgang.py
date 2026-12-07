@@ -443,12 +443,20 @@ def titel_begriffe(text: str, domain: list[str]) -> set[str]:
     return {key(m.group(1)) for m in _NACH_TITEL.finditer(text)} & keys
 
 
+_KUERZEL = re.compile(r"(?<![^\W\d_])[A-ZÄÖÜ]{2,}(?![^\W\d_])")
+
+
+def neue_kuerzel(parakeet: str, whisper: str, domain: list[str]) -> set[str]:
+    """Abkürzungen, die nur Whisper schreibt und die kein Branchenbegriff sind („Them Sitzung“ → „TM-Sitzung“)."""
+    return set(_KUERZEL.findall(whisper)) - set(_KUERZEL.findall(parakeet)) - set(domain)
+
+
 def waehle_drift(parakeet: str, whisper: str, domain: list[str]) -> tuple[str, bool]:
     """Englisch-Ausrutscher: Whisper gewinnt, wenn es weniger englische Wörter hat und kein Branchenbegriff
     verloren geht (sonst die Regel [waehle])."""
     if whisper.strip() and titel_begriffe(whisper, domain) - titel_begriffe(parakeet, domain):
         return parakeet, False
-    if not whisper.strip() or englisch(whisper) >= englisch(parakeet):
+    if not whisper.strip() or englisch(whisper) >= englisch(parakeet) or neue_kuerzel(parakeet, whisper, domain):
         return waehle(parakeet, whisper, domain)
     tw = {t for t in domain if gefunden(t, whisper)}
     kw = [key(t) for t in tw]

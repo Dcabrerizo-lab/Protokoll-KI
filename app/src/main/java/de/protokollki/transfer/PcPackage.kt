@@ -58,6 +58,8 @@ object PcPackage {
         templates: List<CustomTemplate> = emptyList(),
         versions: List<Versions.Request> = emptyList(),
         folder: de.protokollki.data.Folder? = null,
+        branche: String = "",
+        subareas: List<String> = emptyList(),
     ): JSONObject = JSONObject().apply {
         put("format", FORMAT)
         put("version", VERSION)
@@ -68,6 +70,8 @@ object PcPackage {
             put("organization", organization)
             // Weitere Fassungen, die PC/Hausserver gleich mit erzeugen sollen (ältere Versionen ignorieren den Eintrag)
             if (versions.isNotEmpty()) put("versions", Versions.requestsToJson(versions))
+            // Arbeitsfeld: Hausserver/PC nutzen denselben Fachwortschatz wie das Handy
+            if (branche.isNotEmpty()) { put("branche", branche); put("subareas", JSONArray(subareas)) }
         })
         put("openTasks", JSONArray().also { a ->
             openTasks.forEach {
