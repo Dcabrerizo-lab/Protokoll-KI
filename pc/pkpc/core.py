@@ -675,9 +675,9 @@ class Processor:
             self._fail(mid, f"Verarbeitung fehlgeschlagen: {e}")
 
     def fach_aktiv(self, s: catalog.ModelSet, mid: str | None = None) -> bool:
-        """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen, Parakeet und ein Arbeitsfeld gewählt."""
-        return (self.settings.value.fach_genauer and s.whisper == "parakeet"
-                and catalog.is_installed(catalog.FACH) and bool(self.domain(mid)))
+        """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen und ein Arbeitsfeld gewählt. Bei Whisper als
+        Spracherkennung (große Server-Pakete) prüft Whisper mit Fachbegriff-Hinweis die Beiträge ein zweites Mal."""
+        return (self.settings.value.fach_genauer and catalog.is_installed(catalog.FACH) and bool(self.domain(mid)))
 
     def _timing(self, mid: str, **kw) -> None:
         """Laufzeiten je Schritt in den Zusatzdaten der Besprechung (Anzeige im Transkript, Protokolldatei)."""
@@ -786,6 +786,8 @@ class Processor:
             self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
             # gelernte Namen als zusätzliche Kandidaten mit akustischer Gegenprobe (namen.py)
             extra = [n for n in self.learned_names(mid) if len(n) >= 5 and n not in domain]
+            if not words:   # Whisper liefert keine Wortzeiten: jeder Beitrag ist ein Abschnitt mit seinen Zeiten
+                words = [tr.Word(g.text, g.start, g.end) for g in raw if g.text.strip()]
             segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain + extra, 0.2 + share)
             timing["fachbegriffe"] = info.get("sekunden", 0.0)
             timing["fach"] = info

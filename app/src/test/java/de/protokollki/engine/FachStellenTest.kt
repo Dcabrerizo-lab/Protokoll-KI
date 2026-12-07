@@ -263,6 +263,7 @@ class FachStellenTest {
         assertFalse(FachStellen.waehleDrift("How the Probezeit.", "Wie die Zeit.", d))          // Begriff ginge verloren
         assertFalse(FachStellen.waehleDrift("How 1000 Euro finde ich zu.", "", d))
         assertFalse(FachStellen.waehleDrift("Die nächste Them Sitzung ist am vierzehnten Dezember.", "Die nächste TM-Sitzung ist am 14. Dezember.", d))   // erfundene Abkürzung
+        assertFalse(FachStellen.waehleDrift("How, Frau Lorenz, the Probezeit.", "Wie die Probezeit.", d))   // Anrede ginge verloren
         assertFalse(FachStellen.waehleDrift("Exactly.", "Genau, das haben wir gestern lange besprochen und beschlossen.", d))
     }
 

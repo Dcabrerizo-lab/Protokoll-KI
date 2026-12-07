@@ -437,3 +437,11 @@ def test_englisch_ausrutscher_ohne_erfundene_abkuerzung():
     p = "Die nächste Them Sitzung ist am vierzehnten Dezember."
     assert fz.waehle_drift(p, "Die nächste TM-Sitzung ist am 14. Dezember.", d) == (p, False)
     assert fz.waehle_drift(p, "Die nächste Teamsitzung ist am 14. Dezember.", d)[1]
+
+
+def test_whisper_darf_keine_anrede_verlieren():
+    from pkpc import fach_zweitdurchgang as fz
+    d = ["Wechseldruckmatratze", "Hydrokolloidverband"]
+    p = "schlagen sie vor, Frau Lorenz. Wir sollten auf eine Wechselmatratze umstellen."
+    assert fz.waehle(p, "Wir sollten auf eine Wechseldruckmatratze umstellen.", d) == (p, False)
+    assert fz.waehle(p, "Schlagen Sie vor, Frau Lorenz. Wir sollten auf eine Wechseldruckmatratze umstellen.", d)[1]

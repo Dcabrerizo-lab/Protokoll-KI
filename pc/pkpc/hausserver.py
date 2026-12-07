@@ -1489,7 +1489,7 @@ def _lade_fach(d: "catalog.Downloader", s: catalog.ModelSet) -> None:
 def download_only(s: catalog.ModelSet) -> int:
     """Lädt das Paket (und „Fachbegriffe genauer“) in PK_MODELS_DIR (fortsetzbar). 0 = vollständig, 1 = Fehler."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    fach = getattr(s, "whisper", "") == "parakeet"
+    fach = hasattr(s, "whisper")         # Zusatzpaket nach jedem KI-Paket (nicht nach sich selbst)
     if catalog.is_installed(s) and fach and not catalog.is_installed(catalog.FACH):
         return download_only(catalog.FACH)   # type: ignore[arg-type]
     if catalog.is_installed(s):
@@ -1537,7 +1537,7 @@ def main(argv: list[str] | None = None) -> int:
     if not catalog.is_installed(s) and not a.no_download and not a.nur_team:
         log.info("Lade KI-Modelle %s (einmalig, %.1f GB) …", s.id, s.download_bytes / 1e9)
         haus.downloader.start(s)
-    if not a.no_download and not a.nur_team and s.whisper == "parakeet":
+    if not a.no_download and not a.nur_team:
         _lade_fach(haus.downloader, s)
     serve(haus, a.host, a.port)
     print(f"\nProtokoll KI Hausserver läuft ({'nur Teambereich' if a.nur_team else s.label}).", flush=True)
