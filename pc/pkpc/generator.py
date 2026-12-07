@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Callable, Protocol
 
@@ -738,3 +738,63 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
         elif out[dup].owner == "offen" and t.owner != "offen":
             out[dup] = t
     return out
+
+
+# ------------------------------------------------------------------ Nachprüfung (Hausserver)
+
+NACHPRUEF_PROMPT = """Unten stehen das Transkript einer Besprechung und die daraus bereits erfassten Aufgaben. Lies das Transkript Zeile für Zeile und gib als JSON NUR die Aufgaben aus, die im Gespräch klar vereinbart, zugesagt oder jemandem zugewiesen wurden, in der Liste aber FEHLEN (auch Zusagen in der Ich-Form wie "Die Rede übernehme ich"). Nichts erfinden und nichts wiederholen, was schon in der Liste steht, auch nicht anders formuliert. Fehlt keine Aufgabe: "aufgaben": []
+
+%s
+
+%s
+
+Bereits erfasste Aufgaben:
+%s
+
+Transkript:
+%s"""
+
+
+def nachpruefen(gen: ProtocolGenerator, title: str, segments: list[Segment], speakers: list[Speaker],
+                result: Result, date_millis: int) -> Result:
+    """Zweiter Durchgang mit dem großen Sprachmodell (Hausserver): fehlende Aufgaben gegen das Transkript ergänzen.
+    Neue Aufgaben brauchen einen Beleg (Zeilennummer, deren Beitrag ein Inhaltswort der Aufgabe enthält) und dürfen
+    keine vorhandene doppeln; bestehende Aufgaben bleiben unverändert. Zu langes Transkript: unverändert."""
+    if gen.language != "de" or not segments:
+        return result
+    names = {s.id: s.name for s in speakers}
+
+    def name_of(i: int) -> str:
+        return names.get(i, f"Person {i + 1}")
+
+    lines = [f"[{i}] {name_of(s.speaker_id)}: {s.text}" for i, s in enumerate(segments)]
+    liste = "\n".join(f"- {t.text} ({t.owner}, {t.due})" for t in result.tasks) or "(keine)"
+    header = f"Besprechung: {title}\nTeilnehmende: {', '.join(dict.fromkeys(name_of(s.speaker_id) for s in segments))}"
+    prompt = NACHPRUEF_PROMPT % (TASK_RULES + "\n" + CITE_RULE, header, liste, "\n".join(lines))
+    ctx = gen.model.context_size
+    tasks_max = min(1400, ctx // 4)
+    if gen.model.count_tokens(SYSTEM + prompt) + tasks_max > ctx:
+        return result
+    try:
+        raw = gen.model.complete(SYSTEM, prompt, tasks_max, 0.0, gen.tasks_grammar, None)
+        neu = parse_tasks(raw, len(segments))
+    except Exception:  # noqa: BLE001  Nachprüfung ist ein Zusatz: Protokoll wie bisher
+        return result
+    meeting_date = datetime.fromtimestamp(date_millis / 1000).date()
+    accepted = []
+    for t in neu:
+        if not 0 <= t.ref < len(segments):
+            continue
+        beleg = " ".join(segments[i].text for i in (t.ref - 1, t.ref) if 0 <= i < len(segments))
+        if not _content_words(t.text) & _content_words(beleg):
+            continue
+        t.due = dates.resolve(t.due, meeting_date)
+        t.owner = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
+        accepted.append(t)
+    if not accepted:
+        return result
+    tasks = list(result.tasks)
+    for t in accepted:   # nur wirklich neue Aufgaben (wie dedupe: 60 % gleiche Wörter = dieselbe Aufgabe)
+        if len(dedupe(tasks + [t])) > len(tasks):
+            tasks.append(t)
+    return replace(result, tasks=tasks)

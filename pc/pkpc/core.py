@@ -582,6 +582,8 @@ VERSIONS_ONLY = "versions"
 class Processor:
     """Arbeitet Besprechungen nacheinander ab. Alles lokal."""
 
+    nachpruefung = False   # zweiter Aufgaben-Durchgang mit dem Sprachmodell (Hausserver: an)
+
     def __init__(self, lib: Library, settings: SettingsStore, docs: Path):
         self.lib = lib
         self.settings = settings
@@ -1076,6 +1078,14 @@ class Processor:
                 note_rule=notiz.RULE if m.is_note else None,
                 participants=list(m.participants),
             )
+            if self.nachpruefung and lang == "de" and not m.is_note and not self.cancelled.is_set():
+                # Hausserver: das große Modell liest das Transkript ein zweites Mal und ergänzt fehlende Aufgaben
+                from .generator import nachpruefen
+                self._prog(mid, "SUMMARIZING", 0.98, "Prüfe Aufgaben ein zweites Mal …")
+                n0 = len(res.tasks)
+                res = nachpruefen(gen, m.title, m.segments, m.speakers, res, m.created_at)
+                if len(res.tasks) > n0:
+                    log.info("Nachprüfung %s: %d Aufgabe(n) ergänzt", mid, len(res.tasks) - n0)
         finally:
             self._llm = None
             llm.close()

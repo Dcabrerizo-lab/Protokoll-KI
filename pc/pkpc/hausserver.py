@@ -516,6 +516,7 @@ class HausProcessor(core.Processor):
         self._warm = _WarmLlm()
         self.before_summary: dict = {}      # Besprechung → Schritt vor der Zusammenfassung (Meeting-Bot: Namen)
         super().__init__(lib, settings, docs)
+        self.nachpruefung = os.environ.get("PK_NACHPRUEFUNG", "1") != "0"   # zweiter Aufgaben-Durchgang (Zeit da)
 
     def model_set(self):
         return self._set if catalog.is_installed(self._set) else None
