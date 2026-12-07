@@ -135,8 +135,7 @@ class LocalLlm(
         }
         if (!fastOk) fastNow = false
         if (handle == 0L) throw LlmException(de.protokollki.i18n.tr(
-            "Das Sprachmodell konnte nicht geladen werden. Eventuell ist zu wenig Arbeitsspeicher frei. " +
-                "Bitte andere Apps schließen oder in den Einstellungen ein kleineres Modellpaket wählen."))
+            "Das Sprachmodell konnte nicht geladen werden. Eventuell ist zu wenig Arbeitsspeicher frei. Bitte andere Apps schließen oder in den Einstellungen ein kleineres Modellpaket wählen."))
     }
 
     val contextSize: Int get() = LlamaNative.contextSize(handle)
