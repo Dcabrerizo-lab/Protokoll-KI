@@ -222,7 +222,12 @@ object SpeakerNaming {
         for (k in used.sorted()) {
             val t = (titles[k] ?: "").removeSuffix("n")
             val same = restNames.filter { known.getValue(it).trim().split(Regex("\\s+"))[0].removeSuffix("n") == t }
-            if (k !in known && (t == "Frau" || t == "Herr") && same.size == 1) restNames.remove(same[0])
+            if (k !in known && (t == "Frau" || t == "Herr") && same.size == 1) {
+                restNames.remove(same[0])
+                // die Liste sagt, wer da ist: die Stimme heißt dann so wie dieser Platz
+                val shown = display(k)
+                for (s in out.keys.toList()) if (out[s] == shown) out[s] = known.getValue(same[0])
+            }
         }
         val restSpk = segments.map { it.speakerId }.toSet().minus(out.keys).sorted()
         if (known.size >= 2 && out.isNotEmpty() && restNames.size == 1 && restSpk.size == 1 &&

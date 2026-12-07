@@ -237,7 +237,12 @@ public enum SpeakerNaming {
         for k in used.sorted() {
             let t = ohneN(titles[k] ?? "")
             let same = restNames.filter { ohneN(known[$0]?.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "") == t }
-            if known[k] == nil && (t == "Frau" || t == "Herr") && same.count == 1 { restNames.removeAll { $0 == same[0] } }
+            if known[k] == nil && (t == "Frau" || t == "Herr") && same.count == 1 {
+                restNames.removeAll { $0 == same[0] }
+                // die Liste sagt, wer da ist: die Stimme heißt dann so wie dieser Platz
+                let shown = display(k)
+                for (s, n) in out where n == shown { out[s] = known[same[0]] }
+            }
         }
         let restSpk = Set(segments.map { $0.speakerId }).subtracting(out.keys).sorted()
         if known.count >= 2 && !out.isEmpty && restNames.count == 1 && restSpk.count == 1 &&

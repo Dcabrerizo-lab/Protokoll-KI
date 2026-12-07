@@ -309,6 +309,10 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
         same = [r for r in rest_names if known[r].split()[0].removesuffix("n") == t]
         if k not in known and t in ("Frau", "Herr") and len(same) == 1:
             rest_names.remove(same[0])
+            # die Liste sagt, wer da ist: die Stimme heißt dann so wie dieser Platz
+            for s, n in out.items():
+                if n == display(k):
+                    out[s] = known[same[0]]
     rest_spk = sorted({g.speaker_id for g in segments} - set(out))
     if len(known) >= 2 and out and len(rest_names) == 1 and len(rest_spk) == 1 \
             and rest_spk[0] not in sayers.get(rest_names[0], set()):
