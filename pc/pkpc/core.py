@@ -794,8 +794,9 @@ class Processor:
             self.lib.update(mid, lambda x: x.copy(segments=list(segs)), persist=False)
             # gelernte Namen als zusätzliche Kandidaten mit akustischer Gegenprobe (namen.py)
             extra = [n for n in self.learned_names(mid) if len(n) >= 5 and n not in domain]
-            if not words:   # Whisper liefert keine Wortzeiten: jeder Beitrag ist ein Abschnitt mit seinen Zeiten
-                words = [tr.Word(g.text, g.start, g.end) for g in raw if g.text.strip()]
+            if not words:   # Whisper liefert keine Wortzeiten: Satzzeiten nach Textlänge geschätzt
+                from .fach_zweitdurchgang import satz_woerter
+                words = satz_woerter(raw)
             segs, info = self._fach_pass(mid, samples, words, segs, vocab, domain + extra, 0.2 + share)
             timing["fachbegriffe"] = info.get("sekunden", 0.0)
             timing["fach"] = info

@@ -445,3 +445,13 @@ def test_whisper_darf_keine_anrede_verlieren():
     p = "schlagen sie vor, Frau Lorenz. Wir sollten auf eine Wechselmatratze umstellen."
     assert fz.waehle(p, "Wir sollten auf eine Wechseldruckmatratze umstellen.", d) == (p, False)
     assert fz.waehle(p, "Schlagen Sie vor, Frau Lorenz. Wir sollten auf eine Wechseldruckmatratze umstellen.", d)[1]
+
+
+def test_satz_woerter_ohne_wortzeiten():
+    from pkpc import fach_zweitdurchgang as fz
+    from pkpc.model import Segment
+    segs = [Segment(0, 0.0, 10.0, "Erster Satz hier. Zweiter Satz"), Segment(1, 10.0, 12.0, "Ja.")]
+    w = fz.satz_woerter(segs)
+    assert [x.text for x in w] == ["Erster Satz hier.", "Zweiter Satz.", "Ja."]
+    assert w[0].start == 0.0 and abs(w[1].end - 10.0) < 1e-9 and w[0].end < w[1].start + 1e-9
+    assert [s.text for s in fz.saetze(w, segs)] == ["Erster Satz hier.", "Zweiter Satz.", "Ja."]

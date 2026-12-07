@@ -588,6 +588,23 @@ class Ergebnis:
                 "nach_geaendert": self.nach_geaendert, "sekunden": round(self.sekunden, 1)}
 
 
+def satz_woerter(segments: list[Segment]) -> list:
+    """Ohne Wortzeiten (Whisper als Spracherkennung): je Satz eines Beitrags ein „Wort“ mit nach der Textlänge
+    geschätzten Zeiten, damit [saetze]/[pruefe] satzweise entscheiden (ein weggelassener Satz verwirft nur sich)."""
+    from .transcribe import Word
+    out = []
+    for g in segments:
+        teile = [t for t in re.split(r"(?<=[.?!])\s+", g.text.strip()) if t]
+        total = sum(len(t) + 1 for t in teile) or 1
+        pos = 0
+        for t in teile:
+            a = g.start + (g.end - g.start) * pos / total
+            pos += len(t) + 1
+            b = g.start + (g.end - g.start) * pos / total
+            out.append(Word(t if t[-1:] in ".?!" else t + ".", a, b))
+    return out
+
+
 def saetze(words, segments: list[Segment]) -> list[Satz]:
     """Parakeet-Wörter (mit Zeitstempeln) den Beiträgen zuordnen und an . ? ! in Sätze teilen."""
     from .transcribe import _join, clean
