@@ -35,6 +35,7 @@ data class RecState(
     val highlights: List<Float> = emptyList(), // markierte Stellen dieser Aufnahme (Sekunden)
     val phoneCall: Boolean = false,            // Modus „Telefonat (Lautsprecher)“
     val callOnDevice: Boolean = false,         // auf diesem Handy läuft gerade ein Anruf (Android liefert dann Stille)
+    val tooQuiet: Boolean = false,             // Sprache dauerhaft sehr leise (Handy zu weit weg), siehe QuietDetector
 )
 
 /**
@@ -291,6 +292,7 @@ object Recorder {
 
             val buf = ShortArray(CHUNK)
             val levels = ArrayDeque<Float>(MAX_LEVELS + 1)
+            val quiet = QuietDetector()
             val dir = File(meeting.audioFile).parentFile
             var nextSpaceCheck = 0L
             while (!stopRequested) {
@@ -342,6 +344,7 @@ object Recorder {
                 }
                 w.write(buf, n)
                 samples += n
+                if (quiet.add(buf, n)) _state.update { if (it.meetingId == id) it.copy(tooQuiet = quiet.tooQuiet) else it }
                 levels.addLast(levelFromPcm16(buf, n))
                 while (levels.size > MAX_LEVELS) levels.removeFirst()
                 val elapsed = samples * 1000L / RATE
@@ -405,6 +408,7 @@ object Recorder {
             writer = w
             startLive(id, meeting.audioFile)
             val levels = ArrayDeque<Float>(MAX_LEVELS + 1)
+            val quiet = QuietDetector()
             val buf = ShortArray(CHUNK)
             val bytes = ByteArray(CHUNK * 2)
             var consumed = 0L
@@ -428,6 +432,7 @@ object Recorder {
                     if (paused) continue
                     w.write(buf, n)
                     samples += n
+                    if (quiet.add(buf, n)) _state.update { if (it.meetingId == id) it.copy(tooQuiet = quiet.tooQuiet) else it }
                     levels.addLast(levelFromPcm16(buf, n))
                     while (levels.size > MAX_LEVELS) levels.removeFirst()
                     val snapshot = levels.toList()
