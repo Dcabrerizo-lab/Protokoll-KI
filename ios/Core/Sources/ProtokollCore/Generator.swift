@@ -595,12 +595,36 @@ public final class ProtocolGenerator {
         return out
     }
 
+    static let fristEnde = Re(",?\\s+(?:spätestens\\s+)?bis\\s+((?:(?!bis\\b)[^\\s,;:]+\\s*){1,5}?)[.!]?$", ignoreCase: true)
+    static let fristWort = Re(
+        "(?:\\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|januar|februar|märz|april|mai|juni|juli|"
+            + "august|september|oktober|november|dezember|woche|wochenende|monats?|monatsende|jahresende|quartals?|"
+            + "sitzung|besprechung|termin|treffen|morgen|übermorgen|heute|früh|mittag|abend|vormittag|nachmittag|uhr)|"
+            + "\\b\\d{1,2}\\.(?:\\d{1,2}\\.(?:\\d{2,4})?)?|\\bkw\\s*\\d{1,2})$", ignoreCase: true)
+    static let fristVon = Re("\\b(?:von|vom|zwischen)\\s+\\S+$", ignoreCase: true)
+    static let fristPunkt = Re("(?:(?<=[^\\W\\d_])\\.|!)$")
+
+    /// „Möbelangebote einholen bis Freitag“ mit Frist Fr., 11.12.: die Frist steht schon daneben, der Titel endet
+    /// vor „bis …“. Nur bei erkannter Frist und einer Zeitangabe nach „bis“ („Seite 1 bis 3“ bleibt). Wie Python.
+    public static func ohneFristImTitel(_ t: TaskItem) -> TaskItem {
+        let d = t.due.trimmingCharacters(in: .whitespaces).lowercased()
+        if d.isEmpty || d == "offen" { return t }
+        guard let m = fristEnde.search(t.text), let g = m.group(1) else { return t }
+        if !fristWort.matches(fristPunkt.sub(g.trimmingCharacters(in: .whitespaces), "")) { return t }
+        var rest = String(String.UnicodeScalarView(t.text.unicodeScalars.prefix(m.start())))
+        while let c = rest.last, c == " " || c == "," { rest.removeLast() }
+        if rest.split(whereSeparator: { $0.isWhitespace }).count < 2 || fristVon.matches(rest) { return t }
+        var out = t
+        out.text = rest
+        return out
+    }
+
     public static func dedupe(_ tasks: [TaskItem]) -> [TaskItem] {
         func key(_ t: TaskItem) -> Set<String> {
             Set(nonWordKey.sub(t.text.lowercased(), "").psplitSpace().filter { $0.plen > 3 })
         }
         var out: [TaskItem] = []
-        for t in tasks {
+        for t in tasks.map(ohneFristImTitel) {
             let k = key(t)
             var dup = -1
             for (i, o) in out.enumerated() {

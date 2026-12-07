@@ -140,6 +140,24 @@ SERVER_SETS = [
         catalog.ModelFile("Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf",
                           [f"{GGUF}/Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf"], 13_800_000_000),
         16384),
+    # Nur für Messungen (Modellvergleich Dezember 2026, vergleich.yml): neuere Modelle gegen die bisherigen.
+    # mess-q35-4b ↔ premium (Handy), mess-q35-9b ↔ ultra (PC), mess-q36-iq3 ↔ haus-gross-q3 (gleiche Größe).
+    catalog.ModelSet(
+        "mess-q35-4b", "Messung Qwen3.5 4B", "Parakeet und Qwen3.5 4B (Q4_K_M), nur für Messungen.", 999.0, "parakeet",
+        catalog.ModelFile("Qwen3.5-4B-Q4_K_M.gguf",
+                          ["https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"],
+                          2_740_000_000), 16384),
+    catalog.ModelSet(
+        "mess-q35-9b", "Messung Qwen3.5 9B", "Parakeet und Qwen3.5 9B (Q4_K_M), nur für Messungen.", 999.0, "parakeet",
+        catalog.ModelFile("Qwen3.5-9B-Q4_K_M.gguf",
+                          ["https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf"],
+                          5_700_000_000), 16384),
+    catalog.ModelSet(
+        "mess-q36-iq3", "Messung Qwen3.6 35B-A3B", "Whisper turbo und Qwen3.6 35B-A3B (IQ3_S), nur für Messungen.",
+        999.0, "turbo",
+        catalog.ModelFile("Qwen3.6-35B-A3B-UD-IQ3_S.gguf",
+                          ["https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-IQ3_S.gguf"],
+                          13_700_000_000), 16384),
 ]
 
 

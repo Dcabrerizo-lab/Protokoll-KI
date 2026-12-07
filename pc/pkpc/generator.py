@@ -802,12 +802,35 @@ def parse_sensitive(raw: str, participants: list[str] | None = None) -> list[str
     return out
 
 
+_FRIST_ENDE = re.compile(r",?\s+(?:spätestens\s+)?bis\s+((?:(?!bis\b)[^\s,;:]+\s*){1,5}?)[.!]?$", re.I)
+_FRIST_WORT = re.compile(
+    r"(?:\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|januar|februar|märz|april|mai|juni|juli|"
+    r"august|september|oktober|november|dezember|woche|wochenende|monats?|monatsende|jahresende|quartals?|"
+    r"sitzung|besprechung|termin|treffen|morgen|übermorgen|heute|früh|mittag|abend|vormittag|nachmittag|uhr)|"
+    r"\b\d{1,2}\.(?:\d{1,2}\.(?:\d{2,4})?)?|\bkw\s*\d{1,2})$", re.I)
+_VON = re.compile(r"\b(?:von|vom|zwischen)\s+\S+$", re.I)
+
+
+def ohne_frist_im_titel(t: TaskItem) -> TaskItem:
+    """„Möbelangebote einholen bis Freitag“ mit Frist Fr., 11.12.: die Frist steht schon daneben, der Titel endet
+    vor „bis …“. Nur bei erkannter Frist und einer Zeitangabe nach „bis“ („Seite 1 bis 3“ bleibt)."""
+    if t.due.strip().lower() in ("", "offen"):
+        return t
+    m = _FRIST_ENDE.search(t.text)
+    if not m or not _FRIST_WORT.search(re.sub(r"(?:(?<=[^\W\d_])\.|!)$", "", m.group(1).strip())):
+        return t
+    rest = t.text[:m.start()].rstrip(" ,")
+    if len(rest.split()) < 2 or _VON.search(rest):
+        return t
+    return replace(t, text=rest)
+
+
 def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
     def key(t: TaskItem) -> set[str]:
         return {w for w in re.sub(r"[^a-zäöüß0-9 ]", "", t.text.lower()).split(" ") if len(w) > 3}
 
     out: list[TaskItem] = []
-    for t in tasks:
+    for t in map(ohne_frist_im_titel, tasks):
         k = key(t)
         dup = -1
         for i, o in enumerate(out):
