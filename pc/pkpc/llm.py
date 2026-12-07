@@ -219,6 +219,8 @@ class LocalLlm:
             "cache_prompt": True,
             # wie die App (llm_jni.cpp): Wiederholungsstrafe gegen Schleifen, top-k 40, top-p 0,9
             "repeat_penalty": 1.1, "repeat_last_n": 256, "top_k": 40, "top_p": 0.9, "min_p": 0.0,
+            # Qwen3.5/3.6/4: Denkmodus aus (Vorlagen ohne diesen Schalter ignorieren ihn)
+            "chat_template_kwargs": {"enable_thinking": False},
         }
         if grammar:
             body["grammar"] = grammar
