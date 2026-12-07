@@ -346,15 +346,28 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
     # Übergabe, (Frau) Peters“), ist die andere Person
     elif len(known) >= 2 and len(rest_spk) == 2 and len(rest_names) == 2:
         a, b = rest_names
+        # verhörte Anrede in Kleinschrift („Frau übrig.“ für Frau Ulrich) zählt für den einzigen offenen Platz mit
+        # diesem Titel: wer sie ausspricht, ist nicht diese Person
+        ext = {k: set(sayers.get(k, set())) for k in rest_names}
+        for g in segments:
+            for m in _VERHOERT.finditer(g.text):
+                same = [r for r in rest_names if known[r].split()[0].removesuffix("n") == m.group(1)]
+                if len(same) == 1 and m.group(2) not in _KEIN_NAME:
+                    ext[same[0]].add(g.speaker_id)
         for x, y in ((a, b), (b, a)):
-            sx = sayers.get(x, set()) & set(rest_spk)
-            sy = sayers.get(y, set()) & set(rest_spk)
+            sx = ext[x] & set(rest_spk)
+            sy = ext[y] & set(rest_spk)
             if len(sx) == 1 and not (sy & sx) and not (sy - sx):
                 s1 = next(iter(sx))
                 s2 = next(s for s in rest_spk if s != s1)
                 out[s1], out[s2] = known[y], known[x]
                 break
     return out
+
+
+_VERHOERT = re.compile(r"(?<![^\W\d_])(Frau|Herr)\s+([a-zäöüß]{3,})\s*[.,?!]")
+_KEIN_NAME = {"und", "oder", "aber", "auch", "doch", "noch", "schon", "nicht", "ist", "sind", "war", "hat", "wird",
+              "kann", "soll", "muss", "bitte", "danke", "selbst", "dabei", "dazu", "dort", "hier", "da", "so"}
 
 
 def name_speakers(segments: Sequence, speakers: Sequence, participants: Sequence[str] = (),
