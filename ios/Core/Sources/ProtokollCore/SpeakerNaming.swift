@@ -184,7 +184,7 @@ public enum SpeakerNaming {
                 let k = NSRegularExpression.escapedPattern(for: key)
                 // wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
                 let nAll = Re("\(B)\(k)(?![\(L)])").finditer(text).count
-                let nSelf = Re("(?:\(SELBST))\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)?(?:[A-ZÄÖÜ][a-zäöüß]+\\s+)?\(k)(?![\(L)])|\(B)\(k)\\s+hier(?![\(L)])")
+                let nSelf = Re("(?:\(SELBST))\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*(?:[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?\\s+)?\(k)(?![\(L)])|\(B)\(k)\\s+hier(?![\(L)])")
                     .finditer(text).count
                 if nAll > nSelf { say(key, spk) }
                 if Re("(^[^\(L)]*\(k),|,\\s*\(k)\\s*[?!.]?\\s*$|\(OHNE_TITEL)\(B)\(k),\\s*\(FRAGE))").matches(text) {

@@ -169,7 +169,7 @@ object SpeakerNaming {
                 val k = Regex.escape(key)
                 // wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
                 val nAll = Regex("$B$k(?![$L])").findAll(text).count()
-                val nSelf = Regex("(?:$SELBST)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)?(?:[A-ZÄÖÜ][a-zäöüß]+\\s+)?$k(?![$L])|$B$k\\s+hier(?![$L])")
+                val nSelf = Regex("(?:$SELBST)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*(?:[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?\\s+)?$k(?![$L])|$B$k\\s+hier(?![$L])")
                     .findAll(text).count()
                 if (nAll > nSelf) say(key, spk)
                 if (Regex("(^[^$L]*$k,|,\\s*$k\\s*[?!.]?\\s*$|$OHNE_TITEL$B$k,\\s*$FRAGE)").containsMatchIn(text)) {

@@ -574,7 +574,7 @@ public final class ProtocolGenerator {
         var keep: [String] = [], refs: [Int] = []
         for (i, d) in summary.decisions.enumerated() {
             let low = d.lowercased()
-            let nouns = Set(langesNomen.findall(d).map { String($0.lowercased().prefix(8)) })
+            let nouns = Set(langesNomen.findall(d).map { $0.lowercased() })
             let dup = !low.contains("abstimmung") && tasks.contains { t in
                 let parts = t.owner.pstrip.split(whereSeparator: { $0.isWhitespace })
                 guard let lastSub = parts.last else { return false }
@@ -582,7 +582,7 @@ public final class ProtocolGenerator {
                 if generic.matches(t.owner.pstrip) || last.count < 3 { return false }
                 let esc = NSRegularExpression.escapedPattern(for: last)
                 guard Re("(?<![^\\W\\d_])\(esc)(?![^\\W\\d_])").matches(low) else { return false }
-                return !nouns.isDisjoint(with: Set(langesNomen.findall(t.text).map { String($0.lowercased().prefix(8)) }))
+                return !nouns.isDisjoint(with: Set(langesNomen.findall(t.text).map { $0.lowercased() }))
             }
             if !dup { keep.append(d); refs.append(i < summary.decisionRefs.count ? summary.decisionRefs[i] : -1) }
         }
@@ -607,7 +607,7 @@ public final class ProtocolGenerator {
                 // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                 let same = t.owner.lowercased() == o.owner.lowercased() && t.due == o.due && t.due != "offen" &&
                     !generic.matches(t.owner.pstrip)
-                if j >= 0.6 || (same && j >= 0.4) { dup = i; break }
+                if j >= 0.6 || (same && j >= 0.4 && k.union(ok).count >= 5) { dup = i; break }
             }
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
         }

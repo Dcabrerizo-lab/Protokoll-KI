@@ -758,7 +758,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                 TranscriptRules.ownerFromRef(ref, segments, known, nameOf, taskText)?.let { return it }
                 // Genannte Sprecherbezeichnung hat selbst zugesagt: beibehalten
                 if (labelId != null && TranscriptRules.selfCommittedNear(labelId, ref, segments))
-                    return known[labelId] ?: owner
+                    return known[labelId] ?: o
                 for (i in listOf(ref, ref - 1)) {
                     val seg = segments.getOrNull(i) ?: continue
                     val m = ADDRESS.find(seg.text) ?: continue
@@ -771,7 +771,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             }
             // Sprecherbezeichnung, deren Name aus der Anrede bekannt ist
             labelId?.let { id -> known[id]?.let { return it } }
-            return owner
+            return o
         }
 
         /**
@@ -1078,12 +1078,12 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             val keep = mutableListOf<String>(); val refs = mutableListOf<Int>()
             summary.decisions.forEachIndexed { i, d ->
                 val low = d.lowercase()
-                val nouns = LANGES_NOMEN.findAll(d).map { it.value.lowercase().take(8) }.toSet()
+                val nouns = LANGES_NOMEN.findAll(d).map { it.value.lowercase() }.toSet()
                 val dup = "abstimmung" !in low && tasks.any { t ->
                     val last = t.owner.trim().split(Regex("\\s+")).last().lowercase()
                     !GENERIC.matches(t.owner.trim()) && last.length >= 3 &&
                         Regex("(?<![\\p{L}])${Regex.escape(last)}(?![\\p{L}])").containsMatchIn(low) &&
-                        (nouns intersect LANGES_NOMEN.findAll(t.text).map { it.value.lowercase().take(8) }.toSet()).isNotEmpty()
+                        (nouns intersect LANGES_NOMEN.findAll(t.text).map { it.value.lowercase() }.toSet()).isNotEmpty()
                 }
                 if (!dup) { keep += d; refs += summary.decisionRefs.getOrElse(i) { -1 } }
             }
@@ -1104,7 +1104,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                     // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
                     val same = t.owner.equals(it.owner, true) && t.due == it.due && t.due != "offen" &&
                         !GENERIC.matches(t.owner.trim())
-                    j >= 0.6f || (same && j >= 0.4f)
+                    j >= 0.6f || (same && j >= 0.4f && union >= 5)
                 }
                 if (dup < 0) out += t
                 else if (out[dup].owner == "offen" && t.owner != "offen") out[dup] = t

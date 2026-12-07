@@ -506,11 +506,11 @@ def ohne_aufgaben_beschluesse(summary: Summary, tasks: list[TaskItem]) -> Summar
     keep, refs = [], []
     for i, d in enumerate(summary.decisions):
         low = d.lower()
-        nouns = {w.lower()[:8] for w in _LANGES_NOMEN.findall(d)}
+        nouns = {w.lower() for w in _LANGES_NOMEN.findall(d)}
         dup = "abstimmung" not in low and any(
             not GENERIC.match(t.owner.strip()) and len(t.owner.split()[-1]) >= 3
             and re.search(rf"(?<![^\W\d_]){re.escape(t.owner.split()[-1].lower())}(?![^\W\d_])", low)
-            and nouns & {w.lower()[:8] for w in _LANGES_NOMEN.findall(t.text)}
+            and nouns & {w.lower() for w in _LANGES_NOMEN.findall(t.text)}
             for t in tasks)
         if not dup:
             keep.append(d)
@@ -815,7 +815,7 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
             # … übermitteln“ / „die beiden Angebote … übermitteln“)
             same = (t.owner.lower() == o.owner.lower() and t.due == o.due and t.due != "offen"
                     and not GENERIC.match(t.owner.strip()))
-            if j >= 0.6 or (same and j >= 0.4):
+            if j >= 0.6 or (same and j >= 0.4 and len(k | ok) >= 5):
                 dup = i
                 break
         if dup < 0:
@@ -853,7 +853,8 @@ def nachpruefen(gen: ProtocolGenerator, title: str, segments: list[Segment], spe
         return names.get(i, f"Person {i + 1}")
 
     lines = [f"[{i}] {name_of(s.speaker_id)}: {s.text}" for i, s in enumerate(segments)]
-    liste = "\n".join(f"- {t.text} ({t.owner}, {t.due})" for t in result.tasks) or "(keine)"
+    liste = "\n".join([f"- {t.text} ({t.owner}, {t.due})" for t in result.tasks]
+                      + [f"- {t.text} ({t.owner}, erledigt)" for t in result.completed]) or "(keine)"
     header = f"Besprechung: {title}\nTeilnehmende: {', '.join(dict.fromkeys(name_of(s.speaker_id) for s in segments))}"
     prompt = NACHPRUEF_PROMPT % (TASK_RULES + "\n" + CITE_RULE, header, liste, "\n".join(lines))
     ctx = gen.model.context_size
@@ -878,6 +879,11 @@ def nachpruefen(gen: ProtocolGenerator, title: str, segments: list[Segment], spe
         accepted.append(t)
     if not accepted:
         return result
+    # Bewohner/Klienten nie als Zuständige (wie im ersten Durchgang); schon erledigte frühere Aufgaben nicht neu
+    accepted = client_owners(accepted, result.sensitive_terms, segments, name_of, [])
+    erledigt = [o.text for o in result.completed]
+    accepted = [t for t in accepted if not any(
+        len(dedupe([TaskItem(e), TaskItem(t.text)])) == 1 for e in erledigt)]
     tasks = list(result.tasks)
     for t in accepted:   # nur wirklich neue Aufgaben (wie dedupe: 60 % gleiche Wörter = dieselbe Aufgabe)
         # gleiches Hauptwort wie eine erfasste Aufgabe („Schulungsplan … erstellen“ zweimal): keine neue Aufgabe

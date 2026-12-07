@@ -77,6 +77,11 @@ CASES = [
       (1, "Alles klar, danke für die Übergabe von Peters.")], ["Frau Peters", "Herr Quast"]),
     ([(0, "Peters hier, kurz zur Übergabe."), (1, "Gut."), (0, "Danke.")], ["Frau Peters", "Herr Quast"]),
     ([(0, "Herr Quast hat heute frei."), (1, "Und Frau Peters?")], ["Frau Peters", "Herr Quast"]),
+    # Vorstellung mit Doktortitel oder Doppelvornamen: der eigene Name zählt nicht als „genannt“
+    ([(0, "Guten Tag, ich bin Frau Dr. Müller."), (1, "Ich bin Herr Schmidt."), (2, "Gut.")],
+     ["Frau Müller", "Herr Schmidt", "Herr Wolf"]),
+    ([(0, "Hallo, ich bin Anna-Lena Müller."), (1, "Ich bin Herr Schmidt."), (2, "Gut.")],
+     ["Frau Müller", "Herr Schmidt", "Herr Wolf"]),
     # Gleichstand: verhörte Anrede trifft Herrn Vogt („Frau Sommer, Sie schreiben …“), Frau Sommer hat nur ihren Namen
     ([(0, "Frau Sommer, Sie schreiben die Rundmail."), (2, "Ich melde uns an."), (1, "Noch ein Punkt."),
       (0, "Herr Vogt, erstellen Sie den Plan."), (2, "Mache ich."), (0, "Frau Sommer, wie ist der Stand?"),

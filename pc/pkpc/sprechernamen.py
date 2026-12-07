@@ -244,7 +244,7 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
             k = re.escape(key)
             # wer einen Namen der Liste nennt (ohne sich damit vorzustellen), ist nicht diese Person
             n_all = len(re.findall(rf"{_B}{k}(?![{_L}])", text))
-            n_self = len(re.findall(rf"(?:{_SELBST})\s+(?:(?:Frau|Herr|Dr\.)\s+)?(?:[A-ZÄÖÜ][a-zäöüß]+\s+)?{k}(?![{_L}])|{_B}{k}\s+hier(?![{_L}])", text))
+            n_self = len(re.findall(rf"(?:{_SELBST})\s+(?:(?:Frau|Herr|Dr\.)\s+)*(?:[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?\s+)?{k}(?![{_L}])|{_B}{k}\s+hier(?![{_L}])", text))
             if n_all > n_self:
                 say(key, spk)
             if re.search(rf"(^[^{_L}]*{k},|,\s*{k}\s*[?!.]?\s*$|{_OHNE_TITEL}{_B}{k},\s*{_FRAGE})", text):

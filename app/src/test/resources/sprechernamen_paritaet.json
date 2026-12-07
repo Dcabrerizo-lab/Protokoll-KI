@@ -683,6 +683,58 @@
   "segments": [
    [
     0,
+    "Guten Tag, ich bin Frau Dr. Müller."
+   ],
+   [
+    1,
+    "Ich bin Herr Schmidt."
+   ],
+   [
+    2,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Frau Müller",
+   "Herr Schmidt",
+   "Herr Wolf"
+  ],
+  "out": {
+   "0": "Frau Müller",
+   "1": "Herr Schmidt",
+   "2": "Herr Wolf"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
+    "Hallo, ich bin Anna-Lena Müller."
+   ],
+   [
+    1,
+    "Ich bin Herr Schmidt."
+   ],
+   [
+    2,
+    "Gut."
+   ]
+  ],
+  "participants": [
+   "Frau Müller",
+   "Herr Schmidt",
+   "Herr Wolf"
+  ],
+  "out": {
+   "0": "Frau Müller",
+   "1": "Herr Schmidt",
+   "2": "Herr Wolf"
+  }
+ },
+ {
+  "segments": [
+   [
+    0,
     "Frau Sommer, Sie schreiben die Rundmail."
    ],
    [
