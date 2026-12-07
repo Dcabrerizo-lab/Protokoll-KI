@@ -721,10 +721,24 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
          * im passenden Satz ([TranscriptRules.ownerFromRef]), Anrede im Beleg oder im Beitrag davor, zuletzt
          * die per Anrede erkannte Sprecherbezeichnung ([known]). Findet sich nichts, bleibt die Angabe.
          */
+        /** „Frau Fuchs, ich“: „ich“ in einer Aufzählung ist die sprechende Person des Belegs (wie ich_ersetzen). */
+        internal fun ichErsetzen(owner: String, ref: Int, segments: List<Segment>, nameOf: (Int) -> String): String {
+            val ich = setOf("ich", "mir", "mich")
+            val parts = owner.split(Regex(",|\\bund\\b")).map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.size < 2 || parts.none { it.lowercase() in ich }) return owner
+            val me = segments.getOrNull(ref)?.let { nameOf(it.speakerId) } ?: ""
+            val out = mutableListOf<String>()
+            for (p in parts) {
+                val q = if (p.lowercase() in ich) me else p
+                if (q.isNotEmpty() && out.none { it.equals(q, true) }) out += q
+            }
+            return out.joinToString(", ").ifEmpty { owner }
+        }
+
         internal fun resolveOwner(owner: String, ref: Int, segments: List<Segment>,
                                   nameOf: (Int) -> String, taskText: String = "",
                                   known: Map<Int, String> = emptyMap(), mentioned: String? = null): String {
-            val o = owner.trim()
+            val o = ichErsetzen(owner.trim(), ref, segments, nameOf)
             val invented = !GENERIC.matches(o) && mentioned != null &&
                 o.split(' ').filter { it.length >= 3 && it.lowercase() !in setOf("frau", "herr", "herrn", "dr.") }
                     .let { w -> w.isNotEmpty() && w.none { mentioned.contains(it.lowercase()) } }
@@ -732,7 +746,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                 // Belegsatz weist ausdrücklich jemand anderem zu: der Beleg gewinnt
                 val explicit = TranscriptRules.explicitOwner(ref, segments, known, taskText)
                 return if (explicit != null && !explicit.equals(o, true) &&
-                    explicit.substringAfterLast(' ').lowercase() !in o.lowercase()) explicit else owner
+                    explicit.substringAfterLast(' ').lowercase() !in o.lowercase()) explicit else o
             }
             // Name steht in der Aufgabe selbst ("Herr Wagner klärt die Telefonanlage"), nicht als Empfänger ("für Herrn X")
             TASK_NAME.find(taskText.substringBefore("("))?.takeIf { m ->

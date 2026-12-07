@@ -76,3 +76,9 @@ def test_beschluss_der_nur_aufgabe_wiederholt():
     r = g.ohne_aufgaben_beschluesse(s, t)
     assert r.decisions == ["Der Bus wird nicht repariert.", "Herr Brandt wird Kassenwart – Abstimmung: 5 Ja, angenommen."]
     assert r.decision_refs == [1, 3]
+
+
+def test_ich_in_aufzaehlung_ist_sprechende_person():
+    segs = [Segment(0, 0, 1, "Frau Fuchs und ich arbeiten das ein.")]
+    assert g.resolve_owner("Frau Fuchs, ich", 0, segs, lambda i: "Herr Engel") == "Frau Fuchs, Herr Engel"
+    assert g.ich_ersetzen("Frau Fuchs und mir", -1, segs, lambda i: "x") == "Frau Fuchs"

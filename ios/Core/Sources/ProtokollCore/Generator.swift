@@ -361,7 +361,24 @@ public final class ProtocolGenerator {
         return distinctCI(found.filter { !staff.contains($0.lowercased()) })
     }
 
-    public static func resolveOwner(_ owner: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String, _ taskText: String = "") -> String {
+    static let ichTrenner = Re(#",|\bund\b"#)
+
+    /// „Frau Fuchs, ich“: „ich“ in einer Aufzählung ist die sprechende Person des Belegs (wie ich_ersetzen).
+    public static func ichErsetzen(_ owner: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String) -> String {
+        let ich: Set<String> = ["ich", "mir", "mich"]
+        let parts = ichTrenner.sub(owner, "\u{1}").components(separatedBy: "\u{1}").map { $0.pstrip }.filter { !$0.isEmpty }
+        if parts.count < 2 || !parts.contains(where: { ich.contains($0.lowercased()) }) { return owner }
+        let me = (0..<segments.count).contains(ref) ? nameOf(segments[ref].speakerId) : ""
+        var out: [String] = []
+        for p in parts {
+            let q = ich.contains(p.lowercased()) ? me : p
+            if !q.isEmpty && !out.contains(where: { $0.lowercased() == q.lowercased() }) { out.append(q) }
+        }
+        return out.isEmpty ? owner : out.joined(separator: ", ")
+    }
+
+    public static func resolveOwner(_ owner0: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String, _ taskText: String = "") -> String {
+        let owner = ichErsetzen(owner0, ref, segments, nameOf)
         if !generic.matches(owner.pstrip) { return owner }
         if let m = address.search(taskText) {
             return (m.group(1) == "Herrn" ? "Herr" : m.group(1)!) + " " + m.group(2)!

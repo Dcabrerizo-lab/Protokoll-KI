@@ -563,7 +563,22 @@ def addressed_clients(segments: list[Segment], tasks: list[TaskItem]) -> list[st
     return _distinct_ci([f for f in found if f.lower() not in staff])
 
 
+def ich_ersetzen(owner: str, ref: int, segments: list[Segment], name_of) -> str:
+    """„Frau Fuchs, ich“: „ich“ in einer Aufzählung ist die sprechende Person des Belegs (sonst weglassen)."""
+    parts = [p.strip() for p in re.split(r",|\bund\b", owner) if p.strip()]
+    if len(parts) < 2 or not any(p.lower() in ("ich", "mir", "mich") for p in parts):
+        return owner
+    me = name_of(segments[ref].speaker_id) if 0 <= ref < len(segments) else ""
+    out = []
+    for p in parts:
+        q = me if p.lower() in ("ich", "mir", "mich") else p
+        if q and q.lower() not in (x.lower() for x in out):
+            out.append(q)
+    return ", ".join(out) or owner
+
+
 def resolve_owner(owner: str, ref: int, segments: list[Segment], name_of, task_text: str = "") -> str:
+    owner = ich_ersetzen(owner, ref, segments, name_of)
     if not GENERIC.match(owner.strip()):
         return owner
     m = ADDRESS.search(task_text)
