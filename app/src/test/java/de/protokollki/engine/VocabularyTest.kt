@@ -11,6 +11,13 @@ class VocabularyTest {
 
     private fun fix(text: String, vararg terms: String) = Vocabulary.correct(text, terms.toList())
 
+    @Test fun `name nach frau oder herr wird nie zum fachbegriff`() {
+        val d = Branchenwortschatz.terms(Branche.MITBESTIMMUNG)
+        assertEquals("Einstellung von Frau Gmav als Fachkraft.", Vocabulary.correct("Einstellung von Frau Gmav als Fachkraft.", emptyList(), d))
+        assertEquals("Einstellung von Frau G-Maf als Fachkraft.", Vocabulary.correct("Einstellung von Frau G-Maf als Fachkraft.", emptyList(), d))
+        assertEquals("Die GMAV hat getagt.", Vocabulary.correct("Die G-Maf hat getagt.", emptyList(), d))
+    }
+
     @Test fun `koelner phonetik referenzwerte`() {
         // Referenzbeispiele aus der Literatur
         assertEquals("65752682", Vocabulary.colognePhonetic("Müller-Lüdenscheidt"))

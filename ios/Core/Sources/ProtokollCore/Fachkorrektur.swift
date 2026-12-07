@@ -184,6 +184,11 @@ public enum Fachkorrektur {
         var pos = 0
         var i = 0
         while i < tokens.count {
+            let st = tokens[i].location, lo = max(0, st - 16)
+            if V.afterTitle.rx.firstMatch(in: text, range: NSRange(location: lo, length: st - lo)) != nil {
+                i += 1   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff
+                continue
+            }
             var best: ((Int, Int, Int), Int, String)? = nil
             func offer(_ c: ((Int, Int, Int), Int, String)) {
                 if best == nil || c.0 < best!.0 { best = c }

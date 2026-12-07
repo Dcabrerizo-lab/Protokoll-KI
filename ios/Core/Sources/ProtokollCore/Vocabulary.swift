@@ -181,6 +181,8 @@ public enum Vocabulary {
 
     // MARK: Einträge
 
+    static let afterTitle = Re(#"(?<![\p{L}\p{N}_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?$"#)
+
     final class Entry {
         let term: String
         let words: Int
@@ -434,8 +436,10 @@ public enum Vocabulary {
                     }
                 }
             }
+            let titled = afterTitle.rx.firstMatch(in: src, range: NSRange(location: max(0, tokens[i].location - 16), length: tokens[i].location - max(0, tokens[i].location - 16))) != nil
             for p in pairs.sorted() {
                 let e = entries[p / 4]
+                if titled && e.domain { continue }   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff
                 let w = e.words + p % 4
                 guard let s = span(i, w) else { continue }
                 let r: String?

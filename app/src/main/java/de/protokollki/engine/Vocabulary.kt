@@ -67,6 +67,8 @@ object Vocabulary {
         return if (domain.isEmpty()) first else Fachkorrektur.correct(first, domain, own)
     }
 
+    private val AFTER_TITLE = Regex("(?<![\\p{L}\\p{N}_])(?:Frau|Herrn?)\\s+(?:Dr\\.\\s+)?$")
+
     private fun firstPass(text: String, own: List<String>, domain: List<String>): String {
         if (text.isBlank() || (own.isEmpty() && domain.isEmpty())) return text
         val src = if (domain.isEmpty()) text else sgbNumerals(text)
@@ -120,8 +122,10 @@ object Vocabulary {
                 }
             }
             pairs.sort()
+            val titled = tokens[i].range.first.let { st -> AFTER_TITLE.containsMatchIn(src.subSequence(maxOf(0, st - 16), st)) }
             for (p in pairs) {
                 val e = entries[p / 4]
+                if (titled && e.domain) continue   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau Gmav“ ≠ GMAV)
                 val w = e.words + p % 4
                 val s = span(i, w)!!
                 val r = if (w == e.words) {

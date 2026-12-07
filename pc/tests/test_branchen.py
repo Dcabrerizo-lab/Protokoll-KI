@@ -120,3 +120,11 @@ def test_einstellungen_speichern_branche(tmp_path):
     st.update(branche="SOZIAL", subareas=["JUGENDHILFE"])
     again = SettingsStore(tmp_path)
     assert again.value.branche == "SOZIAL" and again.value.subareas == ["JUGENDHILFE"]
+
+
+def test_name_nach_anrede_wird_kein_fachbegriff():
+    from pkpc import vocabulary
+    d = b.terms("MITBESTIMMUNG", [])
+    assert vocabulary.correct("Einstellung von Frau Gmav als Fachkraft.", [], d) == "Einstellung von Frau Gmav als Fachkraft."
+    assert vocabulary.correct("Einstellung von Frau G-Maf als Fachkraft.", [], d) == "Einstellung von Frau G-Maf als Fachkraft."
+    assert vocabulary.correct("Die G-Maf hat getagt.", [], d) == "Die GMAV hat getagt."
