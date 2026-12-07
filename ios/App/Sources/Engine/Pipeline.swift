@@ -242,10 +242,14 @@ final class Pipeline: @unchecked Sendable {
         let vocab = Vocabulary.forPrompt(m.segments.map { $0.text }.joined(separator: "\n"), own: inp.vocabulary, domain: inp.domain)
         let spoken = !m.spokenLanguages.isEmpty ? m.spokenLanguages
             : (GuestSummary.code(m.language).isEmpty || m.language == "auto" ? [] : [GuestSummary.code(m.language)])
-        let res = try gen.generate(title: m.title, dateMillis: m.createdAt, segments: m.segments, speakers: m.speakers,
+        var res = try gen.generate(title: m.title, dateMillis: m.createdAt, segments: m.segments, speakers: m.speakers,
                                    wantSummary: m.mode == "ERGEBNIS", agenda: m.agenda, openTasks: inp.openTasks,
                                    template: m.template, vocabulary: vocab, highlights: m.highlights, notes: m.notes,
                                    spoken: spoken, progress: progress)
+        // nächster Termin aus dem Gespräch, falls im Protokoll vergessen (wie Android/PC)
+        if !m.isNote && (m.protocolLanguage.isEmpty || m.protocolLanguage == "de") {
+            res.summary = NextMeeting.complete(res.summary, m.segments.map { $0.text })
+        }
         // Kurzfassung für Gäste: automatisch mit Standard und größer, mit „kompakt“ nur auf Knopfdruck (wie Android)
         var versions: [MeetingVersion] = []
         if m.mode == "ERGEBNIS" && inp.set.id != GuestSummary.COMPACT_SET {
