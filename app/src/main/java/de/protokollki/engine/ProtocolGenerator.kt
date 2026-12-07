@@ -949,6 +949,8 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             }
             // Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
             val text = raw.replace(MARK_TAG, "").replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
+                // „… beschlossen. [3].“ → nach dem Entfernen der Zeilennummer kein doppelter Punkt („..“, aber „…“ bleibt)
+                .replace(Regex("(?<!\\.)\\.\\.(?!\\.)"), ".")
             return text to ref
         }
 
@@ -1062,7 +1064,11 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                     val o = key(it)
                     val inter = (k intersect o).size
                     val union = (k union o).size.coerceAtLeast(1)
-                    inter.toFloat() / union >= 0.6f
+                    val j = inter.toFloat() / union
+                    // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
+                    val same = t.owner.equals(it.owner, true) && t.due == it.due && t.due != "offen" &&
+                        !GENERIC.matches(t.owner.trim())
+                    j >= 0.6f || (same && j >= 0.4f)
                 }
                 if (dup < 0) out += t
                 else if (out[dup].owner == "offen" && t.owner != "offen") out[dup] = t

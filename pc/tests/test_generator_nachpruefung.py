@@ -58,3 +58,11 @@ def test_gleiches_hauptwort_und_unsinnige_frist():
                         res, 1765100000000)
     assert [t.text for t in out.tasks] == ["Schulungsplan mit Datenschutzschulung erstellen", "Weihnachtsfeier organisieren"]
     assert out.tasks[1].due == "offen"
+
+
+def test_dedupe_gleiche_person_und_frist():
+    a = TaskItem("Zwei Angebote für gebrauchten Sitzer demnächst übermitteln", "Herr Brandt", "Di., 08.12.2026")
+    b = TaskItem("die beiden Angebote für einen gebrauchten Sitzer übermitteln", "Herr Brandt", "Di., 08.12.2026")
+    c = TaskItem("die beiden Angebote für einen gebrauchten Sitzer übermitteln", "Frau Albers", "Di., 08.12.2026")
+    assert len(g.dedupe([a, b])) == 1 and len(g.dedupe([a, c])) == 2
+    assert g.split_ref("Wird beschlossen. [3].", 10) == ("Wird beschlossen.", 3)

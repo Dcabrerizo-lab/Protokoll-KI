@@ -400,13 +400,16 @@ public final class ProtocolGenerator {
     static let placeholder = Re(#"\s*\[(?:zeilennummer|zeilen-nr\.?|zeile|nr\.?|nummer|quelle)]"#, ignoreCase: true)
     static let spaceBeforePunct = Re(#"\s+([.,;:!?])"#)
 
+    static let doppelpunkt = Re(#"(?<!\.)\.\.(?!\.)"#)
+
     public static func splitRef(_ raw: String, _ segmentCount: Int) -> (String, Int) {
         var ref = -1
         for m in refRe.finditer(raw) {
             if let idx = Int(m.group(1)!), ref < 0, idx >= 0, idx < segmentCount { ref = idx }
         }
         let text = spaceBeforePunct.sub(placeholder.sub(refRe.sub(markTag.sub(raw, ""), ""), ""), #"\1"#).pstrip
-        return (text, ref)
+        // „… beschlossen. [3].“ → kein doppelter Punkt („..“, aber „…“ bleibt)
+        return (doppelpunkt.sub(text, "."), ref)
     }
 
     public static func shortenEvenly(_ text: String, _ factor: Double) -> String {
@@ -555,7 +558,11 @@ public final class ProtocolGenerator {
             var dup = -1
             for (i, o) in out.enumerated() {
                 let ok = key(o)
-                if Double(k.intersection(ok).count) / Double(max(1, k.union(ok).count)) >= 0.6 { dup = i; break }
+                let j = Double(k.intersection(ok).count) / Double(max(1, k.union(ok).count))
+                // gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe
+                let same = t.owner.lowercased() == o.owner.lowercased() && t.due == o.due && t.due != "offen" &&
+                    !generic.matches(t.owner.pstrip)
+                if j >= 0.6 || (same && j >= 0.4) { dup = i; break }
             }
             if dup < 0 { out.append(t) } else if out[dup].owner == "offen" && t.owner != "offen" { out[dup] = t }
         }

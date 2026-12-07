@@ -606,7 +606,11 @@ def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
             ref = idx
     # Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
     text = re.sub(r"\s+([.,;:!?])", r"\1", _PLACEHOLDER.sub("", _REF.sub("", _MARK_TAG.sub("", raw)))).strip()
-    return text, ref
+    # „… beschlossen. [3].“ → nach dem Entfernen der Zeilennummer kein doppelter Punkt („..“, aber „…“ bleibt)
+    return _DOPPELPUNKT.sub(".", text), ref
+
+
+_DOPPELPUNKT = re.compile(r"(?<!\.)\.\.(?!\.)")
 
 
 def shorten_evenly(text: str, factor: float) -> str:
@@ -765,7 +769,12 @@ def dedupe(tasks: list[TaskItem]) -> list[TaskItem]:
         dup = -1
         for i, o in enumerate(out):
             ok = key(o)
-            if len(k & ok) / max(1, len(k | ok)) >= 0.6:
+            j = len(k & ok) / max(1, len(k | ok))
+            # gleiche Person und gleiche Frist: schon die Hälfte gleicher Wörter ist dieselbe Aufgabe („Zwei Angebote
+            # … übermitteln“ / „die beiden Angebote … übermitteln“)
+            same = (t.owner.lower() == o.owner.lower() and t.due == o.due and t.due != "offen"
+                    and not GENERIC.match(t.owner.strip()))
+            if j >= 0.6 or (same and j >= 0.4):
                 dup = i
                 break
         if dup < 0:
