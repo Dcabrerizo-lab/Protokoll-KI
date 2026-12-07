@@ -674,10 +674,10 @@ class Processor:
             log.error("Verarbeitung fehlgeschlagen\n%s", traceback.format_exc())
             self._fail(mid, f"Verarbeitung fehlgeschlagen: {e}")
 
-    def fach_aktiv(self, s: catalog.ModelSet) -> bool:
+    def fach_aktiv(self, s: catalog.ModelSet, mid: str | None = None) -> bool:
         """Zweiter Fachbegriff-Durchgang: Einstellung an, Paket geladen, Parakeet und ein Arbeitsfeld gewählt."""
         return (self.settings.value.fach_genauer and s.whisper == "parakeet"
-                and catalog.is_installed(catalog.FACH) and bool(self.domain()))
+                and catalog.is_installed(catalog.FACH) and bool(self.domain(mid)))
 
     def _timing(self, mid: str, **kw) -> None:
         """Laufzeiten je Schritt in den Zusatzdaten der Besprechung (Anzeige im Transkript, Protokolldatei)."""
@@ -690,7 +690,7 @@ class Processor:
     def _transcribe(self, mid: str, s: catalog.ModelSet) -> None:
         from . import audio, transcribe as tr
         t_start = time.time()
-        fach = self.fach_aktiv(s)
+        fach = self.fach_aktiv(s, mid)
         share = 0.65 if fach else 0.8      # Anteil des Mitschreibens am Fortschrittsbalken
         self._prog(mid, "TRANSCRIBING", 0.0, "Lade Aufnahme …")
         m = self.lib.get(mid)
@@ -772,7 +772,7 @@ class Processor:
             lang = english.detect(" ".join(g.text for g in raw[:60])) or "de"
             self.lib.update(mid, lambda x: x.copy(language=lang))
         # Fachwortschatz und Fachkorrektur nur für deutsche Besprechungen
-        vocab, domain = (self.vocab(mid), self.domain()) if lang == "de" and not mixed else ([], [])
+        vocab, domain = (self.vocab(mid), self.domain(mid)) if lang == "de" and not mixed else ([], [])
         segs = [type(g)(g.speaker_id, g.start, g.end, vocabulary.correct(g.text, vocab, domain)) for g in raw] \
             if vocab or domain else raw
         if lang == "en":   # buchstabierte Anrede, verhörte Namen nach Anrede (Teilnehmer/Wörterbuch)
@@ -1009,8 +1009,12 @@ class Processor:
         self._learned = (mid, out)
         return out
 
-    def domain(self) -> list[str]:
-        """Fachwortschatz der gewählten Branche samt Unterbereichen."""
+    def domain(self, mid: str | None = None) -> list[str]:
+        """Fachwortschatz der gewählten Branche samt Unterbereichen; vom Handy mitgeschickt (Hausserver) hat das
+        Arbeitsfeld der Besprechung Vorrang."""
+        ex = self.lib.extra.get(mid, {}) if mid else {}
+        if ex.get("branche") in branchen.BRANCHEN:
+            return branchen.terms(ex["branche"], list(ex.get("subareas") or []))
         return branchen.terms(self.settings.value.branche, self.settings.value.subareas)
 
     def _summarize(self, mid: str, s: catalog.ModelSet, keep_edits: bool = False) -> None:
@@ -1054,7 +1058,7 @@ class Processor:
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
                 template=m.template, custom=self.lib.custom_template(m),
                 # eigene Begriffe plus nur die Branchenbegriffe, die im Transkript vorkommen
-                vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain())
+                vocabulary=vocabulary.for_prompt("\n".join(g.text for g in m.segments), self.vocab(mid), self.domain(mid))
                 if spoken == "de" else self.vocab(mid),
                 highlights=m.highlights, notes=m.notes,
                 progress=lambda f, t: (self._prog(mid, "SUMMARIZING", f, t), not self.cancelled.is_set())[1],
@@ -1293,6 +1297,8 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
                  "vocabulary": pkg.vocabulary, "openTasks": pkg.open_tasks}
         # gewünschte weitere Fassungen (versions.py); leer = keine (auch eine frühere Anfrage gilt nicht mehr)
         extra["versions"] = pkg.versions
+        if pkg.branche:                 # Arbeitsfeld des Handys: Fachwortschatz dieser Besprechung
+            extra["branche"], extra["subareas"] = pkg.branche, list(pkg.subareas)
         if pkg.keep:                    # „Nicht automatisch löschen“ vom Handy gilt auch hier
             extra["keep"] = True
         lib.save(m, extra)

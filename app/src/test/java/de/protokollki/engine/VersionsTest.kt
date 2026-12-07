@@ -183,6 +183,10 @@ class VersionsTest {
         assertEquals(reqs, back.versions)
         assertEquals("Kurz.", back.meeting.versions.single().text)
         assertFalse(PcPackage.infoJson(meeting, "de", emptyList(), "", emptyList()).getJSONObject("settings").has("versions"))
+        // Arbeitsfeld für den Fachwortschatz auf dem Hausserver (nur wenn gesetzt)
+        val bs = PcPackage.infoJson(meeting, "de", emptyList(), "", emptyList(), branche = "SOZIAL", subareas = listOf("JUGENDHILFE")).getJSONObject("settings")
+        assertEquals("SOZIAL", bs.getString("branche")); assertEquals("JUGENDHILFE", bs.getJSONArray("subareas").getString(0))
+        assertFalse(PcPackage.infoJson(meeting, "de", emptyList(), "", emptyList()).getJSONObject("settings").has("branche"))
         // Ergebnis vom Server: ersetzt gleichartige Fassungen, behält andere
         val local = meeting.copy(versions = listOf(MeetingVersion("a", "rolle", "Leitung", "de", "alt"),
             MeetingVersion("b", "email", "", "de", "Mail")))

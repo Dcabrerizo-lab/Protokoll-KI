@@ -2,7 +2,7 @@
 
 Ein ZIP-Archiv mit
 - protokoll.json: {"format": "protokoll-ki", "version": 1, "createdBy": "android"|"pc",
-                   "settings": {"language", "vocabulary", "organization",
+                   "settings": {"language", "vocabulary", "organization", "branche", "subareas" (optional),
                                 "versions": [{"kind", "role", "lang"}] (optional: gewünschte weitere Fassungen)},
                    "openTasks": [{"taskId", "meetingId", "text", "owner"}],
                    "meeting": <Besprechung im JSON-Format der App>,
@@ -44,6 +44,8 @@ class Package:
     versions: list[dict] = field(default_factory=list)     # gewünschte weitere Fassungen (versions.py)
     keep: bool = False      # „Nicht automatisch löschen“ (App: Feld keep im Besprechungs-JSON, PC: extra["keep"])
     folder: dict | None = None   # Ordner {"id", "name", "type"} (notiz.py), nur wenn gesetzt
+    branche: str = ""            # Arbeitsfeld des Handys (Fachwortschatz auf dem Hausserver), "" = keins
+    subareas: list[str] = field(default_factory=list)
 
 
 def is_package(path: str | Path) -> bool:
@@ -113,7 +115,8 @@ def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = N
                        str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []),
                        [v for v in s.get("versions") or [] if isinstance(v, dict)],
                        bool(info["meeting"].get("keep")),
-                       info["folder"] if isinstance(info.get("folder"), dict) else None)
+                       info["folder"] if isinstance(info.get("folder"), dict) else None,
+                       str(s.get("branche") or ""), [str(v) for v in s.get("subareas") or []])
 
 
 def _copy(src, out) -> None:
@@ -137,6 +140,9 @@ def write(path: str | Path, pkg: Package, audio: Path | None, photo_dir: Path | 
     }
     if pkg.versions:
         info["settings"]["versions"] = list(pkg.versions)
+    if pkg.branche:
+        info["settings"]["branche"] = pkg.branche
+        info["settings"]["subareas"] = list(pkg.subareas)
     if pkg.keep:                        # nur wenn gesetzt (wie Model.kt)
         info["meeting"]["keep"] = True
     if pkg.templates:
