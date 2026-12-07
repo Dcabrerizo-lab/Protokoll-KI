@@ -643,6 +643,38 @@
     -1
    ],
    "raw": "Neg [-1]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Prämie eingeführt.",
+    3
+   ],
+   "raw": "Prämie eingeführt. [3]. [4]. [5]."
+  },
+  {
+   "n": 10,
+   "out": [
+    "Audit.",
+    3
+   ],
+   "raw": "Audit. [3] [7]."
+  },
+  {
+   "n": 10,
+   "out": [
+    "Prüfen...",
+    3
+   ],
+   "raw": "Prüfen... [3]"
+  },
+  {
+   "n": 10,
+   "out": [
+    "Ende.",
+    2
+   ],
+   "raw": "Ende..... [2]"
   }
  ],
  "summary": [

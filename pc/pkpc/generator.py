@@ -646,12 +646,14 @@ def split_ref(raw: str, segment_count: int) -> tuple[str, int]:
         if ref < 0 and 0 <= idx < segment_count:
             ref = idx
     # Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
+    raw = _REF_NACH_PUNKT.sub("", raw)  # „eingeführt. [3]. [4].“ → „eingeführt.“
     text = re.sub(r"\s+([.,;:!?])", r"\1", _PLACEHOLDER.sub("", _REF.sub("", _MARK_TAG.sub("", raw)))).strip()
     # „… beschlossen. [3].“ → nach dem Entfernen der Zeilennummer kein doppelter Punkt („..“, aber „…“ bleibt)
     return _DOPPELPUNKT.sub(".", text), ref
 
 
-_DOPPELPUNKT = re.compile(r"(?<!\.)\.\.(?!\.)")
+_DOPPELPUNKT = re.compile(r"(?<!\.)\.\.(?!\.)|\.{4,}")
+_REF_NACH_PUNKT = re.compile(r"(?<=\.)(?:\s*\[\d{1,5}(?:\s*[,;–-]\s*\d{1,5})*]\s*\.)+")
 
 
 def shorten_evenly(text: str, factor: float) -> str:

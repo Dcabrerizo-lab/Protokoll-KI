@@ -180,7 +180,8 @@ def fx_parse() -> dict:
         '{"aufgaben": "kein array"}',
     ]
     refs = ["Text [3]", "Text [3, 5]", "[2] vorn", "Text [99]", "Text", "Text [x]", "Satz. [4]", "Mitte [1] hier",
-            "Doppelt [1] [2]", "Klammer (3)", "Leer []", "Neg [-1]"]
+            "Doppelt [1] [2]", "Klammer (3)", "Leer []", "Neg [-1]",
+            "Prämie eingeführt. [3]. [4]. [5].", "Audit. [3] [7].", "Prüfen... [3]", "Ende..... [2]"]
     segs = [Segment(0, 0, 3, "Anna, kannst du bitte die Telefonanlage klären?"),
             Segment(1, 3, 6, "Ja, mache ich bis Ende Januar."),
             Segment(0, 6, 9, "Frau Meier braucht noch den Antrag."),

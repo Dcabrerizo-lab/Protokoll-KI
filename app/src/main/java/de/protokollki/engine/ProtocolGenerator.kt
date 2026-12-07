@@ -963,11 +963,14 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
                 if (ref < 0 && idx in 0 until segmentCount) ref = idx
             }
             // Kennzeichnung markierter Stellen übernimmt das Modell manchmal in die Antwort: entfernen
-            val text = raw.replace(MARK_TAG, "").replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
+            val text = raw.replace(REF_NACH_PUNKT, "").replace(MARK_TAG, "").replace(REF, "").replace(PLACEHOLDER, "").replace(Regex("\\s+([.,;:!?])"), "$1").trim()
                 // „… beschlossen. [3].“ → nach dem Entfernen der Zeilennummer kein doppelter Punkt („..“, aber „…“ bleibt)
-                .replace(Regex("(?<!\\.)\\.\\.(?!\\.)"), ".")
+                .replace(Regex("(?<!\\.)\\.\\.(?!\\.)|\\.{4,}"), ".")
             return text to ref
         }
+
+        /** „eingeführt. [3]. [4].“ → „eingeführt.“ (wie generator.py) */
+        private val REF_NACH_PUNKT = Regex("(?<=\\.)(?:\\s*\\[\\d{1,5}(?:\\s*[,;–-]\\s*\\d{1,5})*]\\s*\\.)+")
 
         private fun JSONArray?.strings(): List<String> =
             if (this == null) emptyList()

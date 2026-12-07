@@ -151,6 +151,9 @@ def test_placeholder_from_prompt_pattern_is_dropped():
     assert g.split_ref("Angebote bis Freitag einholen [Zeilennummer]", 10) == ("Angebote bis Freitag einholen", -1)
     assert g.split_ref("Angebote einholen [Nr.] [3]", 10) == ("Angebote einholen", 3)
     assert g.split_ref("Zitat [sic]", 10) == ("Zitat [sic]", -1)
+    # mehrere Zeilennummern nach dem Satzpunkt: keine Punktketten („eingeführt.....“)
+    assert g.split_ref("Prämie eingeführt. [3]. [4]. [5].", 10) == ("Prämie eingeführt.", 3)
+    assert g.split_ref("Prüfen... [3]", 10) == ("Prüfen...", 3)
 
 
 def test_social_templates():

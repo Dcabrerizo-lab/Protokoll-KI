@@ -418,14 +418,16 @@ public final class ProtocolGenerator {
     static let placeholder = Re(#"\s*\[(?:zeilennummer|zeilen-nr\.?|zeile|nr\.?|nummer|quelle)]"#, ignoreCase: true)
     static let spaceBeforePunct = Re(#"\s+([.,;:!?])"#)
 
-    static let doppelpunkt = Re(#"(?<!\.)\.\.(?!\.)"#)
+    static let doppelpunkt = Re(#"(?<!\.)\.\.(?!\.)|\.{4,}"#)
+    /// „eingeführt. [3]. [4].“ → „eingeführt.“ (wie generator.py)
+    static let refNachPunkt = Re(#"(?<=\.)(?:\s*\[\d{1,5}(?:\s*[,;–-]\s*\d{1,5})*]\s*\.)+"#)
 
     public static func splitRef(_ raw: String, _ segmentCount: Int) -> (String, Int) {
         var ref = -1
         for m in refRe.finditer(raw) {
             if let idx = Int(m.group(1)!), ref < 0, idx >= 0, idx < segmentCount { ref = idx }
         }
-        let text = spaceBeforePunct.sub(placeholder.sub(refRe.sub(markTag.sub(raw, ""), ""), ""), #"\1"#).pstrip
+        let text = spaceBeforePunct.sub(placeholder.sub(refRe.sub(markTag.sub(refNachPunkt.sub(raw, ""), ""), ""), ""), #"\1"#).pstrip
         // „… beschlossen. [3].“ → kein doppelter Punkt („..“, aber „…“ bleibt)
         return (doppelpunkt.sub(text, "."), ref)
     }
