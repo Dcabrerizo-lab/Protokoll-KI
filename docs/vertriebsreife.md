@@ -111,9 +111,11 @@ Befunde der ersten Bilderrunde (Lauf 47507119753) und Behebung:
 | A | Impressum- und Datenschutz-Platzhalter, `SUPPORT_EMAIL` leer | vor Verkauf ausfüllen (J4/J5) |
 | A | Datenschutz-Abschnitt Teamarbeit neu | rechtlich gegenlesen lassen (J3) |
 | B | Fehlertext der Verarbeitung wird beim Speichern in der damaligen Sprache abgelegt; Sprachwechsel danach zeigt ihn teils deutsch | Fehlercodes statt Texte speichern (Umbau ProcessingService, Branch tempo2 berühren) |
-| B | Meldungen des lokalen Sprachmodells (`LocalLlm`) nur deutsch | in `tr()` fassen, sobald tempo2 gemergt ist |
 
 ### Nachträglich behoben (zweite Runde)
+
+- Meldungen des lokalen Sprachmodells (`LocalLlm`: Laden fehlgeschlagen, Text zu lang) in allen Oberflächensprachen
+  (07.12., `VertriebTexts`).
 
 - Doppelter Import derselben Audiodatei: Fingerabdruck (Größe + Anfang der Datei) wird gespeichert; beim zweiten
   Import Rückfrage „Schon vorhanden – trotzdem importieren?“ mit „Vorhandene öffnen“ (Test `DuplicateImportTest`).
