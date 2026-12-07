@@ -395,6 +395,9 @@ def correct(text: str, own: list[str], domain: list[str] | None = None, second: 
     return out
 
 
+_AFTER_TITLE = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?$")
+
+
 def _correct(text: str, own: list[str], domain: list[str]) -> str:
     if not text.strip() or (not own and not domain):
         return text
@@ -451,8 +454,11 @@ def _correct(text: str, own: list[str], domain: list[str]) -> str:
                     if sj is None:
                         break
                     candidates(1, len(sj.norm), 4, extra, pairs)
+        titled = bool(_AFTER_TITLE.search(src, max(0, tokens[i].start() - 16), tokens[i].start()))
         for p in sorted(pairs):
             e = entries[p // 4]
+            if titled and e.domain:   # nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau Gmav“ ≠ GMAV)
+                continue
             w = e.words + p % 4
             s = span(i, w)
             if w == e.words:

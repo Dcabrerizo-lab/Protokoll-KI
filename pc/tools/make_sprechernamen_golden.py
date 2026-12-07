@@ -80,6 +80,10 @@ CASES = [
     # übrige Stimme hat den übrigen Namen selbst gesagt: keine Zuordnung
     ([(0, "Frau Lorenz, bestellen Sie bitte die Matratze."), (1, "Ja, mache ich."), (2, "Frau Jansen kommt später.")],
      ["Frau Jansen", "Frau Lorenz"]),
+    # zweite Runde: Frau Sommer ist schon vergeben, ihr verhörter Hinweis bei Stimme 2 zählt nicht mehr
+    ([(0, "Frau Sommer, wie ist der Stand?"), (1, "Sechs Stellen sind offen."),
+      (0, "Danke, Frau Sommer. Frau Sommer, Sie schreiben die Rundmail."), (2, "Ich melde uns an."),
+      (1, "Mache ich."), (0, "Herr Vogt, erstellen Sie bitte den Schulungsplan."), (2, "Mache ich bis Januar.")], []),
     ([], []),
 ]
 

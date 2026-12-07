@@ -15,6 +15,8 @@ import java.text.Normalizer
  * Die PC-Version (pc/pkpc/fachkorrektur.py) ist ein Port dieser Datei und muss gleich arbeiten.
  */
 object Fachkorrektur {
+    private val AFTER_TITLE = Regex("(?<![\\p{L}\\p{N}_])(?:Frau|Herrn?)\\s+(?:Dr\\.\\s+)?$")
+
 
     /** Deutsche Buchstabennamen, wie die Spracherkennung sie schreibt. */
     internal val LETTERS = mapOf(
@@ -202,6 +204,11 @@ object Fachkorrektur {
         var pos = 0
         var i = 0
         while (i < tokens.size) {
+            val st = tokens[i].range.first
+            if (AFTER_TITLE.containsMatchIn(text.subSequence(maxOf(0, st - 16), st))) {
+                i++   // nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau G-Maf“ ≠ GMAV)
+                continue
+            }
             var best: IntArray? = null   // Distanz, Klangdistanz, -Wörter
             var bestK = 0
             var bestTerm = ""

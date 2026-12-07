@@ -252,26 +252,34 @@ def guess(segments: Sequence, participants: Sequence[str] = ()) -> dict[int, str
     # Eindeutig vergeben: höchste Punktzahl zuerst, klarer Abstand zum Zweitbesten. Ein einzelner Hinweis reicht,
     # wenn kein anderer Sprecher denselben Namen als Hinweis hat (Vergleichsaufnahmen: 4 Namen richtig, keiner falsch;
     # mit „mind. 2 Hinweise“ nur einer). Umstrittene Namen brauchen mind. 2 Punkte.
-    holders: dict[str, int] = {}
-    for d in score.values():
-        for k in d:
-            holders[k] = holders.get(k, 0) + 1
-    cands = []
-    for s, d in score.items():
-        ranked = sorted(d.items(), key=lambda kv: -kv[1])   # stabil: bei Gleichstand erste Nennung zuerst
-        if not ranked:
-            continue
-        best, second = ranked[0], (ranked[1][1] if len(ranked) > 1 else 0)
-        if best[1] >= (1 if holders[best[0]] == 1 else 2) and best[1] >= 2 * second:
-            cands.append((s, best[0], best[1]))
-    cands.sort(key=lambda c: (-c[2], c[0]))
+    # Mehrere Runden: ist ein Name vergeben, zählen seine Hinweise bei den übrigen Stimmen nicht mehr („Frau Sommer,
+    # Sie schreiben …“ traf eine verhörte Anrede an Herrn Vogt; Frau Sommer ist schon klar, also bleibt Herr Vogt).
     out: dict[int, str] = {}
     used: set[str] = set()
-    for s, key, _ in cands:
-        if s in out or key in used:
-            continue
-        out[s] = display(key)
-        used.add(key)
+    while True:
+        rest = {s: {k: v for k, v in d.items() if k not in used} for s, d in score.items() if s not in out}
+        holders: dict[str, int] = {}
+        for d in rest.values():
+            for k in d:
+                holders[k] = holders.get(k, 0) + 1
+        cands = []
+        for s, d in rest.items():
+            ranked = sorted(d.items(), key=lambda kv: -kv[1])   # stabil: bei Gleichstand erste Nennung zuerst
+            if not ranked:
+                continue
+            best, second = ranked[0], (ranked[1][1] if len(ranked) > 1 else 0)
+            if best[1] >= (1 if holders[best[0]] == 1 else 2) and best[1] >= 2 * second:
+                cands.append((s, best[0], best[1]))
+        cands.sort(key=lambda c: (-c[2], c[0]))
+        added = False
+        for s, key, _ in cands:
+            if s in out or key in used:
+                continue
+            out[s] = display(key)
+            used.add(key)
+            added = True
+        if not added:
+            break
     # Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
     # anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen
     rest_names = [k for k in known if k not in used]

@@ -421,3 +421,11 @@ def test_englische_ausrutscher_gehen_an_whisper():
         ("1000 Euro finde ich zu hoch.", True)
     # Begriff ginge verloren: Parakeet bleibt
     assert fz.waehle_drift("How the Probezeit.", "Wie die Zeit.", ["Probezeit"])[1] is False
+
+
+def test_whisper_macht_aus_namen_keinen_fachbegriff():
+    d = branchen.terms("MITBESTIMMUNG", [])
+    p = "Zustimmung zur Einstellung von Frau Graf als Pflegefachkraft."
+    assert fz.waehle(p, "Zustimmung zur Einstellung von Frau GMAV als Pflegefachkraft.", d) == (p, False)
+    assert fz.waehle_drift(p, "Zustimmung zur Einstellung von Frau GMAV als Pflegefachkraft.", d) == (p, False)
+    assert fz.waehle("Die Freistellung der G-Maf.", "Die Freistellung der GMAV.", d) == ("Die Freistellung der GMAV.", True)

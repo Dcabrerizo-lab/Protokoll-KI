@@ -179,20 +179,28 @@ object SpeakerNaming {
         // Eindeutig vergeben: höchste Punktzahl zuerst, klarer Abstand zum Zweitbesten. Ein einzelner Hinweis reicht,
         // wenn kein anderer Sprecher denselben Namen als Hinweis hat (Vergleichsaufnahmen: 4 Namen richtig, keiner falsch;
         // mit „mind. 2 Hinweise“ nur einer). Umstrittene Namen brauchen mind. 2 Punkte.
-        val holders = HashMap<String, Int>()
-        for (m in score.values) for (k in m.keys) holders.merge(k, 1, Int::plus)
-        val candidates = score.flatMap { (spk, m) ->
-            val sorted = m.entries.sortedByDescending { it.value }
-            val best = sorted.firstOrNull() ?: return@flatMap emptyList()
-            val second = sorted.getOrNull(1)?.value ?: 0
-            if (best.value >= (if (holders[best.key] == 1) 1 else 2) && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
-        }.sortedWith(compareBy({ -it.third }, { it.first }))
+        // Mehrere Runden: ist ein Name vergeben, zählen seine Hinweise bei den übrigen Stimmen nicht mehr
+        // („Frau Sommer, Sie schreiben …“ traf eine verhörte Anrede an Herrn Vogt; Frau Sommer ist schon klar).
         val out = LinkedHashMap<Int, String>()
         val used = mutableSetOf<String>()
-        for ((spk, key, _) in candidates) {
-            if (spk in out || key in used) continue
-            out[spk] = display(key)
-            used += key
+        while (true) {
+            val rest = score.filterKeys { it !in out }.mapValues { (_, m) -> m.filterKeys { it !in used } }
+            val holders = HashMap<String, Int>()
+            for (m in rest.values) for (k in m.keys) holders.merge(k, 1, Int::plus)
+            val candidates = rest.flatMap { (spk, m) ->
+                val sorted = m.entries.sortedByDescending { it.value }
+                val best = sorted.firstOrNull() ?: return@flatMap emptyList()
+                val second = sorted.getOrNull(1)?.value ?: 0
+                if (best.value >= (if (holders[best.key] == 1) 1 else 2) && best.value >= 2 * second) listOf(Triple(spk, best.key, best.value)) else emptyList()
+            }.sortedWith(compareBy({ -it.third }, { it.first }))
+            var added = false
+            for ((spk, key, _) in candidates) {
+                if (spk in out || key in used) continue
+                out[spk] = display(key)
+                used += key
+                added = true
+            }
+            if (!added) break
         }
         // Teilnehmerliste: bleibt genau eine Person und genau eine Stimme übrig (oft die Moderation, die alle anderen
         // anspricht), gehören sie zusammen, außer diese Stimme hat den Namen selbst ausgesprochen

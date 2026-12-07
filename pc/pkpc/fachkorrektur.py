@@ -182,6 +182,9 @@ def part_of(words: list[str], t: _Term) -> bool:
     return all(len(key(w)) >= 4 or w.lower() in INNER or w.lower() in own for w in words)
 
 
+_AFTER_TITLE = re.compile(r"(?<![^\W\d_])(?:Frau|Herrn?)\s+(?:Dr\.\s+)?$")
+
+
 def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
     """Zweiter Korrekturschritt (nach vocabulary.correct) mit dem Branchen-Wortschatz [domain].
     Eigene Begriffe und Namen ([own]) werden nie ersetzt."""
@@ -204,6 +207,9 @@ def correct(text: str, domain: list[str], own: list[str] | None = None) -> str:
     tokens = list(WORD.finditer(text))
     out, pos, i = [], 0, 0
     while i < len(tokens):
+        if _AFTER_TITLE.search(text, max(0, tokens[i].start() - 16), tokens[i].start()):
+            i += 1   # nach „Frau/Herr“ steht ein Name, kein Fachbegriff („Frau G-Maf“ ≠ GMAV)
+            continue
         best = None   # ((Distanz, Klangdistanz, -Wörter), Wörter, Begriff)
         skip = 0
         for k in range(1, min(6, len(tokens) - i) + 1):
