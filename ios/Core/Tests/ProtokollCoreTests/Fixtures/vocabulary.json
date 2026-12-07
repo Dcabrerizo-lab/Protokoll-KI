@@ -5147,41 +5147,43 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Wir haben über Langzeitblutdruckmessung gesprochen.",
-   "out": "Wir haben über Langzeitblutdruckmessung gesprochen.",
+   "first": "Frau Maier kümmert sich um Langzeitblutdruckmessung bis Freitag.",
+   "out": "Frau Maier kümmert sich um Langzeitblutdruckmessung bis Freitag.",
    "own": [
-    "Brandt-Özdemir"
-   ],
-   "text": "Wir haben über Langzeitblutdruckmnssung gesprochen."
-  },
-  {
-   "domain": "SUB:MEDIZIN",
-   "first": "Frau Kowalschik kümmert sich um Infektionsschutzgesetz bis Freitag.",
-   "out": "Frau Kowalschik kümmert sich um Infektionsschutzgesetz bis Freitag.",
-   "own": [
-    "Dr. Albers",
-    "Quartiersbüro",
-    "SGB XI"
-   ],
-   "text": "Frau Kowalschik kümmert sich um Infektionbschutzgesetz bis Freitag."
-  },
-  {
-   "domain": "SUB:MEDIZIN",
-   "first": "Die Privatrezept und die Kassenärztliche Bundesvereinigung besprechen wir morgen.",
-   "out": "Die Privatrezept und die Kassenärztliche Bundesvereinigung besprechen wir morgen.",
-   "own": [
+    "Pflegegradmanagement",
     "Schmitt",
-    "Nguyen",
-    "Yilmaz",
-    "Meyer",
+    "Haus Sonnenschein",
     "Ordnungsamt"
    ],
-   "text": "Die Priatrezept und die Kassenärztliche Bundesvereinigu besprechen wir morgen."
+   "text": "Frau Maier kümmert sich um Langzeitblutdruckmnssung bis Freitag."
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Die Wirtschaftlichkeitsprüf und die Kortion besprechen wir morgen.",
-   "out": "Die Wirtschaftlichkeitsprüfung und die Kortison besprechen wir morgen.",
+   "first": "Koloskopie",
+   "out": "Koloskopie",
+   "own": [
+    "Dr. Albers",
+    "Haus Sonnenschein",
+    "Kowalczyk"
+   ],
+   "text": "Kolos Kopie"
+  },
+  {
+   "domain": "SUB:MEDIZIN",
+   "first": "Wirtschaftlichkeitsprüfung",
+   "out": "Wirtschaftlichkeitsprüfung",
+   "own": [
+    "Yilmaz",
+    "Meyer",
+    "Nguyen",
+    "Ordnungsamt"
+   ],
+   "text": "Wirtschaftlichkeitsprüfug"
+  },
+  {
+   "domain": "SUB:MEDIZIN",
+   "first": "Die Wirtschaftlichkeitsprüf und die Amoxicilln besprechen wir morgen.",
+   "out": "Die Wirtschaftlichkeitsprüfung und die Amoxicilln besprechen wir morgen.",
    "own": [
     "Haus Sonnenschein",
     "Nguyen",
@@ -5189,7 +5191,7 @@
     "Schmitt",
     "Brandt-Özdemir"
    ],
-   "text": "Die Wirtschaftlichkeitsprüf und die Kortion besprechen wir morgen."
+   "text": "Die Wirtschaftlichkeitsprüf und die Amoxicilln besprechen wir morgen."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5230,12 +5232,12 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Laut Ramipril müssen wir das klären, die goä auch.",
-   "out": "Laut Ramipril müssen wir das klären, die goä auch.",
+   "first": "Laut Paracetamol müssen wir das klären, die rivaroxaban auch.",
+   "out": "Laut Paracetamol müssen wir das klären, die rivaroxaban auch.",
    "own": [
     "Pflegegradmanagement"
    ],
-   "text": "Laut Ramipril müssen wir das klären, die goä auch."
+   "text": "Laut Paracetamo müssen wir das klären, die rivaroxaban auch."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5282,12 +5284,12 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Das betrifft Rbmipril; außerdem apixaban.",
-   "out": "Das betrifft Ramipril; außerdem apixaban.",
+   "first": "Das betrifft Paracetamol; außerdem torasemid.",
+   "out": "Das betrifft Paracetamol; außerdem torasemid.",
    "own": [
     "Nguyen"
    ],
-   "text": "Das betrifft Rbmipril; außerdem apixaban."
+   "text": "Das betrifft Pbracetamol; außerdem torasemid."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5316,15 +5318,15 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Wir haben über Torasemids gesprochen.",
-   "out": "Wir haben über Torasemids gesprochen.",
+   "first": "Wir haben über L-Thyroxins gesprochen.",
+   "out": "Wir haben über L-Thyroxins gesprochen.",
    "own": [
     "Dr. Albers",
     "Nguyen",
     "Yilmaz",
     "Kowalczyk"
    ],
-   "text": "Wir haben über Torasemids gesprochen."
+   "text": "Wir haben über L-Thyroxins gesprochen."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5393,10 +5395,10 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Laut Betäubungsmittelrezepts müssen wir das klären, die Patientenverfügung auch.",
-   "out": "Laut Betäubungsmittelrezepts müssen wir das klären, die Patientenverfügung auch.",
+   "first": "Laut Betäubungsmittelrezepts müssen wir das klären, die Logopädie auch.",
+   "out": "Laut Betäubungsmittelrezepts müssen wir das klären, die Logopädie auch.",
    "own": [],
-   "text": "Laut Betäubungsmittelrezepts müssen wir das klären, die Patintenverfügung auch."
+   "text": "Laut Betäubungsmittelrezepts müssen wir das klären, die Lgopädie auch."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5409,15 +5411,15 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Das betrifft Amlodipin; außerdem Metamizol.",
-   "out": "Das betrifft Amlodipin; außerdem Metamizol.",
+   "first": "Das betrifft Bisoprolol; außerdem Metamizol.",
+   "out": "Das betrifft Bisoprolol; außerdem Metamizol.",
    "own": [
     "Nguyen",
     "Brandt-Özdemir",
     "Dr. Albers",
     "Ordnungsamt"
    ],
-   "text": "Das betrifft Amlodipin; außerdem Metamizol."
+   "text": "Das betrifft Bisoprolol; außerdem Metamizol."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5456,14 +5458,14 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Laut Physiotherapie müssen wir das klären, die Privatrezepts auch.",
-   "out": "Laut Physiotherapie müssen wir das klären, die Privatrezepts auch.",
+   "first": "Laut Insulintherapie müssen wir das klären, die Privatrezepts auch.",
+   "out": "Laut Insulintherapie müssen wir das klären, die Privatrezepts auch.",
    "own": [
     "Nguyen",
     "SGB XI",
     "Schmitt"
    ],
-   "text": "Laut Physiothe Rapie müssen wir das klären, die Privatrezepts auch."
+   "text": "Laut Insulinth Erapie müssen wir das klären, die Privatrezepts auch."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5479,15 +5481,15 @@
   },
   {
    "domain": "SUB:MEDIZIN",
-   "first": "Das betrifft physiotherapie; außerdem Kassenärztliche Bundesvereinig.",
-   "out": "Das betrifft physiotherapie; außerdem Kassenärztliche Bundesvereinig.",
+   "first": "Das betrifft insulintherapie; außerdem Kassenärztliche Bundesvereinig.",
+   "out": "Das betrifft insulintherapie; außerdem Kassenärztliche Bundesvereinig.",
    "own": [
     "Pflegegradmanagement",
     "Nguyen",
     "Haus Sonnenschein",
     "Meyer"
    ],
-   "text": "Das betrifft physiotherapie; außerdem Kassenärztliche Bundesvereinig."
+   "text": "Das betrifft insulintherapie; außerdem Kassenärztliche Bundesvereinig."
   },
   {
    "domain": "SUB:MEDIZIN",
@@ -5571,69 +5573,77 @@
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Herr Kowalschik, bitte Tourenplanung prüfen!",
-   "out": "Herr Kowalschik, bitte Tourenplanung prüfen!",
+   "first": "Wir haben über Steißbein gesprochen.",
+   "out": "Wir haben über Steißbein gesprochen.",
    "own": [
+    "Ordnungsamt",
+    "Kowalczyk",
+    "Pflegegradmanagement",
     "Dr. Albers",
-    "Nguyen",
     "Yilmaz"
    ],
-   "text": "Herr Kowalschik, bitte Turenplanung prüfen!"
+   "text": "Wir haben über Steißbein gesprochen."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Die MDK und die rufbereitschaft besprechen wir morgen.",
-   "out": "Die MDK und die rufbereitschaft besprechen wir morgen.",
+   "first": "Laut MDK müssen wir das klären, die Spätdienst auch.",
+   "out": "Laut MDK müssen wir das klären, die Spätdienst auch.",
+   "own": [
+    "Yilmaz",
+    "Dr. Albers"
+   ],
+   "text": "Laut MDK müssen wir das klären, die Spätdienst auch."
+  },
+  {
+   "domain": "SUB:PFLEGE",
+   "first": "Frau Müller kümmert sich um Nachtpfl bis Freitag.",
+   "out": "Frau Müller kümmert sich um Nachtpfl bis Freitag.",
    "own": [
     "Kowalczyk",
-    "Nguyen",
-    "SGB XI"
+    "Haus Sonnenschein"
    ],
-   "text": "Die MDK und die rufbereitschaft besprechen wir morgen."
+   "text": "Frau Müller kümmert sich um Nachtpfl bis Freitag."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Pflegehilfsmit",
-   "out": "Pflegehilfsmittel",
+   "first": "Dienstplan",
+   "out": "Dienstplan",
    "own": [],
-   "text": "Pflegehilfsmit"
+   "text": "Dienstplan"
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Das betrifft Braden-Skala; außerdem pflegeassistenz.",
-   "out": "Das betrifft Braden-Skala; außerdem pflegeassistenz.",
+   "first": "Laut Praxisanleiter müssen wir das klären, die Pflegesachleistungs auch.",
+   "out": "Laut Praxisanleiter müssen wir das klären, die Pflegesachleistungs auch.",
    "own": [
-    "SGB XI",
+    "Schmitt",
+    "Ordnungsamt",
     "Haus Sonnenschein",
-    "Yilmaz"
+    "Brandt-Özdemir"
    ],
-   "text": "Das betrifft Bradln-Skala; außerdem pflegeassistenz."
+   "text": "Laut Praxisanleiter müssen wir das klären, die Pflegesachleistungs auch."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Die Maßnahmenplan und die Pflegestärkungsgesetz besprechen wir morgen.",
-   "out": "Die Maßnahmenplan und die Pflegestärkungsgesetz besprechen wir morgen.",
-   "own": [],
-   "text": "Die Maßnahmenpan und die Pflegest Ärkungsgesetz besprechen wir morgen."
-  },
-  {
-   "domain": "SUB:PFLEGE",
-   "first": "Laut Praxisanleiter müssen wir das klären, die Sturzprophylax auch.",
-   "out": "Laut Praxisanleiter müssen wir das klären, die Sturzprophylaxe auch.",
+   "first": "Die Mikrolagerung und die kurzzeitpflege besprechen wir morgen.",
+   "out": "Die Mikrolagerung und die kurzzeitpflege besprechen wir morgen.",
    "own": [
-    "Quartiersbüro",
+    "Meyer",
+    "SGB XI",
+    "Dr. Albers",
+    "Haus Sonnenschein",
     "Nguyen"
    ],
-   "text": "Laut Praxisaneiter müssen wir das klären, die Sturzprophylax auch."
+   "text": "Die Mvkrolagerung und die kurzzeitpflege besprechen wir morgen."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Frau Yilmas kümmert sich um thromboseprophylaxe bis Freitag.",
-   "out": "Frau Yilmas kümmert sich um thromboseprophylaxe bis Freitag.",
+   "first": "Frau Yilmas kümmert sich um pflegedienstleitung bis Freitag.",
+   "out": "Frau Yilmas kümmert sich um pflegedienstleitung bis Freitag.",
    "own": [
     "Haus Sonnenschein"
    ],
-   "text": "Frau Yilmas kümmert sich um thromboseprophylaxe bis Freitag."
+   "text": "Frau Yilmas kümmert sich um pflegedienstleitung bis Freitag."
   },
   {
    "domain": "SUB:PFLEGE",
@@ -5708,24 +5718,25 @@
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Wir haben über MRSAs gesprochen.",
-   "out": "Wir haben über MRSAs gesprochen.",
+   "first": "Das betrifft MRSAs; außerdem Paracetamol.",
+   "out": "Das betrifft MRSAs; außerdem Paracetamol.",
    "own": [
-    "Brandt-Özdemir",
     "Schmitt",
-    "Haus Sonnenschein"
+    "SGB XI",
+    "Haus Sonnenschein",
+    "Dr. Albers"
    ],
-   "text": "Wir haben über MRSAs gesprochen."
+   "text": "Das betrifft MRSAs; außerdem Paeacetamol."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Herr Nujen, bitte Generalistische Pflegeausbildung prüfen!",
-   "out": "Herr Nujen, bitte Generalistische Pflegeausbildung prüfen!",
+   "first": "Herr Nujen, bitte Pflegegelds prüfen!",
+   "out": "Herr Nujen, bitte Pflegegelds prüfen!",
    "own": [
     "Haus Sonnenschein",
     "SGB XI"
    ],
-   "text": "Herr Nujen, bitte Generalistische Pflegeausbildug prüfen!"
+   "text": "Herr Nujen, bitte Pflegegelds prüfen!"
   },
   {
    "domain": "SUB:PFLEGE",
@@ -5779,70 +5790,71 @@
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Laut Qualitätsprüf müssen wir das klären, die Risikoeinschätzung auch.",
-   "out": "Laut Qualitätsprüfung müssen wir das klären, die Risikoeinschätzung auch.",
+   "first": "Laut Qualitätsprüf müssen wir das klären, die Frühdienst auch.",
+   "out": "Laut Qualitätsprüfung müssen wir das klären, die Frühdienst auch.",
    "own": [
-    "SGB XI",
-    "Dr. Albers",
+    "Meyer",
     "Pflegegradmanagement"
    ],
-   "text": "Laut Qualitätsprüf müssen wir das klären, die Risikoeinchätzung auch."
+   "text": "Laut Qualitätsprüf müssen wir das klären, die Frühdienst auch."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Inkontinenzversorgung",
-   "out": "Inkontinenzversorgung",
-   "own": [],
-   "text": "Inkontinenzversorgung"
-  },
-  {
-   "domain": "SUB:PFLEGE",
-   "first": "Laut entlastungsbetrag müssen wir das klären, die pdl auch.",
-   "out": "Laut entlastungsbetrag müssen wir das klären, die pdl auch.",
+   "first": "Die MRSA und die pflegefachfrau besprechen wir morgen.",
+   "out": "Die MRSA und die pflegefachfrau besprechen wir morgen.",
    "own": [
-    "Schmitt"
+    "Yilmaz"
    ],
-   "text": "Laut entlastungsbetrag müssen wir das klären, die pdl auch."
+   "text": "Die MRSA und die pflegefachfrau besprechen wir morgen."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "SGB Vs",
-   "out": "SGB Vs",
+   "first": "Das betrifft Freiheitsentziehende Maßnahm; außerdem Anerkennungsverfahren.",
+   "out": "Das betrifft Freiheitsentziehende Maßnahm; außerdem Anerkennungsverfahren.",
+   "own": [
+    "Dr. Albers",
+    "Meyer",
+    "Kowalczyk"
+   ],
+   "text": "Das betrifft Freiheitsentziehende Maßnahm; außerdem Anekennungsverfahren."
+  },
+  {
+   "domain": "SUB:PFLEGE",
+   "first": "Biografiearbeit",
+   "out": "Biografiearbeit",
    "own": [
     "Yilmaz",
     "Quartiersbüro",
     "Schmitt",
     "Meyer"
    ],
-   "text": "SGB Vs"
+   "text": "Biowrafiearbeit"
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Das betrifft Neues Begutachtungsassessm; außerdem Wechseldruckmatratze.",
-   "out": "Das betrifft Neues Begutachtungsassessm; außerdem Wechseldruckmatratze.",
+   "first": "Das betrifft Mikrolagerung; außerdem Wechseldruckmatratze.",
+   "out": "Das betrifft Mikrolagerung; außerdem Wechseldruckmatratze.",
    "own": [],
-   "text": "Das betrifft Neues Begutachtungsassessm; außerdem Wechseldrwckmatratze."
+   "text": "Das betrifft Mikrolagerug; außerdem Wechseldrwckmatratze."
   },
   {
    "domain": "SUB:PFLEGE",
-   "first": "Die Entlastungsbetrag und die sis besprechen wir morgen.",
-   "out": "Die Entlastungsbetrag und die sis besprechen wir morgen.",
+   "first": "Laut Entlastungsbetrag müssen wir das klären, die Steimbein auch.",
+   "out": "Laut Entlastungsbetrag müssen wir das klären, die Steißbein auch.",
+   "own": [],
+   "text": "Laut Entlastungsb Etrag müssen wir das klären, die Steimbein auch."
+  },
+  {
+   "domain": "SUB:PFLEGE",
+   "first": "Laut Nachtdienst müssen wir das klären, die Kontrakturenprophylaxe auch.",
+   "out": "Laut Nachtdienst müssen wir das klären, die Kontrakturenprophylaxe auch.",
    "own": [
-    "Yilmaz",
-    "Quartiersbüro",
+    "Meyer",
     "Nguyen",
-    "Haus Sonnenschein"
-   ],
-   "text": "Die Entlastungsb Etrag und die sis besprechen wir morgen."
-  },
-  {
-   "domain": "SUB:PFLEGE",
-   "first": "Laut Pflegeassistenz müssen wir das klären, die rufbereitschaft auch.",
-   "out": "Laut Pflegeassistenz müssen wir das klären, die rufbereitschaft auch.",
-   "own": [
+    "Quartiersbüro",
     "Yilmaz"
    ],
-   "text": "Laut Pflege Assistenz müssen wir das klären, die rufbereitschaft auch."
+   "text": "Laut Nacht Dienst müssen wir das klären, die Kontrakturenpr Ophylaxe auch."
   },
   {
    "domain": "SUB:PFLEGE",
@@ -5957,18 +5969,18 @@
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Frau Jemats kümmert sich um SozialeTeilhabe bis Freitag.",
-   "out": "Frau Jemats kümmert sich um SozialeTeilhabe bis Freitag.",
+   "first": "Frau Jemats kümmert sich um Förderbereich bis Freitag.",
+   "out": "Frau Jemats kümmert sich um Förderbereich bis Freitag.",
    "own": [
     "Meyer",
     "Kowalczyk"
    ],
-   "text": "Frau Jemats kümmert sich um SozialeTeilhabe bis Freitag."
+   "text": "Frau Jemats kümmert sich um Förderbreich bis Freitag."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Wir haben über Ausbildungsduldung gesprochen.",
-   "out": "Wir haben über Ausbildungsduldung gesprochen.",
+   "first": "Wir haben über AsylbLG gesprochen.",
+   "out": "Wir haben über AsylbLG gesprochen.",
    "own": [
     "Quartiersbüro",
     "Ordnungsamt",
@@ -5976,65 +5988,69 @@
     "Brandt-Özdemir",
     "Yilmaz"
    ],
-   "text": "Wir haben über Ausbildun Gsduldung gesprochen."
+   "text": "Wir haben über AsylbLG gesprochen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Laut AufenthG müssen wir das klären, die Einbürgerung auch.",
-   "out": "Laut AufenthG müssen wir das klären, die Einbürgerung auch.",
-   "own": [
-    "Quartiersbüro",
-    "Dr. Albers",
-    "Pflegegradmanagement"
-   ],
-   "text": "Laut AufenthG müssen wir das klären, die Enbürgerung auch."
+   "first": "Wir haben über Jugendmigrationsdienst gesprochen.",
+   "out": "Wir haben über Jugendmigrationsdienst gesprochen.",
+   "own": [],
+   "text": "Wir haben über Jugendmigrationsdienst gesprochen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Wir haben über kindeswohlgefährdung gesprochen.",
-   "out": "Wir haben über kindeswohlgefährdung gesprochen.",
+   "first": "Die Betreuungskraft und die Ambulant Betreutes Wohnen besprechen wir morgen.",
+   "out": "Die Betreuungskraft und die Ambulant Betreutes Wohnen besprechen wir morgen.",
    "own": [
     "Schmitt",
-    "Brandt-Özdemir",
-    "Meyer",
-    "Ordnungsamt",
-    "Nguyen"
+    "Dr. Albers",
+    "Quartiersbüro"
    ],
-   "text": "Wir haben über kindeswohlgefährdung gesprochen."
+   "text": "Die Betreuungskra und die Ambulant Betreutes Wohnen besprechen wir morgen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Laut Betreuungskraft müssen wir das klären, die Aufenthaltstitel auch.",
-   "out": "Laut Betreuungskraft müssen wir das klären, die Aufenthaltstitel auch.",
+   "first": "SGB IV ist noch offen, sagt Herr Maier.",
+   "out": "SGB IV ist noch offen, sagt Herr Maier.",
+   "own": [
+    "Ordnungsamt",
+    "Dr. Albers"
+   ],
+   "text": "SGB IV ist noch offen, sagt Herr Maier."
+  },
+  {
+   "domain": "SUB:SOZIAL",
+   "first": "Laut Teilhabeplanverfahren müssen wir das klären, die JMD auch.",
+   "out": "Laut Teilhabeplanverfahren müssen wir das klären, die JMD auch.",
    "own": [
     "Meyer"
    ],
-   "text": "Laut Betreuungs Kraft müssen wir das klären, die Aufenthalstitel auch."
+   "text": "Laut Teilhabeplanverfahren müssen wir das klären, die JMD auch."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Herr Schmidt, bitte Teilhabe am Arbeitsleben prüfen!",
-   "out": "Herr Schmidt, bitte Teilhabe am Arbeitsleben prüfen!",
+   "first": "Herr Schmidt, bitte Schwerbehindertenausweis prüfen!",
+   "out": "Herr Schmidt, bitte Schwerbehindertenausweis prüfen!",
    "own": [
     "Kowalczyk",
     "Quartiersbüro",
     "Haus Sonnenschein"
    ],
-   "text": "Herr Schmidt, bitte Teilhabe am Arbeitsleen prüfen!"
+   "text": "Herr Schmidt, bitte Schwerbehindertenauswis prüfen!"
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Sprachmittlung",
-   "out": "Sprachmittlung",
+   "first": "Beschäftigungsduldung",
+   "out": "Beschäftigungsduldung",
    "own": [
     "Meyer"
    ],
-   "text": "Sprahmittlung"
+   "text": "Beschäfigungsduldung"
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Laut hilfeplangespräch müssen wir das klären, die Betreuungskrafts auch.",
-   "out": "Laut hilfeplangespräch müssen wir das klären, die Betreuungskrafts auch.",
+   "first": "Laut hilfeplangespräch müssen wir das klären, die Service-Wohnens auch.",
+   "out": "Laut hilfeplangespräch müssen wir das klären, die Service-Wohnens auch.",
    "own": [
     "Kowalczyk",
     "Haus Sonnenschein",
@@ -6042,39 +6058,39 @@
     "Brandt-Özdemir",
     "Nguyen"
    ],
-   "text": "Laut hilfeplangespräch müssen wir das klären, die Betreuungskrafts auch."
+   "text": "Laut hilfeplangespräch müssen wir das klären, die Service-Wohnens auch."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "BeWo ist noch offen, sagt Herr Maier.",
-   "out": "BeWo ist noch offen, sagt Herr Maier.",
+   "first": "Laut Bedarfsermittlungsinstrument müssen wir das klären, die streetwork auch.",
+   "out": "Laut Bedarfsermittlungsinstrument müssen wir das klären, die streetwork auch.",
    "own": [
-    "Schmitt"
+    "Meyer"
    ],
-   "text": "BeWo ist noch offen, sagt Herr Maier."
+   "text": "Laut Bedarfsermit Tlungsinstrument müssen wir das klären, die streetwork auch."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Das betrifft Umgangskontakts; außerdem Qualitätsentwicklung.",
-   "out": "Das betrifft Umgangskontakts; außerdem Qualitätsentwicklung.",
+   "first": "Das betrifft Sozialraumorientierung; außerdem Qualitätsentwicklung.",
+   "out": "Das betrifft Sozialraumorientierung; außerdem Qualitätsentwicklung.",
    "own": [
     "Nguyen"
    ],
-   "text": "Das betrifft Umgangskontakts; außerdem Quali Tätsentwicklung."
+   "text": "Das betrifft Sozialraumori Entierung; außerdem Quali Tätsentwicklung."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Wir haben über Schwangerschaftskonfliktberatung gesprochen.",
-   "out": "Wir haben über Schwangerschaftskonfliktberatung gesprochen.",
+   "first": "Wir haben über Insolvenzberatung gesprochen.",
+   "out": "Wir haben über Insolvenzberatung gesprochen.",
    "own": [],
-   "text": "Wir haben über Schwangerschaftskonflnktberatung gesprochen."
+   "text": "Wir haben über Insolvenzbenatung gesprochen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Heimbeirat",
-   "out": "Heimbeirat",
+   "first": "Betreuungskraft",
+   "out": "Betreuungskraft",
    "own": [],
-   "text": "Heimbeirat"
+   "text": "Betreuungskraft"
   },
   {
    "domain": "SUB:SOZIAL",
@@ -6088,8 +6104,8 @@
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Wir haben über Pflegeberatungs gesprochen.",
-   "out": "Wir haben über Pflegeberatungs gesprochen.",
+   "first": "Wir haben über Altenhilfes gesprochen.",
+   "out": "Wir haben über Altenhilfes gesprochen.",
    "own": [
     "Brandt-Özdemir",
     "Quartiersbüro",
@@ -6097,67 +6113,70 @@
     "Meyer",
     "Yilmaz"
    ],
-   "text": "Wir haben über Pflegeberatungs gesprochen."
+   "text": "Wir haben über Altenhilfes gesprochen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Laut Besond Ere Wohnform müssen wir das klären, die Jobcenter auch.",
-   "out": "Laut Besond Ere Wohnform müssen wir das klären, die Jobcenter auch.",
+   "first": "Die ITP und die Fallführung besprechen wir morgen.",
+   "out": "Die ITP und die Fallführung besprechen wir morgen.",
    "own": [
-    "Pflegegradmanagement",
-    "SGB XI"
+    "Quartiersbüro",
+    "SGB XI",
+    "Meyer",
+    "Yilmaz"
    ],
-   "text": "Laut Besond Ere Wohnform müssen wir das klären, die Jobeenter auch."
+   "text": "Die ITP und die Fallührung besprechen wir morgen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Laut BeWo müssen wir das klären, die Integrationskurs auch.",
-   "out": "Laut BeWo müssen wir das klären, die Integrationskurs auch.",
+   "first": "Frau Maier kümmert sich um hilfeplankonferenz bis Freitag.",
+   "out": "Frau Maier kümmert sich um hilfeplankonferenz bis Freitag.",
+   "own": [],
+   "text": "Frau Maier kümmert sich um hilfeplankonferenz bis Freitag."
+  },
+  {
+   "domain": "SUB:SOZIAL",
+   "first": "Frau Albers kümmert sich um Hospizarbeits bis Freitag.",
+   "out": "Frau Albers kümmert sich um Hospizarbeits bis Freitag.",
    "own": [
     "Nguyen",
-    "Dr. Albers",
-    "Kowalczyk"
-   ],
-   "text": "Laut BeWo müssen wir das klären, die Integ Rationskurs auch."
-  },
-  {
-   "domain": "SUB:SOZIAL",
-   "first": "Teilhabe am Arbeitsleben ist noch offen, sagt Herr Albers.",
-   "out": "Teilhabe am Arbeitsleben ist noch offen, sagt Herr Albers.",
-   "own": [
-    "Haus Sonnenschein",
-    "Pflegegradmanagement",
+    "Schmitt",
     "Quartiersbüro",
-    "Brandt-Özdemir",
+    "Kowalczyk",
     "SGB XI"
    ],
-   "text": "Teilhabe am Abeitsleben ist noch offen, sagt Herr Albers."
+   "text": "Frau Albers kümmert sich um Hospizarbeits bis Freitag."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Das betrifft freier Träger; außerdem bedarfsermittlungsinstrument.",
-   "out": "Das betrifft freier Träger; außerdem bedarfsermittlungsinstrument.",
+   "first": "Die Budget für Arbeit und die Grad der Behin Derung besprechen wir morgen.",
+   "out": "Die Budget für Arbeit und die Grad der Behinderung besprechen wir morgen.",
+   "own": [],
+   "text": "Die Budget für Arbe und die Grad der Behin Derung besprechen wir morgen."
+  },
+  {
+   "domain": "SUB:SOZIAL",
+   "first": "Das betrifft KJSG; außerdem Zielvereinbarung.",
+   "out": "Das betrifft KJSG; außerdem Zielvereinbarung.",
    "own": [
     "SGB XI",
     "Meyer"
    ],
-   "text": "Das betrifft freier T Räger; außerdem bedarfsermittlungsinstrument."
+   "text": "Das betrifft KJSG; außerdem Zielverein Barung."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Schwerbehindertenausweis ist noch offen, sagt Herr Albers.",
-   "out": "Schwerbehindertenausweis ist noch offen, sagt Herr Albers.",
+   "first": "WfbM ist noch offen, sagt Herr Albers.",
+   "out": "WfbM ist noch offen, sagt Herr Albers.",
    "own": [],
-   "text": "Schwerbehindertenauswe ist noch offen, sagt Herr Albers."
+   "text": "WfbM ist noch offen, sagt Herr Albers."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "mitwirkungspflicht",
-   "out": "mitwirkungspflicht",
-   "own": [
-    "Yilmaz"
-   ],
-   "text": "mitwirkungspflicht"
+   "first": "mitwirkungspflicht ist noch offen, sagt Herr Schmidt.",
+   "out": "mitwirkungspflicht ist noch offen, sagt Herr Schmidt.",
+   "own": [],
+   "text": "mitwirkungspflicht ist noch offen, sagt Herr Schmidt."
   },
   {
    "domain": "SUB:SOZIAL",
@@ -6195,14 +6214,14 @@
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Das betrifft unbegleitete minderjährige Ausländer; außerdem Sozialpädagoges.",
-   "out": "Das betrifft unbegleitete minderjährige Ausländer; außerdem Sozialpädagoges.",
+   "first": "Das betrifft Sprachmittlung; außerdem Sozialpädagoges.",
+   "out": "Das betrifft Sprachmittlung; außerdem Sozialpädagoges.",
    "own": [
     "Schmitt",
     "Brandt-Özdemir",
     "Meyer"
    ],
-   "text": "Das betrifft unbegleitete minderjährige Ausländer; außerdem Sozialpädagoges."
+   "text": "Das betrifft Sprachmittlung; außerdem Sozialpädagoges."
   },
   {
    "domain": "SUB:SOZIAL",
@@ -6222,32 +6241,32 @@
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Die Förderbereichs und die Angehörigengruppes besprechen wir morgen.",
-   "out": "Die Förderbereichs und die Angehörigengruppes besprechen wir morgen.",
+   "first": "Die Werkstatt für behinderte Menschens und die Seniorentreffs besprechen wir morgen.",
+   "out": "Die Werkstatt für behinderte Menschens und die Seniorentreffs besprechen wir morgen.",
    "own": [
     "Brandt-Özdemir",
     "Meyer"
    ],
-   "text": "Die Förderbereichs und die Angehörigengruppes besprechen wir morgen."
+   "text": "Die Werkstatt für behinderte Menschens und die Seniorentreffs besprechen wir morgen."
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "integrationsfachdienst",
-   "out": "integrationsfachdienst",
+   "first": "rehabilitationsträger",
+   "out": "rehabilitationsträger",
    "own": [],
-   "text": "integrationsfachdienst"
+   "text": "rehabilitationsträger"
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Laut SGB Is müssen wir das klären, die Grundsicherung im Alter auch.",
-   "out": "Laut SGB Is müssen wir das klären, die Grundsicherung im Alter auch.",
+   "first": "Laut SGB Is müssen wir das klären, die verhinderungspflege auch.",
+   "out": "Laut SGB Is müssen wir das klären, die verhinderungspflege auch.",
    "own": [
     "Dr. Albers",
     "Schmitt",
     "Quartiersbüro",
     "Pflegegradmanagement"
    ],
-   "text": "Laut SGB Is müssen wir das klären, die grundsicherung im alter auch."
+   "text": "Laut SGB Is müssen wir das klären, die verhinderungspflege auch."
   },
   {
    "domain": "SUB:SOZIAL",
@@ -6299,12 +6318,12 @@
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Wir haben über Bundesamt für Migration und Flüchtlinges gesprochen.",
-   "out": "Wir haben über Bundesamt für Migration und Flüchtlinges gesprochen.",
+   "first": "Wir haben über Niederlassungserlaubniss gesprochen.",
+   "out": "Wir haben über Niederlassungserlaubniss gesprochen.",
    "own": [
     "Pflegegradmanagement"
    ],
-   "text": "Wir haben über Bundesamt für Migration und Flüchtlinges gesprochen."
+   "text": "Wir haben über Niederlassungserlaubniss gesprochen."
   },
   {
    "domain": "SUB:SOZIAL",
@@ -6317,61 +6336,57 @@
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Herr Müller, bitte Caritas prüfen!",
-   "out": "Herr Müller, bitte Caritas prüfen!",
+   "first": "Caritas",
+   "out": "Caritas",
    "own": [
-    "Nguyen",
     "Brandt-Özdemir",
     "Kowalczyk",
-    "Haus Sonnenschein"
+    "Haus Sonnenschein",
+    "Nguyen"
    ],
-   "text": "Herr Müller, bitte Caritas prüfen!"
+   "text": "Caritas"
   },
   {
    "domain": "SUB:SOZIAL",
-   "first": "Das betrifft Substituti; außerdem BeWo.",
-   "out": "Das betrifft Substitution; außerdem BeWo.",
-   "own": [
-    "Schmitt",
-    "Ordnungsamt",
-    "SGB XI",
-    "Kowalczyk"
-   ],
-   "text": "Das betrifft Substituti; außerdem BeWo."
-  },
-  {
-   "domain": "SUB:SOZIAL",
-   "first": "Die Betreutes Wohnen und die Integrationshilfe besprechen wir morgen.",
-   "out": "Die Betreutes Wohnen und die Integrationshilfe besprechen wir morgen.",
+   "first": "Die Ausländerbehörde und die Werkstattr besprechen wir morgen.",
+   "out": "Die Ausländerbehörde und die Werkstattrat besprechen wir morgen.",
    "own": [
     "Brandt-Özdemir",
-    "SGB XI",
+    "Schmitt"
+   ],
+   "text": "Die Ausländerbehörde und die Werkstattr besprechen wir morgen."
+  },
+  {
+   "domain": "SUB:SOZIAL",
+   "first": "Die Teil Habeplan und die Wunsche und Wahlrecht besprechen wir morgen.",
+   "out": "Die Teil Habeplan und die Wunsche und Wahlrecht besprechen wir morgen.",
+   "own": [
+    "Haus Sonnenschein",
+    "SGB XI"
+   ],
+   "text": "Die Teil Habeplan und die Wunsche und Wahlrecht besprechen wir morgen."
+  },
+  {
+   "domain": "SUB:RECHT",
+   "first": "Das betrifft Landessozialgericht; außerdem Notfrist.",
+   "out": "Das betrifft Landessozialgericht; außerdem Notfrist.",
+   "own": [
     "Ordnungsamt",
     "Yilmaz",
-    "Nguyen"
-   ],
-   "text": "Die Beteeutes Wohnen und die Integrationshilfe besprechen wir morgen."
-  },
-  {
-   "domain": "SUB:SOZIAL",
-   "first": "Herr Jemats, bitte Sozialpädagoge prüfen!",
-   "out": "Herr Jemats, bitte Sozialpädagoge prüfen!",
-   "own": [
+    "Schmitt",
     "Dr. Albers"
    ],
-   "text": "Herr Jemats, bitte Soziappädagoge prüfen!"
+   "text": "Das betrifft Landessozialgerich; außerdem Nodfrist."
   },
   {
-   "domain": "SUB:SOZIAL",
-   "first": "Wir haben über Jugendamts gesprochen.",
-   "out": "Wir haben über Jugendamts gesprochen.",
+   "domain": "SUB:RECHT",
+   "first": "Wir haben über Berufungs gesprochen.",
+   "out": "Wir haben über Berufungs gesprochen.",
    "own": [
-    "Ordnungsamt",
-    "Haus Sonnenschein",
     "Kowalczyk",
     "Nguyen"
    ],
-   "text": "Wir haben über Jugendamts gesprochen."
+   "text": "Wir haben über Berufungs gesprochen."
   },
   {
    "domain": "SUB:RECHT",
@@ -6758,9 +6773,9 @@
    "text": "Das betrifft Einstweiliger Re Chtsschutz; außerdem Einstweilige Verfügung."
   },
   {
-   "domain": "SUB:RECHT",
-   "first": "Laut Klagerücknahme müssen wir das klären, die Rechtsschutzversicherung auch.",
-   "out": "Laut Klagerücknahme müssen wir das klären, die Rechtsschutzversicherung auch.",
+   "domain": "SUB:VERWALTUNG",
+   "first": "Laut Federführung müssen wir das klären, die Ermessensspielraum auch.",
+   "out": "Laut Federführung müssen wir das klären, die Ermessensspielraum auch.",
    "own": [
     "Nguyen",
     "Meyer",
@@ -6768,16 +6783,16 @@
     "Ordnungsamt",
     "Pflegegradmanagement"
    ],
-   "text": "Laut Klagerücknahme müssen wir das klären, die Rechtsschutzversicherung auch."
+   "text": "Laut Federführung müssen wir das klären, die Ermessensspielraum auch."
   },
   {
-   "domain": "SUB:RECHT",
-   "first": "Gewährleistung",
-   "out": "Gewährleistung",
+   "domain": "SUB:VERWALTUNG",
+   "first": "Landkreisordnung",
+   "out": "Landkreisordnung",
    "own": [
     "Haus Sonnenschein"
    ],
-   "text": "Gewährle Istung"
+   "text": "Landkr Eisordnung"
   },
   {
    "domain": "SUB:VERWALTUNG",
@@ -7193,20 +7208,20 @@
    "text": "Herr Albers, bitte Gebührenbeschdid prüfen!"
   },
   {
-   "domain": "SUB:VERWALTUNG",
-   "first": "Finanzausschuss",
-   "out": "Finanzausschuss",
+   "domain": "SUB:MITBESTIMMUNG",
+   "first": "Geschäftsordnung",
+   "out": "Geschäftsordnung",
    "own": [
     "Ordnungsamt"
    ],
-   "text": "Finanzausschuss"
+   "text": "Geschäftsordnung"
   },
   {
-   "domain": "SUB:VERWALTUNG",
-   "first": "Wir haben über Vergabeverfahren gesprochen.",
-   "out": "Wir haben über Vergabeverfahren gesprochen.",
+   "domain": "SUB:MITBESTIMMUNG",
+   "first": "Wir haben über Gesamtbetriebsrat gesprochen.",
+   "out": "Wir haben über Gesamtbetriebsrat gesprochen.",
    "own": [],
-   "text": "Wir haben über Vergabverfahren gesprochen."
+   "text": "Wir haben über Gesamtbe Triebsrat gesprochen."
   },
   {
    "domain": "SUB:MITBESTIMMUNG",
@@ -7592,25 +7607,21 @@
    "text": "Herr Müller, bitte Kirchliche Zusatzv Ersorgungskasse prüfen!"
   },
   {
-   "domain": "SUB:MITBESTIMMUNG",
-   "first": "Laut BGM müssen wir das klären, die Dienstplan auch.",
-   "out": "Laut BGM müssen wir das klären, die Dienstplan auch.",
-   "own": [
-    "Pflegegradmanagement",
-    "Brandt-Özdemir",
-    "Quartiersbüro",
-    "Yilmaz"
-   ],
-   "text": "Laut BGM müssen wir das klären, die Dien Stplan auch."
+   "domain": "SUB:VEREIN",
+   "first": "Das betrifft Aufnahmegebühr; außerdem Übungsleiterpauschale.",
+   "out": "Das betrifft Aufnahmegebühr; außerdem Übungsleiterpauschale.",
+   "own": [],
+   "text": "Das betrifft Aufnhmegebühr; außerdem Übungslwiterpauschale."
   },
   {
-   "domain": "SUB:MITBESTIMMUNG",
-   "first": "Die Sitzungsniederschrift und die Diakonische S Werk besprechen wir morgen.",
-   "out": "Die Sitzungsniederschrift und die Diakonische S Werk besprechen wir morgen.",
+   "domain": "SUB:VEREIN",
+   "first": "Aufwandsentschädigung",
+   "out": "Aufwandsentschädigung",
    "own": [
+    "Meyer",
     "Haus Sonnenschein"
    ],
-   "text": "Die Sitzungskiederschrift und die Diakonische S Werk besprechen wir morgen."
+   "text": "Aufwandskntschädigung"
   },
   {
    "domain": "SUB:VEREIN",
@@ -7996,25 +8007,6 @@
    "text": "Wir haben über Schriftf Ührerin gesprochen."
   },
   {
-   "domain": "SUB:VEREIN",
-   "first": "Die Wirtschaftlicher Geschäftsbetrieb und die Beitragserhöhung besprechen wir morgen.",
-   "out": "Die Wirtschaftlicher Geschäftsbetrieb und die Beitragserhöhung besprechen wir morgen.",
-   "own": [
-    "Meyer",
-    "Brandt-Özdemir",
-    "Dr. Albers",
-    "Nguyen"
-   ],
-   "text": "Die Wirtschaftlichtr Geschäftsbetrieb und die Beitrageerhöhung besprechen wir morgen."
-  },
-  {
-   "domain": "SUB:VEREIN",
-   "first": "Herr Jemats, bitte freistellungsbescheid prüfen!",
-   "out": "Herr Jemats, bitte freistellungsbescheid prüfen!",
-   "own": [],
-   "text": "Herr Jemats, bitte freistellungsbescheid prüfen!"
-  },
-  {
    "domain": "",
    "out": "Das Ordnungsamt kommt.",
    "own": [
@@ -8210,6 +8202,7 @@
    "Metformin",
    "Metamizol",
    "Ibuprofen",
+   "Paracetamol",
    "Ramipril",
    "Bisoprolol",
    "Amlodipin",
@@ -8514,7 +8507,22 @@
    "Sanitätshaus",
    "Betreuungsgericht",
    "Patientenverfügung",
-   "Vorsorgevollmacht"
+   "Vorsorgevollmacht",
+   "Frühdienst",
+   "Spätdienst",
+   "Nachtdienst",
+   "Wohnbereich",
+   "Bereitschaftsarzt",
+   "Paracetamol",
+   "Ibuprofen",
+   "Metamizol",
+   "Novalgin",
+   "Trinknahrung",
+   "Mikrolagerung",
+   "Wundvisite",
+   "Einfuhrprotokoll",
+   "Ausfuhrprotokoll",
+   "Steißbein"
   ],
   "ALL:RECHT": [
    "Mandant",
@@ -8819,6 +8827,14 @@
    "Hilfeplankonferenz",
    "Genogramm",
    "Sozialpädagogische Diagnose",
+   "Springerpool",
+   "Nachtbereitschaft",
+   "Nachtbereitschaften",
+   "Bezugsbetreuerin",
+   "Bezugsbetreuer",
+   "Gruppenbus",
+   "Neunsitzer",
+   "Leasingfahrzeug",
    "Eingliederungshilfe",
    "Bundesteilhabegesetz",
    "BTHG",
@@ -9310,6 +9326,7 @@
    "Metformin",
    "Metamizol",
    "Ibuprofen",
+   "Paracetamol",
    "Ramipril",
    "Bisoprolol",
    "Amlodipin",
@@ -9614,7 +9631,22 @@
    "Sanitätshaus",
    "Betreuungsgericht",
    "Patientenverfügung",
-   "Vorsorgevollmacht"
+   "Vorsorgevollmacht",
+   "Frühdienst",
+   "Spätdienst",
+   "Nachtdienst",
+   "Wohnbereich",
+   "Bereitschaftsarzt",
+   "Paracetamol",
+   "Ibuprofen",
+   "Metamizol",
+   "Novalgin",
+   "Trinknahrung",
+   "Mikrolagerung",
+   "Wundvisite",
+   "Einfuhrprotokoll",
+   "Ausfuhrprotokoll",
+   "Steißbein"
   ],
   "SUB:RECHT": [
    "Mandant",
@@ -9919,6 +9951,14 @@
    "Hilfeplankonferenz",
    "Genogramm",
    "Sozialpädagogische Diagnose",
+   "Springerpool",
+   "Nachtbereitschaft",
+   "Nachtbereitschaften",
+   "Bezugsbetreuerin",
+   "Bezugsbetreuer",
+   "Gruppenbus",
+   "Neunsitzer",
+   "Leasingfahrzeug",
    "Eingliederungshilfe",
    "Bundesteilhabegesetz",
    "BTHG",

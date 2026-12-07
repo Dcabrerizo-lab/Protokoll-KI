@@ -153,6 +153,7 @@ Marcumar
 Metformin
 Metamizol
 Ibuprofen
+Paracetamol
 Ramipril
 Bisoprolol
 Amlodipin
@@ -313,6 +314,22 @@ Sanitätshaus
 Betreuungsgericht
 Patientenverfügung
 Vorsorgevollmacht
+# Dienstalltag, Medikamente und Prophylaxen
+Frühdienst
+Spätdienst
+Nachtdienst
+Wohnbereich
+Bereitschaftsarzt
+Paracetamol
+Ibuprofen
+Metamizol
+Novalgin
+Trinknahrung
+Mikrolagerung
+Wundvisite
+Einfuhrprotokoll
+Ausfuhrprotokoll
+Steißbein
 """
 
 SOZIAL = """
@@ -493,6 +510,14 @@ Elternarbeit
 Hilfeplankonferenz
 Genogramm
 Sozialpädagogische Diagnose
+Springerpool
+Nachtbereitschaft
+Nachtbereitschaften
+Bezugsbetreuerin
+Bezugsbetreuer
+Gruppenbus
+Neunsitzer
+Leasingfahrzeug
 """
 
 EINGLIEDERUNGSHILFE = """

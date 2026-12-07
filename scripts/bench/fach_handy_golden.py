@@ -146,6 +146,7 @@ def main():
             [{"branche": b, "text": t} for b, t in STELLEN_EXTRA if t not in seen]
         json.dump(stellen_golden(pick), open(os.path.join(OUT, "stellen.json"), "w", encoding="utf-8"),
                   ensure_ascii=False, indent=0)
+        ios_copy()
         return
     items = [x for x in json.load(open(a.items, encoding="utf-8")) if x["kind"] in ("pruef", "normal")]
     # gleichmäßig über den Prüfsatz verteilt, Sätze mit Stellen bevorzugt
@@ -159,8 +160,16 @@ def main():
               ensure_ascii=False, separators=(",", ":"))
     json.dump(stellen_golden(pick), open(os.path.join(OUT, "stellen.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=0)
+    ios_copy()
     for f in sorted(os.listdir(OUT)):
         print(f, os.path.getsize(os.path.join(OUT, f)))
+
+
+def ios_copy():
+    """Dieselbe stellen.json prüft auch die iPhone-Fassung (ios/Core, FachTests.testStellenWieMessung)."""
+    import shutil
+    shutil.copyfile(os.path.join(OUT, "stellen.json"),
+                    os.path.join(HERE, "..", "..", "ios", "Core", "Tests", "ProtokollCoreTests", "Fixtures", "fach_stellen.json"))
 
 
 if __name__ == "__main__":

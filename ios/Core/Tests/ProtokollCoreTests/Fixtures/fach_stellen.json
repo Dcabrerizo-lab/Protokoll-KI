@@ -402,17 +402,6 @@
 "text": "Der Höherstufungsantrag für Herrn Lehmann ist raus, das Pflegegutachten kommt nächsten Monat.",
 "groups": [
 {
-"start": 4,
-"end": 23,
-"win": "Höherstufungsantrag",
-"cands": [
-[
-"Entlastungsbetrag",
-0.684
-]
-]
-},
-{
 "start": 56,
 "end": 71,
 "win": "Pflegegutachten",
@@ -428,6 +417,17 @@
 [
 "Begutachtung",
 0.712
+]
+]
+},
+{
+"start": 78,
+"end": 86,
+"win": "nächsten",
+"cands": [
+[
+"Nachtdienst",
+0.737
 ]
 ]
 }
@@ -542,6 +542,17 @@
 ]
 },
 {
+"start": 38,
+"end": 44,
+"win": "achten",
+"cands": [
+[
+"Nachtdienst",
+0.706
+]
+]
+},
+{
 "start": 53,
 "end": 74,
 "win": "Inkontinenzversorgung",
@@ -585,6 +596,10 @@
 [
 "Dauerkatheter",
 0.75
+],
+[
+"Nachtdienst",
+0.706
 ]
 ]
 },
@@ -638,21 +653,32 @@
 "text": "Nach dem Sturz machen wir ein Sturzprotokoll und eine neue Risikoeinschätzung.",
 "groups": [
 {
-"start": 30,
-"end": 44,
-"win": "Sturzprotokoll",
+"start": 0,
+"end": 14,
+"win": "Nach dem Sturz",
 "cands": [
+[
+"Nachtdienst",
+0.814
+]
+]
+},
+{
+"start": 26,
+"end": 44,
+"win": "ein Sturzprotokoll",
+"cands": [
+[
+"Einfuhrprotokoll",
+0.848
+],
+[
+"Ausfuhrprotokoll",
+0.8
+],
 [
 "Trinkprotokoll",
 0.786
-],
-[
-"Sturzrisiko",
-0.712
-],
-[
-"Sturzprophylaxe",
-0.7
 ]
 ]
 }
@@ -668,12 +694,16 @@
 "win": "Ernährungsprotokoll",
 "cands": [
 [
+"Einfuhrprotokoll",
+0.743
+],
+[
 "Trinkprotokoll",
 0.724
 ],
 [
-"Sturzprotokoll",
-0.633
+"Ausfuhrprotokoll",
+0.686
 ]
 ]
 }
@@ -1203,6 +1233,17 @@
 "text": "Unser Spitzenverband ist die Diakonie, die Caritas macht beim Projekt mit.",
 "groups": [
 {
+"start": 0,
+"end": 5,
+"win": "Unser",
+"cands": [
+[
+"Neunsitzer",
+0.667
+]
+]
+},
+{
 "start": 29,
 "end": 37,
 "win": "Diakonie",
@@ -1230,6 +1271,17 @@
 "branche": "SOZIAL",
 "text": "Unser Spitzenverband ist die Dirk und die Caritas macht beim Projekt mit.",
 "groups": [
+{
+"start": 0,
+"end": 5,
+"win": "Unser",
+"cands": [
+[
+"Neunsitzer",
+0.667
+]
+]
+},
 {
 "start": 29,
 "end": 33,
@@ -1881,6 +1933,10 @@
 "end": 19,
 "win": "Nach der Entgiftung",
 "cands": [
+[
+"Nachtbereitschaften",
+0.665
+],
 [
 "Fachleistung",
 0.621
@@ -4864,6 +4920,17 @@
 [
 "Verhinderungspflege",
 0.636
+]
+]
+},
+{
+"start": 112,
+"end": 120,
+"win": "Bereiche",
+"cands": [
+[
+"Wohnbereich",
+0.737
 ],
 [
 "Pflegebericht",
@@ -5065,6 +5132,10 @@
 [
 "Pflegebericht",
 0.692
+],
+[
+"Wohnbereich",
+0.667
 ]
 ]
 },
@@ -5102,6 +5173,17 @@
 "branche": "SOZIAL",
 "text": "Wie aber nutzen wir das Krisenbewusstsein, das wir aus dieser Umweltkatastrophe heraus entwickelt haben?",
 "groups": [
+{
+"start": 9,
+"end": 19,
+"win": "nutzen wir",
+"cands": [
+[
+"Neunsitzer",
+0.632
+]
+]
+},
 {
 "start": 87,
 "end": 97,
@@ -6542,10 +6624,14 @@
 "text": "Sie stehen selten an der Spitze, selten an verantwortlichen Positionen.",
 "groups": [
 {
-"start": 11,
+"start": 18,
 "end": 31,
-"win": "selten an der Spitze",
+"win": "an der Spitze",
 "cands": [
+[
+"Neunsitzer",
+0.667
+],
 [
 "Elternarbeit",
 0.621
@@ -7088,6 +7174,10 @@
 "win": "ohne den Reichtum",
 "cands": [
 [
+"Wohnbereich",
+0.692
+],
+[
 "Wohnbereichsleitung",
 0.647
 ]
@@ -7327,7 +7417,19 @@
 {
 "branche": "PFLEGE",
 "text": "Wenn das Haus damit einverstanden ist, werde ich dem Vorschlag von Herrn Nevans folgen.",
-"groups": []
+"groups": [
+{
+"start": 73,
+"end": 86,
+"win": "Nevans folgen",
+"cands": [
+[
+"Novalgin",
+0.731
+]
+]
+}
+]
 },
 {
 "branche": "MEDIZIN",
@@ -7347,7 +7449,19 @@
 {
 "branche": "PFLEGE",
 "text": "Wir führen heute eine wichtige Debatte über die Wettbewerbspolitischen Union.",
-"groups": []
+"groups": [
+{
+"start": 4,
+"end": 10,
+"win": "führen",
+"cands": [
+[
+"Frühdienst",
+0.633
+]
+]
+}
+]
 },
 {
 "branche": "MEDIZIN",
@@ -7357,7 +7471,19 @@
 {
 "branche": "PFLEGE",
 "text": "Herr Präsident, Wettbewerb ist das Kernstück und die Stärke der europäischen Binnenmarktpolitik.",
-"groups": []
+"groups": [
+{
+"start": 5,
+"end": 14,
+"win": "Präsident",
+"cands": [
+[
+"Spätdienst",
+0.633
+]
+]
+}
+]
 },
 {
 "branche": "VEREIN",
@@ -7539,7 +7665,19 @@
 {
 "branche": "PFLEGE",
 "text": "Frau Präsidentin, Herr Kommissionspräsident, Herr Ratspräsident, Kolleginnen und Kollegen.",
-"groups": []
+"groups": [
+{
+"start": 50,
+"end": 63,
+"win": "Ratspräsident",
+"cands": [
+[
+"Spätdienst",
+0.679
+]
+]
+}
+]
 },
 {
 "branche": "PFLEGE",
