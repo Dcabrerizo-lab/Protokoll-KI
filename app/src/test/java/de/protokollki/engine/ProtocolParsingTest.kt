@@ -63,6 +63,21 @@ class ProtocolParsingTest {
         assertEquals(listOf("2", "3", "4"), t.map { it.id })
     }
 
+    /** Frist steht schon daneben: „… bis Freitag“ fällt im Titel weg, „Seite 1 bis 3“ und offene Fristen bleiben. */
+    @Test
+    fun dropsDeadlineFromTitle() {
+        fun f(text: String, due: String) = ProtocolGenerator.ohneFristImTitel(TaskItem(text, "Anna", due)).text
+        assertEquals("Drei Möbelangebote einholen", f("Drei Möbelangebote einholen bis Freitag", "Fr., 11.12.2026"))
+        assertEquals("Telefonanlage klären", f("Telefonanlage klären bis Ende März", "Mi., 31.03.2027"))
+        assertEquals("Entwurf erstellen", f("Entwurf erstellen bis zur nächsten Sitzung.", "nächste Sitzung"))
+        assertEquals("Antrag stellen", f("Antrag stellen, spätestens bis 20.12.2026!", "So., 20.12.2026"))
+        assertEquals("Höherstufung beantragen", f("Höherstufung beantragen bis zum 20. Dezember", "So., 20.12.2026"))
+        assertEquals("Kapitel 1 bis 3 lesen", f("Kapitel 1 bis 3 lesen bis KW 3", "KW 3"))
+        assertEquals("Dienst von Montag bis Freitag", f("Dienst von Montag bis Freitag", "Fr., 11.12.2026"))
+        assertEquals("Genehmigung beantragen bis Ende März", f("Genehmigung beantragen bis Ende März", "offen"))
+        assertEquals("Bis Freitag melden", f("Bis Freitag melden", "Fr., 11.12.2026"))
+    }
+
     @Test
     fun dedupesSimilarTasksKeepingOwner() {
         val t = ProtocolGenerator.dedupe(listOf(

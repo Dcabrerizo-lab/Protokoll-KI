@@ -202,7 +202,16 @@ def fx_parse() -> dict:
            TaskItem("Zwei Nachtbereitschaften im Januar mit dem Springerpool klären", "Herr Barand", "Mi., 09.12.2026",
                     ref=9),
            TaskItem("Hilfeplan für Lukas schreiben", "Frau Zelig", "Do., 07.01.2027", ref=2),
-           TaskItem("Bericht für Lukas schreiben", "Frau Zelig", "Do., 07.01.2027", ref=3)]]
+           TaskItem("Bericht für Lukas schreiben", "Frau Zelig", "Do., 07.01.2027", ref=3)],
+          [TaskItem("Drei Möbelangebote einholen bis Freitag", "Frau Becker", "Fr., 11.12.2026", ref=1),
+           TaskItem("Telefonanlage mit Anbieter klären bis Ende Januar", "Herr Wagner", "So., 31.01.2027", ref=2),
+           TaskItem("Entwurf erstellen bis zur nächsten Sitzung.", "Herr Wagner", "nächste Sitzung", ref=3),
+           TaskItem("Antrag stellen, spätestens bis 20.12.2026!", "Frau Schmidt", "So., 20.12.2026", ref=4),
+           TaskItem("Kapitel 1 bis 3 lesen bis KW 3", "Anna", "KW 3", ref=5),
+           TaskItem("Dienst von Montag bis Freitag", "Ben", "Fr., 11.12.2026", ref=6),
+           TaskItem("Genehmigung beantragen bis Ende März", ref=7),
+           TaskItem("Bis Freitag melden", "Ben", "Fr., 11.12.2026", ref=8),
+           TaskItem("Unterlagen bis 14 Uhr abgeben", "Ben", "um 14 Uhr", ref=9)]]
     return {
         "summary": [{"raw": r, "n": 10, "ok": True, "out": summary_j(g.parse_summary(r, 10))} if _ok(g.parse_summary, r)
                     else {"raw": r, "n": 10, "ok": False} for r in sums],

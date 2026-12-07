@@ -1093,11 +1093,32 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
             return if (keep.size == summary.decisions.size) summary else summary.copy(decisions = keep, decisionRefs = refs)
         }
 
+        private val FRIST_ENDE = Regex(",?\\s+(?:spätestens\\s+)?bis\\s+((?:(?!bis(?![\\p{L}\\d_]))[^\\s,;:]+\\s*){1,5}?)[.!]?$",
+            RegexOption.IGNORE_CASE)
+        private val FRIST_WORT = Regex(
+            "(?:(?<![\\p{L}\\d_])(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|januar|februar|märz|april|" +
+                "mai|juni|juli|august|september|oktober|november|dezember|woche|wochenende|monats?|monatsende|jahresende|" +
+                "quartals?|sitzung|besprechung|termin|treffen|morgen|übermorgen|heute|früh|mittag|abend|vormittag|" +
+                "nachmittag|uhr)|(?<![\\p{L}\\d_])\\d{1,2}\\.(?:\\d{1,2}\\.(?:\\d{2,4})?)?|(?<![\\p{L}\\d_])kw\\s*\\d{1,2})$")
+        private val VON = Regex("(?<![\\p{L}\\d_])(?:von|vom|zwischen)\\s+\\S+$", RegexOption.IGNORE_CASE)
+
+        /** „Möbelangebote einholen bis Freitag“ mit Frist Fr., 11.12.: die Frist steht schon daneben, der Titel endet
+         *  vor „bis …“. Nur bei erkannter Frist und einer Zeitangabe nach „bis“ („Seite 1 bis 3“ bleibt). Wie Python. */
+        fun ohneFristImTitel(t: TaskItem): TaskItem {
+            if (t.due.trim().lowercase() in setOf("", "offen")) return t
+            val m = FRIST_ENDE.find(t.text) ?: return t
+            val f = m.groupValues[1].trim().replace(Regex("(?:(?<=\\p{L})\\.|!)$"), "").lowercase()
+            if (!FRIST_WORT.containsMatchIn(f)) return t
+            val rest = t.text.substring(0, m.range.first).trimEnd(' ', ',')
+            if (rest.trim().split(Regex("\\s+")).size < 2 || VON.containsMatchIn(rest)) return t
+            return t.copy(text = rest)
+        }
+
         fun dedupe(tasks: List<TaskItem>): List<TaskItem> {
             fun key(t: TaskItem) = t.text.lowercase().replace(Regex("[^a-zäöüß0-9 ]"), "")
                 .split(" ").filter { it.length > 3 }.toSet()
             val out = mutableListOf<TaskItem>()
-            for (t in tasks) {
+            for (t in tasks.map(::ohneFristImTitel)) {
                 val k = key(t)
                 val dup = out.indexOfFirst {
                     if (andere(t, it)) return@indexOfFirst false

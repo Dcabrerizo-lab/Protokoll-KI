@@ -223,7 +223,7 @@
      "due": "Mi., 09.12.2026",
      "owner": "Herr Barand",
      "ref": 5,
-     "text": "Herr Barand klärt mit dem Springerpool die verbleibenden zwei Nachtbereitschaften ab und informiert Frau Albers bis Mittwoch."
+     "text": "Herr Barand klärt mit dem Springerpool die verbleibenden zwei Nachtbereitschaften ab und informiert Frau Albers"
     },
     {
      "done": false,
@@ -274,6 +274,156 @@
      "owner": "Frau Zelig",
      "ref": 3,
      "text": "Bericht für Lukas schreiben"
+    }
+   ]
+  },
+  {
+   "out": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 11.12.2026",
+     "owner": "Frau Becker",
+     "ref": 1,
+     "text": "Drei Möbelangebote einholen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 31.01.2027",
+     "owner": "Herr Wagner",
+     "ref": 2,
+     "text": "Telefonanlage mit Anbieter klären"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "nächste Sitzung",
+     "owner": "Herr Wagner",
+     "ref": 3,
+     "text": "Entwurf erstellen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 20.12.2026",
+     "owner": "Frau Schmidt",
+     "ref": 4,
+     "text": "Antrag stellen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "KW 3",
+     "owner": "Anna",
+     "ref": 5,
+     "text": "Kapitel 1 bis 3 lesen"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 11.12.2026",
+     "owner": "Ben",
+     "ref": 6,
+     "text": "Dienst von Montag bis Freitag"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 7,
+     "text": "Genehmigung beantragen bis Ende März"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 11.12.2026",
+     "owner": "Ben",
+     "ref": 8,
+     "text": "Bis Freitag melden"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "um 14 Uhr",
+     "owner": "Ben",
+     "ref": 9,
+     "text": "Unterlagen bis 14 Uhr abgeben"
+    }
+   ],
+   "tasks": [
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 11.12.2026",
+     "owner": "Frau Becker",
+     "ref": 1,
+     "text": "Drei Möbelangebote einholen bis Freitag"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 31.01.2027",
+     "owner": "Herr Wagner",
+     "ref": 2,
+     "text": "Telefonanlage mit Anbieter klären bis Ende Januar"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "nächste Sitzung",
+     "owner": "Herr Wagner",
+     "ref": 3,
+     "text": "Entwurf erstellen bis zur nächsten Sitzung."
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "So., 20.12.2026",
+     "owner": "Frau Schmidt",
+     "ref": 4,
+     "text": "Antrag stellen, spätestens bis 20.12.2026!"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "KW 3",
+     "owner": "Anna",
+     "ref": 5,
+     "text": "Kapitel 1 bis 3 lesen bis KW 3"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 11.12.2026",
+     "owner": "Ben",
+     "ref": 6,
+     "text": "Dienst von Montag bis Freitag"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "offen",
+     "owner": "offen",
+     "ref": 7,
+     "text": "Genehmigung beantragen bis Ende März"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "Fr., 11.12.2026",
+     "owner": "Ben",
+     "ref": 8,
+     "text": "Bis Freitag melden"
+    },
+    {
+     "done": false,
+     "doneNote": null,
+     "due": "um 14 Uhr",
+     "owner": "Ben",
+     "ref": 9,
+     "text": "Unterlagen bis 14 Uhr abgeben"
     }
    ]
   }
