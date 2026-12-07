@@ -10,6 +10,18 @@ public enum SpeakerNaming {
     static let B = "(?<![\(L)])"
     static let NAME = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
     static let TITLED = Re("\(B)(Frau|Herrn|Herr|Dr\\.|Doktor)\\s+(?:Dr\\.\\s+)?(\(NAME))")
+    // „Herr T, bitte.“: Name bis auf den Anfangsbuchstaben verschluckt
+    static let INITIAL = Re("\(B)(Frau|Herr)\\s+([A-ZÄÖÜ])(?=\\s*[,?!.]|\\s*$)")
+
+    /// „Herr T, bitte.“ → „Herr Thiel, bitte.“, wenn genau eine Person der Teilnehmerliste mit diesem Titel so anfängt.
+    static func initials(_ text: String, _ known: [String: String]) -> String {
+        if known.isEmpty { return text }
+        return INITIAL.sub(text) { m in
+            let t = m.group(1) ?? "", c = m.group(2) ?? ""
+            let cands = known.filter { k, p in String(k.prefix(1)) == c && (p.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? "") == t }
+            return cands.count == 1 ? "\(t) \(cands.first!.key)" : (m.group(0) ?? "")
+        }
+    }
     static let INTRO_STRONG = Re(
         "\(B)(?:[Mm]ein Name ist|[Ii]ch heiße|[Hh]ier spricht)\\s+(?:(?:Frau|Herr|Dr\\.)\\s+)*(\(NAME)(?:\\s+\(NAME))?)")
     static let INTRO_BIN = Re("\(B)[Ii]ch bin (?:(Frau|Herr|Dr\\.)\\s+)?(?:Dr\\.\\s+)?(\(NAME)(?:\\s+\(NAME))?)")
@@ -111,7 +123,7 @@ public enum SpeakerNaming {
         func firstKey(_ w: String) -> String { firstToFull[w] ?? w }
 
         for (i, s) in segments.enumerated() {
-            let text = s.text, spk = s.speakerId
+            let text = initials(s.text, known), spk = s.speakerId
             let ns = text as NSString
             for m in INTRO_STRONG.finditer(text) {
                 vote(spk, g(m, 1), 3)
