@@ -424,3 +424,69 @@ def test_real_browser_stop_leaves(tmp_path, fake_meeting):
     res = browser.run("teams", fake_meeting + "?dur=60000", tmp_path / "a.wav", browser.Options(), stop,
                       lambda *a: None, TEST_PROFILE, tmp_path)
     assert res.ended_by == "gestoppt" and 1.0 < res.seconds < 5.0
+
+
+# ------------------------------------------------------------------ P2026-12-37: Meeting-Bot robuster
+
+def test_p37_wav_kuerzen_ohne_ganz_einzulesen(tmp_path):
+    p = tmp_path / "a.wav"
+    with wave.open(str(p), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(np.arange(48000, dtype="<i2").tobytes())
+    browser.truncate_wav(p, 16000)
+    with wave.open(str(p)) as r:
+        assert r.getnframes() == 16000
+        assert np.array_equal(np.frombuffer(r.readframes(16000), dtype="<i2"), np.arange(16000, dtype="<i2"))
+    assert p.stat().st_size == 44 + 32000
+
+
+def test_p37_browserkennung_folgt_chromium():
+    ua = browser.user_agent("145.0.7632.6")
+    assert "Chrome/145.0.0.0" in ua and "131" not in ua
+    assert "Chrome/140.0.0.0" in browser.user_agent("")
+
+
+class _FakePage:
+    def __init__(self, seq):
+        self.seq = list(seq)          # je Prüfung: (ended, in_meeting)
+        self.state = (False, False)
+
+    def wait(self, ms):
+        if self.seq:
+            self.state = self.seq.pop(0)
+
+
+def test_p37_ende_erst_bei_fehlender_leiste_und_stille(monkeypatch):
+    t = [0.0]
+    sink = type("S", (), {"last_sound": 0.0})()
+
+    def run(seq, sound_until):
+        page = _FakePage(seq)
+        monkeypatch.setattr(browser, "_any_visible",
+                            lambda p, sels: page.state[0] if sels == ["E"] else page.state[1])
+
+        def wait(ms):
+            t[0] += ms / 1000
+            if t[0] <= sound_until:
+                sink.last_sound = t[0]
+            page.wait(ms)
+        t[0], sink.last_sound = 0.0, 0.0
+        return browser._confirm_end(page, {"ended": ["E"], "in_meeting": ["I"]}, sink, False, threading.Event(),
+                                    wait=wait, now=lambda: t[0])
+
+    assert run([(False, False)] * 3 + [(False, True)], 0) is False        # Leiste kommt nach 6 s wieder
+    assert run([(False, False)] * 20, 100) is False                       # Leiste weg, aber Ton läuft weiter
+    assert run([(False, False)] * 20, 0) is True                          # Leiste weg und still: Ende
+    assert run([(False, False), (True, False)], 0) is True                # Ende-Anzeige erscheint
+
+
+@pytest.mark.skipif(not browser.available()[0], reason="Playwright/Chromium fehlt")
+def test_p37_ohne_chat_hinweis_keine_aufnahme(tmp_path, fake_meeting):
+    prof = dict(TEST_PROFILE, chat_input=["#gibt-es-nicht"])
+    opts = browser.Options(notice="Hinweis", require_notice=True, join_timeout_sec=20,
+                           executable=__import__("os").environ.get("PK_BOT_CHROMIUM", ""))
+    with pytest.raises(browser.JoinError, match="Hinweis im Chat"):
+        browser.run("teams", fake_meeting + "?dur=60000", tmp_path / "a.wav", opts, threading.Event(),
+                    lambda *a: None, prof, tmp_path)
