@@ -120,10 +120,12 @@ object AssistantReminders {
         val open = QuickStart.pendingIntent(context, QuickStart.ACTION_BRIEFING)
         val n = NotificationCompat.Builder(context, TaskReminders.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(trf("Um {0}: {1}", time, event.title.take(80)))
+            .setContentTitle(trf("Um {0}: {1}", time,
+                if (de.protokollki.privacy.AppLock.hideInNotifications()) tr("Termin") else event.title.take(80)))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(
-                text + if (b.agenda.isEmpty()) "" else "\n" + b.agenda.take(5).mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")))
+                text + if (b.agenda.isEmpty() || de.protokollki.privacy.AppLock.hideInNotifications()) ""
+                else "\n" + b.agenda.take(5).mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setContentIntent(open)

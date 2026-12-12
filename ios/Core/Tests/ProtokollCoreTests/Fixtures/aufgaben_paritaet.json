@@ -1,0 +1,351 @@
+[
+ {
+  "name": "Zusagen vergessen: Bitte mit Antwort, Selbstverpflichtung, Zuweisung in dritter Person",
+  "meeting": "2026-11-23",
+  "segments": [
+   [
+    0,
+    "Guten Morgen zusammen, wir beginnen mit dem Umzug der Wohngruppe."
+   ],
+   [
+    0,
+    "Herr Wolf, können Sie bitte bis Freitag drei Angebote für den Umzug einholen?"
+   ],
+   [
+    1,
+    "Ja, mache ich."
+   ],
+   [
+    2,
+    "Ich kümmere mich um die Raumbuchung für den Workshop im Januar."
+   ],
+   [
+    0,
+    "Frau Albers organisiert die Einweisung der neuen Kolleginnen und bestellt die Dienstkleidung."
+   ],
+   [
+    0,
+    "Gut, dann machen wir das so."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Drei Angebote für den Umzug einholen [1]\", \"verantwortlich\": \"Herr Wolf\", \"frist\": \"Freitag\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Drei Angebote für den Umzug einholen",
+    "Fr., 27.11.2026",
+    1
+   ],
+   [
+    "Sich um die Raumbuchung für den Workshop im Januar kümmern",
+    "offen",
+    3
+   ],
+   [
+    "Die Einweisung der neuen Kolleginnen organisieren",
+    "offen",
+    4
+   ],
+   [
+    "Die Dienstkleidung bestellen",
+    "offen",
+    4
+   ]
+  ]
+ },
+ {
+  "name": "Frist erfunden, Frist im Beleg, Monat ergänzt, Vergangenes",
+  "meeting": "2026-11-23",
+  "segments": [
+   [
+    0,
+    "Frau Kaiser, schreiben Sie bitte den Elternbrief bis zum zwanzigsten Dezember."
+   ],
+   [
+    1,
+    "In Ordnung."
+   ],
+   [
+    0,
+    "Die Telefonanlage müssen wir bis Ende Januar klären, das übernimmt Herr Brandt."
+   ],
+   [
+    0,
+    "Den Hausmeister rufe ich in zwei Wochen noch einmal an."
+   ],
+   [
+    1,
+    "Gut."
+   ],
+   [
+    2,
+    "Den Dienstplan hänge ich aus."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Elternbrief schreiben [0]\", \"verantwortlich\": \"Frau Kaiser\", \"frist\": \"offen\"}, {\"aufgabe\": \"Telefonanlage klären [2]\", \"verantwortlich\": \"Herr Brandt\", \"frist\": \"Januar\"}, {\"aufgabe\": \"Hausmeister anrufen [3]\", \"verantwortlich\": \"Person 1\", \"frist\": \"letzte Woche\"}, {\"aufgabe\": \"Dienstplan aushängen [5]\", \"verantwortlich\": \"Person 3\", \"frist\": \"Ende Januar\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Elternbrief schreiben",
+    "So., 20.12.2026",
+    0
+   ],
+   [
+    "Telefonanlage klären",
+    "So., 31.01.2027",
+    2
+   ],
+   [
+    "Hausmeister anrufen",
+    "Mo., 07.12.2026",
+    3
+   ],
+   [
+    "Dienstplan aushängen",
+    "offen",
+    5
+   ]
+  ]
+ },
+ {
+  "name": "Sprecherpräfix aus dem Transkript übernommen",
+  "meeting": "2026-12-03",
+  "segments": [
+   [
+    0,
+    "Frau Kaiser, laden Sie bitte alle Eltern bis Freitag zum Elternabend ein."
+   ],
+   [
+    1,
+    "Ja, gerne."
+   ],
+   [
+    1,
+    "Ich bereite die Präsentation über das Sommerfest vor."
+   ],
+   [
+    2,
+    "Ich schreibe das Protokoll und verschicke es bis Montag."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Frau Kaiser: Alle Eltern zum Elternabend einladen [0]\", \"verantwortlich\": \"Frau Kaiser\", \"frist\": \"Freitag\"}, {\"aufgabe\": \"Person 2: Präsentation über das Sommerfest vorbereiten [2]\", \"verantwortlich\": \"Person 2\", \"frist\": \"offen\"}, {\"aufgabe\": \"Sprecherin 3: protokoll schreiben und verschicken [3]\", \"verantwortlich\": \"Person 3\", \"frist\": \"Montag\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Alle Eltern zum Elternabend einladen",
+    "Fr., 04.12.2026",
+    0
+   ],
+   [
+    "Präsentation über das Sommerfest vorbereiten",
+    "Mo., 07.12.2026",
+    2
+   ],
+   [
+    "Protokoll schreiben und verschicken",
+    "Mo., 07.12.2026",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "Ein-Wort-Aufgaben, Sitzungsablauf („Eröffnen der Sitzung“) und Stichpunkte verwerfen",
+  "meeting": "2026-11-23",
+  "segments": [
+   [
+    0,
+    "Ich eröffne die Sitzung und begrüße alle."
+   ],
+   [
+    0,
+    "Zur Insulintherapie: Basalinsulin abends, Korrektur nach Schema."
+   ],
+   [
+    1,
+    "Den Blutzucker messe ich ab morgen täglich um sieben Uhr."
+   ],
+   [
+    0,
+    "Unter Verschiedenes haben wir heute nichts."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Verschiedenes [3]\", \"verantwortlich\": \"offen\", \"frist\": \"offen\"}, {\"aufgabe\": \"Eröffnen der Sitzung [0]\", \"verantwortlich\": \"Person 1\", \"frist\": \"offen\"}, {\"aufgabe\": \"Sitzung eröffnen [0]\", \"verantwortlich\": \"Person 1\", \"frist\": \"offen\"}, {\"aufgabe\": \"Insulintherapie - Basalinsulin abends [1]\", \"verantwortlich\": \"offen\", \"frist\": \"offen\"}, {\"aufgabe\": \"Blutzucker messen [2]\", \"verantwortlich\": \"Person 2\", \"frist\": \"täglich\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Blutzucker messen",
+    "täglich",
+    2
+   ]
+  ]
+ },
+ {
+  "name": "Nur Erledigtes berichtet, Zusage ohne Inhalt, Auftrag an jemand anderen",
+  "meeting": "2026-11-23",
+  "segments": [
+   [
+    0,
+    "Die Unterlagen für die Pflegekasse habe ich gestern verschickt."
+   ],
+   [
+    1,
+    "Frau Meier, können Sie die Folgeverordnung beim Hausarzt anfordern?"
+   ],
+   [
+    2,
+    "Das kann ich machen."
+   ],
+   [
+    1,
+    "Herr Schulz übernimmt die Abrechnung bis Freitag."
+   ],
+   [
+    0,
+    "Danke."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Unterlagen an die Pflegekasse verschicken [0]\", \"verantwortlich\": \"Person 1\", \"frist\": \"gestern\"}, {\"aufgabe\": \"Folgeverordnung anfordern [2]\", \"verantwortlich\": \"Person 3\", \"frist\": \"offen\"}, {\"aufgabe\": \"Abrechnung erledigen [1]\", \"verantwortlich\": \"Frau Meier\", \"frist\": \"offen\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Unterlagen an die Pflegekasse verschicken",
+    "offen",
+    0
+   ],
+   [
+    "Folgeverordnung anfordern",
+    "offen",
+    1
+   ],
+   [
+    "Abrechnung erledigen",
+    "offen",
+    1
+   ],
+   [
+    "Die Abrechnung bis Freitag übernehmen",
+    "Fr., 27.11.2026",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "Beleg fehlt oder vertauscht, Frist aus der Antwort",
+  "meeting": "2026-12-07",
+  "segments": [
+   [
+    0,
+    "Können Sie den Bericht für den Träger schreiben, Frau Yilmaz?"
+   ],
+   [
+    1,
+    "Ja, bis Mittwoch."
+   ],
+   [
+    0,
+    "Und wer kümmert sich um die Getränke für die Weihnachtsfeier?"
+   ],
+   [
+    2,
+    "Die Getränke besorge ich, das erledige ich morgen früh."
+   ],
+   [
+    0,
+    "Prima."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Bericht für den Träger schreiben\", \"verantwortlich\": \"Frau Yilmaz\", \"frist\": \"offen\"}, {\"aufgabe\": \"Getränke für die Weihnachtsfeier besorgen [2]\", \"verantwortlich\": \"Person 3\", \"frist\": \"offen\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Bericht für den Träger schreiben",
+    "Mi., 09.12.2026",
+    0
+   ],
+   [
+    "Getränke für die Weihnachtsfeier besorgen",
+    "Di., 08.12.2026",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "Kein Aufgabenvorschlag des Modells, Aufträge mit Uhrzeit und Bitte ohne Person",
+  "meeting": "2026-11-23",
+  "segments": [
+   [
+    0,
+    "Der Arzt kommt morgen früh, bitte die Unterlagen von Herrn Krüger bereitlegen."
+   ],
+   [
+    1,
+    "Ich rufe um vierzehn Uhr beim Pflegedienst an."
+   ],
+   [
+    0,
+    "Bitte auf ausreichende Flüssigkeit achten."
+   ],
+   [
+    1,
+    "Muss der Antrag noch unterschrieben werden, das mache ich."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Die Unterlagen von Herrn Krüger bereitlegen (Der Arzt kommt morgen früh)",
+    "um 14 Uhr",
+    0
+   ],
+   [
+    "Um vierzehn Uhr beim Pflegedienst anrufen",
+    "Um 14 Uhr",
+    1
+   ],
+   [
+    "Auf ausreichende Flüssigkeit achten",
+    "offen",
+    2
+   ],
+   [
+    "Der Antrag muss noch unterschrieben werden",
+    "offen",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "Mehrere Sätze im Beleg, Frist nur aus dem eigenen Satz",
+  "meeting": "2026-11-23",
+  "segments": [
+   [
+    0,
+    "Bis Freitag brauchen wir die Zahlen für das Budget. Frau Becker, bitte prüfen Sie die Rechnungen."
+   ],
+   [
+    1,
+    "Mache ich."
+   ],
+   [
+    0,
+    "Den Mietvertrag unterschreibt Herr Wagner nach der Sitzung."
+   ],
+   [
+    2,
+    "Herr Wagner, bitte vergessen Sie den Mietvertrag nicht."
+   ]
+  ],
+  "raw": "{\"aufgaben\": [{\"aufgabe\": \"Rechnungen prüfen [0]\", \"verantwortlich\": \"Frau Becker\", \"frist\": \"Freitag\"}, {\"aufgabe\": \"Zahlen für das Budget zusammenstellen [0]\", \"verantwortlich\": \"offen\", \"frist\": \"Freitag\"}, {\"aufgabe\": \"Mietvertrag unterschreiben [2]\", \"verantwortlich\": \"Herr Wagner\", \"frist\": \"nach der Sitzung\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
+  "out": [
+   [
+    "Rechnungen prüfen",
+    "Fr., 27.11.2026",
+    0
+   ],
+   [
+    "Zahlen für das Budget zusammenstellen",
+    "Fr., 27.11.2026",
+    0
+   ],
+   [
+    "Mietvertrag unterschreiben",
+    "nach der Sitzung",
+    2
+   ]
+  ]
+ }
+]

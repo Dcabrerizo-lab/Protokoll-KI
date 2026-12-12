@@ -692,7 +692,7 @@ internal object EnTexts {
         "Frist" to "Due",
         "Stand" to "Status",
         "Stand offener Aufgaben aus früheren Besprechungen" to "Status of open tasks from earlier meetings",
-        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf dem Gerät verarbeitet." to "Created with Protokoll KI (AI-assisted, please check before passing on) – processed completely offline on the device.",
+        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet." to "Created with Protokoll KI (AI-assisted, please check before passing on) – processed without cloud services.",
         "Datum" to "Date",
         "Uhrzeit" to "Time",
         "Dauer" to "Duration",

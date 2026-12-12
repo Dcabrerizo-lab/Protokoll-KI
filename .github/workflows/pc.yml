@@ -6,11 +6,12 @@ name: PC-Programm (Windows + Linux) bauen
 on:
   workflow_dispatch:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]      # Zweige über ihren PR (sonst lief alles doppelt)
     paths: ["pc/**", ".github/workflows/pc.yml", "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt", "app/src/main/java/de/protokollki/engine/EnglishProtocol.kt",
             "app/src/main/assets/legal/**"]
   pull_request:
-    paths: ["pc/**", ".github/workflows/pc.yml", "app/src/main/assets/legal/**"]
+    paths: ["pc/**", ".github/workflows/pc.yml", "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt",
+            "app/src/main/java/de/protokollki/engine/EnglishProtocol.kt", "app/src/main/assets/legal/**"]
 
 permissions:
   contents: write

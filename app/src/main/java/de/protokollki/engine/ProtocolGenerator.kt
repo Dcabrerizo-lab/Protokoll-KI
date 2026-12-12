@@ -314,7 +314,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         if (pending.isNotEmpty()) {
             val extra = pending.map { c -> TaskItem(TranscriptRules.phraseTask(c.sentence), "offen", "offen", ref = c.ref) }
                 .filter { it.text.split(' ').size >= 2 }
-            tasks = tasks + refine(extra)
+            // Erst nach der Zuständigen: "mir" in einer Bitte = wer bat ("Mir bitte die Angebote schicken" -> "Frau Albers
+            // die Angebote schicken"), sonst hielte die Namensregel den Empfänger für zuständig
+            tasks = tasks + refine(extra).map { t ->
+                segments.getOrNull(t.ref)?.let { t.copy(text = TranscriptRules.ichBezug(t.text, nameOf(it.speakerId))) } ?: t
+            }
         } else if (wantSummary && tasks.isEmpty()) {
             // Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
             for (c in chunks) {
@@ -687,7 +691,7 @@ root ::= "{\n  \"aufgaben\": " tasks tail "\n}"
         private val TASK_NAME = Regex("(?<!für |mit |von |bei |an |zu |über |um |gegen |ohne |und )\\b(Frau|Herr)\\s+(?:Dr\\.\\s+)?([A-ZÄÖÜ][\\p{L}-]{1,30})")
         private val STAFF_ACTION = Regex("\\b(?:Frau|Herr)\\s+(?:Dr\\.\\s+)?([A-ZÄÖÜ][\\p{L}-]{1,30})\\s+(?:übernimmt|organisiert|beantragt|kümmert sich|klärt|erstellt|bestellt|fordert|ruft|schreibt|meldet|prüft|kontaktiert|informiert|vereinbart|besorgt|holt|plant|dokumentiert|trägt)(?![\\p{L}])")
         /** Stichpunkt statt Aufgabe ("Insulintherapie - Basalinsulin abends …"): Gliederungszeichen, kein Verb im Infinitiv */
-        private fun TOPIC_LIKE(text: String): Boolean = Regex("\\s[-–+]\\s").containsMatchIn(text) &&
+        internal fun TOPIC_LIKE(text: String): Boolean = Regex("\\s[-–+]\\s").containsMatchIn(text) &&
             !Regex("(?:^|\\s)\\p{Ll}\\p{L}+(?:en|ern|eln)\\b").containsMatchIn(text) &&
             !Regex("^\\p{L}+(?:en|ern|eln)\\b").containsMatchIn(text.trim())
 

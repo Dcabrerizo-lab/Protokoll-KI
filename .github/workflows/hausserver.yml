@@ -2,7 +2,7 @@ name: Hausserver
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]      # Zweige über ihren PR (sonst lief alles doppelt)
     paths: ["pc/**", "deploy/**", ".github/workflows/hausserver.yml"]
   pull_request:
     paths: ["pc/**", "deploy/**", ".github/workflows/hausserver.yml"]

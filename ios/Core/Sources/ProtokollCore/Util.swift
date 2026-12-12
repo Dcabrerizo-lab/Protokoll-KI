@@ -231,3 +231,31 @@ final class Memo<K: Hashable, V>: @unchecked Sendable {
         return v
     }
 }
+
+/// Dateiname aus einem Titel, genau wie am PC (pkpc.export.sanitize_file_name) und in Android
+/// (ExportContent.sanitizeFileName): verbotene Zeichen und Steuerzeichen → „_“, Leerraum zusammengefasst, höchstens
+/// 80 Zeichen und 180 Bytes, unter Windows reservierte Namen mit „_“. Vorher ersetzte das iPhone durch „-“ und ließ
+/// Steuerzeichen stehen (Abschlussprüfung 12.12., P2026-12-23).
+public enum FileName {
+    static let reserved: Set<String> = {
+        var r: Set<String> = ["CON", "PRN", "AUX", "NUL"]
+        for i in 1...9 { r.insert("COM\(i)"); r.insert("LPT\(i)") }
+        return r
+    }()
+
+    public static func sanitize(_ title: String) -> String {
+        let bad = Set("\\/:*?\"<>|".unicodeScalars)
+        var v = String.UnicodeScalarView()
+        for u in title.unicodeScalars { v.append(bad.contains(u) || u.value < 0x20 ? "_" : u) }
+        var c = String(v).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        c = c.trimmingCharacters(in: CharacterSet(charactersIn: "._ "))
+        func trimEnd(_ s: inout String) { while s.hasSuffix(".") || s.hasSuffix(" ") { s.removeLast() } }
+        if c.unicodeScalars.count > 80 {
+            c = String(String.UnicodeScalarView(c.unicodeScalars.prefix(80))).trimmingCharacters(in: .whitespaces)
+        }
+        trimEnd(&c)
+        if reserved.contains((c.components(separatedBy: ".").first ?? "").uppercased()) { c += "_" }
+        while c.utf8.count > 180 { c.removeLast(); trimEnd(&c) }
+        return c.isEmpty ? "Protokoll" : c
+    }
+}

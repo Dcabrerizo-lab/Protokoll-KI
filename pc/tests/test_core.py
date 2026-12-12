@@ -78,13 +78,13 @@ class FakeModel:
 
 
 def test_generator_map_reduce_and_followup_tasks():
-    segs = [Segment(i % 2, i * 5.0, i * 5.0 + 4, ("Herr Wagner, bitte die Telefonanlage klären. " if i == 3 else "") + "Text " * 120)
+    segs = [Segment(i % 2, i * 5.0, i * 5.0 + 4, ("Herr Wagner, bitte die Telefonanlage bis Ende Januar klären. " if i == 3 else "") + "Text " * 120)
             for i in range(60)]
     m = FakeModel()
     res = g.ProtocolGenerator(m).generate("Test", 1795392000000, segs, [Speaker(0, "Anna"), Speaker(1, "Ben")], True,
                                           template="DIENSTBESPRECHUNG")
     assert any("Teil 1 von" in c for c in m.calls), "lange Besprechung wird abschnittsweise verdichtet"
-    assert res.tasks and res.tasks[0].due.endswith(".2027")        # Frist umgerechnet
+    assert res.tasks and res.tasks[0].due.endswith(".2027")        # Frist (im Gespräch genannt) umgerechnet
     assert res.tasks[0].owner == "Herr Wagner"                    # Anrede statt "Person 1"
 
 

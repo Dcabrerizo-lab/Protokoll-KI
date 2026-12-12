@@ -427,7 +427,7 @@ fun AppNavigation(
             onDismissRequest = { importError = null },
             icon = { Icon(Icons.Filled.ErrorOutline, contentDescription = null) },
             title = { Text(tr("Import fehlgeschlagen")) },
-            text = { Text(msg) },
+            text = { Text(tr(msg)) },
             confirmButton = { TextButton(onClick = { importError = null }) { Text("OK") } },
         )
     }

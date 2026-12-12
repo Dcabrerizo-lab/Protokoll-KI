@@ -4,7 +4,9 @@ name: iPhone-App
 
 on:
   workflow_dispatch:
+  # Prüfpyramide: Zweige werden über ihren PR geprüft (früher liefen push und pull_request doppelt auf dem Mac)
   push:
+    branches: [main]
     paths:
       - "ios/**"
       - ".github/workflows/ios.yml"
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - "ios/**"
+      - ".github/workflows/ios.yml"
+      - "app/src/main/cpp/llama.cpp"
 
 permissions:
   contents: read

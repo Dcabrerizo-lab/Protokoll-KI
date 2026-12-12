@@ -314,7 +314,7 @@ fun AudioShareDialog(m: Meeting, onDismiss: () -> Unit) {
                 running = false
             } catch (e: Exception) {
                 running = false
-                Toast.makeText(context, e.message ?: tr("Audio-Export fehlgeschlagen"), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, de.protokollki.ui.components.exportFailedText(e), Toast.LENGTH_LONG).show()
             }
         }
     }

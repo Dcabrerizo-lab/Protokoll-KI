@@ -105,12 +105,13 @@ object TaskReminders {
         return listOfNotNull(head, owner, d.meeting.title.takeIf { it.isNotBlank() }).joinToString(" · ")
     }
 
-    private fun child(context: Context, d: DueTask, today: LocalDate, silent: Boolean) =
-        NotificationCompat.Builder(context, CHANNEL)
+    private fun child(context: Context, d: DueTask, today: LocalDate, silent: Boolean): android.app.Notification {
+        val hide = de.protokollki.privacy.AppLock.hideInNotifications()
+        return NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(d.task.text)
-            .setContentText(dueLine(d, today))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(d.task.text + "\n" + dueLine(d, today)))
+            .setContentTitle(if (hide) tr("Aufgabe fällig") else d.task.text)
+            .setContentText(if (hide) tr("Zum Ansehen Protokoll KI öffnen und entsperren.") else dueLine(d, today))
+            .apply { if (!hide) setStyle(NotificationCompat.BigTextStyle().bigText(d.task.text + "\n" + dueLine(d, today))) }
             .setGroup(GROUP)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
@@ -119,18 +120,25 @@ object TaskReminders {
             .setContentIntent(openMeeting(context, d.meeting.id))
             .addAction(0, tr("Erledigt"), donePendingIntent(context, d))
             .addAction(0, tr("Öffnen"), openMeeting(context, d.meeting.id))
-            .addAction(0, tr("In Kalender"), calendarPendingIntent(context, d))
+            .apply { if (!hide) addAction(0, tr("In Kalender"), calendarPendingIntent(context, d)) }
             .build()
+    }
 
     private fun summary(context: Context, due: List<DueTask>, today: LocalDate, silent: Boolean) =
         NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(if (due.size == 1) tr("1 Aufgabe fällig") else trf("{0} Aufgaben fällig", due.size))
-            .setContentText(due.joinToString(" · ") { it.task.text }.take(200))
-            .setStyle(NotificationCompat.InboxStyle().also { s ->
-                due.take(MAX_CHILDREN).forEach { s.addLine(it.task.text) }
-                if (due.size > MAX_CHILDREN) s.setSummaryText(trf("und {0} weitere", due.size - MAX_CHILDREN))
-            })
+            .apply {
+                if (de.protokollki.privacy.AppLock.hideInNotifications()) {
+                    setContentText(tr("Zum Ansehen Protokoll KI öffnen und entsperren."))
+                } else {
+                    setContentText(due.joinToString(" · ") { it.task.text }.take(200))
+                    setStyle(NotificationCompat.InboxStyle().also { s ->
+                        due.take(MAX_CHILDREN).forEach { s.addLine(it.task.text) }
+                        if (due.size > MAX_CHILDREN) s.setSummaryText(trf("und {0} weitere", due.size - MAX_CHILDREN))
+                    })
+                }
+            }
             .setGroup(GROUP)
             .setGroupSummary(true)
             .setAutoCancel(true)

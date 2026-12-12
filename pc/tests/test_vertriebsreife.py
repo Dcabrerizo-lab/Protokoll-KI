@@ -69,3 +69,19 @@ def test_datum_im_format_der_oberflaechensprache():
     assert '"de-DE"' in html.split("function loc()")[1].split("\n")[0]
     assert html.count('"de-DE"') == 1
     assert "toLocaleDateString(loc()" in html
+
+
+def test_automatische_vertriebsreife_pruefung_erkennt_funde():
+    """Der automatische Teil der Vertriebsreife-Prüfung (scripts/tests/vertriebsreife_check.py) schlägt an."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("vrc", ROOT / "scripts" / "tests" / "vertriebsreife_check.py")
+    v = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v)
+    assert v.DU.search("Wie heißt du?") and v.DU.search("Nimm etwas auf und tippe auf Fertig.")
+    assert not v.DU.search("Tippen Sie auf Fertig.")
+    assert v.GENDER.search("Namen von Klient/innen") and v.GENDER.search("Kolleg:innen")
+    assert not v.GENDER.search("Kolleginnen und Kollegen")
+    assert v.WERBUNG.search("100 % offline") and v.ROH.search("Toast.makeText(context, e.message ?: x, 1)")
+    assert v.kontrast(0xFFEF4444, 0xFFFFFFFF) < 4.5 < v.kontrast(0xFF4F46E5, 0xFFFFFFFF)
+    for name, f in v.PRUEFUNGEN.items():
+        assert f() == [], name

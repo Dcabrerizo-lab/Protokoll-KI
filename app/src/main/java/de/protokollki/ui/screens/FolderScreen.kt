@@ -86,6 +86,7 @@ import de.protokollki.i18n.tr
 import de.protokollki.i18n.trf
 import de.protokollki.transfer.PcTransfer
 import de.protokollki.ui.components.StatusChip
+import de.protokollki.ui.components.exportFailedText
 import de.protokollki.ui.components.formatDate
 import de.protokollki.ui.components.formatTime
 import kotlinx.coroutines.Dispatchers
@@ -260,7 +261,7 @@ fun FolderDetailScreen(
                     file to v.title
                 }
             }.onSuccess { (file, title) -> Exporter.shareFile(context, file, f.mime, title, tr("Verlauf teilen")) }
-                .onFailure { Toast.makeText(context, it.message ?: tr("Export fehlgeschlagen"), Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, exportFailedText(it), Toast.LENGTH_LONG).show() }
             busy = false
         }
     }
@@ -271,7 +272,7 @@ fun FolderDetailScreen(
             runCatching {
                 entries.map { m -> PcTransfer.createPackage(context, m) }
             }.onSuccess { files -> shareMany(context, files, trf("Ordner {0}", folder.name)) }
-                .onFailure { Toast.makeText(context, it.message ?: tr("Export fehlgeschlagen"), Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, exportFailedText(it), Toast.LENGTH_LONG).show() }
             busy = false
         }
     }

@@ -35,6 +35,9 @@ object MeetingRepository {
                 // Absturz zwischen Schreiben und Umbenennen: vollständige Hilfsdatei übernehmen
                 val tmp = File(dir, "meeting.json.tmp")
                 meetingFromJson(JSONObject(tmp.readText())).also { tmp.renameTo(File(dir, "meeting.json")) }
+            }.recoverCatching {
+                // meeting.json unlesbar, Aufnahme aber da: nicht still verschwinden lassen (P2026-12-19)
+                recoverFromAudio(dir) ?: throw it
             }.getOrNull()?.let { m ->
                 // Ältere Importe ohne Importzeitpunkt: Zeit der meeting.json (letztes Speichern, also nie vor dem
                 // Import) als Beginn der Löschfrist – lieber zu spät als zu früh gelöscht
@@ -239,4 +242,28 @@ object MeetingRepository {
         _trash.value = loadTrash()
         return gone
     }
+}
+
+/**
+ * Besprechung aus der erhaltenen Aufnahme wieder anlegen, wenn ihre meeting.json unlesbar ist (Speicher voll,
+ * Absturz beim Schreiben, Fehler im Dateisystem). Vorher fehlte sie still in der Liste und der Ton blieb unsichtbar
+ * liegen (Abschlussprüfung 12.12., P2026-12-19). Die defekte Datei bleibt als meeting.json.defekt erhalten; die
+ * Besprechung erscheint als „aufgenommen“ mit Hinweis und kann neu verarbeitet werden. Ohne Aufnahme: null.
+ */
+internal fun recoverFromAudio(dir: File): Meeting? {
+    if (!validMeetingId(dir.name)) return null
+    val audio = File(dir, "audio.wav")
+    if (!audio.isFile || audio.length() <= 16044) return null
+    runCatching { de.protokollki.audio.WavIO.repairHeader(audio) }
+    val json = File(dir, "meeting.json")
+    if (json.exists()) runCatching { json.renameTo(File(dir, "meeting.json.defekt")) }
+    return Meeting(
+        id = dir.name,
+        title = de.protokollki.i18n.tr("Wiederhergestellte Aufnahme"),
+        createdAt = audio.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis(),
+        durationSec = runCatching { de.protokollki.audio.WavIO.durationSec(audio.absolutePath) }.getOrDefault(0f),
+        audioFile = audio.absolutePath,
+        status = MeetingStatus.RECORDED,
+        error = "Die Angaben zu dieser Besprechung waren beschädigt. Die Aufnahme ist erhalten und kann neu ausgewertet werden.",
+    )
 }

@@ -128,7 +128,11 @@ object PcPackage {
             while (true) {
                 val e = z.nextEntry ?: break
                 when {
-                    e.name == "protokoll.json" -> info = JSONObject(z.readBytes().toString(Charsets.UTF_8))
+                    e.name == "protokoll.json" -> info = try {
+                        JSONObject(z.readBytes().toString(Charsets.UTF_8))
+                    } catch (x: org.json.JSONException) {
+                        throw IllegalArgumentException(DAMAGED, x)
+                    }
                     e.name == "audio.wav" -> audioSink(NonClosing(z))
                     // Nur Fotos mit sicherem Namen (kein Pfad außerhalb des Besprechungsordners)
                     de.protokollki.data.safeNoteImage(e.name) -> photoSink(e.name, NonClosing(z))
@@ -136,26 +140,36 @@ object PcPackage {
                 z.closeEntry()
             }
         }
-        val o = info ?: throw IllegalArgumentException("Das ist keine Datei von Protokoll KI.")
-        if (o.optString("format") != FORMAT) throw IllegalArgumentException("Das ist keine Datei von Protokoll KI.")
-        if (o.optInt("version", 1) > VERSION) {
-            throw IllegalArgumentException("Diese Datei stammt aus einer neueren Version. Bitte die App aktualisieren.")
+        val o = info ?: throw IllegalArgumentException(FOREIGN)
+        if (o.optString("format") != FORMAT) throw IllegalArgumentException(FOREIGN)
+        if (o.optInt("version", 1) > VERSION) throw IllegalArgumentException(NEWER)
+        // Fremde Feldtypen (Liste statt Objekt, null …) → verständliche Meldung statt „JSONObject[…] not found“
+        // (Zufallstest PcPackageFuzzTest, P2026-12-26)
+        return try {
+            val s = o.optJSONObject("settings") ?: JSONObject()
+            val vocab = s.optJSONArray("vocabulary")
+            Contents(
+                meeting = meetingFromJson(o.getJSONObject("meeting")),
+                createdBy = o.optString("createdBy"),
+                language = s.optString("language", "de"),
+                vocabulary = if (vocab == null) emptyList() else (0 until vocab.length()).map { vocab.optString(it) },
+                organization = s.optString("organization"),
+                templates = (o.optJSONArray("templates") ?: JSONArray()).let { a ->
+                    (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { customTemplateFromJson(it) } }
+                },
+                versions = Versions.requestsFromJson(s.optJSONArray("versions"), s.optString("language", "de")),
+                folder = o.optJSONObject("folder")?.let { de.protokollki.data.folderFromJson(it) },
+            )
+        } catch (e: IllegalArgumentException) {
+            throw if (e.message in setOf(FOREIGN, NEWER, DAMAGED)) e else IllegalArgumentException(DAMAGED, e)
+        } catch (e: RuntimeException) {
+            throw IllegalArgumentException(DAMAGED, e)
         }
-        val s = o.optJSONObject("settings") ?: JSONObject()
-        val vocab = s.optJSONArray("vocabulary")
-        return Contents(
-            meeting = meetingFromJson(o.getJSONObject("meeting")),
-            createdBy = o.optString("createdBy"),
-            language = s.optString("language", "de"),
-            vocabulary = if (vocab == null) emptyList() else (0 until vocab.length()).map { vocab.optString(it) },
-            organization = s.optString("organization"),
-            templates = (o.optJSONArray("templates") ?: JSONArray()).let { a ->
-                (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { customTemplateFromJson(it) } }
-            },
-            versions = Versions.requestsFromJson(s.optJSONArray("versions"), s.optString("language", "de")),
-            folder = o.optJSONObject("folder")?.let { de.protokollki.data.folderFromJson(it) },
-        )
     }
+
+    const val FOREIGN = "Das ist keine Datei von Protokoll KI."
+    const val NEWER = "Diese Datei stammt aus einer neueren Version. Bitte die App aktualisieren."
+    const val DAMAGED = "Die Datei ist beschädigt und wurde nicht übernommen."
 
     /**
      * Ergebnis vom PC in eine vorhandene Besprechung übernehmen: Inhalt (Transkript, Sprecher,

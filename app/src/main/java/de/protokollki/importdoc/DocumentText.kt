@@ -19,13 +19,34 @@ object DocumentText {
     const val SPEAKER_NAME = "Protokoll"
     private const val MAX_PARAGRAPH = 700
 
+    /**
+     * Obergrenzen beim Einlesen (Abschlussprüfung 12.12., P2026-12-20): sehr große Dateien und gepackte „ZIP-Bomben“
+     * wurden ganz in den Speicher geladen. Ein Protokoll als Text ist selten über 1 MB.
+     */
+    const val MAX_FILE_BYTES = 50L * 1024 * 1024
+    const val MAX_TEXT_BYTES = 20 * 1024 * 1024
+    const val TOO_BIG = "Die Datei ist zu groß für den Import. Bitte nur das Protokoll als PDF, Word- oder Textdatei wählen."
+
+    /** Liest höchstens [max] Bytes; mehr → IllegalArgumentException([TOO_BIG]). */
+    fun readLimited(input: InputStream, max: Int = MAX_TEXT_BYTES): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            if (out.size() + n > max) throw IllegalArgumentException(TOO_BIG)
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
     /** Liest den Fließtext aus einer .docx-Datei (word/document.xml), Absatz für Absatz. */
     fun fromDocx(input: InputStream): String {
         ZipInputStream(input).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
                 if (e.name == "word/document.xml") {
-                    return docxXmlToText(zip.readBytes().toString(Charsets.UTF_8))
+                    return docxXmlToText(readLimited(zip).toString(Charsets.UTF_8))
                 }
             }
         }

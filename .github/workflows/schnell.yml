@@ -1,0 +1,52 @@
+# Stufe 1 der Prüfpyramide (docs/testbibliothek.md): läuft bei JEDER Änderung, in wenigen Minuten, vor allem anderen.
+# Automatischer Teil der Vertriebsreife-Prüfung, Regressionsfälle, Gleichheit Handy = PC = iPhone, Zufallstests.
+# Die teuren Stufen (App bauen, PC, Hausserver, iPhone) starten nur, wenn ihre Dateien geändert wurden.
+name: Schnellprüfung
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schnell-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  schnell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vertriebsreife (automatischer Teil)
+        run: python3 scripts/tests/vertriebsreife_check.py
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pc/requirements.txt
+
+      - name: Abhängigkeiten
+        working-directory: pc
+        run: python -m pip install -r requirements.txt
+
+      - name: Regression, Parität, Zufallstests
+        working-directory: pc
+        run: >-
+          python -m pytest -q tests/test_regression.py tests/test_parity.py tests/test_ios_parity.py
+          tests/test_aufgaben.py tests/test_vertriebsreife.py tests/test_fuzz.py tests/test_golden.py tests/test_mutation_luecken.py tests/test_datenschutz_paritaet.py
+
+      - name: iPhone-Fixtures aktuell
+        run: python3 scripts/ios/gen_fixtures.py --check
+
+      - name: Auswahl der teuren Prüfungen für diese Änderung
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=200 origin "${{ github.base_ref }}"
+          python3 scripts/tests/auswahl.py "origin/${{ github.base_ref }}" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -15,6 +15,17 @@ class NextMeetingTest {
         assertNull(NextMeeting.find(listOf("Nächste Woche am 3. März treffen wir uns.")))
     }
 
+    @Test fun `folgetermin ohne naechste wie termin py`() {
+        assertEquals(NextMeeting.Termin("Besprechung", 21, 12),
+            NextMeeting.find(listOf("Dann sprechen wir Frau Möller wieder in zwei Wochen am einundzwanzigsten Dezember.")))
+        assertEquals(NextMeeting.Termin("Besprechung", 3, 5), NextMeeting.find(listOf("Wir sehen uns am 3. Mai wieder.")))
+        assertEquals(NextMeeting.Termin("Besprechung", 9, 6), NextMeeting.find(listOf("Wir treffen uns wieder am Dienstag, den 9. Juni.")))
+        assertEquals(NextMeeting.Termin("Besprechung", 9, 5),
+            NextMeeting.find(listOf("Die nächste Sitzung ist am 2. Mai.", "Dann sehen wir uns wieder am 9. Mai.")))
+        assertNull(NextMeeting.find(listOf("Wir sehen uns morgen wieder.")))
+        assertNull(NextMeeting.find(listOf("Das sehen wir am 3. Mai.")))
+    }
+
     @Test fun `ergaenzt nur wenn es fehlt`() {
         val s = Summary(overview = "Drei Themen.", topics = listOf(Topic("Dienstplan", listOf("Vier Nachtdienste fehlen."))))
         val t = listOf("Die nächste Teamsitzung ist am vierzehnten Dezember.")

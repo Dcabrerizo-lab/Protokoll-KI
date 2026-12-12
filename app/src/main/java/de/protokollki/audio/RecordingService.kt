@@ -174,7 +174,7 @@ class RecordingService : Service() {
         return NotificationCompat.Builder(this, ProtokollApp.CHANNEL_RECORDING)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(meetingTitle)
+            .setContentText(if (de.protokollki.privacy.AppLock.hideInNotifications()) null else meetingTitle)
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

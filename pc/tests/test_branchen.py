@@ -81,6 +81,18 @@ def test_prompt_auswahl():
     assert v.for_prompt(text, ["A b", " "], []) == ["A b"]
 
 
+def test_prompt_nahe_begriffe():
+    """Wohl verhörte Branchenbegriffe gehen als Schreibhilfe mit (Vergleich Nr. 1/3 am 12.12.: Begriffe 67 → 89 %);
+    gebeugte Begriffe, Begriffe selbst, kleingeschriebene Einzelwörter und anderer Anlaut nicht."""
+    text = ("Zwei Angebote für einen gebrauchten neuen Sitzer.\nDie Tochter fragt nach dem Pflegekart.\n"
+            "Die Einstellung ist eigentlich gut, die Eingruppierung auch. Vier Nachtbereitschaften fehlen.")
+    assert v.nahe_begriffe(text, ALLE) == ["Neunsitzer", "Pflegegrad"]
+    p = v.for_prompt(text, ["Meyer"], ALLE)
+    assert p[0] == "Meyer" and p[-2:] == ["Neunsitzer", "Pflegegrad"]
+    assert not {"Freistellung", "Eigenmittel", "Umgruppierung"} & set(p)
+    assert v.nahe_begriffe(text, []) == []
+
+
 def test_branchen_daten():
     assert b.terms("ALLGEMEIN") == []
     for name in b.BRANCHEN:

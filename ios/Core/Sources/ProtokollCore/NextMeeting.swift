@@ -19,6 +19,15 @@ public enum NextMeeting {
                   + "(?:den\\s+)?)?(?:(\\d{1,2})\\.\\s*(\(m))|(\(o))(?:en|e)\\s+(\(m)))(?![\\p{L}\\d_])")
     }()
     static let artWort = Re("\\p{L}*\(art)$")
+    /// „Dann sprechen wir Frau Möller wieder … am einundzwanzigsten Dezember“, „Wir sehen uns am 3. Mai wieder“
+    static let wieder: Re = {
+        let m = monate.joined(separator: "|")
+        let o = ordinale.sorted { $0.count > $1.count }.joined(separator: "|")
+        return Re("(?<![\\p{L}\\d_])(?:(?:sprechen|sehen|treffen|besprechen|hören)\\s+wir\\s+(?:[^.?!]{0,40}?\\s)?(?:uns\\s+)?wieder"
+                  + "|[Ww]ir\\s+(?:sehen|treffen)\\s+uns(?:\\s+wieder)?)(?![\\p{L}\\d_])[^.?!]{0,30}?"
+                  + "(?<![\\p{L}\\d_])(?:am|zum)\\s+(?:(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\\s+"
+                  + "(?:den\\s+)?)?(?:(\\d{1,2})\\.\\s*(\(m))|(\(o))(?:en|e)\\s+(\(m)))(?![\\p{L}\\d_])")
+    }()
 
     public struct Termin: Equatable { public let label: String; public let day: Int; public let month: Int }
 
@@ -26,12 +35,17 @@ public enum NextMeeting {
     public static func find(_ texts: [String]) -> Termin? {
         var found: Termin?
         for t in texts {
-            for m in naechste.finditer(t) {
-                let day = m.group(2).flatMap { Int($0) } ?? ((ordinale.firstIndex(of: (m.group(4) ?? "").lowercased()) ?? -2) + 1)
-                guard let mon = monate.firstIndex(of: m.group(3) ?? m.group(5) ?? ""), (1...31).contains(day) else { continue }
-                let last = (m.group(1) ?? "").split(whereSeparator: { $0.isWhitespace }).last.map(String.init) ?? ""
-                let teil = last.split(separator: "-").last.map(String.init) ?? last
-                let label = artWort.search(teil)?.group(0) ?? "Sitzung"
+            let treffer = naechste.finditer(t).map { ($0, true) } + wieder.finditer(t).map { ($0, false) }
+            for (m, isNaechste) in treffer.sorted(by: { $0.0.r.range.location < $1.0.r.range.location }) {
+                let o = isNaechste ? 1 : 0
+                let day = m.group(1 + o).flatMap { Int($0) } ?? ((ordinale.firstIndex(of: (m.group(3 + o) ?? "").lowercased()) ?? -2) + 1)
+                guard let mon = monate.firstIndex(of: m.group(2 + o) ?? m.group(4 + o) ?? ""), (1...31).contains(day) else { continue }
+                var label = "Besprechung"
+                if isNaechste {
+                    let last = (m.group(1) ?? "").split(whereSeparator: { $0.isWhitespace }).last.map(String.init) ?? ""
+                    let teil = last.split(separator: "-").last.map(String.init) ?? last
+                    label = artWort.search(teil)?.group(0) ?? "Sitzung"
+                }
                 found = Termin(label: label.prefix(1).uppercased() + label.dropFirst(), day: day, month: mon + 1)
             }
         }

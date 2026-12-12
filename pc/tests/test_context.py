@@ -251,7 +251,9 @@ def test_marked_passage_is_not_lost():
     spk = [Speaker(0, "Anna"), Speaker(1, "Ben")]
     res = g.ProtocolGenerator(FakeModel(ANSWER)).generate("T", 1795392000000, SEGS, spk, True, highlights=[35.0])
     pts = [p for t in res.summary.topics for p in t.points]
-    assert any(p.startswith(context.MARKED_DE) and "Heiligabend" in p for p in pts)
+    # Die markierte Zuweisung („Frau Becker übernimmt …“) wird als Aufgabe ergänzt (wie die App) oder als Punkt gezeigt
+    assert any(p.startswith(context.MARKED_DE) and "Heiligabend" in p for p in pts) or \
+        any("Heiligabend" in t.text and t.ref == 3 for t in res.tasks)
 
 
 def test_english_prompt_has_marks_and_notes():

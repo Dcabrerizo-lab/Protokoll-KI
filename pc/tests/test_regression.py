@@ -230,3 +230,50 @@ def test_p12_zugangsdatei_nur_fuer_eigenen_benutzer(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_p22_team_gilt_ueberall_als_niemand_bestimmtes():
+    """P2026-12-22: „Das Team“/„alle Beteiligten“ galt nur in der Android-App als „niemand Bestimmtes“ (Dubletten,
+    Klientenregel); PC und iPhone behandelten es wie einen Namen. Muster jetzt gleich (ProtocolGenerator.kt GENERIC)."""
+    from pkpc.generator import GENERIC
+    for o in ("Das Team", "alle Beteiligten", "Alle Mitarbeitenden", "team", "offen", "Person 2"):
+        assert GENERIC.match(o), o
+    for o in ("Frau Celik", "Teamleitung", "Herr Brandt"):
+        assert not GENERIC.match(o), o
+    kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt").read_text("utf-8")
+    sw = (Path(__file__).resolve().parents[2] / "ios/Core/Sources/ProtokollCore/Generator.swift").read_text("utf-8")
+    muster = GENERIC.pattern
+    assert muster.replace("\\", "\\\\") in kt and muster in sw
+
+
+def test_p24_paket_mit_obergrenze_beim_entpacken(tmp_path, monkeypatch):
+    """P2026-12-24: ein präpariertes .protokoll-Paket konnte am Hausserver beliebig viel entpacken."""
+    import zipfile
+    from pkpc import package
+    p = tmp_path / "x.protokoll"
+    with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("protokoll.json", json.dumps({"format": package.FORMAT, "version": 1, "meeting": {"id": "a"}}))
+        z.writestr("audio.wav", b"\0" * 2_000_000)      # gepackt winzig, entpackt 2 MB
+    monkeypatch.setattr(package, "MAX_UNPACKED", 1_000_000)
+    with pytest.raises(ValueError, match="zu groß"):
+        package.read(p, tmp_path / "a.wav")
+    assert not (tmp_path / "a.wav").exists()
+    assert package.meeting_id(p) is None and package.templates_of(p) == []
+
+
+# ------------------------------------------------------------------ P2026-12-30/31 Zuständige aus dem Belegsatz, „mir“
+@pytest.mark.parametrize("case", GOLDEN["zustaendige"], ids=lambda c: c["name"])
+def test_p30_zustaendige_aus_belegsatz(case):
+    from pkpc import generator
+    from pkpc.model import Segment
+    segs = [Segment(s, i, i + 1, t) for i, (s, t) in enumerate(case["segments"])]
+    names = {int(k): v for k, v in case["names"].items()}
+    got = generator.resolve_owner(case["owner"], case["ref"], segs, lambda i: names.get(i, f"Person {i + 1}"),
+                                  case["task"])
+    assert got == case["out"]
+
+
+@pytest.mark.parametrize("case", GOLDEN["ichbezug"], ids=lambda c: c["name"])
+def test_p31_mir_in_aufgabe_aus_bitte(case):
+    from pkpc import transkriptregeln as TR
+    assert TR.ich_bezug(case["text"], case["speaker"]) == case["out"]

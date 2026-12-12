@@ -645,6 +645,7 @@ class ProtocolApproved(Exception):
 def package_is_approved(upload: Path) -> bool:
     try:
         with zipfile.ZipFile(upload) as z:
+            package.check_sizes(z)
             m = json.loads(z.read("protokoll.json").decode("utf-8")).get("meeting") or {}
     except Exception:  # noqa: BLE001
         return False
@@ -1049,11 +1050,23 @@ def make_handler(haus: Haus):
             key = (q.get("t") or [""])[0] or self.headers.get("X-Admin-Key", "")
             return bool(key) and hmac.compare_digest(key, haus.cfg.data["adminKey"])
 
+        def _length(self) -> int:
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                raise ValueError("Länge fehlt") from None
+            if n < 0:       # -1 hieße „bis zum Verbindungsende lesen“: Anfrage hinge (Zufallstest)
+                raise ValueError("Länge fehlt")
+            return n
+
         def _body_json(self, limit: int = 65536) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
+            n = self._length()
             if n > limit:
                 raise ValueError("zu groß")
-            return json.loads(self.rfile.read(n) or b"{}")
+            v = json.loads(self.rfile.read(n) or b"{}")
+            if not isinstance(v, dict):     # Liste/Zahl statt Objekt → 400 statt „Interner Fehler“ (Zufallstest)
+                raise ValueError("kein Objekt")
+            return v
 
         def _team(self, method: str) -> bool:
             """Teambereich (/api/v1/team/…) und Web-Ansicht (/team/). True = beantwortet."""
@@ -1079,7 +1092,10 @@ def make_handler(haus: Haus):
             return True
 
         def _body_json_large(self) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                n = self._length()
+            except ValueError:
+                raise teamlib.TeamError(400, "Ungültige Anfrage") from None
             if n > teamlib.MAX_BLOB + 4096:
                 # Rest lesen (bis 16 MB), damit der Absender die Antwort bekommt statt eines Verbindungsabbruchs
                 left = min(n, 16 * 1024 * 1024)
@@ -1265,7 +1281,7 @@ def make_handler(haus: Haus):
                             haus.cfg.data["name"] = str(b["name"]).strip()[:60]
                         haus.cfg.save()
                     return self._json(200, admin_state(haus))
-            except (ValueError, KeyError) as e:
+            except (ValueError, KeyError, TypeError) as e:
                 return self._err(400, f"Ungültige Anfrage: {e}")
             except Exception:  # noqa: BLE001  Gerät bekommt immer eine Antwort
                 log.exception("Anfrage fehlgeschlagen")
