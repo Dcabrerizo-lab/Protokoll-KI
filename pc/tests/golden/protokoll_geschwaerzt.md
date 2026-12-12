@@ -42,4 +42,4 @@ Besprochen wurden der Pflegegrad-Antrag und der Dienstplan.
 
 ---
 
-*Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet.*
+*Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen).*

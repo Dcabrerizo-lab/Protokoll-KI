@@ -185,6 +185,7 @@ class App:
             "downloadsDir": str(downloads_dir() or ""),
             "focus": self.focus_requested,
             "platform": sys.platform,
+            "sharingOn": pcanbindung.sharing_on(),
         }
 
     def meeting_full(self, mid: str) -> dict | None:

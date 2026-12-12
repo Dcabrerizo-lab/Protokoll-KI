@@ -66,6 +66,14 @@ def pc() -> PcHaus:
     return _pc
 
 
+def sharing_on() -> bool:
+    """Anbindungen eingeschaltet (Teilen an Outlook, Planner … möglich). Für die Datenschutz-Aussage der Oberfläche."""
+    try:
+        return bool(pc().connect.store.enabled)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def handle(h, app, method: str, path: str) -> bool:
     """True, wenn beantwortet. Aufruf erst nach der Prüfung des Programm-Schlüssels (h._authorized())."""
     if path == "/anbindung.js" and method == "GET":

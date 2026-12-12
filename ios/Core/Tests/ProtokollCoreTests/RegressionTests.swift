@@ -90,9 +90,12 @@ final class RegressionTests: XCTestCase {
     // P2026-12-31: Aufgabe aus einer Bitte: „mir“ = wer bat, „bitte“ weg
     func testP31MirInAufgabeAusBitte() {
         XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die beiden Angebote bis morgen schicken", "Frau Albers"),
-                       "Frau Albers die beiden Angebote bis morgen schicken")
+                       "Die beiden Angebote bis morgen an Frau Albers schicken")
         XCTAssertEqual(TranscriptRules.ichBezug("Die übrigen zwei klären und mir bis Mittwoch Bescheid geben", "Frau Albers"),
-                       "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben")
+                       "Die übrigen zwei klären und bis Mittwoch Bescheid an Frau Albers geben")
         XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die Liste schicken", "Person 2"), "Mir die Liste schicken")
+        // P2026-12-41: Empfänger mit „an“, „Herrn“ im Dativ/Akkusativ
+        XCTAssertEqual(TranscriptRules.ichBezug("Bitte mich morgen anrufen", "Frau Albers"), "Frau Albers morgen anrufen")
+        XCTAssertEqual(TranscriptRules.ichBezug("Mir das Protokoll mailen.", "Herr Brandt"), "Das Protokoll an Herrn Brandt mailen.")
     }
 }

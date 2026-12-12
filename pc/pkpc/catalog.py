@@ -115,23 +115,23 @@ def whisper_files(prefix: str) -> list[ModelFile]:
 
 SETS = [
     ModelSet("ultra", "Höchste Qualität",
-             "Parakeet-Spracherkennung und Qwen3 8B. Für PCs mit eigener Grafikkarte (ab 8 GB).", 13.0, "parakeet",
+             "Ausführlichste Protokolle. Für PCs mit eigener Grafikkarte (ab 8 GB Grafikspeicher).", 13.0, "parakeet",
              ModelFile("Qwen3-8B-Q4_K_M.gguf",
                        [f"{HF}/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"], 5_027_783_488),
              16384, no_think=True),
     ModelSet("premium", "Sehr gute Qualität",
-             "Parakeet-Spracherkennung und Qwen3 4B. Schnell und sehr genau, für PCs ab 8 GB Arbeitsspeicher.", 6.5, "parakeet",
+             "Schnell und sehr genau. Für PCs ab 8 GB Arbeitsspeicher.", 6.5, "parakeet",
              ModelFile("Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
                        [f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"],
                        2_497_280_000), 16384),
     ModelSet("standard", "Gute Qualität",
-             "Parakeet-Spracherkennung und Qwen3 4B (kompakter gespeichert). Für ältere PCs.", 0.0, "parakeet",
+             "Gute Protokolle, braucht weniger Speicher. Für ältere PCs.", 0.0, "parakeet",
              # Apache-2.0; ersetzt Qwen2.5 3B (Qwen Research License, nicht kommerziell nutzbar)
              ModelFile("Qwen3-4B-Instruct-2507-Q3_K_M.gguf",
                        [f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q3_K_M.gguf"],
                        2_075_618_400), 8192),
     # Nur für automatische Tests (klein und schnell)
-    ModelSet("kompakt", "Kompakt (Test)", "Parakeet-Spracherkennung und Qwen2.5 1.5B.", -1.0, "parakeet",
+    ModelSet("kompakt", "Kompakt (Test)", "Nur für automatische Tests.", -1.0, "parakeet",
              ModelFile("qwen2.5-1.5b-instruct-q4_k_m.gguf",
                        [f"{HF}/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"],
                        1_117_320_736), 8192),

@@ -987,7 +987,7 @@ internal object TrTexts {
         "Frist" to "Son tarih",
         "Stand" to "Durum",
         "Stand offener Aufgaben aus früheren Besprechungen" to "Önceki toplantılardaki açık görevlerin durumu",
-        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet." to "Protokoll KI ile oluşturuldu (yapay zekâ destekli, paylaşmadan önce lütfen kontrol edin) – bulut hizmetleri olmadan işlendi.",
+        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen)." to "Protokoll KI ile oluşturuldu (yapay zekâ destekli, paylaşmadan önce lütfen kontrol edin).",
         "Datum" to "Tarih",
         "Uhrzeit" to "Saat",
         "Dauer" to "Süre",

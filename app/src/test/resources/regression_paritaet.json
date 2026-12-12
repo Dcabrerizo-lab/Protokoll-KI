@@ -198,22 +198,34 @@
  ],
  "ichbezug": [
   {
-   "name": "P2026-12-31 „mir“ in Aufgabe aus Bitte = wer bat",
+   "name": "P2026-12-31 „mir“ in Aufgabe aus Bitte = wer bat (Empfänger mit „an“, P2026-12-41)",
    "text": "Mir bitte die beiden Angebote bis morgen schicken",
    "speaker": "Frau Albers",
-   "out": "Frau Albers die beiden Angebote bis morgen schicken"
+   "out": "Die beiden Angebote bis morgen an Frau Albers schicken"
   },
   {
    "name": "P2026-12-31 „mir“ mitten im Satz",
    "text": "Die übrigen zwei klären und mir bis Mittwoch Bescheid geben",
    "speaker": "Frau Albers",
-   "out": "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben"
+   "out": "Die übrigen zwei klären und bis Mittwoch Bescheid an Frau Albers geben"
   },
   {
    "name": "P2026-12-31 unbekannte Sprecherin: „mir“ bleibt, „bitte“ geht",
    "text": "Mir bitte die Liste schicken",
    "speaker": "Person 2",
    "out": "Mir die Liste schicken"
+  },
+  {
+   "name": "P2026-12-41 „mich“ bleibt Ersetzung",
+   "text": "Bitte mich morgen anrufen",
+   "speaker": "Frau Albers",
+   "out": "Frau Albers morgen anrufen"
+  },
+  {
+   "name": "P2026-12-41 Verb mit Punkt",
+   "text": "Mir das Protokoll mailen.",
+   "speaker": "Herr Brandt",
+   "out": "Das Protokoll an Herrn Brandt mailen."
   }
  ],
  "halluzination": [

@@ -145,11 +145,21 @@ public enum TranscriptRules {
     static let bitteRe = rx(#"(?:^Bitte\s+|\bbitte\s+)"#)
     static let mirRe = rx(#"\b(?:mir|Mir|mich|Mich)\b"#)
     static let labelRe = Re(#"^(?:Person|Sprecher(?:in)?) \d+$"#)
+    // „mir … schicken“: Empfänger mit „an“ vor das Verb (P2026-12-41, wie _MIR_SEND in transkriptregeln.py)
+    static let mirSendRe = rx(#"^(.*?)\b[Mm]ir\s+(.*?)\s*\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten|geben|bringen|vorlegen|melden)([.!]?)$"#)
 
     /// Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich bekannt)
     public static func ichBezug(_ text: String, _ speaker: String?) -> String {
         var t = bitteRe.sub(text, "")
-        if let s = speaker, !labelRe.matches(s) { t = mirRe.sub(t) { _ in s } }
+        if let sp = speaker, !labelRe.matches(sp) {
+            let s = sp.hasPrefix("Herr ") ? "Herrn " + sp.dropFirst(5) : sp      // mir/mich: Dativ/Akkusativ
+            if let m = mirSendRe.search(t.pstrip), !mirRe.matches((m.group(1) ?? "") + (m.group(2) ?? "")) {
+                t = "\(m.group(1) ?? "") \(m.group(2) ?? "") an \(s) \(m.group(3) ?? "")\(m.group(4) ?? "")"
+                    .components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: " ")
+            } else {
+                t = mirRe.sub(t) { _ in s }
+            }
+        }
         return t.pstrip.isEmpty ? text : cap(t.pstrip)
     }
 

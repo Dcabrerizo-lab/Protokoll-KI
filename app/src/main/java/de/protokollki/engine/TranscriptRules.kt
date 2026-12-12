@@ -220,14 +220,23 @@ object TranscriptRules {
     private val BITTE = rx("(?:^Bitte\\s+|\\bbitte\\s+)")
     private val MIR = rx("\\b(?:mir|Mir|mich|Mich)\\b")
     private val LABEL = Regex("^(?:Person|Sprecher(?:in)?) \\d+$")
+    // „mir … schicken“: Empfänger mit „an“ vor das Verb (P2026-12-41, wie _MIR_SEND in transkriptregeln.py)
+    private val MIR_SEND = rx("^(.*?)\\b[Mm]ir\\s+(.*?)\\s*\\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten|geben|bringen|" +
+        "vorlegen|melden)([.!]?)$")
 
     /**
      * Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich
-     * bekannt): "Mir bitte die Angebote schicken" -> "Frau Albers die Angebote schicken".
+     * bekannt): "Mir bitte die Angebote schicken" -> "Die Angebote an Frau Albers schicken".
      */
     fun ichBezug(text: String, speaker: String?): String {
         var t = BITTE.replace(text, "")
-        if (speaker != null && !LABEL.matches(speaker)) t = MIR.replace(t) { speaker }
+        if (speaker != null && !LABEL.matches(speaker)) {
+            val obj = if (speaker.startsWith("Herr ")) "Herrn " + speaker.removePrefix("Herr ") else speaker   // Dativ/Akkusativ
+            val m = MIR_SEND.matchEntire(t.trim())
+            t = if (m != null && !MIR.containsMatchIn(m.groupValues[1] + m.groupValues[2]))
+                "${m.groupValues[1]} ${m.groupValues[2]} an $obj ${m.groupValues[3]}${m.groupValues[4]}".replace(Regex("\\s+"), " ")
+            else MIR.replace(t) { obj }
+        }
         t = t.trim()
         return if (t.isEmpty()) text else t.replaceFirstChar { it.uppercase() }
     }

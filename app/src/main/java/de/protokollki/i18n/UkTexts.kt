@@ -987,7 +987,7 @@ internal object UkTexts {
         "Frist" to "Строк",
         "Stand" to "Статус",
         "Stand offener Aufgaben aus früheren Besprechungen" to "Статус відкритих завдань з попередніх зустрічей",
-        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet." to "Створено в Protokoll KI (за допомогою ШІ, перевірте перед передаванням) – оброблено без хмарних сервісів.",
+        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen)." to "Створено в Protokoll KI (за допомогою ШІ, перевірте перед передаванням).",
         "Datum" to "Дата",
         "Uhrzeit" to "Час",
         "Dauer" to "Тривалість",
