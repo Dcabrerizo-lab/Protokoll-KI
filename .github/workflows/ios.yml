@@ -40,7 +40,10 @@ jobs:
 
       - name: Kern-Tests (ProtokollCore, gleiche Ergebnisse wie PC und Android)
         working-directory: ios/Core
-        run: swift test 2>&1 | tee /tmp/swift-test.log | tail -30; rc=${PIPESTATUS[0]}; grep -E "error: |: error|XCTAssert|failed \(" /tmp/swift-test.log | sort -u | head -40 || true; exit $rc
+        run: |
+          swift test 2>&1 | tee /tmp/swift-test.log | tail -30; rc=${PIPESTATUS[0]}
+          grep -E "error: |: error|XCTAssert|failed \(" /tmp/swift-test.log | sort -u | head -40 || true
+          exit $rc
 
       - name: Bibliotheken aus dem Zwischenspeicher
         id: cache
