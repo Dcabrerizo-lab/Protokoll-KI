@@ -5,6 +5,13 @@ Transkript = Drehbuch der fünf Vergleichsbesprechungen (scripts/vergleich/szena
 Sprachmodell gemessen wird. Ausgabe je Besprechung: Sekunden und Qualitätspunkte (pkpc.vergleich, ohne Sprecher).
 
   python scripts/bench/spec_probe.py <name> [nur]   → JSON-Zeilen auf stdout
+
+Ergebnis 12.12.2026 (GitHub ARM-Rechner, 4 Kerne, Qwen3-4B Q4_0 + Entwurf Qwen3-0.6B Q4_0, llama.cpp wie die App,
+--spec-type draft-simple, je 2 Durchgänge Nr. 1/3/4): ohne Entwurf 854 s, Entwurf bis 8 Tokens 1229 s (+44 %),
+bis 4 Tokens 1102 s (+29 %), obwohl 66–85 % der Entwurfstokens angenommen wurden. Auf dem Prozessor kostet das
+Prüfen mehrerer Tokens und das zweite Modell mehr, als die angenommenen Tokens sparen (wie Prompt Lookup am 26.11.).
+→ verworfen, nicht wiederholen. Kosten je Durchgang (llama-bench, ARM): 1 Token 65 ms, 2 → 108 ms, 4 → 88 ms,
+8 → 169 ms; Entwurfsmodell 77 T/s.
 """
 import json
 import sys
