@@ -1,0 +1,74 @@
+name: Messung Sprechererkennung community-1
+
+# Vergleicht die heutige Sprechererkennung (sherpa-onnx: pyannote-Segmentierung fp32 mit Fensterversatz 0,2,
+# CAM++ 0,6, Zusammenlegen wie die App) mit pyannote speaker-diarization-community-1 (pyannote.audio 4, VBx).
+# x86: alle Szenarien inkl. Stress (Hall, Fernmikrofon, Durcheinanderreden, Lärm) mit Spracherkennung -> Wort-Spk/DER.
+# ARM (Handy-Niveau): nur Diarisierung -> Rechenzeit; beide: Sprecherzahl, Zeit und RAM auf den 5 Benchmark-Besprechungen.
+# community-1 kommt aus dem ungesperrten, unveränderten Spiegel (CC-BY-4.0) DanieClar/stillscript-speaker-diarization-community-1.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-dzhb9b]
+    paths:
+      - ".github/workflows/community1-mess.yml"
+      - "scripts/bench/asr_diar_bench.py"
+      - "scripts/bench/community1_mess.py"
+
+env:
+  GH: https://github.com/k2-fsa/sherpa-onnx/releases/download
+  PYANNOTE_METRICS_ENABLED: "0"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+
+jobs:
+  mess:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    name: Messung (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Modelle und Stimmen laden
+        run: |
+          set -e
+          C="curl -fsSL --retry 6 --retry-all-errors --retry-delay 10"
+          mkdir -p bench-models/emb bench-models/voices && cd bench-models
+          $C $GH/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2 | tar xj
+          $C $GH/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2 | tar xj
+          $C -o emb/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx "$GH/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+          for v in thorsten-medium karlsson-low pavoque-low kerstin-low eva_k-x_low ramona-low glados-medium; do
+            $C $GH/tts-models/vits-piper-de_DE-$v.tar.bz2 | tar xj -C voices
+          done
+      - name: Python-Pakete
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q sherpa-onnx==2.0.3 soundfile scipy numpy
+          pip install -q "pyannote.audio==4.0.*" --extra-index-url https://download.pytorch.org/whl/cpu
+          python -m venv tts && tts/bin/pip install -q sherpa-onnx==1.12.40 soundfile scipy numpy
+          pip list 2>/dev/null | grep -iE "^(torch|pyannote|sherpa)"
+          python -c "from huggingface_hub import snapshot_download as s; print(s('DanieClar/stillscript-speaker-diarization-community-1', local_dir='c1'))"
+          ls -la c1 c1/*
+      - name: Stress-Audio erzeugen
+        run: |
+          mkdir -p sc
+          cp scripts/e2e/scenarios/out/*.wav scripts/e2e/scenarios/out/*.json sc/
+          tts/bin/python scripts/e2e/scenarios/make_audio.py bench-models/voices sc --nur-stress 2>&1 | grep -v "Skip unknown phonemes"
+      - name: Benchmark-Besprechungen (Sprecherzahl, Zeit, RAM)
+        run: |
+          for v in sherpa c1; do
+            python scripts/bench/community1_mess.py --verfahren $v --models bench-models --c1 c1 pc/selbsttest/*.ogg | tee -a besprechungen.jsonl
+          done
+          { echo "## Benchmark-Besprechungen ($(nproc) Kerne, 4 Threads, $(uname -m))"; echo; echo '```'; cat besprechungen.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Szenarien heute gegen community-1
+        run: |
+          F=""; [ "$(uname -m)" = aarch64 ] && F="--no-asr"
+          python scripts/bench/asr_diar_bench.py --scenarios sc --models bench-models $F --detail --consolidate --refine \
+            --seg model.onnx@0.2 --emb 3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx:0.6 --emb community-1=c1 \
+            --no-asr-raw --out bench.md --json bench.json
+          { echo "## Szenarien ($(uname -m))"; echo; cat bench.md; } >> "$GITHUB_STEP_SUMMARY"
+          echo "=== ERGEBNIS ==="; cat bench.md

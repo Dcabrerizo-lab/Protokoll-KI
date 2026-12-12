@@ -369,6 +369,32 @@ def diarize(models, emb_path, thr, x, threads, seg="model.onnx", num_clusters=-1
     return [(r.start, r.end, r.speaker) for r in res], time.perf_counter() - t0
 
 
+_C1 = {}
+
+
+def diarize_community1(model_dir, x, threads, exclusive=False):
+    """pyannote speaker-diarization-community-1 (pyannote.audio 4, VBx-Clustering) auf CPU.
+    Gleicher Pegelangleich wie die App; Ergebnis je Aufnahme zwischengespeichert (normal + exklusiv)."""
+    last = _C1.get("last")
+    if last is None or last[0] is not x:
+        import torch
+        from pyannote.audio import Pipeline
+        torch.set_num_threads(threads)
+        if "pipe" not in _C1:
+            _C1["pipe"] = Pipeline.from_pretrained(model_dir)
+        t0 = time.perf_counter()
+        out = _C1["pipe"]({"waveform": torch.from_numpy(normalize(x)).unsqueeze(0), "sample_rate": SR})
+        t = time.perf_counter() - t0
+        ann = getattr(out, "speaker_diarization", out)
+        exc = getattr(out, "exclusive_speaker_diarization", ann)
+        labels = {}
+        conv = lambda an: sorted((s.start, s.end, labels.setdefault(k, len(labels)))  # noqa: E731
+                                 for s, _, k in an.itertracks(yield_label=True))
+        last = _C1["last"] = (x, conv(ann), conv(exc), t)
+    _, turns, exc, t = last
+    return (exc if exclusive else turns), t
+
+
 def refine_sentences(x, words, spk, emb_path, threads, iters=3):
     """Versuch „Nachclustering auf Satzebene“: je Satz (gleicher Sprecher, bis Satzende oder Pause
     > 0,5 s, mind. 1 s) ein Stimm-Embedding; Sätze werden iterativ dem nächsten Sprecher-Mittelwert
@@ -502,11 +528,18 @@ def main():
     ap.add_argument("--json", default="", help="Rohdaten als JSON")
     ap.add_argument("--detail", action="store_true", help="Tabelle je Szenario und Modell (sonst nur Basis)")
     a = ap.parse_args()
+    a.refine_emb = f"{a.models}/emb/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 
     embs = []
     for seg in a.seg or ["model.onnx"]:
         tag = "" if seg == "model.onnx" else f" +seg {seg.removesuffix('.onnx')}"
         for spec in a.emb or ["3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx:0.6"]:
+            if spec.startswith("community-1="):   # community-1=<Modellordner>: pyannote.audio 4 statt sherpa
+                if seg == (a.seg or ["model.onnx"])[0]:
+                    d = spec.split("=", 1)[1]
+                    embs.append(("community-1", "c1:" + d, 0.0, seg))
+                    embs.append(("community-1 exklusiv", "c1x:" + d, 0.0, seg))
+                continue
             path, _, thr = spec.partition(":")
             if not os.path.exists(path):
                 path = f"{a.models}/emb/{path}"
@@ -571,6 +604,9 @@ def main():
             key = (emb_path, thr, seg)
             if key in diar_cache:
                 turns, t_d = diar_cache[key]
+            elif emb_path.startswith(("c1:", "c1x:")):
+                turns, t_d = diarize_community1(emb_path.split(":", 1)[1], x, a.threads, emb_path.startswith("c1x:"))
+                diar_cache[key] = (turns, t_d)
             else:
                 turns, t_d = diarize(a.models, emb_path, thr, x, a.threads, seg, n_true if a.oracle_spk else -1)
                 if a.fallback_thr and dur > 20 and len({k for *_, k in turns}) <= 1:
@@ -604,7 +640,7 @@ def main():
                     row["n_major"], row["wspk_major"] = row["n_det"], row["wspk"]
                 if a.refine:
                     t0 = time.perf_counter()
-                    spk3 = refine_sentences(x, words, spk, emb_path, a.threads)
+                    spk3 = refine_sentences(x, words, spk, a.refine_emb if emb_path.startswith("c1") else emb_path, a.threads)
                     row["t_refine"] = time.perf_counter() - t0
                     row["n_refine"] = len(set(spk3))
                     row["wspk_refine"] = word_speaker_error(words, spk3, ref)
