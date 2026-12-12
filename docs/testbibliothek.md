@@ -78,6 +78,7 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-15 | Frist mit Ziffern anderer Schrift: iPhone-App stürzte bei jedem Start ab | iPhone | `testP15*` |
 | P2026-12-16 | iPhone führte abgeschriebene offene Aufgaben erneut als neu | iPhone | `testP16*` |
 | P2026-12-17 | iPhone: App während der Aufnahme beendet → Aufnahme galt als leer | iPhone | `testP17*` |
+| P2026-12-25 | iPhone und PC hatten die Aufgaben-Nachbearbeitung der Android-App nicht (Zusagen, Fristen, Sprecherpräfix, Ein-Wort-Aufgaben) | PC, iPhone | `test_aufgaben.py`, `TaskRulesParityTest`, `testTaskRules` (Fälle: `aufgaben_paritaet.json`) |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene

@@ -8,12 +8,13 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Callable, Protocol
 
 from . import dates
 from . import context
 from . import fremdnamen
+from . import transkriptregeln as TR
 from .model import MeetingNote, Segment, Speaker, Summary, TaskItem, Topic, highlighted_segments, template_of
 from .templates import CustomTemplate, Section, clean_title
 
@@ -410,13 +411,6 @@ class ProtocolGenerator:
             except Exception:
                 return []
 
-        if want_summary and not any(safe_tasks(r) for r in raws):
-            for c in chunks:
-                if not progress(0.97, "Prüfe Aufgaben …"):
-                    raise Cancelled()
-                raws.append(self.model.complete(SYSTEM, TASKS_PROMPT % (extras, header, c),
-                                                tasks_max, 0.0, self.tasks_grammar, None))
-
         meeting_date = dt.date()
         n = len(segments)
         summary = Summary()
@@ -427,20 +421,31 @@ class ProtocolGenerator:
                 summary = Summary()
             if sections:
                 summary = align_sections(summary, sections)
-        tasks = []
-        for r in raws:
-            for t in safe_tasks(r):
-                t.due = dates.resolve(t.due, meeting_date)
-                if t.ref < 0:
-                    t.ref = locate_ref(t.text, segments)
-                t.owner = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
-                if cross:
-                    t.owner = fremdnamen.owner(t.owner, t.text, segments, known, t.ref)
-                # Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript (auch beim
-                # gezielten Nachfassen): wird schon als offen geführt
-                if is_copied_open_task(t, open_tasks, segments):
-                    continue
-                tasks.append(t)
+
+        def owner(t: TaskItem) -> str:
+            o = resolve_owner(t.owner, t.ref, segments, name_of, t.text)
+            return fremdnamen.owner(o, t.text, segments, known, t.ref) if cross else o
+
+        # Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript (auch beim
+        # gezielten Nachfassen): wird schon als offen geführt
+        def copied(t: TaskItem) -> bool:
+            return is_copied_open_task(t, open_tasks, segments)
+
+        # Wie ProtocolGenerator.kt: Beleg und Frist prüfen, inhaltsleere Aufgaben verwerfen, Zusagen und Aufträge im
+        # Transkript, die keine Aufgabe abdeckt, ohne weitere Modellrunde als Aufgabe ergänzen
+        tasks, pending = nachbearbeiten([t for r in raws for t in safe_tasks(r)], segments, meeting_date, cross,
+                                        owner, copied)
+        if not pending and want_summary and not tasks:
+            # Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
+            commitments = TR.commitments(segments)
+            for c in chunks:
+                if not progress(0.97, "Prüfe Aufgaben …"):
+                    raise Cancelled()
+                r = self.model.complete(SYSTEM, TASKS_PROMPT % (extras, header, c),
+                                        tasks_max, 0.0, self.tasks_grammar, None)
+                raws.append(r)
+                tasks += [t for t in refine_tasks(safe_tasks(r), segments, commitments, meeting_date, cross, owner)
+                          if not copied(t)]
         done_keys: dict[str, int] = {}
         for r in raws:
             try:
@@ -633,6 +638,188 @@ def locate_ref(task_text: str, segments: list[Segment]) -> int:
     return best
 
 
+# ------------------------------------------------------------ Aufgaben-Nachbearbeitung (wie ProtocolGenerator.kt)
+
+# "Person 2: …", "Frau Kaiser: …" – Sprecherzeile aus dem Transkript übernommen
+SPEAKER_PREFIX = re.compile(r"^\s*(?:Person \d+|Sprecher(?:in)? \d+|(?:Frau|Herr)\s+(?:Dr\.\s+)?"
+                            r"[A-ZÄÖÜ](?:[^\W\d_]|-){1,30})\s*:\s*")
+_TOPIC_SEP = re.compile(r"\s[-–+]\s")
+_TOPIC_VERB = re.compile(r"(?:^|\s)[a-zäöüß][^\W\d_]+(?:en|ern|eln)\b")
+_TOPIC_VERB_START = re.compile(r"^[^\W\d_]+(?:en|ern|eln)\b")
+# Vergangenes ist keine Frist
+PAST_DUE = re.compile(r"\b(?:vorgestern|gestern|letzte[nrs]?\s+(?:woche|monat)|vergangene[nrs]?)\b", re.I)
+
+
+def topic_like(text: str) -> bool:
+    """Stichpunkt statt Aufgabe ("Insulintherapie - Basalinsulin abends …"): Gliederungszeichen, kein Verb im Infinitiv"""
+    return bool(_TOPIC_SEP.search(text)) and not _TOPIC_VERB.search(text) and not _TOPIC_VERB_START.search(text.strip())
+
+
+def keep_task(text: str) -> bool:
+    """Einzelne Wörter ("Verschiedenes"), Ablauf der Sitzung und Stichpunkte sind keine Aufgaben."""
+    return " " in text.strip() and not TR.procedural(text) and not topic_like(text)
+
+
+def check_ref(task_text: str, ref: int, segments: list[Segment], commitments: list | None = None) -> int:
+    """Beleg einer Aufgabe prüfen: fehlt er oder passt ein anderer Beitrag deutlich besser, den besseren nehmen;
+    gibt es eine passende Zusage, deren Beitrag."""
+    commitments = commitments or []
+    n = len(segments)
+    own = len(_words(task_text) & _words(segments[ref].text)) if 0 <= ref < n else 0
+    best = locate_ref(task_text, segments)
+    best_score = len(_words(task_text) & _words(segments[best].text)) if best >= 0 else 0
+    if not (0 <= ref < n):
+        r = best
+    elif own > 0 and best_score < own + 2:     # Nachbarzeile vertauscht: ein anderer Beitrag passt deutlich besser
+        r = ref
+    else:
+        r = best if best >= 0 else ref
+    w = _words(task_text)
+
+    def shared(c) -> int:
+        s = c.sentence.lower()
+        return sum(1 for x in w if x in s)
+
+    if not any(c.ref == r and shared(c) >= 1 for c in commitments):
+        two = [c for c in commitments if shared(c) >= 2]
+        if two:
+            r = max(two, key=shared).ref
+        elif not (0 <= r < n):
+            # Ohne Beleg: genau eine Zusage mit einem gemeinsamen Wort
+            one = list(dict.fromkeys(c.ref for c in commitments if shared(c) >= 1))
+            if len(one) == 1:
+                r = one[0]
+        else:
+            # Beleg ist die Frage davor, der Auftrag folgt direkt danach
+            nxt = next((c for c in commitments if c.ref == r + 1 and shared(c) >= 1), None)
+            if nxt is not None:
+                r = nxt.ref
+    return r
+
+
+def sentence_for(task_text: str, seg_text: str) -> str:
+    """Der Satz eines Beitrags, der die meisten Wörter mit der Aufgabe teilt (sonst der ganze Beitrag)."""
+    sens = [s for s in TR.sentences(seg_text) if s.strip()]
+    if len(sens) <= 1:
+        return seg_text
+    w = _words(task_text)
+    best = max(sens, key=lambda s: len(_words(s) & w))
+    return seg_text if not (_words(best) & w) else best
+
+
+def cross_lingual_due(due: str) -> str:
+    """Frist eines deutschen Protokolls aus fremdsprachigem Transkript: Vergangenes und Leeres werden „offen“."""
+    d = due.strip()
+    return "offen" if not d or PAST_DUE.search(d) else TR.normalize_due(d)
+
+
+def check_due(t: TaskItem, segments: list[Segment], meeting) -> str:
+    """Frist einer Aufgabe: Angabe des Modells, wenn sie im Beleg (oder direkt davor/danach) vorkommt, sonst eine
+    eindeutige "bis …"-Angabe aus dem Beleg, sonst "offen". Zahlwörter werden zu Ziffern."""
+    if PAST_DUE.search(t.due):
+        return check_due(replace(t, due="offen"), segments, meeting)
+    if not (0 <= t.ref < len(segments)):
+        if t.due == "offen" or TR.due_supported(t.due, " ".join(s.text for s in segments)):
+            return TR.normalize_due(t.due)
+        return "offen"
+    seg = segments[t.ref]
+    ctx = " ".join(segments[i].text for i in range(t.ref - 1, t.ref + 2) if 0 <= i < len(segments))
+    if t.due != "offen" and TR.due_supported(t.due, ctx):
+        return TR.normalize_due(TR.expand_month(t.due, ctx))
+    sentence = sentence_for(t.text, seg.text)
+    # Kurze Antwort direkt danach ("Mache ich bis Mittwoch.")
+    answer = None
+    if t.ref + 1 < len(segments):
+        a = segments[t.ref + 1]
+        if a.speaker_id != seg.speaker_id and len(a.text) < 60 and TR.is_confirmation(a.text):
+            answer = a
+    # Zeitangaben ohne "bis" nur aus dem Teil, der die Aufgabe enthält ("…, bitte auf X achten")
+    own = sentence.rsplit(" bitte ", 1)[-1]
+    for f in (lambda: TR.deadline_from_ref(sentence, meeting),
+              lambda: TR.deadline_from_ref(seg.text, meeting),
+              lambda: TR.deadline_from_ref(answer.text, meeting) if answer else None,
+              lambda: TR.soft_deadline(t.text.split("(", 1)[0]),
+              lambda: TR.soft_deadline(own),
+              lambda: TR.soft_deadline(answer.text) if answer else None,
+              lambda: TR.event_deadline(sentence)):
+        d = f()
+        if d is not None:
+            return d
+    return "offen"
+
+
+_COVER_DATE = date(2000, 1, 3)
+
+
+def covers(t: TaskItem, c, segments: list[Segment]) -> bool:
+    """Deckt die Aufgabe die Zusage ab? Beleg daneben und ein gemeinsames Wort, oder zwei gemeinsame Wörter."""
+    sentence = c.sentence.lower()
+    # Auftrag mit eigener Frist, die die Aufgabe nicht trägt: nur bei deutlicher Übereinstimmung abgedeckt
+    strict = t.due == "offen" and TR.deadline_from_ref(c.sentence, _COVER_DATE) is not None
+    # Ausdrücklich jemand anderem zugewiesen ("Frau Albers übernimmt …"): eigene Aufgabe
+    who = TR.assignee(c.sentence)
+    if t.ref != c.ref and who is not None and who.rsplit(" ", 1)[-1].lower() not in t.owner.lower():
+        return False
+    shared = sum(1 for x in _content_words(t.text) if x in sentence)
+    return shared >= 2 or (not strict and shared >= 1 and c.ref - 1 <= t.ref <= c.ref + 1)
+
+
+def pending_commitments(tasks: list[TaskItem], commitments: list, segments: list[Segment]) -> list:
+    """Zusagen und Aufträge im Transkript, die keine Aufgabe abdeckt (kleine Modelle übersehen sie oft)."""
+    out, seen = [], set()
+    for c in commitments:
+        if any(covers(t, c, segments) for t in tasks):
+            continue
+        # Zusage als Antwort auf eine Bitte direkt davor: gehört zu dieser Bitte
+        if c.kind == TR.SELF and any(o.kind == TR.REQUEST_KIND and o.ref == c.ref - 1 and
+                                     segments[o.ref].speaker_id != segments[c.ref].speaker_id for o in commitments):
+            continue
+        if (c.ref, c.sentence) in seen:
+            continue
+        seen.add((c.ref, c.sentence))
+        out.append(c)
+    return out
+
+
+def phrased_tasks(pending: list) -> list[TaskItem]:
+    """Offene Zusagen regelbasiert als Aufgabe formuliert (mindestens zwei Wörter)."""
+    tasks = [TaskItem(TR.phrase_task(c.sentence), "offen", "offen", ref=c.ref) for c in pending]
+    return [t for t in tasks if len(t.text.split(" ")) >= 2]
+
+
+def refine_tasks(tasks: list[TaskItem], segments: list[Segment], commitments: list, meeting, cross: bool = False,
+                 owner: Callable[[TaskItem], str] | None = None) -> list[TaskItem]:
+    """Beleg prüfen, Frist nur aus dem Gespräch, Datum auflösen, Verantwortliche (wie refine in ProtocolGenerator.kt)."""
+    out = []
+    for t in tasks:
+        t = replace(t, ref=check_ref(t.text, t.ref, segments, commitments))
+        # Fremdsprachiges Transkript: die deutsche Frist steht so nicht darin, die Angabe des Modells gilt
+        t = replace(t, due=cross_lingual_due(t.due) if cross else check_due(t, segments, meeting))
+        t = replace(t, due=dates.resolve(t.due, meeting))
+        if owner is not None:
+            t = replace(t, owner=owner(t))
+        out.append(t)
+    return out
+
+
+def nachbearbeiten(parsed: list[TaskItem], segments: list[Segment], meeting, cross: bool = False,
+                   owner: Callable[[TaskItem], str] | None = None,
+                   copied: Callable[[TaskItem], bool] = lambda t: False) -> tuple[list[TaskItem], bool]:
+    """Regelbasierte Nachbearbeitung der Aufgaben des Sprachmodells (wie ProtocolGenerator.generate): inhaltsleere
+    Aufgaben verwerfen, Beleg und Frist prüfen, nur Erledigtes aussortieren, übersehene Zusagen als Aufgabe ergänzen.
+    Rückgabe: (Aufgaben, ob übersehene Zusagen gefunden wurden – dann entfällt das gezielte Nachfassen)."""
+    commitments = TR.commitments(segments)
+    tasks = refine_tasks([t for t in parsed if keep_task(t.text)], segments, commitments, meeting, cross, owner)
+    # Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
+    tasks = [t for t in tasks if not (0 <= t.ref < len(segments) and not any(c.ref == t.ref for c in commitments)
+                                      and TR.reported_done(t.text, segments[t.ref].text))]
+    tasks = [t for t in tasks if not copied(t)]
+    pending = pending_commitments(tasks, commitments, segments)
+    if pending:
+        tasks = tasks + refine_tasks(phrased_tasks(pending), segments, commitments, meeting, cross, owner)
+    return tasks, bool(pending)
+
+
 _MARK_TAG = re.compile(r"\s*\[MARKIERT\]")
 _REF = re.compile(r"\s*\[(\d{1,5})(?:\s*[,;–-]\s*\d{1,5})*]")
 # Vom Muster im Prompt abgeschrieben statt ausgefüllt (wie ProtocolGenerator.PLACEHOLDER)
@@ -768,6 +955,8 @@ def parse_tasks(raw: str, segment_count: int = 10 ** 9) -> list[TaskItem]:
         if not isinstance(t, dict):
             continue
         text, ref = split_ref(str(t.get("aufgabe") or ""), segment_count)
+        text = SPEAKER_PREFIX.sub("", text)
+        text = text[:1].upper() + text[1:]
         if not text:
             continue
         out.append(TaskItem(text, _norm_field(str(t.get("verantwortlich") or "")),
