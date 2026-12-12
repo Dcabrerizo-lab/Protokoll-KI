@@ -112,6 +112,9 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 2. Februar zum Elterngespräch."])?.month, 2)
         XCTAssertEqual(NextMeeting.find(["Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder."])?.day, 24)
         XCTAssertEqual(NextMeeting.find(["Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder."])?.month, 3)
+        // P2026-12-55: „zum Jour fixe“, „zum Team“ sind die Besprechung selbst
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 15. Januar zum Jour fixe."])?.day, 15)
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 20. Februar zum Team."])?.month, 2)
     }
 
     // P2026-12-49: „Aufgaben erkennen“ aus: Grammatik gibt "aufgaben": [] vor, keine Aufgaben aus Zusagen,

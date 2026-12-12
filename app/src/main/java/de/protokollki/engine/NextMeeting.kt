@@ -31,7 +31,7 @@ object NextMeeting {
 
     private val WOCHENTAGE = setOf("montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag")
     private val ANLASS = Regex("(?<![$L\\d_])(?:zur|zum|zu\\s+unserer|zu\\s+unserem)\\s+([$L]+)", RegexOption.IGNORE_CASE)
-    private val TREFFEN_WORT = Regex("(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite)$")
+    private val TREFFEN_WORT = Regex("(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite|jour|team|austausch|abstimmung|kreis|ausschuss|gremium|plenum)$")
     private val SATZENDE = Regex("(?<!\\d)[.?!](?=\\s|$)")         // nicht der Punkt in „24. Dezember“
     private val WIEDER_WORT = Regex("(?<![$L\\d_])wieder(?![$L\\d_])", RegexOption.IGNORE_CASE)
 

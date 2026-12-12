@@ -32,7 +32,7 @@ _WIEDER = re.compile(
 _WOCHENTAGE = ("montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag")
 _ANLASS = re.compile(r"(?<![^\W\d_])(?:zur|zum|zu\s+unserer|zu\s+unserem)\s+([^\W\d_]+)", re.I)
 _SATZENDE = re.compile(r"(?<!\d)[.?!](?=\s|$)")         # nicht der Punkt in „24. Dezember“
-_TREFFEN_WORT = re.compile(r"(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite)$")
+_TREFFEN_WORT = re.compile(r"(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite|jour|team|austausch|abstimmung|kreis|ausschuss|gremium|plenum)$")
 _WIEDER_WORT = re.compile(r"(?<![^\W\d_])wieder(?![^\W\d_])", re.I)
 
 

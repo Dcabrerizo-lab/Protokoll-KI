@@ -448,6 +448,22 @@
     9,
     3
    ]
+  },
+  {
+   "name": "P2026-12-55 Wir treffen uns am 15. Januar zum Jour fixe.",
+   "text": "Wir treffen uns am 15. Januar zum Jour fixe.",
+   "out": [
+    15,
+    1
+   ]
+  },
+  {
+   "name": "P2026-12-55 Wir treffen uns am 20. Februar zum Team.",
+   "text": "Wir treffen uns am 20. Februar zum Team.",
+   "out": [
+    20,
+    2
+   ]
   }
  ]
 }
