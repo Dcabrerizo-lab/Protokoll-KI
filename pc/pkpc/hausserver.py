@@ -1330,6 +1330,11 @@ def make_handler(haus: Haus):
                         up.unlink(missing_ok=True)
                     return self._json(202, {"jobId": job.id, "protected": job.protected})
                 if p == "/admin/logout":
+                    # Inhalt lesen, sonst steht er vor der nächsten Anfrage derselben Verbindung (501, Fable P1)
+                    try:
+                        self._body_json()
+                    except ValueError:
+                        pass
                     admin_logout(_cookie(self.headers.get("Cookie", ""), ADMIN_COOKIE))
                     return self._send(200, b"{}", extra={"Set-Cookie": f"{ADMIN_COOKIE}=; Path=/; Max-Age=0; "
                                                                         "Secure; HttpOnly; SameSite=Strict"})

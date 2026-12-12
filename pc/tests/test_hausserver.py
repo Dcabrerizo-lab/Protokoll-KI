@@ -238,7 +238,18 @@ def test_p52_verwaltung_fremde_seite_umlaute_abmelden(server, monkeypatch):
     assert req("GET", "/admin/state", headers={"Cookie": "pk_admin=schl\xfcssel"})[0] == 403
     assert req("GET", "/admin/state", headers={"X-Admin-Key": "schl\xfcssel"})[0] == 403
     # Abmelden: Cookie gilt danach nicht mehr
-    st, h, _ = req("POST", "/admin/logout", b"{}", {"Cookie": cookie, "Content-Type": "application/json"})
+    # wie der Browser: Abmelden und Anmeldeseite auf DERSELBEN Verbindung (vorher 501 „{}GET /admin“)
+    conn = c._conn(None)
+    try:
+        conn.request("POST", "/admin/logout", body=b"{}", headers={"Cookie": cookie, "Content-Type": "application/json"})
+        r = conn.getresponse()
+        st, h = r.status, dict(r.getheaders())
+        r.read()
+        conn.request("GET", "/admin")
+        r2 = conn.getresponse()
+        assert r2.status == 200 and "Verwaltungsschl".encode() in r2.read()
+    finally:
+        conn.close()
     assert st == 200 and "Max-Age=0" in h["Set-Cookie"]
     assert req("GET", "/admin/state", headers={"Cookie": cookie})[0] == 403
     # Ablauf
