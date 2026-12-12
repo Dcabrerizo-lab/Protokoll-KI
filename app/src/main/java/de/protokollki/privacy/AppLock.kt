@@ -47,6 +47,13 @@ object AppLock {
         return false
     }
 
+    /**
+     * Bei eingeschalteter App-Sperre zeigen Benachrichtigungen keine Inhalte (Aufgabentext, Besprechungs-,
+     * Termin- und Nachrichtentext), sonst wären sie auf dem Sperrbildschirm und in der Leiste trotz Sperre lesbar
+     * (Abschlussprüfung 12.12., P2026-12-18).
+     */
+    fun hideInNotifications(): Boolean = AppSettings.state.value.appLock
+
     fun onAppBackgrounded() {
         backgroundedAt = SystemClock.elapsedRealtime()
     }

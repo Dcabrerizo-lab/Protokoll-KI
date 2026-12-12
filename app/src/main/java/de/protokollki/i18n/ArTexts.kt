@@ -987,7 +987,7 @@ internal object ArTexts {
         "Frist" to "الموعد",
         "Stand" to "الحالة",
         "Stand offener Aufgaben aus früheren Besprechungen" to "حالة المهام المفتوحة من الاجتماعات السابقة",
-        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf dem Gerät verarbeitet." to "أُنشئ باستخدام Protokoll KI (بمساعدة الذكاء الاصطناعي، يرجى المراجعة قبل التمرير) – عولج دون اتصال بالكامل على الجهاز.",
+        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet." to "أُنشئ باستخدام Protokoll KI (بمساعدة الذكاء الاصطناعي، يرجى المراجعة قبل المشاركة) – تمت المعالجة دون خدمات سحابية.",
         "Datum" to "التاريخ",
         "Uhrzeit" to "الوقت",
         "Dauer" to "المدة",

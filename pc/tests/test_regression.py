@@ -230,3 +230,32 @@ def test_p12_zugangsdatei_nur_fuer_eigenen_benutzer(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_p22_team_gilt_ueberall_als_niemand_bestimmtes():
+    """P2026-12-22: „Das Team“/„alle Beteiligten“ galt nur in der Android-App als „niemand Bestimmtes“ (Dubletten,
+    Klientenregel); PC und iPhone behandelten es wie einen Namen. Muster jetzt gleich (ProtocolGenerator.kt GENERIC)."""
+    from pkpc.generator import GENERIC
+    for o in ("Das Team", "alle Beteiligten", "Alle Mitarbeitenden", "team", "offen", "Person 2"):
+        assert GENERIC.match(o), o
+    for o in ("Frau Celik", "Teamleitung", "Herr Brandt"):
+        assert not GENERIC.match(o), o
+    kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt").read_text("utf-8")
+    sw = (Path(__file__).resolve().parents[2] / "ios/Core/Sources/ProtokollCore/Generator.swift").read_text("utf-8")
+    muster = GENERIC.pattern
+    assert muster.replace("\\", "\\\\") in kt and muster in sw
+
+
+def test_p24_paket_mit_obergrenze_beim_entpacken(tmp_path, monkeypatch):
+    """P2026-12-24: ein präpariertes .protokoll-Paket konnte am Hausserver beliebig viel entpacken."""
+    import zipfile
+    from pkpc import package
+    p = tmp_path / "x.protokoll"
+    with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("protokoll.json", json.dumps({"format": package.FORMAT, "version": 1, "meeting": {"id": "a"}}))
+        z.writestr("audio.wav", b"\0" * 2_000_000)      # gepackt winzig, entpackt 2 MB
+    monkeypatch.setattr(package, "MAX_UNPACKED", 1_000_000)
+    with pytest.raises(ValueError, match="zu groß"):
+        package.read(p, tmp_path / "a.wav")
+    assert not (tmp_path / "a.wav").exists()
+    assert package.meeting_id(p) is None and package.templates_of(p) == []

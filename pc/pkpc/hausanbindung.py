@@ -125,7 +125,7 @@ def _device_api(h, haus, method: str, path: str, did: str) -> None:
 
 def _read_json(h, limit: int) -> dict:
     n = int(h.headers.get("Content-Length") or 0)
-    if n > limit:
+    if n < 0 or n > limit:      # -1 hieße „bis zum Verbindungsende lesen“ (Zufallstest: Anfrage hing)
         raise ValueError("zu groß")
     raw = h.rfile.read(n) if n else b""
     o = json.loads(raw or b"{}")

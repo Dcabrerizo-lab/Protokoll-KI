@@ -223,7 +223,7 @@ object TeamRepository {
             e.notifiedAt = last.second.optLong("sentAt")
             changed = true
             val who = e.session.memberName(last.second.optString("from"))
-            val text = if (fresh.size == 1) "${who.ifEmpty { de.protokollki.i18n.tr("Neue Nachricht") }}: ${last.second.optString("text")}"
+            val text = if (fresh.size == 1 && !de.protokollki.privacy.AppLock.hideInNotifications()) "${who.ifEmpty { de.protokollki.i18n.tr("Neue Nachricht") }}: ${last.second.optString("text")}"
                 else de.protokollki.i18n.trf("{0} neue Nachrichten", fresh.size)
             val open = Intent(context, de.protokollki.MainActivity::class.java).setAction(Intent.ACTION_VIEW)
                 .setData(android.net.Uri.parse("protokollki://teaminbox?t=${e.teamId}")).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)

@@ -1321,7 +1321,11 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
     if package.is_package(path):
         tmp_id = str(uuid.uuid4())
         target = lib.dir_for(tmp_id) / "audio.wav"
-        pkg = package.read(path, target)
+        try:
+            pkg = package.read(path, target)
+        except BaseException:
+            shutil.rmtree(lib.root / tmp_id, ignore_errors=True)   # keine Reste einer abgelehnten Datei
+            raise
         lib.templates.add_missing(pkg.templates)
         if pkg.folder:                  # Ordner aus der Datei: fehlenden anlegen (vorhandener bleibt)
             from . import notiz

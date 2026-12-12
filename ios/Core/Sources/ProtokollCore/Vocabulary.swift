@@ -561,6 +561,43 @@ public enum Vocabulary {
                 seen.insert(term.lowercased())
             }
         }
-        return Array((ownClean + hits).prefix(limit))
+        let nah = naheBegriffe(text, domain, schon: hits + ownClean)
+        return Array((ownClean + hits + nah).prefix(limit))
+    }
+
+    /// Wie FachStellen.HOCH_AEHNLICH: so ähnlich, dass ein Hörfehler naheliegt.
+    public static let NAH_SCHWELLE = 0.85
+    public static let NAH_MAX = 8
+
+    /// Branchenbegriffe, die im Transkript wohl verhört wurden („neuen Sitzer“ → Neunsitzer): beste Vorschläge der
+    /// offenen Fachbegriff-Stellen (Zeile für Zeile) ab NAH_SCHWELLE, nur als Schreibhilfe für das Sprachmodell.
+    /// Gleich in pc/pkpc/vocabulary.nahe_begriffe und Vocabulary.kt.
+    public static func naheBegriffe(_ text: String, _ domain: [String], schon: [String] = []) -> [String] {
+        if domain.isEmpty { return [] }
+        var domStems = Set<String>()
+        for t in domain {   // nur Ein-Wort-Begriffe („Neues Begutachtungsassessment“ sperrt nicht „neuen“)
+            let ws = words(t)
+            if ws.count == 1 { domStems.formUnion(stems(flat(ws[0]))) }
+        }
+        var seen = Set(schon.map { $0.lowercased() })
+        // schon erkannte Begriffe als Wortfolgen: eine Stelle, die einen davon enthält, ist kein Hörfehler
+        let da = schon.map { words($0).map { flat($0) } }.filter { !$0.isEmpty }.map { " " + $0.joined(separator: " ") + " " }
+        var out: [String] = []
+        for line in text.components(separatedBy: "\n") {
+            if out.count >= NAH_MAX { break }
+            for st in FachStellen.stellen(line, domain) {
+                guard let best = st.vorschlaege.first else { continue }
+                let ws = words(st.window)
+                if best.score < NAH_SCHWELLE || seen.contains(best.term.lowercased()) || ws.isEmpty { continue }
+                if ws.contains(where: { !stems(flat($0)).isDisjoint(with: domStems) }) { continue }
+                let fenster = " " + ws.map { flat($0) }.joined(separator: " ") + " "
+                if da.contains(where: { fenster.contains($0) }) { continue }
+                if ws.count == 1 && !(ws[0].first?.isUppercase ?? false) { continue }
+                if String(flat(ws[0]).prefix(1)) != String(flat(best.term).prefix(1)) { continue }
+                seen.insert(best.term.lowercased())
+                out.append(best.term)
+            }
+        }
+        return Array(out.prefix(NAH_MAX))
     }
 }

@@ -35,7 +35,7 @@ struct SettingsView: View {
                 }
                 Section {
                     NavigationLink("Eigene Begriffe und Namen (\(store.settings.vocabulary.count))") { VocabularyEditor() }
-                } footer: { Text("Namen von Kolleginnen, Klient/innen, Orten und Abkürzungen werden dann korrekt geschrieben.") }
+                } footer: { Text("Namen von Kolleginnen und Kollegen, Klientinnen und Klienten, Orten sowie Abkürzungen werden dann richtig geschrieben.") }
 
                 ModelSection()
 

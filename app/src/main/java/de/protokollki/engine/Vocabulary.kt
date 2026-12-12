@@ -468,7 +468,51 @@ object Vocabulary {
             else index[first].orEmpty().filter { tokens[it] == first }.toSet()
             starts.any { s -> words.indices.all { j -> at(s + j, words[j]) } }
         }.distinctBy { it.lowercase() }
-        return (ownClean + hits).take(limit)
+        val nah = naheBegriffe(text, domain, hits + ownClean)
+        return (ownClean + hits + nah).take(limit)
+    }
+
+    /** Wie FachStellen.HOCH_AEHNLICH: so ähnlich, dass ein Hörfehler naheliegt. */
+    const val NAH_SCHWELLE = 0.85
+    const val NAH_MAX = 8
+
+    /**
+     * Branchenbegriffe, die im Transkript wohl verhört wurden („neuen Sitzer“ → Neunsitzer, „Pflegekart“ →
+     * Pflegegrad): beste Vorschläge der offenen Fachbegriff-Stellen ([FachStellen.stellen], Zeile für Zeile) ab
+     * [NAH_SCHWELLE]. Sie gehen nur als richtige Schreibweise an das Sprachmodell, das sie im Protokoll verwendet,
+     * wenn sie zum Zusammenhang passen; das Transkript bleibt unverändert. Nicht vorgeschlagen: gebeugte Formen
+     * eines Branchenbegriffs und Stellen, die selbst einen (Ein-Wort-)Begriff enthalten, einzelne kleingeschriebene Wörter
+     * („eigentlich“ ≠ Eigenmittel) und Stellen mit anderem Anlaut („Einstellung“ ≠ Freistellung).
+     * Gleich in pc/pkpc/vocabulary.nahe_begriffe und Vocabulary.swift.
+     */
+    fun naheBegriffe(text: String, domain: List<String>, schon: List<String> = emptyList()): List<String> {
+        if (domain.isEmpty()) return emptyList()
+        val domStems = HashSet<String>()
+        for (t in domain) {   // nur Ein-Wort-Begriffe („Neues Begutachtungsassessment“ sperrt nicht „neuen“)
+            val ws = WORD.findAll(t).toList()
+            if (ws.size == 1) domStems += stems(flat(ws[0].value))
+        }
+        val seen = schon.mapTo(HashSet()) { it.lowercase() }
+        // schon erkannte Begriffe als Wortfolgen: eine Stelle, die einen davon enthält, ist kein Hörfehler („SGB XI“ ≠ SGB XII)
+        val da = schon.map { x -> WORD.findAll(x).map { flat(it.value) }.toList() }.filter { it.isNotEmpty() }
+            .map { " ${it.joinToString(" ")} " }
+        val out = ArrayList<String>()
+        for (line in text.split("\n")) {
+            if (out.size >= NAH_MAX) break
+            for (st in FachStellen.stellen(line, domain)) {
+                val best = st.vorschlaege.firstOrNull() ?: continue
+                val ws = WORD.findAll(st.window).map { it.value }.toList()
+                if (best.score < NAH_SCHWELLE || best.term.lowercase() in seen || ws.isEmpty()) continue
+                if (ws.any { w -> stems(flat(w)).any { it in domStems } }) continue
+                val fenster = " ${ws.joinToString(" ") { flat(it) }} "
+                if (da.any { it in fenster }) continue
+                if (ws.size == 1 && !ws[0].first().isUpperCase()) continue
+                if (flat(ws[0]).take(1) != flat(best.term).take(1)) continue   // Hörfehler behalten fast immer den Anlaut
+                seen += best.term.lowercase()
+                out += best.term
+            }
+        }
+        return out.take(NAH_MAX)
     }
 
     /** Wort und seine Formen ohne Beugungsendung (Stamm mindestens 4 Buchstaben). */

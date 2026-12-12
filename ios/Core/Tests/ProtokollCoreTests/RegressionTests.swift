@@ -59,4 +59,16 @@ final class RegressionTests: XCTestCase {
         // ohne offene Aufgaben nie verwerfen
         XCTAssertFalse(ProtocolGenerator.isCopiedOpenTask(copy, [], segs))
     }
+
+    // P2026-12-23: Dateinamen wie am PC und in Android (vorher „-“ statt „_“, Steuerzeichen blieben stehen)
+    func testP23DateinamenWieAmPC() {
+        // Erwartungen = pkpc.export.sanitize_file_name
+        XCTAssertEqual(FileName.sanitize("Teamsitzung 12/2026: Dienstplan?"), "Teamsitzung 12_2026_ Dienstplan")
+        XCTAssertEqual(FileName.sanitize("  ..Notiz \"Bus\" <neu> | alt.. "), "Notiz _Bus_ _neu_ _ alt")
+        XCTAssertEqual(FileName.sanitize("CON"), "CON_")
+        XCTAssertEqual(FileName.sanitize("Bericht\tvom\n7.12."), "Bericht_vom_7.12")
+        XCTAssertEqual(FileName.sanitize("50%  Rabatt*"), "50% Rabatt")
+        XCTAssertEqual(FileName.sanitize(""), "Protokoll")
+        XCTAssertLessThanOrEqual(FileName.sanitize(String(repeating: "😀", count: 80)).utf8.count, 180)
+    }
 }

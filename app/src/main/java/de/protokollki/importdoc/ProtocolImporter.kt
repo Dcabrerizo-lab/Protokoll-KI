@@ -43,6 +43,8 @@ object ProtocolImporter {
         withContext(Dispatchers.IO) {
             val name = displayName(context, uri) ?: "Protokoll"
             val mime = context.contentResolver.getType(uri)
+            val size = fileSize(context, uri)
+            if (size != null && size > DocumentText.MAX_FILE_BYTES) throw ProtocolImportException(DocumentText.TOO_BIG)
             val text = try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     val lower = name.lowercase()
@@ -51,15 +53,19 @@ object ProtocolImporter {
                         lower.endsWith(".docx") || mime == MIME_TYPES[1] -> DocumentText.fromDocx(input)
                         lower.endsWith(".doc") || mime == "application/msword" -> throw ProtocolImportException(
                             "Alte .doc-Dateien werden nicht unterstützt. Bitte in Word als .docx oder PDF speichern.")
-                        else -> DocumentText.decode(input.readBytes())
+                        else -> DocumentText.decode(DocumentText.readLimited(input))
                     }
                 } ?: throw ProtocolImportException("Die Datei konnte nicht geöffnet werden.")
             } catch (e: ProtocolImportException) {
                 throw e
+            } catch (e: IllegalArgumentException) {
+                throw ProtocolImportException(e.message ?: DocumentText.TOO_BIG, e)
+            } catch (e: OutOfMemoryError) {
+                throw ProtocolImportException(DocumentText.TOO_BIG)
             } catch (e: LinkageError) {
                 throw ProtocolImportException("Diese PDF-Datei kann nicht gelesen werden (Verschlüsselung).", e)
             } catch (e: Exception) {
-                throw ProtocolImportException("Die Datei konnte nicht gelesen werden: ${e.message ?: e.javaClass.simpleName}", e)
+                throw ProtocolImportException("Die Datei konnte nicht gelesen werden.", e)
             }
             if (text.isBlank()) throw ProtocolImportException(
                 "In der Datei wurde kein Text gefunden. Eingescannte PDFs (nur Bilder) können nicht gelesen werden.")
@@ -80,6 +86,12 @@ object ProtocolImporter {
             return PDFTextStripper().apply { sortByPosition = true }.getText(doc)
         }
     }
+
+    private fun fileSize(context: Context, uri: Uri): Long? = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+        }
+    }.getOrNull()
 
     private fun displayName(context: Context, uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->

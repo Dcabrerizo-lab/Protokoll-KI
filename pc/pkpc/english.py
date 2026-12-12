@@ -693,8 +693,8 @@ TEXTS = {
     "Hinweis": "Note", CONSENT_NOTE: "Online meeting recorded with the consent of all participants.",
     "Alle Anwesenden wurden über die Aufnahme informiert.": "All attendees were informed about the recording.",
     "Sitzungsleitung": "Chair of the meeting", "Vorsitz": "Chair", "Protokoll": "Minutes", "Seite {0} von {1}": "Page {0} of {1}",
-    "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf diesem Gerät verarbeitet.":
-        "Created with Protokoll KI (AI-assisted, please check before passing on) – processed completely offline on this device.",
+    "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet.":
+        "Created with Protokoll KI (AI-assisted, please check before passing on) – processed without cloud services.",
 }
 
 

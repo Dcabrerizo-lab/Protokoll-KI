@@ -8,34 +8,80 @@ Schnellstart: `scripts/tests/testbibliothek.sh` (ohne Angabe: Übersicht). Stufe
 
 | Befehl | Was läuft | Dauer | Wo |
 |---|---|---|---|
+| `scripts/tests/testbibliothek.sh schnell` | Stufe 1: Vertriebsreife automatisch, Regression, Parität, Zufall, Golden | ~1 min | lokal, `schnell.yml` |
+| `scripts/tests/testbibliothek.sh vertrieb` | automatischer Teil der Vertriebsreife-Prüfung (Abschnitt 5) | Sekunden | lokal, `schnell.yml` |
+| `scripts/tests/testbibliothek.sh auswahl` | welche teuren Prüfungen diese Änderung braucht | Sekunden | lokal, `schnell.yml` |
+| `scripts/tests/testbibliothek.sh fuzz` | Zufallstests mit 5000 Durchläufen | ~8 min | lokal, vor Version |
+| `scripts/tests/testbibliothek.sh mutation [ziel]` | Mutationstest der Kernlogik | ~5–10 min | lokal, vor Version |
 | `scripts/tests/testbibliothek.sh regression` | nur die Regressionstests des PC-Kerns | Sekunden | lokal |
 | `scripts/tests/testbibliothek.sh pc` | alle PC-/Hausserver-Tests (pytest) | ~3 min | lokal |
 | `scripts/tests/testbibliothek.sh android` | JVM-Tests der App (`./gradlew testDebugUnitTest`) | ~10 min | lokal mit Android-SDK, sonst `build.yml` |
 | `scripts/tests/testbibliothek.sh ios` | Kern der iPhone-App (`swift test` in `ios/Core`) | ~2 min | Mac, sonst `ios.yml` |
 | `scripts/tests/testbibliothek.sh liste` | zählt die Tests je Schicht | Sekunden | lokal |
 
-## 1. Schichten (von schnell nach teuer)
+## 1. Prüfpyramide (unten billig und oft, oben teuer und selten)
 
-| # | Schicht | Ort | Läuft in | Sichert ab |
+```
+                 ▲  Stufe 5  Schlussprüfung: Mensch + unabhängiger Code-Check (Fable) – nur vor Vertrieb
+                ▲▲  Stufe 4  Echte Handys, Qualitätsmessung, Bilder, Handprüfung – gebündelt vor einer Version
+               ▲▲▲  Stufe 3  Emulator Ende-zu-Ende – nur die von der Änderung betroffenen Läufe (auswahl.py)
+              ▲▲▲▲  Stufe 2  Bauen + Tests je Plattform – nur wenn deren Dateien geändert sind
+             ▲▲▲▲▲  Stufe 1  Schnellprüfung – bei JEDER Änderung, ~3 min
+```
+
+| Stufe | Was | Werkzeug / Ort | Läuft | Findet |
 |---|---|---|---|---|
-| 1 | **Regression** | `pc/tests/test_regression.py`, `app/src/test/java/de/protokollki/regression/`, `ios/Core/Tests/ProtokollCoreTests/RegressionTests.swift`, gemeinsame Fälle in `app/src/test/resources/regression_paritaet.json` | build.yml, pc.yml, hausserver.yml, ios.yml | jeder einmal gefundene Fehler bleibt behoben |
-| 2 | **Logik je Plattform** | `app/src/test` (JVM, 114 Dateien), `pc/tests` (pytest, 60 Dateien), `ios/Core/Tests` | build.yml, pc.yml, ios.yml | Protokollregeln, Fristen, Schwärzen, Löschfristen, Export, Team-Verschlüsselung |
-| 3 | **Parität** Handy = PC = iPhone | gemeinsame JSON-Dateien: `app/src/test/resources/*_paritaet.json`, `ios/Core/Tests/ProtokollCoreTests/Fixtures/*.json` (erzeugt mit `scripts/ios/gen_fixtures.py`) | wie 2 | dieselbe Eingabe ergibt auf allen Geräten dasselbe Protokoll |
-| 4 | **Gerätetests** (Emulator) | `app/src/androidTest` (UiFlowTest, PlatformTest, KomfortUiTest …) | e2e.yml „Gerätetests“ | Oberfläche, Dateien, Dienste auf echtem Android |
-| 5 | **Ende-zu-Ende mit Ton** | `scripts/e2e/*.sh` + `scenarios/` (Szenarien, Randfälle, Härtetest, 2-h-Aufnahme, Zufallsklicks) | e2e.yml (Android 9–16) | ganze Kette Aufnahme → Protokoll, Abschuss, Speicher voll |
-| 6 | **PC/Hausserver Ende-zu-Ende** | `pc/tests/test_*_echt.py`, Jobs in pc.yml und hausserver.yml | pc.yml, hausserver.yml | Installer, echte Modelle, Koppeln/Senden/Abholen, Mandantentrennung |
-| 7 | **Qualität (Messung, nicht rot/grün)** | `scripts/quality`, `scripts/bench`, `scripts/vergleich` + `pc/selbsttest` (Musterlösung) | quality-eval.yml, bench.yml, vergleich.yml | Punkte gegen die Musterlösung, Fachbegriffe, Sprecher |
-| 8 | **Echte Handys** | `RealDeviceTest`, `scripts/firebase` | real-devices.yml (Firebase, 5 Läufe/Tag) | Tempo, Wärme, Speicher auf S23, Pixel, Galaxy A |
-| 9 | **Bilder** | `app/src/test/.../screenshots`, design-shots.yml, `scripts/store` | design-shots.yml | abgeschnittene Texte, große Schrift, Dunkelmodus, Englisch |
-| 10 | **Handprüfung** | abnahmetest.md Abschnitt 6, vertriebsreife.md | Mensch | echter Anruf, Bluetooth, Installation |
+| **1 Schnell** | Vertriebsreife automatisch (Abschnitt 5) | `scripts/tests/vertriebsreife_check.py` | schnell.yml, jede Änderung | Anrede, Gendern, Werbeaussagen, Kontrast, Rohfehler, Logbuch, Rechtstexte |
+| | Regression | `pc/tests/test_regression.py`, `RegressionTest.kt`, `RegressionTests.swift`, `regression_paritaet.json` | schnell.yml (+ Stufe 2) | einmal gefundene Fehler kommen nicht zurück |
+| | Parität Handy = PC = iPhone | `*_paritaet.json`, iPhone-Fixtures (`gen_fixtures.py --check`) | schnell.yml | Abweichungen zwischen den Geräten |
+| | **Zufallstests (Fuzzing)** | `pc/tests/test_fuzz.py`, `PcPackageFuzzTest.kt` | schnell.yml (150 Durchläufe), vor Freigabe `PK_FUZZ_N=5000` | Abstürze und Reste bei fremden Dateien/Anfragen |
+| | **Golden-Files** | `pc/tests/test_golden.py` + `pc/tests/golden/*.md`, iPhone-Fixtures, `*_paritaet.json` | schnell.yml | jede ungewollte Änderung der Protokollausgabe |
+| **2 Plattform** | Logik + Bauen Android | `app/src/test` (JVM), `./gradlew testDebugUnitTest` | build.yml, nur bei App-Dateien | Protokollregeln, Fristen, Schwärzen, Texte, Export |
+| | PC/Hausserver | `pc/tests` (pytest), Windows-Job, echte Modelle | pc.yml, hausserver.yml, nur bei `pc/**` | Installer, Koppeln/Senden/Abholen, Mandantentrennung |
+| | iPhone | `ios/Core/Tests`, App kompilieren (Mac, teuer) | ios.yml, nur bei `ios/**` | Kern und Oberfläche iPhone |
+| **3 Emulator** | Ende-zu-Ende mit Ton, Gerätetests, Zufallsklicks | `scripts/e2e/*.sh`, `app/src/androidTest`, e2e.yml | vor dem Zusammenführen: nur betroffene Läufe (`auswahl.py` nennt den Filter); auf main: alle | ganze Kette Aufnahme → Protokoll, Abschuss, Speicher voll |
+| **4 Vor Version** | Qualität gegen Musterlösung | vergleich.yml, quality-eval.yml | wenn Protokoll-Regeln geändert, sonst vor Version | Punkte, Fachbegriffe, Sprecher |
+| | **Mutationstests** | `scripts/tests/mutation.py` | vor Version und nach Änderungen an Kernlogik | Testlücken (Fehler, die kein Test bemerkt) |
+| | Echte Handys | `RealDeviceTest`, real-devices.yml (Firebase, 5/Tag) | vor Version, mindestens ein Gerät | Tempo, Wärme, Speicher |
+| | Bilder | design-shots.yml | vor Version | abgeschnittene Texte, große Schrift, Dunkelmodus |
+| | Handprüfung | abnahmetest.md Abschnitt 6 | vor Version | echter Anruf, Bluetooth, Installation |
+| **5 Schluss** | Urteil | vertriebsreife.md (Urteilsteil), Code-Check durch Fable | nur vor Vertrieb | Design, Laienbedienung, Angriffe, Datenreste |
+
+**KI-Durchsicht:** bei jeder PR nur der Diff (`/code-review` auf die Änderung), nicht der ganze Code. Eine
+Gesamtdurchsicht mit Fable nur einmal als Schlussprüfung vor Vertrieb.
+
+### Mutationstest: Testlücken vorher/nachher (12.12.2026, je 40 zufällige Mutanten, `mutation.py`)
+
+| Ziel | vorher erkannt | nachher erkannt |
+|---|---|---|
+| Fristen (`dates.py`) | 82 % (u. a. „Juli“–„Dezember“, Zahlwörter ungetestet) | 98 % |
+| Nächster Termin (`termin.py`) | 78 % | 88 % |
+| Aufgaben-Nachbearbeitung (`transkriptregeln.py`) | 65 % | 82 % |
+| Schwärzen (`redact.py`) | 58 % | 70 % |
+| Pakete (`package.py`) | 30 % | 80 % |
+| Ausgabe (`export.py`, nur Logik) | – | 52 % (Rest: Darstellung, durch Golden-Files abgedeckt) |
+| **Gesamt** | **55 %** | **78 %** |
+
+Neue Tests dafür: `pc/tests/test_mutation_luecken.py`. Überlebende Mutanten sind zum Teil gleichwertig (ändern
+das Ergebnis nicht); die übrigen sind die nächsten Kandidaten für Tests.
 
 ## 2. Wann läuft was
 
 | Anlass | Pflicht |
 |---|---|
-| jede Änderung (PR) | Schichten 1–3 (build.yml, pc.yml, hausserver.yml, ios.yml starten von selbst) |
-| vor Zusammenführen größerer Änderungen | zusätzlich 4–6 (e2e.yml von Hand, gefiltert mit `nur`) |
-| vor jeder ausgelieferten Version | alles 1–6 grün, 7 gegen die letzte Freigabe vergleichen, 8 auf mindestens einem Gerät, 9 durchsehen, 10, dazu die Prüfliste in vertriebsreife.md |
+| jede Änderung (PR) | Stufe 1 (schnell.yml) immer; Stufe 2 startet von selbst nur für die geänderte Plattform. Zweige werden über ihre PR geprüft (kein doppelter push-Lauf mehr) |
+| vor dem Zusammenführen | die Emulator-Läufe, die `python3 scripts/tests/auswahl.py` für die Änderung nennt (steht auch in der Zusammenfassung von schnell.yml) |
+| nach Änderung an Kernlogik (Fristen, Aufgaben, Schwärzen, Pakete) | `python3 scripts/tests/mutation.py <ziel>`; überlebende Mutanten → Test ergänzen |
+| vor jeder ausgelieferten Version | Stufen 1–4 komplett: alle Emulator-Läufe, `PK_FUZZ_N=5000`, Mutationstest aller Ziele, Qualität gegen letzte Freigabe, ein echtes Handy, Bilder, Handprüfung; dann Stufe 5 |
+
+### Kosten vorher/nachher (gemessen 12.12.2026, Job-Minuten je Push auf einen PR-Zweig)
+
+| | vorher | nachher |
+|---|---|---|
+| PC-Änderung | build 7 + PC 14 + Hausserver 11 + PC-push 16 + Hausserver-push 11 = **59** | schnell ~3 + PC 14 + Hausserver 11 = **~28** |
+| iPhone-Änderung | build 7 + iPhone 10 + iPhone-push 10 (Mac) = **27** | schnell ~3 + iPhone 10 = **~13** |
+| nur Doku/Skripte | build 7 = **7** | schnell ~3 |
+| Emulator vor Zusammenführen | alle 31 Läufe, ~80 min Wartezeit | nur betroffene (z. B. 4–15 Läufe) |
 
 ## 3. Was in die Bibliothek gehört
 
@@ -78,8 +124,55 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-15 | Frist mit Ziffern anderer Schrift: iPhone-App stürzte bei jedem Start ab | iPhone | `testP15*` |
 | P2026-12-16 | iPhone führte abgeschriebene offene Aufgaben erneut als neu | iPhone | `testP16*` |
 | P2026-12-17 | iPhone: App während der Aufnahme beendet → Aufnahme galt als leer | iPhone | `testP17*` |
+| P2026-12-19 | Beschädigte `meeting.json`: Besprechung verschwand aus der Liste, obwohl die Aufnahme da war | Android | `p19_*` |
+| P2026-12-20 | Import riesiger Dateien (z. B. 2-GB-Text) ließ die App abstürzen; Fehlermeldungen nur deutsch und technisch | Android | `p20_*` |
+| P2026-12-22 | „Alle Beteiligten“/„das Team“ als Zuständige galt als bestimmte Person | PC, Android, iPhone | `test_p22_*` |
+| P2026-12-23 | iPhone-Dateinamen beim Teilen anders bereinigt als am PC (Sonderzeichen, Länge) | iPhone | `testP23*` |
+| P2026-12-24 | Präpariertes Paket (Zip-Bombe) füllte am Hausserver Speicher und Platte | PC, Hausserver | `test_p24_*` |
+| P2026-12-26 | Datei vom Handy/PC mit verdrehten Feldern (Liste statt Zahl, null statt Objekt): Absturz mit technischer Meldung, am PC blieb die entpackte Tonspur als Rest in der Ablage | PC, Hausserver, Android | `test_fuzz_paket_vom_handy`, `PcPackageFuzzTest` |
+| P2026-12-27 | Hausserver: Liste statt Objekt, „logRetentionDays“: null, „base“: [] → „Interner Fehler“ (500); Länge −1 → Anfrage hing | Hausserver | `test_fuzz_anfragen_an_den_hausserver` |
+| P2026-12-28 | Fußzeile im Protokoll „vollständig offline auf diesem Gerät verarbeitet“ stimmte nicht bei Hausserver/Team | Android, PC | `test_golden.py`, `vertriebsreife_check.py` |
+| P2026-12-29 | Folgetermin ohne das Wort „nächste“ („Dann sprechen wir Frau Möller wieder … am einundzwanzigsten Dezember“) fehlte im Protokoll (Vergleichsmessung Nr. 3, Handy) | Android, PC, iPhone | `test_termin.py`, `NextMeetingTest`, `NextMeetingTests` |
+| P2026-12-25 | iPhone und PC hatten die Aufgaben-Nachbearbeitung der Android-App nicht (Zusagen, Fristen, Sprecherpräfix, Ein-Wort-Aufgaben) | PC, iPhone | `test_aufgaben.py`, `TaskRulesParityTest`, `testTaskRules` (Fälle: `aufgaben_paritaet.json`) |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene
-Blätter (iPhone); Kopien vom Teilen werden mit der Besprechung gelöscht; „Alles löschen“ wartet auf das Ende der
+Blätter (iPhone); App-Sperre liegt am Android-Handy auch über offenen Blättern/Dialogen (P2026-12-18), Erinnerungen
+und Benachrichtigungen zeigen bei aktiver Sperre keine Titel, Namen oder Aufgabentexte; Kopien vom Teilen werden mit der Besprechung gelöscht; „Alles löschen“ wartet auf das Ende der
 laufenden Verarbeitung; Speichern mit `fsync`; Demo-Startparameter nur im Simulator.
+
+Fachbegriff-Hinweise (Technik-Runde 12.12.): verhörte Branchenbegriffe gehen als Schreibhilfe in den Prompt, ohne
+Fehlhinweise bei Beugungen, anderen Anlauten oder schon gefundenen Begriffen – `test_prompt_nahe_begriffe`,
+`VocabularyTest`, iPhone-Fixture `names.json`.
+
+## 5. Vertriebsreife: was automatisch läuft und was Urteil bleibt
+
+Alles, was frühere Vertriebsreife-Prüfungen ([vertriebsreife.md](vertriebsreife.md)) und die Abschlussprüfung
+von Hand gefunden haben und was sich ohne Urteil prüfen lässt, läuft jetzt bei jeder Änderung mit. Die
+Schlussprüfung vor einer Version muss diese Punkte nicht mehr von Hand durchgehen, sondern nur nachsehen, dass
+alles grün ist, und kann sich auf das konzentrieren, was ein Mensch beurteilen muss.
+
+| Prüfpunkt (vertriebsreife.md) | Automatisch durch | Läuft in |
+|---|---|---|
+| T1/T2 jeder sichtbare Text übersetzt, gleiche Platzhalter | `TextsTest` | build.yml |
+| T3 Anrede „Sie“ (Android, iPhone, PC, Hausserver-Seite, Store-Texte) | `vertriebsreife_check.py` | schnell.yml |
+| T4 einheitliche Begriffe („Erneut versuchen“, „Handy“, „Protokoll“) | `vertriebsreife_check.py` | schnell.yml |
+| T5 Fehlermeldungen ohne Technik (Download, Verarbeitung, Export, PC-Server) | `DownloadPolicyTest`, `FriendlyErrorTest`, `test_vertriebsreife.py`, `vertriebsreife_check.py` (keine rohe Ausnahmemeldung in Hinweisen) | build.yml, pc.yml, schnell.yml |
+| T7 einheitlich gendern („Kolleginnen und Kollegen“, kein „:innen“, „/innen“) | `vertriebsreife_check.py` | schnell.yml |
+| Keine überholten Aussagen („100 % offline“, „verlassen nie das Gerät“, „kein Abo“) | `vertriebsreife_check.py` | schnell.yml |
+| L5 Kontrast hell/dunkel (WCAG AA 4,5 : 1, alle Flächen, Sprecherfarben) | `vertriebsreife_check.py` | schnell.yml |
+| R2/R10 Dateinamen (Windows, Emoji, 80 Zeichen) auf Handy, PC, iPhone | `ExportContentTest`, `test_vertriebsreife.py`, `testP23*` | build.yml, pc.yml, ios.yml |
+| R8 doppelter Import | `DuplicateImportTest` | build.yml |
+| R9 Sommerzeit, Datumsgrenzen | `DateResolverTest`, `RetentionTest` | build.yml |
+| J1 Lizenzliste vollständig | `test_lizenzliste_nennt_alle_modelle_und_bibliotheken` | pc.yml |
+| J2 Rechtstexte in Android, iPhone und PC | `vertriebsreife_check.py` | schnell.yml |
+| J4 Platzhalter im Impressum/Datenschutz | Sperre in `store.yml` und `pc.yml` (bricht ab) | store.yml, pc.yml |
+| Löschfristen (App, PC, Hausserver) | `RetentionTest`, `DatenschutzTest`, `test_datenschutz.py`, `DatenschutzParitaetTest` | build.yml, pc.yml |
+| Schwärzung vollständig (Notizen, Fotos, Export) | `RedactorTest`, `RedactionLeakTest`, `SaveRedactionTest`, `test_saveredact.py`, P2026-12-04/-07 | build.yml, pc.yml |
+| Keine Besprechungsinhalte im Logbuch (App, iPhone, Hausserver) | `vertriebsreife_check.py`, `test_p06_*` | schnell.yml, hausserver.yml |
+| Große Schrift, Querformat, Dunkelmodus, Englisch (Bilder) | design-shots.yml erzeugt die Bilder | von Hand ansehen |
+
+**Bleibt Urteil** (Schlussprüfung, Mensch oder unabhängiger Code-Check): Design-Eindruck und Bilder durchsehen,
+Laien-Bedienung (L1–L3, L6), verständliche Wortwahl (T6), neue Funktionen seit der letzten Freigabe, Code-Check
+auf Angriffe und Datenreste, Rechtstexte inhaltlich (J3), Handprüfung auf dem echten Gerät (abnahmetest.md
+Abschnitt 6). Neue automatisierbare Funde kommen als Prüfung in `vertriebsreife_check.py` oder als Regressionstest.

@@ -336,4 +336,26 @@ final class ParityTests: XCTestCase {
             XCTAssertEqual(got, want, segs.map { "\($0.speakerId): \($0.text)" }.joined(separator: " | "))
         }
     }
+
+    // MARK: Aufgaben-Nachbearbeitung wie die App (pc/tools/make_aufgaben_golden.py, TaskRulesParityTest.kt)
+
+    func testTaskRules() throws {
+        let cases = arr(try fixture("aufgaben_paritaet"))
+        XCTAssertEqual(cases.count, 8)
+        for c in cases {
+            let segs = arr(c["segments"]).map { p -> Segment in
+                let a = p.arrayValue ?? []
+                return Segment(speakerId: int(a[0]), start: 0, end: 1, text: str(a[1]))
+            }
+            let ymd = str(c["meeting"]).split(separator: "-").map { Int($0) ?? 0 }
+            let meeting = try XCTUnwrap(Dates.Day(ymd[0], ymd[1], ymd[2]))
+            let parsed = try ProtocolGenerator.parseTasks(str(c["raw"]), segs.count)
+            let got = ProtocolGenerator.nachbearbeiten(parsed, segs, meeting).tasks.map { [$0.text, $0.due, String($0.ref)] }
+            let want = arr(c["out"]).map { o -> [String] in
+                let a = o.arrayValue ?? []
+                return [str(a[0]), str(a[1]), String(int(a[2]))]
+            }
+            XCTAssertEqual(got, want, str(c["name"]))
+        }
+    }
 }

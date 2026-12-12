@@ -528,7 +528,7 @@ object TranscriptRules {
         repeat(2) { t = FILLER.replace(t, "") }
         val out = DONE_BY_ME.find(t)?.let { m ->
                 val tail = m.groupValues[2].trim()
-                val body = MUST_FIRST.replace(m.groupValues[1].trim()) { x -> "${x.groupValues[2]} ${x.groupValues[3]} ${x.groupValues[1]} ${x.groupValues[4]}" }
+                val body = MUST_FIRST.replace(m.groupValues[1].trim()) { x -> "${x.groupValues[2]} ${x.groupValues[3]} ${x.groupValues[1].lowercase()} ${x.groupValues[4]}" }
                 body + if (tail.isNotEmpty()) " ($tail)" else ""
             }
             ?: MODAL_Q.find(t)?.groupValues?.get(1)
@@ -696,7 +696,9 @@ object TranscriptRules {
             !REQUEST.containsMatchIn(sentence) && !PLEASE_DO.containsMatchIn(sentence)
     }
 
-    private val PROCEDURAL = rx("^(?:\\p{L}+\\s+){0,3}?(?:eröffne\\p{L}*|begrüße\\p{L}*|schließe\\p{L}*|beende\\p{L}*)\\s+(?:\\p{L}+\\s+){0,3}(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|abend)\\b", true)
+    private val PROCEDURAL = rx("^(?:\\p{L}+\\s+){0,3}?(?:eröffne\\p{L}*|begrüße\\p{L}*|schließe\\p{L}*|beende\\p{L}*)\\s+(?:\\p{L}+\\s+){0,3}(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|abend)\\b|" +
+        // auch umgekehrt: "Den Elternabend eröffnen", "Die Sitzung schließen"
+        "^(?:\\p{L}+\\s+){0,2}(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|abend)\\s+(?:eröffne\\p{L}*|begrüße\\p{L}*|schließe\\p{L}*|beende\\p{L}*)$", true)
 
     /** Ablauf der Sitzung selbst ("Den Elternabend eröffnen") ist keine Aufgabe. */
     fun procedural(taskText: String): Boolean = PROCEDURAL.containsMatchIn(taskText.trim())

@@ -247,30 +247,32 @@ public final class ProtocolGenerator {
 
         func safeTasks(_ r: String) -> [TaskItem] { (try? ProtocolGenerator.parseTasks(r, segments.count)) ?? [] }
 
-        if wantSummary && !raws.contains(where: { !safeTasks($0).isEmpty }) {
-            for c in chunks {
-                if !progress(0.97, "Prüfe Aufgaben …") { throw LlmError.cancelled }
-                raws.append(try model.complete(system: Prompts.SYSTEM, user: pyFormat(Prompts.TASKS_PROMPT, [extras, header, c]),
-                                               maxTokens: tasksMax, temperature: 0, grammar: tasksGrammar, progress: nil))
-            }
-        }
-
         let n = segments.count
         var summary = Summary()
         if wantSummary {
             summary = (try? ProtocolGenerator.parseSummary(raws[0], n)) ?? Summary()
             if !sections.isEmpty { summary = ProtocolGenerator.alignSections(summary, sections) }
         }
-        var tasks: [TaskItem] = []
-        for r in raws {
-            for var t in safeTasks(r) {
-                t.due = Dates.resolve(t.due, day)
-                if t.ref < 0 { t.ref = ProtocolGenerator.locateRef(t.text, segments) }
-                t.owner = ProtocolGenerator.resolveOwner(t.owner, t.ref, segments, nameOf, t.text)
-                // Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript: wird schon
-                // als offen geführt (wie generator.py und die Android-App)
-                if ProtocolGenerator.isCopiedOpenTask(t, openTasks, segments) { continue }
-                tasks.append(t)
+        let cross = ProtocolGenerator.crossLanguageRule(spoken) != nil
+        let owner: (TaskItem) -> String = { t in ProtocolGenerator.resolveOwner(t.owner, t.ref, segments, nameOf, t.text) }
+        // Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript: wird schon
+        // als offen geführt (wie generator.py und die Android-App)
+        let copied: (TaskItem) -> Bool = { t in ProtocolGenerator.isCopiedOpenTask(t, openTasks, segments) }
+        // Wie ProtocolGenerator.kt und generator.py: Beleg und Frist prüfen, inhaltsleere Aufgaben verwerfen, Zusagen und
+        // Aufträge im Transkript, die keine Aufgabe abdeckt, ohne weitere Modellrunde als Aufgabe ergänzen
+        let refined = ProtocolGenerator.nachbearbeiten(raws.flatMap { safeTasks($0) }, segments, day, cross: cross,
+                                                       owner: owner, copied: copied)
+        var tasks = refined.tasks
+        if !refined.pending && wantSummary && tasks.isEmpty {
+            // Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
+            let commitments = TranscriptRules.commitments(segments)
+            for c in chunks {
+                if !progress(0.97, "Prüfe Aufgaben …") { throw LlmError.cancelled }
+                let r = try model.complete(system: Prompts.SYSTEM, user: pyFormat(Prompts.TASKS_PROMPT, [extras, header, c]),
+                                           maxTokens: tasksMax, temperature: 0, grammar: tasksGrammar, progress: nil)
+                raws.append(r)
+                tasks += ProtocolGenerator.refineTasks(safeTasks(r), segments, commitments, day, cross: cross, owner: owner)
+                    .filter { !copied($0) }
             }
         }
         var doneKeys: [String: Int] = [:]
@@ -315,7 +317,7 @@ public final class ProtocolGenerator {
     // ---------------------------------------------------------------- Nachbearbeitung
 
     static let address = Re(#"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})"#)
-    static let generic = Re(#"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$"#, ignoreCase: true)
+    static let generic = Re(#"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|alle beteiligten|alle mitarbeitenden|das team|team|ich|sie|du|wir|er|ihr|-|n/?a|)$"#, ignoreCase: true)
 
     static let angesprochen = Re(#"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$"#)
     static let zusage = Re(#"\b(mache? ich|übernehme ich|erledige ich|kümmere mich|wird gemacht|verstanden)\b"#, ignoreCase: true)
@@ -547,7 +549,9 @@ public final class ProtocolGenerator {
         var out: [TaskItem] = []
         for t in arr {
             guard case .object = t else { continue }
-            let (text, ref) = splitRef(orEmpty(t["aufgabe"]), segmentCount)
+            let (raw, ref) = splitRef(orEmpty(t["aufgabe"]), segmentCount)
+            let bare = speakerPrefix.sub(raw) { _ in "" }
+            let text = bare.pslice(0, 1).uppercased() + bare.pslice(1)
             if text.isEmpty { continue }
             out.append(TaskItem(text: text, owner: normField(orEmpty(t["verantwortlich"])), due: normField(orEmpty(t["frist"])), ref: ref))
         }
@@ -687,5 +691,185 @@ extension ProtocolGenerator {
         let names = langs.map { GuestSummary.languageName($0) }
         if names.count == 1 { return pyFormat(Prompts.CROSS_LANGUAGE_RULE, [names[0]]) }
         return pyFormat(Prompts.CROSS_LANGUAGES_RULE, [names.dropLast().joined(separator: ", ") + " und " + names.last!])
+    }
+}
+
+// MARK: Aufgaben-Nachbearbeitung (wie ProtocolGenerator.kt und generator.nachbearbeiten am PC)
+
+extension ProtocolGenerator {
+    /// "Person 2: …", "Frau Kaiser: …" – Sprecherzeile aus dem Transkript übernommen
+    static let speakerPrefix = Re(#"^\s*(?:Person \d+|Sprecher(?:in)? \d+|(?:Frau|Herr)\s+(?:Dr\.\s+)?[A-ZÄÖÜ](?:[^\W\d_]|-){1,30})\s*:\s*"#)
+    static let topicSep = Re(#"\s[-–+]\s"#)
+    static let topicVerb = Re(#"(?:^|\s)[a-zäöüß][^\W\d_]+(?:en|ern|eln)\b"#)
+    static let topicVerbStart = Re(#"^[^\W\d_]+(?:en|ern|eln)\b"#)
+    /// Vergangenes ist keine Frist
+    static let pastDue = Re(#"\b(?:vorgestern|gestern|letzte[nrs]?\s+(?:woche|monat)|vergangene[nrs]?)\b"#, ignoreCase: true)
+
+    /// Stichpunkt statt Aufgabe ("Insulintherapie - Basalinsulin abends …"): Gliederungszeichen, kein Verb im Infinitiv
+    public static func topicLike(_ text: String) -> Bool {
+        topicSep.matches(text) && !topicVerb.matches(text) && !topicVerbStart.matches(text.pstrip)
+    }
+
+    /// Einzelne Wörter ("Verschiedenes"), Ablauf der Sitzung und Stichpunkte sind keine Aufgaben.
+    public static func keepTask(_ text: String) -> Bool {
+        text.pstrip.contains(" ") && !TranscriptRules.procedural(text) && !topicLike(text)
+    }
+
+    /// Beleg einer Aufgabe prüfen: fehlt er oder passt ein anderer Beitrag deutlich besser, den besseren nehmen; gibt es
+    /// eine passende Zusage, deren Beitrag.
+    public static func checkRef(_ taskText: String, _ ref: Int, _ segments: [Segment],
+                                _ commitments: [TranscriptRules.Commitment] = []) -> Int {
+        let ok = segments.indices.contains(ref)
+        let own = ok ? words(taskText).intersection(words(segments[ref].text)).count : 0
+        let best = locateRef(taskText, segments)
+        let bestScore = best >= 0 ? words(taskText).intersection(words(segments[best].text)).count : 0
+        var r: Int
+        if !ok { r = best }
+        else if own > 0 && bestScore < own + 2 { r = ref }     // Nachbarzeile vertauscht: ein anderer Beitrag passt deutlich besser
+        else { r = best >= 0 ? best : ref }
+        let w = words(taskText)
+        func shared(_ c: TranscriptRules.Commitment) -> Int {
+            let s = c.sentence.lowercased()
+            return w.filter { s.contains($0) }.count
+        }
+        if !commitments.contains(where: { $0.ref == r && shared($0) >= 1 }) {
+            var top: TranscriptRules.Commitment? = nil
+            for c in commitments where shared(c) >= 2 && (top == nil || shared(c) > shared(top!)) { top = c }
+            if let t = top {
+                r = t.ref
+            } else if !segments.indices.contains(r) {
+                // Ohne Beleg: genau eine Zusage mit einem gemeinsamen Wort
+                var one: [Int] = []
+                for c in commitments where shared(c) >= 1 && !one.contains(c.ref) { one.append(c.ref) }
+                if one.count == 1 { r = one[0] }
+            } else if let next = commitments.first(where: { $0.ref == r + 1 && shared($0) >= 1 }) {
+                // Beleg ist die Frage davor, der Auftrag folgt direkt danach
+                r = next.ref
+            }
+        }
+        return r
+    }
+
+    /// Der Satz eines Beitrags, der die meisten Wörter mit der Aufgabe teilt (sonst der ganze Beitrag).
+    static func sentenceFor(_ taskText: String, _ segText: String) -> String {
+        let sens = TranscriptRules.sentences(segText).filter { !$0.pstrip.isEmpty }
+        if sens.count <= 1 { return segText }
+        let w = words(taskText)
+        var best = sens[0], bestScore = -1
+        for s in sens {
+            let sc = words(s).intersection(w).count
+            if sc > bestScore { best = s; bestScore = sc }
+        }
+        return words(best).intersection(w).isEmpty ? segText : best
+    }
+
+    /// Frist eines deutschen Protokolls aus fremdsprachigem Transkript: Vergangenes und Leeres werden „offen“.
+    public static func crossLingualDue(_ due: String) -> String {
+        let d = due.pstrip
+        return d.isEmpty || pastDue.matches(d) ? "offen" : TranscriptRules.normalizeDue(d)
+    }
+
+    /// Frist einer Aufgabe: Angabe des Modells, wenn sie im Beleg (oder direkt davor/danach) vorkommt, sonst eine
+    /// eindeutige "bis …"-Angabe aus dem Beleg, sonst "offen". Zahlwörter werden zu Ziffern.
+    public static func checkDue(_ t0: TaskItem, _ segments: [Segment], _ meeting: Dates.Day) -> String {
+        var t = t0
+        if pastDue.matches(t.due) { t.due = "offen"; return checkDue(t, segments, meeting) }
+        guard segments.indices.contains(t.ref) else {
+            if t.due == "offen" || TranscriptRules.dueSupported(t.due, segments.map { $0.text }.joined(separator: " ")) {
+                return TranscriptRules.normalizeDue(t.due)
+            }
+            return "offen"
+        }
+        let seg = segments[t.ref]
+        let ctx = (t.ref - 1...t.ref + 1).filter { segments.indices.contains($0) }.map { segments[$0].text }.joined(separator: " ")
+        if t.due != "offen" && TranscriptRules.dueSupported(t.due, ctx) {
+            return TranscriptRules.normalizeDue(TranscriptRules.expandMonth(t.due, ctx))
+        }
+        let sentence = sentenceFor(t.text, seg.text)
+        // Kurze Antwort direkt danach ("Mache ich bis Mittwoch.")
+        var answer: Segment? = nil
+        if t.ref + 1 < segments.count {
+            let a = segments[t.ref + 1]
+            if a.speakerId != seg.speakerId && a.text.plen < 60 && TranscriptRules.isConfirmation(a.text) { answer = a }
+        }
+        // Zeitangaben ohne "bis" nur aus dem Teil, der die Aufgabe enthält ("…, bitte auf X achten")
+        let own = sentence.range(of: " bitte ", options: [.backwards, .literal]).map { String(sentence[$0.upperBound...]) } ?? sentence
+        if let d = TranscriptRules.deadlineFromRef(sentence, meeting) { return d }
+        if let d = TranscriptRules.deadlineFromRef(seg.text, meeting) { return d }
+        if let a = answer, let d = TranscriptRules.deadlineFromRef(a.text, meeting) { return d }
+        if let d = TranscriptRules.softDeadline(t.text.components(separatedBy: "(")[0]) { return d }
+        if let d = TranscriptRules.softDeadline(own) { return d }
+        if let a = answer, let d = TranscriptRules.softDeadline(a.text) { return d }
+        return TranscriptRules.eventDeadline(sentence) ?? "offen"
+    }
+
+    static let coverDate = Dates.Day(2000, 1, 3)!
+
+    /// Deckt die Aufgabe die Zusage ab? Beleg daneben und ein gemeinsames Wort, oder zwei gemeinsame Wörter.
+    public static func covers(_ t: TaskItem, _ c: TranscriptRules.Commitment, _ segments: [Segment]) -> Bool {
+        let sentence = c.sentence.lowercased()
+        // Auftrag mit eigener Frist, die die Aufgabe nicht trägt: nur bei deutlicher Übereinstimmung abgedeckt
+        let strict = t.due == "offen" && TranscriptRules.deadlineFromRef(c.sentence, coverDate) != nil
+        // Ausdrücklich jemand anderem zugewiesen ("Frau Albers übernimmt …"): eigene Aufgabe
+        if t.ref != c.ref, let who = TranscriptRules.assignee(c.sentence),
+           !t.owner.lowercased().contains((who.components(separatedBy: " ").last ?? who).lowercased()) { return false }
+        let shared = contentWords(t.text).filter { sentence.contains($0) }.count
+        return shared >= 2 || (!strict && shared >= 1 && t.ref >= c.ref - 1 && t.ref <= c.ref + 1)
+    }
+
+    /// Zusagen und Aufträge im Transkript, die keine Aufgabe abdeckt (kleine Modelle übersehen sie oft).
+    public static func pendingCommitments(_ tasks: [TaskItem], _ commitments: [TranscriptRules.Commitment],
+                                          _ segments: [Segment]) -> [TranscriptRules.Commitment] {
+        var out: [TranscriptRules.Commitment] = []
+        for c in commitments {
+            if tasks.contains(where: { covers($0, c, segments) }) { continue }
+            // Zusage als Antwort auf eine Bitte direkt davor: gehört zu dieser Bitte
+            if c.kind == .SELF && commitments.contains(where: { o in
+                o.kind == .REQUEST && o.ref == c.ref - 1 && segments[o.ref].speakerId != segments[c.ref].speakerId }) { continue }
+            if out.contains(where: { $0.ref == c.ref && $0.sentence == c.sentence }) { continue }
+            out.append(c)
+        }
+        return out
+    }
+
+    /// Offene Zusagen regelbasiert als Aufgabe formuliert (mindestens zwei Wörter).
+    public static func phrasedTasks(_ pending: [TranscriptRules.Commitment]) -> [TaskItem] {
+        pending.map { TaskItem(text: TranscriptRules.phraseTask($0.sentence), owner: "offen", due: "offen", ref: $0.ref) }
+            .filter { $0.text.components(separatedBy: " ").count >= 2 }
+    }
+
+    /// Beleg prüfen, Frist nur aus dem Gespräch, Datum auflösen, Verantwortliche (wie refine in ProtocolGenerator.kt).
+    public static func refineTasks(_ tasks: [TaskItem], _ segments: [Segment], _ commitments: [TranscriptRules.Commitment],
+                                   _ meeting: Dates.Day, cross: Bool = false, owner: ((TaskItem) -> String)? = nil) -> [TaskItem] {
+        tasks.map { t0 in
+            var t = t0
+            t.ref = checkRef(t.text, t.ref, segments, commitments)
+            // Fremdsprachiges Transkript: die deutsche Frist steht so nicht darin, die Angabe des Modells gilt
+            t.due = cross ? crossLingualDue(t.due) : checkDue(t, segments, meeting)
+            t.due = Dates.resolve(t.due, meeting)
+            if let o = owner { t.owner = o(t) }
+            return t
+        }
+    }
+
+    /// Regelbasierte Nachbearbeitung der Aufgaben des Sprachmodells (wie ProtocolGenerator.generate): inhaltsleere
+    /// Aufgaben verwerfen, Beleg und Frist prüfen, nur Erledigtes aussortieren, übersehene Zusagen als Aufgabe ergänzen.
+    /// Rückgabe: (Aufgaben, ob übersehene Zusagen gefunden wurden – dann entfällt das gezielte Nachfassen).
+    public static func nachbearbeiten(_ parsed: [TaskItem], _ segments: [Segment], _ meeting: Dates.Day, cross: Bool = false,
+                                      owner: ((TaskItem) -> String)? = nil,
+                                      copied: (TaskItem) -> Bool = { _ in false }) -> (tasks: [TaskItem], pending: Bool) {
+        let commitments = TranscriptRules.commitments(segments)
+        var tasks = refineTasks(parsed.filter { keepTask($0.text) }, segments, commitments, meeting, cross: cross, owner: owner)
+        // Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
+        tasks = tasks.filter { t in
+            !(segments.indices.contains(t.ref) && !commitments.contains(where: { $0.ref == t.ref })
+              && TranscriptRules.reportedDone(t.text, segments[t.ref].text))
+        }
+        tasks = tasks.filter { !copied($0) }
+        let pending = pendingCommitments(tasks, commitments, segments)
+        if !pending.isEmpty {
+            tasks += refineTasks(phrasedTasks(pending), segments, commitments, meeting, cross: cross, owner: owner)
+        }
+        return (tasks, !pending.isEmpty)
     }
 }
