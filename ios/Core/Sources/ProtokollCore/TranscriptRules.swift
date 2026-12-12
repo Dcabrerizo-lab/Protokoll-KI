@@ -201,7 +201,7 @@ public enum TranscriptRules {
         var out: String? = nil
         if let m = doneByMe.search(t) {
             let tail = g(m, 2).pstrip
-            let body = mustFirst.sub(g(m, 1).pstrip) { x in "\(g(x, 2)) \(g(x, 3)) \(g(x, 1)) \(g(x, 4))" }
+            let body = mustFirst.sub(g(m, 1).pstrip) { x in "\(g(x, 2)) \(g(x, 3)) \(g(x, 1).lowercased()) \(g(x, 4))" }
             out = body + (tail.isEmpty ? "" : " (\(tail))")
         }
         if out == nil, let m = modalQ.search(t) { out = g(m, 1) }
@@ -368,7 +368,8 @@ public enum TranscriptRules {
         return (reported.matches(s) || stateDone.matches(s)) && !selfCommit.matches(s) && !request.matches(s) && !pleaseDo.matches(s)
     }
 
-    static let proceduralRe = rx([#"^(?:"#, L, #"+\s+){0,3}?(?:eröffne"#, L, #"*|begrüße"#, L, #"*|schließe"#, L, #"*|beende"#, L, #"*)\s+(?:"#, L, #"+\s+){0,3}"#, #"(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|abend)\b"#].joined(), true)
+    static let proceduralRe = rx([#"^(?:"#, L, #"+\s+){0,3}?(?:eröffne"#, L, #"*|begrüße"#, L, #"*|schließe"#, L, #"*|beende"#, L, #"*)\s+(?:"#, L, #"+\s+){0,3}"#, #"(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|abend)\b|"#,
+        #"^(?:"#, L, #"+\s+){0,2}(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|abend)\s+(?:eröffne"#, L, #"*|begrüße"#, L, #"*|schließe"#, L, #"*|beende"#, L, #"*)$"#].joined(), true)
 
     /// Ablauf der Sitzung selbst ("Den Elternabend eröffnen") ist keine Aufgabe.
     public static func procedural(_ taskText: String) -> Bool { proceduralRe.matches(taskText.pstrip) }

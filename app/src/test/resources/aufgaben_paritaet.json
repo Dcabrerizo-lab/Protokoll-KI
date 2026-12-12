@@ -169,11 +169,6 @@
   "raw": "{\"aufgaben\": [{\"aufgabe\": \"Verschiedenes [3]\", \"verantwortlich\": \"offen\", \"frist\": \"offen\"}, {\"aufgabe\": \"Eröffnen der Sitzung [0]\", \"verantwortlich\": \"Person 1\", \"frist\": \"offen\"}, {\"aufgabe\": \"Sitzung eröffnen [0]\", \"verantwortlich\": \"Person 1\", \"frist\": \"offen\"}, {\"aufgabe\": \"Insulintherapie - Basalinsulin abends [1]\", \"verantwortlich\": \"offen\", \"frist\": \"offen\"}, {\"aufgabe\": \"Blutzucker messen [2]\", \"verantwortlich\": \"Person 2\", \"frist\": \"täglich\"}], \"erledigte_aufgaben\": [], \"sensible_daten\": []}",
   "out": [
    [
-    "Sitzung eröffnen",
-    "offen",
-    0
-   ],
-   [
     "Blutzucker messen",
     "täglich",
     2
@@ -307,7 +302,7 @@
     2
    ],
    [
-    "Der Antrag Muss noch unterschrieben werden",
+    "Der Antrag muss noch unterschrieben werden",
     "offen",
     3
    ]

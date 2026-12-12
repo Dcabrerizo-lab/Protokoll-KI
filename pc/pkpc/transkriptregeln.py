@@ -245,7 +245,7 @@ def phrase_task(sentence: str) -> str:
     m = DONE_BY_ME.search(t)
     if m:
         tail = m.group(2).strip()
-        body = MUST_FIRST.sub(lambda x: f"{x.group(2)} {x.group(3)} {x.group(1)} {x.group(4)}", m.group(1).strip())
+        body = MUST_FIRST.sub(lambda x: f"{x.group(2)} {x.group(3)} {x.group(1).lower()} {x.group(4)}", m.group(1).strip())
         out = body + (f" ({tail})" if tail else "")
     if out is None:
         m = MODAL_Q.search(t)
@@ -444,7 +444,10 @@ def reported_done(task_text: str, text: str) -> bool:
 
 PROCEDURAL = _rx(rf"^(?:{L}+\s+){{0,3}}?(?:eröffne{L}*|begrüße{L}*|schließe{L}*|beende{L}*)\s+(?:{L}+\s+){{0,3}}"
                         r"(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|teambesprechung|qualitätszirkel|"
-                        r"abend)\b", re.I)
+                        r"abend)\b|"
+                        # auch umgekehrt: „Den Elternabend eröffnen“, „Die Sitzung schließen“
+                        rf"^(?:{L}+\s+){{0,2}}(?:sitzung|besprechung|elternabend|versammlung|treffen|runde|"
+                        rf"teambesprechung|qualitätszirkel|abend)\s+(?:eröffne{L}*|begrüße{L}*|schließe{L}*|beende{L}*)$", re.I)
 
 
 def procedural(task_text: str) -> bool:
