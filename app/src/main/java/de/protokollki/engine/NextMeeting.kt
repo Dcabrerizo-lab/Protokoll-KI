@@ -22,20 +22,31 @@ object NextMeeting {
             "(?<![$L\\d_])(?:am|zum|für den|auf den)\\s+(?:(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\\s+" +
             "(?:den\\s+)?)?(?:(\\d{1,2})\\.\\s*($M)|($O)(?:en|e)\\s+($M))(?![$L\\d_])")
     private val ART_WORT = Regex("[$L]*$ART$")
+    // „Dann sprechen wir Frau Möller wieder … am einundzwanzigsten Dezember“, „Wir sehen uns am 3. Mai wieder“
+    private val WIEDER = Regex(
+        "(?<![$L\\d_])(?:(?:sprechen|sehen|treffen|besprechen|hören)\\s+wir\\s+(?:[^.?!]{0,40}?\\s)?(?:uns\\s+)?wieder" +
+            "|[Ww]ir\\s+(?:sehen|treffen)\\s+uns(?:\\s+wieder)?)(?![$L\\d_])[^.?!]{0,30}?" +
+            "(?<![$L\\d_])(?:am|zum)\\s+(?:(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\\s+" +
+            "(?:den\\s+)?)?(?:(\\d{1,2})\\.\\s*($M)|($O)(?:en|e)\\s+($M))(?![$L\\d_])")
 
     data class Termin(val label: String, val day: Int, val month: Int)
 
     /** Zuletzt genannte nächste Sitzung/Runde/Besprechung mit Datum, sonst null. */
     fun find(texts: List<String>): Termin? {
         var found: Termin? = null
-        for (t in texts) for (m in NAECHSTE.findAll(t)) {
-            val g = m.groupValues
-            val day = if (g[2].isNotEmpty()) g[2].toInt() else ORDINALE.indexOf(g[4].lowercase()) + 1
-            val month = MONATE.indexOf(g[3].ifEmpty { g[5] }) + 1
-            if (day !in 1..31) continue
-            val last = g[1].split(Regex("\\s+")).last().split("-").last()
-            val label = ART_WORT.find(last)?.value ?: "Sitzung"
-            found = Termin(label.replaceFirstChar { it.uppercase() }, day, month)
+        for (t in texts) {
+            val treffer = NAECHSTE.findAll(t).map { it to true } + WIEDER.findAll(t).map { it to false }
+            for ((m, naechste) in treffer.sortedBy { it.first.range.first }) {
+                val g = if (naechste) m.groupValues.drop(1) else m.groupValues
+                val day = if (g[1].isNotEmpty()) g[1].toInt() else ORDINALE.indexOf(g[3].lowercase()) + 1
+                val month = MONATE.indexOf(g[2].ifEmpty { g[4] }) + 1
+                if (day !in 1..31) continue
+                val label = if (naechste) {
+                    val last = m.groupValues[1].split(Regex("\\s+")).last().split("-").last()
+                    ART_WORT.find(last)?.value ?: "Sitzung"
+                } else "Besprechung"
+                found = Termin(label.replaceFirstChar { it.uppercase() }, day, month)
+            }
         }
         return found
     }

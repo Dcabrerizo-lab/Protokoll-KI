@@ -20,19 +20,29 @@ _NAECHSTE = re.compile(
     rf"(?<![^\W\d_])(?:am|zum|für den|auf den)\s+(?:(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\s+"
     rf"(?:den\s+)?)?(?:(\d{{1,2}})\.\s*({_M})|({_O})(?:en|e)\s+({_M}))(?![^\W\d_])")
 _ART_WORT = re.compile(rf"[^\W\d_]*{_ART}$")
+# „Dann sprechen wir Frau Möller wieder … am einundzwanzigsten Dezember“, „Wir sehen uns am 3. Mai wieder“
+# (Folgetermin ohne das Wort „nächste“; Vergleichsmessung 12.12.: Handy verlor den Termin in Besprechung Nr. 3)
+_WIEDER = re.compile(
+    rf"(?<![^\W\d_])(?:(?:sprechen|sehen|treffen|besprechen|hören)\s+wir\s+(?:[^.?!]{{0,40}}?\s)?(?:uns\s+)?wieder"
+    rf"|[Ww]ir\s+(?:sehen|treffen)\s+uns(?:\s+wieder)?)(?![^\W\d_])[^.?!]{{0,30}}?"
+    rf"(?<![^\W\d_])(?:am|zum)\s+(?:(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\s+"
+    rf"(?:den\s+)?)?(?:(\d{{1,2}})\.\s*({_M})|({_O})(?:en|e)\s+({_M}))(?![^\W\d_])")
 
 
 def naechster_termin(texts: list[str]) -> tuple[str, int, int] | None:
     """(Bezeichnung, Tag, Monat) der zuletzt genannten nächsten Sitzung/Runde/Besprechung mit Datum, sonst None."""
     found = None
     for t in texts:
-        for m in _NAECHSTE.finditer(t):
-            day = int(m.group(2)) if m.group(2) else ORDINALE.index(m.group(4).lower()) + 1
-            month = MONATE.index(m.group(3) or m.group(5)) + 1
+        treffer = [(m.start(), m, True) for m in _NAECHSTE.finditer(t)] + \
+                  [(m.start(), m, False) for m in _WIEDER.finditer(t)]
+        for _, m, naechste in sorted(treffer, key=lambda x: x[0]):
+            g = (lambda i: m.group(i + 1)) if naechste else m.group
+            day = int(g(1)) if g(1) else ORDINALE.index(g(3).lower()) + 1
+            month = MONATE.index(g(2) or g(4)) + 1
             if not 1 <= day <= 31:
                 continue
-            w = _ART_WORT.search(m.group(1).split()[-1].split("-")[-1])
-            label = (w.group(0) if w else "Sitzung")
+            w = _ART_WORT.search(m.group(1).split()[-1].split("-")[-1]) if naechste else None
+            label = (w.group(0) if w else "Sitzung") if naechste else "Besprechung"
             found = (label[:1].upper() + label[1:], day, month)
     return found
 

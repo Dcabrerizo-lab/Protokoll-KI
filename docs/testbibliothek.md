@@ -132,6 +132,7 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-26 | Datei vom Handy/PC mit verdrehten Feldern (Liste statt Zahl, null statt Objekt): Absturz mit technischer Meldung, am PC blieb die entpackte Tonspur als Rest in der Ablage | PC, Hausserver, Android | `test_fuzz_paket_vom_handy`, `PcPackageFuzzTest` |
 | P2026-12-27 | Hausserver: Liste statt Objekt, „logRetentionDays“: null, „base“: [] → „Interner Fehler“ (500); Länge −1 → Anfrage hing | Hausserver | `test_fuzz_anfragen_an_den_hausserver` |
 | P2026-12-28 | Fußzeile im Protokoll „vollständig offline auf diesem Gerät verarbeitet“ stimmte nicht bei Hausserver/Team | Android, PC | `test_golden.py`, `vertriebsreife_check.py` |
+| P2026-12-29 | Folgetermin ohne das Wort „nächste“ („Dann sprechen wir Frau Möller wieder … am einundzwanzigsten Dezember“) fehlte im Protokoll (Vergleichsmessung Nr. 3, Handy) | Android, PC, iPhone | `test_termin.py`, `NextMeetingTest`, `NextMeetingTests` |
 | P2026-12-25 | iPhone und PC hatten die Aufgaben-Nachbearbeitung der Android-App nicht (Zusagen, Fristen, Sprecherpräfix, Ein-Wort-Aufgaben) | PC, iPhone | `test_aufgaben.py`, `TaskRulesParityTest`, `testTaskRules` (Fälle: `aufgaben_paritaet.json`) |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt

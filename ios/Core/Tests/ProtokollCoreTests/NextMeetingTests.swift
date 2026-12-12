@@ -13,4 +13,15 @@ final class NextMeetingTests: XCTestCase {
         var s2 = s; s2.overview = "Nächste Sitzung am 14.12.2026."
         XCTAssertEqual(NextMeeting.complete(s2, t), s2)
     }
+
+    func testFolgeterminOhneNaechste() {
+        XCTAssertEqual(NextMeeting.find(["Dann sprechen wir Frau Möller wieder in zwei Wochen am einundzwanzigsten Dezember."]),
+                       .init(label: "Besprechung", day: 21, month: 12))
+        XCTAssertEqual(NextMeeting.find(["Wir sehen uns am 3. Mai wieder."]), .init(label: "Besprechung", day: 3, month: 5))
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns wieder am Dienstag, den 9. Juni."]), .init(label: "Besprechung", day: 9, month: 6))
+        XCTAssertEqual(NextMeeting.find(["Die nächste Sitzung ist am 2. Mai.", "Dann sehen wir uns wieder am 9. Mai."]),
+                       .init(label: "Besprechung", day: 9, month: 5))
+        XCTAssertNil(NextMeeting.find(["Wir sehen uns morgen wieder."]))
+        XCTAssertNil(NextMeeting.find(["Das sehen wir am 3. Mai."]))
+    }
 }
