@@ -81,7 +81,10 @@ object PcTransfer {
     fun suggestedName(m: Meeting): String = sanitizeFileName(m.title) + PcPackage.EXT
 
     /** Ergebnis von [backupAll]/[restoreAll]: geschafft, fehlgeschlagen (z. B. gerade in Arbeit). */
-    data class BulkResult(val ok: Int, val failed: Int)
+    data class BulkResult(val ok: Int, val failed: Int, val settings: Boolean = false)
+
+    /** Fortschritt von „Alles sichern“/„Sicherung übernehmen“ (null = nichts läuft), übersteht Drehen (P2026-12-57) */
+    val bulkProgress = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /**
      * Handywechsel (P2026-12-48): Die App ist von Cloud-Sicherung und Geräteumzug ausgeschlossen. Daher hier alle
@@ -138,13 +141,14 @@ object PcTransfer {
             }
             var ok = 0
             var failed = 0
+            var settingsDone = false
             settings?.let { u ->
                 // Ordner/Vorlagen zuerst, damit die Besprechungen ihre Ordner finden
                 val done = runCatching {
                     val text = resolver.openInputStream(u)!!.use { it.readBytes().toString(Charsets.UTF_8) }
                     DeviceBackup.import(context, org.json.JSONObject(text))
                 }.onFailure { Log.w("PcTransfer", "Einstellungen übernehmen", it) }.isSuccess
-                if (!done) failed++
+                if (!done) failed++ else settingsDone = true
             }
             files.forEachIndexed { i, f ->
                 onProgress(i, files.size)
@@ -152,7 +156,7 @@ object PcTransfer {
                 else failed++
             }
             onProgress(files.size, files.size)
-            BulkResult(ok, failed)
+            BulkResult(ok, failed, settingsDone)
         }
 
     fun share(context: Context, file: File, m: Meeting) =
