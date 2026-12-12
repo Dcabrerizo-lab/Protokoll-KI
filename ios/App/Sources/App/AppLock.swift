@@ -13,6 +13,14 @@ final class AppLock: ObservableObject {
 
     func lock() { locked = true; needsPrompt = true }
 
+    /// Alles schließen, was über der Hauptansicht liegt (Blätter, Teilen-Menü, Dialoge)
+    static func dismissPresented() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for w in ws.windows { w.rootViewController?.dismiss(animated: false) }
+        }
+    }
+
     /// Sperre gerade eingeschaltet: nicht sofort aussperren, erst beim nächsten Verlassen der App
     func enabledNow() { locked = false; needsPrompt = false; error = nil }
 

@@ -166,6 +166,8 @@ final class MeetingStore: ObservableObject {
         let dir = AppPaths.meeting(id)
         // Inhalt überschreiben ist auf Flash nicht verlässlich; Dateischutz + Löschen entfernt den Schlüssel
         try? FileManager.default.removeItem(at: dir)
+        // zum Teilen erzeugte Kopien (PDF, Text) mit löschen
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("export", isDirectory: true))
     }
 
     /// Löschfrist: Aufnahmen fertig ausgewerteter Besprechungen nach der eingestellten Zahl von Tagen entfernen

@@ -109,15 +109,26 @@ public enum Dates {
     static let reNextWeek = Re("^(bis )?(zur |in der )?nächste[nr]? woche$")
     static let reWeekday: [(Re, Int)] = weekdays.map { (Re("\\b\($0.0)\\b"), $0.1) }
 
+    /// Zahl aus Ziffern beliebiger Schrift („15“, „١٥“): \\d des Musters trifft auch solche, Int() läse sie nicht
+    /// (früher Absturz bei jedem App-Start, weil die Besprechung in der Warteschlange blieb).
+    static func num(_ s: String?) -> Int? {
+        guard let s, !s.isEmpty, s.count <= 9 else { return nil }
+        var v = 0
+        for c in s {
+            guard let n = c.wholeNumberValue, (0...9).contains(n) else { return nil }
+            v = v * 10 + n
+        }
+        return v
+    }
+
     public static func parse(_ raw: String, _ d: Day) -> Day? {
         let t = reWS.sub(rePunct.sub(raw.lowercased(), " "), " ").pstrip
         if t.isEmpty || t == "offen" { return nil }
-        if let m = reNumeric.search(t) {
-            let day = Int(m.group(1)!)!, mon = Int(m.group(2)!)!
+        if let m = reNumeric.search(t), let day = num(m.group(1)), let mon = num(m.group(2)) {
             if (1...12).contains(mon), (1...31).contains(day) {
                 var y: Int
                 if let g3 = m.group(3) {
-                    y = Int(g3)!
+                    y = num(g3) ?? yearFor(mon, day, d)
                     if y < 100 { y += 2000 }
                 } else {
                     y = yearFor(mon, day, d)
@@ -125,9 +136,9 @@ public enum Dates {
                 return Day(y, mon, day)
             }
         }
-        if let m = reDayMonth.search(t) {
-            let day = Int(m.group(1)!)!, mon = month(m.group(2)!)
-            let y = m.group(3).flatMap { Int($0) } ?? yearFor(mon, day, d)
+        if let m = reDayMonth.search(t), let day = num(m.group(1)) {
+            let mon = month(m.group(2)!)
+            let y = m.group(3).flatMap { num($0) } ?? yearFor(mon, day, d)
             return Day(y, mon, day)
         }
         if let m = rePart.search(t) {

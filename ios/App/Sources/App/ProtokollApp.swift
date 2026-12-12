@@ -56,7 +56,12 @@ struct ProtokollApp: App {
                 store.applyRetention()
                 if store.settings.appLock && !DemoMode.active { lock.unlockIfNeeded() }
             case .background:
-                if store.settings.appLock { lock.lock() }
+                if store.settings.appLock {
+                    lock.lock()
+                    // Offene Blätter (Teilen, Bearbeiten) liegen über der Sperre: schließen, sonst blieben sie nach
+                    // der Rückkehr sichtbar und bedienbar
+                    AppLock.dismissPresented()
+                }
                 teams.stopForegroundSync()
                 if store.settings.teamInbox && !teams.teams.isEmpty { TeamStore.scheduleRefresh() }
             default: break
