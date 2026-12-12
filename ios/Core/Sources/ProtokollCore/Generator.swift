@@ -390,7 +390,7 @@ public final class ProtocolGenerator {
     /// Selbstverpflichtung, Bitte an das Gegenüber), nicht aus der ersten Anrede im Beitrag
     public static func resolveOwner(_ owner0: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String, _ taskText: String = "") -> String {
         let o = ichErsetzen(owner0.pstrip, ref, segments, nameOf)
-        let known: (Int) -> String? = { k in let n = nameOf(k); return n.isEmpty || labelRe.matches(n) ? nil : n }
+        func known(_ k: Int) -> String? { let n = nameOf(k); return n.isEmpty || labelRe.matches(n) ? nil : n }
         if !generic.matches(o.pstrip) {
             // Belegsatz weist ausdrücklich jemand anderem zu: der Beleg gewinnt
             if let e = TranscriptRules.explicitOwner(ref, segments, known, taskText), e.lowercased() != o.lowercased(),
