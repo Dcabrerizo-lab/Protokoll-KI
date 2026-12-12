@@ -150,7 +150,8 @@ def test_pdfa_many_pages():
     start = s.index("stream\n", i) + 7
     content = zlib.decompress(s[start:start + ln].encode("latin-1")).decode("latin-1")
     ttf = pdfa.Ttf(font)
-    back = {g: chr(u) for u, g in ttf.cmap.items()}
+    # mehrere Zeichen auf derselben Glyphe (Windows-Schriften: Leerzeichen/geschütztes Leerzeichen): kleinstes gilt
+    back = {g: chr(u) for u, g in sorted(ttf.cmap.items(), reverse=True)}
     last = bytes.fromhex(re.findall(r"<([0-9A-F]+)> Tj", content)[-1])
     assert "Seite 1 von" in "".join(back[int.from_bytes(last[i:i + 2], "big")] for i in range(0, len(last), 2))
 

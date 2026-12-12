@@ -455,7 +455,7 @@ def fx_align() -> dict:
                             "mit vielen Worten", 16000 * 10), ("ok", 100)]
                           # P2026-12-32: dieselben Fälle wie „halluzination“ in regression_paritaet.json
                           + [(c["text"], c["n"]) for c in json.loads((ROOT / "app/src/test/resources/"
-                                                                       "regression_paritaet.json").read_text())["halluzination"]]],
+                                                                       "regression_paritaet.json").read_text("utf-8"))["halluzination"]]],
     }
 
 
