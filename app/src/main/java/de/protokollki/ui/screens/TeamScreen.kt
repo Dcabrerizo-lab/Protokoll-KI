@@ -308,7 +308,13 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
                     }
                 }
                 "Postfach" -> InboxTab(s, Modifier.weight(1f), canEdit)
-                else -> MembersTab(s, canEdit, onLeave = { TeamRepository.leave(tid); onBack() })
+                else -> MembersTab(s, canEdit, onLeave = {
+                    scope.launch {
+                        runCatching { TeamRepository.leave(tid) }
+                            .onSuccess { onBack() }
+                            .onFailure { android.widget.Toast.makeText(context, it.message ?: tr("Team verlassen fehlgeschlagen"), android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                })
             }
         }
     }

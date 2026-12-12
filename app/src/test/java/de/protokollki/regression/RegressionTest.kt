@@ -198,4 +198,21 @@ class RegressionTest {
             assertEquals(c.getString("name"), want, t?.let { listOf(it.day, it.month) })
         }
     }
+
+    // P2026-12-56: teams.json.defekt-… (enthält Schlüssel) blieb für immer liegen → nach 30 Tagen bzw. bei erneutem Beitritt weg
+    @Test
+    fun p2026_12_56_defekte_teamdatei_wird_geloescht() {
+        val dir = kotlin.io.path.createTempDirectory("teams").toFile()
+        val now = 1_800_000_000_000L
+        val alt = java.io.File(dir, "teams.json.defekt-${now - 31L * 24 * 3600 * 1000}").apply { writeText("x") }
+        val neu = java.io.File(dir, "teams.json.defekt-${now - 24L * 3600 * 1000}").apply { writeText("x") }
+        val teams = java.io.File(dir, "teams.json").apply { writeText("[]") }
+        de.protokollki.team.TeamRepository.dropDamaged(30L * 24 * 3600 * 1000, dir, now)
+        assertFalse(alt.exists())
+        assertTrue(neu.exists() && teams.exists())
+        de.protokollki.team.TeamRepository.dropDamaged(0L, dir, now)
+        assertFalse(neu.exists())
+        assertTrue(teams.exists())
+        dir.deleteRecursively()
+    }
 }
