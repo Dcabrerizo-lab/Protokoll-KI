@@ -608,13 +608,15 @@ object TextCleanup {
     // „Musiktherapie“ oder „Das Copyright der Fotos …“ ganz aus dem Transkript.
     private val hallucinations = listOf(
         "vielen dank fürs zuschauen", "vielen dank für's zuschauen", "danke fürs zuschauen",
-        "amara.org", "untertitel im auftrag", "untertitel von", "untertitel der amara",
-        "untertitelung im auftrag", "untertitelung des", "abonniert den kanal", "kanal abonnieren", "♪",
+        "amara.org", "untertitel im auftrag", "untertitel der amara",
+        "untertitelung im auftrag", "abonniert den kanal", "kanal abonnieren", "♪",
         "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд",
         "napisy stworzone", "napisy wykonane", "اشتركوا في القناة", "ترجمة نانسي",
     )
     private val halluWords = setOf("untertitel", "untertitelung", "musik", "copyright", "ard", "zdf", "wdr", "swr",
         "ndr", "mdr", "rbb")
+    // nur am Anfang eines kurzen Abschnitts (≤ 6 Wörter), P2026-12-54
+    private val halluStart = listOf("untertitel von ", "untertitelung des ", "untertitelung von ")
     private val halluFill = halluWords + setOf("bis", "zum", "nächsten", "mal", "im", "auftrag", "des", "der", "und",
         "von", "vielen", "dank", "danke")
 
@@ -634,14 +636,16 @@ object TextCleanup {
         val t = text.lowercase()
         val seconds = nSamples / 16000f
         if (hallucinations.any { t.contains(it) } && (t.length < 80 || seconds < 4f)) return true
+        val ws = t.split(" ").filter { it.isNotBlank() }
+        if (halluStart.any { t.trim().startsWith(it) } && ws.size <= 6) return true
         val toks = words(t)
+        // nur wenn sonst nichts im Abschnitt steht: „Musik machen.“ bleibt (P2026-12-54)
         if (toks.any { it in halluWords } || t.contains("bis zum nächsten mal")) {
             val rest = toks.filter { it !in halluFill && !it.all(Char::isDigit) }
-            if (rest.isEmpty() || (seconds < 2f && rest.size <= 1)) return true
+            if (rest.isEmpty()) return true
         }
         // Endlos-Wiederholungen ("ja ja ja ja ...")
-        val words = t.split(" ").filter { it.isNotBlank() }
-        if (words.size >= 8 && words.toSet().size <= 2) return true
+        if (ws.size >= 8 && ws.toSet().size <= 2) return true
         return false
     }
 }

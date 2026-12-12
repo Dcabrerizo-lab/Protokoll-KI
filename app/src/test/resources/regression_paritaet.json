@@ -354,6 +354,48 @@
    "text": "ja ja ja ja ja ja ja ja",
    "n": 16000,
    "out": true
+  },
+  {
+   "name": "P2026-12-54 echter Satz bleibt: Die Untertitel von dem Schulungsfilm fehlen noch.",
+   "text": "Die Untertitel von dem Schulungsfilm fehlen noch.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-54 echter Satz bleibt: Die Untertitelung des Videos übernimmt Frau Kern.",
+   "text": "Die Untertitelung des Videos übernimmt Frau Kern.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-54 echter Satz bleibt: Musik machen.",
+   "text": "Musik machen.",
+   "n": 16000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-54 echter Satz bleibt: Copyright klären.",
+   "text": "Copyright klären.",
+   "n": 16000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-54 Floskel weg: Untertitel von Stephanie Geiges",
+   "text": "Untertitel von Stephanie Geiges",
+   "n": 32000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-54 Floskel weg: Untertitelung des ZDF, 2020",
+   "text": "Untertitelung des ZDF, 2020",
+   "n": 32000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-54 Floskel weg: Musik.",
+   "text": "Musik.",
+   "n": 8000,
+   "out": true
   }
  ],
  "termin": [

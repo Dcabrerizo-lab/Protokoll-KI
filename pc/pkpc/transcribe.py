@@ -789,13 +789,16 @@ def transcribe(samples: np.ndarray, chunks: list[Turn], whisper_prefix: str, lan
 #   (fast) nichts enthält. Vorher flogen „Herr Gerhard ist krank.“ (ard), „Musiktherapie“ oder
 #   „Das Copyright der Fotos …“ ganz aus dem Transkript. Gleiche Regel in TextCleanup (Kotlin) und Align (Swift).
 _HALLUCINATIONS = ["vielen dank fürs zuschauen", "vielen dank für's zuschauen", "danke fürs zuschauen",
-                   "amara.org", "untertitel im auftrag", "untertitel von", "untertitel der amara",
-                   "untertitelung im auftrag", "untertitelung des", "abonniert den kanal", "kanal abonnieren",
+                   "amara.org", "untertitel im auftrag", "untertitel der amara",
+                   "untertitelung im auftrag", "abonniert den kanal", "kanal abonnieren",
                    "♪",
                    # Untertitel-Floskeln anderer Sprachen (wie TextCleanup in der App)
                    "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд",
                    "napisy stworzone", "napisy wykonane", "اشتركوا في القناة", "ترجمة نانسي"]
 _HALLU_WORDS = {"untertitel", "untertitelung", "musik", "copyright", "ard", "zdf", "wdr", "swr", "ndr", "mdr", "rbb"}
+# Nur am Anfang eines kurzen Abschnitts (≤ 6 Wörter): „Untertitel von Stephanie Geiges“ ja, „Die Untertitelung des
+# Videos übernimmt Frau Kern.“ nein (P2026-12-54)
+_HALLU_START = ("untertitel von ", "untertitelung des ", "untertitelung von ")
 _HALLU_FILL = _HALLU_WORDS | {"bis", "zum", "nächsten", "mal", "im", "auftrag", "des", "der", "und", "von",
                               "vielen", "dank", "danke"}
 
@@ -815,10 +818,13 @@ def is_hallucination(text: str, n_samples: int) -> bool:
     seconds = n_samples / RATE
     if any(h in t for h in _HALLUCINATIONS) and (len(t) < 80 or seconds < 4):
         return True
+    words = [w for w in t.split(" ") if w.strip()]
+    if t.strip().startswith(_HALLU_START) and len(words) <= 6:
+        return True
     toks = _words(t)
+    # nur wenn sonst nichts im Abschnitt steht: „Musik machen.“ oder „Copyright klären.“ bleiben (P2026-12-54)
     if any(w in _HALLU_WORDS for w in toks) or "bis zum nächsten mal" in t:
         rest = [w for w in toks if w not in _HALLU_FILL and not w.isdigit()]
-        if not rest or (seconds < 2 and len(rest) <= 1):
+        if not rest:
             return True
-    words = [w for w in t.split(" ") if w.strip()]
     return len(words) >= 8 and len(set(words)) <= 2
