@@ -16,13 +16,19 @@ final class RegressionTests: XCTestCase {
 
     // P2026-12-17: App während der Aufnahme beendet – Tondatei galt als leer (Längen im Kopf standen auf 0)
     func testP17AufnahmeNachAbsturzWirdGerettet() throws {
-        func le(_ v: UInt32) -> [UInt8] { [UInt8(v & 0xff), UInt8((v >> 8) & 0xff), UInt8((v >> 16) & 0xff), UInt8((v >> 24) & 0xff)] }
-        var b: [UInt8] = Array("RIFF".utf8) + le(0) + Array("WAVE".utf8)
-        b += Array("fmt ".utf8) + le(16) + [1, 0, 1, 0] + le(16000) + le(32000) + [2, 0, 16, 0]
-        b += Array("FLLR".utf8) + le(6) + [0, 0, 0, 0, 0, 0]          // Füllblock wie von iOS geschrieben
-        b += Array("data".utf8) + le(0)
+        func le(_ v: UInt32) -> [UInt8] {
+            let a = UInt8(v & 0xff), b2 = UInt8((v >> 8) & 0xff), c = UInt8((v >> 16) & 0xff), d = UInt8((v >> 24) & 0xff)
+            return [a, b2, c, d]
+        }
+        var b: [UInt8] = []
+        func add(_ x: [UInt8]) { b.append(contentsOf: x) }
+        func tag(_ t: String) { b.append(contentsOf: Array(t.utf8)) }
+        tag("RIFF"); add(le(0)); tag("WAVE")
+        tag("fmt "); add(le(16)); add([1, 0, 1, 0]); add(le(16000)); add(le(32000)); add([2, 0, 16, 0])
+        tag("FLLR"); add(le(6)); add([0, 0, 0, 0, 0, 0])               // Füllblock wie von iOS geschrieben
+        tag("data"); add(le(0))
         let dataAt = b.count
-        b += [UInt8](repeating: 7, count: 1000)
+        add([UInt8](repeating: 7, count: 1000))
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("pk-wavrepair-\(UUID().uuidString).wav")
         try Data(b).write(to: u)
         defer { try? FileManager.default.removeItem(at: u) }
