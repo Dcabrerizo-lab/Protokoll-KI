@@ -19,7 +19,7 @@ PK_LLAMA_SERVER=$PWD/build/llama/llama-server python -m pkpc.hausserver --port 8
 
 Beim ersten Start lädt der Server einmalig die Modelle (Paket nach Arbeitsspeicher: ab 60 GB
 „haus-gross“, ab 28 GB „haus-mittel“; erzwingen mit `PK_MODEL_SET`). Danach braucht er kein Internet.
-Die Konsole zeigt die Adresse der Verwaltungsseite mit Schlüssel und den Kopplungscode.
+Die Konsole zeigt beim ersten Start die Adresse der Verwaltungsseite mit Schlüssel und den Kopplungscode. Beim Öffnen tauscht der Browser den Schlüssel gegen ein Sitzungs-Cookie (er bleibt nicht im Verlauf). Später zeigt die Konsole nur die Adresse; den Schlüssel auf der Anmeldeseite eingeben (er steht in `hausserver.json`, Eintrag `adminKey`).
 
 ## Schnittstelle
 

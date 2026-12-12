@@ -303,3 +303,34 @@ def test_p42_folgetermin_nicht_bei_anderem_anlass(case):
     from pkpc.termin import naechster_termin
     t = naechster_termin([case["text"]])
     assert (list(t[1:]) if t else None) == case["out"]
+
+
+def test_p43_pc_oberflaeche_lehnt_kaputte_laenge_ab(tmp_path, monkeypatch):
+    """P2026-12-43: negative Content-Length ließ die Anfrage am PC hängen (Lesen bis Verbindungsende), riesige Länge
+    füllte den Speicher, eine JSON-Liste endete im Handler. Jetzt sofort 400."""
+    import socket
+    from pkpc import server
+    monkeypatch.setattr(server, "app_data", lambda: tmp_path)
+
+    class _App:
+        token = "geheim"
+    srv = server.serve(_App(), 0)
+    port = srv.server_address[1]
+
+    def post(length: str, body: bytes = b"") -> bytes:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+            s.sendall(b"POST /api/dismiss HTTP/1.1\r\nHost: x\r\nX-Token: geheim\r\nContent-Length: " + length.encode()
+                      + b"\r\nConnection: close\r\n\r\n" + body)
+            data = b""
+            while True:
+                chunk = s.recv(4096)
+                if not chunk:
+                    return data
+                data += chunk
+    try:
+        assert b" 400 " in post("-1").split(b"\r\n")[0]
+        assert b" 400 " in post(str(1 << 30)).split(b"\r\n")[0]
+        assert b" 400 " in post("2", b"[]").split(b"\r\n")[0]
+    finally:
+        srv.shutdown()
+        srv.server_close()
