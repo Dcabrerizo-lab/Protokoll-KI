@@ -153,7 +153,7 @@ svg{flex:none}
 .consent{background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:12px 14px;font-size:13.5px;margin:12px 0}
 .onlinecard{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#EEF0FF,#F7F3FF);border:1px solid #CFCBFF;border-radius:var(--radius);padding:16px 18px;margin:0 0 16px}
 .onlinecard .grow{flex:1;min-width:0}
-@media (max-width:860px){.app{grid-template-columns:1fr}aside{display:none}.ways{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+@media (max-width:860px){.app{grid-template-columns:1fr}aside{max-height:42vh;overflow:auto;border-right:0;border-bottom:1px solid var(--line,#E5E7EB)}.ways{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -965,15 +965,16 @@ function tasksHtml(m) {
 }
 
 // Laufzeiten der Schritte (gemessen in core.Processor) über dem Transkript
-function fmtDur(sec) { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} min` : `${sec} s`; }
+// Laufzeit der Auswertung (eigener Name: überschrieb vorher fmtDur der Liste samt englischer Fassung, L2)
+function fmtRun(sec) { sec = Math.round(sec || 0); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} min` : `${sec} s`; }
 function timingHtml(m) {
   const t = m.timing || {};
   if (t.erkennung == null) return "";
-  const parts = [`Mitschreiben ${fmtDur(t.erkennung)}`];
+  const parts = [`Mitschreiben ${fmtRun(t.erkennung)}`];
   const f = t.fach;
-  if (f && !f.fehler) parts.push(`Fachbegriffe prüfen ${fmtDur(t.fachbegriffe)} (${f.geprueft} von ${f.saetze} Sätzen geprüft, ${f.verbessert} verbessert)`);
-  if (t.protokoll != null) parts.push(`Protokoll ${fmtDur(t.protokoll)}`);
-  return `<p class="muted" id="timing" style="font-size:12px;margin-top:14px">Laufzeit: ${parts.join(" · ")}${t.audio ? ` · Aufnahme ${fmtDur(t.audio)}` : ""}</p>`;
+  if (f && !f.fehler) parts.push(`Fachbegriffe prüfen ${fmtRun(t.fachbegriffe)} (${f.geprueft} von ${f.saetze} Sätzen geprüft, ${f.verbessert} verbessert)`);
+  if (t.protokoll != null) parts.push(`Protokoll ${fmtRun(t.protokoll)}`);
+  return `<p class="muted" id="timing" style="font-size:12px;margin-top:14px">Laufzeit: ${parts.join(" · ")}${t.audio ? ` · Aufnahme ${fmtRun(t.audio)}` : ""}</p>`;
 }
 function transcriptHtml(m) {
   if (!(m.segments || []).length) return `<div class="empty">Kein Transkript vorhanden.</div>` + notesHtml(m);

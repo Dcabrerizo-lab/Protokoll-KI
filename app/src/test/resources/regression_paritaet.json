@@ -1,5 +1,5 @@
 {
- "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug/halluzination auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
+ "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug/halluzination/termin auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
  "schwaerzen": [
   {
    "name": "P2026-12-07 ß trifft ss",
@@ -330,6 +330,58 @@
    "text": "ja ja ja ja ja ja ja ja",
    "n": 16000,
    "out": true
+  }
+ ],
+ "termin": [
+  {
+   "name": "P2026-12-42 Wir treffen uns am 24. Dezember zur Weihnachtsfeier der Bewohner.",
+   "text": "Wir treffen uns am 24. Dezember zur Weihnachtsfeier der Bewohner.",
+   "out": null
+  },
+  {
+   "name": "P2026-12-42 Wir treffen uns zum Grillfest am 5. Juli.",
+   "text": "Wir treffen uns zum Grillfest am 5. Juli.",
+   "out": null
+  },
+  {
+   "name": "P2026-12-42 Wir treffen uns am 14. Januar zur nächsten Teamsitzung.",
+   "text": "Wir treffen uns am 14. Januar zur nächsten Teamsitzung.",
+   "out": [
+    14,
+    1
+   ]
+  },
+  {
+   "name": "P2026-12-42 Wir treffen uns am 2. Februar zum Elterngespräch.",
+   "text": "Wir treffen uns am 2. Februar zum Elterngespräch.",
+   "out": [
+    2,
+    2
+   ]
+  },
+  {
+   "name": "P2026-12-42 Wir sehen uns am 3. Mai wieder.",
+   "text": "Wir sehen uns am 3. Mai wieder.",
+   "out": [
+    3,
+    5
+   ]
+  },
+  {
+   "name": "P2026-12-42 Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder.",
+   "text": "Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder.",
+   "out": [
+    24,
+    12
+   ]
+  },
+  {
+   "name": "P2026-12-42 Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder.",
+   "text": "Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder.",
+   "out": [
+    9,
+    3
+   ]
   }
  ]
 }

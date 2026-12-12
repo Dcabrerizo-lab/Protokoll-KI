@@ -29,6 +29,27 @@ object NextMeeting {
             "(?<![$L\\d_])(?:am|zum)\\s+(?:(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag),?\\s+" +
             "(?:den\\s+)?)?(?:(\\d{1,2})\\.\\s*($M)|($O)(?:en|e)\\s+($M))(?![$L\\d_])")
 
+    private val WOCHENTAGE = setOf("montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag")
+    private val ANLASS = Regex("(?<![$L\\d_])(?:zur|zum|zu\\s+unserer|zu\\s+unserem)\\s+([$L]+)", RegexOption.IGNORE_CASE)
+    private val TREFFEN_WORT = Regex("(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite)$")
+    private val SATZENDE = Regex("(?<!\\d)[.?!](?=\\s|$)")         // nicht der Punkt in „24. Dezember“
+    private val WIEDER_WORT = Regex("(?<![$L\\d_])wieder(?![$L\\d_])", RegexOption.IGNORE_CASE)
+
+    /** „Wir treffen uns am 24. Dezember zur Weihnachtsfeier“: anderer Anlass (P2026-12-42, wie termin.anderer_anlass) */
+    internal fun andererAnlass(text: String, pos: Int): Boolean {
+        val ends = SATZENDE.findAll(text).map { it.range.last + 1 }.toList()
+        val a = ends.filter { it <= pos }.maxOrNull() ?: 0
+        val e = ends.filter { it > pos }.minOrNull() ?: text.length
+        val satz = text.substring(a, e)
+        if (WIEDER_WORT.containsMatchIn(satz)) return false
+        for (m in ANLASS.findAll(satz)) {
+            val w = m.groupValues[1].lowercase()
+            if (TREFFEN_WORT.containsMatchIn(w) || w in WOCHENTAGE || w.startsWith("nächst") || ORDINALE.any { w.startsWith(it) }) continue
+            return true
+        }
+        return false
+    }
+
     data class Termin(val label: String, val day: Int, val month: Int)
 
     /** Zuletzt genannte nächste Sitzung/Runde/Besprechung mit Datum, sonst null. */
@@ -37,6 +58,7 @@ object NextMeeting {
         for (t in texts) {
             val treffer = NAECHSTE.findAll(t).map { it to true } + WIEDER.findAll(t).map { it to false }
             for ((m, naechste) in treffer.sortedBy { it.first.range.first }) {
+                if (!naechste && andererAnlass(t, m.range.first)) continue
                 val g = if (naechste) m.groupValues.drop(1) else m.groupValues
                 val day = if (g[1].isNotEmpty()) g[1].toInt() else ORDINALE.indexOf(g[3].lowercase()) + 1
                 val month = MONATE.indexOf(g[2].ifEmpty { g[4] }) + 1

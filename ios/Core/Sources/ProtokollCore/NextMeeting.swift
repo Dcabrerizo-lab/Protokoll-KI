@@ -29,6 +29,29 @@ public enum NextMeeting {
                   + "(?:den\\s+)?)?(?:(\\d{1,2})\\.\\s*(\(m))|(\(o))(?:en|e)\\s+(\(m)))(?![\\p{L}\\d_])")
     }()
 
+    static let wochentage: Set<String> = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"]
+    static let anlass = Re("(?<![\\p{L}\\d_])(?:zur|zum|zu\\s+unserer|zu\\s+unserem)\\s+(\\p{L}+)", ignoreCase: true)
+    static let treffenWort = Re("(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite)$")
+    static let satzende = Re("(?<!\\d)[.?!](?=\\s|$)")
+    static let wiederWort = Re("(?<![\\p{L}\\d_])wieder(?![\\p{L}\\d_])", ignoreCase: true)
+
+    /// „Wir treffen uns am 24. Dezember zur Weihnachtsfeier“: anderer Anlass (P2026-12-42, wie termin.anderer_anlass).
+    /// pos in UTF-16 (wie NSRange).
+    static func andererAnlass(_ text: String, _ pos: Int) -> Bool {
+        let ns = text as NSString
+        let ends = satzende.finditer(text).map { $0.r.range.location + $0.r.range.length }
+        let a = ends.filter { $0 <= pos }.max() ?? 0
+        let e = ends.filter { $0 > pos }.min() ?? ns.length
+        let satz = ns.substring(with: NSRange(location: a, length: e - a))
+        if wiederWort.matches(satz) { return false }
+        for m in anlass.finditer(satz) {
+            let w = (m.group(1) ?? "").lowercased()
+            if treffenWort.matches(w) || wochentage.contains(w) || w.hasPrefix("nächst") || ordinale.contains(where: { w.hasPrefix($0) }) { continue }
+            return true
+        }
+        return false
+    }
+
     public struct Termin: Equatable { public let label: String; public let day: Int; public let month: Int }
 
     /// Zuletzt genannte nächste Sitzung/Runde/Besprechung mit Datum, sonst nil.
@@ -37,6 +60,7 @@ public enum NextMeeting {
         for t in texts {
             let treffer = naechste.finditer(t).map { ($0, true) } + wieder.finditer(t).map { ($0, false) }
             for (m, isNaechste) in treffer.sorted(by: { $0.0.r.range.location < $1.0.r.range.location }) {
+                if !isNaechste && andererAnlass(t, m.r.range.location) { continue }
                 let o = isNaechste ? 1 : 0
                 let day = m.group(1 + o).flatMap { Int($0) } ?? ((ordinale.firstIndex(of: (m.group(3 + o) ?? "").lowercased()) ?? -2) + 1)
                 guard let mon = monate.firstIndex(of: m.group(2 + o) ?? m.group(4 + o) ?? ""), (1...31).contains(day) else { continue }

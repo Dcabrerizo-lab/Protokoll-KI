@@ -296,3 +296,10 @@ def test_p38_pruefsummen_gleich_wie_app_und_wirksam(tmp_path):
     p.write_bytes(b"kaputt")
     assert not catalog.sha256_ok("parakeet-tokens.txt", p)
     assert catalog.sha256_ok("unbekannt.gguf", p)
+
+
+@pytest.mark.parametrize("case", GOLDEN["termin"], ids=lambda c: c["name"])
+def test_p42_folgetermin_nicht_bei_anderem_anlass(case):
+    from pkpc.termin import naechster_termin
+    t = naechster_termin([case["text"]])
+    assert (list(t[1:]) if t else None) == case["out"]

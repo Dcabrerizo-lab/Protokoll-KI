@@ -98,4 +98,14 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(TranscriptRules.ichBezug("Bitte mich morgen anrufen", "Frau Albers"), "Frau Albers morgen anrufen")
         XCTAssertEqual(TranscriptRules.ichBezug("Mir das Protokoll mailen.", "Herr Brandt"), "Das Protokoll an Herrn Brandt mailen.")
     }
+
+    // P2026-12-42: Folgetermin nicht bei anderem Anlass (dieselben Fälle wie „termin“ in regression_paritaet.json)
+    func testP42FolgeterminNichtBeiAnderemAnlass() {
+        XCTAssertNil(NextMeeting.find(["Wir treffen uns am 24. Dezember zur Weihnachtsfeier der Bewohner."]))
+        XCTAssertNil(NextMeeting.find(["Wir treffen uns zum Grillfest am 5. Juli."]))
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 14. Januar zur nächsten Teamsitzung."])?.day, 14)
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 2. Februar zum Elterngespräch."])?.month, 2)
+        XCTAssertEqual(NextMeeting.find(["Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder."])?.day, 24)
+        XCTAssertEqual(NextMeeting.find(["Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder."])?.month, 3)
+    }
 }
