@@ -96,3 +96,30 @@ def test_p50_knopfleiste_am_fertigen_protokoll(pc):  # noqa: F811
         page.screenshot(path=os.environ.get("PK_SHOT_DIR", "/tmp") + "/protokoll-knoepfe.png")
         b.close()
     assert not errors, errors
+
+
+@pytest.mark.skipif(not _browser_ok(), reason="Playwright/Chromium fehlt")
+def test_p58_abgleich_nur_mit_aufgaben_erkennen(pc):  # noqa: F811
+    """P2026-12-58 (Fable N11): „Offene Aufgaben … abgleichen“ war bedienbar, obwohl „Aufgaben erkennen“ aus war
+    (Android und iPhone sperren es)."""
+    from playwright.sync_api import sync_playwright
+    app, url = pc
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.environ["PK_BOT_CHROMIUM"])
+        page = b.new_page(viewport={"width": 1280, "height": 860})
+        page.goto(url)
+        page.wait_for_selector("#wayNote")
+        page.click("button[title='Einstellungen']")
+        page.wait_for_selector("#stTasks", state="attached")
+        assert not page.locator("#stTrack").is_disabled()
+        page.locator("#stTasks").evaluate("e => { e.checked = false; e.dispatchEvent(new Event('change')); }")
+        assert page.locator("#stTrack").is_disabled()
+        page.click(".stfoot .btn.primary")
+        page.wait_for_function("() => !document.querySelector('#modal').classList.contains('on')")
+        assert app.settings.value.detect_tasks is False
+        page.click("button[title='Einstellungen']")
+        page.wait_for_selector("#stTasks", state="attached")
+        assert page.locator("#stTrack").is_disabled()
+        page.locator("#stTasks").evaluate("e => { e.checked = true; e.dispatchEvent(new Event('change')); }")
+        assert not page.locator("#stTrack").is_disabled()
+        b.close()
