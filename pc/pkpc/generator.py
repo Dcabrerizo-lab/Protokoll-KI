@@ -434,7 +434,7 @@ class ProtocolGenerator:
         # Wie ProtocolGenerator.kt: Beleg und Frist prüfen, inhaltsleere Aufgaben verwerfen, Zusagen und Aufträge im
         # Transkript, die keine Aufgabe abdeckt, ohne weitere Modellrunde als Aufgabe ergänzen
         tasks, pending = nachbearbeiten([t for r in raws for t in safe_tasks(r)], segments, meeting_date, cross,
-                                        owner, copied)
+                                        owner, copied, name_of)
         if not pending and want_summary and not tasks:
             # Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
             commitments = TR.commitments(segments)
@@ -582,27 +582,62 @@ def ich_ersetzen(owner: str, ref: int, segments: list[Segment], name_of) -> str:
     return ", ".join(out) or owner
 
 
+TASK_NAME = re.compile(r"(?<!für )(?<!mit )(?<!von )(?<!bei )(?<!an )(?<!zu )(?<!über )(?<!um )(?<!gegen )"
+                       r"(?<!ohne )(?<!und )\b(Frau|Herr)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})")
+_LABEL = re.compile(r"^(?:Person|Sprecher(?:in)?) (\d+)$")
+
+
+class _Known(dict):
+    """Namentlich bekannte Sprecher (wie known in der App): name_of ohne bloße Bezeichnung "Person N"."""
+
+    def __init__(self, name_of):
+        super().__init__()
+        self.name_of = name_of
+
+    def get(self, k, default=None):
+        n = self.name_of(k)
+        return default if not n or _LABEL.match(n) else n
+
+
 def resolve_owner(owner: str, ref: int, segments: list[Segment], name_of, task_text: str = "") -> str:
-    owner = ich_ersetzen(owner, ref, segments, name_of)
-    if not GENERIC.match(owner.strip()):
-        return owner
-    m = ADDRESS.search(task_text)
-    if m:
-        return ("Herr" if m.group(1) == "Herrn" else m.group(1)) + " " + m.group(2)
-    if not (0 <= ref < len(segments)):
-        return owner
-    for i in (ref, ref - 1):
-        if not (0 <= i < len(segments)):
-            continue
-        seg = segments[i]
-        m = ADDRESS.search(seg.text)
-        if not m:
-            continue
-        name = ("Herr" if m.group(1) == "Herrn" else m.group(1)) + " " + m.group(2)
-        if name_of(seg.speaker_id).lower() == name.lower():
-            continue
-        return name
-    return owner
+    """Wie ProtocolGenerator.resolveOwner: Zuständige aus dem passenden Belegsatz (Anrede/Zuweisung,
+    Selbstverpflichtung, Bitte an das Gegenüber), nicht aus der ersten Anrede im Beitrag."""
+    o = ich_ersetzen(owner.strip(), ref, segments, name_of)
+    known = _Known(name_of)
+    if not GENERIC.match(o.strip()):
+        # Belegsatz weist ausdrücklich jemand anderem zu: der Beleg gewinnt
+        explicit = TR.explicit_owner(ref, segments, known, task_text)
+        if explicit and explicit.lower() != o.lower() and explicit.rsplit(" ", 1)[-1].lower() not in o.lower():
+            return explicit
+        return o
+    # Name steht in der Aufgabe selbst ("Herr Wagner klärt die Telefonanlage"), nicht als Empfänger ("für Herrn X")
+    head = task_text.split("(", 1)[0]
+    m = TASK_NAME.search(head)
+    if m and (m.start() == 0 or TR.assigned_name(task_text[m.start():]) is not None):
+        return f"{m.group(1)} {m.group(2)}"
+    lm = re.match(r"^Person (\d+)$", o)
+    label_id = int(lm.group(1)) - 1 if lm else None
+    if 0 <= ref < len(segments):
+        found = TR.owner_from_ref(ref, segments, known, name_of, task_text)
+        if found:
+            return found
+        if label_id is not None and TR.self_committed_near(label_id, ref, segments):
+            return known.get(label_id) or o
+        for i in (ref, ref - 1):
+            if not 0 <= i < len(segments):
+                continue
+            seg = segments[i]
+            a = ADDRESS.search(seg.text)
+            if not a:
+                continue
+            name = ("Herr" if a.group(1) == "Herrn" else a.group(1)) + " " + a.group(2)
+            # Wer spricht, meint mit der Anrede jemand anderen
+            if name_of(seg.speaker_id).lower() == name.lower():
+                continue
+            return name
+    if label_id is not None and known.get(label_id):
+        return known.get(label_id)
+    return o
 
 
 _WORD = re.compile(r"[^\W_]{4,}")
@@ -804,7 +839,8 @@ def refine_tasks(tasks: list[TaskItem], segments: list[Segment], commitments: li
 
 def nachbearbeiten(parsed: list[TaskItem], segments: list[Segment], meeting, cross: bool = False,
                    owner: Callable[[TaskItem], str] | None = None,
-                   copied: Callable[[TaskItem], bool] = lambda t: False) -> tuple[list[TaskItem], bool]:
+                   copied: Callable[[TaskItem], bool] = lambda t: False,
+                   name_of: Callable[[int], str] | None = None) -> tuple[list[TaskItem], bool]:
     """Regelbasierte Nachbearbeitung der Aufgaben des Sprachmodells (wie ProtocolGenerator.generate): inhaltsleere
     Aufgaben verwerfen, Beleg und Frist prüfen, nur Erledigtes aussortieren, übersehene Zusagen als Aufgabe ergänzen.
     Rückgabe: (Aufgaben, ob übersehene Zusagen gefunden wurden – dann entfällt das gezielte Nachfassen)."""
@@ -816,7 +852,14 @@ def nachbearbeiten(parsed: list[TaskItem], segments: list[Segment], meeting, cro
     tasks = [t for t in tasks if not copied(t)]
     pending = pending_commitments(tasks, commitments, segments)
     if pending:
-        tasks = tasks + refine_tasks(phrased_tasks(pending), segments, commitments, meeting, cross, owner)
+        extra = refine_tasks(phrased_tasks(pending), segments, commitments, meeting, cross, owner)
+        # Erst nach der Zuständigen: "mir" in einer Bitte = wer bat ("Mir bitte die Angebote schicken" -> "Frau Albers
+        # die Angebote schicken"), sonst hielte die Namensregel den Empfänger für zuständig
+        if name_of:
+            for t in extra:
+                if 0 <= t.ref < len(segments):
+                    t.text = TR.ich_bezug(t.text, name_of(segments[t.ref].speaker_id))
+        tasks = tasks + extra
     return tasks, bool(pending)
 
 

@@ -530,13 +530,13 @@
  ],
  "resolveOwner": [
   {
-   "out": "Person 1",
+   "out": "Anna",
    "owner": "Person 1",
    "ref": 0,
    "task": "Antrag stellen"
   },
   {
-   "out": "Person 2",
+   "out": "Ben",
    "owner": "Person 2",
    "ref": 1,
    "task": "Antrag stellen"
@@ -548,7 +548,7 @@
    "task": "Antrag stellen"
   },
   {
-   "out": "Herr Schulz",
+   "out": "Ben",
    "owner": "ich",
    "ref": 4,
    "task": "Antrag stellen"
@@ -578,7 +578,7 @@
    "task": "Antrag stellen"
   },
   {
-   "out": "",
+   "out": "Ben",
    "owner": "",
    "ref": 1,
    "task": "Antrag stellen"

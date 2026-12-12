@@ -171,6 +171,129 @@ def assignee(sentence: str) -> str | None:
     return _formal(a.group(1), a.group(2)) if a else None
 
 
+# Wie TranscriptRules.kt (ownerFromRef, explicitOwner, assignedName, vocativeName, selfCommittedNear): Zuständige
+# aus dem passenden Satz des Belegs, nicht aus der ersten Anrede im Beitrag ("Danke, Frau X. Herr Y, können Sie …")
+STAFF_VERB_AFTER = _rx(rf"^\s+(?:{STAFF_VERBS_LOOSE})\b")
+BARE_VOCATIVE = _rx(r"^\s+(?:bitte\s+)?(?i:können|könnten|würden|kümmern|übernehmen|holen|schalten|erstellen|bestellen|"
+                    r"klären|laden|melden|schicken|senden|prüfen|bereiten|organisieren|tragen|rufen|schreiben|wie)"
+                    r"\s+(?:Sie|sieht|geht)\b")
+SECOND_PERSON = _rx(r"\b(Sie|Ihnen|Ihr|Ihre|Ihren|bitte)\b")
+# "Frau X, ich habe …": Anrede, aber die Sprecherin redet von sich – keine Zuweisung an Frau X
+SELF_AFTER = _rx(r"^,\s*(?:ich|wir)\b", re.I)
+
+
+def _sentence_around(text: str, pos: int) -> str:
+    start = max(text.rfind(c, 0, max(pos - 1, 0) + 1) for c in ".?!") + 1
+    ends = [i for i in (text.find(c, pos) for c in ".?!") if i >= 0]
+    return text[start:(min(ends) + 1 if ends else len(text))]
+
+
+def assigned_name(sentence: str) -> str | None:
+    """"Frau X, …" (Anrede mit Komma/Fragezeichen) oder "Frau X beantragt …" (Zuweisung), sonst None."""
+    for m in ADDRESS.finditer(sentence):
+        after = sentence[m.end():]
+        if SELF_AFTER.search(after):
+            continue
+        if after[:1] in (",", "?", "!") and after or STAFF_VERB_AFTER.search(after) or BARE_VOCATIVE.search(after):
+            return _formal(m.group(1), m.group(2))
+    return None
+
+
+def _vocative_name(text: str) -> str | None:
+    for m in ADDRESS.finditer(text):
+        after = text[m.end():]
+        if (after[:1] in (",", "?") and after or BARE_VOCATIVE.search(after)) and \
+                SECOND_PERSON.search(_sentence_around(text, m.start())):
+            return _formal(m.group(1), m.group(2))
+    return None
+
+
+def _first(rx: re.Pattern, s: str) -> int | None:
+    m = rx.search(s)
+    return m.start() if m else None
+
+
+def _self_request(sentence: str) -> tuple[bool, bool, int | None, int | None]:
+    self_at = _first(SELF_COMMIT, sentence)
+    reqs = [x for x in (_first(REQUEST, sentence), _first(PLEASE_DO, sentence)) if x is not None]
+    req_at = min(reqs) if reqs else None
+    self_ = self_at is not None and (req_at is None or self_at < req_at)
+    request = req_at is not None and (self_at is None or req_at < self_at)
+    return self_, request, self_at, req_at
+
+
+def owner_from_ref(ref: int, segments, names: dict, label, task_text: str = "") -> str | None:
+    """Zuständige Person aus dem Beleg: Anrede/Zuweisung, Selbstverpflichtung oder Bitte an das Gegenüber
+    (wer antwortet). None, wenn der Beleg nichts Eindeutiges hergibt."""
+    if not 0 <= ref < len(segments):
+        return None
+    seg = segments[ref]
+
+    def who(spk: int) -> str:
+        return names.get(spk) or label(spk)
+
+    sentence = _sentence_for(task_text, seg.text)
+    name = assigned_name(sentence)
+    if name and name.lower() != (names.get(seg.speaker_id) or "").lower() and name.lower() != label(seg.speaker_id).lower():
+        return name
+    self_, request, _, _ = _self_request(sentence)
+    if self_ and not request:
+        # Bloße Zusage ("Ja, das mache ich.") auf eine Bitte mit Anrede: die angesprochene Person
+        if not stems(SELF_COMMIT.sub(" ", sentence)) and ref > 0:
+            prev = segments[ref - 1]
+            if prev.speaker_id != seg.speaker_id:
+                v = _vocative_name(prev.text)
+                if v:
+                    return v
+        return who(seg.speaker_id)
+    if request and not self_:
+        # Bitte ohne Namen: gemeint ist das Gegenüber (wer direkt antwortet, sonst wer zuvor sprach)
+        for i in (ref + 1, ref - 1):
+            if 0 <= i < len(segments) and segments[i].speaker_id != seg.speaker_id:
+                return who(segments[i].speaker_id)
+        return None
+    return None
+
+
+def explicit_owner(ref: int, segments, names: dict, task_text: str) -> str | None:
+    """Eindeutige Zuweisung im Belegsatz, die eine Namensangabe des Modells überstimmt."""
+    if not 0 <= ref < len(segments):
+        return None
+    seg = segments[ref]
+    sentence = _sentence_for(task_text, seg.text)
+    shared = len(stems(sentence) & stems(task_text))
+    if shared < 1:
+        return None
+    name = assigned_name(sentence)
+    if name and name.lower() != (names.get(seg.speaker_id) or "").lower():
+        return name
+    if shared < 2:
+        return None
+    _, _, self_at, req_at = _self_request(sentence)
+    if self_at is None:
+        return None
+    return names.get(seg.speaker_id) if req_at is None or self_at < req_at else None
+
+
+def self_committed_near(spk: int, ref: int, segments) -> bool:
+    """Hat die Person spk im Umfeld des Belegs selbst etwas zugesagt?"""
+    return any(0 <= i < len(segments) and segments[i].speaker_id == spk and SELF_COMMIT.search(segments[i].text)
+               for i in (ref - 1, ref, ref + 1))
+
+
+_BITTE = _rx(r"(?:^Bitte\s+|\bbitte\s+)")
+_MIR = _rx(r"\b(?:mir|Mir|mich|Mich)\b")
+
+
+def ich_bezug(text: str, speaker: str | None) -> str:
+    """Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich
+    bekannt): "Mir bitte die Angebote schicken" -> "Frau Albers die Angebote schicken"."""
+    t = _BITTE.sub("", text)
+    if speaker and not re.match(r"^(?:Person|Sprecher(?:in)?) \d+$", speaker):
+        t = _MIR.sub(lambda _m: speaker, t)
+    return _cap(t.strip()) if t.strip() else text
+
+
 # ------------------------------------------------------------ Aufgabentext aus einem Satz
 
 FILLER = _rx(r"^(?:dann vereinbaren wir|dann beschließen wir|wir vereinbaren|wir beschließen|vereinbaren wir|"

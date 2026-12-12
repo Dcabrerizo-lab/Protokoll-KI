@@ -1,24 +1,219 @@
 {
-  "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt.",
-  "schwaerzen": [
-    {"name": "P2026-12-07 ß trifft ss", "terms": ["Frau Weiß"], "text": "Weiss kommt, WEISS auch, Frau Weiß sowieso.", "expect": "Person A kommt, Person A auch, Person A sowieso."},
-    {"name": "P2026-12-07 ss trifft ß", "terms": ["Herr Strauss"], "text": "Herr Strauß ruft an.", "expect": "Person A ruft an."},
-    {"name": "P2026-12-08 Adresse mit Č", "terms": [], "text": "Sie wohnt in der Čapekstraße 12.", "expect": "Sie wohnt in der [Adresse]."},
-    {"name": "P2026-12-08 Adresse mit É", "terms": [], "text": "Élisabeth-Weg 3", "expect": "[Adresse]"}
+ "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
+ "schwaerzen": [
+  {
+   "name": "P2026-12-07 ß trifft ss",
+   "terms": [
+    "Frau Weiß"
+   ],
+   "text": "Weiss kommt, WEISS auch, Frau Weiß sowieso.",
+   "expect": "Person A kommt, Person A auch, Person A sowieso."
+  },
+  {
+   "name": "P2026-12-07 ss trifft ß",
+   "terms": [
+    "Herr Strauss"
+   ],
+   "text": "Herr Strauß ruft an.",
+   "expect": "Person A ruft an."
+  },
+  {
+   "name": "P2026-12-08 Adresse mit Č",
+   "terms": [],
+   "text": "Sie wohnt in der Čapekstraße 12.",
+   "expect": "Sie wohnt in der [Adresse]."
+  },
+  {
+   "name": "P2026-12-08 Adresse mit É",
+   "terms": [],
+   "text": "Élisabeth-Weg 3",
+   "expect": "[Adresse]"
+  }
+ ],
+ "notizen": {
+  "name": "P2026-12-04 Notizen und Fototext im geschwärzten Export",
+  "terms": [
+   "Frau Wagner"
   ],
-  "notizen": {
-    "name": "P2026-12-04 Notizen und Fototext im geschwärzten Export",
-    "terms": ["Frau Wagner"],
-    "notes": [{"text": "Frau Wagner, geb. 01.02.1950, Tel. 0171 1234567", "ocr": ""},
-              {"text": "Medikamentenplan", "ocr": "Frau Wagner 0171 1234567", "image": "notes/a.jpg"}],
-    "expect": [["Person A, geb. [Geburtsdatum], Tel. [Telefon]", ""], ["Medikamentenplan", "Person A [Telefon]"]]
-  },
-  "kennungen": {
-    "name": "P2026-12-02 Kennung einer Besprechung als Ordnername",
-    "gueltig": ["0b8f6c1e-2a3d-4e5f-8a9b-0c1d2e3f4a5b", "m-1", "abc_DEF-123"],
-    "ungueltig": ["", "..", "../../ausbruch", "a/b", "a\\b", ".", "x y", "ä", "a.b"]
-  },
-  "dateinamen": [
-    {"name": "P2026-12-09 80 Emojis sprengen 255 Bytes", "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", "maxBytes": 180}
+  "notes": [
+   {
+    "text": "Frau Wagner, geb. 01.02.1950, Tel. 0171 1234567",
+    "ocr": ""
+   },
+   {
+    "text": "Medikamentenplan",
+    "ocr": "Frau Wagner 0171 1234567",
+    "image": "notes/a.jpg"
+   }
+  ],
+  "expect": [
+   [
+    "Person A, geb. [Geburtsdatum], Tel. [Telefon]",
+    ""
+   ],
+   [
+    "Medikamentenplan",
+    "Person A [Telefon]"
+   ]
   ]
+ },
+ "kennungen": {
+  "name": "P2026-12-02 Kennung einer Besprechung als Ordnername",
+  "gueltig": [
+   "0b8f6c1e-2a3d-4e5f-8a9b-0c1d2e3f4a5b",
+   "m-1",
+   "abc_DEF-123"
+  ],
+  "ungueltig": [
+   "",
+   "..",
+   "../../ausbruch",
+   "a/b",
+   "a\\b",
+   ".",
+   "x y",
+   "ä",
+   "a.b"
+  ]
+ },
+ "dateinamen": [
+  {
+   "name": "P2026-12-09 80 Emojis sprengen 255 Bytes",
+   "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "maxBytes": 180
+  }
+ ],
+ "zustaendige": [
+  {
+   "name": "P2026-12-30 erste Anrede im Beitrag statt Anrede im Belegsatz",
+   "segments": [
+    [
+     0,
+     "Herr Brandt, wie sieht es mit dem Dienstplan aus?"
+    ],
+    [
+     1,
+     "Zwei Nachtdienste sind noch offen."
+    ],
+    [
+     0,
+     "Danke, Frau Zelig. Herr Brandt, können Sie die übrigen zwei mit dem Springerpool klären?"
+    ],
+    [
+     1,
+     "Frau Albers, ich habe zwei Angebote für einen Neunsitzer eingeholt."
+    ],
+    [
+     0,
+     "Herr Brandt, schicken Sie mir bitte die beiden Angebote bis morgen."
+    ],
+    [
+     1,
+     "Mache ich."
+    ]
+   ],
+   "names": {
+    "0": "Frau Albers",
+    "1": "Herr Brandt"
+   },
+   "owner": "offen",
+   "ref": 2,
+   "task": "Die übrigen zwei mit dem Springerpool klären",
+   "out": "Herr Brandt"
+  },
+  {
+   "name": "P2026-12-30 „Frau X, ich habe …“ ist keine Zuweisung an Frau X",
+   "segments": [
+    [
+     0,
+     "Herr Brandt, wie sieht es mit dem Dienstplan aus?"
+    ],
+    [
+     1,
+     "Zwei Nachtdienste sind noch offen."
+    ],
+    [
+     0,
+     "Danke, Frau Zelig. Herr Brandt, können Sie die übrigen zwei mit dem Springerpool klären?"
+    ],
+    [
+     1,
+     "Frau Albers, ich habe zwei Angebote für einen Neunsitzer eingeholt."
+    ],
+    [
+     0,
+     "Herr Brandt, schicken Sie mir bitte die beiden Angebote bis morgen."
+    ],
+    [
+     1,
+     "Mache ich."
+    ]
+   ],
+   "names": {
+    "0": "Frau Albers",
+    "1": "Herr Brandt"
+   },
+   "owner": "Herr Brandt",
+   "ref": 3,
+   "task": "Zwei Angebote für einen Neunsitzer einholen",
+   "out": "Herr Brandt"
+  },
+  {
+   "name": "P2026-12-30 Bitte mit „mir“: zuständig ist das Gegenüber",
+   "segments": [
+    [
+     0,
+     "Herr Brandt, wie sieht es mit dem Dienstplan aus?"
+    ],
+    [
+     1,
+     "Zwei Nachtdienste sind noch offen."
+    ],
+    [
+     0,
+     "Danke, Frau Zelig. Herr Brandt, können Sie die übrigen zwei mit dem Springerpool klären?"
+    ],
+    [
+     1,
+     "Frau Albers, ich habe zwei Angebote für einen Neunsitzer eingeholt."
+    ],
+    [
+     0,
+     "Herr Brandt, schicken Sie mir bitte die beiden Angebote bis morgen."
+    ],
+    [
+     1,
+     "Mache ich."
+    ]
+   ],
+   "names": {
+    "0": "Frau Albers",
+    "1": "Herr Brandt"
+   },
+   "owner": "offen",
+   "ref": 4,
+   "task": "Mir bitte die beiden Angebote bis morgen schicken",
+   "out": "Herr Brandt"
+  }
+ ],
+ "ichbezug": [
+  {
+   "name": "P2026-12-31 „mir“ in Aufgabe aus Bitte = wer bat",
+   "text": "Mir bitte die beiden Angebote bis morgen schicken",
+   "speaker": "Frau Albers",
+   "out": "Frau Albers die beiden Angebote bis morgen schicken"
+  },
+  {
+   "name": "P2026-12-31 „mir“ mitten im Satz",
+   "text": "Die übrigen zwei klären und mir bis Mittwoch Bescheid geben",
+   "speaker": "Frau Albers",
+   "out": "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben"
+  },
+  {
+   "name": "P2026-12-31 unbekannte Sprecherin: „mir“ bleibt, „bitte“ geht",
+   "text": "Mir bitte die Liste schicken",
+   "speaker": "Person 2",
+   "out": "Mir die Liste schicken"
+  }
+ ]
 }

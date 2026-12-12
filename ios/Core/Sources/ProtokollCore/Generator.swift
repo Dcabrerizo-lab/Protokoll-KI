@@ -261,7 +261,7 @@ public final class ProtocolGenerator {
         // Wie ProtocolGenerator.kt und generator.py: Beleg und Frist prüfen, inhaltsleere Aufgaben verwerfen, Zusagen und
         // Aufträge im Transkript, die keine Aufgabe abdeckt, ohne weitere Modellrunde als Aufgabe ergänzen
         let refined = ProtocolGenerator.nachbearbeiten(raws.flatMap { safeTasks($0) }, segments, day, cross: cross,
-                                                       owner: owner, copied: copied)
+                                                       owner: owner, copied: copied, nameOf: nameOf)
         var tasks = refined.tasks
         if !refined.pending && wantSummary && tasks.isEmpty {
             // Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
@@ -382,21 +382,42 @@ public final class ProtocolGenerator {
         return out.isEmpty ? owner : out.joined(separator: ", ")
     }
 
+    static let taskName = Re(#"(?<!für )(?<!mit )(?<!von )(?<!bei )(?<!an )(?<!zu )(?<!über )(?<!um )(?<!gegen )(?<!ohne )(?<!und )\b(Frau|Herr)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})"#)
+    static let labelRe = Re(#"^(?:Person|Sprecher(?:in)?) (\d+)$"#)
+    static let personRe = Re(#"^Person (\d+)$"#)
+
+    /// Wie resolveOwner in ProtocolGenerator.kt/generator.py: Zuständige aus dem passenden Belegsatz (Anrede/Zuweisung,
+    /// Selbstverpflichtung, Bitte an das Gegenüber), nicht aus der ersten Anrede im Beitrag
     public static func resolveOwner(_ owner0: String, _ ref: Int, _ segments: [Segment], _ nameOf: (Int) -> String, _ taskText: String = "") -> String {
-        let owner = ichErsetzen(owner0, ref, segments, nameOf)
-        if !generic.matches(owner.pstrip) { return owner }
-        if let m = address.search(taskText) {
-            return (m.group(1) == "Herrn" ? "Herr" : m.group(1)!) + " " + m.group(2)!
+        let o = ichErsetzen(owner0.pstrip, ref, segments, nameOf)
+        let known: (Int) -> String? = { k in let n = nameOf(k); return n.isEmpty || labelRe.matches(n) ? nil : n }
+        if !generic.matches(o.pstrip) {
+            // Belegsatz weist ausdrücklich jemand anderem zu: der Beleg gewinnt
+            if let e = TranscriptRules.explicitOwner(ref, segments, known, taskText), e.lowercased() != o.lowercased(),
+               !o.lowercased().contains((e.components(separatedBy: " ").last ?? e).lowercased()) { return e }
+            return o
         }
-        if !(0..<segments.count).contains(ref) { return owner }
-        for i in [ref, ref - 1] where (0..<segments.count).contains(i) {
-            let seg = segments[i]
-            guard let m = address.search(seg.text) else { continue }
-            let name = (m.group(1) == "Herrn" ? "Herr" : m.group(1)!) + " " + m.group(2)!
-            if nameOf(seg.speakerId).lowercased() == name.lowercased() { continue }
-            return name
+        // Name steht in der Aufgabe selbst ("Herr Wagner klärt die Telefonanlage"), nicht als Empfänger ("für Herrn X")
+        let head = taskText.components(separatedBy: "(").first ?? taskText
+        if let m = taskName.search(head) {
+            let rest = (taskText as NSString).substring(from: m.utf16Range.location)
+            if m.utf16Range.location == 0 || TranscriptRules.assignedName(rest) != nil { return "\(m.group(1)!) \(m.group(2)!)" }
         }
-        return owner
+        let labelId = personRe.search(o).flatMap { Int($0.group(1) ?? "") }.map { $0 - 1 }
+        if segments.indices.contains(ref) {
+            if let f = TranscriptRules.ownerFromRef(ref, segments, known, nameOf, taskText) { return f }
+            if let id = labelId, TranscriptRules.selfCommittedNear(id, ref, segments) { return known(id) ?? o }
+            for i in [ref, ref - 1] where (0..<segments.count).contains(i) {
+                let seg = segments[i]
+                guard let m = address.search(seg.text) else { continue }
+                let name = (m.group(1) == "Herrn" ? "Herr" : m.group(1)!) + " " + m.group(2)!
+                // Wer spricht, meint mit der Anrede jemand anderen
+                if nameOf(seg.speakerId).lowercased() == name.lowercased() { continue }
+                return name
+            }
+        }
+        if let id = labelId, let n = known(id) { return n }
+        return o
     }
 
     static let word4 = Re(#"[^\W_]{4,}"#)
@@ -857,7 +878,8 @@ extension ProtocolGenerator {
     /// Rückgabe: (Aufgaben, ob übersehene Zusagen gefunden wurden – dann entfällt das gezielte Nachfassen).
     public static func nachbearbeiten(_ parsed: [TaskItem], _ segments: [Segment], _ meeting: Dates.Day, cross: Bool = false,
                                       owner: ((TaskItem) -> String)? = nil,
-                                      copied: (TaskItem) -> Bool = { _ in false }) -> (tasks: [TaskItem], pending: Bool) {
+                                      copied: (TaskItem) -> Bool = { _ in false },
+                                      nameOf: ((Int) -> String)? = nil) -> (tasks: [TaskItem], pending: Bool) {
         let commitments = TranscriptRules.commitments(segments)
         var tasks = refineTasks(parsed.filter { keepTask($0.text) }, segments, commitments, meeting, cross: cross, owner: owner)
         // Beleg berichtet nur Erledigtes ("habe ich organisiert") und enthält keine Zusage: keine Aufgabe
@@ -868,7 +890,14 @@ extension ProtocolGenerator {
         tasks = tasks.filter { !copied($0) }
         let pending = pendingCommitments(tasks, commitments, segments)
         if !pending.isEmpty {
-            tasks += refineTasks(phrasedTasks(pending), segments, commitments, meeting, cross: cross, owner: owner)
+            var extra = refineTasks(phrasedTasks(pending), segments, commitments, meeting, cross: cross, owner: owner)
+            // Erst nach der Zuständigen: "mir" in einer Bitte = wer bat (wie generator.py)
+            if let n = nameOf {
+                for i in extra.indices where segments.indices.contains(extra[i].ref) {
+                    extra[i].text = TranscriptRules.ichBezug(extra[i].text, n(segments[extra[i].ref].speakerId))
+                }
+            }
+            tasks += extra
         }
         return (tasks, !pending.isEmpty)
     }

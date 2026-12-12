@@ -215,6 +215,22 @@ object TranscriptRules {
     /** Anrede ohne Komma (Spracherkennung): "Frau Becker können Sie …" */
     private val BARE_VOCATIVE = rx("^\\s+(?:bitte\\s+)?(?i:können|könnten|würden|kümmern|übernehmen|holen|schalten|erstellen|bestellen|klären|laden|melden|schicken|senden|prüfen|bereiten|organisieren|tragen|rufen|schreiben|wie)\\s+(?:Sie|sieht|geht)\\b")
     private val SECOND_PERSON = rx("\\b(Sie|Ihnen|Ihr|Ihre|Ihren|bitte)\\b")
+    /** "Frau X, ich habe …": Anrede, aber die Sprecherin redet von sich – keine Zuweisung an Frau X */
+    private val SELF_AFTER = rx("^,\\s*(?:ich|wir)\\b", true)
+    private val BITTE = rx("(?:^Bitte\\s+|\\bbitte\\s+)")
+    private val MIR = rx("\\b(?:mir|Mir|mich|Mich)\\b")
+    private val LABEL = Regex("^(?:Person|Sprecher(?:in)?) \\d+$")
+
+    /**
+     * Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich
+     * bekannt): "Mir bitte die Angebote schicken" -> "Frau Albers die Angebote schicken".
+     */
+    fun ichBezug(text: String, speaker: String?): String {
+        var t = BITTE.replace(text, "")
+        if (speaker != null && !LABEL.matches(speaker)) t = MIR.replace(t) { speaker }
+        t = t.trim()
+        return if (t.isEmpty()) text else t.replaceFirstChar { it.uppercase() }
+    }
 
     private fun sentenceAround(text: String, pos: Int): String {
         val start = text.lastIndexOfAny(charArrayOf('.', '?', '!'), (pos - 1).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
@@ -334,6 +350,7 @@ object TranscriptRules {
     fun assignedName(sentence: String): String? {
         for (m in ADDRESS.findAll(sentence)) {
             val after = sentence.substring(m.range.last + 1)
+            if (SELF_AFTER.containsMatchIn(after)) continue
             if (after.isNotEmpty() && after[0] in ",?!" || STAFF_VERB_AFTER.containsMatchIn(after) || BARE_VOCATIVE.containsMatchIn(after))
                 return formal(m.groupValues[1], m.groupValues[2])
         }

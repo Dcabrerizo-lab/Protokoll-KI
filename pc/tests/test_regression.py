@@ -259,3 +259,21 @@ def test_p24_paket_mit_obergrenze_beim_entpacken(tmp_path, monkeypatch):
         package.read(p, tmp_path / "a.wav")
     assert not (tmp_path / "a.wav").exists()
     assert package.meeting_id(p) is None and package.templates_of(p) == []
+
+
+# ------------------------------------------------------------------ P2026-12-30/31 Zuständige aus dem Belegsatz, „mir“
+@pytest.mark.parametrize("case", GOLDEN["zustaendige"], ids=lambda c: c["name"])
+def test_p30_zustaendige_aus_belegsatz(case):
+    from pkpc import generator
+    from pkpc.model import Segment
+    segs = [Segment(s, i, i + 1, t) for i, (s, t) in enumerate(case["segments"])]
+    names = {int(k): v for k, v in case["names"].items()}
+    got = generator.resolve_owner(case["owner"], case["ref"], segs, lambda i: names.get(i, f"Person {i + 1}"),
+                                  case["task"])
+    assert got == case["out"]
+
+
+@pytest.mark.parametrize("case", GOLDEN["ichbezug"], ids=lambda c: c["name"])
+def test_p31_mir_in_aufgabe_aus_bitte(case):
+    from pkpc import transkriptregeln as TR
+    assert TR.ich_bezug(case["text"], case["speaker"]) == case["out"]

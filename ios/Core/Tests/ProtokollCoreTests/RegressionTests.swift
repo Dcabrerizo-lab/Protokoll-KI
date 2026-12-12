@@ -71,4 +71,28 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(FileName.sanitize(""), "Protokoll")
         XCTAssertLessThanOrEqual(FileName.sanitize(String(repeating: "😀", count: 80)).utf8.count, 180)
     }
+
+    // P2026-12-30: Zuständige aus dem passenden Belegsatz; „Frau X, ich habe …“ ist keine Zuweisung an Frau X
+    // (dieselben Fälle wie „zustaendige“ in app/src/test/resources/regression_paritaet.json)
+    func testP30ZustaendigeAusBelegsatz() {
+        let segs = [(0, "Herr Brandt, wie sieht es mit dem Dienstplan aus?"), (1, "Zwei Nachtdienste sind noch offen."),
+                    (0, "Danke, Frau Zelig. Herr Brandt, können Sie die übrigen zwei mit dem Springerpool klären?"),
+                    (1, "Frau Albers, ich habe zwei Angebote für einen Neunsitzer eingeholt."),
+                    (0, "Herr Brandt, schicken Sie mir bitte die beiden Angebote bis morgen."), (1, "Mache ich.")]
+            .enumerated().map { Segment(speakerId: $0.element.0, start: Double($0.offset), end: Double($0.offset + 1), text: $0.element.1) }
+        let names = [0: "Frau Albers", 1: "Herr Brandt"]
+        let nameOf: (Int) -> String = { names[$0] ?? "Person \($0 + 1)" }
+        XCTAssertEqual(ProtocolGenerator.resolveOwner("offen", 2, segs, nameOf, "Die übrigen zwei mit dem Springerpool klären"), "Herr Brandt")
+        XCTAssertEqual(ProtocolGenerator.resolveOwner("Herr Brandt", 3, segs, nameOf, "Zwei Angebote für einen Neunsitzer einholen"), "Herr Brandt")
+        XCTAssertEqual(ProtocolGenerator.resolveOwner("offen", 4, segs, nameOf, "Mir bitte die beiden Angebote bis morgen schicken"), "Herr Brandt")
+    }
+
+    // P2026-12-31: Aufgabe aus einer Bitte: „mir“ = wer bat, „bitte“ weg
+    func testP31MirInAufgabeAusBitte() {
+        XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die beiden Angebote bis morgen schicken", "Frau Albers"),
+                       "Frau Albers die beiden Angebote bis morgen schicken")
+        XCTAssertEqual(TranscriptRules.ichBezug("Die übrigen zwei klären und mir bis Mittwoch Bescheid geben", "Frau Albers"),
+                       "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben")
+        XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die Liste schicken", "Person 2"), "Mir die Liste schicken")
+    }
 }

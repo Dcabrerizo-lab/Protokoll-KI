@@ -133,6 +133,8 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-27 | Hausserver: Liste statt Objekt, „logRetentionDays“: null, „base“: [] → „Interner Fehler“ (500); Länge −1 → Anfrage hing | Hausserver | `test_fuzz_anfragen_an_den_hausserver` |
 | P2026-12-28 | Fußzeile im Protokoll „vollständig offline auf diesem Gerät verarbeitet“ stimmte nicht bei Hausserver/Team | Android, PC | `test_golden.py`, `vertriebsreife_check.py` |
 | P2026-12-29 | Folgetermin ohne das Wort „nächste“ („Dann sprechen wir Frau Möller wieder … am einundzwanzigsten Dezember“) fehlte im Protokoll (Vergleichsmessung Nr. 3, Handy) | Android, PC, iPhone | `test_termin.py`, `NextMeetingTest`, `NextMeetingTests` |
+| P2026-12-30 | PC, Hausserver und iPhone nahmen als Zuständige die erste Anrede im Beitrag („Danke, Frau Zelig. Herr Brandt, können Sie …“ → Frau Zelig); „Frau Albers, ich habe … eingeholt“ galt auch am Handy als Zuweisung an Frau Albers (Vergleichsmessung Nr. 1) | Android, PC, iPhone | `regression_paritaet.json` „zustaendige“, `test_regression.py`, `RegressionTest`, `RegressionTests` |
+| P2026-12-31 | Aus einer Bitte ergänzte Aufgabe stand in Gesprächsform („Mir bitte die beiden Angebote … schicken“) | Android, PC, iPhone | `regression_paritaet.json` „ichbezug“, `test_regression.py`, `RegressionTest`, `RegressionTests` |
 | P2026-12-25 | iPhone und PC hatten die Aufgaben-Nachbearbeitung der Android-App nicht (Zusagen, Fristen, Sprecherpräfix, Ein-Wort-Aufgaben) | PC, iPhone | `test_aufgaben.py`, `TaskRulesParityTest`, `testTaskRules` (Fälle: `aufgaben_paritaet.json`) |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt

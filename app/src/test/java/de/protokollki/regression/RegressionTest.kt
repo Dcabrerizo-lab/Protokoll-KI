@@ -150,4 +150,31 @@ class RegressionTest {
         val d = runCatching { de.protokollki.importdoc.DocumentText.fromDocx(bos.toByteArray().inputStream()) }
         assertEquals(de.protokollki.importdoc.DocumentText.TOO_BIG, d.exceptionOrNull()?.message)
     }
+
+    // P2026-12-30: Zuständige aus dem passenden Belegsatz; „Frau X, ich habe …“ ist keine Zuweisung an Frau X
+    @Test fun p30ZustaendigeAusBelegsatz() {
+        val cases = golden.getJSONArray("zustaendige")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val arr = c.getJSONArray("segments")
+            val segs = (0 until arr.length()).map { j ->
+                val s = arr.getJSONArray(j); Segment(s.getInt(0), j.toFloat(), j + 1f, s.getString(1))
+            }
+            val n = c.getJSONObject("names")
+            val names = n.keys().asSequence().associate { it.toInt() to n.getString(it) }
+            val got = de.protokollki.engine.ProtocolGenerator.resolveOwner(c.getString("owner"), c.getInt("ref"), segs,
+                { names[it] ?: "Person ${it + 1}" }, c.getString("task"), names)
+            assertEquals(c.getString("name"), c.getString("out"), got)
+        }
+    }
+
+    // P2026-12-31: Aufgabe aus einer Bitte: „mir“ = wer bat, „bitte“ weg
+    @Test fun p31MirInAufgabeAusBitte() {
+        val cases = golden.getJSONArray("ichbezug")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            assertEquals(c.getString("name"), c.getString("out"),
+                de.protokollki.engine.TranscriptRules.ichBezug(c.getString("text"), c.getString("speaker")))
+        }
+    }
 }

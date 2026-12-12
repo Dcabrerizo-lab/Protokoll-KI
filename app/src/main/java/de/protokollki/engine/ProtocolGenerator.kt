@@ -314,7 +314,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         if (pending.isNotEmpty()) {
             val extra = pending.map { c -> TaskItem(TranscriptRules.phraseTask(c.sentence), "offen", "offen", ref = c.ref) }
                 .filter { it.text.split(' ').size >= 2 }
-            tasks = tasks + refine(extra)
+            // Erst nach der Zuständigen: "mir" in einer Bitte = wer bat ("Mir bitte die Angebote schicken" -> "Frau Albers
+            // die Angebote schicken"), sonst hielte die Namensregel den Empfänger für zuständig
+            tasks = tasks + refine(extra).map { t ->
+                segments.getOrNull(t.ref)?.let { t.copy(text = TranscriptRules.ichBezug(t.text, nameOf(it.speakerId))) } ?: t
+            }
         } else if (wantSummary && tasks.isEmpty()) {
             // Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
             for (c in chunks) {

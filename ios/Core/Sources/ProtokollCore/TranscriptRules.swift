@@ -135,6 +135,110 @@ public enum TranscriptRules {
         return formal(a.group(1) ?? "", a.group(2) ?? "")
     }
 
+    // MARK: Zuständige aus dem Beleg (wie ownerFromRef/explicitOwner in TranscriptRules.kt und transkriptregeln.py)
+
+    static let staffVerbAfter = rx([#"^\s+(?:"#, staffVerbsLoose, #")\b"#].joined())
+    static let bareVocative = rx([#"^\s+(?:bitte\s+)?(?i:können|könnten|würden|kümmern|übernehmen|holen|schalten|erstellen|bestellen|"#, #"klären|laden|melden|schicken|senden|prüfen|bereiten|organisieren|tragen|rufen|schreiben|wie)"#, #"\s+(?:Sie|sieht|geht)\b"#].joined())
+    static let secondPerson = rx(#"\b(Sie|Ihnen|Ihr|Ihre|Ihren|bitte)\b"#)
+    /// "Frau X, ich habe …": Anrede, aber die Sprecherin redet von sich – keine Zuweisung an Frau X
+    static let selfAfter = rx(#"^,\s*(?:ich|wir)\b"#, true)
+    static let bitteRe = rx(#"(?:^Bitte\s+|\bbitte\s+)"#)
+    static let mirRe = rx(#"\b(?:mir|Mir|mich|Mich)\b"#)
+    static let labelRe = Re(#"^(?:Person|Sprecher(?:in)?) \d+$"#)
+
+    /// Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich bekannt)
+    public static func ichBezug(_ text: String, _ speaker: String?) -> String {
+        var t = bitteRe.sub(text, "")
+        if let s = speaker, !labelRe.matches(s) { t = mirRe.sub(t) { _ in s } }
+        return t.pstrip.isEmpty ? text : cap(t.pstrip)
+    }
+
+    static func after(_ m: Re.Match) -> String { m.ns.substring(from: m.utf16Range.location + m.utf16Range.length) }
+
+    static func sentenceAround(_ text: String, _ pos: Int) -> String {
+        let ns = text as NSString
+        let marks = CharacterSet(charactersIn: ".?!")
+        let back = ns.rangeOfCharacter(from: marks, options: .backwards, range: NSRange(location: 0, length: min(max(pos - 1, 0) + 1, ns.length)))
+        let start = back.location == NSNotFound ? 0 : back.location + 1
+        let fwd = ns.rangeOfCharacter(from: marks, options: [], range: NSRange(location: min(pos, ns.length), length: ns.length - min(pos, ns.length)))
+        let end = fwd.location == NSNotFound ? ns.length : fwd.location + 1
+        return ns.substring(with: NSRange(location: start, length: max(end - start, 0)))
+    }
+
+    /// "Frau X, …" (Anrede mit Komma/Fragezeichen) oder "Frau X beantragt …" (Zuweisung), sonst nil
+    public static func assignedName(_ sentence: String) -> String? {
+        for m in address.finditer(sentence) {
+            let a = after(m)
+            if selfAfter.matches(a) { continue }
+            if let c = a.first, ",?!".contains(c) { return formal(m.group(1) ?? "", m.group(2) ?? "") }
+            if staffVerbAfter.matches(a) || bareVocative.matches(a) { return formal(m.group(1) ?? "", m.group(2) ?? "") }
+        }
+        return nil
+    }
+
+    static func vocativeName(_ text: String) -> String? {
+        for m in address.finditer(text) {
+            let a = after(m)
+            let comma = a.first.map { ",?".contains($0) } ?? false
+            if (comma || bareVocative.matches(a)) && secondPerson.matches(sentenceAround(text, m.utf16Range.location)) {
+                return formal(m.group(1) ?? "", m.group(2) ?? "")
+            }
+        }
+        return nil
+    }
+
+    static func selfRequest(_ sentence: String) -> (Bool, Bool, Int?, Int?) {
+        let selfAt = selfCommit.search(sentence)?.start()
+        let reqAt = [request.search(sentence)?.start(), pleaseDo.search(sentence)?.start()].compactMap { $0 }.min()
+        let isSelf = selfAt != nil && (reqAt == nil || selfAt! < reqAt!)
+        let isRequest = reqAt != nil && (selfAt == nil || reqAt! < selfAt!)
+        return (isSelf, isRequest, selfAt, reqAt)
+    }
+
+    /// Zuständige Person aus dem Beleg: Anrede/Zuweisung, Selbstverpflichtung oder Bitte an das Gegenüber; sonst nil
+    public static func ownerFromRef(_ ref: Int, _ segments: [Segment], _ names: (Int) -> String?, _ label: (Int) -> String,
+                                    _ taskText: String = "") -> String? {
+        guard segments.indices.contains(ref) else { return nil }
+        let seg = segments[ref]
+        func who(_ spk: Int) -> String { names(spk) ?? label(spk) }
+        let sentence = sentenceFor(taskText, seg.text)
+        if let name = assignedName(sentence), name.lowercased() != (names(seg.speakerId) ?? "").lowercased(),
+           name.lowercased() != label(seg.speakerId).lowercased() { return name }
+        let (isSelf, isRequest, _, _) = selfRequest(sentence)
+        if isSelf && !isRequest {
+            // Bloße Zusage ("Ja, das mache ich.") auf eine Bitte mit Anrede: die angesprochene Person
+            if stems(selfCommit.sub(sentence, " ")).isEmpty, ref > 0, segments[ref - 1].speakerId != seg.speakerId,
+               let v = vocativeName(segments[ref - 1].text) { return v }
+            return who(seg.speakerId)
+        }
+        if isRequest && !isSelf {
+            // Bitte ohne Namen: gemeint ist das Gegenüber (wer direkt antwortet, sonst wer zuvor sprach)
+            for i in [ref + 1, ref - 1] where segments.indices.contains(i) && segments[i].speakerId != seg.speakerId {
+                return who(segments[i].speakerId)
+            }
+        }
+        return nil
+    }
+
+    /// Eindeutige Zuweisung im Belegsatz, die eine Namensangabe des Modells überstimmt
+    public static func explicitOwner(_ ref: Int, _ segments: [Segment], _ names: (Int) -> String?, _ taskText: String) -> String? {
+        guard segments.indices.contains(ref) else { return nil }
+        let seg = segments[ref]
+        let sentence = sentenceFor(taskText, seg.text)
+        let shared = stems(sentence).intersection(stems(taskText)).count
+        if shared < 1 { return nil }
+        if let name = assignedName(sentence), name.lowercased() != (names(seg.speakerId) ?? "").lowercased() { return name }
+        if shared < 2 { return nil }
+        let (_, _, selfAt, reqAt) = selfRequest(sentence)
+        guard let sa = selfAt else { return nil }
+        return reqAt == nil || sa < reqAt! ? names(seg.speakerId) : nil
+    }
+
+    /// Hat die Person spk im Umfeld des Belegs selbst etwas zugesagt?
+    public static func selfCommittedNear(_ spk: Int, _ ref: Int, _ segments: [Segment]) -> Bool {
+        [ref - 1, ref, ref + 1].contains { segments.indices.contains($0) && segments[$0].speakerId == spk && selfCommit.matches(segments[$0].text) }
+    }
+
     // MARK: Aufgabentext aus einem Satz
 
     static let filler = rx([#"^(?:dann vereinbaren wir|dann beschließen wir|wir vereinbaren|wir beschließen|vereinbaren wir|"#, #"beschließen wir|noch ein hinweis|unter verschiedenes|in ordnung|sehr gut|vereinbart|allgemein|"#, #"außerdem|ja|gut|prima|okay|ok|genau|also|und|dann|danke)\s*[,:]?\s+"#].joined(), true)
