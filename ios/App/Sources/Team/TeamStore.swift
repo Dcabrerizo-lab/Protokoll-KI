@@ -82,6 +82,8 @@ final class TeamStore: ObservableObject {
     }
 
     func leave(_ teamId: String) {
+        // auch beim Hausserver abmelden, sonst sehen die anderen das Mitglied weiter (L9); ohne Verbindung best effort
+        if let m = entry(teamId)?.membership { Task.detached { _ = try? await TeamClient(m).leave() } }
         sessions[teamId] = nil
         teams.removeAll { $0.membership.teamId == teamId }
         persist()

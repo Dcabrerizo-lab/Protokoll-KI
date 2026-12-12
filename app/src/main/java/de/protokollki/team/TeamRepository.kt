@@ -179,8 +179,12 @@ object TeamRepository {
     }
 
     fun leave(teamId: String) {
+        val e = entry(teamId)
         synchronized(entries) { entries.removeAll { it.teamId == teamId } }
         persist()
+        // Auch beim Hausserver abmelden, sonst sehen die anderen das Mitglied weiter (L9). Ohne Verbindung bleibt es
+        // dort eingetragen, bis die Teamleitung es entfernt; der Zugang auf diesem Handy ist trotzdem gelöscht.
+        e?.let { en -> scope.launch { runCatching { TeamClient(en.session.membership).leave() } } }
     }
 
     // ---------------------------------------------------------------- Änderungen
