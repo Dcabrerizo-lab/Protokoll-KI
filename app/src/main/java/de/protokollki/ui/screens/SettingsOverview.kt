@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
@@ -85,27 +85,38 @@ internal fun SettingsOverview(settings: SettingsState, ms: ModelState, onOpen: (
                 tr("Schwärzen, Einwilligung")).joinToString(" · ")),
         SectionEntry("modelle", Icons.Filled.Memory, cs.tertiary,
             tr(ms.set.label) + " · " + (if (ms.installed) tr("installiert") else tr("nicht geladen"))),
-        SectionEntry("server", Icons.Filled.Cloud, cs.secondary, tr("Hausserver, PC, Teilen an andere Dienste")),
+        SectionEntry("server", Icons.Filled.Dns,   // kein Wolken-Symbol: Hausserver ist keine Cloud (P2026-12-59)
+            cs.secondary, tr("Hausserver, PC, Teilen an andere Dienste")),
         SectionEntry("ueber", Icons.Filled.Info, cs.onSurfaceVariant, tr("Version, Datenschutzerklärung, Lizenzen, Impressum")),
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Vertrauen auf einen Blick
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cs.surfaceContainerLow)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        // Vertrauen auf einen Blick. Bei großer Schrift untereinander: daneben blieb dem Satz nur ein Wort je Zeile
+        // („hochgelad|en“, P2026-12-59)
+        val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+        val trust: @Composable (Modifier) -> Unit = { m ->
             Text(
                 tr("Alles läuft auf diesem Gerät. Nichts wird hochgeladen."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                modifier = m,
             )
-            Spacer(Modifier.width(12.dp))
-            OfflineBadge()
+        }
+        val box = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(cs.surfaceContainerLow)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+        if (big) {
+            Column(box, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OfflineBadge()
+                trust(Modifier)
+            }
+        } else {
+            Row(box, verticalAlignment = Alignment.CenterVertically) {
+                trust(Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                OfflineBadge()
+            }
         }
         SettingsGroup(tr("Allgemein")) { SectionRows(general, onOpen) }
         SettingsGroup(tr("System")) { SectionRows(system, onOpen) }
