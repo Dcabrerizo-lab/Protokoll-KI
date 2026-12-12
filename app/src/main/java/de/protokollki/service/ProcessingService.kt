@@ -1012,7 +1012,7 @@ class ProcessingService : LifecycleService() {
 
         /** Offene Aufgaben und Beschlüsse früherer Besprechungen, die im Protokoll abgeglichen werden. */
         internal fun openTasksFor(meeting: de.protokollki.data.Meeting): List<ProtocolGenerator.OpenTask> {
-            if (!AppSettings.state.value.trackTasks) return emptyList()
+            if (!AppSettings.state.value.trackTasks || !AppSettings.state.value.detectTasks) return emptyList()
             val candidates = de.protokollki.data.TaskTracker.candidatesFor(meeting)
             return candidates.mapIndexed { i, (m, t) ->
                 ProtocolGenerator.OpenTask("A${i + 1}", t.id, m.id, t.text, t.owner)
@@ -1033,7 +1033,8 @@ class ProcessingService : LifecycleService() {
         ): ProtocolGenerator.Result {
             val lang = meeting.lang
             return ProtocolGenerator(model, compactJson = set.id == "kompakt", language = lang,
-                spoken = meeting.spokenLang, alsoSpoken = meeting.otherSpokenLangs).generate(
+                spoken = meeting.spokenLang, alsoSpoken = meeting.otherSpokenLangs,
+                tasksOn = AppSettings.state.value.detectTasks).generate(
                 title = meeting.title,
                 dateMillis = meeting.createdAt,
                 segments = meeting.segments,

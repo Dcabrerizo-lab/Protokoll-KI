@@ -58,12 +58,15 @@ public final class ProtocolGenerator {
     public let compactJson: Bool
     let summaryGrammar: String
     let tasksGrammar: String
+    /// Einstellung „Aufgaben erkennen“: aus = keine Aufgabenliste, das Modell schreibt sie nicht mit
+    public let tasksOn: Bool
 
     static let weekdayLong = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
-    public init(model: TextModel, compactJson: Bool = false) {
+    public init(model: TextModel, compactJson: Bool = false, tasksOn: Bool = true) {
         self.model = model
         self.compactJson = compactJson
+        self.tasksOn = tasksOn
         summaryGrammar = compactJson ? ProtocolGenerator.compact(Prompts.SUMMARY_GRAMMAR) : Prompts.SUMMARY_GRAMMAR
         tasksGrammar = compactJson ? ProtocolGenerator.compact(Prompts.TASKS_GRAMMAR) : Prompts.TASKS_GRAMMAR
     }
@@ -137,6 +140,11 @@ public final class ProtocolGenerator {
     static let reCompact = Re(#"(,?)\\n *"#)
 
     /// Dieselbe Grammatik in einer Zeile (wie die App bei „Kompakt“)
+    /// „Aufgaben erkennen“ aus: "aufgaben": [] fest vorgegeben (wie ProtocolGenerator.withoutTasks, generator.without_tasks)
+    public static func withoutTasks(_ grammar: String) -> String {
+        grammar.replacingOccurrences(of: "\" tasks tail", with: "[]\" tail")
+    }
+
     public static func compact(_ grammar: String) -> String {
         reCompact.sub(grammar) { m in (m.group(1) ?? "").isEmpty ? "" : ", " }
     }
@@ -148,6 +156,8 @@ public final class ProtocolGenerator {
                          vocabulary: [String] = [], custom: CustomTemplate? = nil, highlights: [Double] = [],
                          notes: [MeetingNote] = [], spoken: [String] = [],
                          progress: @escaping (Double, String) -> Bool = { _, _ in true }) throws -> GeneratorResult {
+        // Aufgaben aus und Wortprotokoll: nichts zu schreiben
+        if !tasksOn && !wantSummary { return GeneratorResult(summary: Summary(), tasks: []) }
         var names: [Int: String] = [:]
         for s in speakers { names[s.id] = s.name }
         func nameOf(_ i: Int) -> String { names[i] ?? "Person \(i + 1)" }
@@ -206,6 +216,7 @@ public final class ProtocolGenerator {
                 sGrammar = compactJson ? ProtocolGenerator.compact(g) : g
             }
         }
+        if !tasksOn { sGrammar = ProtocolGenerator.withoutTasks(sGrammar) }
         let notesHeader = marked.isEmpty ? header : header + "\n" + Prompts.HIGHLIGHT_NOTES_RULE
         var raws: [String] = []
         if wantSummary {
@@ -262,8 +273,8 @@ public final class ProtocolGenerator {
         // Aufträge im Transkript, die keine Aufgabe abdeckt, ohne weitere Modellrunde als Aufgabe ergänzen
         let refined = ProtocolGenerator.nachbearbeiten(raws.flatMap { safeTasks($0) }, segments, day, cross: cross,
                                                        owner: owner, copied: copied, nameOf: nameOf)
-        var tasks = refined.tasks
-        if !refined.pending && wantSummary && tasks.isEmpty {
+        var tasks = tasksOn ? refined.tasks : []
+        if tasksOn && !refined.pending && wantSummary && tasks.isEmpty {
             // Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
             let commitments = TranscriptRules.commitments(segments)
             for c in chunks {

@@ -142,6 +142,12 @@ thema ::= "{\n      \"titel\": " string ",\n      \"punkte\": " punktliste "\n  
 TASKS_GRAMMAR = r'root ::= "{\n  \"aufgaben\": " tasks tail "\n}"' + "\n" + JSON_STRING
 
 
+def without_tasks(grammar: str) -> str:
+    """„Aufgaben erkennen“ aus: "aufgaben": [] fest vorgegeben (wie ProtocolGenerator.withoutTasks). Der Prompt bleibt
+    gleich, damit vorberechnete Anfänge weiter passen."""
+    return grammar.replace('" tasks tail', '[]" tail')
+
+
 def extra_rules(has_agenda: bool, has_open_tasks: bool, template: str = "ALLGEMEIN",
                 has_highlights: bool = False) -> str:
     out = TASK_RULES
@@ -249,8 +255,9 @@ def compact(grammar: str) -> str:
 
 class ProtocolGenerator:
     def __init__(self, model: TextModel, compact_json: bool = False, language: str = "de", spoken: str | None = None,
-                 also_spoken: list[str] | None = None):
+                 also_spoken: list[str] | None = None, tasks_on: bool = True):
         self.model = model
+        self.tasks_on = tasks_on          # Einstellung „Aufgaben erkennen“ (aus: keine Aufgabenliste, schneller)
         self.compact_json = compact_json
         self.language = language          # Protokollsprache: "de" (Standard), "en" oder eine weitere Sprache
         self.spoken = spoken or language  # gesprochene Sprache (Transkript); anders als language: deutsches Protokoll
@@ -270,6 +277,8 @@ class ProtocolGenerator:
         """note_rule: Zusatzregel hinter dem vorberechneten Anfang (Sprachnotiz: notiz.RULE), None = keine.
         participants: Teilnehmerliste (Einladung/von Hand, wie ProtocolGenerator.kt)."""
         invited = list(dict.fromkeys(p.strip() for p in participants or [] if p.strip()))
+        if not self.tasks_on and not want_summary:      # Aufgaben aus und Wortprotokoll: nichts zu schreiben
+            return Result(Summary(), [])
         agenda = agenda or []
         open_tasks = open_tasks or []
         vocabulary = vocabulary or []
@@ -362,6 +371,8 @@ class ProtocolGenerator:
                     from .notiz import limit_grammar
                     g = limit_grammar(g)
                 s_grammar = compact(g) if self.compact_json else g
+        if not self.tasks_on:
+            s_grammar = without_tasks(s_grammar)
         if self.language not in ("de", "en", "", "auto"):
             from .versions import language_name
             extras += "\n" + LANGUAGE_RULE % (language_name(self.language), language_name(self.language))
@@ -435,7 +446,9 @@ class ProtocolGenerator:
         # Transkript, die keine Aufgabe abdeckt, ohne weitere Modellrunde als Aufgabe ergänzen
         tasks, pending = nachbearbeiten([t for r in raws for t in safe_tasks(r)], segments, meeting_date, cross,
                                         owner, copied, name_of)
-        if not pending and want_summary and not tasks:
+        if not self.tasks_on:
+            tasks = []
+        if self.tasks_on and not pending and want_summary and not tasks:
             # Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
             commitments = TR.commitments(segments)
             for c in chunks:

@@ -60,6 +60,7 @@ object PcPackage {
         folder: de.protokollki.data.Folder? = null,
         branche: String = "",
         subareas: List<String> = emptyList(),
+        detectTasks: Boolean = true,
     ): JSONObject = JSONObject().apply {
         put("format", FORMAT)
         put("version", VERSION)
@@ -72,6 +73,8 @@ object PcPackage {
             if (versions.isNotEmpty()) put("versions", Versions.requestsToJson(versions))
             // Arbeitsfeld: Hausserver/PC nutzen denselben Fachwortschatz wie das Handy
             if (branche.isNotEmpty()) { put("branche", branche); put("subareas", JSONArray(subareas)) }
+            // „Aufgaben erkennen“ aus: Hausserver/PC schreiben dann auch keine Aufgaben (nur wenn aus, wie package.py)
+            if (!detectTasks) put("detectTasks", false)
         })
         put("openTasks", JSONArray().also { a ->
             openTasks.forEach {

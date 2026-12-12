@@ -108,4 +108,27 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(NextMeeting.find(["Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder."])?.day, 24)
         XCTAssertEqual(NextMeeting.find(["Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder."])?.month, 3)
     }
+
+    // P2026-12-49: „Aufgaben erkennen“ aus: Grammatik gibt "aufgaben": [] vor, keine Aufgaben aus Zusagen,
+    // Wortprotokoll ohne Modelllauf (wie ProtocolGenerator.kt und generator.py)
+    func testP49AufgabenErkennenAus() throws {
+        let answer = #"{"zusammenfassung":"Z.","themen":[],"beschluesse":[],"offene_punkte":[],"aufgaben":[{"aufgabe":"Angebote schicken","verantwortlich":"Herr Brandt","frist":"morgen"}],"erledigte_aufgaben":[],"sensible_daten":[]}"#
+        let segs = [Segment(speakerId: 0, start: 0, end: 4, text: "Herr Brandt, schicken Sie mir bitte die Angebote bis morgen."),
+                    Segment(speakerId: 1, start: 4, end: 6, text: "Ja, das mache ich bis morgen.")]
+        let sp = [Speaker(id: 0, name: "Frau Albers"), Speaker(id: 1, name: "Herr Brandt")]
+        let an = ParityTests.FakeModel(4096, ["*": answer])
+        XCTAssertFalse(try ProtocolGenerator(model: an).generate(title: "T", dateMillis: 1795392000000, segments: segs,
+                                                                 speakers: sp, wantSummary: true).tasks.isEmpty)
+        let aus = ParityTests.FakeModel(4096, ["*": answer])
+        let off = try ProtocolGenerator(model: aus, tasksOn: false).generate(title: "T", dateMillis: 1795392000000,
+                                                                             segments: segs, speakers: sp, wantSummary: true)
+        XCTAssertTrue(off.tasks.isEmpty)
+        XCTAssertEqual(aus.calls.count, 1)
+        XCTAssertTrue((aus.calls[0]["grammar"]?.stringValue ?? "").contains("[]\" tail"))
+        XCTAssertEqual(aus.calls[0]["user"], an.calls[0]["user"])
+        let wort = ParityTests.FakeModel(4096, ["*": answer])
+        XCTAssertTrue(try ProtocolGenerator(model: wort, tasksOn: false).generate(title: "T", dateMillis: 1795392000000,
+                                                                                  segments: segs, speakers: sp, wantSummary: false).tasks.isEmpty)
+        XCTAssertTrue(wort.calls.isEmpty)
+    }
 }

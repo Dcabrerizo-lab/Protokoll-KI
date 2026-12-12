@@ -162,6 +162,7 @@ class App:
             "meetingLanguages": [[c, LANGUAGE_NAMES.get(c, c)] for c in MEETING_LANGUAGES],
             "settings": {"language": s.language, "protocolOriginal": s.protocol_original, "guestSummary": s.guest_summary, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
+                         "detectTasks": s.detect_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
                          "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
                          "audioRetentionDays": s.audio_retention_days,
@@ -879,7 +880,8 @@ def make_handler(app: App):
                             kw["default_template"] = branchen.next_template(
                                 app.settings.value.default_template, app.settings.value.branche, new)
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
-                                    ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
+                                    ("trackTasks", "track_tasks"), ("detectTasks", "detect_tasks"),
+                                    ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
                                     ("protocolOriginal", "protocol_original"), ("guestSummary", "guest_summary"),
                                     ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),

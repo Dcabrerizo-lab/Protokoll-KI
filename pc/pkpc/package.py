@@ -46,6 +46,7 @@ class Package:
     folder: dict | None = None   # Ordner {"id", "name", "type"} (notiz.py), nur wenn gesetzt
     branche: str = ""            # Arbeitsfeld des Handys (Fachwortschatz auf dem Hausserver), "" = keins
     subareas: list[str] = field(default_factory=list)
+    detect_tasks: bool = True    # „Aufgaben erkennen“ (settings.detectTasks, nur wenn aus mitgeschickt)
 
 
 # Obergrenzen beim Entpacken (Abschlussprüfung 12.12., P2026-12-24): ein präpariertes Paket konnte am Hausserver
@@ -118,7 +119,8 @@ def _parse(info) -> Package:
                        if isinstance(s.get("versions"), list) else [],
                        bool(info["meeting"].get("keep")),
                        info["folder"] if isinstance(info.get("folder"), dict) else None,
-                       str(s.get("branche") or ""), strs(s.get("subareas")))
+                       str(s.get("branche") or ""), strs(s.get("subareas")),
+                       s.get("detectTasks") is not False)
     except ValueError as e:
         if str(e) in (DAMAGED, "Diese Datei stammt aus einer neueren Version. Bitte Protokoll KI aktualisieren.",
                       "Ungültige Kennung der Besprechung"):
@@ -193,6 +195,8 @@ def write(path: str | Path, pkg: Package, audio: Path | None, photo_dir: Path | 
     if pkg.branche:
         info["settings"]["branche"] = pkg.branche
         info["settings"]["subareas"] = list(pkg.subareas)
+    if not pkg.detect_tasks:
+        info["settings"]["detectTasks"] = False
     if pkg.keep:                        # nur wenn gesetzt (wie Model.kt)
         info["meeting"]["keep"] = True
     if pkg.templates:

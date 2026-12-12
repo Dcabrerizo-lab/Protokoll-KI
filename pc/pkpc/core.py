@@ -45,6 +45,7 @@ class Settings:
     branche: str = "ALLGEMEIN"                          # Arbeitsfeld: Fachwortschatz und vorgeschlagene Vorlage
     subareas: list[str] = field(default_factory=list)   # angekreuzte Unterbereiche der Branche
     track_tasks: bool = True
+    detect_tasks: bool = True       # Aufgaben erkennen (aus: kein Aufgabenteil, Protokoll schneller fertig)
     watch_downloads: bool = True
     seen_files: list[str] = field(default_factory=list)   # schon angebotene Dateien im Download-Ordner
     fach_genauer: bool = True     # zweiter Fachbegriff-Durchgang, wenn das Zusatzpaket geladen ist (nur PC)
@@ -1044,6 +1045,13 @@ class Processor:
         self._learned = (mid, out)
         return out
 
+    def tasks_on(self, mid: str | None = None) -> bool:
+        """„Aufgaben erkennen“: vom Handy mitgeschickt (Hausserver) hat Vorrang vor der Einstellung hier."""
+        ex = self.lib.extra.get(mid, {}) if mid else {}
+        if isinstance(ex.get("detectTasks"), bool):
+            return ex["detectTasks"]
+        return self.settings.value.detect_tasks
+
     def domain(self, mid: str | None = None) -> list[str]:
         """Fachwortschatz der gewählten Branche samt Unterbereichen; vom Handy mitgeschickt (Hausserver) hat das
         Arbeitsfeld der Besprechung Vorrang."""
@@ -1065,7 +1073,7 @@ class Processor:
             open_tasks = [OpenTask(f"A{i + 1}", str(t.get("taskId")), str(t.get("meetingId")),
                                    str(t.get("text")), str(t.get("owner") or "offen"))
                           for i, t in enumerate(ex["openTasks"])]
-        elif self.settings.value.track_tasks:
+        elif self.settings.value.track_tasks and self.tasks_on(mid):
             open_tasks = [OpenTask(f"A{i + 1}", t.id, om.id, t.text, t.owner)
                           for i, (om, t) in enumerate(self.lib.candidates_for(m))]
             # offene Beschlüsse früherer Sitzungen derselben Art wie offene Aufgaben (beschluesse.py)
@@ -1087,7 +1095,8 @@ class Processor:
             spoken = lang
             if lang not in ("de", "en") and not self.settings.value.protocol_original:
                 lang = "de"
-            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt", language=lang, spoken=spoken)
+            gen = ProtocolGenerator(llm, compact_json=s.id == "kompakt", language=lang, spoken=spoken,
+                                    tasks_on=self.tasks_on(mid))
             res = gen.generate(
                 title=m.title, date_millis=m.created_at, segments=m.segments, speakers=m.speakers,
                 want_summary=m.mode == "ERGEBNIS", agenda=m.agenda, open_tasks=open_tasks,
@@ -1100,7 +1109,7 @@ class Processor:
                 note_rule=notiz.RULE if m.is_note else None,
                 participants=list(m.participants),
             )
-            if self.nachpruefung and lang == "de" and not m.is_note and not self.cancelled.is_set():
+            if self.nachpruefung and gen.tasks_on and lang == "de" and not m.is_note and not self.cancelled.is_set():
                 # Hausserver: das große Modell liest das Transkript ein zweites Mal und ergänzt fehlende Aufgaben
                 from .generator import nachpruefen
                 self._prog(mid, "SUMMARIZING", 0.98, "Prüfe Aufgaben ein zweites Mal …")
@@ -1351,6 +1360,8 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
             extra["branche"], extra["subareas"] = pkg.branche, list(pkg.subareas)
         if pkg.keep:                    # „Nicht automatisch löschen“ vom Handy gilt auch hier
             extra["keep"] = True
+        if not pkg.detect_tasks:        # „Aufgaben erkennen“ am Handy aus: hier auch
+            extra["detectTasks"] = False
         lib.save(m, extra)
         return m, m.status == "DONE"
     from .audio import AUDIO_EXT

@@ -25,7 +25,7 @@ import java.util.Locale
  * Oberfläche und der Export zeigen sie in der Besprechungssprache an.
  */
 class EnglishProtocol(private val model: TextModel, private val compactJson: Boolean = false,
-                      private val outLang: Lang = Lang.EN) {
+                      private val outLang: Lang = Lang.EN, private val tasksOn: Boolean = true) {
     /**
      * Protokoll in einer Sprache ohne eigene Prompts ([outLang], z. B. Türkisch): englische Anweisungen und
      * JSON-Schlüssel, Texte in der Originalsprache ([languageRule]); Fristen bleiben wie vom Modell geschrieben.
@@ -108,6 +108,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         val sGrammar = (if (sections.isEmpty()) SUMMARY_GRAMMAR
             else if (noteRule != null) englishKeys(NoteDoc.limitGrammar(ProtocolGenerator.sectionsGrammar(sections)))
             else sectionsGrammar(sections)).let { if (compactJson) ProtocolGenerator.compact(it) else it }
+            .let { if (tasksOn) it else ProtocolGenerator.withoutTasks(it) }
         val tGrammar = if (compactJson) ProtocolGenerator.compact(TASKS_GRAMMAR) else TASKS_GRAMMAR
         val raws = mutableListOf<String>()
         if (wantSummary) {
@@ -158,9 +159,10 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         var tasks = refine(raws.flatMap { r -> runCatching { parseTasks(r, n) }.getOrDefault(emptyList()) }
             .filter { it.text.trim().contains(' ') && !PROCEDURAL.containsMatchIn(it.text) })
             .filterNot(::copied)
+            .takeIf { tasksOn }.orEmpty()
 
         // Zusagen und Aufträge, die keine Aufgabe abdeckt, regelbasiert ergänzen (wie im Deutschen)
-        val pending = commitments.filter { c -> tasks.none { covers(it, c) } }
+        val pending = commitments.filter { c -> tasksOn && tasks.none { covers(it, c) } }
             .filterNot { c -> c.kind == TranscriptRules.Kind.SELF && commitments.any { o ->
                 o.kind == TranscriptRules.Kind.REQUEST && o.ref == c.ref - 1 &&
                     segments[o.ref].speakerId != segments[c.ref].speakerId } }
@@ -173,7 +175,7 @@ class EnglishProtocol(private val model: TextModel, private val compactJson: Boo
         if (pending.isNotEmpty()) {
             tasks = tasks + refine(pending.map { c -> TaskItem(EnglishRules.phraseTask(c.sentence), "offen", "offen", ref = c.ref) }
                 .filter { it.text.split(' ').size >= 2 })
-        } else if (wantSummary && tasks.isEmpty()) {
+        } else if (wantSummary && tasksOn && tasks.isEmpty()) {
             for (c in chunks) {
                 if (!progress.update(0.97f, "Prüfe Aufgaben …")) throw LlmException("Abgebrochen")
                 val r = model.completeCached(system, TASKS_PROMPT.format(extras, header, c), tasksMax, 0.0f, tGrammar, null,

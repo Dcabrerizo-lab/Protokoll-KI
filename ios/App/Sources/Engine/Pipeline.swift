@@ -14,6 +14,8 @@ final class Pipeline: @unchecked Sendable {
         var summaryOnly: Bool
         /// Zusatzpaket „Fachbegriffe genauer“ geladen und das iPhone hat genug Arbeitsspeicher
         var fach: Bool = false
+        /// Einstellung „Aufgaben erkennen“
+        var detectTasks: Bool = true
     }
 
     struct Output {
@@ -238,7 +240,7 @@ final class Pipeline: @unchecked Sendable {
         lock.lock(); llm = model; lock.unlock()
         defer { lock.lock(); llm = nil; lock.unlock() }
         if isCancelled { throw LlmError.cancelled }
-        let gen = ProtocolGenerator(model: model, compactJson: inp.set.compactJson)
+        let gen = ProtocolGenerator(model: model, compactJson: inp.set.compactJson, tasksOn: inp.detectTasks)
         let vocab = Vocabulary.forPrompt(m.segments.map { $0.text }.joined(separator: "\n"), own: inp.vocabulary, domain: inp.domain)
         let spoken = !m.spokenLanguages.isEmpty ? m.spokenLanguages
             : (GuestSummary.code(m.language).isEmpty || m.language == "auto" ? [] : [GuestSummary.code(m.language)])
@@ -330,13 +332,13 @@ final class Processor: ObservableObject {
             return
         }
         busyId = id
-        let open: [OpenTask] = s.trackTasks
+        let open: [OpenTask] = s.trackTasks && s.detectTasks
             ? store.openTaskCandidates(for: m).enumerated().map { i, x in
                 OpenTask(key: "A\(i + 1)", taskId: x.1.id, meetingId: x.0.id, text: x.1.text, owner: x.1.owner) }
             : []
         let inp = Pipeline.Input(meeting: m, audio: store.audioURL(m), vocabulary: Vocabulary.cleanTerms(s.vocabulary + m.participants),
                                  domain: s.domain, openTasks: open, set: set, summaryOnly: summaryOnly,
-                                 fach: ModelCatalog.fachReady && ModelCatalog.fachSuitable)
+                                 fach: ModelCatalog.fachReady && ModelCatalog.fachSuitable, detectTasks: s.detectTasks)
         let p = Pipeline()
         pipeline = p
         let bg = UIApplicationShim.beginBackground("Auswertung")

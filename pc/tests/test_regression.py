@@ -374,3 +374,55 @@ def test_p47_pdfa_datum_mit_bruchteilen_und_steuerzeichen():
     x = pdfa.xmp(m)
     xml.dom.minidom.parseString(x.split("?>", 1)[1].rsplit("<?xpacket", 1)[0])   # wohlgeformt
     assert "Team sitzung " in x
+
+
+def test_p49_aufgaben_erkennen_aus():
+    """P2026-12-49: Schalter „Aufgaben erkennen“ (David, S23+ zu langsam). Aus: Grammatik gibt "aufgaben": [] fest vor
+    (Modell schreibt keine Aufgaben, Prompt bleibt gleich für die Vorberechnung), keine Regel-Aufgaben aus Zusagen,
+    kein Nachfassen; Wortprotokoll braucht dann gar keinen Modelllauf. Gleiche Ersetzung in Kotlin und Swift."""
+    from pkpc import generator as g
+    from pkpc.model import Segment, Speaker
+    for gr in (g.SUMMARY_GRAMMAR, g.compact(g.SUMMARY_GRAMMAR), g.sections_grammar([])):
+        out = g.without_tasks(gr)
+        assert '[]" tail' in out and '" tasks tail' not in out
+
+    class M:
+        context_size = 4096
+
+        def __init__(self):
+            self.grammars = []
+
+        def count_tokens(self, t):
+            return len(t) // 4 + 1
+
+        def complete(self, system, user, max_tokens, temperature, grammar, progress):
+            self.grammars.append(grammar)
+            return ('{"zusammenfassung":"Z.","themen":[],"beschluesse":[],"offene_punkte":[],'
+                    '"aufgaben":[{"aufgabe":"Angebote schicken","verantwortlich":"Herr Brandt","frist":"morgen"}],'
+                    '"erledigte_aufgaben":[],"sensible_daten":[]}')
+    segs = [Segment(0, 0, 4, "Herr Brandt, schicken Sie mir bitte die Angebote bis morgen."),
+            Segment(1, 4, 6, "Ja, das mache ich bis morgen.")]
+    sp = [Speaker(0, "Frau Albers"), Speaker(1, "Herr Brandt")]
+    an = M()
+    assert g.ProtocolGenerator(an).generate("T", 1795392000000, segs, sp, True).tasks
+    aus = M()
+    res = g.ProtocolGenerator(aus, tasks_on=False).generate("T", 1795392000000, segs, sp, True)
+    assert res.tasks == [] and len(aus.grammars) == 1 and '[]" tail' in aus.grammars[0]
+    wort = M()
+    assert g.ProtocolGenerator(wort, tasks_on=False).generate("T", 1795392000000, segs, sp, False).tasks == []
+    assert wort.grammars == []
+    kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt").read_text("utf-8")
+    sw = (Path(__file__).resolve().parents[2] / "ios/Core/Sources/ProtokollCore/Generator.swift").read_text("utf-8")
+    assert 'grammar.replace("\\" tasks tail", "[]\\" tail")' in kt
+    assert 'replacingOccurrences(of: "\\" tasks tail", with: "[]\\" tail")' in sw
+
+
+def test_p49_aufgaben_aus_gilt_auch_am_hausserver(tmp_path):
+    """P2026-12-49: Das Handy schickt „Aufgaben erkennen: aus“ im Paket mit; der Hausserver übernimmt es."""
+    from pkpc import package
+    from pkpc.model import Meeting
+    m = Meeting(id="m1", title="T", created_at=1795392000000, audio_file="", status="RECORDED")
+    p = package.write(tmp_path / "a.protokoll", package.Package(m, detect_tasks=False), None)
+    assert package.read(p, tmp_path / "x.wav").detect_tasks is False
+    p2 = package.write(tmp_path / "b.protokoll", package.Package(m), None)
+    assert package.read(p2, tmp_path / "y.wav").detect_tasks is True

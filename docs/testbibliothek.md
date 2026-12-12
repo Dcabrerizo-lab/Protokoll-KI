@@ -152,6 +152,7 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-45 | Online-Besprechung am PC: „teams“ traf „steamservice“, langsame Spur lief nach „fehlgeschlagen“ weiter, WAV-Kopf blieb bei hängendem Gerät auf 0 | PC | `test_p45_*` |
 | P2026-12-46 | Meeting-Bot: jede Seite im Bot-Browser konnte Ton einspeisen | Hausserver | `test_p46_*` |
 | P2026-12-47 | PDF/A: Zeit mit Sekundenbruchteilen verlor die Zeitzone, Steuerzeichen im Titel machten XMP ungültig | PC, Android | `test_p47_*`, `FachsystemTest.p47PdfaDatumUndSteuerzeichen` |
+| P2026-12-49 | Neuer Schalter „Aufgaben erkennen“ (aus: Grammatik gibt "aufgaben": [] vor, Prompt unverändert; keine Regel-Aufgaben, kein Nachfassen, keine Nachprüfung am Hausserver; Wortprotokoll ohne Modelllauf; Handy schickt den Schalter an den Hausserver) | PC, Hausserver, Android, iPhone | `test_p49_*`, `ProtocolGeneratorTest.p49AufgabenErkennenAus`, `testP49AufgabenErkennenAus` |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene

@@ -42,6 +42,8 @@ struct AppSettings: Codable, Equatable {
     var modelSet = "auto"
     var ownName = ""
     var trackTasks = true
+    /// Aufgaben erkennen (aus: kein Aufgabenteil, Protokoll schneller fertig)
+    var detectTasks = true
     var keepAudio = true
     /// Team-Postfach (Standard aus; der Hausserver kann es zusätzlich für alle abschalten)
     var teamInbox = false
@@ -63,6 +65,7 @@ struct AppSettings: Codable, Equatable {
         modelSet = try c.decodeIfPresent(String.self, forKey: .modelSet) ?? def.modelSet
         ownName = try c.decodeIfPresent(String.self, forKey: .ownName) ?? ""
         trackTasks = try c.decodeIfPresent(Bool.self, forKey: .trackTasks) ?? true
+        detectTasks = try c.decodeIfPresent(Bool.self, forKey: .detectTasks) ?? true
         keepAudio = try c.decodeIfPresent(Bool.self, forKey: .keepAudio) ?? true
         teamInbox = try c.decodeIfPresent(Bool.self, forKey: .teamInbox) ?? false
         server = try c.decodeIfPresent(ServerPairing.self, forKey: .server)

@@ -1397,7 +1397,9 @@ async function openSettings() {
         <span class="hint">Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Englisch, Französisch, Spanisch und Portugiesisch schreibt die KI zuverlässig; weitere Sprachen sind als „ungenauer“ gekennzeichnet. Maschinell übersetzt, vor Weitergabe prüfen. Mit der kleinsten KI-Qualität nur auf Knopfdruck am Protokoll und alle Sprachen „ungenauer“.</span></div>
       <div class="field"><label><input type="checkbox" id="stProtoOrig" ${st.protocolOriginal ? "checked" : ""}> Protokoll in der Originalsprache</label>
         <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.</span></div>`)}
-    ${sec("Protokoll", `<label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
+    ${sec("Protokoll", `<label class="row" style="margin:6px 0"><input type="checkbox" id="stTasks" ${st.detectTasks !== false ? "checked" : ""}> Aufgaben erkennen</label>
+    <span class="hint" style="display:block;margin:-2px 0 6px 26px">Aufgaben mit Zuständigen und Fristen ins Protokoll schreiben. Ausgeschaltet ist das Protokoll etwas schneller fertig, enthält dann aber keine Aufgabenliste.</span>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stConsent" ${st.consentSentence ? "checked" : ""}> Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stEvidence" ${st.exportEvidence ? "checked" : ""}> Belege im Export: hinter jedem Satz eine Fußnote mit Zeitmarke und Sprecher („[?]“ = nicht im Transkript gefunden)</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>`)}
@@ -1522,7 +1524,7 @@ async function saveSettings(confirmed) {
   await api("/api/settings", {audioRetentionDays, meetingRetentionDays, vocabulary: $("#stVocab").value.split("\n"), organization: $("#stOrg").value, defaultTemplate: $("#stTpl").value,
     branche: $("#stBranche").value, subareas: [...document.querySelectorAll(".stSub:checked")].map(x => x.value),
     ownName: $("#stOwn").value.trim(),
-    trackTasks: $("#stTrack").checked, consentSentence: $("#stConsent").checked, exportEvidence: $("#stEvidence").checked,
+    trackTasks: $("#stTrack").checked, detectTasks: $("#stTasks").checked, consentSentence: $("#stConsent").checked, exportEvidence: $("#stEvidence").checked,
     redactOnSave: $("#stRedactSave").checked, redactDeleteAudio: $("#stRedactAudio").checked,
     alwaysRedact: $("#stAlwaysRedact").value.split("\n").map(x => x.trim()).filter(Boolean), watchDownloads: $("#stWatch").checked, language: $("#stLang").value, protocolOriginal: $("#stProtoOrig").checked, guestSummary: $("#stGuest").checked, uiLanguage: $("#stUiLang").value,
     ...($("#stFach") ? {fachGenauer: $("#stFach").checked} : {}), ...fachSettingsValues()});
@@ -1553,6 +1555,8 @@ Object.assign(EN, {
   "PDF/A daneben ablegen und in der GDT-Datei verweisen": "Save PDF/A alongside and reference it in the GDT file",
   "leer: Dokumente\\Protokoll KI\\GDT": "empty: Documents\\Protokoll KI\\GDT", "Stand gespeichert.": "Status saved.",
   "Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen": "Check open tasks and decisions from earlier meetings",
+  "Aufgaben erkennen": "Detect tasks",
+  "Aufgaben mit Zuständigen und Fristen ins Protokoll schreiben. Ausgeschaltet ist das Protokoll etwas schneller fertig, enthält dann aber keine Aufgabenliste.": "Write tasks with owners and deadlines into the minutes. When switched off, the minutes are ready a little sooner but contain no task list.",
   "Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware": "Care report, progress note, doctor's letter or care plan for practice, care or case software",
 });
 let fach = null;

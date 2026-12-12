@@ -357,6 +357,26 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
+                                Text(tr("Aufgaben erkennen"), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    tr("Aufgaben mit Zuständigen und Fristen ins Protokoll schreiben. Ausgeschaltet ist das Protokoll etwas schneller fertig, enthält dann aber keine Aufgabenliste."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Switch(
+                                checked = settings.detectTasks,
+                                onCheckedChange = { v -> AppSettings.update { it.copy(detectTasks = v) } },
+                                modifier = Modifier.testTag("detectTasksSwitch"),
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
                                 Text(tr("Aufgaben nachverfolgen"), style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     tr("Offene Aufgaben früherer Besprechungen in der nächsten Besprechung automatisch abgleichen."),
@@ -366,7 +386,8 @@ fun SettingsScreen(
                             }
                             Spacer(Modifier.width(12.dp))
                             Switch(
-                                checked = settings.trackTasks,
+                                checked = settings.trackTasks && settings.detectTasks,
+                                enabled = settings.detectTasks,
                                 onCheckedChange = { v -> AppSettings.update { it.copy(trackTasks = v) } },
                             )
                         }

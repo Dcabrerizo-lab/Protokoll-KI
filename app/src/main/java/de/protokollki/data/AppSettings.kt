@@ -30,6 +30,7 @@ data class SettingsState(
     val askConsent: Boolean = false,         // Einwilligung vor jeder Aufnahme abfragen
     val customTerms: List<String> = emptyList(), // eigene Begriffe, die immer geschwärzt werden
     val trackTasks: Boolean = true,          // offene Aufgaben in Folgebesprechungen abgleichen
+    val detectTasks: Boolean = true,         // Aufgaben erkennen (aus = kein Aufgabenteil, Protokoll schneller fertig)
     val defaultTemplate: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,
     val vocabulary: List<String> = emptyList(), // eigene Fachbegriffe/Namen für bessere Erkennung
     val organization: String = "",           // Name der Einrichtung (Kopfzeile formaler Protokolle)
@@ -92,6 +93,7 @@ object AppSettings {
             customTerms = (prefs.getString("customTerms", "") ?: "").split("\n")
                 .map { it.trim() }.filter { it.isNotEmpty() },
             trackTasks = prefs.getBoolean("trackTasks", true),
+            detectTasks = prefs.getBoolean("detectTasks", true),
             defaultTemplate = ProtocolTemplate.of(prefs.getString("defaultTemplate", null)),
             vocabulary = (prefs.getString("vocabulary", "") ?: "").split("\n")
                 .map { it.trim() }.filter { it.isNotEmpty() },
@@ -129,6 +131,7 @@ object AppSettings {
             .putBoolean("askConsent", s.askConsent)
             .putString("customTerms", s.customTerms.joinToString("\n"))
             .putBoolean("trackTasks", s.trackTasks)
+            .putBoolean("detectTasks", s.detectTasks)
             .putString("defaultTemplate", s.defaultTemplate.name)
             .putString("vocabulary", s.vocabulary.joinToString("\n"))
             .putString("organization", s.organization)

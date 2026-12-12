@@ -153,7 +153,8 @@ object PcTransfer {
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
             listOfNotNull(m.templateChoice.custom?.takeUnless { de.protokollki.engine.NoteDoc.isBuiltin(it.id) }), versions,
-            de.protokollki.data.FolderStore.get(m.folderId), s.branche.name, s.subareas.map { it.name }.sorted())
+            de.protokollki.data.FolderStore.get(m.folderId), s.branche.name, s.subareas.map { it.name }.sorted(),
+            s.detectTasks)
         // Fotos der Notizen mitnehmen (der PC zeigt sie an und exportiert sie)
         val photos = m.notes.mapNotNull { n ->
             val f = de.protokollki.data.MeetingNotes.imageFile(m.id, n)?.takeIf { it.exists() } ?: return@mapNotNull null

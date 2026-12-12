@@ -571,6 +571,8 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
     t_grammar = TASKS_GRAMMAR
     if gen.compact_json:
         s_grammar, t_grammar = g.compact(s_grammar), g.compact(t_grammar)
+    if not gen.tasks_on:
+        s_grammar = g.without_tasks(s_grammar)
     raws: list[str] = []
     if want_summary:
         if len(chunks) == 1:
@@ -609,7 +611,7 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         except Exception:  # noqa: BLE001
             return []
 
-    if want_summary and not any(safe_tasks(r) for r in raws):
+    if want_summary and gen.tasks_on and not any(safe_tasks(r) for r in raws):
         for c in chunks:
             if not progress(0.97, "Prüfe Aufgaben …"):
                 raise g.Cancelled()
@@ -626,7 +628,7 @@ def generate(gen, title: str, date_millis: int, segments: list[Segment], speaker
         if sections:
             summary = g.align_sections(summary, sections, NO_ENTRY)
     tasks = []
-    for r in raws:
+    for r in (raws if gen.tasks_on else []):
         for t in safe_tasks(r):
             if t.ref < 0:
                 t.ref = g.locate_ref(t.text, segments)
