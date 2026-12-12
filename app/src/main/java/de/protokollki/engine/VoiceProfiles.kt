@@ -47,6 +47,29 @@ object VoiceProfiles {
         publish()
     }
 
+    /** Für „Alles sichern“ (Handywechsel): alle Stimmprofile als JSON wie in voices.json. */
+    @Synchronized
+    fun exportJson(): String = runCatching { file?.takeIf { it.exists() }?.readText() }.getOrNull() ?: "[]"
+
+    /** Gegenstück zu [exportJson]: fehlende Profile übernehmen (vorhandene bleiben). Rückgabe: neu übernommene. */
+    @Synchronized
+    fun importJson(json: String): Int {
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return 0
+        val have = stored.map { it.profile.id }.toMutableSet()
+        val add = (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val o = arr.getJSONObject(i)
+                Stored(VoiceProfile(o.getString("id"), o.getString("name"), o.optLong("createdAt"),
+                    o.optInt("samples", 1)), o.getJSONArray("embedding").toFloats())
+            }.getOrNull()?.takeIf { have.add(it.profile.id) && it.embedding.isNotEmpty() }
+        }
+        if (add.isEmpty()) return 0
+        stored = stored + add
+        persist()
+        publish()
+        return add.size
+    }
+
     private fun publish() { _profiles.value = stored.map { it.profile }.sortedBy { it.name.lowercase() } }
 
     @Synchronized

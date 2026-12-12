@@ -184,9 +184,40 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 
        "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 
 
-def admin_session(admin_key: str) -> str:
-    """Sitzungswert für das Verwaltungs-Cookie: abgeleitet, nicht der Schlüssel selbst."""
-    return hmac.new(admin_key.encode(), b"pk-admin-session", hashlib.sha256).hexdigest()
+ADMIN_SESSION_S = 8 * 3600          # Anmeldung gilt einen Arbeitstag (P2026-12-52)
+_admin_sessions: dict[str, float] = {}
+_admin_lock = threading.Lock()
+
+
+def admin_session(admin_key: str = "") -> str:
+    """Neue Verwaltungssitzung: Zufallswert (nicht aus dem Schlüssel ableitbar), läuft nach 8 h ab, Abmelden löscht
+    ihn. Nur im Arbeitsspeicher: Neustart des Hausservers meldet alle ab."""
+    tok = secrets.token_urlsafe(32)
+    now = time.time()
+    with _admin_lock:
+        for k in [k for k, t in _admin_sessions.items() if t < now]:
+            del _admin_sessions[k]
+        _admin_sessions[tok] = now + ADMIN_SESSION_S
+    return tok
+
+
+def admin_session_ok(tok: str) -> bool:
+    if not tok:
+        return False
+    with _admin_lock:
+        until = next((t for k, t in _admin_sessions.items()
+                      if hmac.compare_digest(k.encode(), tok.encode("utf-8", "replace"))), 0.0)
+    return until > time.time()
+
+
+def admin_logout(tok: str) -> None:
+    with _admin_lock:
+        _admin_sessions.pop(tok, None)
+
+
+def key_ok(given: str, admin_key: str) -> bool:
+    """Schlüsselvergleich in Bytes: Umlaute im eingegebenen Text gaben vorher 400/Abbruch (P2026-12-52)."""
+    return hmac.compare_digest(given.encode("utf-8", "replace"), admin_key.encode("utf-8"))
 
 
 def _cookie(header: str, name: str) -> str:
@@ -204,7 +235,8 @@ input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin-t
 button{background:#1f5d8c;color:#fff;border:0;border-radius:8px}#e{color:#b3261e}</style></head><body>
 <h1>Verwaltung des Hausservers</h1>
 <p>Bitte den Verwaltungsschlüssel eingeben. Er stand beim ersten Start in der Konsole und steht in der Datei
-hausserver.json (Eintrag „adminKey“).</p>
+hausserver.json (Eintrag „adminKey“). Sie haben ihn nicht? Fragen Sie Ihre IT oder die Person, die den Hausserver
+eingerichtet hat.</p>
 <input id="k" type="password" autocomplete="current-password" placeholder="Verwaltungsschlüssel" autofocus>
 <button id="b">Anmelden</button><p id="e" role="alert"></p>
 <script>async function go(){const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1089,12 +1121,24 @@ def make_handler(haus: Haus):
         def _admin(self, q: dict) -> bool:
             key = (q.get("t") or [""])[0] or self.headers.get("X-Admin-Key", "")
             if key:
-                return hmac.compare_digest(key, haus.cfg.data["adminKey"])
+                return key_ok(key, haus.cfg.data["adminKey"])
             c = _cookie(self.headers.get("Cookie", ""), ADMIN_COOKIE)
-            return bool(c) and hmac.compare_digest(c, admin_session(haus.cfg.data["adminKey"]))
+            if not admin_session_ok(c):
+                return False
+            if self.command in ("GET", "HEAD"):
+                return True
+            # Cookie allein reicht für Änderungen nicht (P2026-12-52): Anfrage muss von der eigenen Seite kommen
+            # und JSON senden – ein Formular einer fremden Seite kann beides nicht.
+            origin = self.headers.get("Origin", "")
+            if origin and urllib.parse.urlparse(origin).netloc != (self.headers.get("Host") or ""):
+                return False
+            if self.headers.get("Sec-Fetch-Site", "") == "cross-site":
+                return False
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            return ctype == "application/json"
 
         def _admin_cookie(self) -> dict:
-            return {"Set-Cookie": f"{ADMIN_COOKIE}={admin_session(haus.cfg.data['adminKey'])}; Path=/; Secure; "
+            return {"Set-Cookie": f"{ADMIN_COOKIE}={admin_session()}; Path=/; Max-Age={ADMIN_SESSION_S}; Secure; "
                                   "HttpOnly; SameSite=Strict"}
 
         def _length(self) -> int:
@@ -1285,9 +1329,18 @@ def make_handler(haus: Haus):
                     finally:
                         up.unlink(missing_ok=True)
                     return self._json(202, {"jobId": job.id, "protected": job.protected})
+                if p == "/admin/logout":
+                    # Inhalt lesen, sonst steht er vor der nächsten Anfrage derselben Verbindung (501, Fable P1)
+                    try:
+                        self._body_json()
+                    except ValueError:
+                        pass
+                    admin_logout(_cookie(self.headers.get("Cookie", ""), ADMIN_COOKIE))
+                    return self._send(200, b"{}", extra={"Set-Cookie": f"{ADMIN_COOKIE}=; Path=/; Max-Age=0; "
+                                                                        "Secure; HttpOnly; SameSite=Strict"})
                 if p == "/admin/login":
                     b = self._body_json()
-                    if not hmac.compare_digest(str(b.get("key") or "").strip(), haus.cfg.data["adminKey"]):
+                    if not key_ok(str(b.get("key") or "").strip(), haus.cfg.data["adminKey"]):
                         time.sleep(1)                       # bremst Durchprobieren
                         return self._err(403, "Schlüssel falsch")
                     return self._send(200, b"{}", extra=self._admin_cookie())
@@ -1435,6 +1488,7 @@ section{{background:#fff;border-radius:12px;padding:16px 20px;margin:16px 0;box-
 table{{width:100%;border-collapse:collapse}}td,th{{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}}
 .code{{font-size:2.2em;letter-spacing:.2em;font-weight:700}}.fp{{font-family:monospace;color:#555}}</style></head><body>
 <h1>Protokoll KI Hausserver: {html.escape(haus.cfg.data['name'])}</h1>
+<p style="text-align:right"><button id="logout" onclick="fetch('/admin/logout',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}}).then(()=>location.replace('/admin'))">Abmelden</button></p>
 <section><h2>Gerät koppeln</h2><p>In der App: Einstellungen → Hausserver → „QR-Code scannen“.</p>{qr}
 <p>Oder von Hand: Adresse <b>{html.escape(st['urls'][0] if st['urls'] else '')}</b>, Code <span class="code">{st['code']}</span>
 (gilt noch {max(0, st['codeValidSec']) // 60} min)</p><p class="fp">Fingerabdruck: {fp} …</p></section>

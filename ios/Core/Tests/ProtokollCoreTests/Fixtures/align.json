@@ -929,6 +929,41 @@
    "n": 16000,
    "out": true,
    "text": "ja ja ja ja ja ja ja ja"
+  },
+  {
+   "n": 48000,
+   "out": false,
+   "text": "Die Untertitel von dem Schulungsfilm fehlen noch."
+  },
+  {
+   "n": 48000,
+   "out": false,
+   "text": "Die Untertitelung des Videos übernimmt Frau Kern."
+  },
+  {
+   "n": 16000,
+   "out": false,
+   "text": "Musik machen."
+  },
+  {
+   "n": 16000,
+   "out": false,
+   "text": "Copyright klären."
+  },
+  {
+   "n": 32000,
+   "out": true,
+   "text": "Untertitel von Stephanie Geiges"
+  },
+  {
+   "n": 32000,
+   "out": true,
+   "text": "Untertitelung des ZDF, 2020"
+  },
+  {
+   "n": 8000,
+   "out": true,
+   "text": "Musik."
   }
  ],
  "joinOverlapping": [

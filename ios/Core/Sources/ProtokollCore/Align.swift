@@ -519,13 +519,15 @@ public enum Align {
     // Whisper-Halluzinationen (P2026-12-32), gleiche Regel wie pkpc/transcribe.py und TextCleanup (Kotlin):
     // Floskeln als Teilstück; Sendernamen, „Musik“, „Copyright“ nur als ganzes Wort und nur ohne sonstigen Inhalt.
     static let hallucinations = ["vielen dank fürs zuschauen", "vielen dank für's zuschauen", "danke fürs zuschauen",
-                                 "amara.org", "untertitel im auftrag", "untertitel von", "untertitel der amara",
-                                 "untertitelung im auftrag", "untertitelung des", "abonniert den kanal",
+                                 "amara.org", "untertitel im auftrag", "untertitel der amara",
+                                 "untertitelung im auftrag", "abonniert den kanal",
                                  "kanal abonnieren", "♪",
                                  "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд",
                                  "napisy stworzone", "napisy wykonane", "اشتركوا في القناة", "ترجمة نانسي"]
     static let halluWords: Set<String> = ["untertitel", "untertitelung", "musik", "copyright", "ard", "zdf", "wdr",
                                           "swr", "ndr", "mdr", "rbb"]
+    // nur am Anfang eines kurzen Abschnitts (≤ 6 Wörter), P2026-12-54
+    static let halluStart = ["untertitel von ", "untertitelung des ", "untertitelung von "]
     static let halluFill: Set<String> = halluWords.union(["bis", "zum", "nächsten", "mal", "im", "auftrag", "des",
                                                           "der", "und", "von", "vielen", "dank", "danke"])
 
@@ -543,12 +545,14 @@ public enum Align {
         let t = text.lowercased()
         let seconds = Double(nSamples) / Double(rate)
         if hallucinations.contains(where: { t.contains($0) }) && (t.plen < 80 || seconds < 4) { return true }
+        let words = t.psplitSpace().filter { !$0.pstrip.isEmpty }
+        if halluStart.contains(where: { t.pstrip.hasPrefix($0) }) && words.count <= 6 { return true }
         let toks = halluTokens(t)
+        // nur wenn sonst nichts im Abschnitt steht: „Musik machen.“ bleibt (P2026-12-54)
         if toks.contains(where: { halluWords.contains($0) }) || t.contains("bis zum nächsten mal") {
             let rest = toks.filter { !halluFill.contains($0) && !$0.unicodeScalars.allSatisfy { $0.properties.numericType == .decimal } }
-            if rest.isEmpty || (seconds < 2 && rest.count <= 1) { return true }
+            if rest.isEmpty { return true }
         }
-        let words = t.psplitSpace().filter { !$0.pstrip.isEmpty }
         return words.count >= 8 && Set(words).count <= 2
     }
 }

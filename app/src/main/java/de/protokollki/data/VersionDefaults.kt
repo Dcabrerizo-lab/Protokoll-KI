@@ -27,6 +27,13 @@ object VersionDefaults {
         _kinds.value = VersionsLogic.parseKinds(p.getString(KEY, ""))
     }
 
+    /** Nach „Sicherung übernehmen“ neu einlesen. */
+    @Synchronized
+    fun reload(context: Context) {
+        prefs = null
+        init(context)
+    }
+
     fun set(context: Context, kind: String, on: Boolean) {
         init(context)
         val next = if (on) _kinds.value + kind else _kinds.value - kind

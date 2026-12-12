@@ -85,9 +85,21 @@ object TeamRepository {
             runCatching { file.renameTo(File(file.parentFile, "teams.json.defekt-${System.currentTimeMillis()}")) }
             damaged.value = true
         } else entries.addAll(loaded)
+        dropDamaged(DAMAGED_KEEP_MS)
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, de.protokollki.i18n.tr("Team-Postfach"), NotificationManager.IMPORTANCE_DEFAULT))
         schedule(context)
+    }
+
+    /** teams.json.defekt-… enthält Schlüssel: nach 30 Tagen oder nach erneutem Beitritt löschen (P2026-12-56) */
+    private const val DAMAGED_KEEP_MS = 30L * 24 * 3600 * 1000
+
+    internal fun dropDamaged(olderThanMs: Long, dir: File? = if (::file.isInitialized) file.parentFile else null,
+                             now: Long = System.currentTimeMillis()) {
+        dir?.listFiles { f -> f.name.startsWith("teams.json.defekt-") }?.forEach { f ->
+            val at = f.name.substringAfter("defekt-").toLongOrNull() ?: f.lastModified()
+            if (now - at >= olderThanMs) f.delete()
+        }
     }
 
     fun setInboxEnabled(context: Context, on: Boolean) {
@@ -159,6 +171,7 @@ object TeamRepository {
         synchronized(entries) { entries.add(Entry(s)) }
         damaged.value = false
         persist()
+        dropDamaged(0L)          // wieder beigetreten: alte Sicherung mit Schlüsseln wird nicht mehr gebraucht
         schedule(context)
         sync(m.teamId)
         m.teamId
@@ -178,13 +191,18 @@ object TeamRepository {
         persist()
     }
 
-    fun leave(teamId: String) {
-        val e = entry(teamId)
+    /**
+     * Team verlassen. Lehnt der Hausserver ab (409: letzte Teamleitung), bleibt das Team auf dem Handy und die
+     * Meldung kommt als [TeamException] zurück (P2026-12-56). Ohne Verbindung wird der Zugang trotzdem gelöscht;
+     * dort bleibt das Mitglied eingetragen, bis die Teamleitung es entfernt (L9).
+     */
+    suspend fun leave(teamId: String) = withContext(Dispatchers.IO) {
+        val e = entry(teamId) ?: return@withContext
+        val code = runCatching { TeamClient(e.session.membership).leave().first }.getOrNull()
+        if (code == 409) throw TeamException(409, de.protokollki.i18n.tr(
+            "Sie sind die einzige Teamleitung. Bitte zuerst eine andere Person zur Teamleitung machen oder das Team löschen."))
         synchronized(entries) { entries.removeAll { it.teamId == teamId } }
         persist()
-        // Auch beim Hausserver abmelden, sonst sehen die anderen das Mitglied weiter (L9). Ohne Verbindung bleibt es
-        // dort eingetragen, bis die Teamleitung es entfernt; der Zugang auf diesem Handy ist trotzdem gelöscht.
-        e?.let { en -> scope.launch { runCatching { TeamClient(en.session.membership).leave() } } }
     }
 
     // ---------------------------------------------------------------- Änderungen
@@ -251,7 +269,8 @@ object TeamRepository {
     fun markSeen(teamId: String) {
         val e = entry(teamId) ?: return
         val last = e.session.messages().lastOrNull()?.second?.optLong("sentAt") ?: 0
-        if (last > e.seenAt) { e.seenAt = last; persist() }
+        // Schreiben mit Sperre und fsync nicht auf dem Hauptthread (P2026-12-56)
+        if (last > e.seenAt) { e.seenAt = last; scope.launch { persist() } }
     }
 
     /** Lokale Mitteilung für neue Nachrichten (Inhalt bleibt auf dem Gerät) */

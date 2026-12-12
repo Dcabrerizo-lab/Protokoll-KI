@@ -426,7 +426,8 @@ fun RecordingScreen(
                     if (showLive) {
                         LiveTranscriptPanel(live)
                         CaptionsEntry()   // Vollbild-Untertitel (CaptionsScreen.kt)
-                    } else {
+                    } else if (rec.elapsedMs < 60_000) {
+                        // Tipp nur in der ersten Minute: danach lief er auf dem S23+ unten aus dem Bild (P2026-12-59)
                         Text(
                             tr("Tipp: Legen Sie das Handy mittig zwischen die Teilnehmenden.") + "\n" +
                                 tr("Sprechen Sie sich mit Namen an („Frau Meier, …“). So erkennt die App, wer spricht."),

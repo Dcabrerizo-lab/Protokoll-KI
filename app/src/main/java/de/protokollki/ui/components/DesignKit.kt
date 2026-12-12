@@ -238,3 +238,30 @@ object Gap {
     val l = 16.dp
     val xl = 24.dp
 }
+
+/**
+ * Text links, Bedienelement rechts – bei großer Systemschrift (ab 150 %) untereinander. Daneben blieb dem Text auf
+ * schmalen Handys sonst nur ein Wort oder ein Wortstück je Zeile („3 off|en“, „Stand|ardvor|lage“, P2026-12-59).
+ */
+@androidx.compose.runtime.Composable
+fun TextWithTrailing(
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    text: @androidx.compose.runtime.Composable () -> Unit,
+    trailing: @androidx.compose.runtime.Composable () -> Unit,
+) {
+    if (isLargeFont()) {
+        androidx.compose.foundation.layout.Column(modifier,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            text(); trailing()
+        }
+    } else {
+        androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { text() }
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
+            trailing()
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+fun isLargeFont(): Boolean = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f

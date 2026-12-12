@@ -196,9 +196,10 @@ private fun WelcomeStep() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Spacer(Modifier.height(32.dp))
-        IllustrationIcon(icon = Icons.Filled.GraphicEq, size = 168.dp)
-        Spacer(Modifier.height(32.dp))
+        // kleiner als früher (168 dp): auf dem S23+ lag die zweite Reihe der Sprachen sonst unter dem Rand (P2026-12-59)
+        Spacer(Modifier.height(16.dp))
+        IllustrationIcon(icon = Icons.Filled.GraphicEq, size = 120.dp)
+        Spacer(Modifier.height(20.dp))
         Text(
             tr("Protokoll KI"),
             style = MaterialTheme.typography.labelLarge,

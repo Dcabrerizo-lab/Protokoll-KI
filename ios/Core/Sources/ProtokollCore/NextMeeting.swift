@@ -31,7 +31,7 @@ public enum NextMeeting {
 
     static let wochentage: Set<String> = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"]
     static let anlass = Re("(?<![\\p{L}\\d_])(?:zur|zum|zu\\s+unserer|zu\\s+unserem)\\s+(\\p{L}+)", ignoreCase: true)
-    static let treffenWort = Re("(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite)$")
+    static let treffenWort = Re("(?:sitzung|runde|besprechung|treffen|konferenz|termin|gespräch|übergabe|versammlung|visite|jour|team|austausch|abstimmung|kreis|ausschuss|gremium|plenum)$")
     static let satzende = Re("(?<!\\d)[.?!](?=\\s|$)")
     static let wiederWort = Re("(?<![\\p{L}\\d_])wieder(?![\\p{L}\\d_])", ignoreCase: true)
 

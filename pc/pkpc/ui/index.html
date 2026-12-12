@@ -683,7 +683,7 @@ function renderMeeting() {
         <h1 contenteditable="${b.status === "DONE"}" spellcheck="false" onblur="renameTitle(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">${esc(m.title || "Besprechung")}</h1>
         <div class="row muted" style="gap:14px;font-size:13.5px">
           <span>${fmtDate(m.createdAt)}</span><span>${fmtDur(m.durationSec)}</span>
-          ${(m.speakers || []).length ? `<span>${m.speakers.length} Personen</span>` : ""}
+          ${(m.speakers || []).length ? `<span>${m.speakers.length} ${m.speakers.length === 1 ? "Person" : "Personen"}</span>` : ""}
           ${b.source === "phone" ? `<span>📱 vom Handy</span>` : b.source === "pc-mic" ? `<span>🎙️ am PC aufgenommen</span>` : b.source === "pc-online" ? `<span>💻 Online-Besprechung</span>` : ""}
           ${statusChip(b)}
         </div>
@@ -788,65 +788,6 @@ function renderResult(m) {
       <button class="btn small" onclick="backToPhone()">Zurück aufs Handy</button>
       <button class="btn small" onclick="openFile('folder')" title="${files.srt ? "Auch die Untertitel (.srt, .vtt) liegen dort" : "Alle Dateien dieser Besprechung"}">Ergebnisordner öffnen</button>
     </div></details>
-    ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:16px"></audio>` : ""}
-  </div>`;
-}
-
-function renderBusy(m) {
-  const b = m.brief;
-  const phase = b.status === "TRANSCRIBING" ? (b.progressText.startsWith("Erkenne") ? 0 : 1) : b.status === "SUMMARIZING" ? 2 : -1;
-  const labels = ["Sprecher erkennen", "Mitschreiben", "Protokoll schreiben"];
-  const live = (m.segments || []).slice(-12);
-  return `<div class="card"><h2>${b.status === "QUEUED" ? "Wartet auf Verarbeitung …" : "Protokoll entsteht …"}</h2>
-    <div class="steps">${labels.map((l, i) => `<div class="step ${i < phase ? "done" : i === phase ? "on" : ""}"><i>${i < phase ? "✓" : i + 1}</i>${l}</div>`).join("")}</div>
-    <div class="progress"><div style="width:${(b.progress*100).toFixed(1)}%"></div></div>
-    <div class="row" style="margin-top:8px"><span class="muted">${esc(b.progressText)}</span><span class="spacer"></span>
-      <button class="btn small" onclick="api('/api/cancel',{})">Abbrechen</button></div>
-    ${live.length ? `<div class="livetext">${live.map(s => `<div><b style="color:${COLORS[s.s % 8]}">${esc(spName(m, s.s))}:</b> ${esc(s.t)}</div>`).join("")}</div>` : ""}
-    <p class="muted" style="font-size:13px;margin-bottom:0">Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.</p>
-  </div>`;
-}
-
-function spName(m, id) { const s = (m.speakers || []).find(x => x.id === id); return s ? s.name : `Person ${id + 1}`; }
-function refBtn(r) { return r >= 0 ? `<button class="ref" onclick="jump(${r})" title="Zur Stelle im Transkript">▶ ${fmtTime(M.segments[r] ? M.segments[r].a : 0)}</button>` : ""; }
-
-function renderResult(m) {
-  const files = m.files || {};
-  const s = m.summary || {};
-  let content = "";
-  if (tab === "protokoll") {
-    if (m.mode === "WORT") content = transcriptHtml(m);
-    else {
-      content = `<div class="doc">
-        <h3>Zusammenfassung${editMark(s.overviewEdited)}</h3><p>${esc(s.overview || "–")}</p>
-        <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b>${editMark(t.edited)}<ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
-        <h3>Beschlüsse${editMark(s.decisionsEdited)}</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
-        <h3>Offene Punkte${editMark(s.openPointsEdited)}</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
-        ${markedHtml(m)}${notesHtml(m)}
-        ${followHtml(m)}${guestHtml(m)}</div>`;
-    }
-  } else if (tab === "aufgaben") content = tasksHtml(m);
-  else if (tab === "transkript") content = transcriptHtml(m);
-  else if (tab === "personen") content = peopleHtml(m);
-  else if (tab === "verlauf") content = historyHtml(m);
-  return `<div class="card" style="padding:14px 16px">
-    <div class="row" style="margin-bottom:10px">${approvalChip(m)}<span class="spacer"></span>
-      <button class="btn small ${m.approvalValid ? "" : "primary"}" onclick="approveDlg()" title="Protokoll freigeben (Name, optional Unterschrift)">✔ ${m.approvalValid ? "Erneut freigeben" : "Freigeben"}</button></div>
-    <div class="row">
-      <button class="btn primary" onclick="openFile('docx')" ${files.docx ? "" : "disabled"}>📝 Word öffnen</button>
-      <button class="btn" onclick="openFile('pdf')" ${files.pdf ? "" : "disabled"}>📄 PDF öffnen</button>
-      <button class="btn" onclick="openFile('csv')" ${files.csv || files.docx ? "" : "disabled"} title="Aufgabenliste für Excel, Planner oder Notion (CSV, Semikolon)">📊 Aufgaben (CSV)</button>
-      <button class="btn" onclick="openFile('folder')">📁 Ordner</button>
-      ${files.svg ? `<button class="btn" onclick="openFile('svg')" title="Mindmap der Zusammenfassung (SVG, im Browser öffnen)">🗺️ Mindmap</button>` : ""}
-      ${files.ics ? `<button class="btn" onclick="openFile('ics')" title="Fristen und Folgetermin als Kalenderdatei (Outlook, Thunderbird …)">📅 Termine</button>` : ""}
-      ${files.srt ? `<button class="btn ghost small" onclick="openFile('folder')" title="Untertitel liegen als .srt und .vtt im Ordner">💬 Untertitel</button>` : ""}
-      <button class="btn" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">🕶️ Geschwärzt exportieren</button>
-      <button class="btn" onclick="openFach()" title="Pflegebericht, Verlauf, Arztbrief oder Hilfeplan für Praxis-, Pflege- oder Fallsoftware">🏥 Ins Fachsystem</button>
-      <button class="btn" onclick="shareServices(M.id)" title="An Outlook, Planner, Teams, Notion, Slack, E-Mail oder Webhook senden (nur nach Einrichtung, verlässt den PC)">🔗 Teilen an …</button>
-      <span class="spacer"></span>
-      <button class="btn" onclick="backToPhone()">📱 Zurück aufs Handy</button>
-      <button class="btn ghost small" onclick="regenerate()" title="Protokoll mit anderer Vorlage oder neu erstellen">↻ Neu erstellen</button>
-    </div>
     ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:12px"></audio>` : ""}
     <div class="row" style="margin-top:10px;font-size:13px;color:var(--muted)">Schlagworte:
       ${(m.tags || []).map(t => `<span class="tagm">#${esc(t)}</span>`).join("") || "–"}
@@ -1397,9 +1338,9 @@ async function openSettings() {
         <span class="hint">Wenn in einer Besprechung mit deutschem Protokoll auch andere Sprachen gesprochen wurden: zusätzlich Kernpunkte, Beschlüsse und Aufgaben in jeder dieser Sprachen. Englisch, Französisch, Spanisch und Portugiesisch schreibt die KI zuverlässig; weitere Sprachen sind als „ungenauer“ gekennzeichnet. Maschinell übersetzt, vor Weitergabe prüfen. Mit der kleinsten KI-Qualität nur auf Knopfdruck am Protokoll und alle Sprachen „ungenauer“.</span></div>
       <div class="field"><label><input type="checkbox" id="stProtoOrig" ${st.protocolOriginal ? "checked" : ""}> Protokoll in der Originalsprache</label>
         <span class="hint">Für Besprechungen in anderen Sprachen als Deutsch und Englisch; sonst wird das Protokoll auf Deutsch geschrieben. Sprachen außerhalb Europas (z. B. Türkisch, Arabisch), einige europäische Sprachen und Sprachwechsel innerhalb einer Besprechung brauchen das Paket „Fachbegriffe genauer“.</span></div>`)}
-    ${sec("Protokoll", `<label class="row" style="margin:6px 0"><input type="checkbox" id="stTasks" ${st.detectTasks !== false ? "checked" : ""}> Aufgaben erkennen</label>
+    ${sec("Protokoll", `<label class="row" style="margin:6px 0"><input type="checkbox" id="stTasks" ${st.detectTasks !== false ? "checked" : ""} onchange="$('#stTrack').disabled=!this.checked"> Aufgaben erkennen</label>
     <span class="hint" style="display:block;margin:-2px 0 6px 26px">Aufgaben mit Zuständigen und Fristen ins Protokoll schreiben. Ausgeschaltet ist das Protokoll etwas schneller fertig, enthält dann aber keine Aufgabenliste.</span>
-    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
+    <label class="row" style="margin:6px 0"><input type="checkbox" id="stTrack" ${st.trackTasks ? "checked" : ""} ${st.detectTasks === false ? "disabled" : ""}> Offene Aufgaben und Beschlüsse früherer Besprechungen abgleichen</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stConsent" ${st.consentSentence ? "checked" : ""}> Neue Aufnahmen: Vermerk „Alle Anwesenden wurden über die Aufnahme informiert.“ im Protokoll</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stEvidence" ${st.exportEvidence ? "checked" : ""}> Belege im Export: hinter jedem Satz eine Fußnote mit Zeitmarke und Sprecher („[?]“ = nicht im Transkript gefunden)</label>
     <label class="row" style="margin:6px 0"><input type="checkbox" id="stWatch" ${st.watchDownloads ? "checked" : ""}> Download-Ordner auf Aufnahmen vom Handy prüfen</label>`)}

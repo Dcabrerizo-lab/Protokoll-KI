@@ -92,11 +92,16 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die beiden Angebote bis morgen schicken", "Frau Albers"),
                        "Die beiden Angebote bis morgen an Frau Albers schicken")
         XCTAssertEqual(TranscriptRules.ichBezug("Die übrigen zwei klären und mir bis Mittwoch Bescheid geben", "Frau Albers"),
-                       "Die übrigen zwei klären und bis Mittwoch Bescheid an Frau Albers geben")
+                       "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben")
         XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die Liste schicken", "Person 2"), "Mir die Liste schicken")
         // P2026-12-41: Empfänger mit „an“, „Herrn“ im Dativ/Akkusativ
         XCTAssertEqual(TranscriptRules.ichBezug("Bitte mich morgen anrufen", "Frau Albers"), "Frau Albers morgen anrufen")
         XCTAssertEqual(TranscriptRules.ichBezug("Mir das Protokoll mailen.", "Herr Brandt"), "Das Protokoll an Herrn Brandt mailen.")
+        // P2026-12-53: „an“ nur bei Versand-Verben, nie bei „mir und …“ (wie „ichbezug“ in regression_paritaet.json)
+        XCTAssertEqual(TranscriptRules.ichBezug("Die Liste mir und Frau Kern schicken", "Herr Maier"), "Die Liste Herrn Maier und Frau Kern schicken")
+        XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte den Plan vorlegen", "Thomas"), "Thomas den Plan vorlegen")
+        XCTAssertEqual(TranscriptRules.ichBezug("Bis Freitag bitte mir melden", "Frau Albers"), "Bis Freitag Frau Albers melden")
+        XCTAssertEqual(TranscriptRules.ichBezug("Mir bitte die Mail weiterleiten", "Frau Kern"), "Die Mail an Frau Kern weiterleiten")
     }
 
     // P2026-12-42: Folgetermin nicht bei anderem Anlass (dieselben Fälle wie „termin“ in regression_paritaet.json)
@@ -107,6 +112,9 @@ final class RegressionTests: XCTestCase {
         XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 2. Februar zum Elterngespräch."])?.month, 2)
         XCTAssertEqual(NextMeeting.find(["Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder."])?.day, 24)
         XCTAssertEqual(NextMeeting.find(["Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder."])?.month, 3)
+        // P2026-12-55: „zum Jour fixe“, „zum Team“ sind die Besprechung selbst
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 15. Januar zum Jour fixe."])?.day, 15)
+        XCTAssertEqual(NextMeeting.find(["Wir treffen uns am 20. Februar zum Team."])?.month, 2)
     }
 
     // P2026-12-49: „Aufgaben erkennen“ aus: Grammatik gibt "aufgaben": [] vor, keine Aufgaben aus Zusagen,

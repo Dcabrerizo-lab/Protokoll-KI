@@ -308,7 +308,18 @@ private fun TeamDetail(s: TeamSession, initialInbox: Boolean, onBack: () -> Unit
                     }
                 }
                 "Postfach" -> InboxTab(s, Modifier.weight(1f), canEdit)
-                else -> MembersTab(s, canEdit, onLeave = { TeamRepository.leave(tid); onBack() })
+                else -> MembersTab(s, canEdit, onLeave = {
+                    scope.launch {
+                        runCatching { TeamRepository.leave(tid) }
+                            .onSuccess { onBack() }
+                            .onFailure { e ->
+                                // nur die eigene, übersetzte Meldung (letzte Teamleitung) zeigen, sonst allgemein
+                                val text = if (e is de.protokollki.team.TeamException && e.code == 409) e.localizedMessage
+                                    else null
+                                android.widget.Toast.makeText(context, text ?: tr("Team verlassen fehlgeschlagen"), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                    }
+                })
             }
         }
     }

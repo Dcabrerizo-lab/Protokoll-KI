@@ -285,8 +285,9 @@ _BITTE = _rx(r"(?:^Bitte\s+|\bbitte\s+)")
 _MIR = _rx(r"\b(?:mir|Mir|mich|Mich)\b")
 # „mir … schicken“: Empfänger mit „an“ vor das Verb, sonst läse sich „Frau Albers die Angebote schicken“, als solle
 # Frau Albers schicken (P2026-12-41)
-_MIR_SEND = _rx(r"^(.*?)\b[Mm]ir\s+(.*?)\s*\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten|geben|bringen|"
-                r"vorlegen|melden)([.!]?)$")
+# Nur Versand-Verben, nicht bei „mir und Frau Kern“ (sonst fiele ein Empfänger weg, P2026-12-53)
+_MIR_SEND = _rx(r"^(.*?)\b[Mm]ir\s+(?!(?:und|oder|sowie)\b)(.*?)\s*\b(schicken|senden|zuschicken|zusenden|mailen|"
+                r"weiterleiten)([.!]?)$")
 
 
 def ich_bezug(text: str, speaker: str | None) -> str:

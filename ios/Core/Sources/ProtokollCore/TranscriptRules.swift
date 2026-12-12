@@ -146,7 +146,8 @@ public enum TranscriptRules {
     static let mirRe = rx(#"\b(?:mir|Mir|mich|Mich)\b"#)
     static let labelRe = Re(#"^(?:Person|Sprecher(?:in)?) \d+$"#)
     // „mir … schicken“: Empfänger mit „an“ vor das Verb (P2026-12-41, wie _MIR_SEND in transkriptregeln.py)
-    static let mirSendRe = rx(#"^(.*?)\b[Mm]ir\s+(.*?)\s*\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten|geben|bringen|vorlegen|melden)([.!]?)$"#)
+    // nur Versand-Verben, nicht bei „mir und Frau Kern“ (P2026-12-53)
+    static let mirSendRe = rx(#"^(.*?)\b[Mm]ir\s+(?!(?:und|oder|sowie)\b)(.*?)\s*\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten)([.!]?)$"#)
 
     /// Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich bekannt)
     public static func ichBezug(_ text: String, _ speaker: String?) -> String {

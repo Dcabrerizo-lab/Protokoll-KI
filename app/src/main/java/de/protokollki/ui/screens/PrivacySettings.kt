@@ -102,24 +102,28 @@ fun PrivacySecurityGroup() {
     var creatingReport by remember { mutableStateOf(false) }
     var deleteStep by remember { mutableStateOf(0) }   // 0 = kein Dialog, 1 = erste, 2 = zweite Bestätigung
     var deleting by remember { mutableStateOf(false) }
-    var bulk by remember { mutableStateOf<String?>(null) }   // Fortschritt Sichern/Übernehmen (null = nichts läuft)
+    // Fortschritt Sichern/Übernehmen (null = nichts läuft); außerhalb der Ansicht, damit Drehen keinen zweiten Lauf
+    // zulässt (P2026-12-57)
+    val bulk by de.protokollki.transfer.PcTransfer.bulkProgress.collectAsStateWithLifecycle()
 
     // Handywechsel (P2026-12-48): Die App ist von Cloud-Sicherung und Geräteumzug ausgeschlossen. Deshalb hier
     // ausdrücklich: alles in einen Ordner sichern und auf dem neuen Handy aus dem Ordner übernehmen.
     fun runBulk(backup: Boolean, tree: android.net.Uri) {
         val app = context.applicationContext
-        bulk = tr("Bitte warten …")
+        val progress = de.protokollki.transfer.PcTransfer.bulkProgress
+        if (!progress.compareAndSet(null, tr("Bitte warten …"))) return
         UiScope.launch {
             val r = runCatching {
-                if (backup) de.protokollki.transfer.PcTransfer.backupAll(app, tree) { i, n -> bulk = trf("{0} von {1}", i, n) }
-                else de.protokollki.transfer.PcTransfer.restoreAll(app, tree) { i, n -> bulk = trf("{0} von {1}", i, n) }
+                if (backup) de.protokollki.transfer.PcTransfer.backupAll(app, tree) { i, n -> progress.value = trf("{0} von {1}", i, n) }
+                else de.protokollki.transfer.PcTransfer.restoreAll(app, tree) { i, n -> progress.value = trf("{0} von {1}", i, n) }
             }
-            bulk = null
+            progress.value = null
             val res = r.getOrNull()
             toastMain(app, when {
                 res == null -> tr("Der Ordner konnte nicht gelesen oder beschrieben werden.")
                 backup && res.failed == 0 -> trf("{0} Besprechungen gesichert.", res.ok)
                 backup -> trf("{0} Besprechungen gesichert, {1} nicht (gerade in Arbeit oder Speicher voll).", res.ok, res.failed)
+                res.ok == 0 && res.failed == 0 && res.settings -> tr("Einstellungen übernommen.")
                 res.ok == 0 && res.failed == 0 -> tr("In diesem Ordner liegen keine gesicherten Besprechungen.")
                 res.failed == 0 -> trf("{0} Besprechungen übernommen.", res.ok)
                 else -> trf("{0} Besprechungen übernommen, {1} Dateien nicht lesbar.", res.ok, res.failed)
@@ -365,9 +369,16 @@ fun PrivacySecurityGroup() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // P2026-12-51: was mitkommt, was neu einzurichten ist, und dass die Sicherung unverschlüsselt ist
+            Text(
+                tr("Gesichert werden alle Besprechungen mit Aufnahmen und Fotos, Einstellungen, eigenes Wörterbuch, Stimmprofile, eigene Vorlagen und Ordner. Neu einrichten müssen Sie: Verbindung zum Hausserver, Teams und App-Sperre. Die Sicherung ist nicht verschlüsselt – bewahren Sie den Ordner sicher auf und löschen Sie ihn nach dem Wechsel."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("backupHint"),
+            )
             OutlinedButton(
                 onClick = { backupTree.launch(null) },
-                enabled = bulk == null && meetings.isNotEmpty(),
+                enabled = bulk == null,
                 modifier = Modifier.fillMaxWidth().testTag("backupAll"),
             ) {
                 Icon(Icons.Filled.Backup, contentDescription = null)

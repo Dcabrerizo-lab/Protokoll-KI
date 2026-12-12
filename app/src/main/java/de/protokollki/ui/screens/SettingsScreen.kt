@@ -207,25 +207,26 @@ fun SettingsScreen(
                             }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
+                        de.protokollki.ui.components.TextWithTrailing(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { showTemplates = true }
                                 .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(tr("Standardvorlage"), style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    tr("Gilt für neue Aufnahmen und Importe. Pro Besprechung änderbar."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            TemplateChip(template = settings.defaultChoice, onClick = { showTemplates = true },
-                                modifier = Modifier.widthIn(max = 180.dp))
-                        }
+                            text = {
+                                Column {
+                                    Text(tr("Standardvorlage"), style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        tr("Gilt für neue Aufnahmen und Importe. Pro Besprechung änderbar."),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
+                            trailing = {
+                                TemplateChip(template = settings.defaultChoice, onClick = { showTemplates = true },
+                                    modifier = Modifier.widthIn(max = 180.dp))
+                            },
+                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Row(
                             modifier = Modifier

@@ -142,11 +142,9 @@ private fun TasksSummaryRow(
     showDone: Boolean,
     onShowDoneChange: (Boolean) -> Unit,
 ) {
-    Row(
+    de.protokollki.ui.components.TextWithTrailing(
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+        text = { Column {
             Text(
                 when (openCount) {
                     0 -> tr("Keine offenen Aufgaben")
@@ -162,16 +160,16 @@ private fun TasksSummaryRow(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-        }
-        FilterChip(
+        } },
+        trailing = { FilterChip(
             selected = showDone,
             onClick = { onShowDoneChange(!showDone) },
             label = { Text(tr("Erledigte anzeigen")) },
             leadingIcon = if (showDone) {
                 { Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
             } else null,
-        )
-    }
+        ) },
+    )
 }
 
 @Composable
