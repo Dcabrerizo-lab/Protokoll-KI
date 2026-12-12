@@ -124,21 +124,32 @@ object PcPackage {
     fun read(input: InputStream, photoSink: (String, InputStream) -> Unit = { _, _ -> },
              audioSink: (InputStream) -> Unit): Contents {
         var info: JSONObject? = null
-        ZipInputStream(input.buffered()).use { z ->
-            while (true) {
-                val e = z.nextEntry ?: break
-                when {
-                    e.name == "protokoll.json" -> info = try {
-                        JSONObject(z.readBytes().toString(Charsets.UTF_8))
-                    } catch (x: org.json.JSONException) {
-                        throw IllegalArgumentException(DAMAGED, x)
+        // Obergrenzen wie am PC/Hausserver (package.check_sizes, P2026-12-35): eine präparierte Datei (per Teilen von
+        // jeder App zustellbar) ließ das Handy vorher abstürzen oder füllte den Speicher
+        val budget = Budget(MAX_UNPACKED)
+        var photos = 0
+        try {
+            ZipInputStream(input.buffered()).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    when {
+                        e.name == "protokoll.json" -> info = try {
+                            JSONObject(Limited(z, MAX_JSON, budget).readBytes().toString(Charsets.UTF_8))
+                        } catch (x: org.json.JSONException) {
+                            throw IllegalArgumentException(DAMAGED, x)
+                        }
+                        e.name == "audio.wav" -> audioSink(Limited(z, MAX_UNPACKED, budget))
+                        // Nur Fotos mit sicherem Namen (kein Pfad außerhalb des Besprechungsordners)
+                        de.protokollki.data.safeNoteImage(e.name) -> {
+                            if (++photos > MAX_PHOTOS) throw IllegalArgumentException(TOO_BIG)
+                            photoSink(e.name, Limited(z, MAX_PHOTO, budget))
+                        }
                     }
-                    e.name == "audio.wav" -> audioSink(NonClosing(z))
-                    // Nur Fotos mit sicherem Namen (kein Pfad außerhalb des Besprechungsordners)
-                    de.protokollki.data.safeNoteImage(e.name) -> photoSink(e.name, NonClosing(z))
+                    z.closeEntry()
                 }
-                z.closeEntry()
             }
+        } catch (_: OutOfMemoryError) {
+            throw IllegalArgumentException(TOO_BIG)
         }
         val o = info ?: throw IllegalArgumentException(FOREIGN)
         if (o.optString("format") != FORMAT) throw IllegalArgumentException(FOREIGN)
@@ -161,7 +172,7 @@ object PcPackage {
                 folder = o.optJSONObject("folder")?.let { de.protokollki.data.folderFromJson(it) },
             )
         } catch (e: IllegalArgumentException) {
-            throw if (e.message in setOf(FOREIGN, NEWER, DAMAGED)) e else IllegalArgumentException(DAMAGED, e)
+            throw if (e.message in setOf(FOREIGN, NEWER, DAMAGED, TOO_BIG)) e else IllegalArgumentException(DAMAGED, e)
         } catch (e: RuntimeException) {
             throw IllegalArgumentException(DAMAGED, e)
         }
@@ -170,6 +181,28 @@ object PcPackage {
     const val FOREIGN = "Das ist keine Datei von Protokoll KI."
     const val NEWER = "Diese Datei stammt aus einer neueren Version. Bitte die App aktualisieren."
     const val DAMAGED = "Die Datei ist beschädigt und wurde nicht übernommen."
+    const val TOO_BIG = "Die Datei ist zu groß oder beschädigt und wurde nicht übernommen."
+    const val MAX_UNPACKED = 4L * 1024 * 1024 * 1024
+    const val MAX_JSON = 64L * 1024 * 1024
+    const val MAX_PHOTO = 50L * 1024 * 1024
+    const val MAX_PHOTOS = 500
+
+    /** Gesamtmenge entpackter Bytes über alle Einträge */
+    private class Budget(var left: Long)
+
+    /** Liest höchstens [max] Bytes aus dem aktuellen Eintrag (und aus dem Gesamtbudget), sonst [TOO_BIG]; schließt nicht */
+    private class Limited(private val inner: InputStream, private var max: Long, private val budget: Budget) : InputStream() {
+        private fun take(n: Int): Int {
+            if (n > 0) {
+                max -= n; budget.left -= n
+                if (max < 0 || budget.left < 0) throw IllegalArgumentException(TOO_BIG)
+            }
+            return n
+        }
+        override fun read(): Int = inner.read().also { if (it >= 0) take(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = take(inner.read(b, off, len))
+        override fun close() {}
+    }
 
     /**
      * Ergebnis vom PC in eine vorhandene Besprechung übernehmen: Inhalt (Transkript, Sprecher,
@@ -250,9 +283,4 @@ object PcPackage {
         progress = 0f, progressText = "",
     )
 
-    private class NonClosing(private val inner: InputStream) : InputStream() {
-        override fun read(): Int = inner.read()
-        override fun read(b: ByteArray, off: Int, len: Int): Int = inner.read(b, off, len)
-        override fun close() {}
-    }
 }

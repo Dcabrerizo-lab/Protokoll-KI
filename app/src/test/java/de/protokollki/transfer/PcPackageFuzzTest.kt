@@ -21,7 +21,7 @@ import kotlin.random.Random
  */
 class PcPackageFuzzTest {
     private val n = (System.getenv("PK_FUZZ_N") ?: "300").toInt()
-    private val erlaubt = setOf(PcPackage.FOREIGN, PcPackage.NEWER, PcPackage.DAMAGED)
+    private val erlaubt = setOf(PcPackage.FOREIGN, PcPackage.NEWER, PcPackage.DAMAGED, PcPackage.TOO_BIG)
 
     private fun weird(r: Random): Any = when (r.nextInt(12)) {
         0 -> JSONObject.NULL
@@ -91,5 +91,48 @@ class PcPackageFuzzTest {
                 fail("Durchlauf $i: ${e.javaClass.simpleName}: ${e.message} bei ${text.take(200)}")
             }
         }
+    }
+
+    private fun bomb(entries: List<Pair<String, Long>>): ByteArray = ByteArrayOutputStream().also { b ->
+        ZipOutputStream(b).use { z ->
+            z.putNextEntry(ZipEntry("protokoll.json")); z.write(basis().toString().toByteArray()); z.closeEntry()
+            val chunk = ByteArray(1 shl 20)
+            for ((name, size) in entries) {
+                z.putNextEntry(ZipEntry(name))
+                var left = size
+                while (left > 0) { val k = minOf(left, chunk.size.toLong()).toInt(); z.write(chunk, 0, k); left -= k }
+                z.closeEntry()
+            }
+        }
+    }.toByteArray()
+
+    // P2026-12-35: Handy las .protokoll-Dateien ohne Obergrenze (Zip-Bombe → Absturz oder voller Speicher)
+    @Test
+    fun `p35 praeparierte Pakete werden mit Obergrenze abgelehnt`() {
+        val riesenJson = ByteArrayOutputStream().also { b ->
+            ZipOutputStream(b).use { z ->
+                z.putNextEntry(ZipEntry("protokoll.json"))
+                val spaces = ByteArray(1 shl 20) { ' '.code.toByte() }
+                repeat(65) { z.write(spaces) }
+                z.closeEntry()
+            }
+        }.toByteArray()
+        val faelle = listOf(
+            "JSON über 64 MB" to riesenJson,
+            "Foto über 50 MB" to bomb(listOf("notes/a.jpg" to 51L * 1024 * 1024)),
+            "über 500 Fotos" to bomb((0..500).map { "notes/f$it.jpg" to 10L }),
+        )
+        for ((was, data) in faelle) {
+            var written = 0L
+            try {
+                PcPackage.read(ByteArrayInputStream(data), photoSink = { _, inp -> written += inp.readBytes().size }) { }
+                fail("$was wurde angenommen")
+            } catch (e: IllegalArgumentException) {
+                assertTrue("$was: ${e.message}", e.message == PcPackage.TOO_BIG)
+            }
+            assertTrue("$was: $written Bytes geschrieben", written <= PcPackage.MAX_PHOTO)
+        }
+        // normale Datei mit Foto bleibt lesbar
+        PcPackage.read(ByteArrayInputStream(bomb(listOf("notes/a.jpg" to 1000L)))) { }
     }
 }
