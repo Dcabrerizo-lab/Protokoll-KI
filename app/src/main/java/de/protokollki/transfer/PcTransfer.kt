@@ -109,6 +109,12 @@ object PcTransfer {
                 }.isSuccess
                 if (written) ok++ else failed++
             }
+            // Einstellungen, Wörterbuch, Stimmprofile, Vorlagen und Ordner (P2026-12-51)
+            val settingsOk = runCatching {
+                val doc = DocumentsContract.createDocument(resolver, dir, "application/json", DeviceBackup.FILE_NAME)!!
+                resolver.openOutputStream(doc, "w")!!.use { it.write(DeviceBackup.export(context).toString(1).toByteArray()) }
+            }.onFailure { Log.w("PcTransfer", "Sicherung Einstellungen", it) }.isSuccess
+            if (!settingsOk) failed++
             onProgress(all.size, all.size)
             BulkResult(ok, failed)
         }
@@ -119,17 +125,27 @@ object PcTransfer {
             val resolver = context.contentResolver
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val files = mutableListOf<Uri>()
+            var settings: Uri? = null
             resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     val name = c.getString(1) ?: continue
-                    if (name.endsWith(PcPackage.EXT, ignoreCase = true)) {
-                        files += DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
-                    }
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                    if (name.endsWith(PcPackage.EXT, ignoreCase = true)) files += uri
+                    // Einstellungs-Sicherung (auch „… (1).json“ bei mehrfacher Sicherung in denselben Ordner)
+                    else if (name.startsWith(DeviceBackup.FILE_NAME.removeSuffix(".json")) && name.endsWith(".json", true)) settings = uri
                 }
             }
             var ok = 0
             var failed = 0
+            settings?.let { u ->
+                // Ordner/Vorlagen zuerst, damit die Besprechungen ihre Ordner finden
+                val done = runCatching {
+                    val text = resolver.openInputStream(u)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+                    DeviceBackup.import(context, org.json.JSONObject(text))
+                }.onFailure { Log.w("PcTransfer", "Einstellungen übernehmen", it) }.isSuccess
+                if (!done) failed++
+            }
             files.forEachIndexed { i, f ->
                 onProgress(i, files.size)
                 if (runCatching { import(context, f) }.onFailure { Log.w("PcTransfer", "Wiederherstellen", it) }.isSuccess) ok++

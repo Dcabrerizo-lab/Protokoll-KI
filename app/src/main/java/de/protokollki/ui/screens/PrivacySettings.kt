@@ -365,9 +365,16 @@ fun PrivacySecurityGroup() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // P2026-12-51: was mitkommt, was neu einzurichten ist, und dass die Sicherung unverschlüsselt ist
+            Text(
+                tr("Gesichert werden alle Besprechungen mit Aufnahmen und Fotos, Einstellungen, eigenes Wörterbuch, Stimmprofile, eigene Vorlagen und Ordner. Neu einrichten müssen Sie: Verbindung zum Hausserver, Teams und App-Sperre. Die Sicherung ist nicht verschlüsselt – bewahren Sie den Ordner sicher auf und löschen Sie ihn nach dem Wechsel."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("backupHint"),
+            )
             OutlinedButton(
                 onClick = { backupTree.launch(null) },
-                enabled = bulk == null && meetings.isNotEmpty(),
+                enabled = bulk == null,
                 modifier = Modifier.fillMaxWidth().testTag("backupAll"),
             ) {
                 Icon(Icons.Filled.Backup, contentDescription = null)
