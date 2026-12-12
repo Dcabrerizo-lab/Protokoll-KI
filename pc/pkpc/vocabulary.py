@@ -628,8 +628,49 @@ def _stems(w: str) -> frozenset[str]:
     return frozenset(out)
 
 
+NAH_SCHWELLE = 0.85   # wie FachStellen.HOCH_AEHNLICH: so ähnlich, dass ein Hörfehler naheliegt
+NAH_MAX = 8
+
+
+def nahe_begriffe(text: str, domain: list[str], schon: set[str] | None = None) -> list[str]:
+    """Branchenbegriffe, die im Transkript wohl verhört wurden („neuen Sitzer“ → Neunsitzer, „Pflegekart“ →
+    Pflegegrad): beste Vorschläge der offenen Fachbegriff-Stellen (fach_zweitdurchgang.stellen, Satz für Satz) ab
+    NAH_SCHWELLE. Sie gehen nur als richtige Schreibweise an das Sprachmodell, das sie im Protokoll verwendet,
+    wenn sie zum Zusammenhang passen; das Transkript bleibt unverändert. Nicht vorgeschlagen: gebeugte Formen
+    eines Branchenbegriffs und Stellen, die selbst einen enthalten („Eingruppierung“ ist kein verhörtes
+    „Umgruppierung“), einzelne kleingeschriebene Wörter („eigentlich“ ≠ Eigenmittel) und Stellen mit anderem Anlaut
+    („Einstellung“ ≠ Freistellung)."""
+    from . import fach_zweitdurchgang as fz
+    if not domain:
+        return []
+    dom_stems: set[str] = set()
+    for t in domain:
+        for w in WORD.findall(t):
+            dom_stems |= _stems(flat(w))
+    seen = {x.lower() for x in schon or ()}
+    out: list[str] = []
+    for line in text.split("\n"):
+        if len(out) >= NAH_MAX:
+            break
+        for st in fz.stellen(line, domain):
+            term, score = st.vorschlaege[0]
+            ws = WORD.findall(st.window)
+            if score < NAH_SCHWELLE or term.lower() in seen or not ws:
+                continue
+            if any(_stems(flat(w)) & dom_stems for w in ws):
+                continue
+            if len(ws) == 1 and not ws[0][:1].isupper():
+                continue
+            if flat(ws[0])[:1] != flat(term)[:1]:   # Hörfehler behalten fast immer den Anlaut
+                continue
+            seen.add(term.lower())
+            out.append(term)
+    return out[:NAH_MAX]
+
+
 def for_prompt(text: str, own: list[str], domain: list[str], limit: int = 60) -> list[str]:
-    """Eigene Begriffe plus die Branchenbegriffe, die im Transkript vorkommen (auch gebeugt)."""
+    """Eigene Begriffe plus die Branchenbegriffe, die im Transkript vorkommen (auch gebeugt), plus
+    wohl verhörte Branchenbegriffe (nahe_begriffe)."""
     own_clean = clean_terms(own)
     if not domain:
         return own_clean[:limit]
@@ -657,4 +698,5 @@ def for_prompt(text: str, own: list[str], domain: list[str], limit: int = 60) ->
         if any(all(at(s + j, words[j]) for j in range(len(words))) for s in starts):
             hits.append(term)
             seen.add(term.lower())
-    return (own_clean + hits)[:limit]
+    nah = nahe_begriffe(text, domain, seen | {t.lower() for t in own_clean})
+    return (own_clean + hits + nah)[:limit]
