@@ -78,9 +78,19 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-15 | Frist mit Ziffern anderer Schrift: iPhone-App stürzte bei jedem Start ab | iPhone | `testP15*` |
 | P2026-12-16 | iPhone führte abgeschriebene offene Aufgaben erneut als neu | iPhone | `testP16*` |
 | P2026-12-17 | iPhone: App während der Aufnahme beendet → Aufnahme galt als leer | iPhone | `testP17*` |
+| P2026-12-19 | Beschädigte `meeting.json`: Besprechung verschwand aus der Liste, obwohl die Aufnahme da war | Android | `p19_*` |
+| P2026-12-20 | Import riesiger Dateien (z. B. 2-GB-Text) ließ die App abstürzen; Fehlermeldungen nur deutsch und technisch | Android | `p20_*` |
+| P2026-12-22 | „Alle Beteiligten“/„das Team“ als Zuständige galt als bestimmte Person | PC, Android, iPhone | `test_p22_*` |
+| P2026-12-23 | iPhone-Dateinamen beim Teilen anders bereinigt als am PC (Sonderzeichen, Länge) | iPhone | `testP23*` |
+| P2026-12-24 | Präpariertes Paket (Zip-Bombe) füllte am Hausserver Speicher und Platte | PC, Hausserver | `test_p24_*` |
 | P2026-12-25 | iPhone und PC hatten die Aufgaben-Nachbearbeitung der Android-App nicht (Zusagen, Fristen, Sprecherpräfix, Ein-Wort-Aufgaben) | PC, iPhone | `test_aufgaben.py`, `TaskRulesParityTest`, `testTaskRules` (Fälle: `aufgaben_paritaet.json`) |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene
-Blätter (iPhone); Kopien vom Teilen werden mit der Besprechung gelöscht; „Alles löschen“ wartet auf das Ende der
+Blätter (iPhone); App-Sperre liegt am Android-Handy auch über offenen Blättern/Dialogen (P2026-12-18), Erinnerungen
+und Benachrichtigungen zeigen bei aktiver Sperre keine Titel, Namen oder Aufgabentexte; Kopien vom Teilen werden mit der Besprechung gelöscht; „Alles löschen“ wartet auf das Ende der
 laufenden Verarbeitung; Speichern mit `fsync`; Demo-Startparameter nur im Simulator.
+
+Fachbegriff-Hinweise (Technik-Runde 12.12.): verhörte Branchenbegriffe gehen als Schreibhilfe in den Prompt, ohne
+Fehlhinweise bei Beugungen, anderen Anlauten oder schon gefundenen Begriffen – `test_prompt_nahe_begriffe`,
+`VocabularyTest`, iPhone-Fixture `names.json`.
