@@ -855,7 +855,7 @@ private fun MeetingContent(
                         recordingThis = recordingThis,
                         onOpenRecording = onOpenRecording,
                         onProcess = { process(it) },
-                        onCancel = { ProcessingService.cancel(context) },
+                        onCancel = { ProcessingService.cancel(context, m.id) },
                         onRetry = {
                             if (m.segments.isEmpty()) process(m.expectedSpeakers) else regenerate()
                         },
@@ -1248,7 +1248,7 @@ private fun MeetingContent(
                         onClick = {
                             confirmDelete = false
                             player?.pause()
-                            if (busy) ProcessingService.cancel(context)
+                            if (busy) ProcessingService.cancel(context, m.id)
                             de.protokollki.privacy.Retention.deleteByHand(context.applicationContext, m.id)
                             onBack()
                         },

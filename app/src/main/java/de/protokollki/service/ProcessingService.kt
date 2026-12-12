@@ -58,6 +58,10 @@ class ProcessingService : LifecycleService() {
     /** Besprechung, deren weitere Fassungen gerade entstehen (für gezieltes Abbrechen). */
     @Volatile private var currentVersionsId: String? = null
     @Volatile private var workTitle: String? = null
+    /** Besprechung, die gerade verarbeitet wird (für gezieltes Abbrechen). */
+    @Volatile private var currentId: String? = null
+    /** Wartende Besprechungen, die abgebrochen/gelöscht wurden: der Auftrag wird beim Drankommen übersprungen. */
+    private val skipped: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private var wakeLock: PowerManager.WakeLock? = null
     private var workerStarted = false
 
@@ -82,9 +86,19 @@ class ProcessingService : LifecycleService() {
         }
         when (intent?.action) {
             ACTION_CANCEL -> {
-                cancelled.set(true)
-                currentLlm?.cancel()
-                de.protokollki.engine.LlmPrewarm.cancel()
+                val id = intent.getStringExtra(EXTRA_ID)
+                val running = currentId
+                if (ProcessingRules.cancelOnlyQueued(id, running)) {
+                    // gemeint ist eine wartende Besprechung: die gerade laufende andere nicht abbrechen
+                    skipped += id!!
+                    MeetingRepository.update(id) {
+                        if (it.status == MeetingStatus.QUEUED) it.copy(status = MeetingStatus.RECORDED, progress = 0f, progressText = "") else it
+                    }
+                } else {
+                    cancelled.set(true)
+                    currentLlm?.cancel()
+                    de.protokollki.engine.LlmPrewarm.cancel()
+                }
             }
             ACTION_PREWARM -> {
                 synchronized(queued) {
@@ -112,6 +126,14 @@ class ProcessingService : LifecycleService() {
             }
             ACTION_PROCESS, ACTION_REGENERATE -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
+                if (skipped.remove(id) && synchronized(queued) { id in queued }) {
+                    // als wartend abgebrochen und gleich wieder gestartet: der alte Auftrag steht noch in der Schlange
+                    MeetingRepository.update(id) {
+                        it.copy(status = MeetingStatus.QUEUED, progress = 0f,
+                            progressText = tr("Wartet auf Verarbeitung …"), error = null)
+                    }
+                    return START_NOT_STICKY
+                }
                 synchronized(queued) {
                     // Nach "Abbrechen" darf dieselbe Besprechung sofort neu eingereiht werden,
                     // auch wenn der abgebrochene Lauf noch ausläuft.
@@ -182,7 +204,12 @@ class ProcessingService : LifecycleService() {
                     }
                     continue
                 }
+                if (skipped.remove(job.meetingId)) {
+                    synchronized(queued) { queued -= job.meetingId }
+                    continue
+                }
                 try {
+                    currentId = job.meetingId
                     withContext(Dispatchers.Default) { run(job) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -190,6 +217,8 @@ class ProcessingService : LifecycleService() {
                     // Darf den Dienst nie zum Absturz bringen (z. B. Speicher voll beim Speichern)
                     android.util.Log.e(TAG, "Verarbeitung abgebrochen", e)
                     runCatching { fail(job.meetingId, trf("Verarbeitung fehlgeschlagen: {0}", e.message ?: e.javaClass.simpleName)) }
+                } finally {
+                    currentId = null
                 }
                 synchronized(queued) { queued -= job.meetingId }
             }
@@ -826,7 +855,8 @@ class ProcessingService : LifecycleService() {
     private fun fail(id: String, message: String) {
         android.util.Log.w(TAG, "Fehlgeschlagen $id: $message")
         MeetingRepository.update(id) {
-            it.copy(status = MeetingStatus.ERROR, error = message, progress = 0f, progressText = "")
+            it.copy(status = MeetingStatus.ERROR, error = message, progress = 0f, progressText = "",
+                segments = ProcessingRules.segmentsAfterFailure(it.status, it.segments))
         }
     }
 
@@ -893,6 +923,7 @@ class ProcessingService : LifecycleService() {
     }
 
     companion object {
+
         private const val ACTION_PROCESS = "de.protokollki.PROCESS"
         private const val ACTION_REGENERATE = "de.protokollki.REGENERATE"
         private const val ACTION_CANCEL = "de.protokollki.CANCEL"
@@ -1029,7 +1060,11 @@ class ProcessingService : LifecycleService() {
         fun regenerate(context: Context, meetingId: String) =
             send(context, ACTION_REGENERATE, meetingId)
 
-        fun cancel(context: Context) = send(context, ACTION_CANCEL, null)
+        /**
+         * Verarbeitung abbrechen. Mit [id]: nur diese Besprechung – wartet sie noch, läuft die gerade
+         * verarbeitete andere weiter (früher brach „Abbrechen“/„Löschen“ einer wartenden die laufende ab).
+         */
+        fun cancel(context: Context, id: String? = null) = send(context, ACTION_CANCEL, id)
 
         /** Prompt-Anfang vorberechnen ([de.protokollki.engine.LlmPrewarm]); läuft in der Warteschlange mit. */
         fun prewarm(context: Context) = send(context, ACTION_PREWARM, null)

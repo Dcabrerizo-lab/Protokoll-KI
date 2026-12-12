@@ -274,6 +274,15 @@ object Exporter {
         return null
     }
 
+    /**
+     * Alle zum Teilen erzeugten Kopien (PDF, Word, Audio …) entfernen. Aufgerufen, wenn eine Besprechung gelöscht
+     * wird (von Hand oder per Löschfrist) und beim App-Start für Altes: sonst überlebten Kopien die Löschung.
+     */
+    fun clearExports(context: Context, olderThanMs: Long = 0L) {
+        val limit = System.currentTimeMillis() - olderThanMs
+        File(context.cacheDir, "exports").listFiles()?.forEach { if (it.lastModified() <= limit) it.deleteRecursively() }
+    }
+
     /** Alte Exporte (älter als 1 Tag) entfernen. */
     private fun cleanup(dir: File) {
         val limit = System.currentTimeMillis() - 24L * 60 * 60 * 1000

@@ -73,7 +73,10 @@ object MeetingRepository {
 
     private val rawStatus = mutableMapOf<String, MeetingStatus>()
 
-    fun dirFor(id: String) = File(root, id).apply { mkdirs() }
+    fun dirFor(id: String): File {
+        require(validMeetingId(id)) { "Ungültige Kennung der Besprechung" }
+        return File(root, id).apply { mkdirs() }
+    }
 
     /** Legt eine neue, leere Besprechung an (Audio-Datei existiert noch nicht). */
     fun create(title: String, status: MeetingStatus = MeetingStatus.RECORDING): Meeting {
@@ -113,7 +116,13 @@ object MeetingRepository {
         try {
             val dir = dirFor(m.id)
             val tmp = File(dir, "meeting.json.tmp")
-            tmp.writeText(m.toJson().toString())
+            // erst sicher auf der Platte, dann umbenennen: sonst kann nach einem Absturz/leeren Akku eine
+            // leere meeting.json stehen und die Besprechung verschwindet aus der Liste
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(m.toJson().toString().toByteArray(Charsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
             if (!tmp.renameTo(File(dir, "meeting.json"))) {
                 File(dir, "meeting.json").writeText(tmp.readText())
                 tmp.delete()
@@ -150,7 +159,8 @@ object MeetingRepository {
 
     @Synchronized
     fun delete(id: String) {
-        File(root, id).deleteRecursively()
+        // nie über eine fremde Kennung ("..", "") den Ordner aller Besprechungen löschen
+        if (validMeetingId(id)) File(root, id).deleteRecursively()
         _meetings.value = _meetings.value.filterNot { it.id == id }
     }
 
