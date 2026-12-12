@@ -46,7 +46,7 @@ jobs:
           done
       - name: Python-Pakete
         run: |
-          sudo apt-get install -y -qq ffmpeg >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q sherpa-onnx==2.0.3 soundfile scipy numpy
           pip install -q "pyannote.audio==4.0.*" --extra-index-url https://download.pytorch.org/whl/cpu
           python -m venv tts && tts/bin/pip install -q sherpa-onnx==1.12.40 soundfile scipy numpy
