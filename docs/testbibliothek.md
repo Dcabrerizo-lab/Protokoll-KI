@@ -37,7 +37,17 @@ Schnellstart: `scripts/tests/testbibliothek.sh` (ohne Angabe: Übersicht). Stufe
 | vor Zusammenführen größerer Änderungen | zusätzlich 4–6 (e2e.yml von Hand, gefiltert mit `nur`) |
 | vor jeder ausgelieferten Version | alles 1–6 grün, 7 gegen die letzte Freigabe vergleichen, 8 auf mindestens einem Gerät, 9 durchsehen, 10, dazu die Prüfliste in vertriebsreife.md |
 
-## 3. Regel für neue Fehler
+## 3. Was in die Bibliothek gehört
+
+**Hinein** kommt jeder Test, der ein festes Verhalten oder einen gefundenen Fehler prüft – also alles, was bei
+jeder künftigen Version wieder stimmen muss. Er läuft dann von selbst mit (Abschnitt 2) und steht in der Schicht,
+zu der er gehört (Abschnitt 1).
+
+**Nicht hinein** kommen einmalige Messungen und Versuche (z. B. Modellvergleich, Tempo-A/B, ein Probelauf für eine
+verworfene Idee). Sie bleiben in `scripts/bench` bzw. ihrem eigenen Workflow und färben nichts rot. Wird aus einer
+Messung eine feste Untergrenze („Fachbegriffe mindestens 95 %“), kommt diese Grenze als Test hinein.
+
+### Neue Fehler
 
 1. Fehler nachstellen, **zuerst den Test schreiben** (er muss ohne die Korrektur rot sein).
 2. Ablage: gilt die Regel für Handy und PC gleich → Fall in `regression_paritaet.json` (beide Tests lesen ihn);
