@@ -602,15 +602,24 @@ object LanguageId {
 }
 
 object TextCleanup {
-    // Typische Whisper-Halluzinationen bei Stille/Rauschen (deutsch; dazu türkische, russische, ukrainische,
-    // polnische und arabische Untertitel-Floskeln, die Whisper aus Videos gelernt hat)
+    // Whisper-Halluzinationen bei Stille/Rauschen (P2026-12-32), gleiche Regel wie pkpc/transcribe.py und Align.swift:
+    // eindeutige Floskeln als Teilstück (nur kurzer Abschnitt); Sendernamen, „Musik“, „Copyright“ nur als ganzes
+    // Wort und nur, wenn sonst (fast) nichts im Abschnitt steht. Vorher flogen „Herr Gerhard ist krank.“ (ard),
+    // „Musiktherapie“ oder „Das Copyright der Fotos …“ ganz aus dem Transkript.
     private val hallucinations = listOf(
-        "untertitel", "vielen dank fürs zuschauen", "vielen dank für's zuschauen",
-        "bis zum nächsten mal", "copyright", "swr ", "zdf", "ard ", "wdr",
-        "abonniert", "amara.org", "musik", "♪",
-        "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд", "napisy",
-        "اشتركوا في القناة", "ترجمة نانسي",
+        "vielen dank fürs zuschauen", "vielen dank für's zuschauen", "danke fürs zuschauen",
+        "amara.org", "untertitel im auftrag", "untertitel von", "untertitel der amara",
+        "untertitelung im auftrag", "untertitelung des", "abonniert den kanal", "kanal abonnieren", "♪",
+        "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд",
+        "napisy stworzone", "napisy wykonane", "اشتركوا في القناة", "ترجمة نانسي",
     )
+    private val halluWords = setOf("untertitel", "untertitelung", "musik", "copyright", "ard", "zdf", "wdr", "swr",
+        "ndr", "mdr", "rbb")
+    private val halluFill = halluWords + setOf("bis", "zum", "nächsten", "mal", "im", "auftrag", "des", "der", "und",
+        "von", "vielen", "dank", "danke")
+
+    private fun words(t: String): List<String> =
+        t.map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }
 
     // Einmal übersetzt: clean() läuft bei langen Aufnahmen hunderttausendfach
     private val whitespace = Regex("\\s+")
@@ -625,6 +634,11 @@ object TextCleanup {
         val t = text.lowercase()
         val seconds = nSamples / 16000f
         if (hallucinations.any { t.contains(it) } && (t.length < 80 || seconds < 4f)) return true
+        val toks = words(t)
+        if (toks.any { it in halluWords } || t.contains("bis zum nächsten mal")) {
+            val rest = toks.filter { it !in halluFill && !it.all(Char::isDigit) }
+            if (rest.isEmpty() || (seconds < 2f && rest.size <= 1)) return true
+        }
         // Endlos-Wiederholungen ("ja ja ja ja ...")
         val words = t.split(" ").filter { it.isNotBlank() }
         if (words.size >= 8 && words.toSet().size <= 2) return true

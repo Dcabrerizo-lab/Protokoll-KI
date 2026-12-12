@@ -303,9 +303,11 @@ public final class TeamSession: @unchecked Sendable {
 
     public func memberName(_ id: String) -> String { state.records["m-\(id)"]?["name"]?.stringValue ?? "" }
 
-    /// Holt Neues, schickt Ausstehendes; Rückgabe: Zahl der vom Server übernommenen Einträge
+    /// Holt Neues, schickt Ausstehendes; Rückgabe: Zahl der vom Server übernommenen Einträge.
+    /// Läuft auf dem Hauptthread wie alle anderen Änderungen am Stand (vorher lief der Abgleich nebenläufig zu
+    /// change()/Speichern der Oberfläche: gleichzeitiger Zugriff auf `state`, P2026-12-33). Netzwerk wartet ohne zu blockieren.
     @discardableResult
-    public func sync() async throws -> Int {
+    @MainActor public func sync() async throws -> Int {
         let got = try await pull()
         var retries = 0
         var dropped = 0
@@ -359,7 +361,7 @@ public final class TeamSession: @unchecked Sendable {
         return true
     }
 
-    func pull() async throws -> Int {
+    @MainActor func pull() async throws -> Int {
         let (code, res) = try await transport.sync(since: state.seq)
         guard code == 200 else { throw TeamError(code, res["error"]?.stringValue ?? "Abgleich fehlgeschlagen") }
         var n = 0

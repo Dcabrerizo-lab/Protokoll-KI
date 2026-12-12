@@ -36,13 +36,17 @@ object TeamRepository {
     const val CHANNEL = "team"
     private const val JOB_ID = 7301
 
-    class Entry(val session: TeamSession, var seenAt: Long = 0, var notifiedAt: Long = 0) {
+    class Entry(val session: TeamSession, @Volatile var seenAt: Long = 0, @Volatile var notifiedAt: Long = 0) {
         val teamId get() = session.membership.teamId
     }
 
     private lateinit var file: File
     private lateinit var prefs: SharedPreferences
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Ein Fehler in einem Hintergrundschritt (z. B. Speicher voll) darf die App nicht beenden
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO +
+        kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.e("TeamRepository", "Hintergrundschritt fehlgeschlagen", e) })
+    /** Nur ein Schreibvorgang gleichzeitig (Abgleich, Hintergrundjob, Nutzeraktion, Hauptthread) – P2026-12-33 */
+    private val persistLock = Any()
     private val lock = Mutex()
     private val entries = ArrayList<Entry>()
 
@@ -51,6 +55,8 @@ object TeamRepository {
     val syncing = MutableStateFlow<Set<String>>(emptySet())
     val errors = MutableStateFlow<Map<String, String>>(emptyMap())
     val pendingInvite = MutableStateFlow<String?>(null)
+    /** teams.json war beim Start unlesbar: gesichert als teams.json.defekt-…, Hinweis in der Teamübersicht */
+    val damaged = MutableStateFlow(false)
     /** Teambereich öffnen: (Team-ID oder null, Postfach zeigen) */
     val openRequest = MutableStateFlow<Pair<String?, Boolean>?>(null)
 
@@ -72,15 +78,13 @@ object TeamRepository {
         file = File(context.filesDir, "team/teams.json").also { it.parentFile?.mkdirs() }
         prefs = context.getSharedPreferences("team", Context.MODE_PRIVATE)
         _inboxEnabled.value = prefs.getBoolean("inbox", false)
-        runCatching {
-            val a = JSONArray(file.readText())
-            for (i in 0 until a.length()) {
-                val o = a.getJSONObject(i)
-                val m = TeamMembership.fromJson(o.getJSONObject("membership"))
-                entries.add(Entry(TeamSession(m, TeamState.fromJson(o.getJSONObject("state")), TeamClient(m)),
-                    o.optLong("seenAt"), o.optLong("notifiedAt")))
-            }
-        }
+        val loaded = load(file)
+        if (loaded == null) {
+            // unlesbar: nicht still leer starten (das nächste Speichern würde Mitgliedschaften und Schlüssel
+            // endgültig überschreiben), sondern sichern und melden
+            runCatching { file.renameTo(File(file.parentFile, "teams.json.defekt-${System.currentTimeMillis()}")) }
+            damaged.value = true
+        } else entries.addAll(loaded)
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, de.protokollki.i18n.tr("Team-Postfach"), NotificationManager.IMPORTANCE_DEFAULT))
         schedule(context)
@@ -98,15 +102,49 @@ object TeamRepository {
 
     private fun bump() { revision.value = revision.value + 1 }
 
-    private fun persist() {
+    /** Liest teams.json; null = vorhanden, aber unlesbar (fehlende Datei = keine Teams) */
+    internal fun load(f: File, client: (TeamMembership) -> TeamTransport = ::TeamClient): List<Entry>? {
+        if (!f.exists()) return emptyList()
+        return runCatching {
+            val a = JSONArray(f.readText())
+            List(a.length()) { i ->
+                val o = a.getJSONObject(i)
+                val m = TeamMembership.fromJson(o.getJSONObject("membership"))
+                Entry(TeamSession(m, TeamState.fromJson(o.getJSONObject("state")), client(m)), o.optLong("seenAt"), o.optLong("notifiedAt"))
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Schreibt alle Teams. Gleichzeitige Aufrufe aus Abgleich, Hintergrundjob und Oberfläche liefen vorher ohne
+     * Sperre auf dieselbe Hilfsdatei (P2026-12-33): Absturz durch gleichzeitiges Ändern oder unlesbare teams.json.
+     * Jetzt: eine Sperre, Momentaufnahme innerhalb der Sperre (die letzte Schreibung ist immer die neueste),
+     * eigene Hilfsdatei, fsync, dann atomar umbenennen. Ein Fehler (Speicher voll) beendet die App nicht.
+     */
+    internal fun write(f: File, list: List<Entry>) = synchronized(persistLock) {
         val a = JSONArray()
-        teams.forEach { e ->
+        list.forEach { e ->
             a.put(JSONObject().put("membership", e.session.membership.toJson()).put("state", e.session.state.toJson())
                 .put("seenAt", e.seenAt).put("notifiedAt", e.notifiedAt))
         }
-        val tmp = File(file.parentFile, "teams.json.tmp")
-        tmp.writeText(a.toString())
-        tmp.renameTo(file)
+        val tmp = File(f.parentFile, "teams.json.${Thread.currentThread().id}.tmp")
+        try {
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(a.toString().toByteArray(Charsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+            java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
+        }
+    }
+
+    private fun persist() {
+        runCatching { synchronized(persistLock) { write(file, teams) } }
+            .onFailure { android.util.Log.e("TeamRepository", "Teams konnten nicht gespeichert werden", it) }
         bump()
     }
 
@@ -119,6 +157,7 @@ object TeamRepository {
         val s = TeamSession(m, transport = TeamClient(m))
         s.change("m-${m.memberId}", JSONObject().put("kind", "member").put("name", name))
         synchronized(entries) { entries.add(Entry(s)) }
+        damaged.value = false
         persist()
         schedule(context)
         sync(m.teamId)

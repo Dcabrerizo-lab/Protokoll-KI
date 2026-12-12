@@ -1,5 +1,5 @@
 {
- "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
+ "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug/halluzination auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
  "schwaerzen": [
   {
    "name": "P2026-12-07 ß trifft ss",
@@ -214,6 +214,110 @@
    "text": "Mir bitte die Liste schicken",
    "speaker": "Person 2",
    "out": "Mir die Liste schicken"
+  }
+ ],
+ "halluzination": [
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Der Expertenstandard Sturzprophylaxe wird ab Januar umgesetzt.",
+   "text": "Der Expertenstandard Sturzprophylaxe wird ab Januar umgesetzt.",
+   "n": 64000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Die Musiktherapie findet künftig dienstags statt.",
+   "text": "Die Musiktherapie findet künftig dienstags statt.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Frau Leonhard übernimmt das bis Freitag.",
+   "text": "Frau Leonhard übernimmt das bis Freitag.",
+   "n": 32000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Herr Gerhard ist krank.",
+   "text": "Herr Gerhard ist krank.",
+   "n": 16000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Das Copyright der Fotos klären wir mit Herrn Maier.",
+   "text": "Das Copyright der Fotos klären wir mit Herrn Maier.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Die Musik ist zu laut.",
+   "text": "Die Musik ist zu laut.",
+   "n": 16000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: ARD und ZDF berichten heute.",
+   "text": "ARD und ZDF berichten heute.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Ich habe den Newsletter abonniert.",
+   "text": "Ich habe den Newsletter abonniert.",
+   "n": 32000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Untertitel im Auftrag des ZDF, 2020",
+   "text": "Untertitel im Auftrag des ZDF, 2020",
+   "n": 160000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Untertitel der Amara.org-Community",
+   "text": "Untertitel der Amara.org-Community",
+   "n": 48000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Musik",
+   "text": "Musik",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Copyright WDR 2021",
+   "text": "Copyright WDR 2021",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Vielen Dank fürs Zuschauen!",
+   "text": "Vielen Dank fürs Zuschauen!",
+   "n": 32000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Bis zum nächsten Mal.",
+   "text": "Bis zum nächsten Mal.",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: ZDF",
+   "text": "ZDF",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Untertitel",
+   "text": "Untertitel",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: ja ja ja ja ja ja ja ja",
+   "text": "ja ja ja ja ja ja ja ja",
+   "n": 16000,
+   "out": true
   }
  ]
 }

@@ -277,3 +277,9 @@ def test_p30_zustaendige_aus_belegsatz(case):
 def test_p31_mir_in_aufgabe_aus_bitte(case):
     from pkpc import transkriptregeln as TR
     assert TR.ich_bezug(case["text"], case["speaker"]) == case["out"]
+
+
+@pytest.mark.parametrize("case", GOLDEN["halluzination"], ids=lambda c: c["name"])
+def test_p32_echte_saetze_sind_kein_untertitel_muell(case):
+    from pkpc.transcribe import is_hallucination
+    assert is_hallucination(case["text"], case["n"]) == case["out"]

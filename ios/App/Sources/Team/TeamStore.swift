@@ -20,12 +20,21 @@ final class TeamStore: ObservableObject {
     @Published private(set) var syncing: Set<String> = []
     @Published var lastError: [String: String] = [:]
     @Published private(set) var revision = 0
+    /// teams.json war beim Start unlesbar (gesichert als teams.json.defekt-…)
+    @Published private(set) var damaged = false
 
     private var sessions: [String: TeamSession] = [:]
     private var timer: Timer?
     private let file = AppPaths.team.appendingPathComponent("teams.json")
 
     init() {
+        if FileManager.default.fileExists(atPath: file.path), readJSON([Entry].self, from: file) == nil {
+            // unlesbar: sichern und melden statt still leer starten und beim nächsten Speichern überschreiben (P2026-12-33)
+            let backup = file.deletingLastPathComponent()
+                .appendingPathComponent("teams.json.defekt-\(Int(Date().timeIntervalSince1970))")
+            try? FileManager.default.moveItem(at: file, to: backup)
+            damaged = true
+        }
         teams = readJSON([Entry].self, from: file) ?? []
         for e in teams { sessions[e.membership.teamId] = TeamSession(e.membership, state: e.state, transport: TeamClient(e.membership)) }
     }
@@ -55,6 +64,7 @@ final class TeamStore: ObservableObject {
         let m = try await TeamClient.join(inv, name: name)
         let s = TeamSession(m, transport: TeamClient(m))
         sessions[m.teamId] = s
+        damaged = false
         teams.append(Entry(membership: m, state: s.state))
         // eigenen Namen im Team hinterlegen (verschlüsselt wie alles andere)
         s.change("m-\(m.memberId)", ["kind": .string("member"), "name": .string(name)])

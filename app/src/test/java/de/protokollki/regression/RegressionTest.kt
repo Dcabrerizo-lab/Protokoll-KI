@@ -177,4 +177,14 @@ class RegressionTest {
                 de.protokollki.engine.TranscriptRules.ichBezug(c.getString("text"), c.getString("speaker")))
         }
     }
+
+    // P2026-12-32: Halluzinationsfilter löschte echte Sätze („Herr Gerhard“ enthält „ard“, „Musiktherapie“ …)
+    @Test fun p32EchteSaetzeSindKeinUntertitelMuell() {
+        val cases = golden.getJSONArray("halluzination")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            assertEquals(c.getString("name"), c.getBoolean("out"),
+                de.protokollki.engine.TextCleanup.isHallucination(c.getString("text"), c.getInt("n")))
+        }
+    }
 }
