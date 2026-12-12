@@ -45,5 +45,9 @@ def test_p39_einstellungen_in_bereichen_fuer_laien(pc, tmp_path):  # noqa: F811
         page.click(".sthead button")
         page.wait_for_function("() => !document.querySelector('#modal').classList.contains('on')")
         assert "für Windows" not in page.inner_text("aside") or os.name == "nt"
+        # P2026-12-40: Aussage zum Datenfluss folgt dem tatsächlichen Stand (Anbindungen an/aus)
+        assert page.inner_text("#offlineText") == "Offline · bleibt auf diesem PC"
+        assert "bleiben auf diesem PC" in page.evaluate("() => { S.sharingOn = false; return privacyLine(); }")
+        assert "Teilen" in page.evaluate("() => { S.sharingOn = true; return privacyLine(); }")
         b.close()
     assert not errors, errors
