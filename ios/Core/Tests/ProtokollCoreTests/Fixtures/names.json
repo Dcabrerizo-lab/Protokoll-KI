@@ -180,7 +180,7 @@
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "MEDIZIN",
@@ -192,7 +192,7 @@
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "PFLEGE",
@@ -208,7 +208,7 @@
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "SOZIAL",
@@ -219,14 +219,15 @@
     "Eingliederungshilfe",
     "Pflegegrad",
     "Kurzzeitpflege",
-    "Verhinderungspflege"
+    "Verhinderungspflege",
+    "Neunsitzer"
    ],
    "own": [
     "Meyer",
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "RECHT",
@@ -238,31 +239,33 @@
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "VERWALTUNG",
    "out": [
-    "Meyer"
+    "Meyer",
+    "Eingruppierung"
    ],
    "own": [
     "Meyer",
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "MITBESTIMMUNG",
    "out": [
-    "Meyer"
+    "Meyer",
+    "Eingruppierung"
    ],
    "own": [
     "Meyer",
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   },
   {
    "branche": "VEREIN",
@@ -274,7 +277,7 @@
     "  ",
     "meyer"
    ],
-   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege."
+   "text": "Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\nZwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\nDie Einstellung ist eigentlich gut, die Eingruppierung auch."
   }
  ],
  "nameFor": [

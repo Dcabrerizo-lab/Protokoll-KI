@@ -135,6 +135,20 @@ class VocabularyTest {
         assertEquals(listOf("A b"), Vocabulary.forPrompt(text, listOf("A b", " "), emptyList()))
     }
 
+    @Test fun `prompt bekommt wohl verhoerte branchenbegriffe als schreibhilfe`() {
+        // wie pc/tests/test_branchen.py::test_prompt_nahe_begriffe
+        val text = "Zwei Angebote für einen gebrauchten neuen Sitzer.\nDie Tochter fragt nach dem Pflegekart.\n" +
+            "Die Einstellung ist eigentlich gut, die Eingruppierung auch. Vier Nachtbereitschaften fehlen."
+        assertEquals(listOf("Neunsitzer", "Pflegegrad"), Vocabulary.naheBegriffe(text, alle))
+        val p = Vocabulary.forPrompt(text, listOf("Meyer"), alle)
+        assertEquals("Meyer", p.first())
+        assertEquals(listOf("Neunsitzer", "Pflegegrad"), p.takeLast(2))
+        assertTrue(listOf("Freistellung", "Eigenmittel", "Umgruppierung").none { it in p })
+        // schon erkannter Begriff ist kein Hörfehler eines ähnlichen
+        assertFalse("SGB XII" in Vocabulary.forPrompt("Die Pflegekassen zahlen nach SGB XI.", emptyList(), alle))
+        assertEquals(emptyList<String>(), Vocabulary.naheBegriffe(text, emptyList()))
+    }
+
     @Test fun `angesprochene namen nach klang`() {
         val own = listOf("Schmidt", "Yilmaz", "Krüger", "Pflegekasse", "Becker")
         // Fremdsprachige Namen nach deutscher Aussprache erkannt

@@ -137,7 +137,10 @@ def fx_names() -> dict:
     texts = ["nach dem SGB 11 und SGB elf", "Sozialgesetzbuch zwölf, SGB-2, SGB 15, sgb drei", "SGB dreizehn",
              "XSGB 5", "SGB 5a"]
     tprompt = ("Wir sprechen über die Hilfeplanung und den Hilfeplänen sowie die Eingliederungshilfe. "
-               "Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.")
+               "Der Pflegegrad wird beantragt; die Pflegekasse zahlt. Kurzzeitpflege und Verhinderungspflege.\n"
+               # wohl verhörte Begriffe (nahe_begriffe) und Wörter, die keine Hinweise auslösen dürfen
+               "Zwei Angebote für einen gebrauchten neuen Sitzer. Die Tochter fragt nach dem Pflegekart.\n"
+               "Die Einstellung ist eigentlich gut, die Eingruppierung auch.")
     return {
         "nameFor": [{"heard": h, "names": names, "out": v.name_for(h, names)} for h in heard],
         "sound": [{"name": s, "out": v.sound(s)} for s in sounds],

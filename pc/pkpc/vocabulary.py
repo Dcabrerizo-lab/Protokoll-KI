@@ -637,7 +637,7 @@ def nahe_begriffe(text: str, domain: list[str], schon: set[str] | None = None) -
     Pflegegrad): beste Vorschläge der offenen Fachbegriff-Stellen (fach_zweitdurchgang.stellen, Satz für Satz) ab
     NAH_SCHWELLE. Sie gehen nur als richtige Schreibweise an das Sprachmodell, das sie im Protokoll verwendet,
     wenn sie zum Zusammenhang passen; das Transkript bleibt unverändert. Nicht vorgeschlagen: gebeugte Formen
-    eines Branchenbegriffs und Stellen, die selbst einen enthalten („Eingruppierung“ ist kein verhörtes
+    eines Branchenbegriffs und Stellen, die selbst einen (Ein-Wort-)Begriff enthalten („Eingruppierung“ ist kein verhörtes
     „Umgruppierung“), einzelne kleingeschriebene Wörter („eigentlich“ ≠ Eigenmittel) und Stellen mit anderem Anlaut
     („Einstellung“ ≠ Freistellung)."""
     from . import fach_zweitdurchgang as fz
@@ -645,9 +645,12 @@ def nahe_begriffe(text: str, domain: list[str], schon: set[str] | None = None) -
         return []
     dom_stems: set[str] = set()
     for t in domain:
-        for w in WORD.findall(t):
-            dom_stems |= _stems(flat(w))
+        ws = WORD.findall(t)
+        if len(ws) == 1:                 # nur Ein-Wort-Begriffe („Neues Begutachtungsassessment“ sperrt nicht „neuen“)
+            dom_stems |= _stems(flat(ws[0]))
     seen = {x.lower() for x in schon or ()}
+    # schon erkannte Begriffe als Wortfolgen: eine Stelle, die einen davon enthält, ist kein Hörfehler („SGB XI“ ≠ SGB XII)
+    da = [f" {' '.join(flat(w) for w in WORD.findall(x))} " for x in schon or () if WORD.findall(x)]
     out: list[str] = []
     for line in text.split("\n"):
         if len(out) >= NAH_MAX:
@@ -658,6 +661,9 @@ def nahe_begriffe(text: str, domain: list[str], schon: set[str] | None = None) -
             if score < NAH_SCHWELLE or term.lower() in seen or not ws:
                 continue
             if any(_stems(flat(w)) & dom_stems for w in ws):
+                continue
+            fenster = f" {' '.join(flat(w) for w in ws)} "
+            if any(d in fenster for d in da):
                 continue
             if len(ws) == 1 and not ws[0][:1].isupper():
                 continue
@@ -698,5 +704,5 @@ def for_prompt(text: str, own: list[str], domain: list[str], limit: int = 60) ->
         if any(all(at(s + j, words[j]) for j in range(len(words))) for s in starts):
             hits.append(term)
             seen.add(term.lower())
-    nah = nahe_begriffe(text, domain, seen | {t.lower() for t in own_clean})
+    nah = nahe_begriffe(text, domain, hits + own_clean)
     return (own_clean + hits + nah)[:limit]
