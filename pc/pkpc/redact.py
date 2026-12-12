@@ -23,7 +23,7 @@ ADDRESS = "[Adresse]"
 _WS = re.compile(r"\s+")
 _NB = r"(?<![^\W_])"        # kein Buchstabe/Ziffer davor
 _NA = r"(?![^\W_])"         # kein Buchstabe/Ziffer danach
-_UP = "A-ZÄÖÜ"
+_UP = "A-ZÄÖÜÀ-ÖØ-ÞĀ-Ž"   # Großbuchstaben, auch Č, É, Ł … (Straßen- und Ortsnamen)
 _LET = r"(?:[^\W\d_]|[.-])"   # Buchstabe, Punkt oder Bindestrich
 
 
@@ -156,19 +156,33 @@ class _Variant:
     target: _Target
 
 
+_SZ = re.compile("ß|ss", re.I)
+
+
+def fold_sz(s: str) -> str:
+    """„Weiß“ und „Weiss“ gelten als derselbe Begriff (Schlüssel für die Zuordnung der Fundstelle)."""
+    return s.replace("ß", "ss")
+
+
+def _esc(s: str) -> str:
+    """Wie re.escape, aber ß und ss treffen sich gegenseitig („Frau Weiß“ schwärzt auch „Weiss“/„WEISS“)."""
+    return "(?:ß|ss)".join(re.escape(p) for p in _SZ.split(s))
+
+
 def _regex_for(variants) -> re.Pattern:
     alts = []
     for v in sorted(variants, key=lambda v: -len(v.text)):
         if v.explicit:
-            alts.append("(?i:" + r"\s+".join(re.escape(p) for p in v.text.split(" ")) + ")")
+            alts.append("(?i:" + r"\s+".join(_esc(p) for p in v.text.split(" ")) + ")")
         else:   # erster Buchstabe exakt (groß), Rest beliebig
-            alts.append(re.escape(v.text[0]) + "(?i:" + re.escape(v.text[1:]) + ")")
+            alts.append(re.escape(v.text[0]) + "(?i:" + _esc(v.text[1:]) + ")")
     return re.compile(r"(?<![^\W_])" + _PREFIX + "(" + "|".join(alts) + r")((?:['’][sS]|[sS])?)(?![^\W_])")
 
 
 class RedactionPlan:
     def __init__(self, regex: re.Pattern | None, targets: dict[str, _Target]):
         self.regex, self.targets = regex, targets
+        self._folded = {fold_sz(k): v for k, v in reversed(list(targets.items()))}
         self.keep: frozenset = frozenset()      # normalisierte Fundstellen, die stehen bleiben
 
     def apply(self, text: str, sink=None) -> str:
@@ -179,7 +193,7 @@ class RedactionPlan:
             return t
 
         def rep(mr: re.Match) -> str:
-            target = self.targets.get(normalize(mr.group(2)))
+            target = self._target(mr.group(2))
             if target is None or normalize(mr.group(2)) in self.keep:
                 return mr.group(0)
             if sink:
@@ -189,13 +203,17 @@ class RedactionPlan:
             return mr.group(1) + target.replacement
         return self.regex.sub(rep, t)
 
+    def _target(self, found: str):
+        n = normalize(found)
+        return self.targets.get(n) or self._folded.get(fold_sz(n))
+
     def speaker_name(self, name: str, sink=None) -> str:
         if self.regex is None:
             return name
         mr = self.regex.search(name)
         if not mr or normalize(name) in self.keep or normalize(mr.group(2)) in self.keep:
             return name
-        target = self.targets.get(normalize(mr.group(2)))
+        target = self._target(mr.group(2))
         if target is None:
             return name
         if sink:
@@ -324,7 +342,10 @@ def _apply_plan(m: Meeting, plan: RedactionPlan, sink=None) -> Meeting:
                                   "text": r(m.consent.text)}) if m.consent is not None else None)
     # vorab eingegebene Namen (Kalender/Aufnahme-Dialog) stünden sonst im Klartext in der Datei (wie die App)
     participants = [r(p) for p in m.participants]
-    return m.copy(title=title, agenda=agenda, speakers=speakers, summary=s, tasks=tasks, follow_ups=follow,
+    # Notizen und erkannter Fototext stehen im Export (note_block); Fotos selbst lassen sich nicht schwärzen:
+    # der geschwärzte Export lässt sie weg (image=None, wie die App)
+    notes = [type(n)(**{**n.__dict__, "text": r(n.text), "ocr": r(n.ocr)}) for n in m.notes]
+    return m.copy(notes=notes, title=title, agenda=agenda, speakers=speakers, summary=s, tasks=tasks, follow_ups=follow,
                   segments=segments, error=error, location=loc, chair=chair, minute_taker=taker,
                   versions=versions, consent=consent, participants=participants, sensitive_terms=[])
 

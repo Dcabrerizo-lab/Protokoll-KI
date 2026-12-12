@@ -62,7 +62,9 @@ log = logging.getLogger("pkpc.hausserver")
 API = "/api/v1"
 MAX_UPLOAD = 4 * 1024 ** 3            # 4 GB (mehrstündige Aufnahme als WAV)
 PAIR_CODE_TTL = 600                   # Kopplungscode gilt 10 Minuten
-PAIR_MAX_FAILS = 5                    # danach neuer Code
+PAIR_MAX_FAILS = 5                    # danach neue Codes und Sperre
+PAIR_LOCK_MIN = 60                    # erste Sperre nach PAIR_MAX_FAILS Fehlversuchen (Sekunden)
+PAIR_LOCK_MAX = 3600                  # längste Sperre
 ORG_MAX_TEMPLATES = 100               # Vorlagen der Einrichtung
 ORG_MAX_SECTIONS = 30
 ORG_MAX_SIGNATURES = 6
@@ -901,6 +903,8 @@ class Pairing:
         self.lock = threading.Lock()
         self.codes: dict[str, tuple[str, float]] = {}     # Gremium ("" = Haus) -> (Code, seit)
         self.fails = 0
+        self.locked_until = 0.0     # Sperre nach Fehlversuchen (wächst bis PAIR_LOCK_MAX)
+        self.lock_sec = 0
 
     def _new(self, group: str) -> None:
         used = {c for c, _ in self.codes.values()}
@@ -928,18 +932,25 @@ class Pairing:
         """(gültig, Gremium). Jeder Code gilt einmal; nach mehreren Fehlversuchen werden alle neu."""
         with self.lock:
             code = str(code).strip()
+            if time.time() < self.locked_until:    # gesperrt: auch der richtige Code gilt jetzt nicht
+                return False, ""
             for group, (c, since) in list(self.codes.items()):
                 if time.time() - since > PAIR_CODE_TTL:
                     del self.codes[group]
                     continue
-                if hmac.compare_digest(code, c):
+                if hmac.compare_digest(code.encode("utf-8"), c.encode("utf-8")):
                     self._new(group)
+                    self.fails, self.lock_sec = 0, 0
                     return True, group
             self.fails += 1
             if self.fails >= PAIR_MAX_FAILS:
-                for group in list(self.codes):
-                    self._new(group)
+                # Durchprobieren: alle Codes verfallen (die Verwaltungsseite zeigt danach neue) und die
+                # Kopplung ist gesperrt, jedes Mal doppelt so lange. Früher wurden die Codes nur erneuert –
+                # ohne Sperre ließen sich über parallele Verbindungen beliebig viele Codes je Sekunde raten.
+                self.codes.clear()
                 self.fails = 0
+                self.lock_sec = min(PAIR_LOCK_MAX, max(PAIR_LOCK_MIN, self.lock_sec * 2))
+                self.locked_until = time.time() + self.lock_sec
             return False, ""
 
 

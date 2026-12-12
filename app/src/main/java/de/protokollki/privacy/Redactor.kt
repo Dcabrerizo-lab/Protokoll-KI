@@ -235,6 +235,13 @@ internal class RedactionPlan private constructor(
     /** Normalisierte Fundstellen, die stehen bleiben (in der Vorschau abgewählt). */
     var keep: Set<String> = emptySet()
 
+    private val folded: Map<String, Target> = targets.entries.reversed().associate { foldSz(it.key) to it.value }
+
+    private fun target(found: String): Target? {
+        val n = normalize(found)
+        return targets[n] ?: folded[foldSz(n)]
+    }
+
     fun apply(text: String, sink: ((String, String) -> Unit)?): String {
         if (text.isBlank()) return text
         val t = PiiPatterns.apply(text, sink, keep)
@@ -243,7 +250,7 @@ internal class RedactionPlan private constructor(
             val prefix = mr.groupValues[1]
             val core = mr.groupValues[2]
             val genitive = mr.groupValues[3].isNotEmpty()
-            val target = targets[normalize(core)]
+            val target = target(core)
             if (target == null || normalize(core) in keep) {
                 mr.value
             } else {
@@ -259,7 +266,7 @@ internal class RedactionPlan private constructor(
         val re = termRegex ?: return name
         val mr = re.find(name) ?: return name
         if (normalize(name) in keep || normalize(mr.groupValues[2]) in keep) return name
-        val target = targets[normalize(mr.groupValues[2])] ?: return name
+        val target = target(mr.groupValues[2]) ?: return name
         sink?.invoke(name.trim(), target.replacement)
         return target.replacement
     }
@@ -383,14 +390,23 @@ internal class RedactionPlan private constructor(
         private fun regexFor(variants: Collection<Variant>): Regex {
             val alts = variants.sortedByDescending { it.text.length }.joinToString("|") { v ->
                 if (v.explicit) {
-                    "(?iu:" + v.text.split(' ').joinToString("\\s+") { Regex.escape(it) } + ")"
+                    "(?iu:" + v.text.split(' ').joinToString("\\s+") { esc(it) } + ")"
                 } else {
                     // erster Buchstabe exakt (groß), Rest beliebig
-                    Regex.escape(v.text.substring(0, 1)) + "(?iu:" + Regex.escape(v.text.substring(1)) + ")"
+                    Regex.escape(v.text.substring(0, 1)) + "(?iu:" + esc(v.text.substring(1)) + ")"
                 }
             }
             return Regex("(?<![\\p{L}\\p{N}])$PREFIX($alts)((?:['’][sS]|[sS])?)(?![\\p{L}\\p{N}])")
         }
+
+        private val SZ = Regex("ß|ss", RegexOption.IGNORE_CASE)
+
+        /** Wie Regex.escape, aber ß und ss treffen sich gegenseitig („Frau Weiß“ schwärzt auch „Weiss“/„WEISS“). */
+        private fun esc(s: String): String =
+            SZ.split(s).joinToString("(?:ß|ss)") { if (it.isEmpty()) "" else Regex.escape(it) }
+
+        /** „Weiß“ und „Weiss“ gelten als derselbe Begriff (Schlüssel für die Zuordnung der Fundstelle). */
+        internal fun foldSz(s: String): String = s.replace("ß", "ss")
 
         /** A … Z, AA, AB, … */
         internal fun letters(i: Int): String {

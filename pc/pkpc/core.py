@@ -337,7 +337,10 @@ def is_expired(created_at: int, now_ms: int, days: int) -> bool:
 def retention_start(m) -> int:
     """Wie retentionStart der App: Beginn der Löschfrist. Importierte alte Protokolle ab dem Import (nicht ab
     dem oft Jahre alten Sitzungsdatum); ohne bekannten Importzeitpunkt 0 = nie automatisch löschen."""
-    return int(m.imported_at or 0) if m.imported_from is not None else m.created_at
+    if m.imported_from is not None:
+        return int(m.imported_at or 0)
+    # importierte Aufnahme: created_at ist das (oft alte) Datum der Datei, die Frist zählt ab dem Import
+    return max(m.created_at, int(m.imported_at or 0))
 
 
 def wipe_file(p: Path) -> bool:
@@ -592,6 +595,7 @@ class Processor:
         self.queued: set[str] = set()
         self.cancelled = threading.Event()
         self.current: str | None = None
+        self.requeue: dict[str, bool | str] = {}
         self._llm = None
         self.guest_requests: dict[str, list[str]] = {}   # Knopf „Kurzfassung in … erstellen“ (auch bei ausgeschalteter Einstellung)
         threading.Thread(target=self._worker, daemon=True).start()
@@ -609,6 +613,10 @@ class Processor:
 
     def enqueue(self, mid: str, summary_only: bool | str = False) -> None:
         if mid in self.queued:
+            if mid == self.current:
+                # läuft gerade noch (z. B. abgebrochener Vorgänger derselben Besprechung): danach neu einreihen,
+                # sonst bliebe die erneut geschickte Besprechung für immer unverarbeitet
+                self.requeue[mid] = summary_only
             return
         self.queued.add(mid)
         self.lib.update(mid, lambda m: m.copy(status="QUEUED", error=None))
@@ -631,6 +639,10 @@ class Processor:
                 self.current = None
                 self.queued.discard(mid)
                 self.lib.progress.pop(mid, None)
+                if mid in self.requeue:
+                    again = self.requeue.pop(mid)
+                    if self.lib.get(mid) is not None:
+                        self.enqueue(mid, again)
 
     def _prog(self, mid: str, status: str, f: float, text: str) -> None:
         self.lib.progress[mid] = (max(0.0, min(1.0, f)), text)
@@ -816,7 +828,7 @@ class Processor:
             known = namen.learned(list(m.participants) + vocab) + self.learned_names(mid)
             texts, mapping = namen.unify([g.text for g in segs], known)
             if mapping:
-                log.info("Namen vereinheitlicht %s: %s", mid, mapping)
+                log.info("Namen vereinheitlicht %s: %d Schreibweisen", mid, len(mapping))   # nie Inhalte ins Logbuch
                 segs = [type(g)(g.speaker_id, g.start, g.end, t) for g, t in zip(segs, texts)]
         self._timing(mid, **timing)
         used = {g.speaker_id for g in segs}
@@ -999,8 +1011,8 @@ class Processor:
             return segs, {"fehler": True}
         finally:
             model.clear()
-        for a, b in res.beispiele:
-            log.info("Fachbegriffe: „%s“ → „%s“", a, b)
+        for a, b in res.beispiele:      # Inhalte nur in der Fehlersuche, nie im normalen Logbuch
+            log.debug("Fachbegriffe: „%s“ → „%s“", a, b)
         return res.segments, res.info()
 
     def fixes(self, mid: str) -> list[tuple[str, str]]:
@@ -1343,6 +1355,8 @@ def import_file(lib: Library, path: Path, default_template: str) -> tuple[Meetin
                          "oder eine .protokoll-Datei vom Handy verwenden.")
     created = int(path.stat().st_mtime * 1000)
     m = lib.create(path.stem.replace("_", " ").strip() or "Besprechung", status="RECORDED", created_at=created)
+    # Löschfrist ab heute, nicht ab dem Dateidatum (sonst löscht die Frist eine alte Aufnahme gleich wieder)
+    m = lib.update(m.id, lambda x: x.copy(imported_at=int(time.time() * 1000))) or m
     from . import audio
     samples = audio.read_mono16k(path)
     if len(samples) < 16000:

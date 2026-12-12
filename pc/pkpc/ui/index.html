@@ -998,8 +998,8 @@ async function processNow() {
 }
 function regenerate() {
   modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
-    <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
-    <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
+    <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${esc(x.id)}" ${M.mode === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></div>
+    <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${esc(x.id)}" ${M.template === x.id ? "selected" : ""}>${esc(x.label)} – ${esc(x.description)}</option>`).join("")}</select></div>
     <div class="field"><label>Besprechungssprache</label><select id="rgLang">${langOpts(false).map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     ${hasEdits(M) ? `<label class="row" style="margin-bottom:8px"><input type="checkbox" id="rgKeep" checked> Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)</label>` : ""}
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
@@ -1312,7 +1312,7 @@ async function openSettings() {
       <span class="hint">Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
     <div class="grid2">
       <div class="field"><label>Einrichtung</label><input type="text" id="stOrg" value="${esc(st.organization)}" placeholder="erscheint in formalen Protokollen"></div>
-      <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${x.id}" ${st.defaultTemplate === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
+      <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${esc(x.id)}" ${st.defaultTemplate === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></div>
     </div>
     <div class="field"><label>Mein Name (Online-Besprechungen)</label><input type="text" id="stOwn" value="${esc(st.ownName || "")}" placeholder="Ich">
       <span class="hint">Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.</span></div>

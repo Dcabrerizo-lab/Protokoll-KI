@@ -117,14 +117,22 @@ def _texts(v) -> list[str]:
     return [str(x).strip() for x in (v or []) if str(x).strip()]
 
 
+_TEMPLATE_ID = re.compile(r"[A-Za-z0-9_.:-]{1,80}")
+
+
 def from_json(o: dict) -> CustomTemplate | None:
     if not isinstance(o, dict):
         return None
     tid, name = str(o.get("id") or "").strip(), str(o.get("name") or "").strip()
     if not tid or not name:
         return None
+    if not _TEMPLATE_ID.fullmatch(tid):     # steht in Adressen und in der Oberfläche: keine Sonderzeichen
+        return None
+    name = clean_title(name)
+    if not name:
+        return None
     return CustomTemplate(
-        id=tid, name=name, description=str(o.get("description") or ""),
+        id=tid, name=name, description=clean_hint(o.get("description") or ""),
         document_title=str(o.get("documentTitle") or ""),
         sections=[Section(str(s.get("title") or ""), str(s.get("hint") or ""))
                   for s in o.get("sections") or [] if isinstance(s, dict)],
