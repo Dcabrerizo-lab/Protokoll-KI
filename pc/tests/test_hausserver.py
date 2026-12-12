@@ -195,9 +195,58 @@ def test_p44_verwaltungsschluessel_nicht_in_adresse(server):
     st2, _, raw = req("GET", "/admin/state", headers={"Cookie": "pk_admin=falsch"})
     assert st2 == 403
     st, h, _ = req("POST", "/admin/login", _json.dumps({"key": key}).encode(), {"Content-Type": "application/json"})
-    assert st == 200 and h["Set-Cookie"].split(";")[0] == cookie
+    cookie2 = h["Set-Cookie"].split(";")[0]
+    assert st == 200 and cookie2 != cookie and req("GET", "/admin/state", headers={"Cookie": cookie2})[0] == 200
     st, _, _ = req("POST", "/admin/login", b'{"key":"x"}', {"Content-Type": "application/json"})
     assert st == 403
+
+
+def test_p52_verwaltung_fremde_seite_umlaute_abmelden(server, monkeypatch):
+    """P2026-12-52 (Fable N3/N4/N13): Cookie allein erlaubt keine Änderung von fremder Seite (Origin) oder per
+    Formular (text/plain); Sitzung läuft ab und lässt sich abmelden; Umlaute im Schlüssel/Cookie geben 403 statt
+    400/Abbruch; Anmeldeseite verweist Laien an die IT."""
+    import json as _json
+    haus, url = server
+    key = haus.cfg.data["adminKey"]
+    c = hausclient.HausClient(url, haus.fingerprint)
+
+    def req(method, path, body=None, headers=None):
+        conn = c._conn(None)
+        try:
+            conn.request(method, path, body=body, headers=headers or {})
+            r = conn.getresponse()
+            return r.status, dict(r.getheaders()), r.read()
+        finally:
+            conn.close()
+    monkeypatch.setattr(hausserver.time, "sleep", lambda s: None)
+    st, _, raw = req("GET", "/admin")
+    assert "Fragen Sie Ihre IT".encode() in raw
+    st, h, _ = req("POST", "/admin/login", _json.dumps({"key": key}).encode(), {"Content-Type": "application/json"})
+    cookie = h["Set-Cookie"].split(";")[0]
+    assert "Max-Age=" in h["Set-Cookie"]
+    host = url.split("://", 1)[1]
+    body = _json.dumps({"retentionHours": 5}).encode()
+    own = {"Cookie": cookie, "Content-Type": "application/json", "Origin": "https://" + host, "Host": host}
+    assert req("POST", "/admin/settings", body, {**own, "Origin": "https://boese.example"})[0] == 403
+    assert req("POST", "/admin/settings", body, {**own, "Content-Type": "text/plain"})[0] == 403
+    assert req("POST", "/admin/settings", body, {**own, "Sec-Fetch-Site": "cross-site"})[0] == 403
+    assert haus.cfg.data.get("retentionHours") != 5
+    assert req("POST", "/admin/settings", body, own)[0] == 200
+    # Umlaute: sauber 403, keine 400 und kein Verbindungsabbruch
+    assert req("POST", "/admin/login", _json.dumps({"key": "schlüssel"}).encode(),
+               {"Content-Type": "application/json"})[0] == 403
+    assert req("GET", "/admin/state", headers={"Cookie": "pk_admin=schl\xfcssel"})[0] == 403
+    assert req("GET", "/admin/state", headers={"X-Admin-Key": "schl\xfcssel"})[0] == 403
+    # Abmelden: Cookie gilt danach nicht mehr
+    st, h, _ = req("POST", "/admin/logout", b"{}", {"Cookie": cookie, "Content-Type": "application/json"})
+    assert st == 200 and "Max-Age=0" in h["Set-Cookie"]
+    assert req("GET", "/admin/state", headers={"Cookie": cookie})[0] == 403
+    # Ablauf
+    st, h, _ = req("POST", "/admin/login", _json.dumps({"key": key}).encode(), {"Content-Type": "application/json"})
+    cookie = h["Set-Cookie"].split(";")[0]
+    real = time.time
+    monkeypatch.setattr(hausserver.time, "time", lambda: real() + hausserver.ADMIN_SESSION_S + 60)
+    assert req("GET", "/admin/state", headers={"Cookie": cookie})[0] == 403
 
 
 def test_pair_uri_roundtrip():
