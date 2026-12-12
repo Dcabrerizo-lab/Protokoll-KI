@@ -14,6 +14,31 @@ final class RegressionTests: XCTestCase {
         XCTAssertNil(Dates.num("12345678901234567890"))
     }
 
+    // P2026-12-17: App während der Aufnahme beendet – Tondatei galt als leer (Längen im Kopf standen auf 0)
+    func testP17AufnahmeNachAbsturzWirdGerettet() throws {
+        func le(_ v: UInt32) -> [UInt8] { [UInt8(v & 0xff), UInt8((v >> 8) & 0xff), UInt8((v >> 16) & 0xff), UInt8((v >> 24) & 0xff)] }
+        var b: [UInt8] = Array("RIFF".utf8) + le(0) + Array("WAVE".utf8)
+        b += Array("fmt ".utf8) + le(16) + [1, 0, 1, 0] + le(16000) + le(32000) + [2, 0, 16, 0]
+        b += Array("FLLR".utf8) + le(6) + [0, 0, 0, 0, 0, 0]          // Füllblock wie von iOS geschrieben
+        b += Array("data".utf8) + le(0)
+        let dataAt = b.count
+        b += [UInt8](repeating: 7, count: 1000)
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("pk-wavrepair-\(UUID().uuidString).wav")
+        try Data(b).write(to: u)
+        defer { try? FileManager.default.removeItem(at: u) }
+        XCTAssertTrue(WavRepair.repair(u))
+        let r = [UInt8](try Data(contentsOf: u))
+        XCTAssertEqual(r.count, b.count)
+        XCTAssertEqual(Array(r[4..<8]), le(UInt32(b.count - 8)))
+        XCTAssertEqual(Array(r[(dataAt - 4)..<dataAt]), le(1000))
+        XCTAssertEqual(Array(r[dataAt...]), [UInt8](repeating: 7, count: 1000))
+        XCTAssertFalse(WavRepair.repair(u))                             // heile Datei bleibt unverändert
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("pk-keinwav-\(UUID().uuidString).wav")
+        try Data([UInt8](repeating: 1, count: 100)).write(to: other)
+        defer { try? FileManager.default.removeItem(at: other) }
+        XCTAssertFalse(WavRepair.repair(other))
+    }
+
     // P2026-12-16: iPhone führte eine abgeschriebene offene Aufgabe erneut als neue Aufgabe
     func testP16AbgeschriebeneOffeneAufgabeWirdVerworfen() {
         let open = [OpenTask(key: "A1", taskId: "t1", meetingId: "m0", text: "Alle Eltern bis Ende der Woche einladen", owner: "Frau Peters")]

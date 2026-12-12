@@ -202,6 +202,9 @@ fun AppNavigation(
                 throw e
             } catch (e: Exception) {
                 importError = e.message ?: tr("Die Datei konnte nicht gelesen werden.")
+            } catch (e: OutOfMemoryError) {
+                // sehr große Datei (z. B. eingescanntes PDF): Meldung statt Absturz der App
+                importError = tr("Die Datei konnte nicht gelesen werden.")
             } finally {
                 importing = false
             }

@@ -118,7 +118,11 @@ final class MeetingStore: ObservableObject {
                     m.status = .RECORDED; m.progress = 0; m.progressText = ""
                     resumeIds.append(m.id)
                 }
-                if m.status == .RECORDING { m.status = .RECORDED }
+                if m.status == .RECORDING {
+                    // App während der Aufnahme beendet: Längen im Kopf der Tondatei nachtragen, sonst gälte sie als leer
+                    WavRepair.repair(d.appendingPathComponent(m.audioFile.isEmpty ? "audio.wav" : m.audioFile))
+                    m.status = .RECORDED
+                }
                 out.append(m)
             }
         }
