@@ -162,7 +162,7 @@ class FachsystemTest {
         assertTrue(pdf[10].toInt() and 0xFF >= 128)                          // Binärkennung im Kopf
         assertTrue(s.contains("/S /GTS_PDFA1") && s.contains("/DestOutputProfile 4 0 R"))
         assertTrue(s.contains("<pdfaid:part>1</pdfaid:part>") && s.contains("<pdfaid:conformance>B</pdfaid:conformance>"))
-        assertTrue(s.contains("/FontFile2 7 0 R") && s.contains("/Encoding /WinAnsiEncoding"))
+        assertTrue(s.contains("/FontFile2 7 0 R") && s.contains("/Encoding /Identity-H") && s.contains("/CIDToGIDMap /Identity") && s.contains("/ToUnicode"))
         assertTrue(s.contains("<pdf:Keywords>Dokumentart=Pflegebericht; Datum=23.11.2026; Fall=4711; Entwurf</pdf:Keywords>"))
         assertTrue(s.contains("/CreationDate (D:20261123120000+01'00')"))
         assertTrue(s.contains("<xmp:CreateDate>2026-11-23T12:00:00+01:00</xmp:CreateDate>"))
@@ -175,19 +175,33 @@ class FachsystemTest {
             val off = table[2 + i].substring(0, 10).toInt()
             assertTrue("Objekt $i", s.startsWith("$i 0 obj", off))
         }
-        // Text der ersten Seite (WinAnsi, hex) enthält Überschrift und Umlaute
+        // Text der ersten Seite (Glyphennummern, hex) enthält Überschrift und Umlaute
         val m = Regex("/Contents (\\d+) 0 R").find(s)!!
         val obj = s.indexOf("\n${m.groupValues[1]} 0 obj") + 1
         val start = s.indexOf("stream\n", obj) + 7
         val len = Regex("/Length (\\d+)").find(s, obj)!!.groupValues[1].toInt()
         val content = inflate(pdf.copyOfRange(start, start + len))
-        val texts = Regex("<([0-9A-F]+)> Tj").findAll(content).map { mt ->
-            String(mt.groupValues[1].chunked(2).map { it.toInt(16).toByte() }.toByteArray(), charset("windows-1252"))
-        }.toList()
-        assertTrue(texts.toString(), texts.any { it.startsWith("Vereinbarte Maßnahmen") })
-        assertTrue(texts.any { it.startsWith("Entwurf aus Protokoll KI – vor Freigabe prüfen · Seite 1 von 1") })
+        val texts = Regex("<([0-9A-F]+)> Tj").findAll(content).map { it.groupValues[1] }.toList()
+        val enc = PdfA.Font(PdfA.Ttf(f))
+        fun hexOf(t: String) = enc.encode(t).joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+        assertTrue(texts.toString(), texts.any { it.startsWith(hexOf("Vereinbarte Maßnahmen")) })
+        assertTrue(texts.any { it.startsWith(hexOf("Entwurf aus Protokoll KI – vor Freigabe prüfen · Seite 1 von 1")) })
         // gleiche Eingabe, gleiche Datei
         assertArrayEquals(pdf, PdfA.document(doc("pflegebericht"), patient, f, zone))
+    }
+
+    // P2026-12-34: türkische, polnische, tschechische Namen wurden in der PDF/A-Datei zu „?“
+    @Test
+    fun p34PdfaNamenOhneFragezeichen() {
+        val f = font()
+        assumeTrue(f != null)
+        for (name in listOf("Frau Yıldız", "Herr Łukasz Wiśniewski", "Şahin", "Dvořák", "Ølsen", "Đorđević")) {
+            val enc = PdfA.Font(PdfA.Ttf(f!!))
+            enc.encode(name)
+            assertEquals(name, name.codePoints().toArray().toSortedSet(), enc.used.values.toSortedSet())
+            val s = String(PdfA.document(doc("pflegebericht").copy(title = "Fall $name"), Fachsystem.Patient(), f, zone), Charsets.ISO_8859_1)
+            assertTrue(s.contains("/ToUnicode"))
+        }
     }
 
     @Test

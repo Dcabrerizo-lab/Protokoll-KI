@@ -115,7 +115,7 @@ def test_pdfa_structure(tmp_path):
     s = pdf.decode("latin-1")
     assert s.startswith("%PDF-1.4\n%") and pdf[10] >= 128
     assert "/S /GTS_PDFA1" in s and "<pdfaid:part>1</pdfaid:part>" in s and "<pdfaid:conformance>B</pdfaid:conformance>" in s
-    assert "/FontFile2 7 0 R" in s and "/Encoding /WinAnsiEncoding" in s
+    assert "/FontFile2 7 0 R" in s and "/Encoding /Identity-H" in s and "/CIDToGIDMap /Identity" in s and "/ToUnicode" in s
     assert "<pdf:Keywords>Dokumentart=Pflegebericht; Datum=23.11.2026; Fall=4711; Entwurf</pdf:Keywords>" in s
     assert "/CreationDate (D:20261123120000+01'00')" in s
     assert re.search(r"/ID \[<[0-9A-F]{32}> <[0-9A-F]{32}>]", s)
@@ -149,4 +149,26 @@ def test_pdfa_many_pages():
     ln = int(re.search(r"/Length (\d+)", s[i:]).group(1))
     start = s.index("stream\n", i) + 7
     content = zlib.decompress(s[start:start + ln].encode("latin-1")).decode("latin-1")
-    assert "Seite 1 von" in bytes.fromhex(re.findall(r"<([0-9A-F]+)> Tj", content)[-1]).decode("cp1252")
+    ttf = pdfa.Ttf(font)
+    back = {g: chr(u) for u, g in ttf.cmap.items()}
+    last = bytes.fromhex(re.findall(r"<([0-9A-F]+)> Tj", content)[-1])
+    assert "Seite 1 von" in "".join(back[int.from_bytes(last[i:i + 2], "big")] for i in range(0, len(last), 2))
+
+
+@pytest.mark.parametrize("name", ["Frau Yıldız", "Herr Łukasz Wiśniewski", "Şahin", "Dvořák", "Ølsen", "Đorđević"])
+def test_p34_pdfa_namen_ohne_fragezeichen(tmp_path, name):
+    """P2026-12-34: türkische, polnische, tschechische Namen wurden in der PDF/A-Datei zu „?“."""
+    font = _font()
+    if font is None:
+        pytest.skip("keine TrueType-Schrift")
+    f = pdfa.Font(pdfa.Ttf(font))
+    f.encode(name)
+    assert sorted(set(f.used.values())) == sorted({ord(c) for c in name})     # jedes Zeichen mit eigener Glyphe
+    d = F.build(TOOL.meeting(), "pflegebericht")
+    d.title = f"Fallbesprechung {name}"
+    pdf = pdfa.document(d, F.Patient(), font, TZ)
+    pypdf = pytest.importorskip("pypdf")
+    out = tmp_path / "n.pdf"
+    out.write_bytes(pdf)
+    text = pypdf.PdfReader(str(out)).pages[0].extract_text()
+    assert f"Fallbesprechung {name}" in text
