@@ -110,4 +110,44 @@ class RegressionTest {
         assertFalse(ProcessingRules.cancelOnlyQueued(null, "laeuft"))     // ohne Kennung wie bisher: laufende abbrechen
         assertFalse(ProcessingRules.cancelOnlyQueued("wartet", null))
     }
+
+    // P2026-12-19: unlesbare meeting.json → Besprechung fehlte in der Liste, die Aufnahme lag unsichtbar herum
+    @Test
+    fun p19_besprechungAusAufnahmeWiederhergestellt() {
+        val dir = java.nio.file.Files.createTempDirectory("pk").toFile().resolve("m_1796637600000")
+        dir.mkdirs()
+        java.io.File(dir, "meeting.json").writeText("{\"id\": \"m_179")   // abgeschnitten
+        assertEquals(null, de.protokollki.data.recoverFromAudio(dir))         // ohne Aufnahme nichts anlegen
+        val wav = java.io.File(dir, "audio.wav")
+        de.protokollki.audio.WavWriter(wav).use { w -> w.write(ShortArray(32000), 32000) }
+        val m = de.protokollki.data.recoverFromAudio(dir)!!
+        assertEquals("m_1796637600000", m.id)
+        assertEquals(MeetingStatus.RECORDED, m.status)
+        assertEquals(wav.absolutePath, m.audioFile)
+        assertTrue(m.durationSec in 1.9f..2.1f)
+        assertTrue(java.io.File(dir, "meeting.json.defekt").exists())
+        // fremder Ordnername wird nie zur Kennung
+        val bad = dir.parentFile!!.resolve("..x").apply { mkdirs() }
+        assertEquals(null, de.protokollki.data.recoverFromAudio(bad))
+        dir.parentFile!!.deleteRecursively()
+    }
+
+    // P2026-12-20: sehr große Importe (oder gepackte ZIP-Bomben als .docx) wurden ganz in den Speicher geladen
+    @Test
+    fun p20_importMitObergrenze() {
+        val small = de.protokollki.importdoc.DocumentText.readLimited("Hallo".byteInputStream(), 10)
+        assertEquals("Hallo", String(small))
+        val r = runCatching { de.protokollki.importdoc.DocumentText.readLimited(ByteArray(11).inputStream(), 10) }
+        assertEquals(de.protokollki.importdoc.DocumentText.TOO_BIG, r.exceptionOrNull()?.message)
+        // .docx, deren document.xml entpackt über der Grenze liegt (stark gepackt): Meldung statt Speicher voll
+        val bos = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bos).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("word/document.xml"))
+            val chunk = ByteArray(1024 * 1024) { ' '.code.toByte() }
+            repeat(de.protokollki.importdoc.DocumentText.MAX_TEXT_BYTES / chunk.size + 1) { z.write(chunk) }
+            z.closeEntry()
+        }
+        val d = runCatching { de.protokollki.importdoc.DocumentText.fromDocx(bos.toByteArray().inputStream()) }
+        assertEquals(de.protokollki.importdoc.DocumentText.TOO_BIG, d.exceptionOrNull()?.message)
+    }
 }

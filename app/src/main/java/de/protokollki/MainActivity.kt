@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import de.protokollki.data.AppSettings
@@ -103,6 +105,19 @@ class MainActivity : ComponentActivity() {
                             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) unlock()
                         }
                         LockOverlay(onUnlock = { unlock() }, error = unlockError.value)
+                        // Offene Blätter und Dialoge (z. B. „Bearbeiten“) sind eigene Fenster über der App: die Sperre
+                        // deshalb zusätzlich als eigenes, später geöffnetes Vollbild-Fenster darüberlegen
+                        // (Abschlussprüfung 12.12., P2026-12-18). Zurück verlässt die App.
+                        Dialog(
+                            onDismissRequest = { moveTaskToBack(true) },
+                            properties = DialogProperties(
+                                dismissOnClickOutside = false,
+                                usePlatformDefaultWidth = false,
+                                decorFitsSystemWindows = false,
+                            ),
+                        ) {
+                            LockOverlay(onUnlock = { unlock() }, error = unlockError.value)
+                        }
                     }
                     crashReport.value?.takeIf { !showLock }?.let { report ->
                         CrashDialog(

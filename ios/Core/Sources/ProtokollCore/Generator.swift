@@ -315,7 +315,7 @@ public final class ProtocolGenerator {
     // ---------------------------------------------------------------- Nachbearbeitung
 
     static let address = Re(#"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})"#)
-    static let generic = Re(#"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$"#, ignoreCase: true)
+    static let generic = Re(#"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|alle beteiligten|alle mitarbeitenden|das team|team|ich|sie|du|wir|er|ihr|-|n/?a|)$"#, ignoreCase: true)
 
     static let angesprochen = Re(#"\b(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*,|,\s*(?:Frau|Herr)\s+([A-ZÄÖÜ][^\W\d_]+)\s*[.?!]?\s*$"#)
     static let zusage = Re(#"\b(mache? ich|übernehme ich|erledige ich|kümmere mich|wird gemacht|verstanden)\b"#, ignoreCase: true)

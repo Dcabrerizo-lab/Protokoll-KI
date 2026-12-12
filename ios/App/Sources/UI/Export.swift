@@ -11,16 +11,7 @@ enum Exporter {
         return u
     }
 
-    static func safeName(_ t: String) -> String {
-        let bad = CharacterSet(charactersIn: "/\\?%*|\"<>:").union(.newlines)
-        var s = t.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
-        // Punkt am Ende und unter Windows reservierte Namen (CON, NUL, COM1 …): dort nicht speicherbar
-        s = String(s.prefix(80)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-        var reserved: Set<String> = ["CON", "PRN", "AUX", "NUL"]
-        for i in 1...9 { reserved.insert("COM\(i)"); reserved.insert("LPT\(i)") }
-        if reserved.contains((s.components(separatedBy: ".").first ?? "").uppercased()) { s += "_" }
-        return s.isEmpty ? "Protokoll" : s
-    }
+    static func safeName(_ t: String) -> String { FileName.sanitize(t) }
 
     static func markdown(_ m: Meeting, _ o: ProtocolText.Options) throws -> URL {
         let u = dir.appendingPathComponent(safeName(m.title) + ".md")

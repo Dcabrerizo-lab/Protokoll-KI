@@ -645,6 +645,7 @@ class ProtocolApproved(Exception):
 def package_is_approved(upload: Path) -> bool:
     try:
         with zipfile.ZipFile(upload) as z:
+            package.check_sizes(z)
             m = json.loads(z.read("protokoll.json").decode("utf-8")).get("meeting") or {}
     except Exception:  # noqa: BLE001
         return False

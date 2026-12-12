@@ -902,7 +902,7 @@ class ProcessingService : LifecycleService() {
         val n = NotificationCompat.Builder(this, ProtokollApp.CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(tr("Protokoll fertig"))
-            .setContentText(title)
+            .setContentText(if (de.protokollki.privacy.AppLock.hideInNotifications()) "" else title)
             .setAutoCancel(true)
             .setContentIntent(contentIntent())
             .build()

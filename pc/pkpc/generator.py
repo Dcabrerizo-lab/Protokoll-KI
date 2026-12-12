@@ -491,7 +491,7 @@ def _distinct_ci(items: list[str]) -> list[str]:
 # ------------------------------------------------------------------ Nachbearbeitung
 
 ADDRESS = re.compile(r"\b(Frau|Herr|Herrn)\s+(?:Dr\.\s+)?([A-ZÄÖÜ](?:[^\W\d_]|-){1,30})")
-GENERIC = re.compile(r"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|team|ich|sie|du|wir|er|ihr|-|n/?a|)$",
+GENERIC = re.compile(r"^(Person \d+|Sprecher(in)? \d+|offen|unklar|unbekannt|keine angabe|niemand|alle|alle beteiligten|alle mitarbeitenden|das team|team|ich|sie|du|wir|er|ihr|-|n/?a|)$",
                      re.IGNORECASE)
 
 

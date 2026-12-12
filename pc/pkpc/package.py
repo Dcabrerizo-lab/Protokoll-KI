@@ -48,6 +48,21 @@ class Package:
     subareas: list[str] = field(default_factory=list)
 
 
+# Obergrenzen beim Entpacken (Abschlussprüfung 12.12., P2026-12-24): ein präpariertes Paket konnte am Hausserver
+# beliebig viel entpacken (Platte voll für alle). 10 Stunden Aufnahme als WAV sind gut 1 GB; Python prüft die
+# angegebenen Größen beim Entpacken selbst, daher genügt die Summe der Angaben.
+MAX_UNPACKED = 4 * 1024 ** 3
+MAX_JSON = 64 * 1024 ** 2
+TOO_BIG = "Die Datei ist zu groß oder beschädigt und wurde nicht übernommen."
+
+
+def check_sizes(z: zipfile.ZipFile) -> None:
+    infos = z.infolist()
+    if sum(i.file_size for i in infos) > MAX_UNPACKED or any(
+            i.filename == "protokoll.json" and i.file_size > MAX_JSON for i in infos):
+        raise ValueError(TOO_BIG)
+
+
 def is_package(path: str | Path) -> bool:
     try:
         with zipfile.ZipFile(path) as z:
@@ -59,6 +74,7 @@ def is_package(path: str | Path) -> bool:
 def meeting_id(path: str | Path) -> str | None:
     try:
         with zipfile.ZipFile(path) as z:
+            check_sizes(z)
             return str(json.loads(z.read("protokoll.json").decode("utf-8"))["meeting"]["id"])
     except Exception:  # noqa: BLE001
         return None
@@ -68,6 +84,7 @@ def templates_of(path: str | Path) -> list[tpl.CustomTemplate]:
     """Nur die mitgeschickten Vorlagen (ohne Audio zu entpacken), z. B. für den Hausserver."""
     try:
         with zipfile.ZipFile(path) as z:
+            check_sizes(z)
             return tpl.list_from_json(json.loads(z.read("protokoll.json").decode("utf-8")).get("templates") or [])
     except Exception:  # noqa: BLE001
         return []
@@ -79,6 +96,7 @@ def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = N
     Fotos der Notizen landen in photo_dir (Standard: Ordner von audio_target) unter notes/.
     """
     with zipfile.ZipFile(path) as z:
+        check_sizes(z)
         info = json.loads(z.read("protokoll.json").decode("utf-8"))
         if info.get("format") != FORMAT:
             raise ValueError("Keine Datei von Protokoll KI.")
