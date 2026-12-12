@@ -70,7 +70,7 @@ struct MeetingDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu(m) }
         }
-        .sheet(item: $share) { ShareSheet(items: $0.items) }
+        .sheet(item: $share, onDismiss: { Exporter.cleanup() }) { ShareSheet(items: $0.items) }
         .sheet(isPresented: $pickFolder) { FolderPicker(meetingId: m.id) }
         .sheet(isPresented: $renameSpeakers) { SpeakerNamesSheet(meetingId: m.id) }
         .sheet(isPresented: $captureConsent) { ConsentSheet(meetingId: m.id) }

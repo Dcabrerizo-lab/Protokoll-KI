@@ -239,10 +239,10 @@ const EN = {
   "Protokoll": "Minutes", "Transkript": "Transcript", "Aufgaben": "Tasks", "Sprecher": "Speakers",
   "Stand offener Aufgaben aus früheren Besprechungen": "Status of open tasks from earlier meetings",
   "Kein Transkript vorhanden.": "No transcript available.", "▶ anhören": "▶ listen",
-  "Gib den erkannten Personen Namen. Protokoll, Aufgaben, Word und PDF werden sofort angepasst.": "Name the recognised people. Minutes, tasks, Word and PDF are updated immediately.",
+  "Geben Sie den erkannten Personen Namen. Protokoll, Aufgaben, Word und PDF werden sofort angepasst.": "Name the recognised people. Minutes, tasks, Word and PDF are updated immediately.",
   "Namen übernehmen": "Apply names", "Namen übernommen, Word und PDF aktualisiert.": "Names applied, Word and PDF updated.",
   "Protokoll neu erstellen": "Recreate minutes",
-  "Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.": "Choose another template or type of minutes. The transcript is kept, only the minutes are rewritten.",
+  "Wählen Sie eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.": "Choose another template or type of minutes. The transcript is kept, only the minutes are rewritten.",
   "Art": "Type", "Auch Sprecher und Transkript neu erkennen": "Also recognise speakers and transcript again", "Neu erstellen": "Recreate",
   "Besprechung löschen?": "Delete meeting?", "Löschen": "Delete", "Aufnahme vom Handy auf den PC": "Recording from the phone to the PC",
   "Weg 2: USB-Kabel": "Option 2: USB cable", "Download-Ordner öffnen": "Open downloads folder", "Verstanden": "Got it",
@@ -287,10 +287,10 @@ const EN = {
   // Online-Besprechung
   "Online-Besprechung aufnehmen": "Record online meeting", "Online-Besprechung": "Online meeting",
   "Teams, Zoom, Meet, Webex oder Telefon am PC – ohne Bot": "Teams, Zoom, Meet, Webex or phone on the PC – no bot",
-  "Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.":
+  "Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Ihre Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.":
     "Record Teams, Zoom, Google Meet, Webex or phone calls on the PC – no bot joins the meeting. Your voice comes from the microphone, the others' from the speakers or headset.",
   "Mikrofon (ich)": "Microphone (me)", "Systemton (die anderen)": "System sound (the others)",
-  "Mikrofon": "Microphone", "Systemton": "System sound", "Dein Name im Protokoll": "Your name in the minutes",
+  "Mikrofon": "Microphone", "Systemton": "System sound", "Ihr Name im Protokoll": "Your name in the minutes",
   "Alles, was über das Mikrofon kommt, wird Ihnen zugeordnet.": "Everything from the microphone is attributed to you.",
   "Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.": "Please inform all participants beforehand and ask for their consent.",
   "Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“":
@@ -363,7 +363,7 @@ const EN = {
   "Eintrag": "entry",
   "Einträge": "Entries",
   "offene Aufgaben": "open tasks",
-  "Noch keine Ordner. Lege einen an oder sprich eine Notiz ein.": "No folders yet. Create one or dictate a note.",
+  "Noch keine Ordner. Legen Sie einen an oder sprechen Sie eine Notiz ein.": "No folders yet. Create one or dictate a note.",
   "Papierkorb": "Trash",
   "Ordner umbenennen": "Rename folder",
   "Bitte einen Namen eingeben.": "Please enter a name.",
@@ -573,7 +573,7 @@ function renderHome() {
     ${modelBanner()}
     <div class="onlinecard">
       <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.8"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
-      <div class="grow"><b>Online-Besprechung</b><div class="muted" style="font-size:13.5px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</div></div>
+      <div class="grow"><b>Online-Besprechung</b><div class="muted" style="font-size:13.5px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Ihre Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</div></div>
       <button class="btn primary" onclick="startOnline()">Online-Besprechung aufnehmen</button></div>
     ${uploading ? `<div class="card"><b>Übernehme ${esc(uploading.name)} …</b><div class="progress" style="margin-top:10px"><div style="width:${uploading.f*100}%"></div></div></div>` : ""}
     <div class="drop" id="dropzone">
@@ -919,7 +919,7 @@ function transcriptHtml(m) {
 }
 
 function peopleHtml(m) {
-  return `<p class="muted" style="margin-top:0">Gib den erkannten Personen Namen. Protokoll, Aufgaben, Word und PDF werden sofort angepasst.</p>
+  return `<p class="muted" style="margin-top:0">Geben Sie den erkannten Personen Namen. Protokoll, Aufgaben, Word und PDF werden sofort angepasst.</p>
     ${(m.speakers || []).map(s => {
       const first = m.segments.find(x => x.s === s.id);
       return `<div class="row" style="margin:10px 0"><span class="sp" style="background:${COLORS[s.id % 8]}"></span>
@@ -997,9 +997,9 @@ async function processNow() {
   M = null; refresh();
 }
 function regenerate() {
-  modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wähle eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
-    <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${x.id}" ${M.mode === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
-    <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${x.id}" ${M.template === x.id ? "selected" : ""}>${x.label} – ${x.description}</option>`).join("")}</select></div>
+  modal(`<h2>Protokoll neu erstellen</h2><p class="muted">Wählen Sie eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.</p>
+    <div class="field"><label>Art</label><select id="rgMode">${S.modes.map(x => `<option value="${esc(x.id)}" ${M.mode === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></div>
+    <div class="field"><label>Vorlage</label><select id="rgTpl">${S.templates.map(x => `<option value="${esc(x.id)}" ${M.template === x.id ? "selected" : ""}>${esc(x.label)} – ${esc(x.description)}</option>`).join("")}</select></div>
     <div class="field"><label>Besprechungssprache</label><select id="rgLang">${langOpts(false).map(([k, l]) => `<option value="${k}" ${(M.language || S.settings.language) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     ${hasEdits(M) ? `<label class="row" style="margin-bottom:8px"><input type="checkbox" id="rgKeep" checked> Von Hand geänderte Teile behalten (nur Unverändertes neu erstellen)</label>` : ""}
     <label class="row" style="margin-bottom:16px"><input type="checkbox" id="rgFull"> Auch Sprecher und Transkript neu erkennen</label>
@@ -1108,7 +1108,7 @@ async function startOnline() {
     <div class="row"><span class="spacer"></span><button class="btn primary" onclick="closeModal()">Schließen</button></div>`);
   const opt = (list, cur, none) => `<option value="">${none}</option>` + list.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.name)}${x.default ? " " + T("(Standard)") : ""}</option>`).join("");
   modal(`<h2>Online-Besprechung aufnehmen</h2>
-    <p class="muted" style="margin-top:-4px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Deine Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</p>
+    <p class="muted" style="margin-top:-4px">Teams, Zoom, Google Meet, Webex oder Telefonate am PC mitschneiden – ohne Bot in der Besprechung. Ihre Stimme kommt vom Mikrofon, die der anderen aus dem Lautsprecher bzw. Headset.</p>
     <div class="grid2">
       <div class="field"><label>Mikrofon (ich)</label><select id="onMic" onchange="startPreview()">${opt(d.mics, d.mic, T("kein Mikrofon"))}</select></div>
       <div class="field"><label>Systemton (die anderen)</label><select id="onSys" onchange="startPreview()">${opt(d.systems, d.system, T("kein Systemton"))}</select></div>
@@ -1116,7 +1116,7 @@ async function startOnline() {
     <div class="lvl"><span>🎙️ Mikrofon</span><div class="bar"><div id="pvMic"></div></div></div>
     <div class="lvl"><span>🔊 Systemton</span><div class="bar"><div id="pvSys"></div></div></div>
     <p class="hint muted" style="font-size:12.5px;margin:4px 0 12px" id="pvHint">Pegel bewegt sich? Dann stimmt das Gerät. Kopfhörer oder Lautsprecher – beides geht.</p>
-    <div class="field"><label>Dein Name im Protokoll</label><input type="text" id="onName" value="${esc(d.ownName || "")}" placeholder="Ich">
+    <div class="field"><label>Ihr Name im Protokoll</label><input type="text" id="onName" value="${esc(d.ownName || "")}" placeholder="Ich">
       <span class="hint">Alles, was über das Mikrofon kommt, wird Ihnen zugeordnet.</span></div>
     <div class="consent"><b>Bitte alle Teilnehmenden vorher informieren und um Einverständnis bitten.</b><br>
       Heimliche Aufnahmen nichtöffentlich gesprochener Worte sind strafbar (§ 201 StGB) und nach DSGVO unzulässig. Am einfachsten zu Beginn: „Ich schneide für das Protokoll mit, ist das für alle in Ordnung?“</div>
@@ -1312,7 +1312,7 @@ async function openSettings() {
       <span class="hint">Werden in Transkript und Protokoll richtig geschrieben und haben Vorrang vor dem Arbeitsfeld. Begriffe aus der Handy-App kommen automatisch mit.</span></div>
     <div class="grid2">
       <div class="field"><label>Einrichtung</label><input type="text" id="stOrg" value="${esc(st.organization)}" placeholder="erscheint in formalen Protokollen"></div>
-      <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${x.id}" ${st.defaultTemplate === x.id ? "selected" : ""}>${x.label}</option>`).join("")}</select></div>
+      <div class="field"><label>Standard-Vorlage</label><select id="stTpl">${S.templates.map(x => `<option value="${esc(x.id)}" ${st.defaultTemplate === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></div>
     </div>
     <div class="field"><label>Mein Name (Online-Besprechungen)</label><input type="text" id="stOwn" value="${esc(st.ownName || "")}" placeholder="Ich">
       <span class="hint">Sprecher der Mikrofonspur, z. B. „Anna Meier“. Leer: „Ich“.</span></div>
@@ -1728,7 +1728,7 @@ async function openFolders() {
     <div style="max-height:52vh;overflow:auto;margin-top:8px" id="folderList">
     ${fs.length ? fs.map(f => `<button class="item" data-folder="${esc(f.name)}" onclick="openFolder('${f.id}')"><div class="t">${FOLDER_ICON[f.type] || "📁"} ${esc(f.name)}${f.archived ? ` <span class="chip">${T("archiviert")}</span>` : ""}</div>
       <div class="s">${esc(T(f.typeLabel))} · ${f.count} ${T(f.count === 1 ? "Eintrag" : "Einträge")}${f.openTasks ? ` · ${f.openTasks} ${T("offene Aufgaben")}` : ""}</div></button>`).join("")
-      : `<div class="empty">${T("Noch keine Ordner. Lege einen an oder sprich eine Notiz ein.")}</div>`}</div>
+      : `<div class="empty">${T("Noch keine Ordner. Legen Sie einen an oder sprechen Sie eine Notiz ein.")}</div>`}</div>
     <div class="row" style="margin-top:12px"><button class="btn small" id="trashOpen" onclick="openTrash()">🗑️ ${T("Papierkorb")} (${d.trash.length})</button>
       <span class="spacer"></span><button class="btn" onclick="closeModal()">${T("Schließen")}</button></div>`);
 }

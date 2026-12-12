@@ -1,0 +1,62 @@
+import XCTest
+@testable import ProtokollCore
+
+/// Regressionstests: jeder Fall war einmal ein echter Fehler (Nummern siehe docs/testbibliothek.md).
+final class RegressionTests: XCTestCase {
+    // P2026-12-15: Frist mit Ziffern anderer Schrift brachte die App bei jedem Start zum Absturz
+    func testP15FristMitFremdenZiffernStuerztNichtAb() {
+        let d = Dates.Day(2026, 12, 12)!
+        XCTAssertEqual(Dates.resolve("\u{0661}\u{0665}.\u{0660}\u{0661}.", d), "Fr., 15.01.2027")
+        XCTAssertEqual(Dates.resolve("15.01.", d), "Fr., 15.01.2027")
+        XCTAssertEqual(Dates.digits("\u{0661}\u{0665}"), 15)
+        XCTAssertNil(Dates.digits("1a"))
+        XCTAssertNil(Dates.digits(""))
+        XCTAssertNil(Dates.digits("12345678901234567890"))
+    }
+
+    // P2026-12-17: App während der Aufnahme beendet – Tondatei galt als leer (Längen im Kopf standen auf 0)
+    func testP17AufnahmeNachAbsturzWirdGerettet() throws {
+        func le(_ v: UInt32) -> [UInt8] {
+            let a = UInt8(v & 0xff), b2 = UInt8((v >> 8) & 0xff), c = UInt8((v >> 16) & 0xff), d = UInt8((v >> 24) & 0xff)
+            return [a, b2, c, d]
+        }
+        var b: [UInt8] = []
+        func add(_ x: [UInt8]) { b.append(contentsOf: x) }
+        func tag(_ t: String) { b.append(contentsOf: Array(t.utf8)) }
+        tag("RIFF"); add(le(0)); tag("WAVE")
+        tag("fmt "); add(le(16)); add([1, 0, 1, 0]); add(le(16000)); add(le(32000)); add([2, 0, 16, 0])
+        tag("FLLR"); add(le(6)); add([0, 0, 0, 0, 0, 0])               // Füllblock wie von iOS geschrieben
+        tag("data"); add(le(0))
+        let dataAt = b.count
+        add([UInt8](repeating: 7, count: 1000))
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("pk-wavrepair-\(UUID().uuidString).wav")
+        try Data(b).write(to: u)
+        defer { try? FileManager.default.removeItem(at: u) }
+        XCTAssertTrue(WavRepair.repair(u))
+        let r = [UInt8](try Data(contentsOf: u))
+        XCTAssertEqual(r.count, b.count)
+        XCTAssertEqual(Array(r[4..<8]), le(UInt32(b.count - 8)))
+        XCTAssertEqual(Array(r[(dataAt - 4)..<dataAt]), le(1000))
+        XCTAssertEqual(Array(r[dataAt...]), [UInt8](repeating: 7, count: 1000))
+        XCTAssertFalse(WavRepair.repair(u))                             // heile Datei bleibt unverändert
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("pk-keinwav-\(UUID().uuidString).wav")
+        try Data([UInt8](repeating: 1, count: 100)).write(to: other)
+        defer { try? FileManager.default.removeItem(at: other) }
+        XCTAssertFalse(WavRepair.repair(other))
+    }
+
+    // P2026-12-16: iPhone führte eine abgeschriebene offene Aufgabe erneut als neue Aufgabe
+    func testP16AbgeschriebeneOffeneAufgabeWirdVerworfen() {
+        let open = [OpenTask(key: "A1", taskId: "t1", meetingId: "m0", text: "Alle Eltern bis Ende der Woche einladen", owner: "Frau Peters")]
+        let segs = [Segment(speakerId: 0, start: 0, end: 1, text: "Guten Morgen zusammen."),
+                    Segment(speakerId: 1, start: 1, end: 2, text: "Gut."),
+                    Segment(speakerId: 0, start: 2, end: 3, text: "Die Eltern der neuen Gruppe müssen wir noch einladen, das übernehme ich.")]
+        let copy = TaskItem(text: "Alle Eltern bis Ende der Woche einladen", ref: 1)
+        XCTAssertTrue(ProtocolGenerator.isCopiedOpenTask(copy, open, segs))
+        XCTAssertTrue(ProtocolGenerator.isCopiedOpenTask(TaskItem(text: "Alle Eltern bis Ende der Woche einladen", ref: -1), open, segs))
+        // im Gespräch wirklich erneut besprochen: bleibt
+        XCTAssertFalse(ProtocolGenerator.isCopiedOpenTask(TaskItem(text: "Eltern der neuen Gruppe einladen", ref: 2), open, segs))
+        // ohne offene Aufgaben nie verwerfen
+        XCTAssertFalse(ProtocolGenerator.isCopiedOpenTask(copy, [], segs))
+    }
+}

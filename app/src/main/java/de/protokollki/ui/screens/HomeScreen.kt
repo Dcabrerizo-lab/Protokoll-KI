@@ -466,7 +466,7 @@ fun HomeScreen(
                 if (!recordingThis) {
                     TextButton(
                         onClick = {
-                            if (m.isBusy) ProcessingService.cancel(context)
+                            if (m.isBusy) ProcessingService.cancel(context, m.id)
                             de.protokollki.privacy.Retention.deleteByHand(context.applicationContext, m.id)
                             pendingDelete = null
                         },

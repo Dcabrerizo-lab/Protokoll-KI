@@ -105,7 +105,7 @@ struct EmptyStart: View {
         VStack(spacing: 16) {
             Image(systemName: "waveform.circle").font(.system(size: 64)).foregroundStyle(Theme.accent)
             Text("Noch keine Protokolle").font(.title2.bold())
-            Text("Tippen Sie auf „Aufnahme“ für eine Besprechung oder auf „Sprachnotiz“ für ein kurzes Diktat. Alles wird auf diesem iPhone ausgewertet, nichts verlässt das Gerät.")
+            Text("Tippen Sie auf „Aufnahme“ für eine Besprechung oder auf „Sprachnotiz“ für ein kurzes Diktat. Alles wird auf diesem iPhone ausgewertet. Nichts wird ohne Ihr Zutun weitergegeben.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 32)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

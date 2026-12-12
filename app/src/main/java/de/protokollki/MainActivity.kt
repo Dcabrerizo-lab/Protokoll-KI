@@ -50,12 +50,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        applySecureFlag(AppSettings.state.value.blockScreenshots)
+        applySecureFlag(AppSettings.state.value.let { it.blockScreenshots || it.appLock })
         if (savedInstanceState == null) {
             handleIntent(intent)
             // Löschfristen anwenden (abseits des Main-Threads)
             val app = applicationContext
-            Thread({ runCatching { Retention.apply(app) } }, "retention").apply {
+            Thread({
+                runCatching { Retention.apply(app) }
+                // zum Teilen erzeugte Kopien bleiben höchstens einen Tag liegen
+                runCatching { de.protokollki.export.Exporter.clearExports(app, 24L * 60 * 60 * 1000) }
+            }, "retention").apply {
                 isDaemon = true
                 start()
             }
@@ -76,7 +80,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by AppSettings.state.collectAsState()
             val locked by AppLock.locked.collectAsState()
-            LaunchedEffect(settings.blockScreenshots) { applySecureFlag(settings.blockScreenshots) }
+            // App-Sperre: sonst zeigt die Übersicht der letzten Apps das Protokoll trotz Sperre
+            LaunchedEffect(settings.blockScreenshots, settings.appLock) { applySecureFlag(settings.blockScreenshots || settings.appLock) }
 
             val lockAvailable = remember(settings.appLock, locked) {
                 runCatching { AppLock.isAvailable(this@MainActivity) }.getOrDefault(false)

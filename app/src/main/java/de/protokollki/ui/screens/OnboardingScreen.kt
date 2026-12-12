@@ -243,11 +243,11 @@ private fun WelcomeStep() {
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
-                        tr("100 % offline"),
+                        tr("Auswertung auf diesem Gerät"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        tr("Ihre Gespräche verlassen nie das Gerät."),
+                        tr("Aufnahme und Protokoll entstehen hier, ohne Internet. Nichts wird ohne Ihr Zutun weitergegeben."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

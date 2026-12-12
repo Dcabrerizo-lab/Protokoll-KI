@@ -267,6 +267,9 @@ public final class ProtocolGenerator {
                 t.due = Dates.resolve(t.due, day)
                 if t.ref < 0 { t.ref = ProtocolGenerator.locateRef(t.text, segments) }
                 t.owner = ProtocolGenerator.resolveOwner(t.owner, t.ref, segments, nameOf, t.text)
+                // Abschrift einer offenen Aufgabe früherer Besprechungen ohne Grundlage im Transkript: wird schon
+                // als offen geführt (wie generator.py und die Android-App)
+                if ProtocolGenerator.isCopiedOpenTask(t, openTasks, segments) { continue }
                 tasks.append(t)
             }
         }
@@ -397,6 +400,16 @@ public final class ProtocolGenerator {
     static let word4 = Re(#"[^\W_]{4,}"#)
     static let stop: Set<String> = ["bitte", "sich", "sind", "wird", "werden", "noch", "dann", "auch", "eine", "einen", "einer",
                                     "dass", "diese", "dieser", "nicht", "habe", "haben", "kann", "können", "sollen"]
+
+    static func contentWords(_ t: String) -> Set<String> { words(address.sub(t, " ")) }
+
+    /// Fast wortgleich mit einer offenen Aufgabe (zwei gemeinsame Wörter) und ohne Grundlage im Transkript: kein
+    /// Beleg, oder der Beleg teilt keine zwei Wörter mit ihr (wie is_copied_open_task in generator.py).
+    public static func isCopiedOpenTask(_ t: TaskItem, _ openTasks: [OpenTask], _ segments: [Segment]) -> Bool {
+        guard openTasks.contains(where: { words($0.text).intersection(words(t.text)).count >= 2 }) else { return false }
+        guard segments.indices.contains(t.ref) else { return true }
+        return contentWords(t.text).intersection(contentWords(segments[t.ref].text)).count < 2
+    }
 
     static func words(_ t: String) -> Set<String> {
         Set(word4.findall(t.lowercased()).map { $0.pslice(0, 6) }.filter { !stop.contains($0) })

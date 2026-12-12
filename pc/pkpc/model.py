@@ -500,9 +500,20 @@ def _floats(v) -> list[float]:
     return out
 
 
+_MEETING_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def valid_meeting_id(mid) -> bool:
+    """Kennung taugt als Ordnername (Buchstaben, Ziffern, - und _; keine Pfadanteile)."""
+    return isinstance(mid, str) and _MEETING_ID.fullmatch(mid) is not None
+
+
 def meeting_from_json(o: dict) -> Meeting:
     sm = o.get("summary") or {}
     mid = str(o["id"])
+    if not valid_meeting_id(mid):
+        # die Kennung ist der Ordnername: "../.." aus einer fremden Datei schriebe/löschte außerhalb der Ablage
+        raise ValueError("Ungültige Kennung der Besprechung")
     return Meeting(
         id=mid,
         title=str(o.get("title") or ""),

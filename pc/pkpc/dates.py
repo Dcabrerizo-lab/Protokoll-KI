@@ -116,7 +116,7 @@ def parse(raw: str, d: date) -> date | None:
     m = re.search(r"in (\w+) (tag|tagen|woche|wochen|monat|monaten)\b", t)
     if m:
         n = _num(m.group(1))
-        if n is not None:
+        if n is not None and n <= 3660:          # „in 4000000 Tagen“ (Hörfehler) ließe date überlaufen
             if m.group(2).startswith("tag"):
                 return d + timedelta(days=n)
             if m.group(2).startswith("woche"):

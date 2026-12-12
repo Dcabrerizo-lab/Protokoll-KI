@@ -118,7 +118,11 @@ final class MeetingStore: ObservableObject {
                     m.status = .RECORDED; m.progress = 0; m.progressText = ""
                     resumeIds.append(m.id)
                 }
-                if m.status == .RECORDING { m.status = .RECORDED }
+                if m.status == .RECORDING {
+                    // App während der Aufnahme beendet: Längen im Kopf der Tondatei nachtragen, sonst gälte sie als leer
+                    WavRepair.repair(d.appendingPathComponent(m.audioFile.isEmpty ? "audio.wav" : m.audioFile))
+                    m.status = .RECORDED
+                }
                 out.append(m)
             }
         }
@@ -166,6 +170,8 @@ final class MeetingStore: ObservableObject {
         let dir = AppPaths.meeting(id)
         // Inhalt überschreiben ist auf Flash nicht verlässlich; Dateischutz + Löschen entfernt den Schlüssel
         try? FileManager.default.removeItem(at: dir)
+        // zum Teilen erzeugte Kopien (PDF, Text) mit löschen
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("export", isDirectory: true))
     }
 
     /// Löschfrist: Aufnahmen fertig ausgewerteter Besprechungen nach der eingestellten Zahl von Tagen entfernen

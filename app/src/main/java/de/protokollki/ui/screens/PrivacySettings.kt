@@ -415,9 +415,21 @@ fun PrivacySecurityGroup() {
                         runCatching { ReadAloud.stop() }
                         runCatching { ProcessingService.cancel(app) }
                         UiScope.launch {
-                            val ok = withContext(Dispatchers.IO) { runCatching { Retention.deleteAll(app) }.isSuccess }
+                            // Das Abbrechen der Verarbeitung braucht einen Moment; vorher gälte die Besprechung noch als
+                            // „in Arbeit“ und bliebe stehen, obwohl „alles gelöscht“ gemeldet wird
+                            val ok = withContext(Dispatchers.IO) {
+                                kotlinx.coroutines.withTimeoutOrNull(15_000) {
+                                    while (de.protokollki.data.MeetingRepository.meetings.value.any { it.isBusy }) kotlinx.coroutines.delay(200)
+                                }
+                                runCatching { Retention.deleteAll(app) }.isSuccess
+                            }
+                            val left = de.protokollki.data.MeetingRepository.meetings.value.size
                             deleting = false
-                            toastMain(app, if (ok) tr("Alle Besprechungen wurden gelöscht.") else tr("Löschen fehlgeschlagen."))
+                            toastMain(app, when {
+                                !ok -> tr("Löschen fehlgeschlagen.")
+                                left > 0 -> tr("Eine laufende Aufnahme oder Verarbeitung wurde nicht gelöscht. Bitte erst beenden, dann erneut löschen.")
+                                else -> tr("Alle Besprechungen wurden gelöscht.")
+                            })
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
