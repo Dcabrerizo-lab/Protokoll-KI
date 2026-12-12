@@ -221,8 +221,9 @@ object TranscriptRules {
     private val MIR = rx("\\b(?:mir|Mir|mich|Mich)\\b")
     private val LABEL = Regex("^(?:Person|Sprecher(?:in)?) \\d+$")
     // „mir … schicken“: Empfänger mit „an“ vor das Verb (P2026-12-41, wie _MIR_SEND in transkriptregeln.py)
-    private val MIR_SEND = rx("^(.*?)\\b[Mm]ir\\s+(.*?)\\s*\\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten|geben|bringen|" +
-        "vorlegen|melden)([.!]?)$")
+    // nur Versand-Verben, nicht bei „mir und Frau Kern“ (P2026-12-53)
+    private val MIR_SEND = rx("^(.*?)\\b[Mm]ir\\s+(?!(?:und|oder|sowie)\\b)(.*?)\\s*\\b(schicken|senden|zuschicken|zusenden|" +
+        "mailen|weiterleiten)([.!]?)$")
 
     /**
      * Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich

@@ -207,7 +207,7 @@
    "name": "P2026-12-31 „mir“ mitten im Satz",
    "text": "Die übrigen zwei klären und mir bis Mittwoch Bescheid geben",
    "speaker": "Frau Albers",
-   "out": "Die übrigen zwei klären und bis Mittwoch Bescheid an Frau Albers geben"
+   "out": "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben"
   },
   {
    "name": "P2026-12-31 unbekannte Sprecherin: „mir“ bleibt, „bitte“ geht",
@@ -226,6 +226,30 @@
    "text": "Mir das Protokoll mailen.",
    "speaker": "Herr Brandt",
    "out": "Das Protokoll an Herrn Brandt mailen."
+  },
+  {
+   "name": "P2026-12-53 „mir und Frau Kern“: kein Empfänger fällt weg",
+   "text": "Die Liste mir und Frau Kern schicken",
+   "speaker": "Herr Maier",
+   "out": "Die Liste Herrn Maier und Frau Kern schicken"
+  },
+  {
+   "name": "P2026-12-53 vorlegen ohne „an“",
+   "text": "Mir bitte den Plan vorlegen",
+   "speaker": "Thomas",
+   "out": "Thomas den Plan vorlegen"
+  },
+  {
+   "name": "P2026-12-53 melden ohne „an“",
+   "text": "Bis Freitag bitte mir melden",
+   "speaker": "Frau Albers",
+   "out": "Bis Freitag Frau Albers melden"
+  },
+  {
+   "name": "P2026-12-53 weiterleiten bleibt mit „an“",
+   "text": "Mir bitte die Mail weiterleiten",
+   "speaker": "Frau Kern",
+   "out": "Die Mail an Frau Kern weiterleiten"
   }
  ],
  "halluzination": [
