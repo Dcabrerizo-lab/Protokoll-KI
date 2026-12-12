@@ -305,14 +305,17 @@ object PdfA {
 
     // ------------------------------------------------------------------ PDF
 
-    private fun xmlEsc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    /** Steuerzeichen machen XMP ungültig (XML 1.0) und Info/XMP ungleich → Leerzeichen (P2026-12-47). */
+    internal fun metaClean(s: String): String = s.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
+
+    private fun xmlEsc(s: String) = metaClean(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     /** PDF-Textstring als UTF-16BE mit BOM (hex). */
-    private fun pdfText(s: String): String = "<FEFF" + hex(s.toByteArray(Charsets.UTF_16BE)) + ">"
+    private fun pdfText(s: String): String = "<FEFF" + hex(metaClean(s).toByteArray(Charsets.UTF_16BE)) + ">"
 
     /** „2026-11-23T10:00:00+01:00“ → „D:20261123100000+01'00'“. */
     fun pdfDate(iso: String): String {
-        val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(Z|([+-])(\\d{2}):(\\d{2}))?").find(iso) ?: return "D:19700101000000Z"
+        val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(Z|([+-])(\\d{2}):(\\d{2}))?").find(iso) ?: return "D:19700101000000Z"
         val g = m.groupValues
         val tz = when {
             g[7].isEmpty() || g[7] == "Z" -> "Z"
@@ -321,7 +324,7 @@ object PdfA {
         return "D:${g[1]}${g[2]}${g[3]}${g[4]}${g[5]}${g[6]}$tz"
     }
 
-    private fun xmpDate(iso: String): String = iso.replace(Regex("Z$"), "+00:00")
+    internal fun xmpDate(iso: String): String = iso.replace(Regex("(:\\d{2})\\.\\d+"), "$1").replace(Regex("Z$"), "+00:00")
 
     fun xmp(meta: Meta, producer: String): String = """<?xpacket begin="${'\uFEFF'}" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">

@@ -212,20 +212,52 @@ def run(platform: str, url: str, wav: Path, opts: Options, stop: threading.Event
                 pass
 
 
+MEETING_DOMAINS = ("teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft", "zoom.us", "zoom.com",
+                   "meet.google.com")
+
+
+def _host(u: str) -> str:
+    from urllib.parse import urlsplit  # noqa: PLC0415
+    try:
+        return (urlsplit(u).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def trusted_source(src, allowed: set[str]) -> bool:
+    """Ton/Ereignisse nur aus dem Hauptrahmen einer Besprechungsseite (gleicher Host wie die Einladung oder bekannte
+    Dienst-Domain). Werbung, eingebettete Rahmen oder eine weitergeleitete fremde Seite können nichts einspeisen."""
+    try:
+        frame, page = src.get("frame"), src.get("page")
+        if frame is None or page is None or frame != page.main_frame:
+            return False
+        h = _host(frame.url)
+    except Exception:  # noqa: BLE001
+        return False
+    if not h:
+        return False
+    return h in allowed or any(h == d or h.endswith("." + d) for d in MEETING_DOMAINS)
+
+
 def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, prof, res: Result) -> Result:
     import json  # noqa: PLC0415
 
     js_prof = {"speaker": prof.get("speaker", []), "participants": prof.get("participants", [])}
     ctx.add_init_script(f"window.__pkProfile = {json.dumps(js_prof)};\n" + CAPTURE_JS)
 
-    def on_audio(_src, b64):
+    start_url = platforms.browser_url(platform, url, prof)
+    allowed = {h for h in (_host(url), _host(start_url)) if h}
+
+    def on_audio(src, b64):
+        if not trusted_source(src, allowed):    # P2026-12-46: nur die Besprechungsseite selbst liefert Ton
+            return
         try:
             sink.add(base64.b64decode(b64))
         except Exception:  # noqa: BLE001
             pass
 
-    def on_event(_src, ev):
-        if not isinstance(ev, dict):
+    def on_event(src, ev):
+        if not isinstance(ev, dict) or not trusted_source(src, allowed):
             return
         if ev.get("type") == "speaker":
             res.speakers.append((float(ev.get("t") or 0), [str(x)[:80] for x in ev.get("names") or []][:6]))
@@ -240,7 +272,7 @@ def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, pro
     page = ctx.new_page()
     page.set_default_timeout(15000)
     status("beitreten", f"Öffne {platforms.PLATFORM_LABELS.get(platform, platform)}")
-    page.goto(platforms.browser_url(platform, url, prof), wait_until="domcontentloaded", timeout=60000)
+    page.goto(start_url, wait_until="domcontentloaded", timeout=60000)
 
     for step in prof.get("steps", []):
         if stop.is_set():

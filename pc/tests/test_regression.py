@@ -334,3 +334,43 @@ def test_p43_pc_oberflaeche_lehnt_kaputte_laenge_ab(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_p45_besprechungsprogramm_nur_ganzer_name_und_wav_kopf(tmp_path):
+    """P2026-12-45: „teams“ traf „steamservice“, „zoom“ „zoomit“, „opera“ „operator“. Hängt ein Gerät beim Beenden,
+    blieb der WAV-Kopf auf 0 Proben (Aufnahme wirkte leer)."""
+    import wave
+    import numpy as np
+    from pkpc import online
+    for raw in ("steamservice.exe", "zoomit64.exe", "operator.exe", r"C:#Tools#steam.exe"):
+        assert online.app_name(raw) is None, raw
+    for raw, want in (("ms-teams.exe", "Microsoft Teams"), ("Zoom.exe", "Zoom"), ("DiscordPTB.exe", "Discord"),
+                      ("opera.exe", "Browser (z. B. Google Meet)"), ("3CXDesktopApp.exe", "Telefon (3CX)"),
+                      ("firefox-esr", "Browser (z. B. Google Meet)")):
+        assert online.app_name(raw) == want, raw
+    p = tmp_path / "mic.wav"
+    w = wave.open(str(p), "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(16000)
+    w.writeframes(b"")                               # Kopf mit 0 Proben, wie beim Start geschrieben
+    w._file.flush()
+    with open(p, "ab") as f:
+        f.write(np.zeros(16000, "<i2").tobytes())    # 1 s Ton, Kopf nicht aktualisiert (Gerät hängt)
+    online.fix_wav_header(p)
+    with wave.open(str(p), "rb") as r:
+        assert r.getnframes() == 16000
+
+
+def test_p47_pdfa_datum_mit_bruchteilen_und_steuerzeichen():
+    """P2026-12-47: Zeit mit Sekundenbruchteilen verlor die Zeitzone, Steuerzeichen im Titel machten XMP ungültig."""
+    import xml.dom.minidom
+    from pkpc import pdfa
+    assert pdfa.pdf_date("2026-12-12T10:00:00.123+01:00") == "D:20261212100000+01'00'"
+    assert pdfa.pdf_date("2026-12-12T10:00:00.5Z") == "D:20261212100000Z"
+    assert pdfa.xmp_date("2026-12-12T10:00:00.123+01:00") == "2026-12-12T10:00:00+01:00"
+    m = pdfa.Meta(title="Team\x0bsitzung\x01", author="A", subject="S", keywords="K", lang="de-DE",
+                  created="2026-12-12T10:00:00.123+01:00")
+    x = pdfa.xmp(m)
+    xml.dom.minidom.parseString(x.split("?>", 1)[1].rsplit("<?xpacket", 1)[0])   # wohlgeformt
+    assert "Team sitzung " in x

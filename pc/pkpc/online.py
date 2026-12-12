@@ -24,6 +24,7 @@ log = logging.getLogger("pkpc")
 
 RATE = 16000
 BLOCK = RATE // 10          # 100 ms je Lesevorgang
+START_WAIT = 15.0           # Sekunden, die alle Spuren zusammen zum Starten haben (Windows-Geräte brauchen teils länger)
 
 
 # ------------------------------------------------------------------ soundcard laden
@@ -291,9 +292,13 @@ class OnlineRecorder:
             self.t0, self.t_stop, self._paused_sum, self._pause_t = time.perf_counter(), None, 0.0, None
             for t in self.tracks.values():
                 t.thread.start()
+            deadline = time.monotonic() + START_WAIT
             for t in self.tracks.values():
-                t.started.wait(5)
+                t.started.wait(max(0.0, deadline - time.monotonic()))
             failed = {k: t.error for k, t in self.tracks.items() if t.error or not t.started.is_set()}
+            for k in failed:
+                # Spur, die als fehlgeschlagen gemeldet wird, darf nicht still weiterlaufen (P2026-12-45)
+                self.tracks[k].stop.set()
             if failed and len(failed) == len(self.tracks):
                 msg = "; ".join(f"{_label(k)}: {e or 'startet nicht'}" for k, e in failed.items())
                 self._stop_tracks()
@@ -336,6 +341,11 @@ class OnlineRecorder:
                 t.stop.set()
             for t in tracks.values():
                 t.thread.join(5)
+                if t.thread.is_alive() and t.path is not None:
+                    # Gerät hängt im Lesen: Kopf der WAV-Datei trotzdem auf den geschriebenen Stand bringen,
+                    # sonst gilt die Aufnahme als leer oder kaputt (P2026-12-45)
+                    t.error = t.error or "Das Gerät hat beim Beenden nicht reagiert."
+                    fix_wav_header(t.path)
             # Beide Spuren laufen auf der gemeinsamen Uhr (Lücken mit Stille gefüllt): kein Startversatz mehr
             info = {"offsets": {k: 0.0 for k, t in tracks.items() if t.frames > 0},
                     "padded": {k: round(t.padded / RATE, 2) for k, t in tracks.items() if t.padded},
@@ -353,6 +363,23 @@ class OnlineRecorder:
             if self.active and self.preview:
                 self._stop_tracks()
                 self.active = self.preview = False
+
+
+def fix_wav_header(path: Path) -> None:
+    """Setzt RIFF- und data-Länge einer 16-bit-PCM-WAV (44-Byte-Kopf von wave) auf die tatsächliche Dateigröße."""
+    try:
+        with open(path, "r+b") as f:
+            head = f.read(44)
+            if len(head) < 44 or head[:4] != b"RIFF" or head[36:40] != b"data":
+                return
+            size = f.seek(0, 2)
+            data = (size - 44) // 2 * 2
+            f.seek(4)
+            f.write((36 + data).to_bytes(4, "little"))
+            f.seek(40)
+            f.write(data.to_bytes(4, "little"))
+    except OSError:
+        log.warning("WAV-Kopf nicht korrigierbar: %s", path)
 
 
 def _label(kind: str) -> str:
@@ -380,10 +407,17 @@ def app_name(raw: str) -> str | None:
     base = re.split(r"[\\/]", r)[-1] or r
     if "protokoll" in base:
         return None
+    # Ganze Namensteile vergleichen statt Teilwort: „teams“ steckte in „steamservice“, „zoom“ in „zoomit“,
+    # „opera“ in „operator“ (P2026-12-45). Anfangsgleich nur bei langen, eindeutigen Namen („discordptb“).
+    tokens = [x for x in re.split(r"[^a-z0-9]+", re.sub(r"\.(exe|app|desktop)$", "", base)) if x]
     for key, label in _APPS:
-        if key in base:
-            return label
+        for tok in tokens:
+            if tok == key or (tok.startswith(key) and (len(key) >= 6 or key in _PREFIX_OK)):
+                return label
     return None
+
+
+_PREFIX_OK = {"3cx", "skype", "webex", "slack"}
 
 
 def mic_users() -> list[str]:

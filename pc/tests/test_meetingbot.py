@@ -490,3 +490,25 @@ def test_p37_ohne_chat_hinweis_keine_aufnahme(tmp_path, fake_meeting):
     with pytest.raises(browser.JoinError, match="Hinweis im Chat"):
         browser.run("teams", fake_meeting + "?dur=60000", tmp_path / "a.wav", opts, threading.Event(),
                     lambda *a: None, prof, tmp_path)
+
+
+def test_p46_ton_nur_aus_der_besprechungsseite():
+    """P2026-12-46 (L14): jede Seite im Bot-Browser konnte über __pkAudio Ton einspeisen."""
+    class F:
+        def __init__(self, url):
+            self.url = url
+
+    class P:
+        def __init__(self, main):
+            self.main_frame = main
+    main = F("https://teams.microsoft.com/v2/?meetingjoin=true")
+    ok = {"frame": main, "page": P(main)}
+    assert browser.trusted_source(ok, set())
+    sub = F("https://werbung.example/ad")
+    assert not browser.trusted_source({"frame": sub, "page": P(main)}, set())       # eingebetteter Rahmen
+    fremd = F("https://boese.example/")
+    assert not browser.trusted_source({"frame": fremd, "page": P(fremd)}, set())    # fremde Seite im Hauptrahmen
+    assert browser.trusted_source({"frame": fremd, "page": P(fremd)}, {"boese.example"})  # Einladungs-Host
+    sub2 = F("https://us02web.zoom.us/wc/join/1")
+    assert browser.trusted_source({"frame": sub2, "page": P(sub2)}, set())
+    assert not browser.trusted_source({"frame": F("https://zoom.us.evil.io/"), "page": None}, set())

@@ -215,4 +215,15 @@ class FachsystemTest {
         assertTrue("Seiten: $n", n >= 8)
         assertEquals(n, Regex("/Type /Page /Parent").findAll(s).count())
     }
+
+    // P2026-12-47: Zeit mit Sekundenbruchteilen verlor die Zeitzone, Steuerzeichen im Titel machten XMP ungültig
+    @Test
+    fun p47PdfaDatumUndSteuerzeichen() {
+        assertEquals("D:20261212100000+01'00'", PdfA.pdfDate("2026-12-12T10:00:00.123+01:00"))
+        assertEquals("D:20261212100000Z", PdfA.pdfDate("2026-12-12T10:00:00.5Z"))
+        assertEquals("2026-12-12T10:00:00+01:00", PdfA.xmpDate("2026-12-12T10:00:00.123+01:00"))
+        val x = PdfA.xmp(PdfA.Meta("Team\u000Bsitzung\u0001", "A", "S", "K", "2026-12-12T10:00:00.123+01:00"), PdfA.PRODUCER)
+        assertTrue(x.contains("Team sitzung "))
+        assertFalse(Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]").containsMatchIn(x))
+    }
 }

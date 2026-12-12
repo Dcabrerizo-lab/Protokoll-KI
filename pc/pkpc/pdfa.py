@@ -284,16 +284,21 @@ def _pages(font: Font, c: Content) -> list[str]:
     return out
 
 
+def meta_clean(s: str) -> str:
+    """Steuerzeichen machen XMP ungültig (XML 1.0) und Info/XMP ungleich → Leerzeichen (P2026-12-47)."""
+    return re.sub(r"[\x00-\x1f\x7f]", " ", s)
+
+
 def _xml(s: str) -> str:
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    return meta_clean(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def _pdf_text(s: str) -> str:
-    return "<FEFF" + s.encode("utf-16-be").hex().upper() + ">"
+    return "<FEFF" + meta_clean(s).encode("utf-16-be").hex().upper() + ">"
 
 
 def pdf_date(iso: str) -> str:
-    m = re.search(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))?", iso)
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))?", iso)
     if not m:
         return "D:19700101000000Z"
     g = m.groups()
@@ -301,8 +306,13 @@ def pdf_date(iso: str) -> str:
     return f"D:{g[0]}{g[1]}{g[2]}{g[3]}{g[4]}{g[5]}{tz}"
 
 
+def xmp_date(iso: str) -> str:
+    """Sekundenbruchteile weg (Info-Datum kennt keine), „Z“ → „+00:00“."""
+    return re.sub(r"Z$", "+00:00", re.sub(r"(:\d{2})\.\d+", r"\1", iso))
+
+
 def xmp(meta: Meta, producer: str = PRODUCER) -> str:
-    created = re.sub(r"Z$", "+00:00", meta.created)
+    created = xmp_date(meta.created)
     return f"""<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
