@@ -8,6 +8,7 @@ Schnellstart: `scripts/tests/testbibliothek.sh` (ohne Angabe: Übersicht). Stufe
 
 | Befehl | Was läuft | Dauer | Wo |
 |---|---|---|---|
+| `scripts/tests/testbibliothek.sh vertrieb` | automatischer Teil der Vertriebsreife-Prüfung (Abschnitt 5) | Sekunden | lokal, `build.yml` |
 | `scripts/tests/testbibliothek.sh regression` | nur die Regressionstests des PC-Kerns | Sekunden | lokal |
 | `scripts/tests/testbibliothek.sh pc` | alle PC-/Hausserver-Tests (pytest) | ~3 min | lokal |
 | `scripts/tests/testbibliothek.sh android` | JVM-Tests der App (`./gradlew testDebugUnitTest`) | ~10 min | lokal mit Android-SDK, sonst `build.yml` |
@@ -94,3 +95,35 @@ laufenden Verarbeitung; Speichern mit `fsync`; Demo-Startparameter nur im Simula
 Fachbegriff-Hinweise (Technik-Runde 12.12.): verhörte Branchenbegriffe gehen als Schreibhilfe in den Prompt, ohne
 Fehlhinweise bei Beugungen, anderen Anlauten oder schon gefundenen Begriffen – `test_prompt_nahe_begriffe`,
 `VocabularyTest`, iPhone-Fixture `names.json`.
+
+## 5. Vertriebsreife: was automatisch läuft und was Urteil bleibt
+
+Alles, was frühere Vertriebsreife-Prüfungen ([vertriebsreife.md](vertriebsreife.md)) und die Abschlussprüfung
+von Hand gefunden haben und was sich ohne Urteil prüfen lässt, läuft jetzt bei jeder Änderung mit. Die
+Schlussprüfung vor einer Version muss diese Punkte nicht mehr von Hand durchgehen, sondern nur nachsehen, dass
+alles grün ist, und kann sich auf das konzentrieren, was ein Mensch beurteilen muss.
+
+| Prüfpunkt (vertriebsreife.md) | Automatisch durch | Läuft in |
+|---|---|---|
+| T1/T2 jeder sichtbare Text übersetzt, gleiche Platzhalter | `TextsTest` | build.yml |
+| T3 Anrede „Sie“ (Android, iPhone, PC, Hausserver-Seite, Store-Texte) | `vertriebsreife_check.py` | build.yml |
+| T4 einheitliche Begriffe („Erneut versuchen“, „Handy“, „Protokoll“) | `vertriebsreife_check.py` | build.yml |
+| T5 Fehlermeldungen ohne Technik (Download, Verarbeitung, Export, PC-Server) | `DownloadPolicyTest`, `FriendlyErrorTest`, `test_vertriebsreife.py`, `vertriebsreife_check.py` (keine rohe Ausnahmemeldung in Hinweisen) | build.yml, pc.yml |
+| T7 einheitlich gendern („Kolleginnen und Kollegen“, kein „:innen“, „/innen“) | `vertriebsreife_check.py` | build.yml |
+| Keine überholten Aussagen („100 % offline“, „verlassen nie das Gerät“, „kein Abo“) | `vertriebsreife_check.py` | build.yml |
+| L5 Kontrast hell/dunkel (WCAG AA 4,5 : 1, alle Flächen, Sprecherfarben) | `vertriebsreife_check.py` | build.yml |
+| R2/R10 Dateinamen (Windows, Emoji, 80 Zeichen) auf Handy, PC, iPhone | `ExportContentTest`, `test_vertriebsreife.py`, `testP23*` | build.yml, pc.yml, ios.yml |
+| R8 doppelter Import | `DuplicateImportTest` | build.yml |
+| R9 Sommerzeit, Datumsgrenzen | `DateResolverTest`, `RetentionTest` | build.yml |
+| J1 Lizenzliste vollständig | `test_lizenzliste_nennt_alle_modelle_und_bibliotheken` | pc.yml |
+| J2 Rechtstexte in Android, iPhone und PC | `vertriebsreife_check.py` | build.yml |
+| J4 Platzhalter im Impressum/Datenschutz | Sperre in `store.yml` und `pc.yml` (bricht ab) | store.yml, pc.yml |
+| Löschfristen (App, PC, Hausserver) | `RetentionTest`, `DatenschutzTest`, `test_datenschutz.py`, `DatenschutzParitaetTest` | build.yml, pc.yml |
+| Schwärzung vollständig (Notizen, Fotos, Export) | `RedactorTest`, `RedactionLeakTest`, `SaveRedactionTest`, `test_saveredact.py`, P2026-12-04/-07 | build.yml, pc.yml |
+| Keine Besprechungsinhalte im Logbuch (App, iPhone, Hausserver) | `vertriebsreife_check.py`, `test_p06_*` | build.yml, hausserver.yml |
+| Große Schrift, Querformat, Dunkelmodus, Englisch (Bilder) | design-shots.yml erzeugt die Bilder | von Hand ansehen |
+
+**Bleibt Urteil** (Schlussprüfung, Mensch oder unabhängiger Code-Check): Design-Eindruck und Bilder durchsehen,
+Laien-Bedienung (L1–L3, L6), verständliche Wortwahl (T6), neue Funktionen seit der letzten Freigabe, Code-Check
+auf Angriffe und Datenreste, Rechtstexte inhaltlich (J3), Handprüfung auf dem echten Gerät (abnahmetest.md
+Abschnitt 6). Neue automatisierbare Funde kommen als Prüfung in `vertriebsreife_check.py` oder als Regressionstest.

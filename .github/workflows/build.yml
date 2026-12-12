@@ -25,6 +25,9 @@ jobs:
         with:
           submodules: true
 
+      - name: Vertriebsreife (automatischer Teil, docs/testbibliothek.md Abschnitt 5)
+        run: python3 scripts/tests/vertriebsreife_check.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -6,7 +6,9 @@ Regel des Eigentümers: Bevor eine Version (Android, iPhone, PC, Hausserver) fer
 Laien in Pflege, Sozialer Arbeit, Praxis, Betriebsrat, Verein, Behörde – es darf keine Reklamationen geben.
 
 Diese Datei ist zugleich **Prüfliste** (jede Runde wiederholen) und **Protokoll** der letzten Runde.
-Neue Funde, die sich automatisieren lassen, wandern als Test in die CI (Spalte „Automatisch seit“).
+Neue Funde, die sich automatisieren lassen, wandern als Test in die CI (Spalte „Automatisch seit“). Was
+schon automatisch läuft und was Urteil bleibt: [testbibliothek.md](testbibliothek.md) Abschnitt 5
+(`scripts/tests/vertriebsreife_check.py`, läuft in `build.yml`).
 
 Letzte Runde: 12.12.2026 (Abschlussprüfung mit unabhängigem Code-Check, Abschnitt 5); davor 05.12.2026, Branch
 `vertriebsreife` (von `integration` c10d4c9). Alle Tests und Regressionsfälle: [testbibliothek.md](testbibliothek.md).
@@ -34,7 +36,7 @@ Letzte Runde: 12.12.2026 (Abschlussprüfung mit unabhängigem Code-Check, Abschn
 |---|---|---|---|---|---|
 | T1 | Jeder sichtbare Text übersetzbar (kein fest eingetragenes Deutsch) | `TextsTest.noHardcodedGermanUiTexts`; zusätzlich Skript, das alle String-Literale mit Umlauten/deutschen Wörtern außerhalb von `tr()` listet | **A**: Team-Bereich (42 Texte), Hausserver-Einstellungen (15), App-Sperre-Dialog, Benachrichtigungskanäle, Mindmap, „Fachbegriffe genauer“, Download-Fortschritt, „Speicher voll“, Fehlertexte von Team/Hausserver standen fest auf Deutsch → englische/türkische … Oberfläche teilweise deutsch | ja (119 + 25 Texte in 6 Sprachen) | 05.12. (Test) |
 | T2 | Jeder `tr()`-Text hat alle Übersetzungen, gleiche Platzhalter | `TextsTest` (bestehend) | ok | – | vorher |
-| T3 | Einheitliche Anrede „Sie“ | `grep -E '\b(du|dein|kannst|tippe|wähle)\b'` in Oberflächen-Texten | **B**: iPhone-App und PC-Oberfläche duzten teilweise („Wie heißt du?“, „Nimm etwas auf …“), Android siezt | ja | – |
+| T3 | Einheitliche Anrede „Sie“ | `grep -E '\b(du|dein|kannst|tippe|wähle)\b'` in Oberflächen-Texten | **B**: iPhone-App und PC-Oberfläche duzten teilweise („Wie heißt du?“, „Nimm etwas auf …“), Android siezt | ja | 12.12. (vertriebsreife_check.py) |
 | T4 | Einheitliche Begriffe | Liste aller Texte lesen | **C**: „Zusammenfassung erstellen“ im leeren Protokoll (sonst überall „Protokoll“), „Nochmal versuchen“ neben „Erneut versuchen“, „Branche“ neben „Arbeitsfeld“ | ja (Protokoll, Erneut versuchen; Fachbegriff-Hinweis sagt jetzt „Arbeitsfeld“) | – |
 | T5 | Fehlermeldungen ohne Technik, mit Handlungsanweisung | Fehlerpfade lesen (`e.message` in der Oberfläche) | **A/B**: Modell-Download zeigte „Unable to resolve host …“; Verarbeitung „Verarbeitung fehlgeschlagen: java.io…“ doppelt unter gleicher Überschrift; Export bei vollem Speicher „ENOSPC“; PC-Oberfläche „not found“, „forbidden“, bei beendetem Programm „Failed to fetch“; „Aufnahme zu kurz“/„keine Sprache erkannt“ ohne Hinweis | ja (`DownloadPolicy.userMessage`, `friendlyProcessingError`, `exportFailedText`, `SERVER_ERRORS` im PC) | 05.12. (DownloadPolicyTest, FriendlyErrorTest, test_vertriebsreife.py) |
 | T6 | Fachjargon/Englisch | Liste lesen: JSON, Token, Modell-Stufe, Bot, PDF/A, GDT, SHA-256 | **C**: „Aus Datei importieren (.json)“, „Meeting-Bot“, „SHA-256“, „GDT-Ordner“ bleiben (Fachbegriffe der jeweiligen Zielgruppe bzw. Dateityp) | nein (bewusst) | – |
