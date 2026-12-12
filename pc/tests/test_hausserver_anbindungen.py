@@ -17,7 +17,7 @@ import pytest
 
 from mock_dienste import Dienste, Smtp
 from pkpc import catalog, hausclient, hausserver
-from pkpc.connect import content, microsoft, targets as tg
+from pkpc.connect import content, microsoft, net, store as store_mod, targets as tg
 from pkpc.connect.content import Share
 from pkpc.model import Meeting, Segment, Speaker, Summary, TaskItem, Topic, meeting_to_json
 
@@ -99,7 +99,7 @@ def test_everything_off_by_default(server):
     with pytest.raises(hausclient.HausError, match="ausgeschaltet"):
         c.share(meeting_to_json(meeting()), ["x"])
     assert not (haus.root / "anbindungen.json").exists() or not json.loads(
-        (haus.root / "anbindungen.json").read_text())["enabled"]
+        store_mod.unseal((haus.root / "anbindungen.json").read_text()))["enabled"]
 
 
 def test_disabled_target_and_unconfirmed_share_refused(server, dienste):
@@ -186,6 +186,77 @@ def test_secrets_never_leave_server_and_file_private(server, dienste):
     assert "ntn_geheim" not in page and "slack-geheim" not in page
     if os.name != "nt":                                    # Windows kennt keine Unix-Rechte
         assert stat.S_IMODE(os.stat(haus.root / "anbindungen.json").st_mode) == 0o600
+    else:                                                  # dort DPAPI: Geheimnisse nicht im Klartext (P2026-12-36)
+        raw = (haus.root / "anbindungen.json").read_text()
+        assert raw.startswith(store_mod.DPAPI_PREFIX) and "ntn_geheim" not in raw
+
+
+def test_p36_geheimnisse_verschluesselt_und_kaputte_datei(tmp_path):
+    """P2026-12-36: Klartext-Geheimnisse unter Windows; gültiges JSON ohne Objekt brach den Start ab."""
+    fake = lambda data, protect: bytes(b ^ 0x5A for b in data)          # noqa: E731  (DPAPI-Ersatz)
+    sealed = store_mod.seal('{"token": "geheim"}', protect=fake)
+    assert sealed.startswith(store_mod.DPAPI_PREFIX) and "geheim" not in sealed
+    assert store_mod.unseal(sealed, protect=fake) == '{"token": "geheim"}'
+    with pytest.raises(ValueError):
+        store_mod.unseal(sealed, protect=lambda d, p: None)
+    for bad in ("[1, 2]", "null", '"text"', "42", store_mod.DPAPI_PREFIX + "AAAA"):
+        (tmp_path / store_mod.FILE).write_text(bad, "utf-8")
+        st = store_mod.Store(tmp_path)
+        assert st.enabled is False and st.data["targets"] == {}
+
+
+def test_p36_weiterleitung_nur_zum_selben_rechner():
+    """P2026-12-36: Weiterleitung schickte den Authorization-Kopf an einen fremden Rechner."""
+    import http.server
+    import threading
+    seen = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            seen.append((self.path, self.headers.get("Authorization")))
+            if self.path == "/fremd":
+                self.send_response(302)
+                self.send_header("Location", "http://localhost:%d/ziel" % self.server.server_port)   # anderer Name
+            elif self.path == "/gleich":
+                self.send_response(302)
+                self.send_header("Location", "/ziel")
+            else:
+                self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_port}"
+        r = net.request("GET", base + "/gleich", headers={"Authorization": "Bearer x"}, retries=1, sleep=lambda s: None)
+        assert r.status == 200 and seen[-1] == ("/ziel", "Bearer x")
+        n = len(seen)
+        with pytest.raises(net.ConnectorError) as e:
+            net.request("GET", base + "/fremd", headers={"Authorization": "Bearer x"}, retries=1, sleep=lambda s: None)
+        assert e.value.status == 302 and len(seen) == n + 1               # Ziel nie aufgerufen
+    finally:
+        srv.shutdown()
+
+
+def test_p36_naechste_seite_nur_bei_graph(monkeypatch):
+    calls = []
+
+    class G(microsoft.Graph):
+        def __init__(self):
+            pass
+
+        def get(self, path):
+            calls.append(path)
+            if len(calls) == 1:
+                return {"value": [{"id": 1}], "@odata.nextLink": "https://boese.example/v1.0/x?$skip=1"}
+            return {"value": []}
+
+    assert G().get_all("/me/todo/lists") == [{"id": 1}] and calls == ["/me/todo/lists"]
+    assert microsoft.MAX_ATTACH <= 3 * 1024 * 1024
 
 
 def test_admin_endpoints_need_key(server):
@@ -499,7 +570,8 @@ def test_admin_page_scripts_work_in_browser(server, dienste):
         page.check("#cfOn")
         page.fill(".cx[data-n='url']", dienste.url + "/hook/admin")
         page.click("#conForm >> text=Speichern")
-        page.wait_for_function("document.querySelector('#conBox').innerText.includes('Ablage im Haus')")
+        # ohne wait_for_function: die Verwaltungsseite verbietet per CSP das Auswerten von Text als Skript (P2026-12-44)
+        page.locator("#conBox", has_text="Ablage im Haus").wait_for()
         page.locator("#conBox input[type=checkbox]").first.check()        # Anbindungen erlauben (bestätigt)
         page.wait_for_timeout(500)
         page.locator("#botOn").check()

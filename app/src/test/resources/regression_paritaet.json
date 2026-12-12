@@ -1,5 +1,5 @@
 {
- "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
+ "_info": "Regressionsfälle aus Prüfungen (docs/testbibliothek.md). Jeder Fall war einmal ein echter Fehler. Geprüft von pc/tests/test_regression.py und app/src/test/java/de/protokollki/regression/RegressionTest.kt. Zuständige/ichbezug/halluzination/termin auch von ios RegressionTests.swift (Kopie in ios/Core/Tests/ProtokollCoreTests/Fixtures).",
  "schwaerzen": [
   {
    "name": "P2026-12-07 ß trifft ss",
@@ -198,22 +198,190 @@
  ],
  "ichbezug": [
   {
-   "name": "P2026-12-31 „mir“ in Aufgabe aus Bitte = wer bat",
+   "name": "P2026-12-31 „mir“ in Aufgabe aus Bitte = wer bat (Empfänger mit „an“, P2026-12-41)",
    "text": "Mir bitte die beiden Angebote bis morgen schicken",
    "speaker": "Frau Albers",
-   "out": "Frau Albers die beiden Angebote bis morgen schicken"
+   "out": "Die beiden Angebote bis morgen an Frau Albers schicken"
   },
   {
    "name": "P2026-12-31 „mir“ mitten im Satz",
    "text": "Die übrigen zwei klären und mir bis Mittwoch Bescheid geben",
    "speaker": "Frau Albers",
-   "out": "Die übrigen zwei klären und Frau Albers bis Mittwoch Bescheid geben"
+   "out": "Die übrigen zwei klären und bis Mittwoch Bescheid an Frau Albers geben"
   },
   {
    "name": "P2026-12-31 unbekannte Sprecherin: „mir“ bleibt, „bitte“ geht",
    "text": "Mir bitte die Liste schicken",
    "speaker": "Person 2",
    "out": "Mir die Liste schicken"
+  },
+  {
+   "name": "P2026-12-41 „mich“ bleibt Ersetzung",
+   "text": "Bitte mich morgen anrufen",
+   "speaker": "Frau Albers",
+   "out": "Frau Albers morgen anrufen"
+  },
+  {
+   "name": "P2026-12-41 Verb mit Punkt",
+   "text": "Mir das Protokoll mailen.",
+   "speaker": "Herr Brandt",
+   "out": "Das Protokoll an Herrn Brandt mailen."
+  }
+ ],
+ "halluzination": [
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Der Expertenstandard Sturzprophylaxe wird ab Januar umgesetzt.",
+   "text": "Der Expertenstandard Sturzprophylaxe wird ab Januar umgesetzt.",
+   "n": 64000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Die Musiktherapie findet künftig dienstags statt.",
+   "text": "Die Musiktherapie findet künftig dienstags statt.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Frau Leonhard übernimmt das bis Freitag.",
+   "text": "Frau Leonhard übernimmt das bis Freitag.",
+   "n": 32000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Herr Gerhard ist krank.",
+   "text": "Herr Gerhard ist krank.",
+   "n": 16000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Das Copyright der Fotos klären wir mit Herrn Maier.",
+   "text": "Das Copyright der Fotos klären wir mit Herrn Maier.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Die Musik ist zu laut.",
+   "text": "Die Musik ist zu laut.",
+   "n": 16000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: ARD und ZDF berichten heute.",
+   "text": "ARD und ZDF berichten heute.",
+   "n": 48000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 echter Satz bleibt: Ich habe den Newsletter abonniert.",
+   "text": "Ich habe den Newsletter abonniert.",
+   "n": 32000,
+   "out": false
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Untertitel im Auftrag des ZDF, 2020",
+   "text": "Untertitel im Auftrag des ZDF, 2020",
+   "n": 160000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Untertitel der Amara.org-Community",
+   "text": "Untertitel der Amara.org-Community",
+   "n": 48000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Musik",
+   "text": "Musik",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Copyright WDR 2021",
+   "text": "Copyright WDR 2021",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Vielen Dank fürs Zuschauen!",
+   "text": "Vielen Dank fürs Zuschauen!",
+   "n": 32000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Bis zum nächsten Mal.",
+   "text": "Bis zum nächsten Mal.",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: ZDF",
+   "text": "ZDF",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: Untertitel",
+   "text": "Untertitel",
+   "n": 16000,
+   "out": true
+  },
+  {
+   "name": "P2026-12-32 Floskel weg: ja ja ja ja ja ja ja ja",
+   "text": "ja ja ja ja ja ja ja ja",
+   "n": 16000,
+   "out": true
+  }
+ ],
+ "termin": [
+  {
+   "name": "P2026-12-42 Wir treffen uns am 24. Dezember zur Weihnachtsfeier der Bewohner.",
+   "text": "Wir treffen uns am 24. Dezember zur Weihnachtsfeier der Bewohner.",
+   "out": null
+  },
+  {
+   "name": "P2026-12-42 Wir treffen uns zum Grillfest am 5. Juli.",
+   "text": "Wir treffen uns zum Grillfest am 5. Juli.",
+   "out": null
+  },
+  {
+   "name": "P2026-12-42 Wir treffen uns am 14. Januar zur nächsten Teamsitzung.",
+   "text": "Wir treffen uns am 14. Januar zur nächsten Teamsitzung.",
+   "out": [
+    14,
+    1
+   ]
+  },
+  {
+   "name": "P2026-12-42 Wir treffen uns am 2. Februar zum Elterngespräch.",
+   "text": "Wir treffen uns am 2. Februar zum Elterngespräch.",
+   "out": [
+    2,
+    2
+   ]
+  },
+  {
+   "name": "P2026-12-42 Wir sehen uns am 3. Mai wieder.",
+   "text": "Wir sehen uns am 3. Mai wieder.",
+   "out": [
+    3,
+    5
+   ]
+  },
+  {
+   "name": "P2026-12-42 Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder.",
+   "text": "Wir sehen uns am 24. Dezember zur Weihnachtsfeier wieder.",
+   "out": [
+    24,
+    12
+   ]
+  },
+  {
+   "name": "P2026-12-42 Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder.",
+   "text": "Gut. Wir treffen uns am 9. März. Zur Weihnachtsfeier kommt jeder.",
+   "out": [
+    9,
+    3
+   ]
   }
  ]
 }

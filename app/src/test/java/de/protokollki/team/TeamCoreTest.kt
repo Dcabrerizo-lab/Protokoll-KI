@@ -147,4 +147,44 @@ class TeamCoreTest {
         ben.sync()
         assertEquals(listOf("Weiter möglich"), ben.tasks().map { it.second.getString("text") })
     }
+
+    // P2026-12-33: Speichern lief ohne Sperre parallel zum Abgleich → ConcurrentModificationException (Absturz)
+    // oder unlesbare teams.json (alle Teams weg). Stresstest: 200 Änderungen abgleichen, zwei Threads speichern dabei.
+    @Test
+    fun p33SpeichernParallelZumAbgleich() {
+        val srv = FakeServer()
+        val anna = session(srv, "anna")
+        val ben = session(srv, "ben")
+        val dir = java.nio.file.Files.createTempDirectory("team").toFile()
+        val f = File(dir, "teams.json")
+        val entries = listOf(TeamRepository.Entry(ben))
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        val writers = List(2) {
+            Thread {
+                try { while (!done.get()) TeamRepository.write(f, entries) } catch (t: Throwable) { errors.add(t) }
+            }.apply { start() }
+        }
+        try {
+            for (i in 0 until 200) {
+                anna.addTask("Aufgabe $i"); anna.sync()
+                ben.change("m-ben", JSONObject().put("kind", "member").put("name", "Ben $i"))
+                ben.sync()
+            }
+        } finally {
+            done.set(true); writers.forEach { it.join() }
+        }
+        assertTrue(errors.joinToString { it.toString() }, errors.isEmpty())
+        TeamRepository.write(f, entries)
+        val back = TeamRepository.load(f) { srv.transport(it.memberId) }
+        assertEquals(1, back!!.size)
+        assertEquals(201, back[0].session.state.records.size)
+        assertEquals(ben.state.server.size, back[0].session.state.server.size)
+        assertTrue("keine Hilfsdateien übrig", dir.listFiles()!!.all { it.name == "teams.json" })
+        // unlesbare Datei: null (Aufrufer sichert sie als .defekt und meldet es), fehlende Datei: keine Teams
+        f.writeText("[{\"membership\": ")
+        assertNull(TeamRepository.load(f))
+        assertEquals(0, TeamRepository.load(File(dir, "fehlt.json"))!!.size)
+        dir.deleteRecursively()
+    }
 }

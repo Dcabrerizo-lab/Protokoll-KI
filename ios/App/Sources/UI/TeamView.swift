@@ -14,6 +14,12 @@ struct TeamView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                if teams.damaged {
+                    Section {
+                        Label("Die gespeicherten Teams waren beschädigt und konnten nicht geladen werden. Bitte nehmen Sie die Einladungen erneut an.",
+                              systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    }
+                }
                 if teams.teams.isEmpty {
                     Section {
                         VStack(alignment: .leading, spacing: 10) {

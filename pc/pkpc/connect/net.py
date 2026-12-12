@@ -61,6 +61,28 @@ def _ssl_context() -> ssl.SSLContext:
 _CTX = None
 
 
+class _SameHostRedirect(urllib.request.HTTPRedirectHandler):
+    """Weiterleitungen nur zum selben Rechner und nie von https zu http. Vorher folgte urlopen jeder Weiterleitung
+    und schickte den Authorization-Kopf (Zugangstoken) mit, auch an einen fremden Rechner (P2026-12-36).
+    Abgelehnte Weiterleitung → Fehler mit dem 3xx-Status."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if new.scheme.lower() != old.scheme.lower() or new.netloc.lower() != old.netloc.lower():
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open(req, timeout: float, https: bool):
+    global _CTX
+    handlers = [_SameHostRedirect()]
+    if https:
+        if _CTX is None:
+            _CTX = _ssl_context()
+        handlers.append(urllib.request.HTTPSHandler(context=_CTX))
+    return urllib.request.build_opener(*handlers).open(req, timeout=timeout)
+
+
 def _retry_after(r: Response, attempt: int) -> float:
     v = r.header("Retry-After")
     try:
@@ -96,7 +118,6 @@ def request(method: str, url: str, *, headers: dict | None = None, json_body=Non
             form: dict | None = None, timeout: float = 20.0, retries: int = 3, service: str = "Dienst",
             sleep=time.sleep, ok=(200, 201, 202, 204)) -> Response:
     """Anfrage mit Wiederholung. Wirft ConnectorError, wenn der Status nicht in ok liegt."""
-    global _CTX
     if not url.lower().startswith(("https://", "http://")):
         raise ConnectorError(f"{service}: ungültige Adresse")
     h = {"User-Agent": USER_AGENT, "Accept": "application/json"}
@@ -111,12 +132,7 @@ def request(method: str, url: str, *, headers: dict | None = None, json_body=Non
     for attempt in range(max(1, retries)):
         req = urllib.request.Request(url, data=data, method=method, headers=h)
         try:
-            if url.lower().startswith("https://"):
-                if _CTX is None:
-                    _CTX = _ssl_context()
-                resp = urllib.request.urlopen(req, timeout=timeout, context=_CTX)   # noqa: S310
-            else:
-                resp = urllib.request.urlopen(req, timeout=timeout)                 # noqa: S310
+            resp = _open(req, timeout, url.lower().startswith("https://"))
             with resp:
                 r = Response(resp.status, resp.read(), dict(resp.headers.items()))
         except urllib.error.HTTPError as e:

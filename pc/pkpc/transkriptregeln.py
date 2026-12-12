@@ -283,14 +283,23 @@ def self_committed_near(spk: int, ref: int, segments) -> bool:
 
 _BITTE = _rx(r"(?:^Bitte\s+|\bbitte\s+)")
 _MIR = _rx(r"\b(?:mir|Mir|mich|Mich)\b")
+# „mir … schicken“: Empfänger mit „an“ vor das Verb, sonst läse sich „Frau Albers die Angebote schicken“, als solle
+# Frau Albers schicken (P2026-12-41)
+_MIR_SEND = _rx(r"^(.*?)\b[Mm]ir\s+(.*?)\s*\b(schicken|senden|zuschicken|zusenden|mailen|weiterleiten|geben|bringen|"
+                r"vorlegen|melden)([.!]?)$")
 
 
 def ich_bezug(text: str, speaker: str | None) -> str:
     """Aus einer Bitte gebildete Aufgabe ohne Gesprächsform: "bitte" weg, "mir"/"mich" = wer bat (wenn namentlich
-    bekannt): "Mir bitte die Angebote schicken" -> "Frau Albers die Angebote schicken"."""
+    bekannt): "Mir bitte die Angebote schicken" -> "Die Angebote an Frau Albers schicken"."""
     t = _BITTE.sub("", text)
     if speaker and not re.match(r"^(?:Person|Sprecher(?:in)?) \d+$", speaker):
-        t = _MIR.sub(lambda _m: speaker, t)
+        speaker = re.sub(r"^Herr ", "Herrn ", speaker)          # mir/mich: Dativ/Akkusativ
+        m = _MIR_SEND.match(t.strip())
+        if m and not _MIR.search(m.group(1) + m.group(2)):
+            t = _WS.sub(" ", f"{m.group(1)} {m.group(2)} an {speaker} {m.group(3)}{m.group(4)}")
+        else:
+            t = _MIR.sub(lambda _m: speaker, t)
     return _cap(t.strip()) if t.strip() else text
 
 

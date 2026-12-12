@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -98,6 +102,36 @@ fun PrivacySecurityGroup() {
     var creatingReport by remember { mutableStateOf(false) }
     var deleteStep by remember { mutableStateOf(0) }   // 0 = kein Dialog, 1 = erste, 2 = zweite Bestätigung
     var deleting by remember { mutableStateOf(false) }
+    var bulk by remember { mutableStateOf<String?>(null) }   // Fortschritt Sichern/Übernehmen (null = nichts läuft)
+
+    // Handywechsel (P2026-12-48): Die App ist von Cloud-Sicherung und Geräteumzug ausgeschlossen. Deshalb hier
+    // ausdrücklich: alles in einen Ordner sichern und auf dem neuen Handy aus dem Ordner übernehmen.
+    fun runBulk(backup: Boolean, tree: android.net.Uri) {
+        val app = context.applicationContext
+        bulk = tr("Bitte warten …")
+        UiScope.launch {
+            val r = runCatching {
+                if (backup) de.protokollki.transfer.PcTransfer.backupAll(app, tree) { i, n -> bulk = trf("{0} von {1}", i, n) }
+                else de.protokollki.transfer.PcTransfer.restoreAll(app, tree) { i, n -> bulk = trf("{0} von {1}", i, n) }
+            }
+            bulk = null
+            val res = r.getOrNull()
+            toastMain(app, when {
+                res == null -> tr("Der Ordner konnte nicht gelesen oder beschrieben werden.")
+                backup && res.failed == 0 -> trf("{0} Besprechungen gesichert.", res.ok)
+                backup -> trf("{0} Besprechungen gesichert, {1} nicht (gerade in Arbeit oder Speicher voll).", res.ok, res.failed)
+                res.ok == 0 && res.failed == 0 -> tr("In diesem Ordner liegen keine gesicherten Besprechungen.")
+                res.failed == 0 -> trf("{0} Besprechungen übernommen.", res.ok)
+                else -> trf("{0} Besprechungen übernommen, {1} Dateien nicht lesbar.", res.ok, res.failed)
+            })
+        }
+    }
+    val backupTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) runBulk(true, uri)
+    }
+    val restoreTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) runBulk(false, uri)
+    }
 
     fun applyRetention(audioDays: Int, meetingDays: Int) {
         AppSettings.update { it.copy(audioRetentionDays = audioDays, meetingRetentionDays = meetingDays) }
@@ -323,6 +357,32 @@ fun PrivacySecurityGroup() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(4.dp))
+            // ------------------------------------------------ Handywechsel
+            Text(tr("Handywechsel"), style = MaterialTheme.typography.titleSmall)
+            Text(
+                tr("Aus Datenschutzgründen sichert die App nichts in der Cloud und zieht nicht automatisch mit auf ein neues Handy um. Vor dem Wechsel: „Alles sichern“ in einen Ordner (z. B. USB-Stick oder PC), den Ordner auf das neue Handy kopieren und dort „Sicherung übernehmen“ wählen."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = { backupTree.launch(null) },
+                enabled = bulk == null && meetings.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().testTag("backupAll"),
+            ) {
+                Icon(Icons.Filled.Backup, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(bulk ?: tr("Alles sichern"))
+            }
+            OutlinedButton(
+                onClick = { restoreTree.launch(null) },
+                enabled = bulk == null,
+                modifier = Modifier.fillMaxWidth().testTag("restoreAll"),
+            ) {
+                Icon(Icons.Filled.Restore, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Sicherung übernehmen"))
+            }
             Spacer(Modifier.height(4.dp))
             OutlinedButton(
                 onClick = { deleteStep = 1 },

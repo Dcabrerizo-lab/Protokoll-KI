@@ -84,6 +84,12 @@ struct TeamClient: TeamTransport {
                                  body: .object(["role": .string(role), "hours": .num(Int(hours))]))
     }
 
+    /// Selbst austreten (Zugang wird auf dem Hausserver gesperrt)
+    func leave() async throws -> (Int, JValue) {
+        try await pinned.request(membership.urls, "POST", "\(Self.api)/\(membership.teamId)/members/\(membership.memberId)/remove",
+                                 token: membership.token, body: .object([:]))
+    }
+
     /// Einladung einlösen: neues Mitglied mit eigenem Zugang
     static func join(_ inv: TeamInvite, name: String) async throws -> TeamMembership {
         let p = PinnedSession(fingerprint: inv.fingerprint)

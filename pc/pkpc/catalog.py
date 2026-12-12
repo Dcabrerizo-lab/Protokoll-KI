@@ -19,6 +19,26 @@ HF = "https://huggingface.co"
 MIRROR = "https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1"
 
 # fp32-Segmentierung + CAM++ (wie die App): int8 versagte bei Hall/Fernmikrofon, siehe scripts/bench
+# SHA-256 der Modelldateien (gleich im Spiegel und in den sherpa-Archiven; Quelle: GitHub-Release models-v1).
+# Abgebrochener oder veränderter Download fällt sofort auf statt erst beim Laden mit unklarer Meldung (P2026-12-38).
+# Gleiche Tabelle in ModelCatalog.kt (Test: test_p38_pruefsummen_gleich_wie_app).
+SHA256 = {
+    "base-decoder.int8.onnx": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d",
+    "base-encoder.int8.onnx": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
+    "base-tokens.txt": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+    "parakeet-decoder.int8.onnx": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+    "parakeet-encoder.int8.onnx": "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
+    "parakeet-joiner.int8.onnx": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+    "parakeet-tokens.txt": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+    "pyannote-segmentation-3-0.int8.onnx": "d582f4b4c6b48205de7e0643c57df0df5615a3c176189be3fc461e9d18827b5d",
+    "pyannote-segmentation-3-0.onnx": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+    "small-decoder.int8.onnx": "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee",
+    "small-encoder.int8.onnx": "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9",
+    "small-tokens.txt": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+    "turbo-decoder.int8.onnx": "20accd02388482eb3a46bd615631adfdc85e1eb2c7db9ea3f02a40ffe6b81547",
+    "turbo-encoder.int8.onnx": "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
+    "turbo-tokens.txt": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+}
 SEGMENTATION = "pyannote-segmentation-3-0.onnx"
 EMBEDDING = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
 CLUSTER_THRESHOLD = 0.6
@@ -95,23 +115,23 @@ def whisper_files(prefix: str) -> list[ModelFile]:
 
 SETS = [
     ModelSet("ultra", "Höchste Qualität",
-             "Parakeet-Spracherkennung und Qwen3 8B. Für PCs mit eigener Grafikkarte (ab 8 GB).", 13.0, "parakeet",
+             "Ausführlichste Protokolle. Für PCs mit eigener Grafikkarte (ab 8 GB Grafikspeicher).", 13.0, "parakeet",
              ModelFile("Qwen3-8B-Q4_K_M.gguf",
                        [f"{HF}/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"], 5_027_783_488),
              16384, no_think=True),
     ModelSet("premium", "Sehr gute Qualität",
-             "Parakeet-Spracherkennung und Qwen3 4B. Schnell und sehr genau, für PCs ab 8 GB Arbeitsspeicher.", 6.5, "parakeet",
+             "Schnell und sehr genau. Für PCs ab 8 GB Arbeitsspeicher.", 6.5, "parakeet",
              ModelFile("Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
                        [f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"],
                        2_497_280_000), 16384),
     ModelSet("standard", "Gute Qualität",
-             "Parakeet-Spracherkennung und Qwen3 4B (kompakter gespeichert). Für ältere PCs.", 0.0, "parakeet",
+             "Gute Protokolle, braucht weniger Speicher. Für ältere PCs.", 0.0, "parakeet",
              # Apache-2.0; ersetzt Qwen2.5 3B (Qwen Research License, nicht kommerziell nutzbar)
              ModelFile("Qwen3-4B-Instruct-2507-Q3_K_M.gguf",
                        [f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q3_K_M.gguf"],
                        2_075_618_400), 8192),
     # Nur für automatische Tests (klein und schnell)
-    ModelSet("kompakt", "Kompakt (Test)", "Parakeet-Spracherkennung und Qwen2.5 1.5B.", -1.0, "parakeet",
+    ModelSet("kompakt", "Kompakt (Test)", "Nur für automatische Tests.", -1.0, "parakeet",
              ModelFile("qwen2.5-1.5b-instruct-q4_k_m.gguf",
                        [f"{HF}/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"],
                        1_117_320_736), 8192),
@@ -203,6 +223,18 @@ def installed_sets() -> list[ModelSet]:
 
 # ------------------------------------------------------------------ Download
 
+def sha256_ok(name: str, p: Path) -> bool:
+    """True, wenn keine Prüfsumme bekannt ist oder sie stimmt."""
+    want = SHA256.get(name)
+    if not want:
+        return True
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest() == want
+
+
 class Downloader:
     """Lädt fehlende Dateien eines Pakets (fortsetzbar). Einziger Netzwerkzugriff des Programms."""
 
@@ -238,8 +270,10 @@ class Downloader:
             self.done_bytes = 0
             for i, f in enumerate(files):
                 if path(f.name).exists():      # schon aus einem gemeinsamen Archiv entpackt
-                    self.done_bytes += f.size
-                    continue
+                    if sha256_ok(f.name, path(f.name)):
+                        self.done_bytes += f.size
+                        continue
+                    path(f.name).unlink(missing_ok=True)
                 self.status = f"Lade {f.name} ({i + 1}/{len(files)}) …"
                 try:
                     self._fetch(f)
@@ -269,7 +303,10 @@ class Downloader:
                     self._fetch_archive(url, f)
                 else:
                     self._fetch_direct(url, path(f.name))
-                return
+                if self.cancel or not path(f.name).exists() or sha256_ok(f.name, path(f.name)):
+                    return
+                path(f.name).unlink(missing_ok=True)
+                raise RuntimeError(f"{f.name} ist beschädigt (Prüfsumme stimmt nicht)")
             except Exception as e:  # noqa: BLE001
                 last_err = e
                 if self.cancel:
@@ -292,6 +329,8 @@ class Downloader:
                         offset = 0
                     mode = "ab" if offset else "wb"
                     self.done_bytes += offset
+                    length = int(r.headers.get("Content-Length") or -1)
+                    got = 0
                     with open(part, mode) as out:
                         while True:
                             if self.cancel:
@@ -300,7 +339,11 @@ class Downloader:
                             if not buf:
                                 break
                             out.write(buf)
+                            got += len(buf)
                             self.done_bytes += len(buf)
+                    # Verbindung ohne Fehlermeldung vorzeitig beendet: fortsetzen statt Rest als fertig werten
+                    if length >= 0 and got < length:
+                        raise OSError(f"Download unvollständig ({got} von {length} Byte)")
                 break
             except Exception:
                 if attempt == 5 or self.cancel:

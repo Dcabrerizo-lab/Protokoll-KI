@@ -21,6 +21,7 @@ GRAPH = os.environ.get("PK_MS_GRAPH", "https://graph.microsoft.com/v1.0").rstrip
 SCOPES = ("offline_access User.Read User.ReadBasic.All Mail.Send Tasks.ReadWrite Team.ReadBasic.All "
           "Channel.ReadBasic.All ChannelMessage.Send Calendars.Read")
 SERVICE = "Microsoft 365"
+MAX_ATTACH = 3 * 1024 * 1024        # Rohgröße aller Anhänge einer Mail über Graph (Base64 wird ~4 MB)
 TIMEZONE = "W. Europe Standard Time"     # Windows-Zeitzonenname, den To Do erwartet
 
 
@@ -154,7 +155,9 @@ class Graph:
         while url and len(out) < limit:
             b = self.get(url)
             out += b.get("value") or []
-            url = b.get("@odata.nextLink") or ""
+            nxt = b.get("@odata.nextLink") or ""
+            # Folgeseite nur bei Microsoft Graph abrufen (sonst ginge das Zugangstoken an eine fremde Adresse)
+            url = nxt if isinstance(nxt, str) and nxt.startswith(GRAPH + "/") else ""
         return out[:limit]
 
     # ---------------------------------------------------- Auswahllisten für die Verwaltungsseite
@@ -180,6 +183,10 @@ class Graph:
         msg = {"subject": subject[:255], "body": {"contentType": "HTML", "content": html},
                "toRecipients": [{"emailAddress": {"address": a}} for a in to]}
         if attachments:
+            # Graph nimmt Anhänge in einer Anfrage nur bis etwa 3 MB an (Base64 + Rest der Nachricht < 4 MB)
+            if sum(len(d) for _, _, d in attachments) > MAX_ATTACH:
+                raise ConnectorError(f"{SERVICE}: Anhänge zu groß für den Versand (höchstens 3 MB). Bitte ohne "
+                                     "Anhang senden oder den Ergebnisumfang verringern.", 413)
             msg["attachments"] = [{"@odata.type": "#microsoft.graph.fileAttachment", "name": n, "contentType": ct,
                                    "contentBytes": base64.b64encode(data).decode()} for n, ct, data in attachments]
         self.call("POST", "/me/sendMail", {"message": msg, "saveToSentItems": True})

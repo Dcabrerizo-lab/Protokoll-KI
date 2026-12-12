@@ -1,6 +1,7 @@
 """Schlanker PDF/A-1b-Schreiber für Dokumente, die in Akten- und Fachsysteme übernommen werden.
 
-Eingebettete TrueType-Schrift (WinAnsi), sRGB-Ausgabeprofil, XMP-Metadaten passend zum Info-Wörterbuch
+Eingebettete TrueType-Schrift als CID-Schrift (Identity-H mit ToUnicode: Namen wie Yıldız, Łukasz, Dvořák bleiben
+erhalten und sind durchsuchbar), sRGB-Ausgabeprofil, XMP-Metadaten passend zum Info-Wörterbuch
 (Titel, Verfasser, Betreff, Stichwörter mit Dokumentart, Datum und Fall-/Patientennummer), Dokument-ID.
 Gleicher Aufbau wie export/PdfA.kt der App.
 """
@@ -11,6 +12,7 @@ import hashlib
 import math
 import re
 import struct
+import unicodedata
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -118,8 +120,6 @@ class Ttf:
             if start > end:
                 continue
             for ch in range(start, min(end, 0xFFFE) + 1):
-                if ch > 0x2122:          # nur WinAnsi-Bereich nötig
-                    break
                 if ro == 0:
                     g = (ch + delta) & 0xFFFF
                 else:
@@ -152,36 +152,55 @@ class Ttf:
         return self.scale(self.advances[gid] if gid < len(self.advances) else self.advances[-1])
 
 
-def _win_unicode() -> list[int]:
-    out = [0] * 256
-    for c in range(32, 256):
-        try:
-            out[c] = ord(bytes([c]).decode("cp1252"))
-        except UnicodeDecodeError:
-            out[c] = 0
-    return out
-
-
-WIN_UNICODE = _win_unicode()
-UNICODE_WIN = {WIN_UNICODE[c]: c for c in range(32, 256) if WIN_UNICODE[c]}
+# Ersatz, wenn die Schrift ein Zeichen nicht hat (vorher wurde jedes Zeichen außerhalb von WinAnsi zu „?“,
+# z. B. „Frau Y?ld?z“, P2026-12-34). Danach: Grundbuchstabe aus der Unicode-Zerlegung (ř → r), sonst „?“.
+FALLBACK = {"ı": "i", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ø": "o", "Ø": "O", "ħ": "h", "Ħ": "H", "ŧ": "t",
+            "\u2011": "-", "\u00a0": " ", "\u202f": " "}
 
 
 class Font:
+    """CID-Schrift: Text als Glyphennummern (2 Bytes je Zeichen). Merkt sich die benutzten Glyphen für Breiten und
+    ToUnicode."""
+
     def __init__(self, ttf: Ttf):
         self.ttf = ttf
-        self.widths = [0 if c < 32 else ttf.advance(ttf.glyph(WIN_UNICODE[c])) for c in range(256)]
+        self.used: dict[int, int] = {}            # Glyphe → Unicode
+        self.question = ttf.glyph(ord("?"))
+
+    def gid(self, ch: str) -> int:
+        cp = 32 if ch == "\t" else ord(ch)
+        g = self.ttf.glyph(cp)
+        if g == 0:
+            alt = FALLBACK.get(ch) or (unicodedata.normalize("NFKD", ch)[:1] or "?")
+            cp = ord(alt) if self.ttf.glyph(ord(alt)) else ord("?")
+            g = self.ttf.glyph(cp)
+        self.used.setdefault(g, cp)
+        return g
 
     def encode(self, s: str) -> bytes:
-        """WinAnsi-Bytes; Zeichen ohne Code oder ohne Glyphe werden „?“."""
         out = bytearray()
         for ch in s:
-            cp = ord(ch)
-            code = 32 if cp == 9 else UNICODE_WIN.get(cp, -1)
-            out.append(code if code >= 32 and self.ttf.glyph(WIN_UNICODE[code]) != 0 else ord("?"))
+            if ord(ch) < 32 and ch != "\t":
+                continue
+            out += struct.pack(">H", self.gid(ch))
         return bytes(out)
 
     def width(self, b: bytes, size: float) -> float:
-        return sum(self.widths[x] for x in b) * size / 1000.0
+        return sum(self.ttf.advance(g) for (g,) in struct.iter_unpack(">H", b)) * size / 1000.0
+
+    def to_unicode(self) -> bytes:
+        rows = sorted((g, u) for g, u in self.used.items() if g and u <= 0xFFFF)
+        out = ["/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+               "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
+               "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"]
+        for i in range(0, len(rows), 100):
+            part = rows[i:i + 100]
+            out.append(f"{len(part)} beginbfchar\n" + "".join(f"<{g:04X}> <{u:04X}>\n" for g, u in part) + "endbfchar\n")
+        out.append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+        return "".join(out).encode("latin-1")
+
+    def widths_array(self) -> str:
+        return " ".join(f"{g} [{self.ttf.advance(g)}]" for g in sorted(self.used) if g)
 
 
 W, H, MARGIN, TOP, BOTTOM = 595.0, 842.0, 56.0, 60.0, 64.0
@@ -228,7 +247,7 @@ def _layout(font: Font, c: Content) -> list[tuple[bytes, float, float, float, bo
         lines += [(b, 9.5, MARGIN, 8.0 if i == 0 and j == 0 else 0.0, False)
                   for j, b in enumerate(wrap_lines(font, f"{k}: {v}", 9.5, max_w))]
     lines.append((b"", 1.0, MARGIN, 6.0, True))
-    mark = 0x95 if font.ttf.glyph(0x2022) != 0 else ord("-")
+    mark = font.encode("\u2022" if font.ttf.glyph(0x2022) != 0 else "-") + font.encode(" ")
     for title, text in c.sections:
         lines += [(b, 12.0, MARGIN, 12.0 if i == 0 else 0.0, False) for i, b in enumerate(wrap_lines(font, title, 12.0, max_w))]
         for raw in text.split("\n"):
@@ -236,7 +255,7 @@ def _layout(font: Font, c: Content) -> list[tuple[bytes, float, float, float, bo
             body = raw.lstrip()[2:] if bullet else raw
             indent = 12.0 if bullet else 0.0
             for i, b in enumerate(wrap_lines(font, body, 10.5, max_w - indent)):
-                bb = bytes([mark, 0x20]) + b if bullet and i == 0 else b
+                bb = mark + b if bullet and i == 0 else b
                 lines.append((bb, 10.5, MARGIN + (0.0 if bullet and i == 0 else indent), 2.0 if i == 0 else 0.0, False))
     return lines
 
@@ -265,16 +284,21 @@ def _pages(font: Font, c: Content) -> list[str]:
     return out
 
 
+def meta_clean(s: str) -> str:
+    """Steuerzeichen machen XMP ungültig (XML 1.0) und Info/XMP ungleich → Leerzeichen (P2026-12-47)."""
+    return re.sub(r"[\x00-\x1f\x7f]", " ", s)
+
+
 def _xml(s: str) -> str:
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    return meta_clean(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def _pdf_text(s: str) -> str:
-    return "<FEFF" + s.encode("utf-16-be").hex().upper() + ">"
+    return "<FEFF" + meta_clean(s).encode("utf-16-be").hex().upper() + ">"
 
 
 def pdf_date(iso: str) -> str:
-    m = re.search(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))?", iso)
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))?", iso)
     if not m:
         return "D:19700101000000Z"
     g = m.groups()
@@ -282,8 +306,13 @@ def pdf_date(iso: str) -> str:
     return f"D:{g[0]}{g[1]}{g[2]}{g[3]}{g[4]}{g[5]}{tz}"
 
 
+def xmp_date(iso: str) -> str:
+    """Sekundenbruchteile weg (Info-Datum kennt keine), „Z“ → „+00:00“."""
+    return re.sub(r"Z$", "+00:00", re.sub(r"(:\d{2})\.\d+", r"\1", iso))
+
+
 def xmp(meta: Meta, producer: str = PRODUCER) -> str:
-    created = re.sub(r"Z$", "+00:00", meta.created)
+    created = xmp_date(meta.created)
     return f"""<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
 <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -344,8 +373,9 @@ def write(content: Content, meta: Meta, font_data: bytes) -> bytes:
     obj(f"<< /Type /Pages /Kids [{kids}] /Count {n} >>")
     stream("/Type /Metadata /Subtype /XML", xmp_bytes)
     stream("/N 3", base64.b64decode(SRGB_ICC))
-    obj(f"<< /Type /Font /Subtype /TrueType /BaseFont /{name} /FirstChar 32 /LastChar 255 /Widths ["
-        + " ".join(str(font.widths[c]) for c in range(32, 256)) + "] /FontDescriptor 6 0 R /Encoding /WinAnsiEncoding >>")
+    cid, tounicode = first + 2 * n, first + 2 * n + 1
+    obj(f"<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /Identity-H /DescendantFonts [{cid} 0 R] "
+        f"/ToUnicode {tounicode} 0 R >>")
     obj(f"<< /Type /FontDescriptor /FontName /{name} /Flags 32 /FontBBox [{' '.join(map(str, t.bbox))}] /ItalicAngle 0 "
         f"/Ascent {t.ascent} /Descent {t.descent} /CapHeight {t.cap_height} /StemV 80 /FontFile2 7 0 R >>")
     stream(f"/Length1 {len(font_data)} /Filter /FlateDecode", zlib.compress(font_data, 9))
@@ -356,6 +386,9 @@ def write(content: Content, meta: Meta, font_data: bytes) -> bytes:
         obj(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> "
             f"/Contents {first + 2 * i + 1} 0 R >>")
         stream("/Filter /FlateDecode", zlib.compress(s.encode("latin-1"), 9))
+    obj(f"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) "
+        f"/Supplement 0 >> /FontDescriptor 6 0 R /DW 1000 /W [{font.widths_array()}] /CIDToGIDMap /Identity >>")
+    stream("/Filter /FlateDecode", zlib.compress(font.to_unicode(), 9))
     xref = len(out)
     doc_id = hashlib.md5(xmp_bytes + "".join(streams).encode("latin-1")).hexdigest().upper()
     raw(f"xref\n0 {len(offsets) + 1}\n0000000000 65535 f \n")

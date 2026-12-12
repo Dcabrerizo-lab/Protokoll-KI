@@ -23,8 +23,13 @@ class TeamClient(private val m: TeamMembership) : TeamTransport {
     fun invite(role: String, hours: Int = 72) =
         request(m.urls, m.fingerprint, m.token, "POST", "$API/${m.teamId}/invite", JSONObject().put("role", role).put("hours", hours))
 
+    /** Selbst austreten (Zugang wird auf dem Hausserver gesperrt) */
+    fun leave() = request(m.urls, m.fingerprint, m.token, "POST", "$API/${m.teamId}/members/${m.memberId}/remove", JSONObject())
+
     companion object {
         const val API = "/api/v1/team"
+        /** Größte angenommene Antwort des Hausservers (L10: vorher ohne Grenze gelesen) */
+        const val MAX_RESPONSE = 64 * 1024 * 1024
 
         fun join(inv: TeamInvite): TeamMembership {
             if (inv.fingerprint.isEmpty())
@@ -44,6 +49,18 @@ class TeamClient(private val m: TeamMembership) : TeamTransport {
                     throw CertificateException("Zertifikat des Hausservers stimmt nicht")
             }
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+
+        internal fun readLimited(input: java.io.InputStream, max: Int = MAX_RESPONSE): ByteArray {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (out.size() + n > max) throw TeamException(507, "Antwort des Hausservers zu groß")
+                out.write(buf, 0, n)
+            }
+            return out.toByteArray()
         }
 
         /** Anfrage an die erste erreichbare Adresse */
@@ -70,7 +87,7 @@ class TeamClient(private val m: TeamMembership) : TeamTransport {
                             conn.outputStream.use { it.write(data) }
                         }
                         val code = conn.responseCode
-                        val raw = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
+                        val raw = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { readLimited(it) } ?: ByteArray(0)
                         return code to (runCatching { JSONObject(String(raw)) }.getOrDefault(JSONObject()))
                     } finally {
                         conn.disconnect()

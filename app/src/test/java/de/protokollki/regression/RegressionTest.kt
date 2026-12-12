@@ -177,4 +177,25 @@ class RegressionTest {
                 de.protokollki.engine.TranscriptRules.ichBezug(c.getString("text"), c.getString("speaker")))
         }
     }
+
+    // P2026-12-32: Halluzinationsfilter löschte echte Sätze („Herr Gerhard“ enthält „ard“, „Musiktherapie“ …)
+    @Test fun p32EchteSaetzeSindKeinUntertitelMuell() {
+        val cases = golden.getJSONArray("halluzination")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            assertEquals(c.getString("name"), c.getBoolean("out"),
+                de.protokollki.engine.TextCleanup.isHallucination(c.getString("text"), c.getInt("n")))
+        }
+    }
+
+    // P2026-12-42: „Wir treffen uns am 24. Dezember zur Weihnachtsfeier“ galt als nächste Besprechung
+    @Test fun p42FolgeterminNichtBeiAnderemAnlass() {
+        val cases = golden.getJSONArray("termin")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val t = de.protokollki.engine.NextMeeting.find(listOf(c.getString("text")))
+            val want = c.optJSONArray("out")?.let { listOf(it.getInt(0), it.getInt(1)) }
+            assertEquals(c.getString("name"), want, t?.let { listOf(it.day, it.month) })
+        }
+    }
 }

@@ -384,7 +384,7 @@ def test_haus_admin_log_retention_and_sweep(tmp_path, monkeypatch):
         st, raw = c._req("POST", f"/admin/settings?t={key}", json.dumps({"logRetentionDays": 7}).encode())
         assert st == 200 and json.loads(raw)["logRetentionDays"] == 7
         assert json.loads((tmp_path / "haus" / "hausserver.json").read_text())["logRetentionDays"] == 7
-        st, raw = c._req("GET", f"/admin?t={key}")
+        st, raw = c._req("GET", "/admin", headers={"X-Admin-Key": key})
         assert b'id="logret"' in raw and b'value="7"' in raw
         srv.shutdown()
         # Reste ohne Auftrag: Besprechung, Vorlage aus einem Paket, temporäre Datei

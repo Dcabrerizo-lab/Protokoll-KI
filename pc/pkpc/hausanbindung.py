@@ -263,11 +263,12 @@ box.innerHTML=`<p><label><input type="checkbox" id="botOn" ${{s.enabled?'checked
 ${{b.browser?'':'<br><span style="color:#b00020">'+esc(b.browserHint)+'</span>'}}</p>
 <p><label>Name im Meeting <input id="botName" value="${{esc(s.name)}}" maxlength="60"></label></p>
 <p><label>Hinweis im Chat (leer = keiner)<br><textarea id="botNotice" rows="2" style="width:100%">${{esc(s.notice)}}</textarea></label></p>
+<p><label><input type="checkbox" id="botNoticeReq" ${{s.noticeRequired?'checked':''}}> Ohne gesendeten Hinweis nicht aufnehmen</label></p>
 <p>Warteraum höchstens <input id="botLobby" type="number" min="1" max="60" value="${{s.lobbyMin}}" style="width:4em"> min ·
 Ende nach <input id="botSil" type="number" min="2" max="120" value="${{s.silenceMin}}" style="width:4em"> min Stille ·
 höchstens <input id="botMax" type="number" min="1" max="12" value="${{s.maxHours}}" style="width:4em"> h ·
 gleichzeitig <input id="botPar" type="number" min="1" max="8" value="${{s.maxParallel}}" style="width:4em"></p>
-<p><button onclick="anbDo('/admin/bot/settings',{{name:el('botName').value,notice:el('botNotice').value,lobbyMin:+el('botLobby').value,silenceMin:+el('botSil').value,maxHours:+el('botMax').value,maxParallel:+el('botPar').value}},el('botMsg'))">Speichern</button></p>
+<p><button onclick="anbDo('/admin/bot/settings',{{name:el('botName').value,notice:el('botNotice').value,noticeRequired:el('botNoticeReq').checked,lobbyMin:+el('botLobby').value,silenceMin:+el('botSil').value,maxHours:+el('botMax').value,maxParallel:+el('botPar').value}},el('botMsg'))">Speichern</button></p>
 <h3>Bot jetzt oder später schicken</h3>
 <p><input id="botUrl" placeholder="Einladungslink (Teams, Zoom, Meet)" style="width:100%"></p>
 <p><input id="botTitle" placeholder="Titel (optional)" style="width:50%"> <input id="botAt" type="datetime-local">

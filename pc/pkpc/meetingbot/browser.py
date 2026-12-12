@@ -56,6 +56,7 @@ def silence_wav(path: Path, seconds: float = 2.0) -> Path:
 class Options:
     name: str = "Protokoll KI (Mitschrift)"
     notice: str = ""                       # Chat-Hinweis nach dem Beitreten (leer = keiner)
+    require_notice: bool = False           # ohne gesendeten Chat-Hinweis nicht aufnehmen
     lobby_wait_sec: int = 15 * 60          # so lange im Warteraum warten
     join_timeout_sec: int = 120
     max_sec: int = 4 * 3600
@@ -72,6 +73,7 @@ class Result:
     participants: list[str] = field(default_factory=list)
     ended_by: str = ""
     trim_to: int | None = None         # Abtastwerte bis zum erkannten Ende
+    notice_posted: bool | None = None  # None = kein Hinweis eingestellt
 
 
 class WavSink:
@@ -109,14 +111,41 @@ class WavSink:
             path = self.w._file.name if hasattr(self.w, "_file") and hasattr(self.w._file, "name") else None
             self.w.close()
             if trim_to is not None and path and 0 <= trim_to < self.frames:
-                with wave.open(path, "rb") as r:
-                    pcm = r.readframes(trim_to)
-                with wave.open(path, "wb") as w:
-                    w.setnchannels(1)
-                    w.setsampwidth(2)
-                    w.setframerate(RATE)
-                    w.writeframes(pcm)
+                truncate_wav(Path(path), trim_to)
                 self.frames = trim_to
+
+
+def truncate_wav(path: Path, frames: int) -> None:
+    """Kürzt eine 16-bit-Mono-WAV-Datei auf `frames` Abtastwerte, ohne sie in den Speicher zu lesen (vorher wurde
+    die ganze Datei gelesen: 4 h ≈ 460 MB). Schreibt die Längen im Kopf neu."""
+    with open(path, "r+b") as f:
+        head = f.read(12)
+        if head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+            raise ValueError("keine WAV-Datei")
+        while True:
+            ch = f.read(8)
+            if len(ch) < 8:
+                raise ValueError("WAV ohne Daten")
+            cid, size = ch[:4], struct.unpack("<I", ch[4:])[0]
+            if cid == b"data":
+                start = f.tell()
+                n = min(size, frames * 2)
+                f.truncate(start + n)
+                f.seek(start - 4)
+                f.write(struct.pack("<I", n))
+                f.seek(4)
+                f.write(struct.pack("<I", start + n - 8))
+                return
+            f.seek(size + (size & 1), 1)
+
+
+def user_agent(version: str) -> str:
+    """Browserkennung passend zum tatsächlich gestarteten Chromium (fest eingetragenes „Chrome/131“ lehnen Teams und
+    Meet irgendwann als veraltet ab)."""
+    major = (version or "").split(".")[0]
+    major = major if major.isdigit() else "140"
+    system = "Windows NT 10.0; Win64; x64" if os.name == "nt" else "X11; Linux x86_64"
+    return f"Mozilla/5.0 ({system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"
 
 
 def _first_visible(page, sels: list[str], timeout: float):
@@ -155,20 +184,21 @@ def run(platform: str, url: str, wav: Path, opts: Options, stop: threading.Event
             "--no-first-run", "--no-default-browser-check", "--disable-notifications", "--mute-audio"]
     if os.geteuid() == 0 if hasattr(os, "geteuid") else False:
         args.append("--no-sandbox")
-    ua = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
-          "Chrome/131.0.0.0 Safari/537.36")
     with sync_playwright() as pw:
         kw = dict(headless=opts.headless, args=args)
         if opts.executable:
             kw["executable_path"] = opts.executable
-        ctx_kw = dict(locale="en-US", user_agent=ua, viewport={"width": 1280, "height": 800},
+        ctx_kw = dict(locale="en-US", viewport={"width": 1280, "height": 800},
                       permissions=["microphone"], ignore_https_errors=False)
         if opts.profile_dir:
-            ctx = pw.chromium.launch_persistent_context(opts.profile_dir, **kw, **ctx_kw)
+            probe = pw.chromium.launch(**kw)          # Version für die Kennung (dauerhaftes Profil liefert keine)
+            version = probe.version
+            probe.close()
+            ctx = pw.chromium.launch_persistent_context(opts.profile_dir, **kw, **ctx_kw, user_agent=user_agent(version))
             browser = None
         else:
             browser = pw.chromium.launch(**kw)
-            ctx = browser.new_context(**ctx_kw)
+            ctx = browser.new_context(**ctx_kw, user_agent=user_agent(browser.version))
         try:
             return _session(ctx, platform, url, sink, opts, stop, status, prof, res)
         finally:
@@ -182,20 +212,52 @@ def run(platform: str, url: str, wav: Path, opts: Options, stop: threading.Event
                 pass
 
 
+MEETING_DOMAINS = ("teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft", "zoom.us", "zoom.com",
+                   "meet.google.com")
+
+
+def _host(u: str) -> str:
+    from urllib.parse import urlsplit  # noqa: PLC0415
+    try:
+        return (urlsplit(u).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def trusted_source(src, allowed: set[str]) -> bool:
+    """Ton/Ereignisse nur aus dem Hauptrahmen einer Besprechungsseite (gleicher Host wie die Einladung oder bekannte
+    Dienst-Domain). Werbung, eingebettete Rahmen oder eine weitergeleitete fremde Seite können nichts einspeisen."""
+    try:
+        frame, page = src.get("frame"), src.get("page")
+        if frame is None or page is None or frame != page.main_frame:
+            return False
+        h = _host(frame.url)
+    except Exception:  # noqa: BLE001
+        return False
+    if not h:
+        return False
+    return h in allowed or any(h == d or h.endswith("." + d) for d in MEETING_DOMAINS)
+
+
 def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, prof, res: Result) -> Result:
     import json  # noqa: PLC0415
 
     js_prof = {"speaker": prof.get("speaker", []), "participants": prof.get("participants", [])}
     ctx.add_init_script(f"window.__pkProfile = {json.dumps(js_prof)};\n" + CAPTURE_JS)
 
-    def on_audio(_src, b64):
+    start_url = platforms.browser_url(platform, url, prof)
+    allowed = {h for h in (_host(url), _host(start_url)) if h}
+
+    def on_audio(src, b64):
+        if not trusted_source(src, allowed):    # P2026-12-46: nur die Besprechungsseite selbst liefert Ton
+            return
         try:
             sink.add(base64.b64decode(b64))
         except Exception:  # noqa: BLE001
             pass
 
-    def on_event(_src, ev):
-        if not isinstance(ev, dict):
+    def on_event(src, ev):
+        if not isinstance(ev, dict) or not trusted_source(src, allowed):
             return
         if ev.get("type") == "speaker":
             res.speakers.append((float(ev.get("t") or 0), [str(x)[:80] for x in ev.get("names") or []][:6]))
@@ -210,7 +272,7 @@ def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, pro
     page = ctx.new_page()
     page.set_default_timeout(15000)
     status("beitreten", f"Öffne {platforms.PLATFORM_LABELS.get(platform, platform)}")
-    page.goto(platforms.browser_url(platform, url, prof), wait_until="domcontentloaded", timeout=60000)
+    page.goto(start_url, wait_until="domcontentloaded", timeout=60000)
 
     for step in prof.get("steps", []):
         if stop.is_set():
@@ -263,12 +325,17 @@ def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, pro
                             else "Beitreten nicht möglich (Besprechung nicht gefunden oder Gäste nicht erlaubt)")
         page.wait_for_timeout(1000)
 
+    # Hinweis im Chat vor dem Mitschneiden (Transparenz gegenüber den Teilnehmenden)
+    if opts.notice.strip():
+        res.notice_posted = _post_notice(page, prof, opts.notice.strip())
+        if not res.notice_posted and opts.require_notice:
+            _leave(page, prof)
+            raise JoinError("Der Hinweis im Chat ließ sich nicht senden. Laut Einstellung wird ohne Hinweis nicht "
+                            "aufgenommen.")
     page.evaluate("window.__pkStart && window.__pkStart()")
     started = time.time()
-    status("aufnahme", "Schreibt mit")
+    status("aufnahme", "Schreibt mit" if res.notice_posted is not False else "Schreibt mit (Chat-Hinweis nicht gesendet)")
     sink.last_sound = time.time()
-    if opts.notice.strip():
-        _post_notice(page, prof, opts.notice.strip())
     # Zoom: Computeraudio kann nach dem Einlass erneut gefragt werden
     for step in prof.get("steps", []):
         if step.get("name") == "Computeraudio":
@@ -284,11 +351,10 @@ def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, pro
         if stop.is_set():
             res.ended_by = "gestoppt"
             break
-        if _any_visible(page, prof.get("ended", [])) or not _any_visible(page, prof.get("in_meeting", [])):
+        ended = _any_visible(page, prof.get("ended", []))
+        if ended or not _any_visible(page, prof.get("in_meeting", [])):
             mark = sink.frames - RATE           # Ende liegt im letzten Prüfabstand
-            # kurz nachprüfen (Oberfläche baut manchmal um)
-            page.wait_for_timeout(3000)
-            if _any_visible(page, prof.get("ended", [])) or not _any_visible(page, prof.get("in_meeting", [])):
+            if _confirm_end(page, prof, sink, ended, stop):
                 res.ended_by = "beendet"
                 res.trim_to = max(0, mark)
                 break
@@ -307,8 +373,31 @@ def _session(ctx, platform, url, sink: WavSink, opts: Options, stop, status, pro
     return res
 
 
-def _post_notice(page, prof: dict, text: str) -> None:
-    """Hinweis im Chat (Transparenz). Klappt das nicht, läuft die Aufnahme trotzdem; der Name des Bots zeigt es."""
+END_CONFIRM_SEC = 30
+
+
+def _confirm_end(page, prof: dict, sink: WavSink, ended_marker: bool, stop, wait=None, now=time.time) -> bool:
+    """Ende bestätigen. Mit Ende-Anzeige reicht eine kurze Nachprüfung. Fehlt nur die Bedienleiste (Umbau der
+    Oberfläche, Bildschirmfreigabe), gilt die Besprechung erst als beendet, wenn sie END_CONFIRM_SEC lang fehlt UND
+    in dieser Zeit kein Ton kam (vorher reichten etwa 4 s, der Ton wurde abgeschnitten)."""
+    wait = wait or page.wait_for_timeout
+    if ended_marker:
+        wait(3000)
+        return _any_visible(page, prof.get("ended", [])) or not _any_visible(page, prof.get("in_meeting", []))
+    t0 = now()
+    while now() - t0 < END_CONFIRM_SEC:
+        if stop.is_set():
+            return False
+        wait(2000)
+        if _any_visible(page, prof.get("ended", [])):
+            return True
+        if _any_visible(page, prof.get("in_meeting", [])):
+            return False
+    return now() - sink.last_sound >= END_CONFIRM_SEC
+
+
+def _post_notice(page, prof: dict, text: str) -> bool:
+    """Hinweis im Chat (Transparenz). Rückgabe: gesendet. Ergebnis steht im Status und im Bot-Ergebnis."""
     try:
         if not _first_visible(page, prof.get("chat_input", []), 0):
             b = _first_visible(page, prof.get("chat_open", []), 5)
@@ -317,13 +406,15 @@ def _post_notice(page, prof: dict, text: str) -> None:
         box = _first_visible(page, prof.get("chat_input", []), 8)
         if box is None:
             log.info("Meeting-Bot: Chat-Hinweis nicht möglich")
-            return
+            return False
         box.click()
         page.keyboard.insert_text(text)
         page.keyboard.press("Enter")
         log.info("Meeting-Bot: Hinweis im Chat gesendet")
+        return True
     except Exception:  # noqa: BLE001
         log.info("Meeting-Bot: Chat-Hinweis nicht möglich", exc_info=True)
+        return False
 
 
 def _leave(page, prof: dict) -> None:

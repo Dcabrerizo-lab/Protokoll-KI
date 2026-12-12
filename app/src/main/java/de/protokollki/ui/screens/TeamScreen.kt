@@ -114,6 +114,7 @@ fun TeamSettingsGroup(onOpenTeam: () -> Unit) {
 fun TeamScreen(onBack: () -> Unit, initialTeam: String? = null, initialInbox: Boolean = false) {
     val rev by TeamRepository.revision.collectAsStateWithLifecycle()
     val pending by TeamRepository.pendingInvite.collectAsStateWithLifecycle()
+    val damaged by TeamRepository.damaged.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(initialTeam) }
     var joining by remember { mutableStateOf<String?>(null) }
 
@@ -140,6 +141,14 @@ fun TeamScreen(onBack: () -> Unit, initialTeam: String? = null, initialInbox: Bo
     }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val teams = TeamRepository.teams.also { rev }
+            if (damaged) {
+                item {
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                        Text(tr("Die gespeicherten Teams waren beschädigt und konnten nicht geladen werden. Bitte nehmen Sie die Einladungen erneut an."),
+                            Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                    }
+                }
+            }
             if (teams.isEmpty()) {
                 item {
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {

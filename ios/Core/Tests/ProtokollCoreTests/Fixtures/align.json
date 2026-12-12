@@ -844,6 +844,91 @@
    "n": 100,
    "out": false,
    "text": "ok"
+  },
+  {
+   "n": 64000,
+   "out": false,
+   "text": "Der Expertenstandard Sturzprophylaxe wird ab Januar umgesetzt."
+  },
+  {
+   "n": 48000,
+   "out": false,
+   "text": "Die Musiktherapie findet künftig dienstags statt."
+  },
+  {
+   "n": 32000,
+   "out": false,
+   "text": "Frau Leonhard übernimmt das bis Freitag."
+  },
+  {
+   "n": 16000,
+   "out": false,
+   "text": "Herr Gerhard ist krank."
+  },
+  {
+   "n": 48000,
+   "out": false,
+   "text": "Das Copyright der Fotos klären wir mit Herrn Maier."
+  },
+  {
+   "n": 16000,
+   "out": false,
+   "text": "Die Musik ist zu laut."
+  },
+  {
+   "n": 48000,
+   "out": false,
+   "text": "ARD und ZDF berichten heute."
+  },
+  {
+   "n": 32000,
+   "out": false,
+   "text": "Ich habe den Newsletter abonniert."
+  },
+  {
+   "n": 160000,
+   "out": true,
+   "text": "Untertitel im Auftrag des ZDF, 2020"
+  },
+  {
+   "n": 48000,
+   "out": true,
+   "text": "Untertitel der Amara.org-Community"
+  },
+  {
+   "n": 16000,
+   "out": true,
+   "text": "Musik"
+  },
+  {
+   "n": 16000,
+   "out": true,
+   "text": "Copyright WDR 2021"
+  },
+  {
+   "n": 32000,
+   "out": true,
+   "text": "Vielen Dank fürs Zuschauen!"
+  },
+  {
+   "n": 16000,
+   "out": true,
+   "text": "Bis zum nächsten Mal."
+  },
+  {
+   "n": 16000,
+   "out": true,
+   "text": "ZDF"
+  },
+  {
+   "n": 16000,
+   "out": true,
+   "text": "Untertitel"
+  },
+  {
+   "n": 16000,
+   "out": true,
+   "text": "ja ja ja ja ja ja ja ja"
   }
  ],
  "joinOverlapping": [

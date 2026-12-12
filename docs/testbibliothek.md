@@ -136,12 +136,33 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-30 | PC, Hausserver und iPhone nahmen als Zuständige die erste Anrede im Beitrag („Danke, Frau Zelig. Herr Brandt, können Sie …“ → Frau Zelig); „Frau Albers, ich habe … eingeholt“ galt auch am Handy als Zuweisung an Frau Albers (Vergleichsmessung Nr. 1) | Android, PC, iPhone | `regression_paritaet.json` „zustaendige“, `test_regression.py`, `RegressionTest`, `RegressionTests` |
 | P2026-12-31 | Aus einer Bitte ergänzte Aufgabe stand in Gesprächsform („Mir bitte die beiden Angebote … schicken“) | Android, PC, iPhone | `regression_paritaet.json` „ichbezug“, `test_regression.py`, `RegressionTest`, `RegressionTests` |
 | P2026-12-25 | iPhone und PC hatten die Aufgaben-Nachbearbeitung der Android-App nicht (Zusagen, Fristen, Sprecherpräfix, Ein-Wort-Aufgaben) | PC, iPhone | `test_aufgaben.py`, `TaskRulesParityTest`, `testTaskRules` (Fälle: `aufgaben_paritaet.json`) |
+| P2026-12-32 | Halluzinationsfilter löschte echte Sätze („Wir haben die ARD angefragt“, „Musiktherapie …“): Teilwort-Treffer auf „ard “, „musik“ (Fable-Schlussprüfung S1) | PC, Android, iPhone | `regression_paritaet.json` „halluzination“, `test_p32_*`, `p32EchteSaetzeSindKeinUntertitelMuell`, `align.json` |
+| P2026-12-33 | Android: Team-Speichern parallel zum Abgleich ohne Sperre → Absturz oder leere teams.json; kaputte Datei wurde still überschrieben (S2) | Android, iPhone | `TeamCoreTest.p33SpeichernParallelZumAbgleich` |
+| P2026-12-34 | PDF/A: türkische, polnische, tschechische Namen wurden zu „?“ (M1) | PC, Android | `test_p34_*`, `FachsystemTest.p34PdfaNamenOhneFragezeichen` |
+| P2026-12-35 | Android-Paket vom PC ohne Größengrenze (Zip-Bombe, riesiges JSON, tausende Fotos) | Android | `PcPackageFuzzTest` „p35 präparierte Pakete“ |
+| P2026-12-36 | Anbindungen: Weiterleitung nahm das Token mit auf fremde Hosts, Graph-nextLink ungeprüft, Geheimnisse unter Windows im Klartext, Anhänge ohne Grenze | PC, Hausserver | `test_p36_*` (`test_hausserver_anbindungen.py`) |
+| P2026-12-37 | Meeting-Bot: Browserkennung fest „Chrome/131“, Hinweis im Chat ging still verloren, Ende nach kurzer Stille | Hausserver | `test_p37_*` (`test_meetingbot.py`) |
+| P2026-12-38 | Modelldateien ohne Prüfsumme; abgebrochener Download am PC galt als vollständig | PC, Android | `test_p38_*`, `ModelCatalog.SHA256` |
+| P2026-12-39 | PC-Einstellungen eine lange Liste mit Technikbegriffen und Modellnamen, Speichern nur nach Scrollen | PC | `test_einstellungen_ui.py` |
+| P2026-12-40 | PC sagte „verlassen den PC nie“, obwohl Anbindungen eingeschaltet waren | PC | `test_einstellungen_ui.py` |
+| P2026-12-41 | Aufgabe aus Bitte „mir … schicken“ ergab „an Herr Brandt“ bzw. Gesprächsform | PC, Android, iPhone | `regression_paritaet.json` „ichbezug“, `RegressionTests` |
+| P2026-12-42 | „Wir sehen uns wieder zur Weihnachtsfeier“ wurde als Folgetermin der Besprechung übernommen | PC, Android, iPhone | `regression_paritaet.json` „termin“, `test_p42_*`, `p42FolgeterminNichtBeiAnderemAnlass`, `testP42` |
+| P2026-12-43 | PC-Oberfläche: Länge −1 ließ die Anfrage hängen, riesige Länge füllte den Speicher, Liste statt Objekt | PC | `test_p43_*` |
+| P2026-12-44 | Verwaltungsschlüssel des Hausservers dauerhaft in der Adresse und bei jedem Start im Logbuch; Schutz-Kopfzeilen fehlten | Hausserver | `test_p44_*`, `test_admin_page_needs_key` |
+| P2026-12-45 | Online-Besprechung am PC: „teams“ traf „steamservice“, langsame Spur lief nach „fehlgeschlagen“ weiter, WAV-Kopf blieb bei hängendem Gerät auf 0 | PC | `test_p45_*` |
+| P2026-12-46 | Meeting-Bot: jede Seite im Bot-Browser konnte Ton einspeisen | Hausserver | `test_p46_*` |
+| P2026-12-47 | PDF/A: Zeit mit Sekundenbruchteilen verlor die Zeitzone, Steuerzeichen im Titel machten XMP ungültig | PC, Android | `test_p47_*`, `FachsystemTest.p47PdfaDatumUndSteuerzeichen` |
+| P2026-12-49 | Neuer Schalter „Aufgaben erkennen“ (aus: Grammatik gibt "aufgaben": [] vor, Prompt unverändert; keine Regel-Aufgaben, kein Nachfassen, keine Nachprüfung am Hausserver; Wortprotokoll ohne Modelllauf; Handy schickt den Schalter an den Hausserver) | PC, Hausserver, Android, iPhone | `test_p49_*`, `ProtocolGeneratorTest.p49AufgabenErkennenAus`, `testP49AufgabenErkennenAus` |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene
 Blätter (iPhone); App-Sperre liegt am Android-Handy auch über offenen Blättern/Dialogen (P2026-12-18), Erinnerungen
 und Benachrichtigungen zeigen bei aktiver Sperre keine Titel, Namen oder Aufgabentexte; Kopien vom Teilen werden mit der Besprechung gelöscht; „Alles löschen“ wartet auf das Ende der
 laufenden Verarbeitung; Speichern mit `fsync`; Demo-Startparameter nur im Simulator.
+Ebenso aus der Fable-Schlussprüfung (12.12.): Handywechsel „Alles sichern“/„Sicherung übernehmen“ in Datenschutz &
+Sicherheit (P2026-12-48, Android, Ordnerauswahl nur auf dem Gerät prüfbar); „Erledigt“ in Erinnerungen nur ohne
+Sperre; Löschen einer Besprechung mit Markierung (Abbruch mittendrin wird beim nächsten Start zu Ende geführt);
+„Team verlassen“ meldet sich auch am Server ab (Android, iPhone); Team-Antworten höchstens 64 MB.
 
 Fachbegriff-Hinweise (Technik-Runde 12.12.): verhörte Branchenbegriffe gehen als Schreibhilfe in den Prompt, ohne
 Fehlhinweise bei Beugungen, anderen Anlauten oder schon gefundenen Begriffen – `test_prompt_nahe_begriffe`,

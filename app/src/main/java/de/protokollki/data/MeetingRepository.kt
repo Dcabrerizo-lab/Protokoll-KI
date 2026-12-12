@@ -29,6 +29,7 @@ object MeetingRepository {
         }
         rawStatus.clear()
         val loaded = root.listFiles().orEmpty().mapNotNull { dir ->
+            if (File(dir, DELETE_MARK).exists()) { dir.deleteRecursively(); return@mapNotNull null }
             runCatching {
                 meetingFromJson(JSONObject(File(dir, "meeting.json").readText()))
             }.onSuccess { rawStatus[it.id] = it.status }.recoverCatching {
@@ -163,7 +164,13 @@ object MeetingRepository {
     @Synchronized
     fun delete(id: String) {
         // nie über eine fremde Kennung ("..", "") den Ordner aller Besprechungen löschen
-        if (validMeetingId(id)) File(root, id).deleteRecursively()
+        if (validMeetingId(id)) {
+            val dir = File(root, id)
+            // Löschmarke zuerst: wird das Löschen unterbrochen (JSON weg, Ton noch da), tauchte die Besprechung
+            // sonst als „Wiederhergestellte Aufnahme“ wieder auf (L8); beim nächsten Start wird zu Ende gelöscht
+            runCatching { File(dir, DELETE_MARK).createNewFile() }
+            dir.deleteRecursively()
+        }
         _meetings.value = _meetings.value.filterNot { it.id == id }
     }
 
@@ -250,6 +257,9 @@ object MeetingRepository {
  * liegen (Abschlussprüfung 12.12., P2026-12-19). Die defekte Datei bleibt als meeting.json.defekt erhalten; die
  * Besprechung erscheint als „aufgenommen“ mit Hinweis und kann neu verarbeitet werden. Ohne Aufnahme: null.
  */
+/** Marke „wird gelöscht“ im Besprechungsordner (siehe MeetingRepository.delete) */
+internal const val DELETE_MARK = ".wird-geloescht"
+
 internal fun recoverFromAudio(dir: File): Meeting? {
     if (!validMeetingId(dir.name)) return null
     val audio = File(dir, "audio.wav")

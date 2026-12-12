@@ -10,10 +10,12 @@ Aufbau:
   "sent": {"<hash>": {"ext": "<id beim Zieldienst>", "at": 0}}
 }
 Geheimnisse (Token, Passwörter, Webhook-Adressen) verlassen den Server nie: weder an Geräte noch an
-die Verwaltungsseite (dort nur „gespeichert“).
+die Verwaltungsseite (dort nur „gespeichert“). Unter Windows ist die ganze Datei zusätzlich mit DPAPI an das
+Benutzerkonto des Dienstes gebunden (chmod wirkt dort nicht, P2026-12-36); unter Linux schützt der Dateimodus 600.
 """
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import json
@@ -56,6 +58,47 @@ KINDS: dict[str, dict] = {
 }
 
 MS_DEFAULT_TENANT = "organizations"
+DPAPI_PREFIX = "PKDPAPI1:"
+
+
+def _dpapi(data: bytes, protect: bool) -> bytes | None:
+    """Windows-DPAPI (Benutzerkonto); None, wenn nicht verfügbar oder fehlgeschlagen."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes                                    # noqa: PLC0415
+        from ctypes import wintypes                      # noqa: PLC0415
+
+        class Blob(ctypes.Structure):
+            _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+        buf = ctypes.create_string_buffer(data, len(data))
+        inp, out = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), Blob()
+        crypt32 = ctypes.windll.crypt32
+        fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
+        if not fn(ctypes.byref(inp), None, None, None, None, 0x1, ctypes.byref(out)):   # 0x1: keine Rückfrage
+            return None
+        try:
+            return ctypes.string_at(out.pbData, out.cbData)
+        finally:
+            ctypes.windll.kernel32.LocalFree(out.pbData)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def seal(text: str, protect=_dpapi) -> str:
+    enc = protect(text.encode("utf-8"), True)
+    return DPAPI_PREFIX + base64.b64encode(enc).decode() if enc else text
+
+
+def unseal(text: str, protect=_dpapi) -> str:
+    """Klartext der Datei; ValueError, wenn sie verschlüsselt ist und hier nicht entschlüsselt werden kann."""
+    if not text.startswith(DPAPI_PREFIX):
+        return text
+    plain = protect(base64.b64decode(text[len(DPAPI_PREFIX):]), False)
+    if plain is None:
+        raise ValueError("nicht entschlüsselbar (anderes Benutzerkonto oder anderer Rechner)")
+    return plain.decode("utf-8")
 
 
 def hash_key(*parts: str) -> str:
@@ -73,8 +116,11 @@ class Store:
         self.data: dict = {"enabled": False, "allowedMailDomains": [], "microsoft": {}, "targets": {}, "sent": {}}
         if self.file.exists():
             try:
-                self.data.update(json.loads(self.file.read_text("utf-8")))
-            except ValueError:
+                loaded = json.loads(unseal(self.file.read_text("utf-8")))
+                if not isinstance(loaded, dict):         # gültiges JSON, aber kein Objekt: wie unlesbar
+                    raise ValueError("kein Objekt")
+                self.data.update(loaded)
+            except (ValueError, UnicodeDecodeError):
                 log.warning("%s unlesbar, Anbindungen bleiben aus", FILE)
                 self.data["enabled"] = False
 
@@ -84,7 +130,7 @@ class Store:
             tmp = self.file.with_suffix(".tmp")
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=1)
+                f.write(seal(json.dumps(self.data, ensure_ascii=False, indent=1)))
             os.chmod(tmp, 0o600)
             tmp.replace(self.file)
 

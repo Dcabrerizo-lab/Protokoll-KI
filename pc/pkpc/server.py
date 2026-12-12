@@ -162,6 +162,7 @@ class App:
             "meetingLanguages": [[c, LANGUAGE_NAMES.get(c, c)] for c in MEETING_LANGUAGES],
             "settings": {"language": s.language, "protocolOriginal": s.protocol_original, "guestSummary": s.guest_summary, "uiLanguage": s.ui_language, "vocabulary": s.vocabulary, "organization": s.organization,
                          "defaultTemplate": s.default_template, "trackTasks": s.track_tasks,
+                         "detectTasks": s.detect_tasks,
                          "watchDownloads": s.watch_downloads, "branche": s.branche, "subareas": s.subareas,
                          "fachGenauer": s.fach_genauer, "ownName": s.own_name, "consentNote": s.consent_note,
                          "audioRetentionDays": s.audio_retention_days,
@@ -185,6 +186,7 @@ class App:
             "downloadsDir": str(downloads_dir() or ""),
             "focus": self.focus_requested,
             "platform": sys.platform,
+            "sharingOn": pcanbindung.sharing_on(),
         }
 
     def meeting_full(self, mid: str) -> dict | None:
@@ -590,11 +592,21 @@ def make_handler(app: App):
             tok = self.headers.get("X-Token") or (q.get("t") or [""])[0]
             return secrets.compare_digest(tok, app.token)
 
-        def _body(self) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
+        def _body(self, limit: int = 1 << 20) -> dict:
+            # Negative Länge hieße „bis Verbindungsende lesen“ (Anfrage hinge), riesige Länge füllt den Speicher
+            # (P2026-12-43). Nur JSON-Objekte; Liste/Zahl → 400 statt Absturz im Handler.
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                raise ValueError("Länge fehlt") from None
+            if n < 0 or n > limit:
+                raise ValueError("Ungültige Länge")
             if not n:
                 return {}
-            return json.loads(self.rfile.read(n).decode("utf-8"))
+            v = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(v, dict):
+                raise ValueError("kein Objekt")
+            return v
 
         def do_GET(self):  # noqa: N802
             url = urllib.parse.urlparse(self.path)
@@ -868,7 +880,8 @@ def make_handler(app: App):
                             kw["default_template"] = branchen.next_template(
                                 app.settings.value.default_template, app.settings.value.branche, new)
                     for k, attr in (("organization", "organization"), ("defaultTemplate", "default_template"),
-                                    ("trackTasks", "track_tasks"), ("watchDownloads", "watch_downloads"),
+                                    ("trackTasks", "track_tasks"), ("detectTasks", "detect_tasks"),
+                                    ("watchDownloads", "watch_downloads"),
                                     ("language", "language"), ("uiLanguage", "ui_language"),
                                     ("protocolOriginal", "protocol_original"), ("guestSummary", "guest_summary"),
                                     ("fachGenauer", "fach_genauer"), ("ownName", "own_name"),

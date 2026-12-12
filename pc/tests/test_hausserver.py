@@ -159,10 +159,45 @@ def test_rejects_non_package(server, tmp_path):
 def test_admin_page_needs_key(server):
     haus, url = server
     c = hausclient.HausClient(url, haus.fingerprint)
-    st, _ = c._req("GET", "/admin")
+    st, raw = c._req("GET", "/admin")
+    assert st == 200 and b"Verwaltungsschl" in raw and haus.pairing.current().encode() not in raw
+    st, _ = c._req("GET", "/admin/state")
     assert st == 403
-    st, raw = c._req("GET", f"/admin?t={haus.cfg.data['adminKey']}")
+    st, raw = c._req("GET", "/admin/state", headers={"X-Admin-Key": haus.cfg.data["adminKey"]})
+    assert st == 200
+
+
+def test_p44_verwaltungsschluessel_nicht_in_adresse(server):
+    """P2026-12-44: Der Verwaltungsschlüssel stand dauerhaft in der Adresse (Browserverlauf). Jetzt: einmal tauschen
+    gegen ein Sitzungs-Cookie (abgeleitet, nicht der Schlüssel), Anmeldeseite ohne Schlüssel, Schutz-Kopfzeilen."""
+    import json as _json
+    haus, url = server
+    key = haus.cfg.data["adminKey"]
+    c = hausclient.HausClient(url, haus.fingerprint)
+
+    def req(method, path, body=None, headers=None):
+        conn = c._conn(None)
+        try:
+            conn.request(method, path, body=body, headers=headers or {})
+            r = conn.getresponse()
+            return r.status, dict(r.getheaders()), r.read()
+        finally:
+            conn.close()
+    st, h, _ = req("GET", f"/admin?t={key}")
+    assert st == 303 and h["Location"] == "/admin"
+    cookie = h["Set-Cookie"].split(";")[0]
+    assert key not in cookie and "HttpOnly" in h["Set-Cookie"] and "SameSite=Strict" in h["Set-Cookie"]
+    st, h, raw = req("GET", "/admin", headers={"Cookie": cookie})
     assert st == 200 and haus.pairing.current().encode() in raw
+    assert h["Referrer-Policy"] == "no-referrer" and h["X-Frame-Options"] == "DENY"
+    assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
+    st, _, _ = req("GET", "/admin", headers={"Cookie": "pk_admin=falsch"})
+    st2, _, raw = req("GET", "/admin/state", headers={"Cookie": "pk_admin=falsch"})
+    assert st2 == 403
+    st, h, _ = req("POST", "/admin/login", _json.dumps({"key": key}).encode(), {"Content-Type": "application/json"})
+    assert st == 200 and h["Set-Cookie"].split(";")[0] == cookie
+    st, _, _ = req("POST", "/admin/login", b'{"key":"x"}', {"Content-Type": "application/json"})
+    assert st == 403
 
 
 def test_pair_uri_roundtrip():

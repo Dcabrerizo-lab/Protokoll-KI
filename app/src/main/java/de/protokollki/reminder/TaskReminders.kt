@@ -118,7 +118,8 @@ object TaskReminders {
             .setSilent(silent)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(openMeeting(context, d.meeting.id))
-            .addAction(0, tr("Erledigt"), donePendingIntent(context, d))
+            // App-Sperre: Abhaken nur nach dem Entsperren in der App (vorher ging „Erledigt“ ohne Entsperren, L7)
+            .apply { if (!hide) addAction(0, tr("Erledigt"), donePendingIntent(context, d)) }
             .addAction(0, tr("Öffnen"), openMeeting(context, d.meeting.id))
             .apply { if (!hide) addAction(0, tr("In Kalender"), calendarPendingIntent(context, d)) }
             .build()

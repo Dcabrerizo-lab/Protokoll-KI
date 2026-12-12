@@ -89,7 +89,9 @@ class PromptCapture(private val tokens: (String) -> Int, override val contextSiz
  */
 class ProtocolGenerator(private val model: TextModel, private val compactJson: Boolean = false,
                         private val language: Lang = Lang.DE, private val spoken: Lang = language,
-                        private val alsoSpoken: List<Lang> = emptyList()) {
+                        private val alsoSpoken: List<Lang> = emptyList(),
+                        /** Einstellung „Aufgaben erkennen“: aus = keine Aufgabenliste, das Modell schreibt sie nicht mit. */
+                        private val tasksOn: Boolean = true) {
     /**
      * Deutsches Protokoll aus einem (ganz oder teilweise, [alsoSpoken]: Sprachwechsel) fremdsprachigen Transkript:
      * deutsche Regeln greifen nicht am Wortlaut.
@@ -141,7 +143,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
         progress: Progress,
     ): Result {
         // Englisch und Protokolle in der Originalsprache (Türkisch, Polnisch …): englische Prompts und Regeln
-        if (language != Lang.DE) return EnglishProtocol(model, compactJson, language).generate(title, dateMillis, segments, speakers,
+        // Aufgaben aus und Wortprotokoll: nichts zu schreiben
+        if (!tasksOn && !wantSummary) return Result(Summary(), emptyList())
+        if (language != Lang.DE) return EnglishProtocol(model, compactJson, language, tasksOn).generate(title, dateMillis, segments, speakers,
             wantSummary, agenda, openTasks, template, vocabulary, participants, custom, progress, highlights, notes,
             noteRule?.let { NoteDoc.RULE_EN })
         // Eigene Vorlage: Abschnitte stehen hinter dem vorberechneten Prompt-Anfang (der bleibt der von
@@ -220,8 +224,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
 
         val extras = if (custom == null) extraRules(agenda.isNotEmpty(), openTasks.isNotEmpty(), template, marked.isNotEmpty())
         else extraRules(agenda.isNotEmpty() && sections.isEmpty(), openTasks.isNotEmpty(), ProtocolTemplate.ALLGEMEIN, marked.isNotEmpty())
-        val sGrammar = if (sections.isEmpty()) summaryGrammar
-        else sectionsGrammar(sections).let { if (noteRule != null) NoteDoc.limitGrammar(it) else it }
+        val sGrammar = (if (sections.isEmpty()) summaryGrammar
+        else sectionsGrammar(sections).let { if (noteRule != null) NoteDoc.limitGrammar(it) else it })
+            .let { if (tasksOn) it else withoutTasks(it) }
             .let { if (compactJson) compact(it) else it }
         val notesHeader = if (marked.isNotEmpty()) header + "\n" + HIGHLIGHT_NOTES_RULE else header
         val raws = mutableListOf<String>()
@@ -302,10 +307,11 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             .filterNot { t -> t.ref in segments.indices && commitments.none { it.ref == t.ref } &&
                 TranscriptRules.reportedDone(t.text, segments[t.ref].text) }
             .filterNot(::copied)
+            .takeIf { tasksOn }.orEmpty()
 
         // Aufgaben-Nachfassen ohne zusätzliche Modellrunde: Zusagen und Aufträge im Transkript, die keine
         // Aufgabe abdeckt (kleine Modelle übersehen sie oft), werden regelbasiert als Aufgabe formuliert.
-        val pending = commitments.filter { c -> tasks.none { covers(it, c, segments) } }
+        val pending = commitments.filter { c -> tasksOn && tasks.none { covers(it, c, segments) } }
             // Zusage als Antwort auf eine Bitte direkt davor: gehört zu dieser Bitte
             .filterNot { c -> c.kind == TranscriptRules.Kind.SELF && commitments.any { o ->
                 o.kind == TranscriptRules.Kind.REQUEST && o.ref == c.ref - 1 &&
@@ -319,7 +325,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             tasks = tasks + refine(extra).map { t ->
                 segments.getOrNull(t.ref)?.let { t.copy(text = TranscriptRules.ichBezug(t.text, nameOf(it.speakerId))) } ?: t
             }
-        } else if (wantSummary && tasks.isEmpty()) {
+        } else if (wantSummary && tasksOn && tasks.isEmpty()) {
             // Keine Aufgaben und keine erkennbaren Zusagen: zur Sicherheit gezielt nachfassen (nur Aufgaben, je Abschnitt)
             for (c in chunks) {
                 if (!progress.update(0.97f, "Prüfe Aufgaben …")) throw LlmException("Abgebrochen")
@@ -620,6 +626,12 @@ Regeln für "sensible_daten": Namen von Klienten, Patienten, Bewohnern oder ande
          * ([templateHead]) und wird nach der ersten Notiz bzw. der Vorberechnung nur noch geladen.
          */
         fun noteCachePrefix(fixed: String, rules: String): String = "$fixed\u001f$fixed\n\n$rules"
+
+        /**
+         * „Aufgaben erkennen“ aus: die Grammatik gibt "aufgaben": [] fest vor (wird vorgespult, nicht geschrieben).
+         * Der Prompt bleibt gleich, damit Vorberechnung und Vorlauf weiter passen.
+         */
+        fun withoutTasks(grammar: String): String = grammar.replace("\" tasks tail", "[]\" tail")
 
         internal fun extraRules(hasAgenda: Boolean, hasOpenTasks: Boolean,
                                 template: ProtocolTemplate = ProtocolTemplate.ALLGEMEIN,

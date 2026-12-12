@@ -571,4 +571,28 @@ class ProtocolGeneratorTest {
             template = ProtocolTemplate.TELEFONAT) { _, _ -> true }
         assertTrue(model.prompts.single().contains("Art: ${ProtocolTemplate.TELEFONAT.label}"))
     }
+
+    /**
+     * P2026-12-49: „Aufgaben erkennen“ aus. Grammatik gibt "aufgaben": [] vor (Prompt unverändert, Vorberechnung passt),
+     * keine Aufgaben aus Zusagen, kein Nachfassen; Wortprotokoll ohne Modelllauf.
+     */
+    @Test
+    fun p49AufgabenErkennenAus() {
+        val grammars = mutableListOf<String?>()
+        val an = FakeModel { _, g -> grammars += g; summaryJson }
+        val on = ProtocolGenerator(an).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        assertTrue(on.tasks.isNotEmpty())
+        val promptOn = an.prompts[0]
+        grammars.clear()
+        val aus = FakeModel { _, g -> grammars += g; summaryJson }
+        val off = ProtocolGenerator(aus, tasksOn = false).generate("Team", monday, segments, speakers, wantSummary = true) { _, _ -> true }
+        assertTrue(off.tasks.isEmpty())
+        assertEquals(1, grammars.size)
+        assertTrue(grammars[0]!!.contains("[]\" tail") && !grammars[0]!!.contains("\" tasks tail"))
+        assertEquals(promptOn, aus.prompts[0])
+        val wort = FakeModel { _, _ -> summaryJson }
+        assertTrue(ProtocolGenerator(wort, tasksOn = false).generate("Team", monday, segments, speakers, wantSummary = false) { _, _ -> true }.tasks.isEmpty())
+        assertTrue(wort.prompts.isEmpty())
+        assertTrue(ProtocolGenerator.withoutTasks(ProtocolGenerator.compact(ProtocolGenerator.SUMMARY_GRAMMAR)).contains("[]\" tail"))
+    }
 }

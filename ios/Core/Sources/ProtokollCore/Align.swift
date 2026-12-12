@@ -516,14 +516,38 @@ public enum Align {
         reNoise.sub(reWS.sub(raw, " "), "").pstrip
     }
 
-    static let hallucinations = ["untertitel", "vielen dank fürs zuschauen", "vielen dank für's zuschauen",
-                                 "bis zum nächsten mal", "copyright", "swr ", "zdf", "ard ", "wdr",
-                                 "abonniert", "amara.org", "musik", "♪"]
+    // Whisper-Halluzinationen (P2026-12-32), gleiche Regel wie pkpc/transcribe.py und TextCleanup (Kotlin):
+    // Floskeln als Teilstück; Sendernamen, „Musik“, „Copyright“ nur als ganzes Wort und nur ohne sonstigen Inhalt.
+    static let hallucinations = ["vielen dank fürs zuschauen", "vielen dank für's zuschauen", "danke fürs zuschauen",
+                                 "amara.org", "untertitel im auftrag", "untertitel von", "untertitel der amara",
+                                 "untertitelung im auftrag", "untertitelung des", "abonniert den kanal",
+                                 "kanal abonnieren", "♪",
+                                 "altyazı", "abone ol", "субтитры", "продолжение следует", "дякую за перегляд",
+                                 "napisy stworzone", "napisy wykonane", "اشتركوا في القناة", "ترجمة نانسي"]
+    static let halluWords: Set<String> = ["untertitel", "untertitelung", "musik", "copyright", "ard", "zdf", "wdr",
+                                          "swr", "ndr", "mdr", "rbb"]
+    static let halluFill: Set<String> = halluWords.union(["bis", "zum", "nächsten", "mal", "im", "auftrag", "des",
+                                                          "der", "und", "von", "vielen", "dank", "danke"])
+
+    static func halluTokens(_ t: String) -> [String] {
+        var out: [String] = [], cur = String.UnicodeScalarView()
+        for u in t.unicodeScalars {
+            if u.properties.isAlphabetic || u.properties.numericType == .decimal { cur.append(u) }
+            else if !cur.isEmpty { out.append(String(cur)); cur = String.UnicodeScalarView() }
+        }
+        if !cur.isEmpty { out.append(String(cur)) }
+        return out
+    }
 
     public static func isHallucination(_ text: String, _ nSamples: Int) -> Bool {
         let t = text.lowercased()
         let seconds = Double(nSamples) / Double(rate)
         if hallucinations.contains(where: { t.contains($0) }) && (t.plen < 80 || seconds < 4) { return true }
+        let toks = halluTokens(t)
+        if toks.contains(where: { halluWords.contains($0) }) || t.contains("bis zum nächsten mal") {
+            let rest = toks.filter { !halluFill.contains($0) && !$0.unicodeScalars.allSatisfy { $0.properties.numericType == .decimal } }
+            if rest.isEmpty || (seconds < 2 && rest.count <= 1) { return true }
+        }
         let words = t.psplitSpace().filter { !$0.pstrip.isEmpty }
         return words.count >= 8 && Set(words).count <= 2
     }

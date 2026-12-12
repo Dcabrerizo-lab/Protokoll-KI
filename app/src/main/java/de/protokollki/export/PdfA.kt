@@ -3,13 +3,13 @@ package de.protokollki.export
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
-import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.zip.Deflater
 
 /**
  * Schlanker PDF/A-1b-Schreiber für Dokumente, die in Akten- und Fachsysteme übernommen werden: eingebettete
- * TrueType-Schrift (WinAnsi), sRGB-Ausgabeprofil, XMP-Metadaten passend zum Info-Wörterbuch (Titel, Verfasser,
+ * TrueType-Schrift als CID-Schrift (Identity-H mit ToUnicode: Namen wie Yıldız, Łukasz, Dvořák bleiben erhalten),
+ * sRGB-Ausgabeprofil, XMP-Metadaten passend zum Info-Wörterbuch (Titel, Verfasser,
  * Betreff, Stichwörter mit Dokumentart, Datum und Fall-/Patientennummer), Dokument-ID. Ohne android.* (JVM-Test).
  * Gleicher Aufbau wie pc/pkpc/pdfa.py.
  */
@@ -112,7 +112,6 @@ object PdfA {
                 val ro = u16(ranges + 2 * s)
                 if (start > 0xFFFF || start > end) continue
                 for (ch in start..minOf(end, 0xFFFE)) {
-                    if (ch > 0x2122) break                      // nur WinAnsi-Bereich nötig
                     val g = if (ro == 0) (ch + delta) and 0xFFFF
                     else {
                         val at = ranges + 2 * s + ro + 2 * (ch - start)
@@ -147,38 +146,67 @@ object PdfA {
 
     // ------------------------------------------------------------------ Text
 
-    private val WIN = Charset.forName("windows-1252")
+    /**
+     * Ersatz, wenn die Schrift ein Zeichen nicht hat (vorher wurde jedes Zeichen außerhalb von WinAnsi zu „?“,
+     * z. B. „Frau Y?ld?z“, P2026-12-34). Danach: Grundbuchstabe aus der Unicode-Zerlegung (ř → r), sonst „?“.
+     */
+    private val FALLBACK = mapOf('ı' to 'i', 'ł' to 'l', 'Ł' to 'L', 'đ' to 'd', 'Đ' to 'D', 'ø' to 'o', 'Ø' to 'O',
+        'ħ' to 'h', 'Ħ' to 'H', 'ŧ' to 't', '\u2011' to '-', '\u00A0' to ' ', '\u202F' to ' ')
 
-    /** Unicode-Zeichen der WinAnsi-Codes 32–255 (0 = nicht belegt). */
-    private val WIN_UNICODE: IntArray = IntArray(256) { c ->
-        if (c < 32) 0 else {
-            val s = String(byteArrayOf(c.toByte()), WIN)
-            if (s.length == 1 && s[0] != '\uFFFD') s[0].code else 0
-        }
-    }
-    private val UNICODE_WIN: Map<Int, Int> = (32..255).filter { WIN_UNICODE[it] != 0 }.associateBy { WIN_UNICODE[it] }
-
+    /** CID-Schrift: Text als Glyphennummern (2 Bytes je Zeichen); merkt sich die benutzten Glyphen. Wie pdfa.Font. */
     class Font(val ttf: Ttf) {
-        val widths = IntArray(256) { c -> if (c < 32) 0 else ttf.advance(ttf.glyph(WIN_UNICODE[c])) }
+        /** Glyphe → Unicode (für Breiten und ToUnicode), sortiert für gleiche Dateien bei gleicher Eingabe */
+        val used = java.util.TreeMap<Int, Int>()
 
-        /** WinAnsi-Bytes; Zeichen ohne Code oder ohne Glyphe werden „?“. */
+        fun gid(cp0: Int): Int {
+            var cp = if (cp0 == 0x09) 32 else cp0
+            var g = ttf.glyph(cp)
+            if (g == 0) {
+                val alt = (if (cp <= 0xFFFF) FALLBACK[cp.toChar()] else null)?.code
+                    ?: java.text.Normalizer.normalize(String(Character.toChars(cp)), java.text.Normalizer.Form.NFKD)
+                        .takeIf { it.isNotEmpty() }?.codePointAt(0) ?: '?'.code
+                cp = if (ttf.glyph(alt) != 0) alt else '?'.code
+                g = ttf.glyph(cp)
+            }
+            used.putIfAbsent(g, cp)
+            return g
+        }
+
         fun encode(s: String): ByteArray {
             val out = ByteArrayOutputStream()
             var i = 0
             while (i < s.length) {
                 val cp = s.codePointAt(i)
                 i += Character.charCount(cp)
-                val code = when (cp) {
-                    0x09 -> 32
-                    0x201E -> 0x84          // „ ist in WinAnsi vorhanden
-                    else -> UNICODE_WIN[cp] ?: -1
-                }
-                out.write(if (code >= 32 && ttf.glyph(WIN_UNICODE[code]) != 0) code else '?'.code)
+                if (cp < 32 && cp != 0x09) continue
+                val g = gid(cp)
+                out.write(g shr 8); out.write(g and 0xFF)
             }
             return out.toByteArray()
         }
 
-        fun width(bytes: ByteArray, size: Float): Float = bytes.sumOf { widths[it.toInt() and 0xFF] } * size / 1000f
+        fun width(bytes: ByteArray, size: Float): Float {
+            var sum = 0
+            var i = 0
+            while (i + 1 < bytes.size) { sum += ttf.advance(((bytes[i].toInt() and 0xFF) shl 8) or (bytes[i + 1].toInt() and 0xFF)); i += 2 }
+            return sum * size / 1000f
+        }
+
+        fun toUnicode(): ByteArray {
+            val rows = used.entries.filter { it.key != 0 && it.value <= 0xFFFF }
+            val sb = StringBuilder("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n" +
+                "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n" +
+                "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
+            rows.chunked(100).forEach { part ->
+                sb.append("${part.size} beginbfchar\n")
+                part.forEach { sb.append("<%04X> <%04X>\n".format(it.key, it.value)) }
+                sb.append("endbfchar\n")
+            }
+            sb.append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+            return sb.toString().toByteArray(Charsets.ISO_8859_1)
+        }
+
+        fun widthsArray(): String = used.keys.filter { it != 0 }.joinToString(" ") { "$it [${ttf.advance(it)}]" }
     }
 
     private const val W = 595f
@@ -237,9 +265,9 @@ object PdfA {
                 val bullet = raw.trimStart().startsWith("- ")
                 val body = if (bullet) raw.trimStart().removePrefix("- ") else raw
                 val indent = if (bullet) 12f else 0f
+                val mark = font.encode(if (font.ttf.glyph(0x2022) != 0) "\u2022 " else "- ")
                 wrapLines(font, body, 10.5f, maxW - indent).forEachIndexed { i, l ->
-                    val mark = if (font.ttf.glyph(0x2022) != 0) 0x95 else '-'.code
-                    val bytes = if (bullet && i == 0) byteArrayOf(mark.toByte(), 0x20) + l else l
+                    val bytes = if (bullet && i == 0) mark + l else l
                     lines += Line(bytes, 10.5f, MARGIN + if (bullet && i == 0) 0f else indent, if (i == 0) 2f else 0f)
                 }
             }
@@ -277,14 +305,17 @@ object PdfA {
 
     // ------------------------------------------------------------------ PDF
 
-    private fun xmlEsc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    /** Steuerzeichen machen XMP ungültig (XML 1.0) und Info/XMP ungleich → Leerzeichen (P2026-12-47). */
+    internal fun metaClean(s: String): String = s.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ")
+
+    private fun xmlEsc(s: String) = metaClean(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     /** PDF-Textstring als UTF-16BE mit BOM (hex). */
-    private fun pdfText(s: String): String = "<FEFF" + hex(s.toByteArray(Charsets.UTF_16BE)) + ">"
+    private fun pdfText(s: String): String = "<FEFF" + hex(metaClean(s).toByteArray(Charsets.UTF_16BE)) + ">"
 
     /** „2026-11-23T10:00:00+01:00“ → „D:20261123100000+01'00'“. */
     fun pdfDate(iso: String): String {
-        val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(Z|([+-])(\\d{2}):(\\d{2}))?").find(iso) ?: return "D:19700101000000Z"
+        val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(Z|([+-])(\\d{2}):(\\d{2}))?").find(iso) ?: return "D:19700101000000Z"
         val g = m.groupValues
         val tz = when {
             g[7].isEmpty() || g[7] == "Z" -> "Z"
@@ -293,7 +324,7 @@ object PdfA {
         return "D:${g[1]}${g[2]}${g[3]}${g[4]}${g[5]}${g[6]}$tz"
     }
 
-    private fun xmpDate(iso: String): String = iso.replace(Regex("Z$"), "+00:00")
+    internal fun xmpDate(iso: String): String = iso.replace(Regex("(:\\d{2})\\.\\d+"), "$1").replace(Regex("Z$"), "+00:00")
 
     fun xmp(meta: Meta, producer: String): String = """<?xpacket begin="${'\uFEFF'}" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
@@ -362,8 +393,9 @@ object PdfA {
         obj("<< /Type /Pages /Kids [$kids] /Count $n >>")
         stream("/Type /Metadata /Subtype /XML", xmpBytes)
         stream("/N 3", icc)
-        obj("<< /Type /Font /Subtype /TrueType /BaseFont /$fontName /FirstChar 32 /LastChar 255 /Widths [" +
-            (32..255).joinToString(" ") { font.widths[it].toString() } + "] /FontDescriptor 6 0 R /Encoding /WinAnsiEncoding >>")
+        val cid = firstPage + 2 * n
+        obj("<< /Type /Font /Subtype /Type0 /BaseFont /$fontName /Encoding /Identity-H /DescendantFonts [$cid 0 R] " +
+            "/ToUnicode ${cid + 1} 0 R >>")
         val t = font.ttf
         obj("<< /Type /FontDescriptor /FontName /$fontName /Flags 32 /FontBBox [${t.bbox.joinToString(" ")}] /ItalicAngle 0 " +
             "/Ascent ${t.ascent} /Descent ${t.descent} /CapHeight ${t.capHeight} /StemV 80 /FontFile2 7 0 R >>")
@@ -376,6 +408,9 @@ object PdfA {
                 "/Contents ${firstPage + 2 * i + 1} 0 R >>")
             stream("/Filter /FlateDecode", deflate(s.toByteArray(Charsets.ISO_8859_1)))
         }
+        obj("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$fontName /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) " +
+            "/Supplement 0 >> /FontDescriptor 6 0 R /DW 1000 /W [${font.widthsArray()}] /CIDToGIDMap /Identity >>")
+        stream("/Filter /FlateDecode", deflate(font.toUnicode()))
         val xref = out.size()
         val id = hex(MessageDigest.getInstance("MD5").digest(xmpBytes + pageStreams.joinToString("").toByteArray(Charsets.ISO_8859_1)))
         raw("xref\n0 ${offsets.size + 1}\n0000000000 65535 f \n")

@@ -277,3 +277,152 @@ def test_p30_zustaendige_aus_belegsatz(case):
 def test_p31_mir_in_aufgabe_aus_bitte(case):
     from pkpc import transkriptregeln as TR
     assert TR.ich_bezug(case["text"], case["speaker"]) == case["out"]
+
+
+@pytest.mark.parametrize("case", GOLDEN["halluzination"], ids=lambda c: c["name"])
+def test_p32_echte_saetze_sind_kein_untertitel_muell(case):
+    from pkpc.transcribe import is_hallucination
+    assert is_hallucination(case["text"], case["n"]) == case["out"]
+
+
+def test_p38_pruefsummen_gleich_wie_app_und_wirksam(tmp_path):
+    """P2026-12-38: Modelldateien ohne Prüfsumme – abgeschnittene/veränderte Downloads fielen erst beim Laden auf."""
+    import re
+    from pkpc import catalog
+    kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ModelCatalog.kt").read_text("utf-8")
+    assert dict(re.findall(r'"([^"]+)" to "([0-9a-f]{64})"', kt)) == catalog.SHA256
+    assert all(f.name in catalog.SHA256 for f in catalog.whisper_files("parakeet"))
+    p = tmp_path / "x"
+    p.write_bytes(b"kaputt")
+    assert not catalog.sha256_ok("parakeet-tokens.txt", p)
+    assert catalog.sha256_ok("unbekannt.gguf", p)
+
+
+@pytest.mark.parametrize("case", GOLDEN["termin"], ids=lambda c: c["name"])
+def test_p42_folgetermin_nicht_bei_anderem_anlass(case):
+    from pkpc.termin import naechster_termin
+    t = naechster_termin([case["text"]])
+    assert (list(t[1:]) if t else None) == case["out"]
+
+
+def test_p43_pc_oberflaeche_lehnt_kaputte_laenge_ab(tmp_path, monkeypatch):
+    """P2026-12-43: negative Content-Length ließ die Anfrage am PC hängen (Lesen bis Verbindungsende), riesige Länge
+    füllte den Speicher, eine JSON-Liste endete im Handler. Jetzt sofort 400."""
+    import socket
+    from pkpc import server
+    monkeypatch.setattr(server, "app_data", lambda: tmp_path)
+
+    class _App:
+        token = "geheim"
+    srv = server.serve(_App(), 0)
+    port = srv.server_address[1]
+
+    def post(length: str, body: bytes = b"") -> bytes:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+            s.sendall(b"POST /api/dismiss HTTP/1.1\r\nHost: x\r\nX-Token: geheim\r\nContent-Length: " + length.encode()
+                      + b"\r\nConnection: close\r\n\r\n" + body)
+            data = b""
+            while True:
+                chunk = s.recv(4096)
+                if not chunk:
+                    return data
+                data += chunk
+    try:
+        assert b" 400 " in post("-1").split(b"\r\n")[0]
+        assert b" 400 " in post(str(1 << 30)).split(b"\r\n")[0]
+        assert b" 400 " in post("2", b"[]").split(b"\r\n")[0]
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_p45_besprechungsprogramm_nur_ganzer_name_und_wav_kopf(tmp_path):
+    """P2026-12-45: „teams“ traf „steamservice“, „zoom“ „zoomit“, „opera“ „operator“. Hängt ein Gerät beim Beenden,
+    blieb der WAV-Kopf auf 0 Proben (Aufnahme wirkte leer)."""
+    import wave
+    import numpy as np
+    from pkpc import online
+    for raw in ("steamservice.exe", "zoomit64.exe", "operator.exe", r"C:#Tools#steam.exe"):
+        assert online.app_name(raw) is None, raw
+    for raw, want in (("ms-teams.exe", "Microsoft Teams"), ("Zoom.exe", "Zoom"), ("DiscordPTB.exe", "Discord"),
+                      ("opera.exe", "Browser (z. B. Google Meet)"), ("3CXDesktopApp.exe", "Telefon (3CX)"),
+                      ("firefox-esr", "Browser (z. B. Google Meet)")):
+        assert online.app_name(raw) == want, raw
+    p = tmp_path / "mic.wav"
+    w = wave.open(str(p), "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(16000)
+    w.writeframes(b"")                               # Kopf mit 0 Proben, wie beim Start geschrieben
+    w._file.flush()
+    with open(p, "ab") as f:
+        f.write(np.zeros(16000, "<i2").tobytes())    # 1 s Ton, Kopf nicht aktualisiert (Gerät hängt)
+    online.fix_wav_header(p)
+    with wave.open(str(p), "rb") as r:
+        assert r.getnframes() == 16000
+
+
+def test_p47_pdfa_datum_mit_bruchteilen_und_steuerzeichen():
+    """P2026-12-47: Zeit mit Sekundenbruchteilen verlor die Zeitzone, Steuerzeichen im Titel machten XMP ungültig."""
+    import xml.dom.minidom
+    from pkpc import pdfa
+    assert pdfa.pdf_date("2026-12-12T10:00:00.123+01:00") == "D:20261212100000+01'00'"
+    assert pdfa.pdf_date("2026-12-12T10:00:00.5Z") == "D:20261212100000Z"
+    assert pdfa.xmp_date("2026-12-12T10:00:00.123+01:00") == "2026-12-12T10:00:00+01:00"
+    m = pdfa.Meta(title="Team\x0bsitzung\x01", author="A", subject="S", keywords="K", lang="de-DE",
+                  created="2026-12-12T10:00:00.123+01:00")
+    x = pdfa.xmp(m)
+    xml.dom.minidom.parseString(x.split("?>", 1)[1].rsplit("<?xpacket", 1)[0])   # wohlgeformt
+    assert "Team sitzung " in x
+
+
+def test_p49_aufgaben_erkennen_aus():
+    """P2026-12-49: Schalter „Aufgaben erkennen“ (David, S23+ zu langsam). Aus: Grammatik gibt "aufgaben": [] fest vor
+    (Modell schreibt keine Aufgaben, Prompt bleibt gleich für die Vorberechnung), keine Regel-Aufgaben aus Zusagen,
+    kein Nachfassen; Wortprotokoll braucht dann gar keinen Modelllauf. Gleiche Ersetzung in Kotlin und Swift."""
+    from pkpc import generator as g
+    from pkpc.model import Segment, Speaker
+    for gr in (g.SUMMARY_GRAMMAR, g.compact(g.SUMMARY_GRAMMAR), g.sections_grammar([])):
+        out = g.without_tasks(gr)
+        assert '[]" tail' in out and '" tasks tail' not in out
+
+    class M:
+        context_size = 4096
+
+        def __init__(self):
+            self.grammars = []
+
+        def count_tokens(self, t):
+            return len(t) // 4 + 1
+
+        def complete(self, system, user, max_tokens, temperature, grammar, progress):
+            self.grammars.append(grammar)
+            return ('{"zusammenfassung":"Z.","themen":[],"beschluesse":[],"offene_punkte":[],'
+                    '"aufgaben":[{"aufgabe":"Angebote schicken","verantwortlich":"Herr Brandt","frist":"morgen"}],'
+                    '"erledigte_aufgaben":[],"sensible_daten":[]}')
+    segs = [Segment(0, 0, 4, "Herr Brandt, schicken Sie mir bitte die Angebote bis morgen."),
+            Segment(1, 4, 6, "Ja, das mache ich bis morgen.")]
+    sp = [Speaker(0, "Frau Albers"), Speaker(1, "Herr Brandt")]
+    an = M()
+    assert g.ProtocolGenerator(an).generate("T", 1795392000000, segs, sp, True).tasks
+    aus = M()
+    res = g.ProtocolGenerator(aus, tasks_on=False).generate("T", 1795392000000, segs, sp, True)
+    assert res.tasks == [] and len(aus.grammars) == 1 and '[]" tail' in aus.grammars[0]
+    wort = M()
+    assert g.ProtocolGenerator(wort, tasks_on=False).generate("T", 1795392000000, segs, sp, False).tasks == []
+    assert wort.grammars == []
+    kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ProtocolGenerator.kt").read_text("utf-8")
+    sw = (Path(__file__).resolve().parents[2] / "ios/Core/Sources/ProtokollCore/Generator.swift").read_text("utf-8")
+    assert 'grammar.replace("\\" tasks tail", "[]\\" tail")' in kt
+    assert 'replacingOccurrences(of: "\\" tasks tail", with: "[]\\" tail")' in sw
+
+
+def test_p49_aufgaben_aus_gilt_auch_am_hausserver(tmp_path):
+    """P2026-12-49: Das Handy schickt „Aufgaben erkennen: aus“ im Paket mit; der Hausserver übernimmt es."""
+    from pkpc import package
+    from pkpc.model import Meeting
+    m = Meeting(id="m1", title="T", created_at=1795392000000, audio_file="", status="RECORDED")
+    p = package.write(tmp_path / "a.protokoll", package.Package(m, detect_tasks=False), None)
+    assert package.read(p, tmp_path / "x.wav").detect_tasks is False
+    p2 = package.write(tmp_path / "b.protokoll", package.Package(m), None)
+    assert package.read(p2, tmp_path / "y.wav").detect_tasks is True

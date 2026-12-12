@@ -40,10 +40,12 @@ struct SettingsView: View {
                 ModelSection()
 
                 Section {
+                    Toggle("Aufgaben erkennen", isOn: $store.settings.detectTasks)
                     Toggle("Aufgaben über Besprechungen verfolgen", isOn: $store.settings.trackTasks)
+                        .disabled(!store.settings.detectTasks)
                     Toggle("Aufnahme nach der Auswertung behalten", isOn: $store.settings.keepAudio)
                 } header: { Text("Auswertung") } footer: {
-                    Text("Ohne gespeicherte Aufnahme bleibt nur der Text auf dem iPhone.")
+                    Text("Ohne „Aufgaben erkennen“ ist das Protokoll etwas schneller fertig, enthält dann aber keine Aufgabenliste. Ohne gespeicherte Aufnahme bleibt nur der Text auf dem iPhone.")
                 }
                 Section {
                     Toggle("Team-Postfach", isOn: Binding(get: { store.settings.teamInbox }, set: { v in

@@ -120,11 +120,11 @@ def admin(url, haus, path, body=None, key=None):
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
     c = http.client.HTTPSConnection(u.hostname, u.port, context=ctx, timeout=10)
-    k = urllib.parse.quote(key if key is not None else haus.cfg.data["adminKey"])
+    k = key if key is not None else haus.cfg.data["adminKey"]
     if body is None:
-        c.request("GET", f"{path}?t={k}")
+        c.request("GET", path, headers={"X-Admin-Key": k})
     else:
-        c.request("POST", f"{path}?t={k}", json.dumps(body), {"Content-Type": "application/json"})
+        c.request("POST", path, json.dumps(body), {"Content-Type": "application/json", "X-Admin-Key": k})
     r = c.getresponse()
     raw = r.read()
     c.close()

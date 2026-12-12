@@ -179,6 +179,41 @@ def server_set() -> catalog.ModelSet:
 
 # ------------------------------------------------------------------ Einstellungen und Geräte
 
+ADMIN_COOKIE = "pk_admin"
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
+def admin_session(admin_key: str) -> str:
+    """Sitzungswert für das Verwaltungs-Cookie: abgeleitet, nicht der Schlüssel selbst."""
+    return hmac.new(admin_key.encode(), b"pk-admin-session", hashlib.sha256).hexdigest()
+
+
+def _cookie(header: str, name: str) -> str:
+    for part in header.split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == name:
+            return v
+    return ""
+
+
+ADMIN_LOGIN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hausserver – Verwaltung</title>
+<style>body{font-family:system-ui,sans-serif;max-width:420px;margin:12vh auto;padding:0 16px;color:#1d1d1f}
+input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin-top:8px}
+button{background:#1f5d8c;color:#fff;border:0;border-radius:8px}#e{color:#b3261e}</style></head><body>
+<h1>Verwaltung des Hausservers</h1>
+<p>Bitte den Verwaltungsschlüssel eingeben. Er stand beim ersten Start in der Konsole und steht in der Datei
+hausserver.json (Eintrag „adminKey“).</p>
+<input id="k" type="password" autocomplete="current-password" placeholder="Verwaltungsschlüssel" autofocus>
+<button id="b">Anmelden</button><p id="e" role="alert"></p>
+<script>async function go(){const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({key:document.getElementById('k').value})});if(r.ok)location.reload();
+else document.getElementById('e').textContent='Schlüssel falsch.'}
+document.getElementById('b').onclick=go;document.getElementById('k').onkeydown=e=>{if(e.key==='Enter')go()};</script>
+</body></html>"""
+
+
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -191,6 +226,7 @@ class Config:
         self.lock = threading.Lock()
         self.data = {"name": socket.gethostname() or "Hausserver", "retentionHours": 24, "logRetentionDays": 30,
                      "adminKey": secrets.token_urlsafe(18), "devices": {}, "groups": {}}
+        self.fresh = not self.file.exists()     # erster Start: Verwaltungsadresse mit Schlüssel einmal anzeigen
         if self.file.exists():
             try:
                 self.data.update(json.loads(self.file.read_text("utf-8")))
@@ -1025,6 +1061,10 @@ def make_handler(haus: Haus):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            # P2026-12-44: keine Adresse an fremde Seiten weitergeben, nicht in fremde Seiten einbetten, nur eigene Inhalte
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", CSP)
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -1048,7 +1088,14 @@ def make_handler(haus: Haus):
 
         def _admin(self, q: dict) -> bool:
             key = (q.get("t") or [""])[0] or self.headers.get("X-Admin-Key", "")
-            return bool(key) and hmac.compare_digest(key, haus.cfg.data["adminKey"])
+            if key:
+                return hmac.compare_digest(key, haus.cfg.data["adminKey"])
+            c = _cookie(self.headers.get("Cookie", ""), ADMIN_COOKIE)
+            return bool(c) and hmac.compare_digest(c, admin_session(haus.cfg.data["adminKey"]))
+
+        def _admin_cookie(self) -> dict:
+            return {"Set-Cookie": f"{ADMIN_COOKIE}={admin_session(haus.cfg.data['adminKey'])}; Path=/; Secure; "
+                                  "HttpOnly; SameSite=Strict"}
 
         def _length(self) -> int:
             try:
@@ -1142,7 +1189,10 @@ def make_handler(haus: Haus):
                 return self._json(200, haus.info())
             if p == "/admin":
                 if not self._admin(q):
-                    return self._send(403, "Kein Zugriff".encode(), "text/plain; charset=utf-8")
+                    return self._send(200, ADMIN_LOGIN.encode(), "text/html; charset=utf-8")
+                if q.get("t"):
+                    # Schlüssel aus der Adresse (Browserverlauf) in ein Sitzungs-Cookie tauschen (P2026-12-44)
+                    return self._send(303, b"", "text/plain", {"Location": "/admin", **self._admin_cookie()})
                 return self._send(200, admin_page(haus).encode(), "text/html; charset=utf-8")
             if p == "/admin/state":
                 if not self._admin(q):
@@ -1235,6 +1285,12 @@ def make_handler(haus: Haus):
                     finally:
                         up.unlink(missing_ok=True)
                     return self._json(202, {"jobId": job.id, "protected": job.protected})
+                if p == "/admin/login":
+                    b = self._body_json()
+                    if not hmac.compare_digest(str(b.get("key") or "").strip(), haus.cfg.data["adminKey"]):
+                        time.sleep(1)                       # bremst Durchprobieren
+                        return self._err(403, "Schlüssel falsch")
+                    return self._send(200, b"{}", extra=self._admin_cookie())
                 if p.startswith("/admin/"):
                     if not self._admin(q):
                         return self._err(403, "Kein Zugriff")
@@ -1401,7 +1457,7 @@ Arbeitsspeicher des Servers.</p>{groups}
 {teams}
 {hausanbindung.admin_section(haus)}
 <section><h2>Geräte</h2><table><tr><th>Name</th><th>Zuletzt</th><th>Status</th><th></th></tr>{rows}</table></section>
-<script>const t=new URLSearchParams(location.search).get('t');
+<script>const t=new URLSearchParams(location.search).get('t')||'';
 async function act(a,b){{await fetch('/admin/'+a+'?t='+encodeURIComponent(t),{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
 let editing=false;setTimeout(function r(){{editing?setTimeout(r,15000):location.reload()}},15000)</script></body></html>"""
 
@@ -1588,7 +1644,10 @@ def main(argv: list[str] | None = None) -> int:
     serve(haus, a.host, a.port)
     print(f"\nProtokoll KI Hausserver läuft ({'nur Teambereich' if a.nur_team else s.label}).", flush=True)
     for u in haus.urls:
-        print(f"  Verwaltung: {u}/admin?t={haus.cfg.data['adminKey']}", flush=True)
+        # Schlüssel nur beim ersten Start in die Konsole (landet sonst bei jedem Start im Systemlogbuch, P2026-12-44)
+        print(f"  Verwaltung: {u}/admin" + (f"?t={haus.cfg.data['adminKey']}" if haus.cfg.fresh else ""), flush=True)
+    if not haus.cfg.fresh:
+        print(f"  Verwaltungsschlüssel: in {haus.cfg.file} (Eintrag adminKey)", flush=True)
     print(f"  Kopplungscode: {haus.pairing.current()} (10 min gültig, neuer Code auf der Verwaltungsseite)",
           flush=True)
     try:

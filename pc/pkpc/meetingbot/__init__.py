@@ -34,7 +34,7 @@ DEFAULTS = {"enabled": False, "name": "Protokoll KI (Mitschrift)",
             "notice": "Hinweis: Diese Besprechung wird von Protokoll KI für das Protokoll mitgeschrieben. Die "
                       "Verarbeitung erfolgt ausschließlich auf dem eigenen Server der Einrichtung. Wer nicht "
                       "einverstanden ist, sagt es bitte jetzt.",
-            "lobbyMin": 15, "silenceMin": 15, "maxHours": 4, "headless": True, "maxParallel": 2,
+            "noticeRequired": False, "lobbyMin": 15, "silenceMin": 15, "maxHours": 4, "headless": True, "maxParallel": 2,
             "profileDir": "", "calendar": {"enabled": False, "deviceId": "", "category": "Protokoll KI"}}
 STATUS_TEXT = {"geplant": "Geplant", "startet": "Startet", "beitreten": "Tritt bei", "warteraum": "Im Warteraum",
                "aufnahme": "Schreibt mit", "auswertung": "Wird ausgewertet", "fertig": "Übergeben",
@@ -68,6 +68,7 @@ class Session:
     job_id: str = ""
     meeting_id: str = ""
     ended_by: str = ""
+    notice_posted: bool | None = None
     calendar_key: str = ""
     stop: threading.Event = field(default_factory=threading.Event)
 
@@ -77,7 +78,7 @@ class Session:
              "title": self.title, "startAt": int(self.start_at * 1000), "status": self.status,
              "statusText": self.text or STATUS_TEXT.get(self.status, self.status), "error": self.error or None,
              "seconds": round(self.seconds), "jobId": self.job_id or None, "source": self.source,
-             "protected": self.protected}
+             "protected": self.protected, "noticePosted": self.notice_posted}
         if with_device:
             d["device"] = self.device
         return d
@@ -125,6 +126,8 @@ class Bots:
             c["name"] = n
         if "notice" in b:
             c["notice"] = str(b["notice"]).strip()[:500]
+        if "noticeRequired" in b:
+            c["noticeRequired"] = bool(b["noticeRequired"])
         for k, lo, hi in (("lobbyMin", 1, 60), ("silenceMin", 2, 120), ("maxHours", 1, 12), ("maxParallel", 1, 8)):
             if k in b:
                 c[k] = max(lo, min(hi, int(b[k])))
@@ -276,7 +279,8 @@ class Bots:
     def _options(self):
         from .browser import Options              # noqa: PLC0415
         c = self.cfg()
-        return Options(name=c["name"], notice=c["notice"], lobby_wait_sec=int(c["lobbyMin"]) * 60,
+        return Options(name=c["name"], notice=c["notice"], require_notice=bool(c.get("noticeRequired")),
+                       lobby_wait_sec=int(c["lobbyMin"]) * 60,
                        max_sec=int(c["maxHours"]) * 3600, silence_end_sec=int(c["silenceMin"]) * 60,
                        headless=bool(c["headless"]), profile_dir=c.get("profileDir") or "",
                        executable=os.environ.get("PK_BOT_CHROMIUM", ""))
@@ -296,11 +300,14 @@ class Bots:
             prof = platforms.profiles(Path(self.haus.root))[s.platform]
             res = run(s.platform, s.url, wav, self._options(), s.stop, status, prof, work)
             s.seconds, s.ended_by = res.seconds, res.ended_by
+            s.notice_posted = getattr(res, "notice_posted", None)
             if res.seconds < 5:
                 raise browser.JoinError("Keine verwertbare Aufnahme (kein Ton empfangen)")
             s.status, s.text = "auswertung", "Wird ausgewertet"
             self._submit(s, wav, res)
             s.status, s.text = "fertig", f"Übergeben ({round(res.seconds / 60)} min)"
+            if getattr(res, "notice_posted", None) is False:
+                s.text += " · Chat-Hinweis wurde nicht gesendet"
         except browser.BotStopped:
             s.status, s.text = "abgebrochen", "Vor Beginn gestoppt"
         except browser.JoinError as e:

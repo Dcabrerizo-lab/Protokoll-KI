@@ -147,15 +147,16 @@ fun teamApplyPatch(base: JSONObject?, patch: JSONObject, by: String, ts: Long): 
 
 /** Lokaler Stand eines Teams (gleiche Felder wie TeamState in team.py/Team.swift) */
 class TeamState {
-    var seq = 0
+    @Volatile var seq = 0
     // gleichzeitiges Lesen (Oberfläche) und Schreiben (Abgleich) erlaubt; geschrieben wird nur unter der Sperre in TeamRepository
     val records = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
     val seqs = java.util.concurrent.ConcurrentHashMap<String, Int>()
     val pending = java.util.concurrent.CopyOnWriteArrayList<Triple<String, JSONObject, Long>>()
-    var members: List<TeamMember> = emptyList()
-    var role = "edit"
-    val server = HashMap<String, JSONObject>()
-    var inbox: Boolean? = null
+    @Volatile var members: List<TeamMember> = emptyList()
+    @Volatile var role = "edit"
+    // auch beim Speichern gelesen, während der Abgleich schreibt (vorher HashMap → Absturz, P2026-12-33)
+    val server = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+    @Volatile var inbox: Boolean? = null
     val inboxAllowed get() = inbox != false
 
     fun toJson(): JSONObject {
@@ -188,7 +189,7 @@ class TeamState {
 }
 
 /** Abgleich eines Geräts mit dem Teambereich (gleicher Ablauf wie TeamSession in team.py) */
-class TeamSession(var membership: TeamMembership, val state: TeamState = TeamState(), private val transport: TeamTransport) {
+class TeamSession(@Volatile var membership: TeamMembership, val state: TeamState = TeamState(), private val transport: TeamTransport) {
     private val key = TeamCrypto.contentKey(TeamCrypto.parseTeamKey(membership.key) ?: ByteArray(32), membership.teamId)
     var clock: () -> Long = ::teamNowMs
 

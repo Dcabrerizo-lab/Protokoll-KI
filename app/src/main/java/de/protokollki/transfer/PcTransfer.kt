@@ -2,6 +2,7 @@ package de.protokollki.transfer
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import de.protokollki.audio.AudioCompressor
@@ -79,6 +80,65 @@ object PcTransfer {
 
     fun suggestedName(m: Meeting): String = sanitizeFileName(m.title) + PcPackage.EXT
 
+    /** Ergebnis von [backupAll]/[restoreAll]: geschafft, fehlgeschlagen (z. B. gerade in Arbeit). */
+    data class BulkResult(val ok: Int, val failed: Int)
+
+    /**
+     * Handywechsel (P2026-12-48): Die App ist von Cloud-Sicherung und Geräteumzug ausgeschlossen. Daher hier alle
+     * Besprechungen als einzelne .protokoll-Dateien (mit Aufnahme und Fotos) in einen gewählten Ordner schreiben.
+     */
+    suspend fun backupAll(context: Context, tree: Uri, onProgress: (Int, Int) -> Unit = { _, _ -> }): BulkResult =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val all = MeetingRepository.meetings.value.filter { !it.isBusy }
+            val skipped = MeetingRepository.meetings.value.size - all.size
+            val day = SimpleDateFormat("yyyy-MM-dd", Locale.GERMANY)
+            var ok = 0
+            var failed = skipped
+            all.forEachIndexed { i, m ->
+                onProgress(i, all.size)
+                val name = day.format(Date(m.createdAt)) + " " + sanitizeFileName(m.title).take(60) + " " +
+                    m.id.take(6) + PcPackage.EXT
+                val doc = runCatching { DocumentsContract.createDocument(resolver, dir, PcPackage.MIME, name) }.getOrNull()
+                val written = doc != null && runCatching {
+                    resolver.openOutputStream(doc, "w")!!.use { writeTo(it, m) }
+                }.onFailure { e ->
+                    Log.w("PcTransfer", "Sicherung ${m.id}", e)
+                    runCatching { DocumentsContract.deleteDocument(resolver, doc!!) }
+                }.isSuccess
+                if (written) ok++ else failed++
+            }
+            onProgress(all.size, all.size)
+            BulkResult(ok, failed)
+        }
+
+    /** Gegenstück zu [backupAll]: alle .protokoll-Dateien eines Ordners übernehmen (vorhandene werden ergänzt). */
+    suspend fun restoreAll(context: Context, tree: Uri, onProgress: (Int, Int) -> Unit = { _, _ -> }): BulkResult =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val files = mutableListOf<Uri>()
+            resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue
+                    if (name.endsWith(PcPackage.EXT, ignoreCase = true)) {
+                        files += DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
+                    }
+                }
+            }
+            var ok = 0
+            var failed = 0
+            files.forEachIndexed { i, f ->
+                onProgress(i, files.size)
+                if (runCatching { import(context, f) }.onFailure { Log.w("PcTransfer", "Wiederherstellen", it) }.isSuccess) ok++
+                else failed++
+            }
+            onProgress(files.size, files.size)
+            BulkResult(ok, failed)
+        }
+
     fun share(context: Context, file: File, m: Meeting) =
         Exporter.shareFile(context, file, PcPackage.MIME, m.title, "An PC senden")
 
@@ -93,7 +153,8 @@ object PcTransfer {
         } else emptyList()
         val info = PcPackage.infoJson(m, s.language, de.protokollki.engine.Vocabulary.terms(), s.organization, open,
             listOfNotNull(m.templateChoice.custom?.takeUnless { de.protokollki.engine.NoteDoc.isBuiltin(it.id) }), versions,
-            de.protokollki.data.FolderStore.get(m.folderId), s.branche.name, s.subareas.map { it.name }.sorted())
+            de.protokollki.data.FolderStore.get(m.folderId), s.branche.name, s.subareas.map { it.name }.sorted(),
+            s.detectTasks)
         // Fotos der Notizen mitnehmen (der PC zeigt sie an und exportiert sie)
         val photos = m.notes.mapNotNull { n ->
             val f = de.protokollki.data.MeetingNotes.imageFile(m.id, n)?.takeIf { it.exists() } ?: return@mapNotNull null
