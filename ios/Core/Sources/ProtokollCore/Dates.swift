@@ -111,7 +111,7 @@ public enum Dates {
 
     /// Zahl aus Ziffern beliebiger Schrift („15“, „١٥“): \\d des Musters trifft auch solche, Int() läse sie nicht
     /// (früher Absturz bei jedem App-Start, weil die Besprechung in der Warteschlange blieb).
-    static func num(_ s: String?) -> Int? {
+    static func digits(_ s: String?) -> Int? {
         guard let s, !s.isEmpty, s.count <= 9 else { return nil }
         var v = 0
         for c in s {
@@ -124,11 +124,11 @@ public enum Dates {
     public static func parse(_ raw: String, _ d: Day) -> Day? {
         let t = reWS.sub(rePunct.sub(raw.lowercased(), " "), " ").pstrip
         if t.isEmpty || t == "offen" { return nil }
-        if let m = reNumeric.search(t), let day = num(m.group(1)), let mon = num(m.group(2)) {
+        if let m = reNumeric.search(t), let day = digits(m.group(1)), let mon = digits(m.group(2)) {
             if (1...12).contains(mon), (1...31).contains(day) {
                 var y: Int
                 if let g3 = m.group(3) {
-                    y = num(g3) ?? yearFor(mon, day, d)
+                    y = digits(g3) ?? yearFor(mon, day, d)
                     if y < 100 { y += 2000 }
                 } else {
                     y = yearFor(mon, day, d)
@@ -136,9 +136,9 @@ public enum Dates {
                 return Day(y, mon, day)
             }
         }
-        if let m = reDayMonth.search(t), let day = num(m.group(1)) {
+        if let m = reDayMonth.search(t), let day = digits(m.group(1)) {
             let mon = month(m.group(2)!)
-            let y = m.group(3).flatMap { num($0) } ?? yearFor(mon, day, d)
+            let y = m.group(3).flatMap { digits($0) } ?? yearFor(mon, day, d)
             return Day(y, mon, day)
         }
         if let m = rePart.search(t) {

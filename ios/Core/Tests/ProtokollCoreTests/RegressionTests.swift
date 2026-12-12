@@ -8,10 +8,10 @@ final class RegressionTests: XCTestCase {
         let d = Dates.Day(2026, 12, 12)!
         XCTAssertEqual(Dates.resolve("\u{0661}\u{0665}.\u{0660}\u{0661}.", d), "Fr., 15.01.2027")
         XCTAssertEqual(Dates.resolve("15.01.", d), "Fr., 15.01.2027")
-        XCTAssertEqual(Dates.num("\u{0661}\u{0665}"), 15)
-        XCTAssertNil(Dates.num("1a"))
-        XCTAssertNil(Dates.num(""))
-        XCTAssertNil(Dates.num("12345678901234567890"))
+        XCTAssertEqual(Dates.digits("\u{0661}\u{0665}"), 15)
+        XCTAssertNil(Dates.digits("1a"))
+        XCTAssertNil(Dates.digits(""))
+        XCTAssertNil(Dates.digits("12345678901234567890"))
     }
 
     // P2026-12-17: App während der Aufnahme beendet – Tondatei galt als leer (Längen im Kopf standen auf 0)
