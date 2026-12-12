@@ -8,7 +8,8 @@ Laien in Pflege, Sozialer Arbeit, Praxis, Betriebsrat, Verein, Behörde – es d
 Diese Datei ist zugleich **Prüfliste** (jede Runde wiederholen) und **Protokoll** der letzten Runde.
 Neue Funde, die sich automatisieren lassen, wandern als Test in die CI (Spalte „Automatisch seit“).
 
-Letzte Runde: 05.12.2026, Branch `vertriebsreife` (von `integration` c10d4c9).
+Letzte Runde: 12.12.2026 (Abschlussprüfung mit unabhängigem Code-Check, Abschnitt 5); davor 05.12.2026, Branch
+`vertriebsreife` (von `integration` c10d4c9). Alle Tests und Regressionsfälle: [testbibliothek.md](testbibliothek.md).
 
 ## 1. Ablauf
 
@@ -134,3 +135,29 @@ Befunde der ersten Bilderrunde (Lauf 47507119753) und Behebung:
   Leerzeichen/Umlauten laufen im Windows-Job), Lizenzen im Programm (`legal_text`).
 - **Hausserver**: Fehlermeldungen der Verwaltungsseite deutsch und mit Handlungsanweisung, Kopplungscode falsch
   oder abgelaufen, Zertifikat, Platzhalter, `hausserver.yml` grün.
+
+## 5. Abschlussprüfung 12.12.2026 (Stand main a9e43ed)
+
+Neu geprüft, was bisher niemand geprüft hatte: **Angriffe und fremde Dateien** (präparierte `.protokoll`-Datei,
+Durchprobieren des Kopplungscodes, Skript in Vorlagennamen), **Datenreste** (Kopien vom Teilen, Logbuch, Notizen
+beim Schwärzen), **Abbruch mitten in der Arbeit** (Fehler in der Transkription, wartende Besprechung abbrechen,
+App während der Aufnahme beendet) und die **Gleichheit von Handy, PC und iPhone**.
+
+Behoben (mit Regressionstest, Liste in testbibliothek.md Abschnitt 4): P2026-12-01 bis -17. Zusätzlich:
+Anrede „Sie“ an fünf Stellen der PC-Oberfläche; Einführung der App sagt nicht mehr „100 % offline – verlassen nie
+das Gerät“ (stimmt mit Hausserver/Team nicht), sondern „Auswertung auf diesem Gerät … nichts ohne Ihr Zutun“.
+
+### Offen nach dieser Runde
+
+| Schwere | Befund | Vorschlag |
+|---|---|---|
+| A | Impressum, Datenschutz-Platzhalter, Support-Adresse (unverändert, Eigentümer) | vor Verkauf ausfüllen |
+| B | iPhone hat die Nachbearbeitung der Aufgaben der Android-App nicht (Zusagen aus dem Gespräch, Frist nur wenn im Gespräch genannt, „Person 2:“ am Anfang entfernen, Ein-Wort-Aufgaben verwerfen); der PC hat sie teilweise | `TranscriptRules.kt` nach Swift/Python übertragen, Parität über `parse.json` |
+| B | App-Sperre Android: ein offenes Bearbeiten-Blatt liegt über dem Sperrbild; Erinnerungen und Kachel zeigen Aufgabentext trotz Sperre | Blätter beim Sperren schließen; Benachrichtigungen bei Sperre ohne Inhalt |
+| B | Android: unlesbare `meeting.json` → Besprechung fehlt in der Liste, Ton bleibt liegen (Speichern jetzt mit fsync, daher unwahrscheinlicher) | aus vorhandener Tondatei wieder anlegen |
+| B | Sehr große PDF/Word-Importe laden ganz in den Speicher (jetzt Meldung statt Absturz) | Größe begrenzen |
+| C | Modelldateien ohne Prüfsumme (Android prüft „vorhanden“, iPhone „mindestens 85 % der Größe“); iPhone-Download beginnt nach App-Neustart von vorn | Größe/SHA-256 aus dem Katalog prüfen |
+| C | „Das Team“/„alle Beteiligten“ gilt nur in Android als „niemand Bestimmtes“ (Dubletten-Erkennung weicht ab) | Muster angleichen |
+| C | iPhone-Dateinamen ersetzen Sonderzeichen durch „-“ statt „_“ | `sanitize_file_name` übertragen |
+| C | Hausserver: `.protokoll`-Paket wird ohne Größengrenze entpackt | Grenze je Auftrag |
+| – | Nicht vertieft geprüft: `online.py`, `pdfa.py`, `connect/microsoft.py`, `meetingbot/browser.py`, Android `team/*`, `Transcriber.kt` | nächste Runde |

@@ -50,6 +50,7 @@ object Retention {
                     RetentionAction.MEETING -> {
                         deleteMeetingFiles(m)
                         MeetingRepository.delete(m.id)
+                        runCatching { de.protokollki.export.Exporter.clearExports(context) }
                         log.add(m.id, DeletionLog.WHAT_MEETING, retentionReason(s.meetingRetentionDays), now)
                         count++
                     }
@@ -96,6 +97,7 @@ object Retention {
         val m = MeetingRepository.get(id)
         if (m != null) deleteMeetingFiles(m)
         MeetingRepository.delete(id)
+        runCatching { de.protokollki.export.Exporter.clearExports(context) }
         log(context).add(id, DeletionLog.WHAT_MEETING, DeletionLog.REASON_MANUAL)
     }
 

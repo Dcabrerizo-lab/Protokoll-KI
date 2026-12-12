@@ -5,7 +5,15 @@ import ProtokollCore
 /// Erfundene Beispieldaten aus scripts/store/demo_data.py, echte Oberfläche der App.
 @MainActor
 enum DemoMode {
-    static var active: Bool { ProcessInfo.processInfo.arguments.contains("-pkdemo") }
+    /// Nur im Simulator bzw. in Testversionen: in der ausgelieferten App darf ein Startparameter weder die
+    /// Besprechungen löschen noch die App-Sperre umgehen.
+    static var active: Bool {
+        #if DEBUG || targetEnvironment(simulator)
+        return ProcessInfo.processInfo.arguments.contains("-pkdemo")
+        #else
+        return false
+        #endif
+    }
 
     static var screen: String {
         let a = ProcessInfo.processInfo.arguments

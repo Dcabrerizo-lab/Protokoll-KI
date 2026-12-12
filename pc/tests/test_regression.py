@@ -1,0 +1,232 @@
+"""Regressionstests: jeder Fall war einmal ein echter Fehler (Nummern siehe docs/testbibliothek.md).
+
+Neue Funde kommen hierher (oder in die gemeinsame Datei app/src/test/resources/regression_paritaet.json,
+wenn App und PC dieselbe Regel haben) – mit Prüfungsnummer im Namen, damit man den Anlass wiederfindet.
+"""
+import json
+import logging
+import os
+import stat
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from pkpc import audio as au, core, dates, export, hausserver, package, redact, templates
+from pkpc.model import Meeting, MeetingNote, meeting_from_json, valid_meeting_id
+
+GOLDEN = json.loads((Path(__file__).resolve().parents[2] / "app/src/test/resources/regression_paritaet.json")
+                    .read_text("utf-8"))
+
+
+# ------------------------------------------------------------------ P2026-12-01 Kopplungscode durchprobieren
+
+def test_p01_kopplung_sperrt_nach_fehlversuchen(monkeypatch):
+    now = [1_000_000.0]
+    monkeypatch.setattr(hausserver.time, "time", lambda: now[0])
+    p = hausserver.Pairing()
+    code = p.current()
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(hausserver.PAIR_MAX_FAILS):
+        assert p.check(wrong) == (False, "")
+    # gesperrt: auch der richtige (alte) Code gilt nicht, und es gibt keinen Code, der weiter gilt
+    assert p.check(code) == (False, "")
+    assert p.codes == {}
+    assert p.locked_until - now[0] == hausserver.PAIR_LOCK_MIN
+    # nach der Sperre zeigt die Verwaltung einen neuen Code, der gilt
+    now[0] += hausserver.PAIR_LOCK_MIN + 1
+    fresh = p.current()
+    assert p.check(fresh) == (True, "")
+
+
+def test_p01_sperre_waechst_und_endet_nach_erfolg(monkeypatch):
+    now = [2_000_000.0]
+    monkeypatch.setattr(hausserver.time, "time", lambda: now[0])
+    p = hausserver.Pairing()
+    locks = []
+    for _ in range(8):
+        p.current()
+        for _ in range(hausserver.PAIR_MAX_FAILS):
+            p.check("x")
+        locks.append(p.lock_sec)
+        now[0] = p.locked_until + 1
+    assert locks[:3] == [60, 120, 240] and max(locks) == hausserver.PAIR_LOCK_MAX
+    assert p.check(p.current()) == (True, "")
+    assert p.lock_sec == 0
+
+
+def test_p01_dauerraten_haelt_code_nicht_am_leben(monkeypatch):
+    """Früher erneuerte jeder 5. Fehlversuch die Codes: 40 Versuche in 60 Minuten, Code blieb gültig."""
+    now = [3_000_000.0]
+    monkeypatch.setattr(hausserver.time, "time", lambda: now[0])
+    p = hausserver.Pairing()
+    p.current()
+    for _ in range(40):
+        p.check("999999x")
+        now[0] += 90
+    assert p.codes == {}          # kein Code mehr im Umlauf, bis die Verwaltung einen neuen anzeigt
+
+
+# ------------------------------------------------------------------ P2026-12-02 Kennung als Pfad
+
+@pytest.mark.parametrize("mid", GOLDEN["kennungen"]["ungueltig"])
+def test_p02_ungueltige_kennung_wird_abgelehnt(mid):
+    assert not valid_meeting_id(mid)
+    with pytest.raises(ValueError):
+        meeting_from_json({"id": mid, "title": "t", "createdAt": 1, "audioFile": "", "status": "RECORDED"})
+
+
+@pytest.mark.parametrize("mid", GOLDEN["kennungen"]["gueltig"])
+def test_p02_gueltige_kennung(mid):
+    assert meeting_from_json({"id": mid, "title": "t", "createdAt": 1, "audioFile": "", "status": "RECORDED"}).id == mid
+
+
+def _lib(tmp_path):
+    return core.Library(tmp_path / "ablage")
+
+
+def test_p02_paket_mit_pfad_in_der_kennung_schreibt_nichts_nach_aussen(tmp_path):
+    lib = _lib(tmp_path)
+    wav = tmp_path / "a.wav"
+    au.write_wav(str(wav), np.zeros(32000, dtype=np.float32))
+    good = Meeting(id="m-1", title="T", created_at=1764590000000, audio_file="", status="RECORDED")
+    pkg = package.write(tmp_path / "x.protokoll", package.Package(good, created_by="android"), wav)
+    # Kennung nachträglich fälschen (wie eine präparierte Datei)
+    import zipfile
+    bad = tmp_path / "boese.protokoll"
+    with zipfile.ZipFile(pkg) as zin, zipfile.ZipFile(bad, "w") as zout:
+        for n in zin.namelist():
+            data = zin.read(n)
+            if n == "protokoll.json":
+                o = json.loads(data.decode("utf-8"))
+                o["meeting"]["id"] = "../../ausbruch"
+                data = json.dumps(o).encode("utf-8")
+            zout.writestr(n, data)
+    with pytest.raises(Exception):
+        core.import_file(lib, bad, "ALLGEMEIN")
+    assert not (tmp_path / "ausbruch").exists() and not (tmp_path.parent / "ausbruch").exists()
+    assert lib.list() == [] if hasattr(lib, "list") else True
+    # kein liegengebliebener Zwischenordner mit dem Audio der abgelehnten Datei
+    assert [p for p in lib.root.rglob("audio.wav")] == []
+
+
+# ------------------------------------------------------------------ P2026-12-03 Skript in Vorlagen (PC-Oberfläche)
+
+def test_p03_vorlage_aus_fremder_datei_ohne_html():
+    t = templates.from_json({"id": "u1", "name": "<img src=x onerror=alert(1)>\x07 Team",
+                             "description": "Zeile\x00 eins\n<script>"})
+    assert t is not None and "\x07" not in t.name and "\x00" not in t.description and "\n" not in t.description
+    assert templates.from_json({"id": "a'b\"><x", "name": "Team"}) is None
+
+
+def test_p03_oberflaeche_setzt_vorlagentexte_nie_roh_ein():
+    html = (Path(export.__file__).parent / "ui" / "index.html").read_text("utf-8")
+    for raw in ("${x.label}", "${x.description}", 'value="${x.id}"'):
+        assert raw not in html, f"{raw} ohne esc() in index.html"
+
+
+# ------------------------------------------------------------------ P2026-12-04 Schwärzen: Notizen
+
+def test_p04_notizen_und_fototext_werden_geschwaerzt(tmp_path):
+    c = GOLDEN["notizen"]
+    m = Meeting(id="n1", title="Fall", created_at=1, audio_file="", status="DONE", sensitive_terms=c["terms"],
+                notes=[MeetingNote(id=str(i), text=n["text"], ocr=n["ocr"], image=n.get("image"))
+                       for i, n in enumerate(c["notes"])])
+    r = redact.redact(m)
+    assert [[n.text, n.ocr] for n in r.notes] == c["expect"]
+    files = export.export_redacted(m, tmp_path)
+    text = Path(files["redacted-md"]).read_text("utf-8")
+    assert "Wagner" not in text and "0171" not in text and "1950" not in text
+
+
+@pytest.mark.parametrize("case", GOLDEN["schwaerzen"], ids=lambda c: c["name"])
+def test_p07_p08_schwaerzen_eszett_und_fremde_grossbuchstaben(case):
+    assert redact.RedactionPlan.build(case["terms"], []).apply(case["text"]) == case["expect"]
+
+
+# ------------------------------------------------------------------ P2026-12-05 Löschfrist und importierte Aufnahme
+
+def test_p05_alte_aufnahme_wird_nach_import_nicht_sofort_geloescht(tmp_path):
+    lib = _lib(tmp_path)
+    wav = tmp_path / "Sitzung_Mai.wav"
+    au.write_wav(str(wav), (np.random.default_rng(1).standard_normal(48000) * 0.1).astype(np.float32))
+    old = time.time() - 200 * 86400
+    os.utime(wav, (old, old))
+    m, _ = core.import_file(lib, wav, "ALLGEMEIN")
+    now_ms = int(time.time() * 1000)
+    assert m.created_at < now_ms - 199 * 86400_000          # Datum der Sitzung bleibt das der Datei
+    assert core.retention_start(m) >= now_ms - 60_000       # die Frist zählt ab dem Import
+    assert not core.is_expired(core.retention_start(m), now_ms, 90)
+    assert core.is_expired(core.retention_start(m), now_ms + 91 * 86400_000, 90)
+
+
+# ------------------------------------------------------------------ P2026-12-06 Logbuch ohne Inhalte
+
+def test_p06_logbuch_nennt_keine_namen_und_saetze():
+    src = Path(core.__file__).read_text("utf-8")
+    assert 'log.info("Namen vereinheitlicht %s: %s"' not in src
+    assert 'log.info("Fachbegriffe: „%s“' not in src
+
+
+# ------------------------------------------------------------------ P2026-12-10 erneut geschickte Besprechung
+
+def test_p10_erneut_eingereiht_waehrend_sie_laeuft(tmp_path, monkeypatch):
+    import threading
+    lib = _lib(tmp_path)
+    m = lib.create("T", status="RECORDED")
+    started, release, runs = threading.Event(), threading.Event(), []
+
+    def fake_run(self, mid, summary_only):
+        runs.append(mid)
+        started.set()
+        release.wait(5)
+
+    monkeypatch.setattr(core.Processor, "_run", fake_run)
+    proc = core.Processor(lib, core.SettingsStore(tmp_path / "s.json"), tmp_path / "docs")
+    proc.enqueue(m.id)
+    assert started.wait(5)
+    proc.enqueue(m.id)             # dasselbe Gerät schickt erneut, der alte Lauf endet gerade erst
+    release.set()
+    deadline = time.time() + 5
+    while len(runs) < 2 and time.time() < deadline:
+        time.sleep(0.02)
+    assert runs == [m.id, m.id]
+
+
+# ------------------------------------------------------------------ P2026-12-09 Export bei ungewöhnlichem Text
+
+@pytest.mark.parametrize("case", GOLDEN["dateinamen"], ids=lambda c: c["name"])
+def test_p09_dateiname_passt_in_255_bytes(case):
+    name = export.sanitize_file_name(case["title"])
+    assert name and len(name.encode("utf-8")) <= case["maxBytes"]
+
+
+def test_p09_steuerzeichen_verhindern_word_nicht(tmp_path):
+    m = Meeting(id="c1", title="Team\x0bsitzung\x01", created_at=1764590000000, audio_file="", status="DONE")
+    blocks = export.build_blocks(m)
+    assert all("\x0b" not in b.text and "\x01" not in b.text for b in blocks)
+    assert export.write_docx(blocks, tmp_path / "x.docx").stat().st_size > 0
+
+
+def test_p11_riesige_frist_bricht_nicht_ab():
+    assert dates.resolve("in 4000000 Tagen", date(2026, 12, 12)) == "in 4000000 Tagen"
+    assert dates.parse("in 3 Tagen", date(2026, 12, 12)) == date(2026, 12, 15)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Dateirechte nur unter Linux/macOS")
+def test_p12_zugangsdatei_nur_fuer_eigenen_benutzer(tmp_path, monkeypatch):
+    from pkpc import server
+    monkeypatch.setattr(server, "app_data", lambda: tmp_path)
+
+    class _App:
+        token = "geheim"
+    monkeypatch.setattr(server, "make_handler", lambda app: __import__("http.server").server.BaseHTTPRequestHandler)
+    srv = server.serve(_App(), 0)
+    try:
+        assert stat.S_IMODE((tmp_path / "instance.json").stat().st_mode) == 0o600
+    finally:
+        srv.shutdown()
+        srv.server_close()

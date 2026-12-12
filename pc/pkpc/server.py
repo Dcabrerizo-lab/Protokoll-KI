@@ -939,5 +939,12 @@ def serve(app: App, port: int = 0) -> ThreadingHTTPServer:
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     inst = app_data() / "instance.json"
-    inst.write_text(json.dumps({"port": srv.server_address[1], "token": app.token, "pid": os.getpid()}))
+    # enthält das Zugangs-Token der Oberfläche: nur für den eigenen Benutzer lesbar anlegen
+    fd = os.open(inst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps({"port": srv.server_address[1], "token": app.token, "pid": os.getpid()}))
+    try:
+        os.chmod(inst, 0o600)
+    except OSError:
+        pass
     return srv

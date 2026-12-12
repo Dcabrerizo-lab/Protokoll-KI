@@ -34,6 +34,7 @@ final class Recorder: ObservableObject {
         try startEngine()
         isRecording = true
         isPaused = false
+        userPaused = false
         seconds = 0
         // Anruf, Siri, Wecker: pausieren und danach von selbst weiter aufnehmen (das System hält die Audio-Engine dabei an)
         observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil,
@@ -42,7 +43,7 @@ final class Recorder: ObservableObject {
                   let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
             Task { @MainActor in
                 guard let self, self.isRecording else { return }
-                if type == .began { self.pause(); self.interrupted = true } else { self.restartAfterChange() }
+                if type == .began { self.isPaused = true; self.level = 0; self.interrupted = true } else { self.restartAfterChange() }
             }
         })
         // Kopfhörer oder Bluetooth-Mikrofon an/ab: neues Eingangsformat, Engine neu verdrahten
@@ -56,6 +57,8 @@ final class Recorder: ObservableObject {
     }
 
     private var interrupted = false
+    /// Von Hand pausiert (vertraulicher Teil): bleibt pausiert, auch wenn ein Anruf endet oder Kopfhörer verbunden werden
+    private var userPaused = false
 
     private func startEngine() throws {
         let input = engine.inputNode
@@ -77,7 +80,7 @@ final class Recorder: ObservableObject {
             try startEngine()
             interrupted = false
             error = nil
-            isPaused = false
+            isPaused = Recorder.pausedAfterRestart(userPaused: userPaused)
         } catch {
             isPaused = true
             self.error = "Die Aufnahme ist unterbrochen. Bitte auf Fortsetzen tippen."
@@ -112,9 +115,13 @@ final class Recorder: ObservableObject {
         }
     }
 
-    func pause() { isPaused = true; level = 0 }
+    /// Nach Unterbrechung/Gerätewechsel läuft die Aufnahme nur weiter, wenn nicht von Hand pausiert wurde
+    nonisolated static func pausedAfterRestart(userPaused: Bool) -> Bool { userPaused }
+
+    func pause() { userPaused = true; isPaused = true; level = 0 }
     func resume() {
         guard isRecording else { return }
+        userPaused = false
         if interrupted || !engine.isRunning { restartAfterChange() } else { isPaused = false }
     }
 
@@ -125,6 +132,7 @@ final class Recorder: ObservableObject {
         converter = nil
         isRecording = false
         isPaused = false
+        userPaused = false
         interrupted = false
         level = 0
         observers.forEach { NotificationCenter.default.removeObserver($0) }

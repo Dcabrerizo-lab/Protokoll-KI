@@ -364,8 +364,11 @@ fun meetingFromJson(o: JSONObject): Meeting {
     val tasks = o.optJSONArray("tasks") ?: JSONArray()
     var status = runCatching { MeetingStatus.valueOf(o.optString("status")) }
         .getOrDefault(MeetingStatus.RECORDED)
+    val id = o.getString("id")
+    // Die Kennung ist der Ordnername: ".." aus einer fremden Datei schriebe/löschte außerhalb der Ablage
+    require(validMeetingId(id)) { "Ungültige Kennung der Besprechung" }
     return Meeting(
-        id = o.getString("id"),
+        id = id,
         title = o.optString("title"),
         createdAt = o.optLong("createdAt"),
         durationSec = o.optDouble("durationSec", 0.0).toFloat(),
@@ -639,3 +642,8 @@ fun notesFromJson(a: JSONArray?): List<MeetingNote> {
 /** Erlaubte Bildnamen: "notes/<name>.jpg|png" ohne Pfadanteile. */
 fun safeNoteImage(name: String?): Boolean =
     name != null && Regex("notes/[A-Za-z0-9._-]{1,80}\\.(jpg|jpeg|png)").matches(name) && !name.contains("..")
+
+private val MEETING_ID = Regex("[A-Za-z0-9_-]{1,64}")
+
+/** Kennung taugt als Ordnername (Buchstaben, Ziffern, - und _; keine Pfadanteile), wie valid_meeting_id am PC. */
+fun validMeetingId(id: String?): Boolean = id != null && MEETING_ID.matches(id)

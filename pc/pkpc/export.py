@@ -73,6 +73,9 @@ def sanitize_file_name(title: str) -> str:
     # unter Windows reservierte Namen (CON, NUL, COM1 …) lassen sich dort nicht speichern
     if c.split(".")[0].upper() in _WINDOWS_RESERVED:
         c += "_"
+    # Dateisysteme begrenzen auf 255 Bytes (nicht Zeichen): 80 Emojis wären 320 Bytes; Platz für Endung/Zusatz
+    while len(c.encode("utf-8")) > 180:
+        c = c[:-1].rstrip(". ")
     return c or "Protokoll"
 
 
@@ -160,6 +163,21 @@ def build_blocks(m: Meeting, organization: str = "", custom=None, note: str = ""
     if vermerke:                        # Einwilligung und Freigabe am Ende, vor dem Hinweis zur KI
         at = len(blocks) - 1 if blocks and blocks[-1].kind == "note" else len(blocks)
         blocks[at:at] = vermerke
+    return _printable(blocks)
+
+
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _printable(blocks: list[Block]) -> list[Block]:
+    """Steuerzeichen aus allen Texten entfernen: Word (XML) lehnt sie ab, dann entstünde gar keine Datei."""
+    def c(t):
+        return _CONTROL.sub(" ", t) if isinstance(t, str) else t
+    for bl in blocks:
+        bl.text, bl.label = c(bl.text), c(bl.label)
+        bl.header = [c(h) for h in bl.header]
+        bl.rows = [[c(x) for x in r] for r in bl.rows]
+        bl.lines = [(c(a), c(b)) for a, b in bl.lines]
     return blocks
 
 
