@@ -255,6 +255,8 @@ object ModelManager {
                 if (DiskSpace.isDiskFull(e)) throw DiskFullException()   // Archiv wäre noch größer
                 return false
             }
+            // abgeschnitten oder verändert (P2026-12-38): verwerfen, dann das Archiv laden
+            if (!ModelCatalog.sha256Ok(name, tmp)) { tmp.delete(); return false }
             if (!tmp.renameTo(dest)) return false
         }
         return f.direct.all { File(dir, it).let { d -> d.exists() && d.length() > 0 } }
@@ -287,6 +289,10 @@ object ModelManager {
                 val dest = wanted[entry.name.removePrefix("./")] ?: continue
                 val tmp = File(dir, "$dest.tmp")
                 FileOutputStream(tmp).use { tar.copyTo(it, 1 shl 16) }
+                if (!ModelCatalog.sha256Ok(dest, tmp)) {
+                    tmp.delete()
+                    throw IllegalStateException("Modelldatei beschädigt (Prüfsumme). Bitte erneut laden.")
+                }
                 tmp.renameTo(File(dir, dest))
                 if (++found == wanted.size) break
             }

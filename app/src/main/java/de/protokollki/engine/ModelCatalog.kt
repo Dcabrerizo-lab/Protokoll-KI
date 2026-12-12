@@ -43,6 +43,39 @@ object ModelCatalog {
     const val MIRROR = "https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1"
 
     /**
+     * SHA-256 der Modelldateien (gleich im Spiegel und in den sherpa-Archiven; Quelle: GitHub-Release models-v1).
+     * Gleiche Tabelle wie pkpc/catalog.py SHA256 (P2026-12-38).
+     */
+    val SHA256: Map<String, String> = mapOf(
+        "base-decoder.int8.onnx" to "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d",
+        "base-encoder.int8.onnx" to "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
+        "base-tokens.txt" to "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+        "parakeet-decoder.int8.onnx" to "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+        "parakeet-encoder.int8.onnx" to "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
+        "parakeet-joiner.int8.onnx" to "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+        "parakeet-tokens.txt" to "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+        "pyannote-segmentation-3-0.int8.onnx" to "d582f4b4c6b48205de7e0643c57df0df5615a3c176189be3fc461e9d18827b5d",
+        "pyannote-segmentation-3-0.onnx" to "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+        "small-decoder.int8.onnx" to "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee",
+        "small-encoder.int8.onnx" to "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9",
+        "small-tokens.txt" to "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+        "turbo-decoder.int8.onnx" to "20accd02388482eb3a46bd615631adfdc85e1eb2c7db9ea3f02a40ffe6b81547",
+        "turbo-encoder.int8.onnx" to "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
+        "turbo-tokens.txt" to "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+    )
+
+    /** true, wenn keine Prüfsumme bekannt ist oder sie stimmt */
+    fun sha256Ok(name: String, file: java.io.File): Boolean {
+        val want = SHA256[name] ?: return true
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { inp ->
+            val buf = ByteArray(1 shl 16)
+            while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) } == want
+    }
+
+    /**
      * Sprechererkennung: volle Genauigkeit (fp32) statt int8. Die int8-Fassung fand bei Nachhall und
      * Fernmikrofon oft gar keine Sprache (alles bei einem Sprecher); auf 18 Testszenarien sank der
      * Zuordnungsfehler mit fp32 + CAM++ von 23 % auf 6 %, Sprecherzahl 17/18 statt 7/18 exakt.

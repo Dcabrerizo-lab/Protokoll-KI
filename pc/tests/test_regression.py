@@ -283,3 +283,16 @@ def test_p31_mir_in_aufgabe_aus_bitte(case):
 def test_p32_echte_saetze_sind_kein_untertitel_muell(case):
     from pkpc.transcribe import is_hallucination
     assert is_hallucination(case["text"], case["n"]) == case["out"]
+
+
+def test_p38_pruefsummen_gleich_wie_app_und_wirksam(tmp_path):
+    """P2026-12-38: Modelldateien ohne Prüfsumme – abgeschnittene/veränderte Downloads fielen erst beim Laden auf."""
+    import re
+    from pkpc import catalog
+    kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ModelCatalog.kt").read_text("utf-8")
+    assert dict(re.findall(r'"([^"]+)" to "([0-9a-f]{64})"', kt)) == catalog.SHA256
+    assert all(f.name in catalog.SHA256 for f in catalog.whisper_files("parakeet"))
+    p = tmp_path / "x"
+    p.write_bytes(b"kaputt")
+    assert not catalog.sha256_ok("parakeet-tokens.txt", p)
+    assert catalog.sha256_ok("unbekannt.gguf", p)
