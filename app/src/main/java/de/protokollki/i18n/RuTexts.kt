@@ -987,7 +987,7 @@ internal object RuTexts {
         "Frist" to "Срок",
         "Stand" to "Статус",
         "Stand offener Aufgaben aus früheren Besprechungen" to "Статус открытых задач с прошлых встреч",
-        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf dem Gerät verarbeitet." to "Создано в Protokoll KI (с помощью ИИ, проверьте перед передачей) – обработано полностью офлайн на устройстве.",
+        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet." to "Создано в Protokoll KI (с помощью ИИ, проверьте перед передачей) – обработано без облачных сервисов.",
         "Datum" to "Дата",
         "Uhrzeit" to "Время",
         "Dauer" to "Длительность",

@@ -987,7 +987,7 @@ internal object PlTexts {
         "Frist" to "Termin",
         "Stand" to "Status",
         "Stand offener Aufgaben aus früheren Besprechungen" to "Stan otwartych zadań z wcześniejszych spotkań",
-        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf dem Gerät verarbeitet." to "Utworzono w Protokoll KI (wspomagane przez AI, sprawdź przed przekazaniem dalej) – przetworzono w pełni offline na urządzeniu.",
+        "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet." to "Utworzono w Protokoll KI (wspomagane przez AI, przed przekazaniem prosimy sprawdzić) – przetworzono bez usług chmurowych.",
         "Datum" to "Data",
         "Uhrzeit" to "Godzina",
         "Dauer" to "Czas trwania",

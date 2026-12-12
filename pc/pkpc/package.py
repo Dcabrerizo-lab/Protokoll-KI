@@ -90,19 +90,58 @@ def templates_of(path: str | Path) -> list[tpl.CustomTemplate]:
         return []
 
 
+DAMAGED = "Die Datei ist beschädigt und wurde nicht übernommen."
+
+
+def _parse(info) -> Package:
+    """Inhalt von protokoll.json; fremde oder kaputte Felder → ValueError mit verständlicher Meldung (Zufallstest
+    test_fuzz.py: Listen statt Zahlen, null statt Objekt … führten zu TypeError/AttributeError und Resten)."""
+    if not isinstance(info, dict) or not isinstance(info.get("meeting"), dict):
+        raise ValueError(DAMAGED)
+    if info.get("format") != FORMAT:
+        raise ValueError("Keine Datei von Protokoll KI.")
+    try:
+        if int(info.get("version", 1)) > 1:
+            raise ValueError("Diese Datei stammt aus einer neueren Version. Bitte Protokoll KI aktualisieren.")
+        m = meeting_from_json(info["meeting"])
+        s = info.get("settings") if isinstance(info.get("settings"), dict) else {}
+
+        def strs(v) -> list[str]:
+            return [str(x) for x in v if isinstance(x, (str, int, float))] if isinstance(v, list) else []
+        return Package(m, str(s.get("language") or "de"), strs(s.get("vocabulary")),
+                       str(s.get("organization") or ""),
+                       [t for t in info.get("openTasks") or [] if isinstance(t, dict)]
+                       if isinstance(info.get("openTasks"), list) else [],
+                       str(info.get("createdBy") or ""),
+                       tpl.list_from_json(info["templates"]) if isinstance(info.get("templates"), list) else [],
+                       [v for v in s.get("versions") or [] if isinstance(v, dict)]
+                       if isinstance(s.get("versions"), list) else [],
+                       bool(info["meeting"].get("keep")),
+                       info["folder"] if isinstance(info.get("folder"), dict) else None,
+                       str(s.get("branche") or ""), strs(s.get("subareas")))
+    except ValueError as e:
+        if str(e) in (DAMAGED, "Diese Datei stammt aus einer neueren Version. Bitte Protokoll KI aktualisieren.",
+                      "Ungültige Kennung der Besprechung"):
+            raise
+        raise ValueError(DAMAGED) from e
+    except (TypeError, AttributeError, KeyError, OverflowError) as e:
+        raise ValueError(DAMAGED) from e
+
+
 def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = None) -> Package:
     """Liest das Paket; audio.wav wird (falls vorhanden) nach audio_target entpackt.
 
     Fotos der Notizen landen in photo_dir (Standard: Ordner von audio_target) unter notes/.
+    Der Inhalt wird vollständig geprüft, bevor etwas entpackt wird (keine Reste bei kaputter Datei).
     """
     with zipfile.ZipFile(path) as z:
         check_sizes(z)
-        info = json.loads(z.read("protokoll.json").decode("utf-8"))
-        if info.get("format") != FORMAT:
-            raise ValueError("Keine Datei von Protokoll KI.")
-        if int(info.get("version", 1)) > 1:
-            raise ValueError("Diese Datei stammt aus einer neueren Version. Bitte Protokoll KI aktualisieren.")
-        m = meeting_from_json(info["meeting"])
+        try:
+            info = json.loads(z.read("protokoll.json").decode("utf-8"))
+        except (KeyError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise ValueError(DAMAGED) from e
+        pkg = _parse(info)
+        m = pkg.meeting
         names = z.namelist()
         photos = photo_dir if photo_dir is not None else (audio_target.parent if audio_target is not None else None)
         if photos is not None:
@@ -127,14 +166,7 @@ def read(path: str | Path, audio_target: Path | None, photo_dir: Path | None = N
             finally:
                 tmp.unlink(missing_ok=True)
             m.audio_file = str(audio_target)
-        s = info.get("settings") or {}
-        return Package(m, str(s.get("language") or "de"), [str(v) for v in s.get("vocabulary") or []],
-                       str(s.get("organization") or ""), list(info.get("openTasks") or []),
-                       str(info.get("createdBy") or ""), tpl.list_from_json(info.get("templates") or []),
-                       [v for v in s.get("versions") or [] if isinstance(v, dict)],
-                       bool(info["meeting"].get("keep")),
-                       info["folder"] if isinstance(info.get("folder"), dict) else None,
-                       str(s.get("branche") or ""), [str(v) for v in s.get("subareas") or []])
+        return pkg
 
 
 def _copy(src, out) -> None:

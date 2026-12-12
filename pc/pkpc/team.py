@@ -490,6 +490,9 @@ def handle(teams: Teams, method: str, path: str, query: dict, headers, body: Cal
         return 404, {"error": "Unbekannt"}
     except TeamError as e:
         return e.code, {"error": e.msg, **e.extra}
+    except (ValueError, TypeError, KeyError, AttributeError):
+        # fremde Feldtypen („base“: Liste …) → 400 statt „Interner Fehler“ (Zufallstest test_fuzz.py)
+        return 400, {"error": "Ungültige Anfrage"}
 
 
 # ------------------------------------------------------------------ Gerät: Abgleich (PC, Tests; Vorlage für App/iPhone)

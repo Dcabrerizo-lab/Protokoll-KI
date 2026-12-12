@@ -48,7 +48,7 @@ BEGRIFFE = {  # überholt → einheitlich
     "Smartphone": "Handy",
     "Zusammenfassung erstellen": "Protokoll erstellen",
 }
-WERBUNG = re.compile(r"100\s?%\s?offline|verlassen nie|nie das Gerät|kein Abo", re.I)
+WERBUNG = re.compile(r"100\s?%\s?offline|verlassen nie|nie das Gerät|kein Abo|offline auf (?:dem|diesem) Gerät verarbeitet", re.I)
 
 
 def pruefe_texte() -> list[str]:

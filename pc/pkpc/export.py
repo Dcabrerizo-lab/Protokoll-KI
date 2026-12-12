@@ -11,7 +11,7 @@ from .kalender import write_tasks_csv
 from .model import PROTOCOL_MODES, Meeting, Summary, Topic, template_of
 from .paths import resource
 
-FOOTER_NOTE = "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – vollständig offline auf diesem Gerät verarbeitet."
+FOOTER_NOTE = "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen) – ohne Cloud-Dienste verarbeitet."
 SIGNATURE_LINE = "______________________________"
 SIGNATURE_PLACE_DATE = "Ort, Datum"
 MINUTE_TAKER_ROLE = "Protokollführung"

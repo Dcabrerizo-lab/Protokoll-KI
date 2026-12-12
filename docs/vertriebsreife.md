@@ -8,7 +8,7 @@ Laien in Pflege, Sozialer Arbeit, Praxis, Betriebsrat, Verein, Behörde – es d
 Diese Datei ist zugleich **Prüfliste** (jede Runde wiederholen) und **Protokoll** der letzten Runde.
 Neue Funde, die sich automatisieren lassen, wandern als Test in die CI (Spalte „Automatisch seit“). Was
 schon automatisch läuft und was Urteil bleibt: [testbibliothek.md](testbibliothek.md) Abschnitt 5
-(`scripts/tests/vertriebsreife_check.py`, läuft in `build.yml`).
+(`scripts/tests/vertriebsreife_check.py`, läuft in `schnell.yml`).
 
 Letzte Runde: 12.12.2026 (Abschlussprüfung mit unabhängigem Code-Check, Abschnitt 5); davor 05.12.2026, Branch
 `vertriebsreife` (von `integration` c10d4c9). Alle Tests und Regressionsfälle: [testbibliothek.md](testbibliothek.md).
