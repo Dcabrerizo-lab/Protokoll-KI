@@ -43,6 +43,6 @@ class ParticipantsTest {
         assertEquals("Wer ist dabei?", participantsPillLabel(emptyList()))
         assertEquals("Dabei: Anna", participantsPillLabel(listOf("Anna")))
         assertEquals("Dabei: Anna, Jonas", participantsPillLabel(listOf("Anna", "Jonas")))
-        assertEquals("Dabei: Anna, Jonas und 2 weitere", participantsPillLabel(listOf("Anna", "Jonas", "Mia", "Tom")))
+        assertEquals("Dabei: 4 Personen", participantsPillLabel(listOf("Anna", "Jonas", "Mia", "Tom")))
     }
 }

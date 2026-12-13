@@ -522,7 +522,7 @@ fun NoteHomeEntry(onNote: () -> Unit, onFolders: () -> Unit, modifier: Modifier 
                 Column(Modifier.weight(1f)) {
                     Text(tr("Notiz einsprechen"), style = MaterialTheme.typography.titleMedium, color = cs.onSurface,
                         fontWeight = FontWeight.SemiBold, maxLines = if (big) 3 else 1, overflow = TextOverflow.Ellipsis)
-                    Text(tr("Kurzer Vermerk ohne Besprechung: was beobachtet, getan oder abgesprochen wurde."),
+                    Text(tr("Kurzer Vermerk ohne Besprechung"),
                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                         maxLines = if (big) 6 else 2, overflow = TextOverflow.Ellipsis)
                 }

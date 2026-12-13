@@ -91,7 +91,8 @@ internal fun participantsPillLabel(participants: List<String>): String = when (p
     0 -> tr("Wer ist dabei?")
     1 -> trf("Dabei: {0}", participants[0])
     2 -> trf("Dabei: {0}", participants.joinToString(", "))
-    else -> trf("Dabei: {0} und {1} weitere", participants.take(2).joinToString(", "), participants.size - 2)
+    // ab drei Namen nur die Zahl: vorher „Dabei: Anna Berger, Jonas Keller und 1 weite…“ abgeschnitten
+    else -> trf("Dabei: {0} Personen", participants.size)
 }
 
 /**
