@@ -1,6 +1,9 @@
 package de.protokollki.ui.screens
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 import androidx.compose.ui.semantics.Role
 
@@ -901,14 +904,14 @@ private fun BottomDock(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 20.dp + side, end = 20.dp + side, bottom = 12.dp)
-            .height(104.dp),
+            .height(112.dp),
     ) {
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(72.dp),
-            shape = RoundedCornerShape(36.dp),
+                .height(80.dp),
+            shape = RoundedCornerShape(40.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 3.dp,
             shadowElevation = 6.dp,
@@ -918,7 +921,23 @@ private fun BottomDock(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DockAction(Icons.Filled.UploadFile, tr("Importieren"), onImport, Modifier.weight(1f))
-                Spacer(Modifier.width(96.dp))
+                // M2 (Laienprüfung 13.12.): der Hauptknopf trägt eine Beschriftung, damit klar ist, dass hier die Besprechung
+                // aufgenommen wird (oben steht nur die Notiz)
+                Box(Modifier.width(96.dp).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                    val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(0.5f)
+                    val cap = fs.coerceAtMost(1.3f) / fs
+                    val base = MaterialTheme.typography.labelMedium
+                    Text(
+                        if (recordingActive) tr("Aufnahme läuft") else tr("Aufnehmen"),
+                        style = base.copy(fontSize = base.fontSize * cap, lineHeight = base.lineHeight * cap),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (recordingActive) RecordRed else MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.padding(bottom = 8.dp).clearAndSetSemantics { },
+                    )
+                }
                 DockAction(Icons.Filled.Tune, tr("Einstellungen"), onSettings, Modifier.weight(1f))
             }
         }

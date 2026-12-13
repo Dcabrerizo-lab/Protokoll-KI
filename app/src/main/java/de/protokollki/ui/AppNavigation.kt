@@ -123,7 +123,9 @@ fun AppNavigation(
     val scope = rememberCoroutineScope()
 
     val startDestination = remember {
-        if (!AppSettings.state.value.onboardingDone || !ModelManager.state.value.installed) {
+        // M1 (Laienprüfung 13.12.): Einführung nur einmal. Fehlen die Modelle noch (Download läuft oder „Später einrichten“),
+        // öffnet die App die Startseite mit Download-Hinweis statt wieder alle Einführungsseiten.
+        if (!AppSettings.state.value.onboardingDone) {
             Routes.ONBOARDING
         } else {
             Routes.HOME

@@ -419,6 +419,9 @@ private fun ModelStep(onFinished: () -> Unit) {
     ) { _ -> DownloadService.start(context) }
 
     val startDownload: () -> Unit = {
+        // M1: Wer den Download gestartet hat, soll beim nächsten Öffnen nicht wieder die Einführung sehen
+        // (die App sagt ausdrücklich, dass man sie währenddessen verlassen darf). Fertig geladen → Startseite.
+        AppSettings.update { it.copy(onboardingDone = true) }
         if (Build.VERSION.SDK_INT >= 33 &&
             !hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
         ) {
@@ -510,10 +513,10 @@ private fun ModelStep(onFinished: () -> Unit) {
             }
         } else {
             TextButton(
-                onClick = onFinished,
+                onClick = finish,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(tr("Später einrichten"))
+                Text(if (ms.downloading) tr("Zur App (Download läuft weiter)") else tr("Später einrichten"))
             }
         }
         Spacer(Modifier.height(24.dp))

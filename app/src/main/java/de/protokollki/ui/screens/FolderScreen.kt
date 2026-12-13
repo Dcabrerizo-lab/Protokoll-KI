@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardVoice
@@ -506,21 +507,23 @@ fun NoteHomeEntry(onNote: () -> Unit, onFolders: () -> Unit, modifier: Modifier 
     Surface(
         onClick = onNote,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-        color = cs.primaryContainer,
+        // M2 (Laienprüfung 13.12.): dezenter als der Aufnahme-Knopf und mit anderem Symbol, damit niemand eine
+        // Besprechung versehentlich als Notiz startet
+        color = cs.surfaceContainerLow,
         modifier = modifier.fillMaxWidth().testTag("homeNote"),
     ) {
         Column(Modifier.padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primary),
+                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.secondaryContainer),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.KeyboardVoice, contentDescription = null, tint = cs.onPrimary) }
+                ) { Icon(Icons.Filled.EditNote, contentDescription = null, tint = cs.onSecondaryContainer) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Notiz einsprechen"), style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer,
+                    Text(tr("Notiz einsprechen"), style = MaterialTheme.typography.titleMedium, color = cs.onSurface,
                         fontWeight = FontWeight.SemiBold, maxLines = if (big) 3 else 1, overflow = TextOverflow.Ellipsis)
-                    Text(tr("Einfach sprechen: was beobachtet, was getan, was abgesprochen wurde."),
-                        style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.8f),
+                    Text(tr("Kurzer Vermerk ohne Besprechung"),
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                         maxLines = if (big) 6 else 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (!big) {

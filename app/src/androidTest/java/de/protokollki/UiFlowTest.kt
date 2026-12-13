@@ -315,7 +315,7 @@ class UiFlowTest {
         composeRule.waitUntil(5_000) {
             MeetingRepository.get(seed.audio.id)?.template == ProtocolTemplate.DIENSTBESPRECHUNG
         }
-        waitFor(hasText("Ort, Leitung und Protokollführung ergänzen"))
+        waitFor(hasTestTag("headerDetails"))   // Etikett „Ort & Leitung“ (Laienprüfung 13.12.)
 
         // 2) über das Menü „Mehr“ → „Vorlage ändern“
         scrollToTop()
@@ -369,6 +369,9 @@ class UiFlowTest {
 
         // 3) Teilen-Menü: Untertitel, Kalender, Mindmap, Aufnahme mit Datenschutz-Hinweis
         composeRule.onNode(hasContentDescription("Teilen") and hasClickAction()).performClick()
+        // Fachformate sind seit der Laienprüfung (13.12.) eingeklappt
+        waitFor(hasTestTag("shareTechFormats"))
+        composeRule.onNode(hasTestTag("shareTechFormats")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasText("Untertitel (SRT)"))
         for (label in listOf("Untertitel (WebVTT)", "Fristen & Termine (Kalender)", "Mindmap (Bild, PNG)",
             "Mindmap (SVG)", "Aufnahme (Audio)")) {
