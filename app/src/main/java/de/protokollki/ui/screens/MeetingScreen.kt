@@ -54,6 +54,9 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.ContentCopy
@@ -128,6 +131,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
 import de.protokollki.data.Meeting
@@ -551,12 +555,15 @@ private fun MeetingContent(
                             onDismiss = { menuOpen = false },
                         ) {
                             if (exportMenu) {
+                                // M3 (Laienprüfung 13.12.): ein klarer Schalter fürs Schwärzen, darunter die genaue Auswahl;
+                                // oben die Formate, die Laien brauchen, Fachformate eingeklappt
+                                var techFormats by remember { mutableStateOf(false) }
                                 SheetItem(
                                     text = {
                                         Column {
-                                            Text(tr("Anonymisiert"))
+                                            Text(tr("Namen schwärzen"))
                                             Text(
-                                                tr("Klientendaten schwärzen"),
+                                                tr("Namen und Klientendaten in allen Formaten unten unkenntlich machen"),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -573,13 +580,13 @@ private fun MeetingContent(
                                     onClick = { anonymized = !anonymized },
                                 )
                                 SheetItem(
-                                    text = { Text(tr("Geschwärzt exportieren …")) },
-                                    leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                                    text = { Text(tr("Genau auswählen, was geschwärzt wird …")) },
+                                    leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                                     onClick = { menuOpen = false; showRedact = true },
                                     modifier = Modifier.testTag("shareRedacted"),
                                 )
                                 SheetSection(tr("Als Datei"))
-                                ExportFormat.entries.forEach { f ->
+                                ExportFormat.entries.filter { it != ExportFormat.MARKDOWN }.forEach { f ->
                                     SheetItem(
                                         text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
                                         leadingIcon = { Icon(exportIcon(f), contentDescription = null) },
@@ -589,19 +596,18 @@ private fun MeetingContent(
                                         },
                                     )
                                 }
-                                SheetSection(tr("Weitere Formate"))
                                 val extras = ExtraFormat.entries.filter { it.available(m) }
-                                if (extras.isNotEmpty()) {
-                                    extras.forEach { f ->
-                                        SheetItem(
-                                            text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
-                                            leadingIcon = { Icon(extraIcon(f), contentDescription = null) },
-                                            onClick = {
-                                                menuOpen = false
-                                                shareExtraAsync(context, scope, m, f, anonymized)
-                                            },
-                                        )
-                                    }
+                                val technical = setOf(ExtraFormat.SRT, ExtraFormat.VTT, ExtraFormat.MINDMAP_SVG)
+                                SheetSection(tr("Weitere Formate"))
+                                extras.filter { it !in technical }.forEach { f ->
+                                    SheetItem(
+                                        text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
+                                        leadingIcon = { Icon(extraIcon(f), contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            shareExtraAsync(context, scope, m, f, anonymized)
+                                        },
+                                    )
                                 }
                                 if (!m.summary.isEmpty) {
                                     SheetItem(
@@ -635,6 +641,35 @@ private fun MeetingContent(
                                             showAudioShare = true
                                         },
                                     )
+                                }
+                                SheetItem(
+                                    text = { Text(tr("Fachformate (Markdown, Untertitel, SVG)")) },
+                                    leadingIcon = { Icon(Icons.Filled.Code, contentDescription = null) },
+                                    trailingIcon = {
+                                        Icon(if (techFormats) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+                                    },
+                                    onClick = { techFormats = !techFormats },
+                                    modifier = Modifier.testTag("shareTechFormats"),
+                                )
+                                if (techFormats) {
+                                    SheetItem(
+                                        text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(ExportFormat.MARKDOWN.label)) else tr(ExportFormat.MARKDOWN.label)) },
+                                        leadingIcon = { Icon(exportIcon(ExportFormat.MARKDOWN), contentDescription = null) },
+                                        onClick = {
+                                            menuOpen = false
+                                            shareNow(ExportFormat.MARKDOWN, anonymized)
+                                        },
+                                    )
+                                    ExtraFormat.entries.filter { it.available(m) && it in setOf(ExtraFormat.SRT, ExtraFormat.VTT, ExtraFormat.MINDMAP_SVG) }.forEach { f ->
+                                        SheetItem(
+                                            text = { Text(if (anonymized) trf("{0} (anonymisiert)", tr(f.label)) else tr(f.label)) },
+                                            leadingIcon = { Icon(extraIcon(f), contentDescription = null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                shareExtraAsync(context, scope, m, f, anonymized)
+                                            },
+                                        )
+                                    }
                                 }
                             } else {
                                 SheetItem(
@@ -882,6 +917,10 @@ private fun MeetingContent(
             if (hasContent) {
                 stickyHeader(key = "tabs") {
                     Surface(color = MaterialTheme.colorScheme.background) {
+                        // S3: bei großer Systemschrift dürfen die Reiter bis auf normale Größe schrumpfen (vorher „Proto… Trans…“),
+                        // alle drei gleich groß
+                        val tabFs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                        val tabSize = remember(tabFs, tabs) { mutableStateOf(androidx.compose.ui.unit.TextUnit.Unspecified) }
                         PrimaryTabRow(
                             selectedTabIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
                             containerColor = MaterialTheme.colorScheme.background,
@@ -905,6 +944,8 @@ private fun MeetingContent(
                                                     else -> tr("Aufgaben")
                                                 },
                                                 style = MaterialTheme.typography.titleSmall,
+                                                minSize = (12f / tabFs).sp,
+                                                sharedSize = tabSize,
                                                 modifier = Modifier.weight(1f, fill = false),
                                             )
                                             if (key == TAB_TASKS && openTasks > 0) {
@@ -1306,7 +1347,7 @@ private fun MeetingHeader(
             Spacer(Modifier.height(6.dp))
             MetaItem(Icons.Filled.VisibilityOff, tr("Geschwärzt gespeichert"))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1314,47 +1355,44 @@ private fun MeetingHeader(
             TemplateChip(template = m.templateChoice, onClick = onTemplateClick, auto = m.templateAuto)
             ModePill(mode = m.mode, enabled = modeEnabled, onChange = onModeChange)
             if (onConsent != null) MeetingPrivacyPills(m, onConsent)
+            // S3 (Laienprüfung 13.12.): fehlende Sitzungsdaten als Etikett in derselben Zeile statt einer eigenen Zeile
+            if (m.templateChoice.isFormal && formalDetails(m).isEmpty()) {
+                de.protokollki.ui.components.HeaderPill(
+                    icon = Icons.Filled.EditNote,
+                    label = tr("Ort & Leitung"),
+                    onClick = onDetailsClick,
+                    modifier = Modifier.testTag("headerDetails"),
+                )
+            }
         }
         if (m.templateChoice.isFormal) {
-            Spacer(Modifier.height(6.dp))
-            val details = listOfNotNull(
-                m.location.trim().takeIf { it.isNotEmpty() },
-                m.chair.trim().takeIf { it.isNotEmpty() }?.let { "${chairRole(m.templateChoice)}: $it" },
-                m.minuteTaker.trim().takeIf { it.isNotEmpty() }?.let { trf("Protokoll: {0}", it) },
-            )
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onDetailsClick)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (details.isEmpty()) {
-                    Icon(
-                        Icons.Filled.EditNote, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        tr("Ort, Leitung und Protokollführung ergänzen"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
+            val details = formalDetails(m)
+            if (details.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDetailsClick)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     MetaItem(Icons.Filled.Place, details.joinToString(" · "))
                 }
             }
         }
         // Importierte Protokolle haben keine echten Sprecher (nur „Protokoll“): nichts umzubenennen
         if (speakers.isNotEmpty() && m.importedFrom == null) {
-            Spacer(Modifier.height(14.dp))
-            Text(
-                tr("Teilnehmende · zum Umbenennen antippen"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
+            // S3: Hinweis nur, solange noch Sprecher ohne Namen da sind (spart sonst eine Zeile)
+            val unnamed = speakers.any { (_, n) -> n.startsWith("Person ") || n.startsWith("Sprecher ") }
+            Spacer(Modifier.height(10.dp))
+            if (unnamed) {
+                Text(
+                    tr("Teilnehmende · zum Umbenennen antippen"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1398,6 +1436,12 @@ private fun MeetingHeader(
         Spacer(Modifier.height(6.dp))
     }
 }
+
+private fun formalDetails(m: Meeting): List<String> = listOfNotNull(
+    m.location.trim().takeIf { it.isNotEmpty() },
+    m.chair.trim().takeIf { it.isNotEmpty() }?.let { "${chairRole(m.templateChoice)}: $it" },
+    m.minuteTaker.trim().takeIf { it.isNotEmpty() }?.let { trf("Protokoll: {0}", it) },
+)
 
 /** Protokollart als Etikett mit Auswahl (statt eines Umschalters über die volle Breite). */
 @Composable

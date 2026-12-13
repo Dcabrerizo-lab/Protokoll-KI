@@ -148,6 +148,7 @@ fun RecordingScreen(
     var leaving by remember { mutableStateOf(false) }
     var sawActive by remember { mutableStateOf(false) }
     var showAgenda by remember { mutableStateOf(false) }
+    var showParticipants by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
     var showConsent by remember { mutableStateOf(false) }
     remember { ConsentCapture.install() }   // „Einwilligung erfassen“ im Aufnahme-Hinweis (DatenschutzUi.kt)
@@ -394,6 +395,12 @@ fun RecordingScreen(
                         enabled = (rec.meetingId ?: meetingId) != null,
                         onClick = { showTemplates = true },
                     )
+                    // S1 (Laienprüfung 13.12.): Teilnehmende gleich hier, nicht erst nach der Aufnahme
+                    ParticipantsPill(
+                        participants = current?.participants.orEmpty(),
+                        enabled = current != null,
+                        onClick = { showParticipants = true },
+                    )
                     // Besprechungssprache: antippen wechselt Deutsch → Englisch → (Standardsprache) → automatisch
                     val langCode = current?.language ?: AppSettings.state.value.language
                     LanguagePill(
@@ -502,6 +509,9 @@ fun RecordingScreen(
     NoteDialogs(noteCtrl, agendaMeetingId, onMark = { at ->
         Recorder.mark(at)?.let { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     })
+    if (showParticipants && agendaMeetingId != null) {
+        ParticipantsSheet(meetingId = agendaMeetingId, onDismiss = { showParticipants = false })
+    }
     if (showAgenda && agendaMeetingId != null) {
         AgendaSheet(meetingId = agendaMeetingId, onDismiss = { showAgenda = false })
     }
