@@ -199,6 +199,12 @@ class DecisionState:
     changed_at: int = 0
 
 
+# Meeting-Bot: wurde der Hinweis auf die Mitschrift im Chat der Online-Besprechung gesendet? (M3, wie Model.kt)
+BOT_NOTICE_SENT = "gesendet"
+BOT_NOTICE_MISSING = "fehlt"
+BOT_NOTICE_VALUES = (BOT_NOTICE_SENT, BOT_NOTICE_MISSING)
+
+
 @dataclass
 class MeetingConsent:
     """Einwilligung der Anwesenden in die Aufnahme (wie MeetingConsent in Model.kt).
@@ -293,6 +299,7 @@ class Meeting:
     participants: list[str] = field(default_factory=list)  # Namen der Teilnehmenden (vorab/aus dem Kalender, wie Model.kt)
     tags: list[str] = field(default_factory=list)          # Schlagworte/Ordner für die Liste (wie Model.kt)
     consent_noted: bool = False                            # Aufnahme-Hinweis bestätigt: Einwilligungsvermerk
+    bot_notice: str = ""                                   # Meeting-Bot: Chat-Hinweis "gesendet"/"fehlt", "" = kein Bot (M3)
     redacted: bool = False                                 # beim Speichern geschwärzt (saveredact.py, wie Model.kt)
     evidence: dict | None = None                           # Belege je Satz (belege.py), None = nicht berechnet
     kind: str = "meeting"                                  # "meeting" oder "note" (Sprachnotiz, notiz.py)
@@ -425,6 +432,8 @@ def meeting_to_json(m: Meeting) -> dict:
         out["tags"] = list(m.tags)
     if m.consent_noted:
         out["consentNoted"] = True
+    if m.bot_notice:
+        out["botNotice"] = m.bot_notice
     if m.redacted:
         out["redacted"] = True
     if m.evidence:                      # Belege je Satz (belege.py): neues Feld am Ende, nur wenn vorhanden
@@ -567,6 +576,7 @@ def meeting_from_json(o: dict) -> Meeting:
         participants=_strs(o.get("participants")),
         tags=[t.strip() for t in _strs(o.get("tags")) if t.strip()],
         consent_noted=bool(o.get("consentNoted")),
+        bot_notice=o["botNotice"] if o.get("botNotice") in BOT_NOTICE_VALUES else "",
         redacted=bool(o.get("redacted")),
         evidence=o["belege"] if isinstance(o.get("belege"), dict) else None,
         kind="note" if o.get("kind") == "note" else "meeting",

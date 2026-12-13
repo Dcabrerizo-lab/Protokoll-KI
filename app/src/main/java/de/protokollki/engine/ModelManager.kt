@@ -175,6 +175,7 @@ object ModelManager {
             }
             for ((index, f) in todo.withIndex()) {
                 val label = de.protokollki.i18n.trf("Lade Modell {0} von {1} …", index + 1, todo.size)
+                val checking = de.protokollki.i18n.trf("Prüfe Modell {0} von {1} …", index + 1, todo.size)
                 // Fortschritt dieser Datei (0..1) auf ihren Anteil am Gesamtpaket abbilden
                 fun report(fraction: Float, text: String = label) {
                     _state.value = _state.value.copy(
@@ -185,9 +186,9 @@ object ModelManager {
                 if (f.optional) {
                     // Optionale Datei (z. B. Sprachverbesserung): ein Fehler hält das Paket nicht auf
                     try {
-                        val tmp = File(dir, f.target + ".part")
-                        download(f.url, tmp) { got, size -> report(got.toFloat() / (if (size > 0) size else f.bytes)) }
-                        tmp.renameTo(File(dir, f.target))
+                        downloadChecked(f.url, f.target, onCheck = { report(1f, checking) }) { got, size ->
+                            report(got.toFloat() / (if (size > 0) size else f.bytes))
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -195,21 +196,21 @@ object ModelManager {
                     }
                 } else if (f.direct.isNotEmpty() && downloadDirect(f, ::report)) {
                     // fertig, ohne Entpacken
+                } else if (f.extract.isEmpty()) {
+                    // Einzeldatei (Sprachmodell, Stimmen-Modell): nach dem Laden Prüfsumme (M5)
+                    downloadChecked(f.url, f.target, onCheck = { report(1f, checking) }) { got, size ->
+                        report(got.toFloat() / (if (size > 0) size else f.bytes))
+                    }
                 } else {
                     val tmp = File(dir, f.target + ".part")
                     download(f.url, tmp) { got, size ->
                         // beim Archiv: Laden = 70 %, Entpacken = 30 % des Anteils
-                        val frac = got.toFloat() / (if (size > 0) size else f.bytes)
-                        report(if (f.extract.isEmpty()) frac else 0.7f * frac)
+                        report(0.7f * got.toFloat() / (if (size > 0) size else f.bytes))
                     }
-                    if (f.extract.isEmpty()) {
-                        tmp.renameTo(File(dir, f.target))
-                    } else {
-                        extractTarBz2(tmp, f.extract) { frac ->
-                            report(0.7f + 0.3f * frac, de.protokollki.i18n.trf("Entpacke Modell {0} … {1} %", index + 1, (frac * 100).toInt()))
-                        }
-                        tmp.delete()
+                    extractTarBz2(tmp, f.extract) { frac ->
+                        report(0.7f + 0.3f * frac, de.protokollki.i18n.trf("Entpacke Modell {0} … {1} %", index + 1, (frac * 100).toInt()))
                     }
+                    tmp.delete()
                 }
                 doneBefore += f.bytes
             }
@@ -262,6 +263,29 @@ object ModelManager {
         return f.direct.all { File(dir, it).let { d -> d.exists() && d.length() > 0 } }
     }
 
+    /**
+     * Lädt eine Einzeldatei nach [name] und prüft die SHA-256 ([ModelCatalog.sha256Ok], M5). Passt sie nicht
+     * (abgebrochen, verändert), wird die Datei verworfen und einmal ganz neu geladen; passt sie dann wieder nicht,
+     * kommt eine verständliche Meldung ([DownloadPolicy.CORRUPT]) statt eines späteren unklaren Ladefehlers.
+     */
+    private suspend fun downloadChecked(url: String, name: String, onCheck: () -> Unit = {}, onProgress: (Long, Long) -> Unit) {
+        val tmp = File(dir, "$name.part")
+        repeat(2) {
+            download(url, tmp, onProgress = onProgress)
+            currentCoroutineContext().ensureActive()
+            onCheck()
+            if (ModelCatalog.sha256Ok(name, tmp)) {
+                val dest = File(dir, name)
+                dest.delete()
+                if (!tmp.renameTo(dest)) throw java.io.IOException("$name: Umbenennen fehlgeschlagen")
+                return
+            }
+            android.util.Log.w("ProtokollKI", "Prüfsumme falsch, lade neu: $name")
+            tmp.delete()
+        }
+        throw DownloadPolicy.UserMessageException(DownloadPolicy.CORRUPT)
+    }
+
     /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt ([HttpDownload]). */
     private suspend fun download(url: String, target: File, attempts: Int = 5, onProgress: (Long, Long) -> Unit) =
         HttpDownload.download(url, target, attempts, MIN_FREE_DURING_DOWNLOAD, target.parentFile ?: dir, onProgress = onProgress)
@@ -290,13 +314,18 @@ object ModelManager {
                 val tmp = File(dir, "$dest.tmp")
                 FileOutputStream(tmp).use { tar.copyTo(it, 1 shl 16) }
                 if (!ModelCatalog.sha256Ok(dest, tmp)) {
+                    // Archiv verwerfen, sonst würde „Erneut versuchen“ dasselbe kaputte Archiv wieder entpacken
                     tmp.delete()
-                    throw IllegalStateException("Modelldatei beschädigt (Prüfsumme). Bitte erneut laden.")
+                    archive.delete()
+                    throw DownloadPolicy.UserMessageException(DownloadPolicy.CORRUPT)
                 }
                 tmp.renameTo(File(dir, dest))
                 if (++found == wanted.size) break
             }
-            if (found < wanted.size) throw IllegalStateException("Archiv unvollständig")
+            if (found < wanted.size) {
+                archive.delete()
+                throw DownloadPolicy.UserMessageException(DownloadPolicy.CORRUPT)
+            }
         }
     }
 }

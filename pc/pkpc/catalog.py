@@ -17,12 +17,48 @@ from .paths import models_dir
 GH = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 HF = "https://huggingface.co"
 MIRROR = "https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1"
+# Feste Stände (Commit) der Hugging-Face-Ablagen, passend zu SHA256
+HF_QWEN3_8B = f"{HF}/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b40956ab2f0b139b296d974"
+HF_QWEN3_4B = f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9"
+HF_QWEN25_15B = f"{HF}/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9"
+HF_QWEN3_30B = f"{HF}/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/eea7b2be5805a5f151f8847ede8e5f9a9284bf77"
+HF_QWEN35_4B = f"{HF}/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523"
+HF_QWEN35_9B = f"{HF}/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5"
+HF_QWEN36_35B = f"{HF}/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c"
+
+# Meldung, wenn eine Datei auch beim zweiten Laden nicht zur Prüfsumme passt (M5)
+CORRUPT = ("Eine heruntergeladene KI-Datei war beschädigt und wurde gelöscht. Bitte erneut starten, am besten mit "
+           "stabiler Internetverbindung. Bereits geladene Teile bleiben erhalten.")
+FAILED = ("Download fehlgeschlagen. Bitte Internetverbindung prüfen und erneut versuchen. Bereits geladene Teile "
+          "bleiben erhalten.")
+
+
+class CorruptDownload(RuntimeError):
+    """Prüfsumme passt auch nach erneutem Laden nicht."""
 
 # fp32-Segmentierung + CAM++ (wie die App): int8 versagte bei Hall/Fernmikrofon, siehe scripts/bench
 # SHA-256 der Modelldateien (gleich im Spiegel und in den sherpa-Archiven; Quelle: GitHub-Release models-v1).
 # Abgebrochener oder veränderter Download fällt sofort auf statt erst beim Laden mit unklarer Meldung (P2026-12-38).
-# Gleiche Tabelle in ModelCatalog.kt (Test: test_p38_pruefsummen_gleich_wie_app).
+# Gleiche Werte in ModelCatalog.kt und Models.swift (Tests: test_p38_*, test_p60_*). M5 (P2026-12-60): auch die großen
+# Sprachmodelle (GGUF) und die Stimmen-Modelle; Quelle: Workflow models-pruefsummen.yml (Hugging Face „X-Linked-Etag“,
+# sherpa-onnx „digest“). Hugging-Face-Adressen sind auf einen festen Stand gebunden (HF_* unten), damit eine spätere
+# Änderung der Datei dort die Prüfsumme nicht bricht.
 SHA256 = {
+    "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx": "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+    "wespeaker_en_voxceleb_resnet34_LM.onnx": "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+    "dpdfnet_baseline.onnx": "debaf0e8893479fca91b8b4c1eae8db195aa8980ccc9012f5809fde2b738151a",
+    "silero_vad.onnx": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+    "Qwen3-8B-Q4_K_M.gguf": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+    "Qwen3-4B-Instruct-2507-Q4_0.gguf": "e0ba675d86ab277c61701c6793659b2ae801d95e3be791464c321e6fbf613be2",
+    "Qwen3-4B-Instruct-2507-Q4_K_M.gguf": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+    "Qwen3-4B-Instruct-2507-Q3_K_M.gguf": "9c6e0763577125a994a9bea0bbd7a737ac4498b8a6a4e0f788727553af1806c9",
+    "qwen2.5-1.5b-instruct-q4_k_m.gguf": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "Qwen3-30B-A3B-Instruct-2507-Q8_0.gguf": "47514861adaa7ae7f32818fe54595c7cbed2753417ba78df53054fcf7b9dcd88",
+    "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf": "6c997b8af17debdfb01d890214400ccbab00db6acc0ba8da5de1cc906c4774d0",
+    "Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf": "36c21449a36760933709aa8fe6ffafe946961a6dc9174b6ad10ba6000e649121",
+    "Qwen3.5-4B-Q4_K_M.gguf": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "Qwen3.5-9B-Q4_K_M.gguf": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+    "Qwen3.6-35B-A3B-UD-IQ3_S.gguf": "66a3ca888ce13482b40c333db2432c0ebde3a7b13754fc29f0c6f5e89703ec66",
     "base-decoder.int8.onnx": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d",
     "base-encoder.int8.onnx": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
     "base-tokens.txt": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
@@ -117,23 +153,23 @@ SETS = [
     ModelSet("ultra", "Höchste Qualität",
              "Ausführlichste Protokolle. Für PCs mit eigener Grafikkarte (ab 8 GB Grafikspeicher).", 13.0, "parakeet",
              ModelFile("Qwen3-8B-Q4_K_M.gguf",
-                       [f"{HF}/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"], 5_027_783_488),
+                       [f"{HF_QWEN3_8B}/Qwen3-8B-Q4_K_M.gguf"], 5_027_783_488),
              16384, no_think=True),
     ModelSet("premium", "Sehr gute Qualität",
              "Schnell und sehr genau. Für PCs ab 8 GB Arbeitsspeicher.", 6.5, "parakeet",
              ModelFile("Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
-                       [f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"],
-                       2_497_280_000), 16384),
+                       [f"{HF_QWEN3_4B}/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"],
+                       2_497_281_120), 16384),
     ModelSet("standard", "Gute Qualität",
              "Gute Protokolle, braucht weniger Speicher. Für ältere PCs.", 0.0, "parakeet",
              # Apache-2.0; ersetzt Qwen2.5 3B (Qwen Research License, nicht kommerziell nutzbar)
              ModelFile("Qwen3-4B-Instruct-2507-Q3_K_M.gguf",
-                       [f"{HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q3_K_M.gguf"],
+                       [f"{HF_QWEN3_4B}/Qwen3-4B-Instruct-2507-Q3_K_M.gguf"],
                        2_075_618_400), 8192),
     # Nur für automatische Tests (klein und schnell)
     ModelSet("kompakt", "Kompakt (Test)", "Nur für automatische Tests.", -1.0, "parakeet",
              ModelFile("qwen2.5-1.5b-instruct-q4_k_m.gguf",
-                       [f"{HF}/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"],
+                       [f"{HF_QWEN25_15B}/qwen2.5-1.5b-instruct-q4_k_m.gguf"],
                        1_117_320_736), 8192),
 ]
 
@@ -248,6 +284,7 @@ class Downloader:
         self.error: str | None = None
         self.finished_set: str | None = None
         self.pack: str | None = None          # Paket, das gerade lädt (Qualität oder Zusatzpaket)
+        self._part = "Download"               # „Teil 2 von 5“ für die Statuszeile
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -274,7 +311,8 @@ class Downloader:
                         self.done_bytes += f.size
                         continue
                     path(f.name).unlink(missing_ok=True)
-                self.status = f"Lade {f.name} ({i + 1}/{len(files)}) …"
+                self._part = f"Teil {i + 1} von {len(files)}"     # Laien-Sprache statt Dateinamen
+                self.status = f"Lade {self._part} …"
                 try:
                     self._fetch(f)
                 except Exception:  # noqa: BLE001 – optionale Datei: Paket bleibt nutzbar
@@ -287,30 +325,40 @@ class Downloader:
             self.finished_set = s.id
             if on_done:
                 on_done()
+        except CorruptDownload as e:
+            print(f"Download: {e}", flush=True)
+            self.error = CORRUPT
         except Exception as e:  # noqa: BLE001
-            self.error = (f"Download fehlgeschlagen: {e}. Bitte Internetverbindung prüfen und "
-                          "erneut versuchen. Bereits geladene Teile bleiben erhalten.")
+            print(f"Download fehlgeschlagen: {e!r}", flush=True)   # Technik nur ins Protokoll, nicht in die Anzeige
+            self.error = FAILED
         finally:
             self.running = False
 
     def _fetch(self, f: ModelFile) -> None:
+        """Lädt f von der ersten erreichbaren Quelle. Passt die Prüfsumme nicht (abgebrochen, verändert), wird die
+        Datei verworfen und von derselben Quelle einmal ganz neu geladen, danach die nächste Quelle versucht (M5)."""
         last_err: Exception | None = None
         base_done = self.done_bytes
         for url in f.urls:
-            self.done_bytes = base_done
-            try:
-                if url.endswith(".tar.bz2"):
-                    self._fetch_archive(url, f)
-                else:
-                    self._fetch_direct(url, path(f.name))
-                if self.cancel or not path(f.name).exists() or sha256_ok(f.name, path(f.name)):
-                    return
-                path(f.name).unlink(missing_ok=True)
-                raise RuntimeError(f"{f.name} ist beschädigt (Prüfsumme stimmt nicht)")
-            except Exception as e:  # noqa: BLE001
-                last_err = e
-                if self.cancel:
-                    return
+            for _attempt in range(2):
+                self.done_bytes = base_done
+                try:
+                    if url.endswith(".tar.bz2"):
+                        self._fetch_archive(url, f)
+                    else:
+                        self._fetch_direct(url, path(f.name))
+                    if self.cancel or not path(f.name).exists():
+                        return
+                    self.status = f"Prüfe {self._part} …"
+                    if sha256_ok(f.name, path(f.name)):
+                        return
+                    path(f.name).unlink(missing_ok=True)
+                    last_err = CorruptDownload(f"{f.name}: Prüfsumme stimmt nicht ({url})")
+                except Exception as e:  # noqa: BLE001
+                    last_err = e
+                    if self.cancel:
+                        return
+                    break                      # Netzfehler: nächste Quelle (Wiederholungen macht _fetch_direct)
         raise last_err or RuntimeError("keine Quelle")
 
     def _open(self, url: str, offset: int = 0):
@@ -362,7 +410,7 @@ class Downloader:
             self._fetch_direct(url, tmp)
         if self.cancel:
             return
-        self.status = f"Entpacke {f.name} …"
+        self.status = f"Entpacke {self._part} …"
         with tarfile.open(tmp, "r:bz2") as tar:
             wanted = {m.name: m for m in tar.getmembers()}
             # alle Dateien dieses Archivs übernehmen, die zu einem Paket gehören

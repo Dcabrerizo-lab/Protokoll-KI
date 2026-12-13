@@ -247,6 +247,8 @@ object PcPackage {
             // Schlagworte von beiden Seiten; Einwilligungs-Vermerk bleibt, wenn eine Seite ihn gesetzt hat
             tags = (local.tags + incoming.tags).distinctBy { it.lowercase() },
             consentNoted = local.consentNoted || incoming.consentNoted,
+            // Chat-Hinweis des Meeting-Bots (M3) entsteht nur am Hausserver
+            botNotice = incoming.botNotice.ifEmpty { local.botNotice },
             // Sprachnotiz bleibt Sprachnotiz; Ordner vom Handy, sonst der vom PC
             kind = if (local.isNote || incoming.isNote) Meeting.KIND_NOTE else Meeting.KIND_MEETING,
             folderId = local.folderId.ifEmpty { incoming.folderId },

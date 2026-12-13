@@ -163,6 +163,9 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-57 | „Alles sichern“: nach Drehen des Handys war der Knopf wieder frei, zweiter Lauf möglich | Android | Handprüfung (Fortschritt liegt in `PcTransfer.bulkProgress`) |
 | P2026-12-58 | PC: „Offene Aufgaben … abgleichen“ bedienbar, obwohl „Aufgaben erkennen“ aus | PC | `test_p58_abgleich_nur_mit_aufgaben_erkennen` |
 | P2026-12-59 | Android-Darstellung: Einführung schnitt Sprachen ab (S23+), Aufnahme-Tipp lief aus dem Bild, bei 200 % Schrift ein Wortstück je Zeile, Wolken-Symbol am Hausserver | Android | Design-Bilder `design-shots.yml` (S23+, Schrift 200 % schmal) |
+| P2026-12-60 | M5: Sprachmodelle (GGUF) und Stimmen-Modelle ohne Prüfsumme; Hugging-Face-Adressen auf „main“ (spätere Änderung dort hätte jeden neuen Download scheitern lassen). Jetzt SHA-256 für alle Dateien, fester Stand je Ablage, bei falscher Prüfsumme verwerfen, einmal neu laden, dann Laien-Meldung | PC, Hausserver, Android, iPhone | `test_p60_*`, `test_p38_*`, Werte aus `models-pruefsummen.yml` |
+| P2026-12-61 | L6: PC-Oberfläche ohne dunkles Design. Folgt jetzt der Systemeinstellung, Kontrast ≥ 4,5 : 1 hell und dunkel, keine fest hellen Flächen ohne dunkle Fassung | PC | `test_p61_*` (Browser, Bilder hell/dunkel) |
+| P2026-12-62 | M3: fehlender Chat-Hinweis des Meeting-Bots stand nur im Status, nicht im Protokoll. Jetzt Vermerk im Dokument (gesendet / nicht gesendet), am PC und am Handy gleich | Hausserver, PC, Android | `test_p62_*` |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene

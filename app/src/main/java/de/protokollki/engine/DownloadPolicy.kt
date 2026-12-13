@@ -27,6 +27,10 @@ object DownloadPolicy {
     const val UNAVAILABLE =
         "Die Modelle sind gerade nicht erreichbar. Bitte später erneut versuchen. Bleibt es so: Einstellungen → Über die App → Absturzbericht senden."
 
+    /** Prüfsumme einer geladenen Modelldatei falsch, auch nach einem zweiten Versuch (M5). */
+    const val CORRUPT =
+        "Eine heruntergeladene KI-Datei war beschädigt und wurde gelöscht. Bitte „Erneut versuchen“ tippen, am besten im WLAN. Bleibt es so: Einstellungen → Über die App → Absturzbericht senden."
+
     /**
      * Anzeigetext (deutscher Schlüssel der Übersetzungstabellen) für einen fehlgeschlagenen Download – statt technischer
      * Meldungen wie „Unable to resolve host …“. Speicher voll → [DiskSpace.FULL_MESSAGE]; eigene, schon übersetzte

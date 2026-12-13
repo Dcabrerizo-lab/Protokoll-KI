@@ -41,12 +41,24 @@ object ModelCatalog {
     private const val GH = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
     private const val HF = "https://huggingface.co"
     const val MIRROR = "https://github.com/Dcabrerizo-lab/Protokoll-KI/releases/download/models-v1"
+    /** Feste Stände (Commit) der Hugging-Face-Ablagen, passend zu [SHA256]. */
+    private const val HF_QWEN3_8B = "$HF/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b40956ab2f0b139b296d974"
+    private const val HF_QWEN3_4B = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9"
+    private const val HF_QWEN25_15B = "$HF/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9"
 
     /**
-     * SHA-256 der Modelldateien (gleich im Spiegel und in den sherpa-Archiven; Quelle: GitHub-Release models-v1).
-     * Gleiche Tabelle wie pkpc/catalog.py SHA256 (P2026-12-38).
+     * SHA-256 aller herunterladbaren Modelldateien (Quelle: GitHub-Release models-v1, sherpa-onnx-Releases
+     * „digest“, Hugging Face „X-Linked-Etag“; Workflow models-pruefsummen.yml). Gleiche Tabelle wie
+     * pkpc/catalog.py SHA256 und Models.swift (P2026-12-38, M5: P2026-12-60). Die Hugging-Face-Adressen sind auf
+     * einen festen Stand ([HF_*]) gebunden, damit eine spätere Änderung der Datei dort die Prüfsumme nicht bricht.
      */
     val SHA256: Map<String, String> = mapOf(
+        "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx" to "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+        "wespeaker_en_voxceleb_resnet34_LM.onnx" to "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+        "dpdfnet_baseline.onnx" to "debaf0e8893479fca91b8b4c1eae8db195aa8980ccc9012f5809fde2b738151a",
+        "Qwen3-8B-Q4_K_M.gguf" to "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+        "Qwen3-4B-Instruct-2507-Q4_0.gguf" to "e0ba675d86ab277c61701c6793659b2ae801d95e3be791464c321e6fbf613be2",
+        "qwen2.5-1.5b-instruct-q4_k_m.gguf" to "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
         "base-decoder.int8.onnx" to "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d",
         "base-encoder.int8.onnx" to "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
         "base-tokens.txt" to "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
@@ -114,7 +126,7 @@ object ModelCatalog {
         ModelFile(
             url = "$GH/speaker-recongition-models/$VOICE_EMBEDDING",
             target = VOICE_EMBEDDING,
-            bytes = 26_530_550,
+            bytes = 26_530_589,
         ),
         ModelFile(
             url = "$GH/speech-enhancement-models/$ENHANCER",
@@ -170,7 +182,7 @@ object ModelCatalog {
             whisperPrefix = "parakeet",
             whisper = parakeet,
             llm = ModelFile(
-                url = "$HF/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+                url = "$HF_QWEN3_8B/Qwen3-8B-Q4_K_M.gguf",
                 target = "Qwen3-8B-Q4_K_M.gguf",
                 bytes = 5_027_783_488,
             ),
@@ -188,9 +200,9 @@ object ModelCatalog {
             // Q4_0 statt Q4_K_M (28.11.): gleiche Qualität (je 2 Bewertungsläufe), rund 10 % kürzere Antworten,
             // 116 MB kleiner; S23+ lange Besprechung 558 statt 740 s
             llm = ModelFile(
-                url = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf",
+                url = "$HF_QWEN3_4B/Qwen3-4B-Instruct-2507-Q4_0.gguf",
                 target = "Qwen3-4B-Instruct-2507-Q4_0.gguf",
-                bytes = 2_375_000_000,
+                bytes = 2_375_773_280,
             ),
             llmContext = 16384,
         ),
@@ -205,9 +217,9 @@ object ModelCatalog {
             // Gleiche Datei wie Premium (Q4_0, 29.11.): A54 lange Besprechung 834 statt 1087 s mit Q3_K_M,
             // freier RAM min. 1,9 GB; Qualität von Q4_0 mindestens wie Q3_K_M. Nur kleinerer Kontext.
             llm = ModelFile(
-                url = "$HF/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_0.gguf",
+                url = "$HF_QWEN3_4B/Qwen3-4B-Instruct-2507-Q4_0.gguf",
                 target = "Qwen3-4B-Instruct-2507-Q4_0.gguf",
-                bytes = 2_375_000_000,
+                bytes = 2_375_773_280,
             ),
             llmContext = 8192,
         ),
@@ -220,7 +232,7 @@ object ModelCatalog {
             whisperPrefix = "parakeet",
             whisper = parakeet,
             llm = ModelFile(
-                url = "$HF/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+                url = "$HF_QWEN25_15B/qwen2.5-1.5b-instruct-q4_k_m.gguf",
                 target = "qwen2.5-1.5b-instruct-q4_k_m.gguf",
                 bytes = 1_117_320_736,
             ),
