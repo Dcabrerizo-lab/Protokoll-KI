@@ -63,7 +63,7 @@ class StoreShotsTest {
 
         override fun after() {
             TestEnv.resetAppState()
-            TeamRepository.teams.forEach { TeamRepository.leave(it.teamId) }
+            TeamRepository.teams.forEach { TeamRepository.removeLocal(it.teamId) }   // leave() ist jetzt suspend und fragt den Server
             TeamRepository.setInboxEnabled(TestEnv.context, false)
         }
     }
