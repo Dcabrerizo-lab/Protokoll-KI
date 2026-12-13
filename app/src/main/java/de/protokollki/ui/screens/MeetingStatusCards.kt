@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -245,23 +244,31 @@ private fun ReadyCard(
 
 private data class Phase(val label: String, val icon: ImageVector)
 
+/**
+ * Drei Schritte, wie sie tatsächlich ablaufen (P2026-12-63): Protokoll und Aufgaben schreibt das Sprachmodell in
+ * EINEM Durchgang. Früher waren es vier Schritte, und weil der Text „Schreibe Protokoll und Aufgaben …“ das Wort
+ * „Aufgaben“ enthält, war „Protokoll“ sofort abgehakt und der ganze Schreibvorgang lief als „Aufgaben“ (wirkte wie ein
+ * Hänger im vierten Schritt). Labels sind deutsche Schlüssel, übersetzt wird beim Zeichnen.
+ */
 private val Phases = listOf(
-    Phase(tr("Sprecher"), Icons.Filled.RecordVoiceOver),
-    Phase(tr("Transkription"), Icons.Filled.GraphicEq),
-    Phase(tr("Protokoll"), Icons.Filled.Description),
-    Phase(tr("Aufgaben"), Icons.Filled.TaskAlt),
+    Phase("Sprecher", Icons.Filled.RecordVoiceOver),
+    Phase("Transkription", Icons.Filled.GraphicEq),
+    Phase("Protokoll und Aufgaben", Icons.Filled.Description),
 )
 
-/** Aktuelle Phase (0..3) aus Status und Fortschrittstext; -1 = Warteschlange. */
-private fun phaseIndex(m: Meeting): Int {
-    val t = m.progressText.lowercase()
-    return when (m.status) {
-        MeetingStatus.QUEUED -> -1
-        MeetingStatus.TRANSCRIBING -> if (t.contains("transkrib")) 1 else 0
-        MeetingStatus.SUMMARIZING -> if (t.contains("aufgabe")) 3 else 2
-        else -> 0
-    }
+/**
+ * Aktuelle Phase (0..2); -1 = Warteschlange. Nach dem Fortschrittswert statt nach dem (übersetzten) Text: die
+ * Sprechererkennung belegt 0–20 %, ab 20 % folgen Spracherkennung und Fachbegriff-Prüfung. Früher blieb die Anzeige in
+ * anderen Sprachen und bei „Prüfe Fachbegriffe …“ auf „Sprecher“ stehen.
+ */
+internal fun phaseIndex(status: MeetingStatus, progress: Float, progressText: String): Int = when (status) {
+    MeetingStatus.QUEUED -> -1
+    MeetingStatus.TRANSCRIBING -> if (progress >= 0.2f && progressText != tr("Erkenne bekannte Stimmen …")) 1 else 0
+    MeetingStatus.SUMMARIZING -> 2
+    else -> 0
 }
+
+private fun phaseIndex(m: Meeting): Int = phaseIndex(m.status, m.progress, m.progressText)
 
 @Composable
 private fun ProcessingCard(m: Meeting, onCancel: () -> Unit, modifier: Modifier, powerWarning: String? = null) {
@@ -377,7 +384,7 @@ private fun PhaseStep(phase: Phase, state: Int, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelSmall,
             color = if (state == 0) cs.onSurfaceVariant else cs.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }

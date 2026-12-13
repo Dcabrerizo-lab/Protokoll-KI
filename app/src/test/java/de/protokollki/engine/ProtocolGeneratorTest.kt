@@ -150,6 +150,33 @@ class ProtocolGeneratorTest {
         assertEquals(plain.tasks.map { it.copy(id = "") }, withPreview.tasks.map { it.copy(id = "") })
     }
 
+    /** P2026-12-63: beim Schreiben kommt eine Restzeit an, am Ende wird sie gelöscht; der Anteil sinkt nie. */
+    @Test
+    fun generatorReportsEtaWhileWriting() {
+        val model = object : TextModel {
+            val inner = FakeModel { _, _ -> summaryJson }
+            override val contextSize = inner.contextSize
+            override fun countTokens(text: String) = inner.countTokens(text)
+            override fun complete(system: String, user: String, maxTokens: Int, temperature: Float,
+                                  grammar: String?, progress: LlmProgress?): String {
+                for (i in 0..10) progress?.onProgress(0, i * 100, 1000)
+                for (i in 0..10) progress?.onProgress(1, i * 20, maxTokens)
+                return inner.complete(system, user, maxTokens, temperature, grammar, progress)
+            }
+        }
+        val etas = mutableListOf<LlmEta.State?>()
+        val fractions = mutableListOf<Float>()
+        ProtocolGenerator(model).generate("Team", monday, segments, speakers, wantSummary = true,
+            progress = object : ProtocolGenerator.Progress {
+                override fun update(fraction: Float, text: String): Boolean { fractions += fraction; return true }
+                override fun eta(s: LlmEta.State?) { etas += s }
+            })
+        assertTrue(etas.size >= 22)
+        assertEquals(null, etas.last())
+        assertEquals(fractions, fractions.sorted())
+        assertEquals(1f, fractions.last(), 0f)
+    }
+
     @Test
     fun promptCaptureStopsAtFirstCall() {
         var after = false
