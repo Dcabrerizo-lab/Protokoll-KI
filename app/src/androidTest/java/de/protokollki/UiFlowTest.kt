@@ -1168,7 +1168,7 @@ class UiFlowTest {
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
         waitFor(hasText("Settings"))
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
-        waitFor(hasText("Search or ask about meetings …"))
+        waitFor(hasText("Search or ask …"))
         openMeetingEn(UI_AUDIO_TITLE)
         assertTrue(exists(tab("Transcript")))
 
