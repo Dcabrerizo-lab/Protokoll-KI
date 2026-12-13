@@ -660,13 +660,23 @@ class ProcessingService : LifecycleService() {
             val lang = meeting.lang
             val openTasks = openTasksFor(meeting)
             // Fertige Abschnitte schon während des Schreibens zeigen (nur Anzeige, gespeichert wird das Ergebnis)
+            loadWriteRate()
             val rawResult = generateProtocol(LocalLlmModel(llm, draft), set, meeting, openTasks, object : ProtocolGenerator.Progress {
+                @Volatile var etaText = ""
                 override fun update(fraction: Float, text: String): Boolean {
-                    progress(id, MeetingStatus.SUMMARIZING, fraction, de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text))
+                    val shown = de.protokollki.i18n.Texts.progress(de.protokollki.i18n.Tr.ui, text)
+                    progress(id, MeetingStatus.SUMMARIZING, fraction, if (etaText.isEmpty()) shown else "$shown · $etaText")
                     return !cancelled.get()
+                }
+                // Restzeit beim Schreiben (P2026-12-63): „noch etwa 3 Min.“, „gleich fertig“
+                override fun eta(s: de.protokollki.engine.LlmEta.State?) {
+                    etaText = s?.let { de.protokollki.engine.LlmEta.label(it) }?.let { (key, n) ->
+                        if (n == null) tr(key) else trf(key, n)
+                    }.orEmpty()
                 }
                 override fun preview(p: de.protokollki.engine.ProtocolPreview) = de.protokollki.engine.ProtocolPreviews.set(id, p)
             })
+            saveWriteRate()
             de.protokollki.engine.Timing.since("protokoll", tSum, trf("{0} Aufgaben", rawResult.tasks.size))
             // Namen im Protokoll gegen das Transkript prüfen (verschrieben oder erfunden, NameCanon)
             val result = if (lang != de.protokollki.engine.Lang.DE) rawResult else runCatching {
@@ -833,6 +843,19 @@ class ProcessingService : LifecycleService() {
     }
 
     private var lastNotify = 0L
+
+    /** Schreibtempo des Sprachmodells für die Restzeit vor dem ersten Token ([LlmEta.lastWriteRate]), je Paket. */
+    private fun loadWriteRate() {
+        if (de.protokollki.engine.LlmEta.lastWriteRate != null) return
+        val v = getSharedPreferences("llm_eta", MODE_PRIVATE).getFloat("write_" + ModelManager.state.value.set.id, 0f)
+        if (v > 0f) de.protokollki.engine.LlmEta.lastWriteRate = v.toDouble()
+    }
+
+    private fun saveWriteRate() {
+        val v = de.protokollki.engine.LlmEta.lastWriteRate ?: return
+        getSharedPreferences("llm_eta", MODE_PRIVATE).edit()
+            .putFloat("write_" + ModelManager.state.value.set.id, v.toFloat()).apply()
+    }
 
     private fun progress(id: String, status: MeetingStatus, f: Float, text: String) {
         MeetingRepository.update(id, persist = false) {

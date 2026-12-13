@@ -110,6 +110,9 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
          * Ergebnis von [generate] ist dasselbe wie ohne). Wird nur gerufen, wenn sich etwas geändert hat.
          */
         fun preview(p: ProtocolPreview) {}
+
+        /** Restzeit des laufenden Schreibens ([LlmEta]); null = keine Angabe (vor dem Schreiben, mehrere Abschnitte). */
+        fun eta(s: LlmEta.State?) {}
     }
 
     /** Offene Aufgabe aus einer früheren Besprechung, die abgeglichen werden soll. */
@@ -256,7 +259,13 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             // Messwerte für Sprachnotizen: Lesen (Prompt) und Schreiben (Antwort) getrennt, nur Zahlen
             val t0 = System.currentTimeMillis()
             var tWrite = 0L
-            val inner = llmProgress { prog(label, it) }
+            // Zeitproportionaler Fortschritt mit Restzeit (P2026-12-63) statt „Tokens / Höchstlänge“
+            val eta = LlmEta(LlmEta.expectedAnswer(model.countTokens(fitted), summaryMax))
+            val inner = LlmProgress { phase, done, total ->
+                val st = eta.update(phase, done, total)
+                progress.eta(st)
+                prog(label, st.fraction)
+            }
             // Zwischenstand fürs Anzeigen während des Schreibens umschließt alles (sonst ginge onText verloren)
             raws += model.completeCached(SYSTEM, SUMMARY_PROMPT.format(extras, sHead, fitted),
                 summaryMax, 0.2f, sGrammar, previewProgress(LlmProgress { phase, done, total ->
@@ -264,6 +273,8 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
                     inner.onProgress(phase, done, total)
                 }, segments.size, progress),
                 fixedPart(SUMMARY_PROMPT, extras).let { if (noteRule != null && rules != null) noteCachePrefix(it, rules) else it })
+            eta.finish()
+            progress.eta(null)
             if (noteRule != null) runCatching {
                 val end = System.currentTimeMillis()
                 val w = if (tWrite == 0L) end else tWrite
