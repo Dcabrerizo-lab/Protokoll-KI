@@ -235,8 +235,8 @@ class DesignShots(private val device: Device) {
 
     @Test fun r_newFolder() {
         SampleData.fill(); sampleFolders()
-        shotAfter("18-neuer-ordner", { compose.onNode(hasTestTag("noteNewFolder")).performClick() }) {
-            NoteFolderPicker(onStart = {}, onDismiss = {})
+        shotAfter("18-neuer-ordner", { }) {
+            de.protokollki.ui.screens.FolderEditDialog(title = "Neuer Ordner", onDismiss = {}, onSave = { _, _ -> })
         }
     }
 
