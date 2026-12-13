@@ -764,7 +764,7 @@ internal object UkTexts {
         "Datenschutzerklärung" to "Політика конфіденційності",
         "Open-Source-Lizenzen" to "Ліцензії open source",
         "Impressum" to "Вихідні дані",
-        "Absturzbericht senden" to "Надіслати звіт про збій",
+        "Fehlerbericht senden" to "Надіслати звіт про помилку",
         "Wird für neue Aufnahmen und importierte Dateien verwendet." to "Використовується для нових записів та імпортованих файлів.",
         "Nicht benötigte Modelle löschen?" to "Видалити непотрібні моделі?",
         "Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download." to "Моделі, що не належать до вибраного пакета «{0}», буде видалено. Для зміни пакета пізніше знадобиться нове завантаження.",

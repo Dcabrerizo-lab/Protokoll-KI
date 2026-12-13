@@ -60,7 +60,7 @@ object CrashReporter {
         return systemExit(context)
     }
 
-    /** Letzter gespeicherter Bericht (für „Absturzbericht senden“ in den Einstellungen). */
+    /** Letzter gespeicherter Bericht (für „Fehlerbericht senden“ in den Einstellungen). */
     fun latest(context: Context): String? =
         listOf(pending(context), File(dir(context), "last.txt")).firstOrNull { it.exists() }
             ?.let { runCatching { it.readText() }.getOrNull() }

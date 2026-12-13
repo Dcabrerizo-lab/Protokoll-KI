@@ -764,7 +764,7 @@ internal object ArTexts {
         "Datenschutzerklärung" to "سياسة الخصوصية",
         "Open-Source-Lizenzen" to "تراخيص المصادر المفتوحة",
         "Impressum" to "بيانات الناشر",
-        "Absturzbericht senden" to "إرسال تقرير الأعطال",
+        "Fehlerbericht senden" to "إرسال تقرير الخطأ",
         "Wird für neue Aufnahmen und importierte Dateien verwendet." to "يُستخدم للتسجيلات الجديدة والملفات المستوردة.",
         "Nicht benötigte Modelle löschen?" to "حذف النماذج غير الضرورية؟",
         "Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download." to "ستُحذف النماذج التي لا تنتمي إلى الحزمة المختارة «{0}». يتطلب التبديل لاحقًا تنزيلًا جديدًا.",

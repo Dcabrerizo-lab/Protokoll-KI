@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
@@ -58,6 +59,7 @@ fun settingsSectionTitle(id: String): String = when (id) {
     "fach" -> tr("Arbeitsfeld & Begriffe")
     "komfort" -> tr("Erinnerungen & Assistent")
     "datenschutz" -> tr("Datenschutz & Sicherheit")
+    "sichern" -> tr("Sichern & Handywechsel")
     "modelle" -> tr("KI-Modelle & Speicher")
     "server" -> tr("Hausserver & PC")
     else -> tr("Über die App")
@@ -83,6 +85,8 @@ internal fun SettingsOverview(settings: SettingsState, ms: ModelState, onOpen: (
         SectionEntry("datenschutz", Icons.Filled.Shield, cs.primary,
             listOf(if (settings.appLock) tr("App-Sperre an") else tr("App-Sperre aus"),
                 tr("Schwärzen, Einwilligung")).joinToString(" · ")),
+        // M5 (Laienprüfung 13.12.): Handywechsel eigener Bereich (vorher ganz unten in „Datenschutz & Sicherheit“)
+        SectionEntry("sichern", Icons.Filled.Backup, cs.secondary, tr("Alles sichern, auf neues Handy übernehmen")),
         SectionEntry("modelle", Icons.Filled.Memory, cs.tertiary,
             tr(ms.set.label) + " · " + (if (ms.installed) tr("installiert") else tr("nicht geladen"))),
         SectionEntry("server", Icons.Filled.Dns,   // kein Wolken-Symbol: Hausserver ist keine Cloud (P2026-12-59)

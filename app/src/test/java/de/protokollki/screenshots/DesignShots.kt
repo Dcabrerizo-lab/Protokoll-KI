@@ -15,6 +15,7 @@ import de.protokollki.audio.RecState
 import de.protokollki.audio.Recorder
 import de.protokollki.ui.screens.AskScreen
 import de.protokollki.ui.screens.HomeScreen
+import de.protokollki.ui.screens.NoteFolderPicker
 import de.protokollki.ui.screens.MeetingScreen
 import de.protokollki.ui.screens.OnboardingScreen
 import de.protokollki.ui.screens.RecordingScreen
@@ -214,6 +215,34 @@ class DesignShots(private val device: Device) {
     @Test fun n_settingsSection() {
         SampleData.fill()
         shotAfter("14-einstellungen-aufnahme", { compose.onNode(hasTestTag("settingsSection_aufnahme")).performClick() }) {
+            SettingsScreen(onBack = {})
+        }
+    }
+
+    private fun sampleFolders() {
+        val store = de.protokollki.data.FolderStore
+        if (store.folders.value.isEmpty()) {
+            store.create("Mitarbeitervertretung", de.protokollki.data.Folder.TYPE_GREMIUM)
+            store.create("Frau Beispiel", de.protokollki.data.Folder.TYPE_KLIENT)
+        }
+    }
+
+    /** Fund David 13.12.: Ordnerwahl der Notiz und „Neuer Ordner“ (Ordnerarten, „Gremium“ war gequetscht). */
+    @Test fun q_noteFolderPicker() {
+        SampleData.fill(); sampleFolders()
+        shotAfter("17-notiz-ordnerwahl", { }) { NoteFolderPicker(onStart = {}, onDismiss = {}) }
+    }
+
+    @Test fun r_newFolder() {
+        SampleData.fill(); sampleFolders()
+        shotAfter("18-neuer-ordner", { }) {
+            de.protokollki.ui.screens.FolderEditDialog(title = "Neuer Ordner", onDismiss = {}, onSave = { _, _ -> })
+        }
+    }
+
+    @Test fun s_settingsBackup() {
+        SampleData.fill()
+        shotAfter("19-einstellungen-sichern", { compose.onNode(hasTestTag("settingsSection_sichern")).performClick() }) {
             SettingsScreen(onBack = {})
         }
     }

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.LocalHospital
@@ -511,9 +512,11 @@ private fun MeetingContent(
                         modifier = Modifier.clickable { showTitleDialog = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // L1 (Laienprüfung 13.12.): ausgeklappt bis zu zwei Zeilen statt „Teambesprechung Wohngrup…“,
+                        // eingeklappt (beim Scrollen) eine Zeile
                         Text(
                             m.title.ifBlank { tr("Besprechung") },
-                            maxLines = 1,
+                            maxLines = if (scrollBehavior.state.collapsedFraction > 0.5f) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -672,6 +675,8 @@ private fun MeetingContent(
                                     }
                                 }
                             } else {
+                                // M4 (Laienprüfung 13.12.): nur das Häufige sichtbar, Seltenes unter „Weitere Aktionen“ (vorher rund 20 Einträge)
+                                var moreActions by remember { mutableStateOf(false) }
                                 SheetItem(
                                     text = { Text(tr("Exportieren / Teilen")) },
                                     leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
@@ -688,13 +693,6 @@ private fun MeetingContent(
                                     },
                                 )
                                 SheetSection(tr("Weiterverarbeiten"))
-                                if (ExtraFormat.MINDMAP_PNG.available(m)) {
-                                    SheetItem(
-                                        text = { Text(tr("Mindmap anzeigen")) },
-                                        leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
-                                        onClick = { menuOpen = false; showMindmap = true },
-                                    )
-                                }
                                 SheetItem(
                                     text = { Text(tr("Weitere Fassung erstellen")) },
                                     leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
@@ -710,16 +708,16 @@ private fun MeetingContent(
                                     modifier = Modifier.testTag("menuFachsystem"),
                                 )
                                 SheetItem(
-                                    text = { Text(tr("Am PC auswerten")) },
-                                    leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
-                                    enabled = m.status != MeetingStatus.RECORDING && !busy,
-                                    onClick = { menuOpen = false; showSendToPc = true },
-                                )
-                                SheetItem(
                                     text = { Text(tr("Ins Team geben")) },
                                     leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null) },
                                     enabled = m.status == MeetingStatus.DONE && !busy,
                                     onClick = { menuOpen = false; showSendToTeam = true },
+                                )
+                                SheetItem(
+                                    text = { Text(tr("Am PC auswerten")) },
+                                    leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
+                                    enabled = m.status != MeetingStatus.RECORDING && !busy,
+                                    onClick = { menuOpen = false; showSendToPc = true },
                                 )
                                 SheetSection(tr("Bearbeiten"))
                                 SheetItem(
@@ -728,45 +726,6 @@ private fun MeetingContent(
                                     enabled = !locked,
                                     onClick = { menuOpen = false; showTitleDialog = true },
                                 )
-                                SheetItem(
-                                    text = { Text(tr("Vorlage ändern")) },
-                                    leadingIcon = { Icon(templateIcon(m.templateChoice), contentDescription = null) },
-                                    trailingIcon = {
-                                        Text(
-                                            tr(m.templateChoice.label),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                    enabled = !busy,
-                                    onClick = { menuOpen = false; showTemplates = true },
-                                )
-                                if (canEditAgenda) {
-                                    SheetItem(
-                                        text = {
-                                            Text(
-                                                if (m.templateChoice.isFormal) tr("Sitzungsdaten & Tagesordnung")
-                                                else tr("Tagesordnung bearbeiten")
-                                            )
-                                        },
-                                        leadingIcon = { Icon(Icons.Filled.FormatListNumbered, contentDescription = null) },
-                                        onClick = { menuOpen = false; showAgenda = true },
-                                    )
-                                }
-                                SheetItem(
-                                    text = { Text(trf("Besprechungssprache: {0}", meetingLanguagesLabel(m))) },
-                                    leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null) },
-                                    enabled = !busy && m.status != MeetingStatus.RECORDING,
-                                    onClick = { menuOpen = false; showLanguage = true },
-                                    modifier = Modifier.testTag("meetingLanguageMenu"),
-                                )
-                                if (canEdit && m.segments.isNotEmpty()) {
-                                    SheetItem(
-                                        text = { Text(tr("Überall ersetzen")) },
-                                        leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
-                                        onClick = { menuOpen = false; editRequest = EditRequest.Replace() },
-                                    )
-                                }
                                 SheetItem(
                                     text = { Text(tr("Notiz hinzufügen")) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
@@ -779,7 +738,6 @@ private fun MeetingContent(
                                     enabled = m.status != MeetingStatus.RECORDING,
                                     onClick = { menuOpen = false; noteCtrl.addPhoto(noteAt()) },
                                 )
-                                SheetSection(tr("Freigabe & Datenschutz"))
                                 SheetItem(
                                     text = { Text(tr("Freigabe & Unterschrift")) },
                                     leadingIcon = { Icon(Icons.Filled.Verified, contentDescription = null) },
@@ -794,35 +752,89 @@ private fun MeetingContent(
                                     onClick = { menuOpen = false; showFreigabe = true },
                                 )
                                 SheetItem(
-                                    text = { Text(tr("Sensible Daten")) },
-                                    leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
-                                    enabled = m.status != MeetingStatus.RECORDING,
-                                    onClick = { menuOpen = false; showSensitive = true },
+                                    text = { Text(tr("Weitere Aktionen")) },
+                                    leadingIcon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+                                    trailingIcon = { Icon(if (moreActions) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null) },
+                                    onClick = { moreActions = !moreActions },
+                                    modifier = Modifier.testTag("moreActions"),
                                 )
-                                SheetItem(
-                                    text = { Text(tr("Verlauf")) },
-                                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
-                                    onClick = { menuOpen = false; showHistory = true },
-                                )
-                                SheetSection(tr("Neu erstellen"))
-                                SheetItem(
-                                    text = { Text(tr("Protokoll neu erstellen")) },
-                                    leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
-                                    enabled = canRegenerate,
-                                    onClick = { menuOpen = false; regenerate() },
-                                )
-                                SheetItem(
-                                    text = { Text(tr("Neu transkribieren")) },
-                                    leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
-                                    enabled = !busy && ms.installed && m.status != MeetingStatus.RECORDING &&
-                                        m.importedFrom == null && !m.audioDeleted && !locked,
-                                    onClick = {
-                                        menuOpen = false
-                                        if (m.hasTranscriptEdits || m.hasProtocolEdits) {
-                                            editRequest = EditRequest.Retranscribe { showCountDialog = true }
-                                        } else showCountDialog = true
-                                    },
-                                )
+                                if (moreActions) {
+                                    if (ExtraFormat.MINDMAP_PNG.available(m)) {
+                                        SheetItem(
+                                            text = { Text(tr("Mindmap anzeigen")) },
+                                            leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
+                                            onClick = { menuOpen = false; showMindmap = true },
+                                        )
+                                    }
+                                    SheetItem(
+                                        text = { Text(tr("Vorlage ändern")) },
+                                        leadingIcon = { Icon(templateIcon(m.templateChoice), contentDescription = null) },
+                                        trailingIcon = {
+                                            Text(
+                                                tr(m.templateChoice.label),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        },
+                                        enabled = !busy,
+                                        onClick = { menuOpen = false; showTemplates = true },
+                                    )
+                                    if (canEditAgenda) {
+                                        SheetItem(
+                                            text = {
+                                                Text(
+                                                    if (m.templateChoice.isFormal) tr("Sitzungsdaten & Tagesordnung")
+                                                    else tr("Tagesordnung bearbeiten")
+                                                )
+                                            },
+                                            leadingIcon = { Icon(Icons.Filled.FormatListNumbered, contentDescription = null) },
+                                            onClick = { menuOpen = false; showAgenda = true },
+                                        )
+                                    }
+                                    SheetItem(
+                                        text = { Text(trf("Besprechungssprache: {0}", meetingLanguagesLabel(m))) },
+                                        leadingIcon = { Icon(Icons.Filled.Translate, contentDescription = null) },
+                                        enabled = !busy && m.status != MeetingStatus.RECORDING,
+                                        onClick = { menuOpen = false; showLanguage = true },
+                                        modifier = Modifier.testTag("meetingLanguageMenu"),
+                                    )
+                                    if (canEdit && m.segments.isNotEmpty()) {
+                                        SheetItem(
+                                            text = { Text(tr("Überall ersetzen")) },
+                                            leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
+                                            onClick = { menuOpen = false; editRequest = EditRequest.Replace() },
+                                        )
+                                    }
+                                    SheetItem(
+                                        text = { Text(tr("Sensible Daten")) },
+                                        leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                                        enabled = m.status != MeetingStatus.RECORDING,
+                                        onClick = { menuOpen = false; showSensitive = true },
+                                    )
+                                    SheetItem(
+                                        text = { Text(tr("Verlauf")) },
+                                        leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
+                                        onClick = { menuOpen = false; showHistory = true },
+                                    )
+                                    SheetItem(
+                                        text = { Text(tr("Protokoll neu erstellen")) },
+                                        leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+                                        enabled = canRegenerate,
+                                        onClick = { menuOpen = false; regenerate() },
+                                    )
+                                    SheetItem(
+                                        text = { Text(tr("Neu transkribieren")) },
+                                        leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                                        enabled = !busy && ms.installed && m.status != MeetingStatus.RECORDING &&
+                                            m.importedFrom == null && !m.audioDeleted && !locked,
+                                        onClick = {
+                                            menuOpen = false
+                                            if (m.hasTranscriptEdits || m.hasProtocolEdits) {
+                                                editRequest = EditRequest.Retranscribe { showCountDialog = true }
+                                            } else showCountDialog = true
+                                        },
+                                    )
+                                }
                                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                                 SheetItem(
                                     text = { Text(tr("Löschen"), color = MaterialTheme.colorScheme.error) },
@@ -843,6 +855,7 @@ private fun MeetingContent(
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
                 scrollBehavior = scrollBehavior,
+                expandedHeight = 136.dp,
             )
         },
         bottomBar = {
@@ -1321,13 +1334,6 @@ private fun MeetingHeader(
 ) {
     val speakers = remember(m.speakers, m.segments) { speakersOf(m) }
     val recognized = remember(m.speakers) { m.speakers.filter { it.profileId != null }.map { it.id }.toSet() }
-    val shares = remember(m.segments) {
-        val total = m.segments.sumOf { (it.end - it.start).coerceAtLeast(0f).toDouble() }
-        if (total <= 0.0) emptyMap()
-        else m.segments.groupBy { it.speakerId }.mapValues { (_, list) ->
-            (list.sumOf { (it.end - it.start).coerceAtLeast(0f).toDouble() } * 100 / total).toInt()
-        }
-    }
     Column(Modifier.padding(horizontal = 16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             MetaItem(Icons.Filled.CalendarToday, formatDate(m.createdAt))
@@ -1419,15 +1425,7 @@ private fun MeetingHeader(
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
-                            val share = shares[id]
-                            if (share != null) {
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "$share %",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            // L2 (Laienprüfung 13.12.): kein „32 %“ mehr (Redeanteil war für Laien unverständlich)
                         }
                     }
                 }

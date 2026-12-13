@@ -764,7 +764,7 @@ internal object PlTexts {
         "Datenschutzerklärung" to "Polityka prywatności",
         "Open-Source-Lizenzen" to "Licencje open source",
         "Impressum" to "Nota prawna",
-        "Absturzbericht senden" to "Wyślij raport o awarii",
+        "Fehlerbericht senden" to "Wyślij raport o błędzie",
         "Wird für neue Aufnahmen und importierte Dateien verwendet." to "Używany dla nowych nagrań i importowanych plików.",
         "Nicht benötigte Modelle löschen?" to "Usunąć niepotrzebne modele?",
         "Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download." to "Modele, które nie należą do wybranego pakietu „{0}”, zostaną usunięte. Późniejsza zmiana wymaga ponownego pobrania.",

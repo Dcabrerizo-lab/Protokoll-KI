@@ -764,7 +764,7 @@ internal object TrTexts {
         "Datenschutzerklärung" to "Gizlilik politikası",
         "Open-Source-Lizenzen" to "Açık kaynak lisansları",
         "Impressum" to "Künye",
-        "Absturzbericht senden" to "Çökme raporu gönder",
+        "Fehlerbericht senden" to "Hata raporu gönder",
         "Wird für neue Aufnahmen und importierte Dateien verwendet." to "Yeni kayıtlar ve içe aktarılan dosyalar için kullanılır.",
         "Nicht benötigte Modelle löschen?" to "Gereksiz modeller silinsin mi?",
         "Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download." to "Seçili “{0}” paketine ait olmayan modeller silinecek. Daha sonra geçiş yapmak yeniden indirme gerektirir.",

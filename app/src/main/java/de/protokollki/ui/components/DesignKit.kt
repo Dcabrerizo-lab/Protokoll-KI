@@ -1,5 +1,6 @@
 package de.protokollki.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -265,3 +266,33 @@ fun TextWithTrailing(
 
 @androidx.compose.runtime.Composable
 fun isLargeFont(): Boolean = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+
+/**
+ * M7 (Laienprüfung 13.12.): Erklärtext unter einer Einstellung höchstens zwei Zeilen; ist er länger, klappt
+ * „Mehr anzeigen“ ihn auf. Vorher standen unter fast jedem Schalter 3–5 Zeilen.
+ */
+@Composable
+fun SettingHint(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) {
+    var expanded by remember(text) { mutableStateOf(false) }
+    var overflow by remember(text) { mutableStateOf(false) }
+    Column(modifier) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (expanded) Int.MAX_VALUE else maxLines,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { r -> if (!expanded) overflow = r.hasVisualOverflow },
+        )
+        if (overflow || expanded) {
+            Text(
+                if (expanded) de.protokollki.i18n.tr("Weniger anzeigen") else de.protokollki.i18n.tr("Mehr anzeigen"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 4.dp),
+            )
+        }
+    }
+}

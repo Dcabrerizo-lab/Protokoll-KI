@@ -267,7 +267,7 @@ fun ConsentSheet(meetingId: String, onDismiss: () -> Unit, onSaved: (MeetingCons
                 Text(consentChipLabel(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !spoken, onClick = { spoken = false },
                     label = { Text(tr("Abhaken")) },

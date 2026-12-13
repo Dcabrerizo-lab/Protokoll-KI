@@ -181,10 +181,8 @@ private fun MicRow(current: MicPreference) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(trf("Mikrofon: {0}", tr(current.label)), style = MaterialTheme.typography.titleSmall)
-                Text(
+                de.protokollki.ui.components.SettingHint(
                     tr("Gilt ab der nächsten Aufnahme. Ist das gewählte Mikrofon nicht angeschlossen, nimmt Android das eingebaute."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Icon(Icons.Filled.ArrowDropDown, contentDescription = tr("Mikrofon wählen"))
@@ -198,10 +196,8 @@ private fun MicRow(current: MicPreference) {
                         Column {
                             Text(tr(p.label))
                             if (p != MicPreference.AUTO) {
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     if (dev != null) dev.name.ifBlank { tr("angeschlossen") } else tr("nicht angeschlossen"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -223,7 +219,7 @@ private fun ComfortSwitchRow(title: String, text: String, checked: Boolean, tag:
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            de.protokollki.ui.components.SettingHint(text)
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag))

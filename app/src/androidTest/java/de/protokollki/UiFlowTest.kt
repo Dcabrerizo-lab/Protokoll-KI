@@ -219,8 +219,17 @@ class UiFlowTest {
 
     /** Eintrag im Menü „Mehr“ antippen; das Menü ist auf 320x640 länger als der Bildschirm. */
     private fun clickMenuItem(label: String) {
+        expandMoreActionsFor(hasText(label))
         waitFor(hasText(label))
         composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+    }
+
+    /** Seltene Einträge im Mehr-Blatt liegen seit der Laienprüfung (13.12.) unter „Weitere Aktionen“: bei Bedarf aufklappen. */
+    private fun expandMoreActionsFor(item: androidx.compose.ui.test.SemanticsMatcher) {
+        composeRule.waitUntil(5_000) { exists(item) || exists(hasTestTag("moreActions")) }
+        if (!exists(item)) {
+            composeRule.onNode(hasTestTag("moreActions")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        }
     }
 
     private fun secureFlagSet(): Boolean = composeRule.runOnUiThread {
@@ -239,7 +248,7 @@ class UiFlowTest {
         }
         scrollToTop()
 
-        composeRule.onNodeWithText("Besprechungen durchsuchen oder fragen …").performClick()
+        composeRule.onNodeWithText("Suchen oder fragen …").performClick()
         waitFor(hasText("Fragen an alle Besprechungen"))
 
         val query = "Fahrer"
@@ -361,6 +370,7 @@ class UiFlowTest {
         // 2) Menü „Mehr“ → „Mindmap anzeigen“
         scrollToTop()
         composeRule.onNodeWithContentDescription("Mehr").performClick()
+        expandMoreActionsFor(hasText("Mindmap anzeigen"))
         waitFor(hasText("Mindmap anzeigen"))
         composeRule.onNode(hasText("Mindmap anzeigen") and hasClickAction()).performScrollTo().performClick()
         waitFor(mindmap)
@@ -850,6 +860,16 @@ class UiFlowTest {
         }
     }
 
+    /** P2026-12-71: Handywechsel hat einen eigenen Bereich mit beiden Knöpfen (vorher in „Datenschutz“ versteckt). */
+    @Test
+    fun settings_backupSection_hasBothSteps() {
+        openSettings("sichern")
+        scrollTo(hasTestTag("backupAll"))
+        composeRule.onNode(hasTestTag("backupAll")).assertExists()
+        scrollTo(hasTestTag("restoreAll"))
+        composeRule.onNode(hasTestTag("restoreAll")).assertExists()
+    }
+
     @Test
     fun settings_redactOnSave_storesOnlyPlaceholders() {
         openSettings("datenschutz")
@@ -1148,12 +1168,13 @@ class UiFlowTest {
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
         waitFor(hasText("Settings"))
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
-        waitFor(hasText("Search or ask about meetings …"))
+        waitFor(hasText("Search or ask …"))
         openMeetingEn(UI_AUDIO_TITLE)
         assertTrue(exists(tab("Transcript")))
 
         // Besprechungssprache der Besprechung ändern (Menü)
         composeRule.onAllNodesWithContentDescription("More")[0].performClick()
+        expandMoreActionsFor(hasTestTag("meetingLanguageMenu"))
         waitFor(hasTestTag("meetingLanguageMenu"))
         composeRule.onNode(hasTestTag("meetingLanguageMenu")).performScrollTo().performClick()
         waitFor(hasTestTag("meetLang_en"))
@@ -1192,7 +1213,7 @@ class UiFlowTest {
             back.performClick()   // Bereich → Übersicht
             waitFor(hasText(t(Lang.AR, "Einstellungen")))
             composeRule.onAllNodesWithContentDescription(t(Lang.AR, "Zurück"))[0].performClick()
-            waitFor(hasText(t(Lang.AR, "Besprechungen durchsuchen oder fragen …")))
+            waitFor(hasText(t(Lang.AR, "Suchen oder fragen …")))
             openMeetingIn(Lang.AR, UI_AUDIO_TITLE)
             assertTrue(exists(tab(t(Lang.AR, "Transkript"))))
         } finally {

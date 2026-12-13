@@ -42,7 +42,6 @@ import de.protokollki.ui.components.DueState
 import de.protokollki.ui.components.EmptyState
 import de.protokollki.ui.components.SpeakerAvatar
 import de.protokollki.ui.components.dueState
-import de.protokollki.ui.components.formatDateShort
 import de.protokollki.ui.components.isOpenValue
 import de.protokollki.ui.components.parseDueDate
 import de.protokollki.ui.theme.successColor
@@ -254,11 +253,20 @@ private fun SourceMeetingChip(m: Meeting) {
             Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(4.dp))
             Text(
-                "${m.title.ifBlank { "Besprechung" }.take(28)} · ${formatDateShort(m.createdAt)}",
+                // L5 (Laienprüfung 13.12.): Datum kurz und vorn, damit es nie abgeschnitten wird (vorher „… · 11.12.20…“)
+                "${shortTaskDate(m.createdAt)} · ${m.title.ifBlank { tr("Besprechung") }}",
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
+}
+
+/** „11.12.“ im laufenden Jahr, sonst „11.12.25“ (Herkunft einer Aufgabe in der Aufgabenliste). */
+internal fun shortTaskDate(millis: Long, now: Long = System.currentTimeMillis()): String {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+    val nowCal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+    val pattern = if (cal.get(java.util.Calendar.YEAR) == nowCal.get(java.util.Calendar.YEAR)) "dd.MM." else "dd.MM.yy"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.GERMANY).format(java.util.Date(millis))
 }

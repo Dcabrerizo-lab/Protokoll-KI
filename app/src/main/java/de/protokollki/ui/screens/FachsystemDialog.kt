@@ -420,7 +420,7 @@ fun FachsystemSettingsGroup() {
                 }
                 Text(trf("Dateiname: {0}", Fachsystem.gdtFileName(s.gdt())), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("03.00" to "GDT 3.0", "02.10" to "GDT 2.1").forEach { (v, l) ->
                         FilterChip(selected = s.gdtVersion == v, onClick = { save(s.copy(gdtVersion = v)) }, label = { Text(l) })
                     }

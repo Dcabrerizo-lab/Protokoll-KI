@@ -34,6 +34,8 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .btn:disabled{opacity:.5;cursor:default}
 .list{flex:1;overflow:auto;padding:4px 10px 10px}
 .filters{display:flex;flex-wrap:wrap;gap:6px;padding:2px 14px 6px}
+.search{padding:2px 14px 6px}.search input{width:100%;box-sizing:border-box;font-size:13.5px;padding:7px 10px;border-radius:10px;border:1px solid var(--line, #E3E5EA)}
+.item .snip{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .filters select{font-size:12.5px;padding:4px 6px;border-radius:8px;border:1px solid var(--line, #E3E5EA);background:#fff;max-width:100%}
 .filters label{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .tagm{font-size:11.5px;color:var(--brand);background:var(--brand-soft);border-radius:6px;padding:0 6px;margin-right:4px}
@@ -205,6 +207,7 @@ svg[stroke="#4F46E5"]{stroke:#C3C0FF}svg[stroke="#15803D"]{stroke:#4ADE80}
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12 4 4m-4-4-4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
         Datei öffnen</button>
     </div>
+    <div class="search"><input type="text" id="q" autocomplete="off" placeholder="Suchen in allen Besprechungen …" aria-label="Suchen in allen Besprechungen" oninput="onSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';onSearch('')}"></div>
     <div class="filters" id="filters"></div>
     <div class="list" id="list"></div>
     <div class="foot">
@@ -268,7 +271,7 @@ const EN = {
   "Protokoll entsteht …": "Creating minutes …", "Wartet auf Verarbeitung …": "Waiting for processing …",
   "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
   "Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
-  "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Besprochene Themen": "Topics discussed",
+  "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Suchen in allen Besprechungen …": "Search all meetings …", "Suchen in allen Besprechungen": "Search all meetings", "Nichts gefunden. Andere Wörter versuchen?": "Nothing found. Try other words?", "Titel": "Title", "Beschluss": "Decision", "Offener Punkt": "Open point", "Aufgabe": "Task", "Notiz": "Note", "Überblick": "Overview", "Wird nicht automatisch gelöscht": "Will not be deleted automatically", "Besprochene Themen": "Topics discussed",
   "Beschlüsse": "Decisions", "Notizen und Fotos": "Notes and photos", "Markierte Stellen": "Marked passages", "Foto": "Photo", "Notiz": "Note", "Bei der Aufnahme markiert": "Marked during recording", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
   "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
   "Word öffnen": "Open Word", "PDF öffnen": "Open PDF", "Teilen an …": "Share to …", "Weitere Dateien und Aktionen": "More files and actions",
@@ -532,7 +535,23 @@ function renderFilters() {
     `<label><input type="checkbox" ${LF.open ? "checked" : ""} onchange="LF.open=this.checked;renderList()">${T("Offene Aufgaben")}</label>`;
   if (html !== lastFilters) { $("#filters").innerHTML = html; lastFilters = html; }
 }
+// M6 (Laienprüfung 13.12.): Volltextsuche wie am Handy (Titel, Protokoll, Aufgaben, Notizen, Transkript)
+let SH = null, searchTimer = null, searchSeq = 0;
+function onSearch(v) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const q = (v || "").trim(), seq = ++searchSeq;
+    if (q.length < 2) { SH = null; renderList(); return; }
+    try {
+      const r = await api(`/api/search?q=${encodeURIComponent(q)}`);
+      if (seq !== searchSeq) return;
+      SH = new Map((r.hits || []).map(h => [h.id, h]));
+    } catch (e) { toast(e.message); SH = null; }
+    renderList();
+  }, 250);
+}
 function passes(b) {
+  if (SH && !SH.has(b.id)) return false;
   if (LF.tag && !(b.tags || []).some(t => t.toLowerCase() === LF.tag.toLowerCase())) return false;
   if (LF.person && !(b.people || []).some(p => p.toLowerCase() === LF.person.toLowerCase())) return false;
   if (LF.open && !b.openTasks) return false;
@@ -542,7 +561,7 @@ function passes(b) {
 function renderList() {
   renderFilters();
   const ms = S.meetings.filter(passes);
-  if (S.meetings.length && !ms.length) { $("#list").innerHTML = `<div class="empty">Keine Besprechung passt zum Filter</div>`; return; }
+  if (S.meetings.length && !ms.length) { $("#list").innerHTML = `<div class="empty">${SH ? T("Nichts gefunden. Andere Wörter versuchen?") : "Keine Besprechung passt zum Filter"}</div>`; return; }
   if (!ms.length) { $("#list").innerHTML = `<div class="empty">Noch keine Besprechungen.<br>Nehmen Sie etwas auf oder ziehen Sie eine Datei hierher.</div>`; return; }
   let html = "", last = "";
   for (const b of ms) {
@@ -554,7 +573,8 @@ function renderList() {
     html += `<button class="item ${b.id === sel ? "sel" : ""}" onclick="select('${b.id}')">
       <div class="t">${esc(b.title || "Besprechung")}</div>
       ${(b.tags || []).length ? `<div class="s">${b.tags.slice(0, 3).map(t => `<span class="tagm">#${esc(t)}</span>`).join("")}</div>` : ""}
-      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.kind === "note" ? "🗣️ " : ""}${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div></button>`;
+      <div class="s"><span class="dot ${dotClass(b)}"></span>${b.kind === "note" ? "🗣️ " : ""}${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div>
+      ${SH && SH.get(b.id) && SH.get(b.id).snippet ? `<div class="snip">${esc(T(SH.get(b.id).where))}: ${esc(SH.get(b.id).snippet)}</div>` : ""}</button>`;
   }
   $("#list").innerHTML = html;
 }
@@ -803,7 +823,7 @@ function renderResult(m) {
     if (m.mode === "WORT") content = transcriptHtml(m);
     else {
       content = `<div class="doc">
-        <h3>Zusammenfassung${editMark(s.overviewEdited)}</h3><p>${esc(s.overview || "–")}</p>
+        <h3>Überblick${editMark(s.overviewEdited)}</h3><p>${esc(s.overview || "–")}</p>
         <h3>Besprochene Themen</h3>${(s.topics || []).map(t => `<b>${esc(t.title)}</b>${editMark(t.edited)}<ul>${t.points.map((p, i) => `<li>${esc(p)}${refBtn((t.refs || [])[i] ?? -1)}</li>`).join("")}</ul>`).join("") || "<p>Keine</p>"}
         <h3>Beschlüsse${editMark(s.decisionsEdited)}</h3>${(s.decisions || []).length ? `<ol>${s.decisions.map((d, i) => `<li>${esc(d)}${refBtn((s.decisionRefs || [])[i] ?? -1)}</li>`).join("")}</ol>` : "<p>Keine</p>"}
         <h3>Offene Punkte${editMark(s.openPointsEdited)}</h3>${(s.openPoints || []).length ? `<ul>${s.openPoints.map((d, i) => `<li>${esc(d)}${refBtn((s.openPointRefs || [])[i] ?? -1)}</li>`).join("")}</ul>` : "<p>Keine</p>"}
@@ -832,15 +852,17 @@ function renderResult(m) {
       <button class="btn small" onclick="redactDialog()" title="Kopie mit „Person A“ statt Namen, ohne Telefonnummern, Adressen …">Geschwärzt exportieren</button>
       <button class="btn small" onclick="backToPhone()">Zurück aufs Handy</button>
       <button class="btn small" onclick="openFile('folder')" title="${files.srt ? "Auch die Untertitel (.srt, .vtt) liegen dort" : "Alle Dateien dieser Besprechung"}">Ergebnisordner öffnen</button>
-    </div></details>
+    </div>
+    <!-- L7 (Laienprüfung 13.12.): seltene Einstellung aus dem Kopf hierher; ist sie gesetzt, bleibt sie sichtbar als Etikett -->
+    <label class="row" style="margin:10px 0 0;font-size:13px" title="Von den Löschfristen in den Einstellungen ausgenommen"><input type="checkbox" ${m.keep ? "checked" : ""} onchange="setKeep(this.checked)"> Nicht automatisch löschen</label></details>
+    ${m.keep ? `<p class="muted" style="font-size:13px;margin:8px 0 0">Wird nicht automatisch gelöscht</p>` : ""}
     ${m.hasAudio ? `<audio id="player" controls preload="none" style="width:100%;margin-top:12px"></audio>` : ""}
     <div class="row" style="margin-top:10px;font-size:13px;color:var(--muted)">Schlagworte:
       ${(m.tags || []).map(t => `<span class="tagm">#${esc(t)}</span>`).join("") || "–"}
       <button class="btn ghost small" onclick="editTags()" title="Schlagworte zum Ordnen und Filtern">✎</button></div>
     ${m.audioDeleted ? `<p class="muted" style="font-size:13px;margin:10px 0 0">Aufnahme per Löschfrist entfernt – Transkript und Protokoll bleiben erhalten.</p>` : ""}
-    <label class="row" style="margin:10px 0 0;font-size:13px" title="Von den Löschfristen in den Einstellungen ausgenommen"><input type="checkbox" ${m.keep ? "checked" : ""} onchange="setKeep(this.checked)"> Nicht automatisch löschen</label>
   </div>
-  <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["transkript", "Transkript"], ["personen", "Personen"], ["verlauf", `Verlauf (${(m.history || []).length})`]]
+  <div class="tabs">${[["protokoll", m.mode === "WORT" ? "Wortprotokoll" : "Protokoll"], ["transkript", "Transkript"], ["aufgaben", `Aufgaben (${(m.tasks || []).length})`], ["personen", "Personen"], ["verlauf", `Verlauf (${(m.history || []).length})`]]
     .map(([k, l]) => `<button class="${tab === k ? "on" : ""}" onclick="tab='${k}';render()">${l}</button>`).join("")}</div>
   <div class="card" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0">${content}</div>`;
 }

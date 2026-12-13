@@ -117,7 +117,7 @@ private fun FolderChoiceRow(name: String, type: String?, selected: Boolean, onCl
     OutlinedButton(onClick = onClick, colors = colors, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Icon(if (type == null) Icons.Filled.Close else folderIcon(type), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(name, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(name, modifier = Modifier.weight(1f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (selected) Icon(Icons.Filled.Check, contentDescription = tr("ausgewählt"), modifier = Modifier.size(18.dp))
     }
 }

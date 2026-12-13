@@ -63,6 +63,14 @@ struct SettingsView: View {
                 } header: { Text("Schutz") } footer: {
                     Text("Mit App-Sperre fragt die App beim Öffnen nach Face ID oder Code und zeigt im App-Wechsler keine Inhalte. Bei einer Löschfrist werden Aufnahmen fertiger Protokolle danach entfernt; Protokoll, Aufgaben und Transkript bleiben.")
                 }
+                // S2 (Laienprüfung 13.12.): eigener Weg für den Handywechsel (Daten sind nicht im iPhone-Backup)
+                Section {
+                    NavigationLink { BackupView() } label: {
+                        Label("Sichern & Handywechsel", systemImage: "externaldrive.badge.plus")
+                    }
+                } footer: {
+                    Text("Vor einem neuen iPhone hier alles sichern – die App zieht aus Datenschutzgründen nicht automatisch mit um.")
+                }
                 Section("Datenschutz") {
                     Label("Alle Aufnahmen und Protokolle bleiben auf diesem iPhone.", systemImage: "lock.iphone")
                     Label("Die KI läuft auf dem Gerät, ohne Internet.", systemImage: "cpu")
