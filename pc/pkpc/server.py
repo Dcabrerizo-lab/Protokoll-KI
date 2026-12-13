@@ -638,6 +638,9 @@ def make_handler(app: App):
             if m:
                 return self._photo(m.group(1), m.group(2))
             q = urllib.parse.parse_qs(url.query)
+            if p == "/api/search":      # M6 (Laienprüfung 13.12.): Volltextsuche über alle Besprechungen
+                from . import suche
+                return self._json({"hits": suche.search(app.lib.all(), (q.get("q") or [""])[0][:200])})
             if p == "/api/decisions":
                 return self._json(fachserver.decisions(app, q))
             if p == "/api/briefing":

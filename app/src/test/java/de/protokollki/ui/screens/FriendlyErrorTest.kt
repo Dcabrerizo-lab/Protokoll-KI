@@ -31,7 +31,7 @@ class FriendlyErrorTest {
         )) {
             val out = friendlyProcessingError(raw)
             assertTrue(out, out.startsWith("Ein technischer Fehler ist aufgetreten. Bitte erneut versuchen."))
-            assertTrue(out, out.contains("Absturzbericht senden"))
+            assertTrue(out, out.contains("Fehlerbericht senden"))
             assertTrue(out, out.contains("Technische Angabe: "))
         }
     }

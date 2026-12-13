@@ -150,17 +150,18 @@ def whisper_files(prefix: str) -> list[ModelFile]:
 
 
 SETS = [
-    ModelSet("ultra", "Höchste Qualität",
+    # L6 (Laienprüfung 13.12.): gleiche Paketnamen wie Handy und iPhone (Ultra/Premium/Standard)
+    ModelSet("ultra", "Ultra",
              "Ausführlichste Protokolle. Für PCs mit eigener Grafikkarte (ab 8 GB Grafikspeicher).", 13.0, "parakeet",
              ModelFile("Qwen3-8B-Q4_K_M.gguf",
                        [f"{HF_QWEN3_8B}/Qwen3-8B-Q4_K_M.gguf"], 5_027_783_488),
              16384, no_think=True),
-    ModelSet("premium", "Sehr gute Qualität",
+    ModelSet("premium", "Premium",
              "Schnell und sehr genau. Für PCs ab 8 GB Arbeitsspeicher.", 6.5, "parakeet",
              ModelFile("Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
                        [f"{HF_QWEN3_4B}/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"],
                        2_497_281_120), 16384),
-    ModelSet("standard", "Gute Qualität",
+    ModelSet("standard", "Standard",
              "Gute Protokolle, braucht weniger Speicher. Für ältere PCs.", 0.0, "parakeet",
              # Apache-2.0; ersetzt Qwen2.5 3B (Qwen Research License, nicht kommerziell nutzbar)
              ModelFile("Qwen3-4B-Instruct-2507-Q3_K_M.gguf",

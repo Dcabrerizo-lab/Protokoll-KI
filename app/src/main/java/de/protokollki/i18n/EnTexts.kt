@@ -458,7 +458,7 @@ internal object EnTexts {
         "Datenschutzerklärung" to "Privacy policy",
         "Open-Source-Lizenzen" to "Open-source licences",
         "Impressum" to "Legal notice",
-        "Absturzbericht senden" to "Send crash report",
+        "Fehlerbericht senden" to "Send error report",
         "Wird für neue Aufnahmen und importierte Dateien verwendet." to "Used for new recordings and imported files.",
         "Nicht benötigte Modelle löschen?" to "Delete unneeded models?",
         "Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download." to "Models that do not belong to the selected package “{0}” will be deleted. Switching later requires a new download.",

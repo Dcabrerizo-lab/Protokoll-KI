@@ -764,7 +764,7 @@ internal object RuTexts {
         "Datenschutzerklärung" to "Политика конфиденциальности",
         "Open-Source-Lizenzen" to "Лицензии open source",
         "Impressum" to "Выходные данные",
-        "Absturzbericht senden" to "Отправить отчёт о сбое",
+        "Fehlerbericht senden" to "Отправить отчёт об ошибке",
         "Wird für neue Aufnahmen und importierte Dateien verwendet." to "Используется для новых записей и импортированных файлов.",
         "Nicht benötigte Modelle löschen?" to "Удалить ненужные модели?",
         "Modelle, die nicht zum gewählten Paket „{0}“ gehören, werden gelöscht. Ein späterer Wechsel erfordert einen erneuten Download." to "Модели, не относящиеся к выбранному пакету «{0}», будут удалены. Для смены пакета позже потребуется новая загрузка.",

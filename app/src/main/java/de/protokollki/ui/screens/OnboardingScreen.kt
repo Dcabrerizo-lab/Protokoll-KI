@@ -218,7 +218,24 @@ private fun WelcomeStep() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(20.dp))
+        // L11 (Laienprüfung 13.12.): Sprachen vor dem Datenschutz-Kasten, damit sie auch auf kleinen Handys ohne Scrollen
+        // sichtbar sind (vorher lag die zweite Reihe unter dem Rand)
+        // Sprache gleich auf der ersten Seite; gilt für App und neue Besprechungen
+        val settings by AppSettings.state.collectAsStateWithLifecycle()
+        // Türkisch/Arabisch als Besprechungssprache brauchen das Sprachpaket (Hinweis unter Einstellungen > Sprache)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            de.protokollki.engine.Lang.uiLanguages.forEach { l ->
+                androidx.compose.material3.FilterChip(
+                    selected = AppSettings.uiLang(settings.uiLanguage) == l,
+                    onClick = { AppSettings.update { it.copy(uiLanguage = l.code, language = l.code) } },
+                    label = { Text(l.label, maxLines = 1) },
+                    modifier = Modifier.testTag("onboardingLang_${l.code}"),
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -253,21 +270,6 @@ private fun WelcomeStep() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        // Sprache gleich auf der ersten Seite; gilt für App und neue Besprechungen
-        val settings by AppSettings.state.collectAsStateWithLifecycle()
-        // Türkisch/Arabisch als Besprechungssprache brauchen das Sprachpaket (Hinweis unter Einstellungen > Sprache)
-        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            de.protokollki.engine.Lang.uiLanguages.forEach { l ->
-                androidx.compose.material3.FilterChip(
-                    selected = AppSettings.uiLang(settings.uiLanguage) == l,
-                    onClick = { AppSettings.update { it.copy(uiLanguage = l.code, language = l.code) } },
-                    label = { Text(l.label, maxLines = 1) },
-                    modifier = Modifier.testTag("onboardingLang_${l.code}"),
-                )
             }
         }
         Spacer(Modifier.height(32.dp))

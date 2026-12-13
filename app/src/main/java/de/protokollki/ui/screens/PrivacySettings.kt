@@ -102,41 +102,6 @@ fun PrivacySecurityGroup() {
     var creatingReport by remember { mutableStateOf(false) }
     var deleteStep by remember { mutableStateOf(0) }   // 0 = kein Dialog, 1 = erste, 2 = zweite Bestätigung
     var deleting by remember { mutableStateOf(false) }
-    // Fortschritt Sichern/Übernehmen (null = nichts läuft); außerhalb der Ansicht, damit Drehen keinen zweiten Lauf
-    // zulässt (P2026-12-57)
-    val bulk by de.protokollki.transfer.PcTransfer.bulkProgress.collectAsStateWithLifecycle()
-
-    // Handywechsel (P2026-12-48): Die App ist von Cloud-Sicherung und Geräteumzug ausgeschlossen. Deshalb hier
-    // ausdrücklich: alles in einen Ordner sichern und auf dem neuen Handy aus dem Ordner übernehmen.
-    fun runBulk(backup: Boolean, tree: android.net.Uri) {
-        val app = context.applicationContext
-        val progress = de.protokollki.transfer.PcTransfer.bulkProgress
-        if (!progress.compareAndSet(null, tr("Bitte warten …"))) return
-        UiScope.launch {
-            val r = runCatching {
-                if (backup) de.protokollki.transfer.PcTransfer.backupAll(app, tree) { i, n -> progress.value = trf("{0} von {1}", i, n) }
-                else de.protokollki.transfer.PcTransfer.restoreAll(app, tree) { i, n -> progress.value = trf("{0} von {1}", i, n) }
-            }
-            progress.value = null
-            val res = r.getOrNull()
-            toastMain(app, when {
-                res == null -> tr("Der Ordner konnte nicht gelesen oder beschrieben werden.")
-                backup && res.failed == 0 -> trf("{0} Besprechungen gesichert.", res.ok)
-                backup -> trf("{0} Besprechungen gesichert, {1} nicht (gerade in Arbeit oder Speicher voll).", res.ok, res.failed)
-                res.ok == 0 && res.failed == 0 && res.settings -> tr("Einstellungen übernommen.")
-                res.ok == 0 && res.failed == 0 -> tr("In diesem Ordner liegen keine gesicherten Besprechungen.")
-                res.failed == 0 -> trf("{0} Besprechungen übernommen.", res.ok)
-                else -> trf("{0} Besprechungen übernommen, {1} Dateien nicht lesbar.", res.ok, res.failed)
-            })
-        }
-    }
-    val backupTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) runBulk(true, uri)
-    }
-    val restoreTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) runBulk(false, uri)
-    }
-
     fun applyRetention(audioDays: Int, meetingDays: Int) {
         AppSettings.update { it.copy(audioRetentionDays = audioDays, meetingRetentionDays = meetingDays) }
         val app = context.applicationContext
@@ -207,10 +172,8 @@ fun PrivacySecurityGroup() {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("Audio automatisch löschen nach"), style = MaterialTheme.typography.titleSmall)
-                    Text(
+                    de.protokollki.ui.components.SettingHint(
                         tr("Transkript und Protokoll bleiben erhalten."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -238,10 +201,8 @@ fun PrivacySecurityGroup() {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("Ganze Besprechung löschen nach"), style = MaterialTheme.typography.titleSmall)
-                    Text(
+                    de.protokollki.ui.components.SettingHint(
                         tr("Gezählt ab dem Tag der Besprechung. Ausgenommen: freigegebene Protokolle, „Nicht automatisch löschen“ und laufende Aufnahmen."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -289,10 +250,8 @@ fun PrivacySecurityGroup() {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("Immer schwärzen"), style = MaterialTheme.typography.titleSmall)
-                    Text(
+                    de.protokollki.ui.components.SettingHint(
                         tr("Namen oder Begriffe, die in anonymisierten Exporten immer ersetzt werden – zusätzlich zu den automatisch erkannten."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -356,44 +315,12 @@ fun PrivacySecurityGroup() {
                 Spacer(Modifier.width(8.dp))
                 Text(if (creatingReport) tr("Nachweis wird erstellt …") else tr("Datenschutz-Nachweis erstellen"))
             }
-            Text(
+            de.protokollki.ui.components.SettingHint(
                 tr("PDF für Datenschutzbeauftragte: Verarbeitung nur auf dem Gerät, Netzwerknutzung, Speicherort, Löschfrist."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
-            // ------------------------------------------------ Handywechsel
-            Text(tr("Handywechsel"), style = MaterialTheme.typography.titleSmall)
-            Text(
-                tr("Aus Datenschutzgründen sichert die App nichts in der Cloud und zieht nicht automatisch mit auf ein neues Handy um. Vor dem Wechsel: „Alles sichern“ in einen Ordner (z. B. USB-Stick oder PC), den Ordner auf das neue Handy kopieren und dort „Sicherung übernehmen“ wählen."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // P2026-12-51: was mitkommt, was neu einzurichten ist, und dass die Sicherung unverschlüsselt ist
-            Text(
-                tr("Gesichert werden alle Besprechungen mit Aufnahmen und Fotos, Einstellungen, eigenes Wörterbuch, Stimmprofile, eigene Vorlagen und Ordner. Neu einrichten müssen Sie: Verbindung zum Hausserver, Teams und App-Sperre. Die Sicherung ist nicht verschlüsselt – bewahren Sie den Ordner sicher auf und löschen Sie ihn nach dem Wechsel."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("backupHint"),
-            )
-            OutlinedButton(
-                onClick = { backupTree.launch(null) },
-                enabled = bulk == null,
-                modifier = Modifier.fillMaxWidth().testTag("backupAll"),
-            ) {
-                Icon(Icons.Filled.Backup, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(bulk ?: tr("Alles sichern"))
-            }
-            OutlinedButton(
-                onClick = { restoreTree.launch(null) },
-                enabled = bulk == null,
-                modifier = Modifier.fillMaxWidth().testTag("restoreAll"),
-            ) {
-                Icon(Icons.Filled.Restore, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Sicherung übernehmen"))
-            }
+            // Handywechsel (Sichern/Übernehmen) hat seit der Laienprüfung (M5, 13.12.) einen eigenen Bereich:
+            // BackupSettings.kt, Einstellungen → „Sichern & Handywechsel“
             Spacer(Modifier.height(4.dp))
             OutlinedButton(
                 onClick = { deleteStep = 1 },
@@ -425,10 +352,8 @@ fun PrivacySecurityGroup() {
                     Text(tr("Würde sofort löschen:"))
                     if (impact.meetings > 0) Text(trf("• {0} Besprechungen vollständig", impact.meetings))
                     if (impact.audio > 0) Text(trf("• {0} Aufnahmen (Transkript und Protokoll bleiben)", impact.audio))
-                    Text(
+                    de.protokollki.ui.components.SettingHint(
                         tr("Das kann nicht rückgängig gemacht werden. Jede Löschung steht im Löschprotokoll."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
@@ -557,10 +482,8 @@ private fun SwitchRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
+            de.protokollki.ui.components.SettingHint(
                 subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.width(12.dp))

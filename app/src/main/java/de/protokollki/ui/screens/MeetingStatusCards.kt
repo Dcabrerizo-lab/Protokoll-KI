@@ -94,7 +94,7 @@ fun StatusSection(
             // Fertige Abschnitte schon während des Schreibens
             if (m.status == MeetingStatus.SUMMARIZING) ProtocolPreviewSection(m.id, Modifier.padding(top = 12.dp))
         }
-        m.status == MeetingStatus.ERROR -> ErrorCard(m, modelsInstalled, onRetry, modifier)
+        m.status == MeetingStatus.ERROR -> ErrorCard(m, modelsInstalled, onRetry, onOpenModels, modifier)
         else -> Unit
     }
 }
@@ -390,7 +390,7 @@ private fun PhaseStep(phase: Phase, state: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit, modifier: Modifier) {
+private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit, onOpenModels: () -> Unit, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
     StatusCardShell(modifier, cs.errorContainer) {
         Column {
@@ -407,13 +407,20 @@ private fun ErrorCard(m: Meeting, modelsInstalled: Boolean, onRetry: () -> Unit,
                     )
                 }
             }
-            if (modelsInstalled) {
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (modelsInstalled) {
                     Button(onClick = onRetry) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Erneut versuchen"))
+                    }
+                } else {
+                    // L8 (Laienprüfung 13.12.): vorher ohne Knopf, wenn die Modelle fehlen – jetzt direkt zum Laden
+                    Button(onClick = onOpenModels) {
+                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("KI-Modelle laden"))
                     }
                 }
             }
@@ -432,7 +439,7 @@ internal fun friendlyProcessingError(raw: String?): String {
     if (msg.isEmpty()) return tr("Unbekannter Fehler.")
     val technical = Regex("""\b(?:[a-z]\w*\.)+[A-Z]\w*(?:Exception|Error)\b|^[A-Z]\w*(?:Exception|Error)\b|\bE[A-Z]{3,}\b \(""").containsMatchIn(msg)
     return if (!technical) tr(msg)
-    else tr("Ein technischer Fehler ist aufgetreten. Bitte erneut versuchen. Passiert es wieder: Einstellungen → Über die App → Absturzbericht senden.") +
+    else tr("Ein technischer Fehler ist aufgetreten. Bitte erneut versuchen. Passiert es wieder: Einstellungen → Über die App → Fehlerbericht senden.") +
         "\n\n" + trf("Technische Angabe: {0}", msg.take(160))
 }
 

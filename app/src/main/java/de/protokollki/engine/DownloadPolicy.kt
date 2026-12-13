@@ -25,11 +25,11 @@ object DownloadPolicy {
     const val FAILED =
         "Download fehlgeschlagen. Bitte WLAN prüfen und erneut versuchen – der Download setzt dort fort, wo er unterbrochen wurde."
     const val UNAVAILABLE =
-        "Die Modelle sind gerade nicht erreichbar. Bitte später erneut versuchen. Bleibt es so: Einstellungen → Über die App → Absturzbericht senden."
+        "Die Modelle sind gerade nicht erreichbar. Bitte später erneut versuchen. Bleibt es so: Einstellungen → Über die App → Fehlerbericht senden."
 
     /** Prüfsumme einer geladenen Modelldatei falsch, auch nach einem zweiten Versuch (M5). */
     const val CORRUPT =
-        "Eine heruntergeladene KI-Datei war beschädigt und wurde gelöscht. Bitte „Erneut versuchen“ tippen, am besten im WLAN. Bleibt es so: Einstellungen → Über die App → Absturzbericht senden."
+        "Eine heruntergeladene KI-Datei war beschädigt und wurde gelöscht. Bitte „Erneut versuchen“ tippen, am besten im WLAN. Bleibt es so: Einstellungen → Über die App → Fehlerbericht senden."
 
     /**
      * Anzeigetext (deutscher Schlüssel der Übersetzungstabellen) für einen fehlgeschlagenen Download – statt technischer

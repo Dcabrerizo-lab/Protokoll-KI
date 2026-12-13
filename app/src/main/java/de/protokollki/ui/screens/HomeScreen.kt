@@ -481,7 +481,7 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
-                    Text(if (recordingThis) "OK" else tr("Abbrechen"))
+                    Text(if (recordingThis) tr("OK") else tr("Abbrechen"))
                 }
             },
         )
@@ -607,7 +607,7 @@ private fun AskEntry(onClick: () -> Unit) {
             Icon(Icons.Filled.Search, contentDescription = null, tint = cs.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
             Text(
-                tr("Besprechungen durchsuchen oder fragen …"),
+                tr("Suchen oder fragen …"),  // L4: vorher abgeschnitten („Besprechungen durchsuchen o…“)
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onSurfaceVariant,
                 maxLines = 1,

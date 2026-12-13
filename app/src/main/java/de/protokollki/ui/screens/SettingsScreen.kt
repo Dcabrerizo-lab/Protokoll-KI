@@ -189,10 +189,8 @@ fun SettingsScreen(
                         Column(Modifier.padding(16.dp)) {
                             Text(tr("Standard-Protokollart"), style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.height(4.dp))
-                            Text(
+                            de.protokollki.ui.components.SettingHint(
                                 tr("Gilt für neue Aufnahmen. Pro Besprechung jederzeit umschaltbar."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(12.dp))
                             val modes = listOf(ProtocolMode.ERGEBNIS, ProtocolMode.WORT)
@@ -215,10 +213,8 @@ fun SettingsScreen(
                             text = {
                                 Column {
                                     Text(tr("Standardvorlage"), style = MaterialTheme.typography.titleSmall)
-                                    Text(
+                                    de.protokollki.ui.components.SettingHint(
                                         tr("Gilt für neue Aufnahmen und Importe. Pro Besprechung änderbar."),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             },
@@ -237,14 +233,12 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Eigene Vorlagen"), style = MaterialTheme.typography.titleSmall)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     when (ownTemplates.size) {
                                         0 -> tr("Eigene Gliederung anlegen, z. B. für Ihre Übergabe oder Teamsitzung")
                                         1 -> tr("1 eigene Vorlage")
                                         else -> trf("{0} eigene Vorlagen", ownTemplates.size)
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Icon(
@@ -259,10 +253,8 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Vorlage automatisch wählen"), style = MaterialTheme.typography.titleSmall)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     tr("Nach der Texterkennung passende Vorlage setzen, wenn das Gespräch eindeutig dazu passt und keine Vorlage ausdrücklich gewählt wurde."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -277,10 +269,8 @@ fun SettingsScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Column(Modifier.padding(16.dp)) {
                             Text(tr("Einrichtung"), style = MaterialTheme.typography.titleSmall)
-                            Text(
+                            de.protokollki.ui.components.SettingHint(
                                 tr("Erscheint im Kopf formaler Protokolle (alle Vorlagen außer „Allgemein“)."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(10.dp))
                             OrganizationField(settings.organization)
@@ -292,10 +282,8 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Automatisch verarbeiten"), style = MaterialTheme.typography.titleSmall)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     tr("Nach dem Beenden der Aufnahme sofort Transkript und Protokoll erstellen."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -312,11 +300,9 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Live-Mitschrift"), style = MaterialTheme.typography.titleSmall)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     if (liveCapable) tr("Text schon während der Aufnahme erkennen und anzeigen. Danach ist das Protokoll schneller fertig. Pausiert bei schwachem Akku oder Wärme.")
                                     else tr("Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher)."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -334,14 +320,13 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    if (de.protokollki.data.LIVE_SPEAKERS_DEFAULT) tr("Sprecher live anzeigen")
-                                    else tr("Sprecher live anzeigen (experimentell)"),
+                                    // M7: „(experimentell)“ war für Laien abschreckend; der Hinweis steht jetzt als „Testfunktion“ im Text
+                                    tr("Sprecher live anzeigen"),
                                     style = MaterialTheme.typography.titleSmall,
                                 )
-                                Text(
-                                    tr("Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                de.protokollki.ui.components.SettingHint(
+                                    (if (de.protokollki.data.LIVE_SPEAKERS_DEFAULT) "" else tr("Testfunktion") + ": ") +
+                                        tr("Schon während der Aufnahme zeigen, wer spricht (eingelernte Stimmen mit Namen). Vorläufig – maßgeblich ist die Sprechererkennung nach „Fertig“. Braucht etwas mehr Akku."),
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -359,10 +344,8 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Aufgaben erkennen"), style = MaterialTheme.typography.titleSmall)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     tr("Aufgaben mit Zuständigen und Fristen ins Protokoll schreiben. Ausgeschaltet ist das Protokoll etwas schneller fertig, enthält dann aber keine Aufgabenliste."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -379,10 +362,8 @@ fun SettingsScreen(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Aufgaben nachverfolgen"), style = MaterialTheme.typography.titleSmall)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     tr("Offene Aufgaben früherer Besprechungen in der nächsten Besprechung automatisch abgleichen."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -421,14 +402,12 @@ fun SettingsScreen(
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Stimmprofile"), style = MaterialTheme.typography.bodyMedium)
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     when (voiceProfiles.size) {
                                         0 -> tr("Bekannte Stimmen automatisch mit Namen erkennen")
                                         1 -> tr("1 Stimme gespeichert")
                                         else -> trf("{0} Stimmen gespeichert", voiceProfiles.size)
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Icon(
@@ -469,10 +448,8 @@ fun SettingsScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(trf("Branche: {0}", tr(settings.branche.label)), style = MaterialTheme.typography.bodyMedium)
                                 val subs = settings.subareas.sortedBy { it.ordinal }.joinToString(", ") { tr(it.label) }
-                                Text(
+                                de.protokollki.ui.components.SettingHint(
                                     (if (subs.isNotEmpty()) "$subs · " else "") + brancheSummary(settings.branche, settings.subareas),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Icon(
@@ -499,10 +476,8 @@ fun SettingsScreen(
                                 Text(tr("Wörterbuch"), style = MaterialTheme.typography.titleSmall)
                             }
                             Spacer(Modifier.height(2.dp))
-                            Text(
+                            de.protokollki.ui.components.SettingHint(
                                 tr("Namen und Fachbegriffe, die richtig geschrieben werden sollen – z. B. Kolleginnen, Einrichtungen oder Abkürzungen. Namen aus den Stimmprofilen gelten automatisch. Ergänzt den Fachwortschatz des Arbeitsfelds und hat Vorrang."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(12.dp))
                             TermChipsEditor(
@@ -551,6 +526,9 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+            if (section == "sichern") {
+                item(key = "backup") { BackupGroup() }
             }
             if (section == "modelle") {
                 item(key = "models") {
@@ -603,10 +581,8 @@ fun SettingsScreen(
                                 Text(tr("Nicht benötigte Modelle löschen"))
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(
+                            de.protokollki.ui.components.SettingHint(
                                 trf("Entfernt Modelle anderer Pakete. Das gewählte Paket „{0}“ bleibt erhalten.", tr(ms.set.label)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -624,7 +600,7 @@ fun SettingsScreen(
                         LinkRow(Icons.Filled.Lock, tr("Datenschutzerklärung")) { onOpenLegal(LegalDoc.PRIVACY) }
                         LinkRow(Icons.Filled.Description, tr("Open-Source-Lizenzen")) { onOpenLegal(LegalDoc.LICENSES) }
                         LinkRow(Icons.Filled.Business, tr("Impressum")) { onOpenLegal(LegalDoc.IMPRINT) }
-                        LinkRow(Icons.Filled.BugReport, tr("Absturzbericht senden")) {
+                        LinkRow(Icons.Filled.BugReport, tr("Fehlerbericht senden")) {
                             de.protokollki.CrashReporter.shareLatest(context)
                         }
                     }
@@ -728,7 +704,7 @@ private fun FachPaketRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(trf("Fachbegriffe genauer (+{0} MB)", mb), style = MaterialTheme.typography.titleSmall)
-                Text(
+                de.protokollki.ui.components.SettingHint(
                     when {
                         !capable -> tr("Auf diesem Gerät nicht verfügbar (zu wenig Arbeitsspeicher).")
                         settings.branche == de.protokollki.data.Branche.ALLGEMEIN ->
@@ -736,8 +712,6 @@ private fun FachPaketRow(
                         settings.language != "de" -> tr("Prüft unsichere Fachbegriffe nach – nur bei deutscher Sprache.")
                         else -> tr("Prüft unsichere Fachbegriffe ein zweites Mal anhand der Aufnahme (zweite Spracherkennung). Weniger falsch geschriebene Fachwörter, die Verarbeitung dauert etwas länger.")
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -757,10 +731,8 @@ private fun FachPaketRow(
                 progress = { ms.fachProgress },
                 modifier = Modifier.fillMaxWidth().height(8.dp),
             )
-            Text(
+            de.protokollki.ui.components.SettingHint(
                 trf("Lade Fachbegriff-Paket … {0} %", (ms.fachProgress * 100).toInt()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (capable && !ms.fachInstalled) {
             ms.fachError?.let {
@@ -824,10 +796,8 @@ private fun InfoRow(icon: ImageVector, label: String, value: String) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(
+            de.protokollki.ui.components.SettingHint(
                 value,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
