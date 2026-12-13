@@ -257,7 +257,7 @@ private fun DecisionCard(e: DecisionRegister.Entry) {
                 Text(trf("Notiz: {0}", e.note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(2.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DecisionRegister.STATUSES.forEach { s ->
                     FilterChip(
                         selected = e.status == s,

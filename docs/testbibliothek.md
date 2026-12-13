@@ -179,6 +179,7 @@ Abschlussprüfung 12.12.2026 (unabhängiger Code-Check aller vier Programme):
 | P2026-12-72 | Laienprüfung M7: Einstellungen textlastig. Erklärungen höchstens zwei Zeilen mit „Mehr anzeigen“ (`SettingHint`) | Android | design-shots (Einstellungen, 200 % Schrift) |
 | P2026-12-73 | Laienprüfung S2: iPhone schloss die Daten vom Backup aus und hatte kein Sichern → Handywechsel verlor alles. Jetzt „Sichern & Handywechsel“: Ordner mit Besprechungen, Ordnern, Einstellungen sichern (Dateien-App) und übernehmen (fehlende Besprechungen, Server/App-Sperre nicht übernommen) | iPhone | ios.yml (Bauen), von Hand: Sichern → neues Gerät übernehmen |
 | P2026-12-74 | Laienprüfung L8: Fehlerkarte bot bei fehlenden Modellen nur „Erneut versuchen“ (sinnlos). Jetzt „KI-Modelle laden“; „Absturzbericht“ heißt überall „Fehlerbericht“ | Android | `FriendlyErrorTest`, von Hand |
+| P2026-12-75 | Fund David (S23+, 13.12.): „Neuer Ordner“ bei „Notiz einsprechen“: Ordnerart „Gremium“ wurde in fester Dreierreihe gequetscht und brach Buchstabe für Buchstabe um. Jetzt FlowRow (auch Beschluss-Status, Einwilligung, GDT-Optionen, Ordner-Übersicht); Prüfung verbietet Chips in fester Row | Android | `vertriebsreife_check.py` (Etiketten brechen um), design-shots (17/18) |
 
 Ohne automatischen Test behoben (nur auf dem Gerät prüfbar, in die Handprüfung aufgenommen): iPhone-Pause bleibt
 nach Anruf/Kopfhörerwechsel pausiert; App-Sperre verdeckt Inhalte im App-Wechsler (Android) und schließt offene

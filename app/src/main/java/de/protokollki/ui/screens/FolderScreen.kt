@@ -128,15 +128,16 @@ fun FolderEditDialog(
                 OutlinedTextField(name, { name = it }, label = { Text(tr("Name")) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("folderName"))
                 Spacer(Modifier.size(8.dp))
-                Column {
-                    Folder.TYPES.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { t ->
-                                FilterChip(selected = type == t, onClick = { type = t },
-                                    label = { Text(tr(folderTypeLabel(t))) },
-                                    leadingIcon = { Icon(folderIcon(t), contentDescription = null, modifier = Modifier.size(16.dp)) })
-                            }
-                        }
+                // Feste Dreierreihen quetschten „Gremium“ auf schmalen Handys/großer Schrift (Fund David 13.12.):
+                // Etiketten brechen jetzt um, sobald eine Zeile voll ist
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("folderTypes"),
+                ) {
+                    Folder.TYPES.forEach { t ->
+                        FilterChip(selected = type == t, onClick = { type = t },
+                            label = { Text(tr(folderTypeLabel(t)), maxLines = 1, softWrap = false) },
+                            leadingIcon = { Icon(folderIcon(t), contentDescription = null, modifier = Modifier.size(16.dp)) })
                     }
                 }
             }
@@ -203,7 +204,7 @@ fun FoldersScreen(onBack: () -> Unit, onOpenFolder: (String) -> Unit) {
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (folders.any { it.archived }) FilterChip(selected = showArchived, onClick = { showArchived = !showArchived },
                         label = { Text(tr("Archivierte zeigen")) })
                     if (trash.isNotEmpty()) TextButton(onClick = { showTrash = true }) {

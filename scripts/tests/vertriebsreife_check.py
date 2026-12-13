@@ -173,12 +173,33 @@ def pruefe_logs() -> list[str]:
     return funde
 
 
+def pruefe_chipreihen() -> list[str]:
+    """Etiketten (FilterChip & Co.) mit Text nicht in einer festen Row ohne Scrollen: auf kleinen Handys oder bei großer
+    Schrift wird der letzte Chip sonst gequetscht und bricht Buchstabe für Buchstabe um (Fund David 13.12., „Gremium“).
+    Mehrere Chips gehören in FlowRow oder eine Row mit horizontalScroll."""
+    funde = []
+    chip = re.compile(r"\b(FilterChip|AssistChip|SuggestionChip|InputChip)\(")
+    for f in APP.rglob("*.kt"):
+        z = f.read_text(encoding="utf-8").split("\n")
+        for i, line in enumerate(z):
+            if not chip.search(line):
+                continue
+            for j in range(i - 1, max(-1, i - 15), -1):
+                m = re.search(r"\b(FlowRow|LazyRow|Row|Column)\b", z[j])
+                if m:
+                    if m.group(1) == "Row" and "horizontalScroll" not in " ".join(z[j:j + 2]):
+                        funde.append(f"{f.relative_to(ROOT)}:{i + 1}: Chip in fester Row (FlowRow verwenden)")
+                    break
+    return funde
+
+
 PRUEFUNGEN = {
     "Texte (Anrede, Gendern, Begriffe, Aussagen)": pruefe_texte,
     "Kontrast der Farben": pruefe_kontrast,
     "Verständliche Fehlermeldungen": pruefe_meldungen,
     "Rechtstexte in allen Apps": pruefe_rechtstexte,
     "Keine Besprechungsinhalte im Logbuch": pruefe_logs,
+    "Etiketten brechen um statt zu quetschen": pruefe_chipreihen,
 }
 
 
