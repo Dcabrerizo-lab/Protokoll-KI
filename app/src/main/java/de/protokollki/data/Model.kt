@@ -184,6 +184,8 @@ data class Meeting(
     val keep: Boolean = false,                      // „Nicht automatisch löschen“: von Löschfristen ausgenommen
     val tags: List<String> = emptyList(),           // Schlagworte/Ordner für die Liste (Filter)
     val consentNoted: Boolean = false,              // Aufnahme-Hinweis bestätigt: Vermerk „Alle Anwesenden wurden … informiert“
+    /** Meeting-Bot des Hausservers: Chat-Hinweis [BOT_NOTICE_SENT]/[BOT_NOTICE_MISSING], "" = kein Bot (M3, wie pkpc). */
+    val botNotice: String = "",
     val redacted: Boolean = false,                  // beim Speichern geschwärzt (privacy/SaveRedaction.kt)
     val evidence: Evidence? = null,                 // Belege je Satz (engine/Belege.kt), null = nicht berechnet
     val kind: String = KIND_MEETING,                // "meeting" oder "note" (Sprachnotiz, data/Folders.kt)
@@ -214,6 +216,9 @@ data class Meeting(
     companion object {
         const val KIND_MEETING = "meeting"
         const val KIND_NOTE = "note"
+        /** Meeting-Bot: Hinweis auf die Mitschrift im Chat gesendet bzw. nicht gesendet (M3). */
+        const val BOT_NOTICE_SENT = "gesendet"
+        const val BOT_NOTICE_MISSING = "fehlt"
     }
 
     fun speakerName(id: Int): String =
@@ -348,6 +353,7 @@ fun Meeting.toJson(): JSONObject = JSONObject().apply {
     if (keep) put("keep", true)
     if (tags.isNotEmpty()) put("tags", tags.toJson())
     if (consentNoted) put("consentNoted", true)
+    if (botNotice.isNotEmpty()) put("botNotice", botNotice)
     if (redacted) put("redacted", true)
     // Belege je Satz: neues Feld am Ende, nur wenn vorhanden (ältere Versionen ignorieren es)
     evidence?.let { put("belege", it.toJson()) }
@@ -435,6 +441,7 @@ fun meetingFromJson(o: JSONObject): Meeting {
         },
         tags = o.optJSONArray("tags").strings().map { it.trim() }.filter { it.isNotEmpty() },
         consentNoted = o.optBoolean("consentNoted", false),
+        botNotice = o.optString("botNotice", "").takeIf { it == Meeting.BOT_NOTICE_SENT || it == Meeting.BOT_NOTICE_MISSING } ?: "",
         followUps = (o.optJSONArray("followUps") ?: JSONArray()).let { a ->
             (0 until a.length()).map {
                 val f = a.getJSONObject(it)

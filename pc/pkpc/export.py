@@ -16,6 +16,10 @@ SIGNATURE_LINE = "______________________________"
 SIGNATURE_PLACE_DATE = "Ort, Datum"
 MINUTE_TAKER_ROLE = "Protokollführung"
 CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
+# Meeting-Bot (M3): Vermerk, ob die Teilnehmenden per Chat-Hinweis über die Mitschrift informiert wurden
+BOT_NOTICE_SENT_SENTENCE = "Die Teilnehmenden wurden per Hinweis im Chat der Online-Besprechung über die Mitschrift informiert."
+BOT_NOTICE_MISSING_SENTENCE = ("Der Hinweis auf die Mitschrift konnte im Chat der Online-Besprechung nicht gesendet werden. "
+                               "Die Teilnehmenden wurden dadurch nicht automatisch informiert.")
 TASK_HEADER = ["Nr.", "Aufgabe", "Verantwortlich", "Frist", "Erledigt"]
 TASK_WEIGHTS = [0.07, 0.45, 0.2, 0.16, 0.12]
 FOLLOWUP_HEADER = ["Aufgabe", "Verantwortlich", "Stand"]
@@ -181,6 +185,16 @@ def _printable(blocks: list[Block]) -> list[Block]:
     return blocks
 
 
+def bot_notice_sentence(m: Meeting) -> str:
+    """Vermerk zum Chat-Hinweis des Meeting-Bots (M3); ohne Bot: leer. Englisch bei englischer Besprechung."""
+    from .model import BOT_NOTICE_MISSING, BOT_NOTICE_SENT
+    s = {BOT_NOTICE_SENT: BOT_NOTICE_SENT_SENTENCE, BOT_NOTICE_MISSING: BOT_NOTICE_MISSING_SENTENCE}.get(m.bot_notice, "")
+    if s and m.language == "en":
+        from . import english
+        s = english.t("en", s)
+    return s
+
+
 def _vermerke(m: Meeting) -> list[Block]:
     """Einwilligungs- und Freigabevermerk (approval.py); ohne Einwilligung/Freigabe: nichts."""
     from . import approval
@@ -192,6 +206,9 @@ def _vermerke(m: Meeting) -> list[Block]:
         c = english.t("en", CONSENT_SENTENCE) if m.language == "en" else CONSENT_SENTENCE
     if c:
         out.append(Block("vermerk", c))
+    b = bot_notice_sentence(m)
+    if b:
+        out.append(Block("vermerk", b))
     a = approval.approval_note(m)
     if a:
         out.append(Block("vermerk", a, images=approval.signature_images(m)))

@@ -102,6 +102,10 @@ internal const val MARK_SIGN = "★"
 /** Vermerk, wenn bei der Aufnahme auf die Aufnahme hingewiesen wurde (wie pc/pkpc/export.py); eine erfasste
  *  Einwilligung (Meeting.consent, [consentNote]) ersetzt ihn, damit nichts doppelt im Protokoll steht. */
 const val CONSENT_SENTENCE = "Alle Anwesenden wurden über die Aufnahme informiert."
+/** Meeting-Bot des Hausservers (M3): Teilnehmende per Chat-Hinweis informiert bzw. Hinweis fehlt (wie pkpc/export.py). */
+const val BOT_NOTICE_SENT_SENTENCE = "Die Teilnehmenden wurden per Hinweis im Chat der Online-Besprechung über die Mitschrift informiert."
+const val BOT_NOTICE_MISSING_SENTENCE =
+    "Der Hinweis auf die Mitschrift konnte im Chat der Online-Besprechung nicht gesendet werden. Die Teilnehmenden wurden dadurch nicht automatisch informiert."
 internal const val FOLLOWUP_HEADING = "Stand offener Aufgaben aus früheren Besprechungen"
 internal val FOLLOWUP_HEADER = listOf("Aufgabe", "Verantwortlich", "Stand")
 internal val FOLLOWUP_WEIGHTS = listOf(0.58f, 0.24f, 0.18f)
@@ -462,6 +466,10 @@ private fun buildPlainBlocks(
     }
     // Einwilligungsvermerk: erfasste Einwilligung, sonst der Hinweis-Vermerk aus dem Aufnahme-Dialog
     (consentNote(m, tz) ?: t(CONSENT_SENTENCE).takeIf { m.consentNoted })?.let { b += Block.Paragraph(it) }
+    when (m.botNotice) {
+        Meeting.BOT_NOTICE_SENT -> b += Block.Paragraph(t(BOT_NOTICE_SENT_SENTENCE))
+        Meeting.BOT_NOTICE_MISSING -> b += Block.Paragraph(t(BOT_NOTICE_MISSING_SENTENCE))
+    }
     approvalBlock(m, tz)?.let { b += it }
     b += Block.Note(t(FOOTER_NOTE))
     return b

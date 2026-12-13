@@ -1,0 +1,53 @@
+name: Modell-Prüfsummen ermitteln
+
+# Liest SHA-256, Größe und Stand (Commit) aller herunterladbaren Modelldateien aus, ohne sie zu laden:
+# Hugging Face nennt die SHA-256 einer LFS-Datei im Kopf "X-Linked-Etag", GitHub-Releases im Feld "digest".
+# Die Werte gehören in ModelCatalog.kt, pkpc/catalog.py, Models.swift (Test: test_pruefsummen_vollstaendig).
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/models-pruefsummen.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefsummen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hugging Face (GGUF)
+        run: |
+          set -e
+          for p in \
+            Qwen/Qwen3-8B-GGUF/Qwen3-8B-Q4_K_M.gguf \
+            unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q4_0.gguf \
+            unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
+            unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q3_K_M.gguf \
+            Qwen/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+            unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/Qwen3-30B-A3B-Instruct-2507-Q8_0.gguf \
+            unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf \
+            unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf \
+            unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf \
+            unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q4_K_M.gguf \
+            unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-IQ3_S.gguf ; do
+            repo=$(echo "$p" | cut -d/ -f1-2); file=$(echo "$p" | cut -d/ -f3-)
+            h=$(curl -fsSI --retry 5 "https://huggingface.co/$repo/resolve/main/$file" | tr -d '\r')
+            sha=$(echo "$h" | grep -i '^x-linked-etag:' | sed 's/.*: *//; s/"//g')
+            size=$(echo "$h" | grep -i '^x-linked-size:' | sed 's/.*: *//')
+            commit=$(echo "$h" | grep -i '^x-repo-commit:' | sed 's/.*: *//')
+            echo "HF $file $sha $size $repo $commit" | tee -a out.txt
+          done
+      - name: sherpa-onnx (GitHub-Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          for t in speaker-recongition-models speech-enhancement-models asr-models; do
+            gh api "repos/k2-fsa/sherpa-onnx/releases/tags/$t" --jq '.assets[] | select(.name|test("^(3dspeaker_speech_campplus_sv_en_voxceleb_16k|wespeaker_en_voxceleb_resnet34_LM|dpdfnet_baseline|silero_vad)\\.onnx$")) | "GH \(.name) \(.digest) \(.size)"' | tee -a out.txt
+          done
+          # Gegenprobe: eine Datei wirklich laden und rechnen
+          curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/dpdfnet_baseline.onnx | sha256sum
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pruefsummen
+          path: out.txt

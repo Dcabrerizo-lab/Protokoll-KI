@@ -694,6 +694,12 @@ TEXTS = {
     "Übergebende Fachkraft": "Handing-over staff member", "Übernehmende Fachkraft": "Receiving staff member",
     "Hinweis": "Note", CONSENT_NOTE: "Online meeting recorded with the consent of all participants.",
     "Alle Anwesenden wurden über die Aufnahme informiert.": "All attendees were informed about the recording.",
+    "Die Teilnehmenden wurden per Hinweis im Chat der Online-Besprechung über die Mitschrift informiert.":
+        "Participants were informed about the recording by a notice in the online meeting chat.",
+    "Der Hinweis auf die Mitschrift konnte im Chat der Online-Besprechung nicht gesendet werden. Die Teilnehmenden "
+    "wurden dadurch nicht automatisch informiert.":
+        "The notice about the recording could not be posted in the online meeting chat. Participants were therefore "
+        "not informed automatically.",
     "Sitzungsleitung": "Chair of the meeting", "Vorsitz": "Chair", "Protokoll": "Minutes", "Seite {0} von {1}": "Page {0} of {1}",
     "Erstellt mit Protokoll KI (KI-gestützt, vor Weitergabe bitte prüfen).":
         "Created with Protokoll KI (AI-assisted, please check before passing on).",

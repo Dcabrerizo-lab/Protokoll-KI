@@ -325,11 +325,13 @@ class Bots:
 
     def _submit(self, s: Session, wav: Path, res) -> None:
         from .. import package                    # noqa: PLC0415
-        from ..model import Meeting               # noqa: PLC0415
+        from ..model import BOT_NOTICE_MISSING, BOT_NOTICE_SENT, Meeting   # noqa: PLC0415
         people = [p for p in res.participants if p.strip() and p.strip() != self.cfg()["name"]]
         m = Meeting(id=str(uuid.uuid4()), title=s.title, created_at=int((s.started or s.start_at) * 1000),
                     duration_sec=res.seconds, status="RECORDED", template=s.template or "ALLGEMEIN",
-                    template_chosen=bool(s.template), language=s.language, participants=people[:50])
+                    template_chosen=bool(s.template), language=s.language, participants=people[:50],
+                    # M3: fehlender Chat-Hinweis steht als Vermerk im Protokoll, nicht nur im Status
+                    bot_notice={True: BOT_NOTICE_SENT, False: BOT_NOTICE_MISSING}.get(getattr(res, "notice_posted", None), ""))
         pkg = package.Package(m, s.language if s.language != "auto" else "de", created_by="hausserver-bot")
         up = wav.parent / f"bot{package.EXT}"
         package.write(up, pkg, wav)

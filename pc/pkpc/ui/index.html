@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Protokoll KI</title>
 <style>
 :root{
   --bg:#F5F6F8; --panel:#FFFFFF; --side:#FBFBFD; --line:#E4E6EC; --text:#14161C; --muted:#646B79;
   --brand:#4F46E5; --brand-2:#6D4AC9; --brand-soft:#ECEBFF; --rec:#EF4444; --ok:#16A34A; --warn:#D97706; --err:#B91C1C;
   --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.06);
+  --brand-line:#CFCBFF; color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14.5px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
@@ -59,7 +61,7 @@ h2{font-size:17px;margin:0 0 10px}
 .way b{display:block;margin-bottom:4px}
 .way p{margin:0 0 12px;color:var(--muted);font-size:13.5px}
 .banner{display:flex;gap:14px;align-items:center;background:#EEF7F1;border:1px solid #BFE3CB;border-radius:var(--radius);padding:14px 16px;margin:0 0 16px}
-.banner.info{background:#EEF0FF;border-color:#CFCBFF}
+.banner.info{background:#EEF0FF;border-color:var(--brand-line)}
 .banner.warn{background:#FFF7ED;border-color:#FED7AA}
 .banner .grow{flex:1;min-width:0}
 .banner b{display:block}
@@ -143,7 +145,7 @@ details.more{margin-top:8px}details.more>summary{cursor:pointer;color:var(--mute
 svg{flex:none}
 .livetext{max-height:220px;overflow:auto;background:#FAFAFC;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:12px}
 .err{color:var(--err)}
-.btn.online{background:var(--brand-soft);border-color:#CFCBFF;color:var(--brand);font-weight:600;padding:11px}
+.btn.online{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand);font-weight:600;padding:11px}
 .btn.online:hover{background:#E0DEFF}
 .lvl{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:6px 0}
 .lvl .bar{height:10px;border-radius:99px;background:#ECEEF3;overflow:hidden}
@@ -151,8 +153,40 @@ svg{flex:none}
 .recview .lvl{grid-template-columns:210px 1fr;text-align:left;font-size:13.5px}
 .recview .lvl .bar{background:rgba(255,255,255,.12)}
 .consent{background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:12px 14px;font-size:13.5px;margin:12px 0}
-.onlinecard{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#EEF0FF,#F7F3FF);border:1px solid #CFCBFF;border-radius:var(--radius);padding:16px 18px;margin:0 0 16px}
+.onlinecard{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#EEF0FF,#F7F3FF);border:1px solid var(--brand-line);border-radius:var(--radius);padding:16px 18px;margin:0 0 16px}
 .onlinecard .grow{flex:1;min-width:0}
+/* Dunkles Design (L6): folgt der Systemeinstellung, Farben wie die Android-App im Dunkelmodus (Theme.kt DarkColors).
+   Akzent als Schrift hell (Indigo80), als Fläche mit weißer Schrift bleibt das kräftige Indigo. */
+@media (prefers-color-scheme:dark){
+:root{
+  --bg:#121119; --panel:#1F1E27; --side:#1A1922; --line:#3A3944; --text:#E5E1EC; --muted:#AEABBA;
+  --brand:#C3C0FF; --brand-2:#D0BCFF; --brand-soft:#2E2A5C; --brand-line:#4A4590; --ok:#4ADE80; --warn:#FBBF24; --err:#FFB4AB;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.35); color-scheme:dark;
+}
+.btn:hover{border-color:#55545F;background:#2A2933}
+.btn.primary,.step.on i{background:#4F46E5;border-color:#4F46E5;color:#fff}
+.btn.primary:hover{background:#4338CA}
+.btn.ghost:hover,.item:hover,.utt:hover{background:#2A2933}
+.filters select,input[type=text],select,textarea,.tpl button,.seg button.on,.overlay div,.modal .box,.sthead,.stfoot{background:var(--panel)}
+input[type=text]:focus,select:focus,textarea:focus,.tpl button.on{box-shadow:0 0 0 3px #3A3570}
+.drop{border-color:#4A4590;background:linear-gradient(180deg,#1C1B2A,#191827)}
+.banner{background:#13281C;border-color:#1F5A36}
+.banner.info{background:#1E1C3A;border-color:var(--brand-line)}
+.banner.warn,.consent{background:#2E2110;border-color:#7A4E12}
+.chip{background:#2A2933;color:#D6D3E0}
+.chip.ok{background:#13281C;color:#4ADE80}.chip.err{background:#3A1614;color:#FFB4AB}
+.seg,.progress,.step i,.lvl .bar{background:#2A2933}
+table.tasks td{border-bottom-color:#2C2B35}
+.utt.marked{background:#33270F}.mark{color:#FBBF24}
+.note{background:#1E1C3A;border-left-color:#8B85FF}.note .ocr{color:#AEABBA}
+.setrow.on{background:#22203A}
+.livetext{background:#17161F}
+.btn.online:hover{background:#3A3570}
+.onlinecard{background:linear-gradient(135deg,#1E1C3A,#241C3A)}
+.modal{background:rgba(0,0,0,.6)}
+.toast{background:#383640}
+svg[stroke="#4F46E5"]{stroke:#C3C0FF}svg[stroke="#15803D"]{stroke:#4ADE80}
+}
 @media (max-width:860px){.app{grid-template-columns:1fr}aside{max-height:42vh;overflow:auto;border-right:0;border-bottom:1px solid var(--line,#E5E7EB)}.ways{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -256,6 +290,8 @@ const EN = {
   "Wählen Sie eine andere Vorlage oder Protokollart. Das Transkript bleibt erhalten, nur das Protokoll wird neu geschrieben.": "Choose another template or type of minutes. The transcript is kept, only the minutes are rewritten.",
   "Art": "Type", "Auch Sprecher und Transkript neu erkennen": "Also recognise speakers and transcript again", "Neu erstellen": "Recreate",
   "Besprechung löschen?": "Delete meeting?", "Löschen": "Delete", "Aufnahme vom Handy auf den PC": "Recording from the phone to the PC",
+  "Eine heruntergeladene KI-Datei war beschädigt und wurde gelöscht. Bitte erneut starten, am besten mit stabiler Internetverbindung. Bereits geladene Teile bleiben erhalten.": "A downloaded AI file was damaged and has been deleted. Please start again, ideally with a stable internet connection. Parts already downloaded are kept.",
+  "Download fehlgeschlagen. Bitte Internetverbindung prüfen und erneut versuchen. Bereits geladene Teile bleiben erhalten.": "Download failed. Please check the internet connection and try again. Parts already downloaded are kept.",
   "Weg 2: USB-Kabel": "Option 2: USB cable", "Download-Ordner öffnen": "Open downloads folder", "Verstanden": "Got it",
   "Protokoll zurück aufs Handy": "Minutes back to the phone", "Schließen": "Close", "zeigen": "show", "KI-Qualität": "AI quality",
   "aktiv": "active", "Verwenden": "Use", "Laden": "Download", "empfohlen": "recommended", "Arbeitsfeld": "Field of work",
@@ -539,6 +575,15 @@ function pendingBanner() {
     <button class="btn primary" onclick="importPath('${encodeURIComponent(p.path)}')">Übernehmen</button></div>`).join("");
 }
 
+// Fortschritt des Modell-Downloads (catalog.Downloader) in der Oberflächensprache
+function dlStatus(s) {
+  if (uiLang !== "en" || !s) return s || "";
+  return s.replace(/^Lade Teil (\d+) von (\d+) …$/, "Downloading part $1 of $2 …")
+    .replace(/^Prüfe Teil (\d+) von (\d+) …$/, "Checking part $1 of $2 …")
+    .replace(/^Entpacke Teil (\d+) von (\d+) …$/, "Unpacking part $1 of $2 …")
+    .replace(/^Fertig$/, "Done").replace(/^Abgebrochen$/, "Stopped");
+}
+
 function modelBanner() {
   const md = S.models, d = md.download;
   if (md.ready && !d.running) return "";
@@ -548,15 +593,15 @@ function modelBanner() {
     return `<div class="card"><h2>${extra ? `„${esc(extra.label)}“ wird geladen …` : "KI wird eingerichtet …"}</h2>
       <p class="muted" style="margin-top:-4px">Einmalig. Danach arbeitet Protokoll KI komplett ohne Internet.</p>
       <div class="progress"><div style="width:${(f*100).toFixed(1)}%"></div></div>
-      <div class="row" style="margin-top:8px"><span class="muted">${gb(d.done)} von ${gb(d.total)} · ${esc(d.status)}</span><span class="spacer"></span>
+      <div class="row" style="margin-top:8px"><span class="muted">${gb(d.done)} von ${gb(d.total)} · ${esc(dlStatus(d.status))}</span><span class="spacer"></span>
       <button class="btn small" onclick="api('/api/models/cancel',{})">Anhalten</button></div></div>`;
   }
   const rec = md.sets.find(s => s.id === md.recommended) || md.sets[0];
-  return `<div class="card" style="border-color:#CFCBFF">
+  return `<div class="card" style="border-color:var(--brand-line)">
     <h2>Einmalig: KI einrichten</h2>
     <p class="muted" style="margin-top:-4px">Für Spracherkennung, Sprechererkennung und Protokoll lädt Protokoll KI einmalig die KI-Modelle (${gb(rec.bytes)}).
     Danach läuft alles offline, nichts verlässt diesen PC.</p>
-    ${d.error ? `<p class="err">${esc(d.error)}</p>` : ""}
+    ${d.error ? `<p class="err">${esc(T(d.error))}</p>` : ""}
     <div class="row"><button class="btn primary" onclick="download('${rec.id}')">Jetzt einrichten (${esc(rec.label)})</button>
     <span class="muted">Automatisch passend für diesen PC gewählt (${esc(md.hardware)})</span>
     <span class="spacer"></span><button class="btn ghost small" onclick="openSettings()">Andere Qualität wählen</button></div></div>`;
@@ -1111,7 +1156,7 @@ async function redactExport() {
   if (r.files && r.files["redacted-docx"]) openFile("redacted-docx");
 }
 function seek(t) { const p = $("#player"); if (!p) return; if (!p.src) p.src = `/api/audio/${M.id}?t=${TOKEN}`; p.currentTime = t; p.play(); }
-function jump(i) { tab = "transkript"; render(); const e = $("#seg" + i); if (e) { e.scrollIntoView({block: "center"}); e.style.background = "#ECEBFF"; } if (M.segments[i]) seek(M.segments[i].a); }
+function jump(i) { tab = "transkript"; render(); const e = $("#seg" + i); if (e) { e.scrollIntoView({block: "center"}); e.style.background = "var(--brand-soft)"; } if (M.segments[i]) seek(M.segments[i].a); }
 
 function modal(html) { stopPreview(); $("#modalBox").innerHTML = html; $("#modal").classList.add("on"); }
 function closeModal() { stopPreview(); $("#modal").classList.remove("on"); }
@@ -1515,7 +1560,7 @@ async function openFach(kind) {
       <span class="hint">${fach.fromVersion ? T("Ausformuliert vom lokalen Sprachmodell (Fassung).") : T("Gegliedert aus dem Protokoll. Ausformulierte Fassungen entstehen über „Weitere Fassungen“.")}</span></div>
     <div class="field"><label>Felder zum Kopieren</label>
       <div style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${fach.fields.map(([k, v], i) =>
-        `<div class="row" style="align-items:flex-start;padding:8px 10px;border-bottom:1px solid #F0F1F4"><div style="flex:1;min-width:0"><b style="font-size:13px">${esc(k)}</b>
+        `<div class="row" style="align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><b style="font-size:13px">${esc(k)}</b>
           <div style="white-space:pre-wrap;font-size:13.5px">${esc(v.length > 400 ? v.slice(0, 400) + " …" : v)}</div></div>
           <button class="btn small" onclick="copyFach(${i})">Kopieren</button></div>`).join("")}</div></div>
     <div class="field"><label>Patient/Klient (optional)</label><div class="grid2">
@@ -1821,7 +1866,7 @@ async function openFolder(id) {
     ${d.openTasks.length ? `<h3 style="margin:10px 0 6px">${T("Offene Aufgaben")} (${d.openTasks.length})</h3><ul style="margin:0" id="folderTasks">${d.openTasks.map(t =>
       `<li><label><input type="checkbox" onchange="folderTaskDone('${t.meetingId}','${esc(t.taskId)}','${id}')"> ${esc(t.text)}</label> <span class="muted" style="font-size:12.5px">(${esc(t.owner)}${t.due ? " · " + esc(t.due) : ""} · ${esc(t.meetingTitle)})</span></li>`).join("")}</ul>` : ""}
     <h3 style="margin:14px 0 6px">${T("Einträge")}</h3>
-    <div id="folderEntries">${d.entries.length ? d.entries.map(e => `<div class="row" style="border-bottom:1px solid #e5e7eb;padding:6px 0">
+    <div id="folderEntries">${d.entries.length ? d.entries.map(e => `<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0">
       <button class="item" style="flex:1" data-entry="${e.id}" onclick="closeModal();select('${e.id}')"><div class="t">${e.kind === "note" ? "🗣️ " : ""}${esc(e.title)}</div>
         <div class="s">${fmtDate(e.createdAt)}${e.templateLabel ? " · " + esc(e.templateLabel) : ""}${e.overview ? " · " + esc(e.overview.slice(0, 140)) : ""}</div></button>
       <button class="btn ghost small" title="${T("In Ordner verschieben")}" onclick="moveDialog('${e.id}','${id}')">↪</button></div>`).join("")
@@ -1870,7 +1915,7 @@ async function openTrash() {
   modal(`<div class="row"><button class="btn ghost small" onclick="openFolders()">◀ ${T("Ordner")}</button></div>
     <h2 style="margin:8px 0 2px">${T("Papierkorb")}</h2>
     <p class="muted" style="margin-top:0;font-size:13px">${T("Einträge werden nach 30 Tagen endgültig gelöscht.")}</p>
-    <div style="max-height:50vh;overflow:auto" id="trashList">${d.trash.length ? d.trash.map(t => `<div class="row" style="padding:6px 0;border-bottom:1px solid #e5e7eb">
+    <div style="max-height:50vh;overflow:auto" id="trashList">${d.trash.length ? d.trash.map(t => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">
       <div style="flex:1"><b>${esc(t.title)}</b><div class="muted" style="font-size:12.5px">${t.folderName ? esc(t.folderName) + " · " : ""}${T("gelöscht am")} ${fmtDate(t.trashedAt)}</div></div>
       <button class="btn small" onclick="trashAct('restore','${t.id}')">${T("Wiederherstellen")}</button>
       <button class="btn ghost small" onclick="trashAct('delete','${t.id}')">${T("Endgültig löschen")}</button></div>`).join("") : `<div class="empty">${T("Der Papierkorb ist leer.")}</div>`}</div>

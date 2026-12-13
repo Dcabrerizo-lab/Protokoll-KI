@@ -112,7 +112,7 @@ def prune_log(path: Path, days: int, now: float | None = None) -> int:
 
 # ------------------------------------------------------------------ Modelle des Servers
 
-GGUF = "https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main"
+GGUF = catalog.HF_QWEN3_30B   # fester Stand, passend zu catalog.SHA256 (M5)
 
 # Große Modelle für den Hausserver. Welches am besten deutsch protokolliert, wird auf der echten
 # Hardware mit den Testbesprechungen (scripts/quality*) gemessen; bis dahin Qwen3 30B-A3B (Apache-2.0,
@@ -147,18 +147,18 @@ SERVER_SETS = [
     catalog.ModelSet(
         "mess-q35-4b", "Messung Qwen3.5 4B", "Parakeet und Qwen3.5 4B (Q4_K_M), nur für Messungen.", 999.0, "parakeet",
         catalog.ModelFile("Qwen3.5-4B-Q4_K_M.gguf",
-                          ["https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"],
+                          [f"{catalog.HF_QWEN35_4B}/Qwen3.5-4B-Q4_K_M.gguf"],
                           2_740_000_000), 16384),
     catalog.ModelSet(
         "mess-q35-9b", "Messung Qwen3.5 9B", "Parakeet und Qwen3.5 9B (Q4_K_M), nur für Messungen.", 999.0, "parakeet",
         catalog.ModelFile("Qwen3.5-9B-Q4_K_M.gguf",
-                          ["https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf"],
+                          [f"{catalog.HF_QWEN35_9B}/Qwen3.5-9B-Q4_K_M.gguf"],
                           5_700_000_000), 16384),
     catalog.ModelSet(
         "mess-q36-iq3", "Messung Qwen3.6 35B-A3B", "Whisper turbo und Qwen3.6 35B-A3B (IQ3_S), nur für Messungen.",
         999.0, "turbo",
         catalog.ModelFile("Qwen3.6-35B-A3B-UD-IQ3_S.gguf",
-                          ["https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-IQ3_S.gguf"],
+                          [f"{catalog.HF_QWEN36_35B}/Qwen3.6-35B-A3B-UD-IQ3_S.gguf"],
                           13_700_000_000), 16384),
 ]
 

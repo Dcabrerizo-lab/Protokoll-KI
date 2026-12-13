@@ -105,8 +105,10 @@ def test_calendar_pick():
 class FakeRun:
     """Ersetzt den Browser: schreibt 8 s Ton, meldet Sprecher und Teilnehmende."""
 
-    def __init__(self, seconds=8.0, block: threading.Event | None = None, fail: Exception | None = None):
+    def __init__(self, seconds=8.0, block: threading.Event | None = None, fail: Exception | None = None,
+                 notice_posted: bool | None = True):
         self.seconds, self.block, self.fail, self.calls = seconds, block, fail, []
+        self.notice_posted = notice_posted
 
     def __call__(self, platform, url, wav, opts, stop, status, prof, work):
         self.calls.append((platform, url, opts))
@@ -123,7 +125,7 @@ class FakeRun:
         sink.close()
         return browser.Result(seconds=self.seconds, speakers=[(0.5, ["Anna Berg"])],
                               participants=["Anna Berg", "Protokoll KI (Mitschrift)", "Max Muster"],
-                              ended_by="gestoppt" if stop.is_set() else "beendet")
+                              ended_by="gestoppt" if stop.is_set() else "beendet", notice_posted=self.notice_posted)
 
 
 @pytest.fixture()
@@ -184,6 +186,50 @@ def test_bot_roundtrip_to_device(server, tmp_path):
     assert other.bot()["sessions"] == []
     with pytest.raises(hausclient.HausError):
         other.status(sess["jobId"])
+
+
+def test_p62_fehlender_chat_hinweis_steht_im_protokoll(server, tmp_path):
+    """P2026-12-62 (M3): ließ sich der Chat-Hinweis nicht senden, stand das nur im Status des Bots. Jetzt steht ein
+    Vermerk im Protokoll selbst (Word/PDF/Markdown, am Handy und am PC); ein gesendeter Hinweis wird ebenfalls vermerkt."""
+    from pkpc import export
+    from pkpc import model
+    from pkpc.model import BOT_NOTICE_MISSING
+    from pkpc.model import meeting_from_json as from_json, meeting_to_json as to_json
+    haus, url = server
+    bots = use(haus, FakeRun(notice_posted=False))
+    c = paired(haus, url, "Handy Anna")
+    c.bot_send("https://zoom.us/j/1234567890?pwd=x", "Fallkonferenz")
+    bots.tick()
+    assert wait(lambda: c.bot()["sessions"][0]["status"] == "fertig"), c.bot()
+    sess = c.bot()["sessions"][0]
+    assert "Chat-Hinweis wurde nicht gesendet" in str(sess)
+    assert wait(lambda: c.status(sess["jobId"])["status"] == "DONE")
+    m = package.read(c.result(sess["jobId"], tmp_path / "erg.protokoll"), None).meeting
+    assert m.bot_notice == BOT_NOTICE_MISSING
+    assert export.bot_notice_sentence(m) == export.BOT_NOTICE_MISSING_SENTENCE
+    assert any(b.text == export.BOT_NOTICE_MISSING_SENTENCE for b in export._vermerke(m))
+    # gesendet / kein Bot / Englisch / Rundweg JSON / unbekannter Wert
+
+    def Meeting(**kw):  # noqa: N802
+        return model.Meeting(title="T", created_at=0, **kw)
+    assert export.bot_notice_sentence(Meeting(id="x", bot_notice="gesendet")) == export.BOT_NOTICE_SENT_SENTENCE
+    assert export.bot_notice_sentence(Meeting(id="x")) == ""
+    assert export.bot_notice_sentence(Meeting(id="x", bot_notice="fehlt", language="en")).startswith("The notice")
+    assert from_json(to_json(Meeting(id="x", bot_notice="fehlt"))).bot_notice == "fehlt"
+    assert "botNotice" not in to_json(Meeting(id="x"))
+    assert from_json({**to_json(Meeting(id="x")), "botNotice": "<b>"}).bot_notice == ""
+
+
+def test_p62_android_vermerk_gleich_wie_pc():
+    """Gleiche Sätze und Werte in ExportContent.kt/Model.kt wie am PC (Handy erstellt die Dokumente selbst)."""
+    from pathlib import Path
+    from pkpc import export, model
+    root = Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki"
+    ec = (root / "export/ExportContent.kt").read_text("utf-8")
+    mk = (root / "data/Model.kt").read_text("utf-8")
+    assert export.BOT_NOTICE_SENT_SENTENCE in ec and export.BOT_NOTICE_MISSING_SENTENCE in ec
+    assert f'BOT_NOTICE_SENT = "{model.BOT_NOTICE_SENT}"' in mk and f'BOT_NOTICE_MISSING = "{model.BOT_NOTICE_MISSING}"' in mk
+    assert 'put("botNotice", botNotice)' in mk
 
 
 def test_bot_schedule_parallel_limit_cancel_and_stop(server):

@@ -290,12 +290,65 @@ def test_p38_pruefsummen_gleich_wie_app_und_wirksam(tmp_path):
     import re
     from pkpc import catalog
     kt = (Path(__file__).resolve().parents[2] / "app/src/main/java/de/protokollki/engine/ModelCatalog.kt").read_text("utf-8")
-    assert dict(re.findall(r'"([^"]+)" to "([0-9a-f]{64})"', kt)) == catalog.SHA256
+    assert dict(re.findall(r'"([^"]+)" to "([0-9a-f]{64})"', kt)).items() <= catalog.SHA256.items()
     assert all(f.name in catalog.SHA256 for f in catalog.whisper_files("parakeet"))
     p = tmp_path / "x"
     p.write_bytes(b"kaputt")
     assert not catalog.sha256_ok("parakeet-tokens.txt", p)
     assert catalog.sha256_ok("unbekannt.gguf", p)
+
+
+def test_p60_pruefsummen_fuer_alle_modelle_auf_allen_plattformen():
+    """P2026-12-60 (M5): die großen Sprachmodelle (GGUF) und die Stimmen-Modelle hatten keine Prüfsumme; Hugging-Face-
+    Adressen zeigten auf „main“ (eine spätere Änderung dort hätte jeden neuen Download scheitern lassen)."""
+    import re
+    from pkpc import catalog, hausserver
+    root = Path(__file__).resolve().parents[2]
+    files = [f for s in [*catalog.SETS, *catalog.EXTRAS, *hausserver.SERVER_SETS] for f in s.all_files()]
+    assert [f.name for f in files if f.name not in catalog.SHA256] == []
+    assert [u for f in files for u in f.urls if "/resolve/main/" in u] == []
+    kt = (root / "app/src/main/java/de/protokollki/engine/ModelCatalog.kt").read_text("utf-8")
+    sw = (root / "ios/App/Sources/Engine/Models.swift").read_text("utf-8")
+    kt_sha = dict(re.findall(r'"([^"]+)" to "([0-9a-f]{64})"', kt))
+    sw_sha = dict(re.findall(r'"([^"]+)": "([0-9a-f]{64})"', sw))
+    assert kt_sha.items() <= catalog.SHA256.items() and sw_sha.items() <= catalog.SHA256.items()
+    # jede Datei, die Android bzw. das iPhone lädt, hat eine Prüfsumme; keine Adresse auf „main“
+    kt_targets = set(re.findall(r'target = "([^"$]+)"', kt)) | set(re.findall(r'const val (?:EMBEDDING|VOICE_EMBEDDING|ENHANCER|SEGMENTATION) = "([^"]+)"', kt))
+    kt_targets |= {f"{p}-{x}" for p in ("parakeet",) for x in ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")}
+    kt_targets = {t for t in kt_targets if "." in t}
+    assert sorted(kt_targets - kt_sha.keys()) == []
+    sw_names = set(re.findall(r'ModelFile\(name: "([^"]+)"', sw)) | {"pyannote-segmentation-3-0.onnx",
+                                                                    "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"}
+    assert sorted(sw_names - sw_sha.keys()) == []
+    assert "resolve/main" not in kt and "resolve/main" not in sw
+
+
+def test_p60_falsche_pruefsumme_neu_laden_dann_verstaendliche_meldung(tmp_path, monkeypatch):
+    """P2026-12-60 (M5): kaputte Datei wird verworfen und einmal neu geladen; bleibt sie kaputt, Laien-Meldung."""
+    from pkpc import catalog
+    monkeypatch.setattr(catalog, "models_dir", lambda: tmp_path)
+    good = b"x" * 2000
+    import hashlib
+    monkeypatch.setitem(catalog.SHA256, "t.gguf", hashlib.sha256(good).hexdigest())
+    f = catalog.ModelFile("t.gguf", ["https://a/t.gguf"], len(good))
+    s = catalog.ModelSet("t", "T", "", 0, "parakeet", f, 1024)
+    monkeypatch.setattr(s, "all_files", lambda: [f])
+    for answers, ok in (([b"y" * 2000, good], True), ([b"y" * 2000, b"z" * 2000], False)):
+        (tmp_path / "t.gguf").unlink(missing_ok=True)
+        calls = []
+
+        def fake(url, target, _a=answers):
+            calls.append(url)
+            target.write_bytes(_a[len(calls) - 1])
+        d = catalog.Downloader()
+        monkeypatch.setattr(d, "_fetch_direct", fake)
+        d._run(s, None)
+        assert len(calls) == 2
+        if ok:
+            assert d.error is None and (tmp_path / "t.gguf").read_bytes() == good
+        else:
+            assert d.error == catalog.CORRUPT and not (tmp_path / "t.gguf").exists()
+            assert "Prüfsumme" not in d.error and "gguf" not in d.error
 
 
 @pytest.mark.parametrize("case", GOLDEN["termin"], ids=lambda c: c["name"])
