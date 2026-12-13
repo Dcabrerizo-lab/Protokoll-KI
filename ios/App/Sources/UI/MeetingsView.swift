@@ -35,7 +35,7 @@ struct MeetingsView: View {
                         .onDelete { idx in idx.map { filtered[$0].id }.forEach(store.delete) }
                     }
                     .listStyle(.plain)
-                    .searchable(text: $query, prompt: "Protokolle durchsuchen")
+                    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Protokolle durchsuchen")  // immer sichtbar (vorher erst beim Herunterziehen)
                 }
             }
             .navigationTitle("Protokolle")

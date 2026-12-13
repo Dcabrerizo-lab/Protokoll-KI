@@ -329,6 +329,12 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Suche ganz oben (Fund David 13.12.: unter der Notiz-Karte übersehen)
+            if (meetings.isNotEmpty() && tab == 0) {
+                item(key = "search") {
+                    AskEntry(onClick = onOpenAsk)
+                }
+            }
             if (calendarOn && tab == 0 && !rec.active) {
                 item(key = "nextMeeting") {
                     NextMeetingCard(onOpen = { e -> briefingEvent = e; showBriefing = true })
@@ -340,9 +346,6 @@ fun HomeScreen(
                 }
             }
             if (meetings.isNotEmpty() && tab == 0) {
-                item(key = "search") {
-                    AskEntry(onClick = onOpenAsk)
-                }
                 item(key = "listControls") {
                     MeetingListControls(meetings, listFilter, listSort, shown = visible.size)
                 }
