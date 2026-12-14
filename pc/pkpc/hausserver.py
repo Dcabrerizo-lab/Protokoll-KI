@@ -160,6 +160,17 @@ SERVER_SETS = [
         catalog.ModelFile("Qwen3.6-35B-A3B-UD-IQ3_S.gguf",
                           [f"{catalog.HF_QWEN36_35B}/Qwen3.6-35B-A3B-UD-IQ3_S.gguf"],
                           13_700_000_000), 16384),
+    # Nur für Messungen auf einem Mietserver mit 128 GB (Dezember 2026): größtes Modell, das noch auf den geplanten
+    # 128-GB-Hausserver passt (Apache-2.0, 122B mit 10B aktiv, Q4 ca. 77 GB), gegen haus-gross (Q8 30B).
+    catalog.ModelSet(
+        "mess-q35-122b", "Messung Qwen3.5 122B-A10B", "Whisper turbo und Qwen3.5 122B-A10B (UD-Q4_K_XL), nur für Messungen.",
+        999.0, "turbo",
+        catalog.ModelFile("Qwen3.5-122B-A10B-UD-Q4_K_XL-00001-of-00003.gguf",
+                          [f"{catalog.HF_QWEN35_122B}/Qwen3.5-122B-A10B-UD-Q4_K_XL-00001-of-00003.gguf"], 10_943_552),
+        32768,
+        files=[catalog.ModelFile(f"Qwen3.5-122B-A10B-UD-Q4_K_XL-0000{i}-of-00003.gguf",
+                                 [f"{catalog.HF_QWEN35_122B}/Qwen3.5-122B-A10B-UD-Q4_K_XL-0000{i}-of-00003.gguf"], n)
+               for i, n in ((2, 49_640_779_424), (3, 27_378_273_056))]),
 ]
 
 

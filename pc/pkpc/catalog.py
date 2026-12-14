@@ -24,6 +24,7 @@ HF_QWEN25_15B = f"{HF}/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc34698
 HF_QWEN3_30B = f"{HF}/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/eea7b2be5805a5f151f8847ede8e5f9a9284bf77"
 HF_QWEN35_4B = f"{HF}/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523"
 HF_QWEN35_9B = f"{HF}/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5"
+HF_QWEN35_122B = f"{HF}/unsloth/Qwen3.5-122B-A10B-GGUF/resolve/51eab4d59d53f573fb9206cb3ce613f1d0aa392b/UD-Q4_K_XL"
 HF_QWEN36_35B = f"{HF}/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c"
 
 # Meldung, wenn eine Datei auch beim zweiten Laden nicht zur Prüfsumme passt (M5)
@@ -58,6 +59,9 @@ SHA256 = {
     "Qwen3-30B-A3B-Instruct-2507-UD-Q3_K_XL.gguf": "36c21449a36760933709aa8fe6ffafe946961a6dc9174b6ad10ba6000e649121",
     "Qwen3.5-4B-Q4_K_M.gguf": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
     "Qwen3.5-9B-Q4_K_M.gguf": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+    "Qwen3.5-122B-A10B-UD-Q4_K_XL-00001-of-00003.gguf": "467c9bd92ea518539cf75bf5a5fbfbd35e9a0b40d766ccaa67bf120e12041df3",
+    "Qwen3.5-122B-A10B-UD-Q4_K_XL-00002-of-00003.gguf": "ecdbd42d43b0df9fa0ef9a584e09e95a43966ef03a122aba0b87a99d44d9ad98",
+    "Qwen3.5-122B-A10B-UD-Q4_K_XL-00003-of-00003.gguf": "13300e0f059e6fa21aa0fabde2a554f9deea366c0e54f268045769b214b28c97",
     "Qwen3.6-35B-A3B-UD-IQ3_S.gguf": "66a3ca888ce13482b40c333db2432c0ebde3a7b13754fc29f0c6f5e89703ec66",
     "base-decoder.int8.onnx": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d",
     "base-encoder.int8.onnx": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
@@ -111,7 +115,9 @@ class ModelSet:
         return sum(f.size for f in self.all_files())
 
     def all_files(self) -> list[ModelFile]:
-        return common_files() + whisper_files(self.whisper) + [self.llm]
+        # files: weitere Teile eines aufgeteilten Sprachmodells (…-00002-of-00003.gguf); llama-server lädt sie
+        # selbst, wenn sie neben dem ersten Teil (llm) liegen.
+        return common_files() + whisper_files(self.whisper) + [self.llm] + list(self.files)
 
 
 def common_files() -> list[ModelFile]:
