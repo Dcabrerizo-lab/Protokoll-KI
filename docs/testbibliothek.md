@@ -57,7 +57,7 @@ Gesamtdurchsicht mit Fable nur einmal als Schlussprüfung vor Vertrieb.
 | Fristen (`dates.py`) | 82 % (u. a. „Juli“–„Dezember“, Zahlwörter ungetestet) | 98 % |
 | Nächster Termin (`termin.py`) | 78 % | 88 % |
 | Aufgaben-Nachbearbeitung (`transkriptregeln.py`) | 65 % | 82 % |
-| Schwärzen (`redact.py`) | 58 % | 70 % |
+| Schwärzen (`redact.py`) | 58 % | 70 % (20.12., alle 229 Mutanten: 72 % → **94 %**, `test_schwaerzen_luecken.py`) |
 | Pakete (`package.py`) | 30 % | 80 % |
 | Ausgabe (`export.py`, nur Logik) | – | 52 % (Rest: Darstellung, durch Golden-Files abgedeckt) |
 | **Gesamt** | **55 %** | **78 %** |
