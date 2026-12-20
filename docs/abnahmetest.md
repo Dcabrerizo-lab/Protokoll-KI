@@ -68,8 +68,9 @@ Abkürzungen: *Unit* = `app/src/test` (JVM, in build.yml) · *Gerät* = `app/src
 | Akku leer / Energiesparmodus | A | – | E2E stress.sh C; Gerät `powerStatus_*` | |
 | Abbruch / Neustart / Absturz in jeder Phase | A | A | E2E edge.sh, stress.sh B; Gerät `processingService_cancelDuringTranscription…`, `transcriber_diarizationCancel…` | stabilisiert (s. 4.3) |
 | Lange Aufnahmen | A | T | E2E long.sh (2 h Import, Heap < 400 MB), live_long.sh (30 min live), „Lange Besprechung“; FTL step3 | 4-h-Aufnahme: nur FTL-dauerN |
+| Update von älterer Version (Daten, Einstellungen, Modelle bleiben; neue Version verarbeitet mit vorhandenen Modellen) | A | – | E2E update.sh (e2e.yml „Update von älterer Version“, baut die ältere Version aus `update_von`, Standard Demo-Stand 06.12.) | PC/iPhone: nur Handprüfung |
 | Android 9, 10, 11, 12, 13, 14, 15, 16 | A | – | E2E je Version ein Szenario (**10, 12 und 16 neu**, Android 16 = API 36), Android 9 + 14 auch Härtetest/Klicktest | |
-| Echte Geräte (Samsung, Pixel, Galaxy A) | A | – | FTL RealDeviceTest step1–5 | Kontingent 5/Tag, s. Abschnitt 5 |
+| Echte Geräte (Samsung, Pixel, Galaxy A, Xiaomi/Oppo/OnePlus) | A | – | FTL RealDeviceTest step1–5 (`auswahl=streng`: Hersteller mit strengem Akkusparen) | Kontingent 5/Tag, s. Abschnitt 5 |
 | Modell-Download (Abbruch, Fortsetzen, Überlastung) | A | T | Unit **DownloadPolicyTest**, **HttpDownloadTest** (lokaler Testserver: Verbindung reißt mitten im Download ab, mehrfach, Server ohne Range, 429 mit Retry-After, 503, 401/403/404, Netz dauerhaft weg, 416); FTL step1 (echter Download) | |
 | Modell-Links erreichbar | A | – | build.yml „Modell-Links prüfen“ (**jetzt mit Wiederholung bei 429/5xx**) | |
 | Stress-Akustik (Hall, Fernmikrofon, Café, Straße, Durcheinander, 8 Sprecher) | Messung | – | e2e.yml „Stress-Szenarien“ (färbt nicht rot) | Fernmikrofon+Hall+Lärm: physikalische Grenze, s. 7.3 |

@@ -114,8 +114,13 @@ def lauf(ziel: str, max_n: int, seed: int = 1) -> tuple[int, int, list[str]]:
                 change()
             ast.fix_missing_locations(tree)
             path.write_text(ast.unparse(tree), "utf-8")
-            r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *tests],
-                               cwd=PC, capture_output=True, text=True, timeout=600)
+            try:
+                r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *tests],
+                                   cwd=PC, capture_output=True, text=True, timeout=180)
+            except subprocess.TimeoutExpired:
+                # Endlosschleife durch den Mutanten: die Tests bemerken ihn (sie werden nicht fertig)
+                getoetet += 1
+                continue
             if r.returncode == 0:
                 ueberlebt.append(f"{datei}:{line}: {desc}")
             else:
