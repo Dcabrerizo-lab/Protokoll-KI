@@ -145,7 +145,8 @@ PY
 adb shell am start -n $PKG/.MainActivity > /dev/null; sleep 8
 title=$(meeting_json "$old_done" | python3 -c "import sys,json;print(json.loads(sys.stdin.read()).get('title',''))" 2>/dev/null)
 ui_dump > "$OUT/ui-nachher.xml" 2>/dev/null
-if [ -n "$title" ] && grep -qF "$(echo "$title" | cut -c1-20)" "$OUT/ui-nachher.xml" 2>/dev/null; then
+# Die neuere (unterbrochene) Besprechung steht oben, die alte fertige darunter: bei Bedarf scrollen
+if [ -n "$title" ] && { grep -qF "$(echo "$title" | cut -c1-20)" "$OUT/ui-nachher.xml" 2>/dev/null || ui_has_scroll "$title"; }; then
   pass "Alte Besprechung erscheint nach dem Update in der Liste"
 else fail "Alte Besprechung „$title“ nach dem Update nicht in der Liste sichtbar (Bildschirm: $(grep -o ' text="[^"]\+"' "$OUT/ui-nachher.xml" 2>/dev/null | head -25 | tr '\n' ' '))"; fi
 r=$(import_and_wait "$SC/fallbesprechung.wav" "$SET" ALLGEMEIN "" 1500)
