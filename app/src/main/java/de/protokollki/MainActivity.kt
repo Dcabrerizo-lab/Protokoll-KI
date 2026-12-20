@@ -53,10 +53,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applySecureFlag(AppSettings.state.value.let { it.blockScreenshots || it.appLock })
+        // Von Android beendete Verarbeitung einmal von selbst am Zwischenstand fortsetzen (V1). Auch wenn Android
+        // die Ansicht nach dem Beenden aus dem gespeicherten Zustand wiederherstellt (savedInstanceState != null);
+        // jede Unterbrechung wird nur einmal geliefert (MeetingRepository.takeInterrupted).
+        runCatching { de.protokollki.service.AutoResume.run(applicationContext) }
         if (savedInstanceState == null) {
             handleIntent(intent)
-            // Von Android beendete Verarbeitung einmal von selbst am Zwischenstand fortsetzen (V1)
-            runCatching { de.protokollki.service.AutoResume.run(applicationContext) }
             // Löschfristen anwenden (abseits des Main-Threads)
             val app = applicationContext
             Thread({

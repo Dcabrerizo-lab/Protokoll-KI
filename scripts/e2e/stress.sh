@@ -138,13 +138,15 @@ kid=$(import_file "$SC/drei_personen.wav" abschuss.wav true)
 if [ -z "$kid" ]; then fail "[Abschuss] Import fehlgeschlagen"; else
   # Abschuss mitten im Transkribieren, nachdem der erste Zwischenstand gesichert ist (V1, 20.12.2026)
   wait_phase "$kid" TRANSCRIBING 300
-  saved=""
-  for _ in $(seq 1 80); do
-    adb shell "run-as $PKG ls files/meetings/$kid" 2>/dev/null | grep -q "live-words.json" && { saved=1; break; }
-    [ "$(field_of "$kid" segments)" != "0" ] && [ -n "$(field_of "$kid" segments)" ] && break
+  # Sofort nach dem Sichern der Sprechererkennung beenden (dann ist sicher noch nicht alles transkribiert)
+  ck=""; saved=""
+  for _ in $(seq 1 240); do
+    ls_m=$(adb shell "run-as $PKG ls files/meetings/$kid" 2>/dev/null)
+    echo "$ls_m" | grep -q "sprecher-zwischenstand.json" && { ck=1; echo "$ls_m" | grep -q "live-words.json" && saved=1; break; }
     case "$(status_of "$kid")" in DONE|ERROR) break;; esac
-    sleep 3
+    sleep 1
   done
+  [ -n "$ck" ] || info "Zwischenstand der Sprechererkennung nicht gesehen"
   info "Abschuss in Phase: $(last_progress "$kid"), Zwischenstand gesichert: ${saved:-nein}"
   kill9_app || fail "[Abschuss] kill -9 nicht möglich"
   adb logcat -c
@@ -152,7 +154,8 @@ if [ -z "$kid" ]; then fail "[Abschuss] Import fehlgeschlagen"; else
   st=$(status_of "$kid")
   case "$st" in
     QUEUED|TRANSCRIBING|SUMMARIZING) pass "[Abschuss Transkription] setzt beim Öffnen der App von selbst fort ($st)";;
-    *) fail "[Abschuss Transkription] nicht fortgesetzt: Status $st ($(error_of "$kid"))";;
+    *) fail "[Abschuss Transkription] nicht fortgesetzt: Status $st ($(error_of "$kid"))"
+       open_meeting "abschuss"; retry_ui "$kid";;
   esac
   # Zweiter Abschuss im Protokoll-Schritt: Transkript bleibt, kein zweites automatisches Fortsetzen
   if wait_phase "$kid" SUMMARIZING 900; then
