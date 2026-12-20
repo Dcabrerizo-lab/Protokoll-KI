@@ -18,11 +18,13 @@ ver() { adb shell dumpsys package $PKG | grep -m1 -oE "versionCode=[0-9]+" | cut
 # Zustand der App als JSON: Besprechungen (Kernfelder), Einstellungen, eigene Dateien, Modelle
 snapshot() {
   local dir=$1; mkdir -p "$dir/prefs" "$dir/meetings"
-  adb shell "run-as $PKG ls shared_prefs" 2>/dev/null | tr -d '\r' | while read -r f; do
-    [ -n "$f" ] && adb shell "run-as $PKG cat shared_prefs/$f" > "$dir/prefs/$f" 2>/dev/null
+  # adb liest sonst die restlichen Zeilen der Schleife als Eingabe (nur der erste Eintrag käme an): < /dev/null
+  local f id
+  for f in $(adb shell "run-as $PKG ls shared_prefs" 2>/dev/null | tr -d '\r'); do
+    adb shell "run-as $PKG cat shared_prefs/$f" > "$dir/prefs/$f" 2>/dev/null < /dev/null
   done
-  adb shell "run-as $PKG ls files/meetings" 2>/dev/null | tr -d '\r' | while read -r id; do
-    [ -n "$id" ] && meeting_json "$id" > "$dir/meetings/$id.json"
+  for id in $(adb shell "run-as $PKG ls files/meetings" 2>/dev/null | tr -d '\r'); do
+    meeting_json "$id" > "$dir/meetings/$id.json" < /dev/null
   done
   # Alle eigenen Dateien mit Größe (ohne Modelle, Eingang, Zwischenspeicher)
   adb shell "run-as $PKG find files -type f ! -path 'files/models/*' ! -path 'files/in/*' -exec ls -l {} +" 2>/dev/null \
@@ -142,10 +144,10 @@ PY
 # ------------------------------------------------------------------ 4. Neue Version arbeitet mit den alten Daten
 adb shell am start -n $PKG/.MainActivity > /dev/null; sleep 8
 title=$(meeting_json "$old_done" | python3 -c "import sys,json;print(json.loads(sys.stdin.read()).get('title',''))" 2>/dev/null)
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml "$OUT/ui-nachher.xml" > /dev/null 2>&1
+ui_dump > "$OUT/ui-nachher.xml" 2>/dev/null
 if [ -n "$title" ] && grep -qF "$(echo "$title" | cut -c1-20)" "$OUT/ui-nachher.xml" 2>/dev/null; then
   pass "Alte Besprechung erscheint nach dem Update in der Liste"
-else fail "Alte Besprechung „$title“ nach dem Update nicht in der Liste sichtbar"; fi
+else fail "Alte Besprechung „$title“ nach dem Update nicht in der Liste sichtbar (Bildschirm: $(grep -o ' text="[^"]\+"' "$OUT/ui-nachher.xml" 2>/dev/null | head -25 | tr '\n' ' '))"; fi
 r=$(import_and_wait "$SC/fallbesprechung.wav" "$SET" ALLGEMEIN "" 1500)
 case "$r" in
   ""|CRASH:*) fail "Neue Version: Besprechung nach dem Update nicht verarbeitet ($r)";;
