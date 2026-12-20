@@ -36,7 +36,7 @@ ZIELE = {
                                             "tests/test_regression.py", "tests/test_golden.py"]),
     "redact": ("pkpc/redact.py", ["tests/test_datenschutz.py", "tests/test_regression.py", "tests/test_saveredact.py",
                                   "tests/test_golden.py", "tests/test_fuzz.py::test_fuzz_schwaerzen",
-                                  "tests/test_mutation_luecken.py"]),
+                                  "tests/test_mutation_luecken.py", "tests/test_schwaerzen_luecken.py"]),
     "package": ("pkpc/package.py", ["tests/test_regression.py", "tests/test_fuzz.py::test_fuzz_paket_vom_handy",
                                     "tests/test_core.py", "tests/test_mutation_luecken.py"]),
 }

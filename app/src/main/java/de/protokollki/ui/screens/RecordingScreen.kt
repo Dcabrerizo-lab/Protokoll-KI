@@ -1,5 +1,8 @@
 package de.protokollki.ui.screens
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
@@ -448,6 +451,7 @@ fun RecordingScreen(
                 }
 
                 if (rec.phoneCall) PhoneModeBanner(rec.callOnDevice)
+                else if (rec.micSilenced && !rec.paused) MicSilencedBanner()
                 else if (rec.tooQuiet && !rec.paused) QuietBanner()
                 // Markieren (lang drücken: mit Notiz), Notiz und Foto zur aktuellen Stelle
                 // FlowRow: bei großer Schrift auf schmalen Handys lag „Foto“ sonst außerhalb des Bildes
@@ -779,6 +783,29 @@ private fun PhoneModeBanner(callOnDevice: Boolean) {
         Text(
             if (callOnDevice) tr("Auf diesem Handy läuft ein Anruf: Android lässt dabei keine Aufnahme zu. Bitte das Gespräch auf einem anderen Gerät über Lautsprecher führen oder die Anrufaufnahme der Telefon-App importieren.")
             else tr("Telefonat (Lautsprecher): Gespräch auf einem anderen Gerät laut stellen und dieses Handy daneben legen."),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White,
+        )
+    }
+}
+
+/** Android liefert nur Stille (Anruf angenommen, andere App nutzt das Mikrofon). Verschwindet, sobald es wieder frei ist. */
+@Composable
+private fun MicSilencedBanner() {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFB91C1C).copy(alpha = 0.85f))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("micSilencedBanner"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            tr("Das Mikrofon wird gerade von einem Anruf oder einer anderen App benutzt. So lange nimmt Android nur Stille auf. Die Aufnahme läuft danach von selbst weiter."),
             style = MaterialTheme.typography.bodySmall,
             color = Color.White,
         )

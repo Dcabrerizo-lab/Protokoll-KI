@@ -40,6 +40,39 @@ object PowerStatus {
         context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
     }.getOrDefault(false)
 
+    /** Ab dieser Aufnahmelänge (Sekunden) dauert die Verarbeitung so lange, dass der Akku-Hinweis sich lohnt. */
+    const val LONG_MEETING_SEC = 15 * 60f
+
+    /**
+     * Darf Android die App im Hintergrund einschränken? true, wenn sie nicht von der Akku-Optimierung
+     * ausgenommen ist oder der Nutzer sie in den Einstellungen eingeschränkt hat. Hersteller wie Samsung
+     * („Apps im Tiefschlaf“) beenden dann auch lange Verarbeitungen.
+     */
+    fun mayBeStoppedInBackground(context: Context): Boolean = runCatching {
+        val pm = context.getSystemService(PowerManager::class.java)
+        val am = context.getSystemService(android.app.ActivityManager::class.java)
+        am?.isBackgroundRestricted == true || pm?.isIgnoringBatteryOptimizations(context.packageName) != true
+    }.getOrDefault(false)
+
+    /** Hinweis bei langen Verarbeitungen ausgeblendet („Nicht mehr anzeigen“). */
+    fun backgroundHintOff(context: Context): Boolean =
+        context.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean(KEY_BACKGROUND_HINT_OFF, false)
+
+    fun setBackgroundHintOff(context: Context) {
+        context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putBoolean(KEY_BACKGROUND_HINT_OFF, true).apply()
+    }
+
+    /** Öffnet die App-Seite der Systemeinstellungen (dort „Akku“ → „Nicht eingeschränkt“, auf allen Herstellern vorhanden). */
+    fun openAppSettings(context: Context) {
+        runCatching {
+            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private const val KEY_BACKGROUND_HINT_OFF = "background_hint_off"
+
     /** Kurzer Hinweis oder null, wenn alles in Ordnung ist. */
     fun warning(context: Context): String? {
         val b = battery(context)

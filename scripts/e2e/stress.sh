@@ -134,38 +134,57 @@ if [ -z "$bid" ]; then fail "[Verarbeitung] Import fehlgeschlagen"; else
   else fail "[Verarbeitung] nach Hintergrund/Bildschirm aus: $r ($(error_of "$bid"))"; fi
 fi
 
-kid=$(import_file "$SC/zwei_personen.wav" abschuss.wav true)
+kid=$(import_file "$SC/drei_personen.wav" abschuss.wav true)
 if [ -z "$kid" ]; then fail "[Abschuss] Import fehlgeschlagen"; else
-  wait_phase "$kid" TRANSCRIBING 300; sleep 8
-  info "Abschuss in Phase: $(last_progress "$kid")"
+  # Abschuss mitten im Transkribieren, nachdem der erste Zwischenstand gesichert ist (V1, 20.12.2026)
+  wait_phase "$kid" TRANSCRIBING 300
+  saved=""
+  for _ in $(seq 1 80); do
+    adb shell "run-as $PKG ls files/meetings/$kid" 2>/dev/null | grep -q "live-words.json" && { saved=1; break; }
+    [ "$(field_of "$kid" segments)" != "0" ] && [ -n "$(field_of "$kid" segments)" ] && break
+    case "$(status_of "$kid")" in DONE|ERROR) break;; esac
+    sleep 3
+  done
+  info "Abschuss in Phase: $(last_progress "$kid"), Zwischenstand gesichert: ${saved:-nein}"
   kill9_app || fail "[Abschuss] kill -9 nicht möglich"
   adb logcat -c
   start_app; sleep 10
-  st=$(status_of "$kid"); err=$(error_of "$kid")
-  if [ "$st" = ERROR ] && echo "$err" | grep -q "unterbrochen"; then pass "[Abschuss Transkription] beim Neustart verständlich gemeldet: $err"
-  else fail "[Abschuss Transkription] Status nach Neustart: $st ($err)"; fi
-  sleep 30
-  if [ "$(status_of "$kid")" = ERROR ] && [ -z "$(last_progress "$kid")" ] && app_alive; then
-    pass "[Abschuss] keine Endlosschleife: bleibt ruhig bei „fehlgeschlagen“"
-  else fail "[Abschuss] Verarbeitung startet von selbst neu oder App weg (Status $(status_of "$kid"))"; fi
-  shot stress-abschuss-fehler
-  # Über die Oberfläche erneut versuchen
-  open_meeting "abschuss"
-  if ui_has_scroll "Erneut versuchen"; then pass "[Abschuss] Fehlerkarte mit „Erneut versuchen“ sichtbar"
-  else fail "[Abschuss] „Erneut versuchen“ nicht sichtbar"; fi
-  retry_ui "$kid"
-  # Zweiter Abschuss im Protokoll-Schritt: Transkript bleibt, erneuter Versuch schreibt nur das Protokoll
-  if wait_phase "$kid" SUMMARIZING 600; then
+  st=$(status_of "$kid")
+  case "$st" in
+    QUEUED|TRANSCRIBING|SUMMARIZING) pass "[Abschuss Transkription] setzt beim Öffnen der App von selbst fort ($st)";;
+    *) fail "[Abschuss Transkription] nicht fortgesetzt: Status $st ($(error_of "$kid"))";;
+  esac
+  # Zweiter Abschuss im Protokoll-Schritt: Transkript bleibt, kein zweites automatisches Fortsetzen
+  if wait_phase "$kid" SUMMARIZING 900; then
+    pk=$(adb logcat -d -s ProtokollKI:I 2>/dev/null | grep "PKREPORT")
+    if echo "$pk" | grep -q "fortgesetzt: Sprechererkennung übernommen"; then pass "[Fortsetzen] Sprechererkennung aus dem Zwischenstand übernommen"
+    else fail "[Fortsetzen] Sprechererkennung neu gerechnet"; fi
+    reuse=$(echo "$pk" | grep -o "live: wiederverwendet [0-9]* von [0-9]*" | tail -1)
+    if [ -n "$saved" ]; then
+      n=$(echo "$reuse" | awk '{print $3}')
+      if [ "${n:-0}" -gt 0 ]; then pass "[Fortsetzen] schon erkannte Textfenster übernommen ($reuse)"
+      else fail "[Fortsetzen] keine Textfenster übernommen (${reuse:-keine Angabe})"; fi
+    else info "[Fortsetzen] kein Textfenster vor dem Abschuss gesichert (${reuse:-keine Angabe})"; fi
     sleep 5; kill9_app; start_app; sleep 10
     st=$(status_of "$kid"); n=$(field_of "$kid" segments)
     if [ "$st" = ERROR ] && [ "${n:-0}" -gt 0 ]; then pass "[Abschuss Protokoll] gemeldet, Transkript ($n Beiträge) erhalten"
     else fail "[Abschuss Protokoll] Status $st, Beiträge ${n:-0}"; fi
+    sleep 30
+    if [ "$(status_of "$kid")" = ERROR ] && app_alive; then
+      pass "[Abschuss] keine Endlosschleife: nach zweitem Abbruch bleibt es ruhig bei „fehlgeschlagen“"
+    else fail "[Abschuss] Verarbeitung startet ein zweites Mal von selbst oder App weg (Status $(status_of "$kid"))"; fi
+    shot stress-abschuss-fehler
     open_meeting "abschuss"
+    if ui_has_scroll "Erneut versuchen"; then pass "[Abschuss] Fehlerkarte mit „Erneut versuchen“ sichtbar"
+    else fail "[Abschuss] „Erneut versuchen“ nicht sichtbar"; fi
     retry_ui "$kid"
   else info "Protokoll-Schritt nicht erreicht (Status $(status_of "$kid"))"; fi
   r=$(wait_final "$kid" 900)
-  if [ "$r" = DONE ]; then pass "[Abschuss] „Erneut versuchen“ führt zum fertigen Protokoll"
+  if [ "$r" = DONE ]; then pass "[Abschuss] Fortsetzen und „Erneut versuchen“ führen zum fertigen Protokoll"
   else fail "[Abschuss] nach erneutem Versuch: $r ($(error_of "$kid"))"; debug_log "nach erneutem Versuch"; fi
+  if adb shell "run-as $PKG ls files/meetings/$kid" 2>/dev/null | grep -qE "sprecher-zwischenstand|live-words"; then
+    fail "[Fortsetzen] Zwischenstand nach dem fertigen Protokoll nicht aufgeräumt"
+  else pass "[Fortsetzen] Zwischenstand nach dem fertigen Protokoll aufgeräumt"; fi
 fi
 
 # ================================================================ C  Akku + Energiesparmodus

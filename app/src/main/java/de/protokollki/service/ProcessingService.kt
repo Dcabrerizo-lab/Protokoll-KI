@@ -257,6 +257,7 @@ class ProcessingService : LifecycleService() {
                 AfterProcessing.transform(this, it.copy(status = MeetingStatus.DONE, progress = 1f, progressText = ""))
             }
             AfterProcessing.afterSave(this, id)
+            AutoResume.finished(this, id)
             if (done != null) notifyDone(done.id, done.title)
             if (meeting.isNote) {
                 // Messwert „Zeit bis fertig“ für Sprachnotizen (nur Zahlen, siehe Timing)
@@ -439,17 +440,29 @@ class ProcessingService : LifecycleService() {
             speakers = listOf(Speaker(0, de.protokollki.data.Signer.ownName.value.trim().ifEmpty { "Person 1" }))
         } else {
             progress(id, MeetingStatus.TRANSCRIBING, 0.01f, tr("Erkenne Sprecher …"))
-            var turns = diarizer.diarize(samples, expectedSpeakers) { f ->
-                progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
-                !cancelled.get()
-            }
             // Teilnehmerliste als Obergrenze: mehr Stimmen als Teilnehmende sind meist im Lärm/Hall getrennte Stimmen
             val nList = participants.count { it.isNotBlank() }
-            if (expectedSpeakers <= 0 && nList >= 2 && turns.map { it.speaker }.toSet().size > nList && !cancelled.get()) {
-                turns = diarizer.diarize(samples, nList) { f ->
+            // Zwischenstand eines abgebrochenen Laufs (V1): gleiche Aufnahme und Einstellungen → Sprecher nicht neu erkennen
+            val audioPath = MeetingRepository.get(id)?.audioFile.orEmpty()
+            val ckKey = de.protokollki.engine.ResumeCheckpoint.key(audioPath, expectedSpeakers, nList, set.id, language)
+            val resumed = if (audioPath.isEmpty()) null else de.protokollki.engine.ResumeCheckpoint.loadTurns(audioPath, ckKey)
+            var turns: List<Transcriber.Turn>
+            if (resumed != null) {
+                turns = resumed
+                de.protokollki.engine.Timing.report("fortgesetzt", "Sprechererkennung übernommen, ${resumed.size} Abschnitte")
+            } else {
+                turns = diarizer.diarize(samples, expectedSpeakers) { f ->
                     progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
                     !cancelled.get()
                 }
+                if (expectedSpeakers <= 0 && nList >= 2 && turns.map { it.speaker }.toSet().size > nList && !cancelled.get()) {
+                    turns = diarizer.diarize(samples, nList) { f ->
+                        progress(id, MeetingStatus.TRANSCRIBING, 0.2f * f, tr("Erkenne Sprecher …"))
+                        !cancelled.get()
+                    }
+                }
+                if (cancelled.get()) return
+                if (audioPath.isNotEmpty()) de.protokollki.engine.ResumeCheckpoint.saveTurns(audioPath, ckKey, turns)
             }
             if (cancelled.get()) return
             de.protokollki.engine.Timing.since("sprecher", t0, trf("Audio {0} s", duration.toInt()))
@@ -511,10 +524,15 @@ class ProcessingService : LifecycleService() {
         // Live-Mitschrift übernehmen: sie hat während der Aufnahme (und der Sprechererkennung) schon
         // Fenster erkannt; passende Fenster werden übernommen, der Rest wie bisher erkannt.
         val audioFile = MeetingRepository.get(id)?.audioFile.orEmpty()
+        var saver: de.protokollki.engine.ResumeCheckpoint.WindowSaver? = null
         if (mixed == null && asrSet.whisperPrefix == "parakeet" && audioFile.isNotEmpty()) {
             progress(id, MeetingStatus.TRANSCRIBING, 0.2f, tr("Übernehme Live-Mitschrift …"))
             LiveTranscriber.takeover(id)
-            transcriber.live = LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)?.let { LiveWords.Lookup(it) }
+            val liveData = LiveWords.load(audioFile, LiveWords.PARAKEET_MODEL)
+            transcriber.live = liveData?.let { LiveWords.Lookup(it) }
+            // Zwischenstand (V1): neu erkannte Fenster laufend sichern, ein abgebrochener Lauf übernimmt sie
+            saver = de.protokollki.engine.ResumeCheckpoint.WindowSaver(audioFile, liveData?.windows.orEmpty())
+                .also { sv -> transcriber.onFreshWindow = { w -> sv.add(w) } }
         }
         // Lärm: Spracherkennung auf entrauschter Fassung (nur bei Bedarf, Sprechererkennung bleibt beim Original)
         val enhanced = enhanceIfNoisy(id, samples)
@@ -535,12 +553,19 @@ class ProcessingService : LifecycleService() {
         val raw = try {
             if (mixed != null) transcribeMixed(audio, chunks, mixed, set, vocab, expectedSpeakers, onPart)
             else transcriber.transcribe(audio, chunks) { done, total, partial -> onPart(done.toFloat() / total, partial) }
-        } finally { enhanced?.close() }
+        } finally {
+            enhanced?.close()
+            // Abbruch oder Fehler: Stand sichern, „Erneut versuchen“ setzt dort fort (bei Erfolg gleich gelöscht)
+            saver?.let { sv -> runCatching { sv.flush() } }
+        }
         if (cancelled.get()) return
         de.protokollki.engine.Timing.since("text", t0, trf("{0} Beiträge", raw.size))
         if (transcriber.live != null) LiveTranscriber.lastReuse = transcriber.liveReused to transcriber.windowCount
         // Erledigt: Zwischenergebnisse der Live-Mitschrift werden nicht mehr gebraucht
-        if (audioFile.isNotEmpty()) runCatching { LiveWords.delete(audioFile) }
+        if (audioFile.isNotEmpty()) runCatching {
+            LiveWords.delete(audioFile)
+            de.protokollki.engine.ResumeCheckpoint.delete(audioFile)
+        }
         // Sprache bestimmen, wenn „automatisch“ gewählt ist (aus dem erkannten Text, sonst Deutsch)
         val lang = if (spoken == de.protokollki.engine.Lang.AUTO) {
             (de.protokollki.engine.LanguageDetect.detect(raw.take(60).joinToString(" ") { it.text }) ?: de.protokollki.engine.Lang.DE)

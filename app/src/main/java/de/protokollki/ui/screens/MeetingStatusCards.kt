@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,10 +92,16 @@ fun StatusSection(
             ReadyCard(m, modelsInstalled, onProcess, onOpenModels, modifier, onSendToPc, rememberPowerWarning())
         m.isBusy -> Column(modifier) {
             ProcessingCard(m, onCancel, Modifier, rememberPowerWarning())
+            // Lange Besprechung: einmal erklären, wie Android die Verarbeitung nicht abbricht (V2, 20.12.)
+            if (m.durationSec >= PowerStatus.LONG_MEETING_SEC) BackgroundHint(dismissable = true, Modifier.padding(top = 12.dp))
             // Fertige Abschnitte schon während des Schreibens
             if (m.status == MeetingStatus.SUMMARIZING) ProtocolPreviewSection(m.id, Modifier.padding(top = 12.dp))
         }
-        m.status == MeetingStatus.ERROR -> ErrorCard(m, modelsInstalled, onRetry, onOpenModels, modifier)
+        m.status == MeetingStatus.ERROR -> Column(modifier) {
+            ErrorCard(m, modelsInstalled, onRetry, onOpenModels, Modifier)
+            // Von Android beendet: hier ist der Hinweis am wichtigsten, daher immer (solange eingeschränkt)
+            if (m.error == de.protokollki.data.MeetingRepository.INTERRUPTED_MESSAGE) BackgroundHint(dismissable = false, Modifier.padding(top = 12.dp))
+        }
         else -> Unit
     }
 }
@@ -441,6 +448,56 @@ internal fun friendlyProcessingError(raw: String?): String {
     return if (!technical) tr(msg)
     else tr("Ein technischer Fehler ist aufgetreten. Bitte erneut versuchen. Passiert es wieder: Einstellungen → Über die App → Fehlerbericht senden.") +
         "\n\n" + trf("Technische Angabe: {0}", msg.take(160))
+}
+
+/**
+ * Hinweis, wenn Android die App im Hintergrund beenden darf (Akku-Optimierung, Samsung „Apps im Tiefschlaf“):
+ * Knopf zur App-Seite der Systemeinstellungen. Verschwindet, sobald die App dort freigegeben ist (beim
+ * Zurückkehren neu geprüft). Freischalten ohne den Nutzer erlaubt Google Play nur in Ausnahmen.
+ */
+@Composable
+private fun BackgroundHint(dismissable: Boolean, modifier: Modifier) {
+    val context = LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val check = {
+            show = PowerStatus.mayBeStoppedInBackground(context) && !(dismissable && PowerStatus.backgroundHintOff(context))
+        }
+        check()
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) check() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    if (!show) return
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(cs.tertiaryContainer)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("backgroundHint"),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.BatteryAlert, contentDescription = null, tint = cs.onTertiaryContainer, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                tr("Damit Android die Verarbeitung nicht abbricht: in den App-Einstellungen unter „Akku“ „Nicht eingeschränkt“ wählen."),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onTertiaryContainer,
+            )
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            if (dismissable) TextButton(onClick = { PowerStatus.setBackgroundHintOff(context); show = false }) {
+                Text(tr("Nicht mehr anzeigen"))
+            }
+            TextButton(onClick = { PowerStatus.openAppSettings(context) }) { Text(tr("App-Einstellungen öffnen")) }
+        }
+    }
 }
 
 /** Akku-/Energiespar-Hinweis; wird alle 30 s neu gelesen. */

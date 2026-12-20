@@ -154,7 +154,12 @@ Grün heißt: RealDeviceTest step1–5 bestanden, Bericht im Artefakt `firebase-
 1. Frische Installation aus der Release-APK, Einrichtung, Modell-Download über WLAN; während des Downloads
    WLAN aus und wieder an → Download setzt fort.
 2. Echte Besprechung 10 min mit drei Personen am Tisch, Handy in der Mitte; währenddessen einen echten Anruf
-   annehmen und ein Bluetooth-Headset verbinden/trennen → Aufnahme läuft weiter, nichts fehlt.
+   annehmen und ein Bluetooth-Headset verbinden/trennen → Aufnahme läuft weiter. Während des Anrufs (und wenn
+   der Sprachassistent startet) erscheint die rote Meldung „Das Mikrofon wird gerade … benutzt“; Android nimmt
+   dann nur Stille auf, danach geht es von selbst weiter.
+2a. Lange Verarbeitung (Besprechung ≥ 15 min): Hinweis „Damit Android die Verarbeitung nicht abbricht …“ erscheint,
+   „App-Einstellungen öffnen“ führt zur App-Seite, nach „Nicht eingeschränkt“ verschwindet der Hinweis. App während
+   der Verarbeitung über den App-Wechsler schließen → beim Öffnen läuft sie von selbst weiter (nicht von vorn).
 3. Namen umbenennen, Aufgabe ändern, Protokoll freigeben und unterschreiben, geschwärzt als PDF teilen →
    im PDF stehen keine Klientennamen.
 4. Sprache der Oberfläche auf Englisch und zurück; eine Besprechung mit zwei Sprachen (Deutsch + Türkisch)

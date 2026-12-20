@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
         applySecureFlag(AppSettings.state.value.let { it.blockScreenshots || it.appLock })
         if (savedInstanceState == null) {
             handleIntent(intent)
+            // Von Android beendete Verarbeitung einmal von selbst am Zwischenstand fortsetzen (V1)
+            runCatching { de.protokollki.service.AutoResume.run(applicationContext) }
             // Löschfristen anwenden (abseits des Main-Threads)
             val app = applicationContext
             Thread({
