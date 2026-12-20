@@ -55,6 +55,12 @@ class Transcriber(
      */
     var liveOnly: Boolean = false
 
+    /**
+     * Wird für jedes im regulären Lauf neu erkannte Parakeet-Fenster aufgerufen (Zwischenstand,
+     * [ResumeCheckpoint.WindowSaver]): ein abgebrochener Lauf übernimmt diese Fenster beim Fortsetzen.
+     */
+    var onFreshWindow: ((LiveWords.Window) -> Unit)? = null
+
     /** Nach [transcribe]: übernommene Live-Fenster und Fenster insgesamt (für Bericht und Tests). */
     var liveReused: Int = 0
         private set
@@ -398,7 +404,8 @@ class Transcriber(
                 val a = (w.first * sampleRate).toInt().coerceIn(0, samples.size)
                 val b = (w.second * sampleRate).toInt().coerceIn(a, samples.size)
                 val raw = samples.floats(a, b)
-                val fromLive = live?.find(w.first, w.second, asrGain, LiveWords.hash(raw))
+                val hash = if (live != null || onFreshWindow != null) LiveWords.hash(raw) else 0L
+                val fromLive = live?.find(w.first, w.second, asrGain, hash)
                     ?: if (liveOnly) live?.findBounds(w.first, w.second) else null
                 val rec = { recognizer ?: parakeetRecognizer(threads).also { recognizer = it } }
                 val found = if (fromLive != null) {
@@ -407,7 +414,9 @@ class Transcriber(
                 } else if (liveOnly) {
                     emptyList()
                 } else {
-                    recognizeWindow(rec(), raw, asrGain, w.first)
+                    recognizeWindow(rec(), raw, asrGain, w.first).also { ws ->
+                        onFreshWindow?.let { cb -> runCatching { cb(LiveWords.Window(w.first, w.second, asrGain, hash, ws)) } }
+                    }
                 }
                 words += if (liveOnly) found else hearNamesAgain(found, samples, asrGain, rec)
                 segments = TokenAlign.segments(words, chunks, renumber = false)

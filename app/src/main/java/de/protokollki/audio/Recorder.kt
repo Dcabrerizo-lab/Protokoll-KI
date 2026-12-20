@@ -36,6 +36,7 @@ data class RecState(
     val phoneCall: Boolean = false,            // Modus „Telefonat (Lautsprecher)“
     val callOnDevice: Boolean = false,         // auf diesem Handy läuft gerade ein Anruf (Android liefert dann Stille)
     val tooQuiet: Boolean = false,             // Sprache dauerhaft sehr leise (Handy zu weit weg), siehe QuietDetector
+    val micSilenced: Boolean = false,          // Android liefert nur Stille: Anruf oder andere App hat das Mikrofon
 )
 
 /**
@@ -333,13 +334,16 @@ object Recorder {
                 }
                 // Pausiert: weiterlesen (Puffer leeren), aber nichts schreiben – Zeit bleibt stehen.
                 if (n == 0 || paused) continue
-                if (phone) {
-                    applyGain(buf, n, PHONE_GAIN)
-                    // Etwa jede Sekunde: Anruf auf diesem Handy? Dann nimmt Android für andere Apps nur Stille auf.
-                    if (samples >= nextCallCheck) {
-                        nextCallCheck = samples + RATE
-                        val inCall = audioManager?.mode == android.media.AudioManager.MODE_IN_CALL
-                        if (inCall != _state.value.callOnDevice) _state.update { it.copy(callOnDevice = inCall) }
+                if (phone) applyGain(buf, n, PHONE_GAIN)
+                // Etwa jede Sekunde: Nimmt Android gerade nur Stille auf (Anruf angenommen, Sprachassistent,
+                // Videoanruf oder Sprachnachricht in einer anderen App)? Dann auf dem Bildschirm warnen.
+                if (samples >= nextCallCheck) {
+                    nextCallCheck = samples + RATE
+                    val inCall = audioManager?.mode == android.media.AudioManager.MODE_IN_CALL
+                    val silenced = micSilenced(audioManager, rec)
+                    val s0 = _state.value
+                    if ((phone && inCall != s0.callOnDevice) || silenced != s0.micSilenced) {
+                        _state.update { if (it.meetingId == id) it.copy(callOnDevice = phone && inCall, micSilenced = silenced) else it }
                     }
                 }
                 w.write(buf, n)
@@ -372,6 +376,22 @@ object Recorder {
     }
 
     /** Verstärkt PCM16 mit weicher Begrenzung (keine harten Übersteuerungen). */
+    /**
+     * true, wenn Android dieser Aufnahme gerade nur Stille liefert. Ab Android 10 meldet das System das je
+     * Aufnahme selbst ([android.media.AudioRecordingConfiguration.isClientSilenced]: ein Anruf, ein
+     * Sprachassistent oder eine andere App hat das Mikrofon). Ältere Versionen: nur Anruf erkennbar.
+     */
+    internal fun micSilenced(am: android.media.AudioManager?, rec: AudioRecord): Boolean {
+        if (am == null) return false
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val own = runCatching {
+                am.activeRecordingConfigurations.firstOrNull { it.clientAudioSessionId == rec.audioSessionId }
+            }.getOrNull()
+            if (own != null) return own.isClientSilenced
+        }
+        return am.mode == android.media.AudioManager.MODE_IN_CALL
+    }
+
     internal fun applyGain(buf: ShortArray, n: Int, gain: Float) {
         for (i in 0 until n) {
             val x = buf[i] * gain / 32768f

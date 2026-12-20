@@ -20,9 +20,9 @@ on:
   workflow_dispatch:
     inputs:
       auswahl:
-        description: "Welche Handys? standard = S23 + Pixel + Galaxy A (3 Tests), s23 = nur Galaxy S23 (1 Test), alle = 5 Tests"
+        description: "Welche Handys? standard = S23 + Pixel + Galaxy A (3 Tests), s23 = nur Galaxy S23 (1 Test), alle = 5 Tests, streng = 1 Handy eines Herstellers mit strengem Akkusparen (Xiaomi, Oppo, OnePlus)"
         type: choice
-        options: [standard, s23, alle]
+        options: [standard, s23, alle, streng]
         default: standard
       geraete:
         description: "Optional eigene Liste modell:android-api:paket, z. B. dm1q:34:premium,dm3q:34:ultra"

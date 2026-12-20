@@ -68,8 +68,9 @@ Abkürzungen: *Unit* = `app/src/test` (JVM, in build.yml) · *Gerät* = `app/src
 | Akku leer / Energiesparmodus | A | – | E2E stress.sh C; Gerät `powerStatus_*` | |
 | Abbruch / Neustart / Absturz in jeder Phase | A | A | E2E edge.sh, stress.sh B; Gerät `processingService_cancelDuringTranscription…`, `transcriber_diarizationCancel…` | stabilisiert (s. 4.3) |
 | Lange Aufnahmen | A | T | E2E long.sh (2 h Import, Heap < 400 MB), live_long.sh (30 min live), „Lange Besprechung“; FTL step3 | 4-h-Aufnahme: nur FTL-dauerN |
+| Update von älterer Version (Daten, Einstellungen, Modelle bleiben; neue Version verarbeitet mit vorhandenen Modellen) | A | – | E2E update.sh (e2e.yml „Update von älterer Version“, baut die ältere Version aus `update_von`, Standard Demo-Stand 06.12.) | PC/iPhone: nur Handprüfung |
 | Android 9, 10, 11, 12, 13, 14, 15, 16 | A | – | E2E je Version ein Szenario (**10, 12 und 16 neu**, Android 16 = API 36), Android 9 + 14 auch Härtetest/Klicktest | |
-| Echte Geräte (Samsung, Pixel, Galaxy A) | A | – | FTL RealDeviceTest step1–5 | Kontingent 5/Tag, s. Abschnitt 5 |
+| Echte Geräte (Samsung, Pixel, Galaxy A, Xiaomi/Oppo/OnePlus) | A | – | FTL RealDeviceTest step1–5 (`auswahl=streng`: Hersteller mit strengem Akkusparen) | Kontingent 5/Tag, s. Abschnitt 5 |
 | Modell-Download (Abbruch, Fortsetzen, Überlastung) | A | T | Unit **DownloadPolicyTest**, **HttpDownloadTest** (lokaler Testserver: Verbindung reißt mitten im Download ab, mehrfach, Server ohne Range, 429 mit Retry-After, 503, 401/403/404, Netz dauerhaft weg, 416); FTL step1 (echter Download) | |
 | Modell-Links erreichbar | A | – | build.yml „Modell-Links prüfen“ (**jetzt mit Wiederholung bei 429/5xx**) | |
 | Stress-Akustik (Hall, Fernmikrofon, Café, Straße, Durcheinander, 8 Sprecher) | Messung | – | e2e.yml „Stress-Szenarien“ (färbt nicht rot) | Fernmikrofon+Hall+Lärm: physikalische Grenze, s. 7.3 |
@@ -153,7 +154,12 @@ Grün heißt: RealDeviceTest step1–5 bestanden, Bericht im Artefakt `firebase-
 1. Frische Installation aus der Release-APK, Einrichtung, Modell-Download über WLAN; während des Downloads
    WLAN aus und wieder an → Download setzt fort.
 2. Echte Besprechung 10 min mit drei Personen am Tisch, Handy in der Mitte; währenddessen einen echten Anruf
-   annehmen und ein Bluetooth-Headset verbinden/trennen → Aufnahme läuft weiter, nichts fehlt.
+   annehmen und ein Bluetooth-Headset verbinden/trennen → Aufnahme läuft weiter. Während des Anrufs (und wenn
+   der Sprachassistent startet) erscheint die rote Meldung „Das Mikrofon wird gerade … benutzt“; Android nimmt
+   dann nur Stille auf, danach geht es von selbst weiter.
+2a. Lange Verarbeitung (Besprechung ≥ 15 min): Hinweis „Damit Android die Verarbeitung nicht abbricht …“ erscheint,
+   „App-Einstellungen öffnen“ führt zur App-Seite, nach „Nicht eingeschränkt“ verschwindet der Hinweis. App während
+   der Verarbeitung über den App-Wechsler schließen → beim Öffnen läuft sie von selbst weiter (nicht von vorn).
 3. Namen umbenennen, Aufgabe ändern, Protokoll freigeben und unterschreiben, geschwärzt als PDF teilen →
    im PDF stehen keine Klientennamen.
 4. Sprache der Oberfläche auf Englisch und zurück; eine Besprechung mit zwei Sprachen (Deutsch + Türkisch)

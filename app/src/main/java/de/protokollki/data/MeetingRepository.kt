@@ -59,8 +59,9 @@ object MeetingRepository {
                     else it.copy(status = MeetingStatus.ERROR, error = "Aufnahme wurde unterbrochen.")
                 }
                 // Prozess wurde während der Verarbeitung beendet (Absturz, Systemabschuss, kill -9).
-                // Nicht automatisch neu starten (bei einem wiederholbaren Absturz wäre das eine
-                // Endlosschleife), sondern verständlich melden; "Erneut versuchen" setzt fort
+                // Hier nur verständlich melden; die Oberfläche setzt einmal von selbst fort
+                // ([de.protokollki.service.AutoResume], ein zweiter Abbruch bleibt stehen: sonst wäre ein
+                // wiederholbarer Absturz eine Endlosschleife). "Erneut versuchen" setzt am Zwischenstand fort
                 // (mit fertigem Transkript nur noch der Protokoll-Schritt).
                 it.isBusy -> if (it.segments.isNotEmpty() && !it.summary.isEmpty)
                     // Neuerstellung eines fertigen Protokolls unterbrochen: altes Protokoll bleibt gültig
@@ -71,11 +72,23 @@ object MeetingRepository {
             }
         }
         _meetings.value = loaded.sortedByDescending { it.createdAt }
+        synchronized(interruptedOnLoad) {
+            interruptedOnLoad.clear()
+            interruptedOnLoad += loaded.filter { it.error == INTERRUPTED_MESSAGE && rawStatus[it.id] != it.status }.map { it.id }
+        }
         // Reparierte Zustände auch auf die Platte schreiben (sonst stünde dort weiter "in Arbeit")
         loaded.filter { rawStatus[it.id] != it.status }.forEach { save(it) }
     }
 
     private val rawStatus = mutableMapOf<String, MeetingStatus>()
+
+    /** Beim Laden als „unterbrochen“ markierte Besprechungen (Prozess während der Verarbeitung beendet). */
+    private val interruptedOnLoad = mutableListOf<String>()
+
+    /** Liefert die beim Laden unterbrochenen Besprechungen einmal ([de.protokollki.service.AutoResume]). */
+    fun takeInterrupted(): List<String> = synchronized(interruptedOnLoad) {
+        interruptedOnLoad.toList().also { interruptedOnLoad.clear() }
+    }
 
     fun dirFor(id: String): File {
         require(validMeetingId(id)) { "Ungültige Kennung der Besprechung" }

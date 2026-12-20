@@ -7,6 +7,10 @@ on:
         description: "Optional: nur Läufe, deren Name einen dieser Begriffe enthält (durch Komma getrennt), z. B. Härtetest,Lange"
         required: false
         default: ""
+      update_von:
+        description: "Update-Test: ältere Version (Commit oder Tag), von der aus aktualisiert wird. Standard: Demo-Stand vom 06.12.2026"
+        required: false
+        default: ""
   push:
     branches: [main]
 
@@ -16,6 +20,8 @@ concurrency:
 
 env:
   SHERPA_VERSION: "2.0.3"
+  # Ältere Version für den Update-Test (Demo-Stand 06.12.2026, so auf Test- und Demo-Handys installiert)
+  UPDATE_VON: ${{ github.event.inputs.update_von || '04c7c65877f9c301ac0bf4a40b7c4cc800e98066' }}
 
 jobs:
   build:
@@ -177,6 +183,97 @@ jobs:
         if: always() && steps.sel.outputs.run == 'true'
         with:
           name: e2e-${{ strategy.job-index }}
+          path: e2e-out/
+
+  # ------------------------------------------------------------------ Update-Test
+  # Ältere Version mit Daten → neue Version darüber installieren (scripts/e2e/update.sh). Die ältere
+  # Version wird hier aus ihrem Commit gebaut (x86_64, versionCode 1, gleicher Schlüssel wie die Testversion).
+  build-old:
+    name: Ältere Version bauen (Update-Test)
+    if: github.event.inputs.nur == '' || github.event.inputs.nur == null || contains(github.event.inputs.nur, 'Update')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.UPDATE_VON }}
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android NDK und CMake installieren
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.13113456" "cmake;3.31.6" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: sherpa-onnx herunterladen
+        run: |
+          mkdir -p app/libs
+          v=$(grep -m1 -oE 'SHERPA_VERSION: "[0-9.]+"' .github/workflows/e2e.yml | grep -oE '[0-9.]+' || echo "$SHERPA_VERSION")
+          curl -fsSL --retry 5 --retry-all-errors -o app/libs/sherpa-onnx.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${v}/sherpa-onnx-${v}.aar"
+      - name: Ältere Version (x86_64, versionCode 1) bauen
+        run: |
+          GITHUB_RUN_NUMBER=1 ./gradlew --no-daemon assembleDebug -Ppk.abis=x86_64
+          mkdir -p old && cp app/build/outputs/apk/debug/app-debug.apk old/app-old.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: old-apk
+          path: old/app-old.apk
+
+  update:
+    name: Update von älterer Version · Android 14
+    needs: [build, build-old, models]
+    if: github.event.inputs.nur == '' || github.event.inputs.nur == null || contains(github.event.inputs.nur, 'Update')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-apks
+          path: app/build/outputs/apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: old-apk
+          path: old
+      - name: APK-Pfade ordnen
+        run: |
+          mkdir -p app/build/outputs/apk/debug
+          f=$(find app/build/outputs/apk -name app-debug.apk | head -1); [ "$f" = app/build/outputs/apk/debug/app-debug.apk ] || cp "$f" app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/cache/restore@v4
+        id: models
+        with:
+          path: e2e-models
+          key: e2e-models-v6-kompakt
+      - name: Modelle direkt laden (Cache fehlt)
+        if: steps.models.outputs.cache-hit != 'true'
+        run: bash scripts/e2e/download_models.sh kompakt
+      - name: Sprachverbesserung laden
+        run: bash scripts/e2e/download_models.sh laerm
+      - name: KVM aktivieren
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator starten und testen
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MODELS: e2e-models
+          OLD_APK: old/app-old.apk
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 6144M
+          disk-size: 10G
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash scripts/e2e/update.sh kompakt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-update
           path: e2e-out/
 
   # ------------------------------------------------------------------ Stress-Szenarien (Messung)
