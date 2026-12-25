@@ -16,7 +16,8 @@ enum Backup {
         let fm = FileManager.default
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd HH.mm"
-        let out = fm.temporaryDirectory.appendingPathComponent("Protokoll KI Sicherung \(stamp.string(from: Date()))")
+        removeLeftovers()                               // K5: ältere, nicht gespeicherte Kopien
+        let out = fm.temporaryDirectory.appendingPathComponent("\(tempPrefix)\(stamp.string(from: Date()))")
         try? fm.removeItem(at: out)
         do {
             try fm.createDirectory(at: out.appendingPathComponent("meetings"), withIntermediateDirectories: true)
@@ -41,6 +42,50 @@ enum Backup {
         }
     }
 
+    static let tempPrefix = "Protokoll KI Sicherung "
+
+    /// K5 (Fable 20.12.): Die Sicherung entsteht zuerst im Zwischenspeicher (unverschlüsselt). Wurde der
+    /// Speichern-Dialog abgebrochen oder die App beendet, blieb die Kopie dort liegen. Beim Start, vor jeder neuen
+    /// Sicherung und nach dem Dialog aufräumen.
+    static func removeLeftovers() {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+        for u in items where u.lastPathComponent.hasPrefix(tempPrefix) { try? fm.removeItem(at: u) }
+    }
+
+    /// K4 (Fable 20.12.): In iCloud Drive liegen noch nicht geladene Dateien als Platzhalter vor. Download
+    /// anstoßen und warten, bis alles da ist. Läuft im Hintergrund. false, wenn nach [patience] Sekunden ohne
+    /// Fortschritt noch etwas fehlt (dann zählt die Besprechung als „nicht lesbar“, nichts halb Kopiertes).
+    static func downloadFromICloud(_ files: () -> [URL], patience: TimeInterval = 600) -> Bool {
+        let fm = FileManager.default
+        var pending = files()
+        var lastCount = pending.count
+        var deadline = Date().addingTimeInterval(patience)
+        while !pending.isEmpty {
+            for f in pending { try? fm.startDownloadingUbiquitousItem(at: f) }
+            if Date() > deadline { return false }
+            Thread.sleep(forTimeInterval: 0.5)
+            pending = files()
+            if pending.count < lastCount { lastCount = pending.count; deadline = Date().addingTimeInterval(patience) }
+        }
+        return true
+    }
+
+    /// Dateien unter [url], die in iCloud liegen, aber noch nicht (aktuell) auf dem Gerät sind: Platzhalter
+    /// „.name.icloud“ und Dateien, die iOS als nicht heruntergeladen meldet.
+    static func notDownloaded(in url: URL) -> [URL] {
+        var out = BackupFiles.placeholders(in: url)
+        let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey, .isDirectoryKey]
+        if let en = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys)) {
+            for case let f as URL in en where BackupFiles.realName(ofPlaceholder: f.lastPathComponent) == nil {
+                guard let v = try? f.resourceValues(forKeys: keys), v.isUbiquitousItem == true, v.isDirectory != true,
+                      let st = v.ubiquitousItemDownloadingStatus else { continue }
+                if st != .current { out.append(f) }
+            }
+        }
+        return out
+    }
+
     /// Ablage, in der beim Übernehmen zuerst kopiert wird (gleiches Laufwerk wie die Besprechungen, damit
     /// das Umbenennen ein einziger Schritt ist). Liegt außerhalb von „meetings“, damit nie ein halber Ordner
     /// als Besprechung gelesen wird.
@@ -57,14 +102,27 @@ enum Backup {
         guard let dirs = try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil) else {
             return fm.fileExists(atPath: root.path) ? Result() : nil
         }
+        // Ordner und Einstellungen liegen oben; in iCloud Drive evtl. noch nicht geladen (K4)
+        let top = ["folders.json", "settings.json"]
+        _ = downloadFromICloud({
+            top.filter { fm.fileExists(atPath: root.appendingPathComponent(BackupFiles.placeholderName(for: $0)).path) }
+                .map { root.appendingPathComponent($0) }
+        }, patience: 120)
         var r = Result()
-        for d in dirs where fm.fileExists(atPath: d.appendingPathComponent("meeting.json").path) {
+        for d in dirs where BackupFiles.looksLikeMeeting(d) {
             let target = AppPaths.meetings.appendingPathComponent(d.lastPathComponent)
             if fm.fileExists(atPath: target.path) { continue }      // schon da: nichts überschreiben
+            // K4: erst alles aus iCloud laden; was nicht ankommt, zählt als „nicht lesbar“ statt still zu fehlen
+            guard downloadFromICloud({ notDownloaded(in: d) }) else { r.failed += 1; continue }
             // K3: erst vollständig kopieren, dann umbenennen. Ein Abbruch hinterlässt keinen halben Ordner,
-            // der beim nächsten Versuch als „schon da“ für immer übersprungen würde.
-            do { try BackupFiles.copyDirectoryAtomically(from: d, to: target, staging: staging); r.ok += 1 }
-            catch { r.failed += 1 }
+            // der beim nächsten Versuch als „schon da“ für immer übersprungen würde. Koordiniert lesen (iCloud).
+            var coordError: NSError?
+            var copyError: Error?
+            NSFileCoordinator().coordinate(readingItemAt: d, options: [], error: &coordError) { url in
+                do { try BackupFiles.copyDirectoryAtomically(from: url, to: target, staging: staging, requiredFile: "meeting.json") }
+                catch { copyError = error }
+            }
+            if coordError == nil && copyError == nil { r.ok += 1 } else { r.failed += 1 }
         }
         return r
     }
@@ -83,10 +141,12 @@ enum Backup {
             store.saveFolders(store.folders + folders.filter { !have.contains($0.id) })
         }
         if var s = readJSON(AppSettings.self, from: root.appendingPathComponent("settings.json")) {
-            s.server = nil            // Kopplung gehört zum alten Gerät
-            s.appLock = false         // Face ID neu einrichten
+            // Kopplung und App-Sperre gehören zum Gerät: die dieses iPhones bleiben (eine Sicherung hat keine)
+            s.server = store.settings.server
+            s.appLock = store.settings.appLock
             s.onboarded = true
             s.modelSet = store.settings.modelSet
+            s.vocabulary = BackupFiles.mergeWords(store.settings.vocabulary, s.vocabulary)   // K6a: nicht ersetzen
             store.settings = s
             r.settings = true
         }
@@ -103,6 +163,8 @@ struct BackupView: View {
     @State private var message: String?
     @State private var busy = false
     @State private var restoring = false
+    @State private var savedCount = 0
+    @State private var confirmRestore = false
 
     var body: some View {
         Form {
@@ -113,10 +175,10 @@ struct BackupView: View {
                     busy = true
                     Task {
                         // Kopieren im Hintergrund (Aufnahmen können groß sein), Anzeige wieder auf dem Hauptthread
-                        let r = await Task.detached { Result { try Backup.make().0 } }.value
+                        let r = await Task.detached { Result { try Backup.make() } }.value
                         busy = false
                         switch r {
-                        case .success(let url): folder = url; moving = true
+                        case .success(let (url, count)): folder = url; savedCount = count; moving = true
                         case .failure: message = "Die Sicherung konnte nicht angelegt werden. Ist genug Speicher frei?"
                         }
                     }
@@ -128,13 +190,13 @@ struct BackupView: View {
             Section {
                 Step(n: 3, text: "Protokoll KI installieren und die KI-Modelle einmal laden (die Sicherung enthält sie nicht, sie sind zu groß).")
                 Step(n: 4, text: "„Sicherung übernehmen“ tippen und den Ordner wählen.")
-                Button { importing = true } label: {
+                Button { confirmRestore = true } label: {
                     Label(restoring ? "Bitte warten …" : "Sicherung übernehmen", systemImage: "square.and.arrow.down")
                 }
                 .disabled(busy || restoring)
             } header: { Text("Auf dem neuen iPhone") }
             Section {
-                Text("Gesichert werden alle Besprechungen mit Aufnahmen und Fotos, Ordner und Einstellungen. Neu einrichten müssen Sie: Verbindung zum Hausserver und App-Sperre. Die Sicherung ist nicht verschlüsselt – bewahren Sie den Ordner sicher auf und löschen Sie ihn nach dem Wechsel.")
+                Text("Gesichert werden alle Besprechungen mit Aufnahmen und Fotos, Ordner und Einstellungen. Neu einrichten müssen Sie: Verbindung zum Hausserver, Teams und App-Sperre. Die Sicherung ist nicht verschlüsselt – bewahren Sie den Ordner sicher auf und löschen Sie ihn nach dem Wechsel.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Text("Aus Datenschutzgründen sind die Daten der App nicht im iPhone-Backup und ziehen nicht automatisch mit auf ein neues iPhone um.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -143,10 +205,19 @@ struct BackupView: View {
         .navigationTitle("Sichern & Handywechsel")
         .fileMover(isPresented: $moving, file: folder) { result in
             if case .success = result {
-                message = "\(store.meetings.count) Besprechungen gesichert."
+                // K6b: tatsächlich gesicherte Zahl statt der Anzahl in der Liste
+                message = savedCount == 1 ? "1 Besprechung gesichert." : "\(savedCount) Besprechungen gesichert."
             } else if case .failure = result {
                 message = "Die Sicherung wurde nicht gespeichert."
             }
+            Backup.removeLeftovers()      // K5: keine unverschlüsselte Kopie im Zwischenspeicher lassen
+            folder = nil
+        }
+        .alert("Sicherung übernehmen?", isPresented: $confirmRestore) {
+            Button("Ordner wählen") { importing = true }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Besprechungen auf diesem iPhone bleiben, die aus der Sicherung kommen dazu. Die Einstellungen werden durch die der Sicherung ersetzt; Ihre eigenen Wörter werden zusammengeführt.")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
@@ -161,9 +232,10 @@ struct BackupView: View {
                 if r.ok == 0 && r.failed == 0 {
                     message = r.settings ? "Einstellungen übernommen." : "In diesem Ordner liegen keine gesicherten Besprechungen."
                 } else if r.failed == 0 {
-                    message = "\(r.ok) Besprechungen übernommen."
+                    message = r.ok == 1 ? "1 Besprechung übernommen." : "\(r.ok) Besprechungen übernommen."
                 } else {
-                    message = "\(r.ok) Besprechungen übernommen, \(r.failed) nicht lesbar."
+                    // K4: z. B. noch nicht aus iCloud Drive geladen; ein neuer Versuch übernimmt nur die fehlenden
+                    message = "\(r.ok) Besprechungen übernommen, \(r.failed) nicht lesbar. Bitte erneut „Sicherung übernehmen“ tippen (bei iCloud Drive mit Internetverbindung). Bereits übernommene Besprechungen bleiben erhalten."
                 }
             }
         }

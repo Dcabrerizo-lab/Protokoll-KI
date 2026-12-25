@@ -260,7 +260,7 @@ class ProtocolGenerator(private val model: TextModel, private val compactJson: B
             val t0 = System.currentTimeMillis()
             var tWrite = 0L
             // Zeitproportionaler Fortschritt mit Restzeit (P2026-12-63) statt „Tokens / Höchstlänge“
-            val eta = LlmEta(LlmEta.expectedAnswer(model.countTokens(fitted), summaryMax))
+            val eta = LlmEta(LlmEta.expectedAnswer(model.countTokens(fitted), summaryMax), max = summaryMax)
             val inner = LlmProgress { phase, done, total ->
                 val st = eta.update(phase, done, total)
                 progress.eta(st)

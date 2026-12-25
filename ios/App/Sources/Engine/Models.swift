@@ -148,6 +148,7 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     override init() {
         super.init()
+        Self.removeCheckLeftovers()
         let cfg = URLSessionConfiguration.default
         cfg.waitsForConnectivity = true
         cfg.timeoutIntervalForRequest = 60
@@ -243,6 +244,14 @@ final class ModelDownloader: NSObject, ObservableObject, URLSessionDownloadDeleg
                 failOver("Download fehlgeschlagen (\(code))")
             }
         }
+    }
+
+    /// K11 (Fable 20.12.): Endete die App während der Prüfung, blieb eine „.pruefen“-Datei (bis 2,4 GB) liegen,
+    /// wenn danach ein anderes Paket gewählt wurde. Beim Start aufräumen (es läuft dann noch kein Download).
+    nonisolated static func removeCheckLeftovers() {
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(at: AppPaths.models, includingPropertiesForKeys: nil)) ?? []
+        for f in files where f.pathExtension == "pruefen" { try? fm.removeItem(at: f) }
     }
 
     /// Wie oft eine Datei mit falscher Prüfsumme ankam (je Download-Lauf)

@@ -40,6 +40,8 @@ struct ProtokollApp: App {
                 }
                 .onChange(of: downloader.running) { _, running in if !running { processor.modelsReady() } }
                 .task {
+                    // K5: nicht gespeicherte Sicherungskopien aus dem Zwischenspeicher entfernen
+                    await Task.detached(priority: .utility) { Backup.removeLeftovers() }.value
                     // Entrauschen (8,8 MB) für bestehende Installationen nachladen
                     if ModelCatalog.ready(ModelCatalog.set(store.settings.modelSet)) && !ModelCatalog.enhancerReady && !DemoMode.active {
                         await downloader.download(ModelCatalog.optional)

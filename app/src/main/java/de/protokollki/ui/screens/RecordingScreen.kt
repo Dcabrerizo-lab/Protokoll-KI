@@ -377,13 +377,15 @@ fun RecordingScreen(
                     )
                     val liveId = rec.meetingId ?: meetingId
                     val showLive = liveId != null && live.meetingId == liveId && (live.running || live.text.isNotEmpty())
-                    Spacer(Modifier.height(if (showLive) 24.dp else 40.dp))
+                    // K15: bei großer Schrift kleinere Wellenform, damit die Etiketten ohne Scrollen sichtbar bleiben
+                    val compact = showLive || fs > 1.3f
+                    Spacer(Modifier.height(if (compact) 24.dp else 40.dp))
                     Waveform(
                         levels = rec.levels,
                         paused = rec.paused || !rec.active,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (showLive) 100.dp else 150.dp)
+                            .height(if (compact) 100.dp else 150.dp)
                             .padding(horizontal = 24.dp),
                     )
                     Spacer(Modifier.height(24.dp))
@@ -393,16 +395,17 @@ fun RecordingScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                    TemplatePill(
-                        template = template,
-                        enabled = (rec.meetingId ?: meetingId) != null,
-                        onClick = { showTemplates = true },
-                    )
-                    // S1 (Laienprüfung 13.12.): Teilnehmende gleich hier, nicht erst nach der Aufnahme
+                    // S1 (Laienprüfung 13.12.): Teilnehmende gleich hier, nicht erst nach der Aufnahme.
+                    // K15 (Fable 20.12.): als erstes Etikett, bei großer Schrift lag es sonst unter dem sichtbaren Bereich
                     ParticipantsPill(
                         participants = current?.participants.orEmpty(),
                         enabled = current != null,
                         onClick = { showParticipants = true },
+                    )
+                    TemplatePill(
+                        template = template,
+                        enabled = (rec.meetingId ?: meetingId) != null,
+                        onClick = { showTemplates = true },
                     )
                     // Besprechungssprache: antippen wechselt Deutsch → Englisch → (Standardsprache) → automatisch
                     val langCode = current?.language ?: AppSettings.state.value.language
@@ -918,7 +921,8 @@ private fun TemplatePill(template: TemplateChoice, enabled: Boolean, onClick: ()
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.10f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)   // K14: Tippfläche ≥ 48 dp wie „Wer ist dabei?“
             .padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -943,7 +947,8 @@ private fun LanguagePill(code: String, enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.10f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)   // K14: Tippfläche ≥ 48 dp wie „Wer ist dabei?“
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag("recordingLanguage"),
         verticalAlignment = Alignment.CenterVertically,
@@ -966,7 +971,8 @@ private fun ConsentPill(consent: de.protokollki.data.MeetingConsent?, enabled: B
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.10f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)   // K14: Tippfläche ≥ 48 dp wie „Wer ist dabei?“
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag("recConsent"),
         verticalAlignment = Alignment.CenterVertically,
@@ -990,7 +996,8 @@ private fun AgendaPill(agenda: List<String>, formal: Boolean, enabled: Boolean, 
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(Color.White.copy(alpha = 0.10f))
-                .clickable(enabled = enabled, onClick = onClick)
+                .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+                .heightIn(min = 48.dp)   // K14: Tippfläche ≥ 48 dp wie „Wer ist dabei?“
                 .padding(horizontal = 16.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

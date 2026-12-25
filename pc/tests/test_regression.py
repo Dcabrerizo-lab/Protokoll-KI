@@ -337,11 +337,11 @@ def test_p60_falsche_pruefsumme_neu_laden_dann_verstaendliche_meldung(tmp_path, 
         (tmp_path / "t.gguf").unlink(missing_ok=True)
         calls = []
 
-        def fake(url, target, _a=answers):
+        def fake(url, part, _a=answers):
             calls.append(url)
-            target.write_bytes(_a[len(calls) - 1])
+            part.write_bytes(_a[len(calls) - 1])
         d = catalog.Downloader()
-        monkeypatch.setattr(d, "_fetch_direct", fake)
+        monkeypatch.setattr(d, "_download", fake)
         d._run(s, None)
         assert len(calls) == 2
         if ok:
@@ -349,6 +349,63 @@ def test_p60_falsche_pruefsumme_neu_laden_dann_verstaendliche_meldung(tmp_path, 
         else:
             assert d.error == catalog.CORRUPT and not (tmp_path / "t.gguf").exists()
             assert "Prüfsumme" not in d.error and "gguf" not in d.error
+
+
+def test_p85_pc_prueft_vor_dem_umbenennen(tmp_path, monkeypatch):
+    """P2026-12-85 (Fable K7): Am PC wurde die Datei erst umbenannt und dann geprüft. Endete das Programm während der
+    Prüfung, galt eine ungeprüfte (evtl. kaputte) Datei für immer als installiert."""
+    import hashlib
+    from pkpc import catalog
+    monkeypatch.setattr(catalog, "models_dir", lambda: tmp_path)
+    good = b"g" * 3000
+    monkeypatch.setitem(catalog.SHA256, "t.gguf", hashlib.sha256(good).hexdigest())
+    f = catalog.ModelFile("t.gguf", ["https://a/t.gguf"], len(good))
+    seen = []
+    real = catalog.sha256_ok
+
+    def spy(name, p):
+        seen.append((p.name, (tmp_path / "t.gguf").exists()))
+        return real(name, p)
+    monkeypatch.setattr(catalog, "sha256_ok", spy)
+    d = catalog.Downloader()
+    monkeypatch.setattr(d, "_download", lambda url, part: part.write_bytes(good))
+    d._fetch(f)
+    assert seen == [("t.gguf.part", False)]          # geprüft wird die .part-Datei, das Ziel gibt es da noch nicht
+    assert (tmp_path / "t.gguf").read_bytes() == good and not (tmp_path / "t.gguf.part").exists()
+
+
+def test_p86_pc_kaputtes_archiv_wird_geloescht(tmp_path, monkeypatch):
+    """P2026-12-86 (Fable K8): Ein beschädigtes Archiv blieb liegen und wurde bei jedem neuen Versuch wieder benutzt;
+    der Weg über das Archiv blieb gesperrt, bis jemand die Datei von Hand löschte."""
+    import io
+    import tarfile
+    from pkpc import catalog
+    monkeypatch.setattr(catalog, "models_dir", lambda: tmp_path)
+    url = "https://a/paket.tar.bz2"
+    f = catalog.ModelFile("x-tokens.txt", [url], 10, archive_member="paket/tokens.txt")
+    monkeypatch.setattr(catalog, "SETS", [])
+    monkeypatch.setattr(catalog, "EXTRAS", [catalog.ExtraPack("x", "X", "", [f])])
+    calls = []
+
+    def broken(u, target):
+        calls.append(u)
+        target.write_bytes(b"kein bz2" * 200)
+    d = catalog.Downloader()
+    monkeypatch.setattr(d, "_fetch_direct", broken)
+    with pytest.raises(Exception):
+        d._fetch(f)
+    assert list(tmp_path.glob("_*.tar.bz2")) == []      # kaputtes Archiv weg
+    # zweiter Versuch lädt neu und klappt mit einem gültigen Archiv
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:bz2") as tar:
+        data = b"hallo welt"
+        ti = tarfile.TarInfo("paket/tokens.txt")
+        ti.size = len(data)
+        tar.addfile(ti, io.BytesIO(data))
+    monkeypatch.setattr(d, "_fetch_direct", lambda u, target: target.write_bytes(buf.getvalue()))
+    d._fetch(f)
+    assert (tmp_path / "x-tokens.txt").read_bytes() == b"hallo welt"
+    assert list(tmp_path.glob("_*.tar.bz2")) == []
 
 
 @pytest.mark.parametrize("case", GOLDEN["termin"], ids=lambda c: c["name"])

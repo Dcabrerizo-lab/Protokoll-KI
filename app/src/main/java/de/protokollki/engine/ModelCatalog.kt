@@ -76,13 +76,22 @@ object ModelCatalog {
         "turbo-tokens.txt" to "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
     )
 
-    /** true, wenn keine Prüfsumme bekannt ist oder sie stimmt */
-    fun sha256Ok(name: String, file: java.io.File): Boolean {
+    /**
+     * true, wenn keine Prüfsumme bekannt ist oder sie stimmt. K11 (Fable 20.12.): [keepGoing] wird beim Lesen
+     * geprüft; „Abbrechen“ wirkt so sofort statt erst nach der Prüfung von bis zu 5 GB. Bei Abbruch kommt eine
+     * [java.util.concurrent.CancellationException], die Datei bleibt zum Fortsetzen liegen.
+     */
+    fun sha256Ok(name: String, file: java.io.File, keepGoing: () -> Boolean = { true }): Boolean {
         val want = SHA256[name] ?: return true
         val md = java.security.MessageDigest.getInstance("SHA-256")
         file.inputStream().use { inp ->
             val buf = ByteArray(1 shl 16)
-            while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+            var blocks = 0
+            while (true) {
+                val n = inp.read(buf); if (n < 0) break
+                md.update(buf, 0, n)
+                if (++blocks % 64 == 0 && !keepGoing()) throw java.util.concurrent.CancellationException("Prüfung abgebrochen")
+            }
         }
         return md.digest().joinToString("") { "%02x".format(it) } == want
     }

@@ -271,7 +271,7 @@ const EN = {
   "Protokoll entsteht …": "Creating minutes …", "Wartet auf Verarbeitung …": "Waiting for processing …",
   "Dauert je nach PC etwa ein Viertel bis die Hälfte der Aufnahmedauer.": "Takes about a quarter to half of the recording length, depending on the PC.",
   "Sie können das Fenster weiter benutzen oder weitere Aufnahmen hinzufügen. Sie werden nacheinander ausgewertet.": "You can keep using the window or add more recordings. They are processed one after another.",
-  "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Suchen in allen Besprechungen …": "Search all meetings …", "Suchen in allen Besprechungen": "Search all meetings", "Nichts gefunden. Andere Wörter versuchen?": "Nothing found. Try other words?", "Titel": "Title", "Beschluss": "Decision", "Offener Punkt": "Open point", "Aufgabe": "Task", "Notiz": "Note", "Überblick": "Overview", "Wird nicht automatisch gelöscht": "Will not be deleted automatically", "Besprochene Themen": "Topics discussed",
+  "Zur Stelle im Transkript": "Go to the transcript", "Zusammenfassung": "Summary", "Suchen in allen Besprechungen …": "Search all meetings …", "Suchen in allen Besprechungen": "Search all meetings", "Nichts gefunden. Andere Wörter versuchen?": "Nothing found. Try other words?", "Weitere Treffer gefunden. Bitte die Suche genauer fassen.": "More results found. Please narrow your search.", "Titel": "Title", "Beschluss": "Decision", "Offener Punkt": "Open point", "Aufgabe": "Task", "Notiz": "Note", "Überblick": "Overview", "Wird nicht automatisch gelöscht": "Will not be deleted automatically", "Besprochene Themen": "Topics discussed",
   "Beschlüsse": "Decisions", "Notizen und Fotos": "Notes and photos", "Markierte Stellen": "Marked passages", "Foto": "Photo", "Notiz": "Note", "Bei der Aufnahme markiert": "Marked during recording", "Offene Punkte": "Open points", "Keine": "None", "Keine Aufgaben erkannt.": "No tasks found.",
   "Aufgabe": "Task", "Verantwortlich": "Owner", "Frist": "Due", "offen": "open", "erledigt": "done",
   "Word öffnen": "Open Word", "PDF öffnen": "Open PDF", "Teilen an …": "Share to …", "Weitere Dateien und Aktionen": "More files and actions",
@@ -536,19 +536,30 @@ function renderFilters() {
   if (html !== lastFilters) { $("#filters").innerHTML = html; lastFilters = html; }
 }
 // M6 (Laienprüfung 13.12.): Volltextsuche wie am Handy (Titel, Protokoll, Aufgaben, Notizen, Transkript)
-let SH = null, searchTimer = null, searchSeq = 0;
+// K13 (Fable 20.12.): Hinweis, wenn es mehr Treffer gibt als angezeigt; Suche läuft neu, sobald eine Besprechung
+// fertig wird oder verschwindet (sonst fehlte sie in der Trefferliste bis zur nächsten Eingabe).
+let SH = null, SH_MORE = 0, searchTimer = null, searchSeq = 0, searchSig = "";
 function onSearch(v) {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(async () => {
     const q = (v || "").trim(), seq = ++searchSeq;
-    if (q.length < 2) { SH = null; renderList(); return; }
+    if (q.length < 2) { SH = null; SH_MORE = 0; renderList(); return; }
     try {
       const r = await api(`/api/search?q=${encodeURIComponent(q)}`);
       if (seq !== searchSeq) return;
       SH = new Map((r.hits || []).map(h => [h.id, h]));
-    } catch (e) { toast(e.message); SH = null; }
+      SH_MORE = Math.max(0, (r.total || 0) - SH.size);
+    } catch (e) { toast(e.message); SH = null; SH_MORE = 0; }
     renderList();
   }, 250);
+}
+function searchSignature() { return (S.meetings || []).map(b => b.id + ":" + b.status + ":" + (b.title || "")).join("|"); }
+function refreshSearchIfChanged() {
+  const sig = searchSignature();
+  if (sig === searchSig) return;
+  searchSig = sig;
+  const q = $("#q");
+  if (SH && q && q.value.trim().length >= 2) onSearch(q.value);
 }
 function passes(b) {
   if (SH && !SH.has(b.id)) return false;
@@ -576,6 +587,7 @@ function renderList() {
       <div class="s"><span class="dot ${dotClass(b)}"></span>${b.kind === "note" ? "🗣️ " : ""}${b.source === "phone" ? "📱 " : b.source === "pc-online" ? "💻 " : ""}${sub}</div>
       ${SH && SH.get(b.id) && SH.get(b.id).snippet ? `<div class="snip">${esc(T(SH.get(b.id).where))}: ${esc(SH.get(b.id).snippet)}</div>` : ""}</button>`;
   }
+  if (SH && SH_MORE > 0) html += `<div class="empty" role="note">${esc(T("Weitere Treffer gefunden. Bitte die Suche genauer fassen."))}</div>`;
   $("#list").innerHTML = html;
 }
 
@@ -1031,6 +1043,7 @@ async function refresh() {
     }
     if (!S.recorder.active && $("#recview")) { $("#main").innerHTML = ""; lastMain = ""; }
     render();
+    refreshSearchIfChanged();
   } catch (e) { console.error(e); }
 }
 async function select(id) { if (S.recorder.active) return; sel = id; tab = "protokoll"; M = await api(`/api/meeting/${id}`); render(); }
