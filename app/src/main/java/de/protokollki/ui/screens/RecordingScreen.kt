@@ -378,17 +378,18 @@ fun RecordingScreen(
                     val liveId = rec.meetingId ?: meetingId
                     val showLive = liveId != null && live.meetingId == liveId && (live.running || live.text.isNotEmpty())
                     // K15: bei großer Schrift kleinere Wellenform, damit die Etiketten ohne Scrollen sichtbar bleiben
-                    val compact = showLive || fs > 1.3f
-                    Spacer(Modifier.height(if (compact) 24.dp else 40.dp))
+                    val bigFont = fs > 1.3f
+                    val compact = showLive || bigFont
+                    Spacer(Modifier.height(if (bigFont) 12.dp else if (compact) 24.dp else 40.dp))
                     Waveform(
                         levels = rec.levels,
                         paused = rec.paused || !rec.active,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (compact) 100.dp else 150.dp)
+                            .height(if (bigFont) 40.dp else if (compact) 100.dp else 150.dp)
                             .padding(horizontal = 24.dp),
                     )
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(if (bigFont) 12.dp else 24.dp))
                     // Einstellungen dieser Aufnahme als Etiketten nebeneinander (vorher vier Zeilen untereinander)
                     androidx.compose.foundation.layout.FlowRow(
                         modifier = Modifier.padding(horizontal = 16.dp),
