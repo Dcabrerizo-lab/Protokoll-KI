@@ -116,6 +116,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isUnspecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.protokollki.audio.Recorder
@@ -562,6 +563,11 @@ private fun HomeTopBar(
         // Einstellungen nur noch unten in der Leiste (vorher doppelt: Zahnrad oben und „Einstellungen“ unten)
     }
     if (showTabs) {
+        // K15 (Fable 20.12.): bei 200 % Schrift stand „Besprech…“ im Reiter. Ab 130 % ohne Symbol, und beide Reiter
+        // verkleinern sich gemeinsam, bis der längere ganz passt (nie kleiner als die normale Schrift bei 100 %).
+        val bigFont = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+        val tabSize = remember(bigFont) { mutableStateOf(androidx.compose.ui.unit.TextUnit.Unspecified) }
+        val tabMin = minOf(11f, 14f / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).sp
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -572,18 +578,23 @@ private fun HomeTopBar(
                 onClick = { onTab(0) },
                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                 icon = {
-                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    if (!bigFont) Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
-            ) { Text(tr("Besprechungen"), maxLines = 1) }
+            ) {
+                de.protokollki.ui.components.AutoShrinkText(tr("Besprechungen"), minSize = tabMin, sharedSize = tabSize)
+            }
             SegmentedButton(
                 selected = tab == 1,
                 onClick = { onTab(1) },
                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                 icon = {
-                    Icon(Icons.Filled.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    if (!bigFont) Icon(Icons.Filled.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
             ) {
-                Text(if (openTaskCount > 0) trf("Aufgaben · {0}", openTaskCount) else tr("Aufgaben"), maxLines = 1)
+                de.protokollki.ui.components.AutoShrinkText(
+                    if (openTaskCount > 0) trf("Aufgaben · {0}", openTaskCount) else tr("Aufgaben"),
+                    minSize = tabMin, sharedSize = tabSize,
+                )
             }
         }
     }
@@ -613,7 +624,8 @@ private fun AskEntry(onClick: () -> Unit) {
                 tr("Suchen oder fragen …"),  // L4: vorher abgeschnitten („Besprechungen durchsuchen o…“)
                 style = MaterialTheme.typography.bodyLarge,
                 color = cs.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,                // K15: bei 200 % Schrift stand nur „Suchen oder…“ da
+
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

@@ -36,6 +36,10 @@ FAILED = ("Download fehlgeschlagen. Bitte Internetverbindung prüfen und erneut 
 class CorruptDownload(RuntimeError):
     """Prüfsumme passt auch nach erneutem Laden nicht."""
 
+
+class _ChecksumMismatch(RuntimeError):
+    """Entpackte Datei aus einem Archiv passt nicht zur Prüfsumme (Archiv wird verworfen und neu geladen)."""
+
 # fp32-Segmentierung + CAM++ (wie die App): int8 versagte bei Hall/Fernmikrofon, siehe scripts/bench
 # SHA-256 der Modelldateien (gleich im Spiegel und in den sherpa-Archiven; Quelle: GitHub-Release models-v1).
 # Abgebrochener oder veränderter Download fällt sofort auf statt erst beim Laden mit unklarer Meldung (P2026-12-38).
@@ -337,29 +341,38 @@ class Downloader:
 
     def _fetch(self, f: ModelFile) -> None:
         """Lädt f von der ersten erreichbaren Quelle. Passt die Prüfsumme nicht (abgebrochen, verändert), wird die
-        Datei verworfen und von derselben Quelle einmal ganz neu geladen, danach die nächste Quelle versucht (M5)."""
+        Datei verworfen und von derselben Quelle einmal ganz neu geladen, danach die nächste Quelle versucht (M5).
+        K7 (Fable 20.12.): geprüft wird die „.part“-Datei, erst danach bekommt sie ihren endgültigen Namen. Wird das
+        Programm während der Prüfung beendet, gilt keine ungeprüfte Datei als installiert."""
         last_err: Exception | None = None
         base_done = self.done_bytes
+        target = path(f.name)
         for url in f.urls:
             for _attempt in range(2):
                 self.done_bytes = base_done
                 try:
                     if url.endswith(".tar.bz2"):
-                        self._fetch_archive(url, f)
-                    else:
-                        self._fetch_direct(url, path(f.name))
-                    if self.cancel or not path(f.name).exists():
-                        return
+                        self._fetch_archive(url, f)       # prüft jede entpackte Datei vor dem Umbenennen
+                        if self.cancel or target.exists():
+                            return
+                        raise RuntimeError(f"{f.name} fehlt im Archiv")
+                    part = target.with_suffix(target.suffix + ".part")
+                    self._download(url, part)
+                    if self.cancel:
+                        return                            # .part bleibt zum Fortsetzen liegen
                     self.status = f"Prüfe {self._part} …"
-                    if sha256_ok(f.name, path(f.name)):
+                    if sha256_ok(f.name, part):
+                        os.replace(part, target)
                         return
-                    path(f.name).unlink(missing_ok=True)
+                    part.unlink(missing_ok=True)
                     last_err = CorruptDownload(f"{f.name}: Prüfsumme stimmt nicht ({url})")
+                except _ChecksumMismatch as e:
+                    last_err = CorruptDownload(f"{f.name}: Prüfsumme stimmt nicht ({url}): {e}")
                 except Exception as e:  # noqa: BLE001
                     last_err = e
                     if self.cancel:
                         return
-                    break                      # Netzfehler: nächste Quelle (Wiederholungen macht _fetch_direct)
+                    break                      # Netzfehler: nächste Quelle (Wiederholungen macht _download)
         raise last_err or RuntimeError("keine Quelle")
 
     def _open(self, url: str, offset: int = 0):
@@ -369,7 +382,14 @@ class Downloader:
         return urllib.request.urlopen(req, timeout=60)
 
     def _fetch_direct(self, url: str, target: Path) -> None:
+        """Lädt url nach target (über „.part“, fortsetzbar)."""
         part = target.with_suffix(target.suffix + ".part")
+        self._download(url, part)
+        if not self.cancel:
+            os.replace(part, target)
+
+    def _download(self, url: str, part: Path) -> None:
+        """Lädt url in die Datei part (setzt einen vorhandenen Teil fort). Benennt nichts um."""
         offset = part.stat().st_size if part.exists() else 0
         for attempt in range(6):
             try:
@@ -399,11 +419,11 @@ class Downloader:
                     raise
                 time.sleep(3 * (attempt + 1))
                 offset = part.stat().st_size if part.exists() else 0
-                self.done_bytes -= 0
+        if self.cancel:
+            return
         if part.stat().st_size < 1000:
             part.unlink(missing_ok=True)
-            raise RuntimeError(f"{target.name} ist leer")
-        os.replace(part, target)
+            raise RuntimeError(f"{part.name} ist leer")
 
     def _fetch_archive(self, url: str, f: ModelFile) -> None:
         tmp = models_dir() / ("_" + hashlib.md5(url.encode()).hexdigest() + ".tar.bz2")
@@ -412,17 +432,30 @@ class Downloader:
         if self.cancel:
             return
         self.status = f"Entpacke {self._part} …"
-        with tarfile.open(tmp, "r:bz2") as tar:
-            wanted = {m.name: m for m in tar.getmembers()}
-            # alle Dateien dieses Archivs übernehmen, die zu einem Paket gehören
-            for s in [*SETS, *EXTRAS]:
-                for mf in s.all_files():
-                    if mf.archive_member in wanted and not path(mf.name).exists():
-                        src = tar.extractfile(wanted[mf.archive_member])
-                        if src:
-                            with open(path(mf.name).with_suffix(".tmp"), "wb") as out:
-                                shutil.copyfileobj(src, out)
-                            os.replace(path(mf.name).with_suffix(".tmp"), path(mf.name))
+        bad: list[str] = []
+        try:
+            with tarfile.open(tmp, "r:bz2") as tar:
+                wanted = {m.name: m for m in tar.getmembers()}
+                # alle Dateien dieses Archivs übernehmen, die zu einem Paket gehören
+                for s in [*SETS, *EXTRAS]:
+                    for mf in s.all_files():
+                        if mf.archive_member in wanted and not path(mf.name).exists():
+                            src = tar.extractfile(wanted[mf.archive_member])
+                            if src:
+                                part = path(mf.name).with_suffix(".tmp")
+                                with open(part, "wb") as out:
+                                    shutil.copyfileobj(src, out)
+                                # K7: erst prüfen, dann umbenennen
+                                if sha256_ok(mf.name, part):
+                                    os.replace(part, path(mf.name))
+                                else:
+                                    part.unlink(missing_ok=True)
+                                    bad.append(mf.name)
+        except Exception:
+            # K8 (Fable 20.12.): ein beschädigtes Archiv nicht liegen lassen, sonst würde es bei jedem neuen Versuch
+            # wiederverwendet und der Weg über das Archiv bliebe gesperrt, bis jemand die Datei von Hand löscht.
+            tmp.unlink(missing_ok=True)
+            raise
         tmp.unlink(missing_ok=True)
-        if not path(f.name).exists():
-            raise RuntimeError(f"{f.name} fehlt im Archiv")
+        if bad:
+            raise _ChecksumMismatch(", ".join(bad))

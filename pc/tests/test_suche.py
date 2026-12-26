@@ -62,3 +62,30 @@ def test_p68_api_suche(tmp_path, monkeypatch):
         srv.shutdown()
         if hasattr(app.retention, "stop"):
             app.retention.stop()
+
+
+def test_p87_ausschnitt_zeigt_die_richtige_stelle():
+    """P2026-12-87 (Fable K12): Die Position aus dem umgeformten Text (ä→ae, Leerraum zusammengezogen) wurde direkt im
+    Original benutzt. Bei vielen Umlauten oder Leerzeilen davor zeigte der Ausschnitt eine falsche Stelle."""
+    text = ("Überörtliche Größenänderungen für Bühnen und Fußgängerübergänge. " * 6) + "\n\n\n\n" * 30 \
+        + "Am Ende steht der Zielbegriff Hilfeplangespräch im Satz."
+    snip = suche._snippet(text, suche._norm("Hilfeplangespräch"))
+    assert "Hilfeplangespräch" in snip, snip
+    assert "\n" not in snip
+    ms = [_m("a", "Umlaute", 1, segments=[Segment(0, 0, 3, text)])]
+    hit = suche.search(ms, "hilfeplangespraech")[0]
+    assert "Hilfeplangespräch" in hit["snippet"]
+    # kurze Texte bleiben ganz, Leerzeilen werden zu einem Leerzeichen
+    assert suche._snippet("Erste Zeile\n\n\nzweite", "zweite") == "Erste Zeile zweite"
+
+
+def test_p88_mehr_treffer_als_angezeigt_wird_gemeldet():
+    """P2026-12-88 (Fable K13): höchstens 50 Treffer, der Rest fehlte ohne Hinweis. Jetzt Gesamtzahl für den Hinweis
+    „Weitere Treffer gefunden“; die Oberfläche sucht neu, wenn eine Besprechung fertig wird."""
+    ms = [_m(f"m{i}", f"Sitzung {i}", i, segments=[Segment(0, 0, 1, "Budget besprochen")]) for i in range(60)]
+    hits, total = suche.search_all(ms, "budget")
+    assert len(hits) == 50 and total == 60
+    assert len(suche.search(ms, "budget")) == 50
+    from pathlib import Path
+    ui = (Path(__file__).resolve().parents[1] / "pkpc/ui/index.html").read_text("utf-8")
+    assert "Weitere Treffer gefunden" in ui and "refreshSearchIfChanged()" in ui

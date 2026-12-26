@@ -46,15 +46,38 @@ class LlmEtaTest {
     }
 
     @Test
-    fun laengerAlsErwartetHeisstGleichFertigNicht100Prozent() {
-        val e = eta(expected = 400, hint = 10.0)
+    fun laengerAlsErwartetHebtSchaetzungAnStattDauerndGleichFertig() {
+        // P2026-12-89 (Fable K10a): Wurde die Antwort länger als geschätzt, stand „gleich fertig“ bis zum Ende,
+        // auf langsamen Handys minutenlang. Jetzt wird die Schätzung angehoben; „gleich fertig“ erst kurz vor Schluss.
+        val e = LlmEta(400, 2.0, max = 2600) { t }
         e.update(1, 0, 2600)
-        t = 60_000
-        val s = e.update(1, 600, 2600)
+        t = 300_000
+        val s = e.update(1, 600, 2600)                 // 2 Tokens/s gemessen, 600 > 400 erwartet
+        assertTrue(!s.almostDone)
+        assertEquals(60, s.remainingSec)               // angehoben auf 720 → 120 Tokens / 2 Tokens/s
+        assertEquals("noch etwa {0} Min." to 1, LlmEta.label(s))
+        assertTrue(s.fraction < 0.99f)
+        t = 357_000
+        val z = e.update(1, 714, 2600)                 // kurz vor der angehobenen Schätzung
+        assertTrue(z.almostDone)
+        assertEquals("gleich fertig" to null, LlmEta.label(z))
+        assertTrue(z.fraction >= s.fraction)
+    }
+
+    @Test
+    fun anhebenNieUeberDieFesteObergrenze() {
+        val e = LlmEta(400, 10.0, max = 500) { t }
+        e.update(1, 0, 500)
+        t = 49_000
+        val s = e.update(1, 490, 500)                  // 10 Tokens/s: Rest höchstens 10 Tokens bis zur Grenze
         assertTrue(s.almostDone)
-        assertNull(s.remainingSec)
-        assertTrue(s.fraction in 0.97f..0.99f)
-        assertEquals("gleich fertig" to null, LlmEta.label(s))
+    }
+
+    @Test
+    fun sehrLangeRestzeitWirdGedeckelt() {
+        // P2026-12-89 (Fable K10b): Minutenangabe ohne Obergrenze („noch etwa 143 Min.“)
+        assertEquals("noch über 60 Min." to null, LlmEta.label(LlmEta.State(0.1f, 3 * 3600, false)))
+        assertEquals("noch etwa {0} Min." to 60, LlmEta.label(LlmEta.State(0.1f, 3600, false)))
     }
 
     @Test

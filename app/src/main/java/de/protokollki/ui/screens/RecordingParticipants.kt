@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -69,7 +72,9 @@ internal fun ParticipantsPill(participants: List<String>, enabled: Boolean, onCl
             .clip(RoundedCornerShape(50))
             // leer etwas heller, damit der Knopf auffällt: er bringt die größte Verbesserung
             .background(Color.White.copy(alpha = if (empty) 0.18f else 0.10f))
-            .clickable(enabled = enabled, onClick = onClick)
+            // K14 (Fable 20.12.): als Schaltfläche angesagt und mindestens 48 dp hoch (vorher ca. 38 dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag("recParticipants"),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,11 +179,29 @@ internal fun ParticipantsSheet(meetingId: String, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     names.forEach { n ->
+                        // K14 (Fable 20.12.): ein Tipp auf den Namen löschte ihn sofort. Jetzt: Tipp auf den Namen
+                        // = zum Ändern ins Eingabefeld (geht beim Schließen nicht verloren), Entfernen nur über das ×.
                         InputChip(
                             selected = true,
-                            onClick = { names = names - n },
+                            onClick = {
+                                if (input.isNotBlank()) addFrom(input)
+                                names = names - n
+                                input = n
+                            },
                             label = { Text(n) },
-                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = trf("{0} entfernen", n), modifier = Modifier.size(16.dp)) },
+                            modifier = Modifier.testTag("participantChip"),
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = trf("{0} entfernen", n),
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable(role = Role.Button) { names = names - n }
+                                        .padding(6.dp)
+                                        .testTag("participantRemove"),
+                                )
+                            },
                         )
                     }
                 }

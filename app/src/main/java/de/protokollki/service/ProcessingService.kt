@@ -871,9 +871,13 @@ class ProcessingService : LifecycleService() {
 
     /** Schreibtempo des Sprachmodells für die Restzeit vor dem ersten Token ([LlmEta.lastWriteRate]), je Paket. */
     private fun loadWriteRate() {
-        if (de.protokollki.engine.LlmEta.lastWriteRate != null) return
-        val v = getSharedPreferences("llm_eta", MODE_PRIVATE).getFloat("write_" + ModelManager.state.value.set.id, 0f)
-        if (v > 0f) de.protokollki.engine.LlmEta.lastWriteRate = v.toDouble()
+        val e = de.protokollki.engine.LlmEta.Companion
+        val setId = ModelManager.state.value.set.id
+        // K10 (Fable 20.12.): Tempo gehört zum Paket; nach einem Paketwechsel ohne Neustart neu laden
+        if (e.lastWriteRate != null && e.lastWriteRateSet == setId) return
+        val v = getSharedPreferences("llm_eta", MODE_PRIVATE).getFloat("write_$setId", 0f)
+        e.lastWriteRate = if (v > 0f) v.toDouble() else null
+        e.lastWriteRateSet = setId
     }
 
     private fun saveWriteRate() {

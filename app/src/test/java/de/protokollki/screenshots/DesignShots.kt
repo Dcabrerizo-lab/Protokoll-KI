@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -242,7 +243,10 @@ class DesignShots(private val device: Device) {
 
     @Test fun s_settingsBackup() {
         SampleData.fill()
-        shotAfter("19-einstellungen-sichern", { compose.onNode(hasTestTag("settingsSection_sichern")).performClick() }) {
+        // K15 (Fable 20.12.): bei 200 % Schrift lag der Eintrag unter dem Bildschirm, das Bild zeigte die Übersicht
+        shotAfter("19-einstellungen-sichern", {
+            compose.onNode(hasTestTag("settingsSection_sichern")).performScrollTo().performClick()
+        }) {
             SettingsScreen(onBack = {})
         }
     }

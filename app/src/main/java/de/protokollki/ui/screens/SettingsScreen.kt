@@ -155,7 +155,16 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             LargeTopAppBar(
-                title = { androidx.compose.runtime.key(section) { Text(section?.let { settingsSectionTitle(it) } ?: tr("Einstellungen")) } },
+                // K15 (Bilder 200 % Schrift): „Sichern & Handywechsel“ brach um und lag halb hinter dem Inhalt.
+                // Jetzt einzeilig, verkleinert sich bei Bedarf.
+                title = {
+                    androidx.compose.runtime.key(section) {
+                        de.protokollki.ui.components.AutoShrinkText(
+                            section?.let { settingsSectionTitle(it) } ?: tr("Einstellungen"),
+                            minSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { if (section != null) section = null else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Zurück"))

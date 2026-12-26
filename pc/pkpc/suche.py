@@ -14,9 +14,29 @@ from .model import Meeting
 _FOLD = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
+def _fold(s: str) -> tuple[str, list[int]]:
+    """Gefaltete Fassung (klein, ä→ae …, Leerraum zusammengezogen) und zu jedem Zeichen die Stelle im Original.
+    K12 (Fable 20.12.): Vorher wurde die Position aus dem gefalteten Text direkt im Original benutzt; bei vielen
+    Umlauten oder Leerzeilen davor zeigte der Ausschnitt eine falsche Stelle."""
+    out: list[str] = []
+    pos: list[int] = []
+    space = False
+    for i, ch in enumerate(s):
+        if ch.isspace():
+            if not space:
+                out.append(" ")
+                pos.append(i)
+            space = True
+            continue
+        space = False
+        for c in ch.lower().translate(_FOLD):
+            out.append(c)
+            pos.append(i)
+    return "".join(out), pos
+
+
 def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFC", s or "").lower().translate(_FOLD)
-    return re.sub(r"\s+", " ", s)
+    return _fold(unicodedata.normalize("NFC", s or ""))[0]
 
 
 def _fields(m: Meeting) -> list[tuple[str, str]]:
@@ -37,20 +57,33 @@ def _fields(m: Meeting) -> list[tuple[str, str]]:
 
 
 def _snippet(text: str, word: str, width: int = 90) -> str:
-    folded = _norm(text)
+    disp = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or "")).strip()   # Leerzeilen nicht anzeigen
+    if len(disp) <= width:
+        return disp
+    folded, pos = _fold(disp)
     i = folded.find(word)
-    if i < 0 or len(text) <= width:
-        return text[:width] + ("…" if len(text) > width else "")
-    # Position im gefalteten Text grob auf das Original übertragen (Umlaute verlängern nur geringfügig)
-    start = max(0, i - width // 3)
-    piece = text[start:start + width]
-    return ("…" if start > 0 else "") + piece + ("…" if start + width < len(text) else "")
+    if i < 0:
+        return disp[:width] + "…"
+    hit = pos[i]
+    start = max(0, hit - width // 3)
+    if start > 0:                     # nicht mitten im Wort beginnen
+        sp = disp.find(" ", start, hit)
+        if sp >= 0:
+            start = sp + 1
+    end = min(len(disp), start + width)
+    return ("…" if start > 0 else "") + disp[start:end] + ("…" if end < len(disp) else "")
 
 
 def search(meetings: list[Meeting], query: str, limit: int = 50) -> list[dict]:
+    return search_all(meetings, query, limit)[0]
+
+
+def search_all(meetings: list[Meeting], query: str, limit: int = 50) -> tuple[list[dict], int]:
+    """Treffer (höchstens limit) und Gesamtzahl. K13 (Fable 20.12.): Gibt es mehr Treffer als angezeigt, sagt die
+    Oberfläche das jetzt („Suche verfeinern“), statt den Rest stillschweigend wegzulassen."""
     words = [w for w in _norm(query).split(" ") if len(w) >= 2]
     if not words:
-        return []
+        return [], 0
     hits: list[tuple[int, int, dict]] = []
     for m in meetings:
         fields = _fields(m)
@@ -67,4 +100,4 @@ def search(meetings: list[Meeting], query: str, limit: int = 50) -> list[dict]:
         hits.append((0 if title_hit else 1, -int(m.created_at or 0),
                      {"id": m.id, "title": m.title or "Besprechung", "where": where, "snippet": snip}))
     hits.sort(key=lambda h: (h[0], h[1]))
-    return [h[2] for h in hits[:limit]]
+    return [h[2] for h in hits[:limit]], len(hits)

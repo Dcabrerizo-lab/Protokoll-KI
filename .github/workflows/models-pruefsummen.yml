@@ -7,11 +7,33 @@ on:
   workflow_dispatch:
   push:
     paths: [".github/workflows/models-pruefsummen.yml"]
+  # K9 (Fable 20.12.): bei jeder Änderung an den Katalogen die Tabellen gegen die echten Quellen abgleichen
+  pull_request:
+    paths:
+      - "app/src/main/java/de/protokollki/engine/ModelCatalog.kt"
+      - "pc/pkpc/catalog.py"
+      - "pc/pkpc/hausserver.py"
+      - "ios/App/Sources/Engine/Models.swift"
+      - "scripts/pruefsummen_abgleich.py"
+      - ".github/workflows/models-pruefsummen.yml"
 
 permissions:
   contents: read
 
 jobs:
+  abgleich:
+    name: Prüfsummen gegen die Quellen (feste Stände)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abgleich
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/pruefsummen_abgleich.py
+
   pruefsummen:
     runs-on: ubuntu-latest
     steps:

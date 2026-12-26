@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -257,7 +258,7 @@ object ModelManager {
                 return false
             }
             // abgeschnitten oder verändert (P2026-12-38): verwerfen, dann das Archiv laden
-            if (!ModelCatalog.sha256Ok(name, tmp)) { tmp.delete(); return false }
+            if (!checkSum(name, tmp)) { tmp.delete(); return false }
             if (!tmp.renameTo(dest)) return false
         }
         return f.direct.all { File(dir, it).let { d -> d.exists() && d.length() > 0 } }
@@ -274,7 +275,7 @@ object ModelManager {
             download(url, tmp, onProgress = onProgress)
             currentCoroutineContext().ensureActive()
             onCheck()
-            if (ModelCatalog.sha256Ok(name, tmp)) {
+            if (checkSum(name, tmp)) {
                 val dest = File(dir, name)
                 dest.delete()
                 if (!tmp.renameTo(dest)) throw java.io.IOException("$name: Umbenennen fehlgeschlagen")
@@ -284,6 +285,12 @@ object ModelManager {
             tmp.delete()
         }
         throw DownloadPolicy.UserMessageException(DownloadPolicy.CORRUPT)
+    }
+
+    /** Prüfsumme, abbrechbar über „Abbrechen“ (K11, Fable 20.12.). */
+    private suspend fun checkSum(name: String, file: File): Boolean {
+        val ctx = currentCoroutineContext()
+        return ModelCatalog.sha256Ok(name, file) { ctx.isActive }
     }
 
     /** HTTP-Download mit Fortsetzen (Range), falls die Verbindung abreißt ([HttpDownload]). */
@@ -313,7 +320,7 @@ object ModelManager {
                 val dest = wanted[entry.name.removePrefix("./")] ?: continue
                 val tmp = File(dir, "$dest.tmp")
                 FileOutputStream(tmp).use { tar.copyTo(it, 1 shl 16) }
-                if (!ModelCatalog.sha256Ok(dest, tmp)) {
+                if (!checkSum(dest, tmp)) {
                     // Archiv verwerfen, sonst würde „Erneut versuchen“ dasselbe kaputte Archiv wieder entpacken
                     tmp.delete()
                     archive.delete()

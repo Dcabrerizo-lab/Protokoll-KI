@@ -285,14 +285,20 @@ fun SettingHint(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) 
             onTextLayout = { r -> if (!expanded) overflow = r.hasVisualOverflow },
         )
         if (overflow || expanded) {
-            Text(
-                if (expanded) de.protokollki.i18n.tr("Weniger anzeigen") else de.protokollki.i18n.tr("Mehr anzeigen"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+            // K14 (Fable 20.12.): als Schaltfläche angesagt und mindestens 48 dp hoch (vorher ca. 24 dp)
+            Box(
                 modifier = Modifier
-                    .clickable { expanded = !expanded }
-                    .padding(vertical = 4.dp),
-            )
+                    .heightIn(min = 48.dp)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { expanded = !expanded }
+                    .padding(end = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    if (expanded) de.protokollki.i18n.tr("Weniger anzeigen") else de.protokollki.i18n.tr("Mehr anzeigen"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
